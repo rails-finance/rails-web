@@ -17,6 +17,7 @@
 // (components/shared/flow-focus-context.tsx).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -103,6 +104,11 @@ export function morphoRisk(
 }
 
 export interface MorphoFlowsNoteFacts {
+  /** Each line's tokens over the position's life, and what is held now. */
+  sums: FlowSums;
+  now: TokensNow | null;
+  /** The live read answered with no balance, or failed. */
+  todayUnread: boolean;
   roles: MorphoRoles;
   /** Collateral flows valued at their day's oracle price (a liquidation at
    *  the price it ran on), at the nearest day's within 7 days, and those
@@ -343,7 +349,12 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     );
     const { near, none, notAsked } = morphoUnpriced(replay, missed);
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
+    const last = replay.replayed[replay.replayed.length - 1];
+    const held = tokensNow(p.open, p.live, last);
     return {
+      sums: tokenSums(replay.replayed),
+      now: held,
+      todayUnread: held ? Object.values(held).includes(null) : p.liveSettled === true,
       roles: replay.roles,
       priced: collFlows.length - near - none,
       nearest: near,
@@ -358,7 +369,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       liquidations: liq.length,
       badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,
     };
-  }, [replay, closes, missed, unreadDays, nowUnread]);
+  }, [replay, closes, missed, unreadDays, nowUnread, p.open, p.live, p.liveSettled]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read

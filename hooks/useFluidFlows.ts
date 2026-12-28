@@ -37,6 +37,7 @@ import {
   fluidHeldRead,
 } from "@/lib/fluid/flows-health";
 import { fluidThresholdChanges, fluidThresholdReads, type FluidThresholdHistory } from "@/lib/fluid/threshold-history";
+import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import { decimalsWere, unreadTokensIn } from "@/lib/shared/decimals-unread";
 import { changesByDay, withChanges } from "@/lib/shared/flows-changes";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
@@ -92,6 +93,11 @@ export interface FluidRisk {
 }
 
 export interface FluidFlowsNoteFacts {
+  /** Each line's tokens over the position's life, and what is held now. */
+  sums: FlowSums;
+  now: TokensNow | null;
+  /** The live read answered with no balance, or failed. */
+  todayUnread: boolean;
   borrower: boolean;
   /** Collateral flows valued at their own block's oracle price (`rowLiq`
    *  of them liquidations), at the nearest within 7 days, and not valued. */
@@ -276,7 +282,11 @@ export function useFluidFlows(p: FluidFlowsInput): {
   const facts = useMemo<FluidFlowsNoteFacts | null>(() => {
     if (!replay) return null;
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidated" || r.ev.kind === "absorbed");
+    const held = tokensNow(p.open, p.live, replay.replayed[replay.replayed.length - 1]);
     return {
+      sums: tokenSums(replay.replayed),
+      now: held,
+      todayUnread: held ? Object.values(held).includes(null) : p.liveSettled,
       borrower: replay.borrower,
       pricing: fluidPricing(replay),
       liquidations: liq.filter((r) => r.ev.kind === "liquidated").length,
@@ -286,7 +296,7 @@ export function useFluidFlows(p: FluidFlowsInput): {
       accruedRows: replay.replayed.filter((r) => r.legs.some((l) => l.bucket === FL.accrued)).length,
       between: dailyPrices && dailyPrices.length > 0 ? "store" : "carried",
     };
-  }, [replay, dailyPrices]);
+  }, [replay, dailyPrices, p.open, p.live, p.liveSettled]);
   const read: FlowsRead = !p.enabled
     ? "failed"
     : p.wholeEvents == null && fetched.read !== "done"

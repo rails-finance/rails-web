@@ -12,7 +12,9 @@ const get = async (p) => {
   const m = await import(`../../${p}`);
   return { ...(m.default ?? {}), ...m };
 };
-const { CTOKEN_PHRASES, FlowsBullets, PricingBullets } = await get("components/shared/flows-text.tsx");
+const { ChartPriceBullets, CTOKEN_PHRASES, FlowsBullets, PricingBullets, TokenFlowsBullets } = await get(
+  "components/shared/flows-text.tsx",
+);
 const { AAVE_V3_BASE_PHRASES, AaveV3BaseFlowsNote } = await get(
   "components/protocol/aave-v3/aave-v3-base-flows-note.tsx",
 );
@@ -22,7 +24,11 @@ const { AAVE_V3_BASE_FLOW_BUCKETS } = await get("lib/aave-v3-base/flows.ts");
 const { dolomiteFlowBuckets } = await get("lib/dolomite/flows.ts");
 const { compoundFlowBuckets, CV3 } = await get("lib/compound/flows.ts");
 const { ctokenFlowBuckets, CT } = await get("lib/shared/ctoken-flows.ts");
-const { flowSums, heldNow } = await get("lib/shared/flow-sums.ts");
+const { flowSums, heldNow, tokensNow, tokenSums } = await get("lib/shared/flow-sums.ts");
+const { MORPHO_SIDES } = await get("components/protocol/morpho/morpho-flows-note.tsx");
+const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
+const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
+const { fluidFlowBuckets } = await get("lib/fluid/flows.ts");
 
 const LISTS = { collateral: { in: "collIn", out: "collOut" }, debt: { in: "debtIn", out: "debtOut" } };
 const FAMILIES = {
@@ -176,4 +182,91 @@ test("today's worth: none before the live read answers, and a side with a missin
   );
   assert.doesNotMatch(say({ collateral: null, debt: 0 }, true), /compared/);
   assert.doesNotMatch(say(null), /compared|Price moves/);
+});
+
+const TOKEN_FAMILIES = {
+  "Morpho and Lido Lend": [MORPHO_SIDES, morphoFlowBuckets({ borrower: true, lender: true, settled: true })],
+  Fluid: [FLUID_SIDES, fluidFlowBuckets(true)],
+};
+for (const [family, [sides, buckets]] of Object.entries(TOKEN_FAMILIES))
+  test(`${family}: every line of the bars has words, on its side`, () => {
+    for (const { key, side, dir } of buckets) {
+      const found = Object.entries(sides).flatMap(([name, s]) =>
+        ["into", "out"].flatMap((d) => s[d].filter(([k]) => k === key).map(() => [name === "debt", d])),
+      );
+      assert.deepEqual(found, [[side === "debt", dir === "in" ? "into" : "out"]], key);
+    }
+  });
+
+test("in tokens: one token to a sentence, closed on what is held of it", () => {
+  const say = (sums, now, sides = ["collateral", "debt"]) =>
+    text(
+      h(TokenFlowsBullets, {
+        sums,
+        sides: sides.map((k) => ({
+          ...MORPHO_SIDES[k],
+          symbol: k === "collateral" ? "wstETH" : "USDC",
+          now: now?.[k],
+        })),
+        lifetimeMarked: true,
+      }),
+    );
+  const sums = { [MO.collIn]: 10, [MO.collOut]: 4, [MO.borrowed]: 20_000, [MO.accrued]: 30, [MO.repaid]: 5_000 };
+  assert.equal(
+    say(sums, { collateral: 6, debt: 15_130 }),
+    "Over its lifetime, this position supplied 10.0 wstETH as collateral; 4.00 wstETH withdrawn, leaving 6.00 wstETH as collateral.\n" +
+      "It borrowed 20K USDC and accrued 30.0 USDC of interest; 5.0K USDC repaid. Later interest added 100 USDC, leaving 15K USDC owed.",
+  );
+  assert.match(say(sums, null), /4\.00 wstETH withdrawn\.\n.*repaid\.$/);
+  assert.match(say(sums, { collateral: 6, debt: null }), /repaid\.$/);
+  assert.match(say(sums, { collateral: 5, debt: null }), /withdrawn\. These amounts leave 1\.00 wstETH unexplained\./);
+  assert.match(say(sums, { collateral: 6, debt: 14_000 }), /repaid\. These amounts leave 1\.0K USDC unexplained\./);
+  // Closed: nothing is left, and a gap is not later interest.
+  assert.doesNotMatch(say({ [MO.collIn]: 10, [MO.collOut]: 10 }, { collateral: 0 }), /leaving|unexplained/);
+  assert.match(say({ [MO.collIn]: 10, [MO.collOut]: 9 }, { collateral: 0 }), /leave 1\.00 wstETH unexplained/);
+  // One amount, still held: the summary states it.
+  assert.equal(
+    say({ [MO.collIn]: 10 }, { collateral: 10 }),
+    "Over its lifetime, this position supplied 10.0 wstETH as collateral.",
+  );
+});
+
+test("a term is marked once in a text", () => {
+  const html = renderToStaticMarkup(
+    h(TokenFlowsBullets, {
+      sums: {
+        [MO.supplied]: 5,
+        [MO.earned]: 1,
+        [MO.supplySettled]: 1,
+        [MO.borrowed]: 5,
+        [MO.accrued]: 1,
+        [MO.debtSettled]: 1,
+      },
+      sides: ["supply", "debt"].map((k) => ({ ...MORPHO_SIDES[k], symbol: "WETH", now: null })),
+      lifetimeMarked: false,
+    }),
+  );
+  assert.deepEqual([...html.matchAll(/data-term="([^"]+)"/g)].map((m) => m[1]).sort(), [
+    "interest-between-events",
+    "settlements",
+  ]);
+});
+
+test("tokens now: none while an open position's read is out, a side it leaves out is not read", () => {
+  const last = { coll: 2, debt: 1, supply: 0 };
+  assert.deepEqual(tokensNow(false, null, last), { collateral: 0, supply: 0, debt: 0 });
+  assert.equal(tokensNow(true, null, last), null);
+  assert.deepEqual(tokensNow(true, { coll: 3 }, last), { collateral: 3, supply: 0, debt: null });
+  assert.deepEqual(tokenSums([{ legs: [{ bucket: "a", amount: 1 }] }, { legs: [{ bucket: "a", amount: 2 }] }]), {
+    a: 3,
+  });
+});
+
+test("the chart's prices, beside amounts in tokens", () => {
+  const say = (p) => text(h(ChartPriceBullets, { unit: "USDC", at: "day", ...p }));
+  assert.equal(
+    say({ nearest: 1, noFigure: 2 }),
+    "One event has no collateral price on its day, so the chart takes the nearest within 7 days.\n2 events have no collateral price within 7 days, so the chart has no USDC figure for them.",
+  );
+  assert.equal(say({ nearest: 0, noFigure: 0 }), "");
 });
