@@ -27,7 +27,7 @@ import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
 import type { ChainTruthRowSpec, ChainTruthStat } from "@/components/shared/chain-truth-event";
 import { useStatCells } from "@/components/shared/chain-truth-cells";
-import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact } from "@/lib/utils/format";
 import type { GasCost } from "@/lib/shared/types/event-shape";
 import type { AlchemixV2Context } from "@/lib/shared/types/event-shape";
 import type { ChainId } from "@/lib/shared/chains";
@@ -113,7 +113,6 @@ function detailStats(e: AlchemixV2Event, a: Amount | null): ChainTruthStat[] {
     stats.push({
       label: a.shares ? `${VERB[d.eventType]} (shares)` : VERB[d.eventType],
       value: exact,
-      display: formatExact(Number(exact)),
       symbol: a.symbol,
       address: a.address,
       prov: v2EmittedProv(a.field, a.symbol, a.raw, a.decimals, coords),
@@ -125,7 +124,6 @@ function detailStats(e: AlchemixV2Event, a: Amount | null): ChainTruthStat[] {
     stats.push({
       label: "Debt cleared",
       value: exact,
-      display: formatExact(Number(exact)),
       symbol: d.syntheticSymbol,
       prov: v2EmittedProv("credit", d.syntheticSymbol, c.raw, SYNTHETIC_DECIMALS, coords),
     });

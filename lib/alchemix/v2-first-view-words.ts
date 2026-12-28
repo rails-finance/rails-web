@@ -51,6 +51,8 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
   borrowed: " It had borrowed {minted} since {since}.",
   /** The note's lines. */
   heldAs: "The collateral was {shares}.",
+  /** Several vaults, each with less than the smallest figure a page states. */
+  heldAsDust: "The collateral was shares in {vaults}, under {smallest} of each.",
   worth: ", worth ",
   yieldPaid:
     "{docs} say yield on the collateral paid down the debt. No event records it, so these figures do not add up to the final debt.",
