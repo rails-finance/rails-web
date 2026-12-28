@@ -10,15 +10,16 @@
 // no position card, the card menu opened from the position heading's share button; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. An Aave vault holder's page, whose cards open in place: a card's
-// chevron in the row's tools, the number in the number column; the opened
+// chevron. An Aave vault holder's page, whose cards open in place: the
+// Lifetime flows header's chevron after its heading, no ⋮; a card's chevron in
+// the row's tools, the number in the number column; the opened
 // card's Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at
 // its row's right end on the Figures tab. Also there: the event ⋮ in the
 // header, a press on it opening the menu and leaving the card closed, T6
 // holding the "?" alone, and the position card's price strip and no card
 // chevron. An Aave V4 position on the main spoke: its card's liquidation row.
-// Aave V3 on Ethereum, SparkLend, Fluid, Ebisu and Asymmetry, whose
-// PWN's loans have the pane too: a row's word alone, as the Liquity V2 Trove's.
+// Aave V3 on Ethereum, SparkLend, Fluid, Ebisu, Asymmetry and PWN, whose
+// pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
 // cluster, after the verb, the amounts and icons that show and any rate pill;
@@ -262,11 +263,55 @@ if (inPart(TROVE)) {
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. A vault holder's card, opened in place, 1280 ──────────
-// 2a, 2b and 2c read the Lifetime flows panel's header, which left with the
-// last position page that drew one.
+// ── 2. A vault holder: Lifetime flows and a card opened in place, 1280 ──────────
 if (inPart(HOLDER)) {
   const { ctx, page, errors } = await open(1280, HOLDER);
+  const f1 = page.locator('[data-anatomy="F1"]').first();
+  await f1.waitFor({ timeout: 120000 }).catch(() => {});
+  const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
+  check(
+    "2a. the Lifetime flows chevron follows its heading",
+    flowsGap != null && flowsGap >= 0 && flowsGap <= 8,
+    `${flowsGap}px`,
+  );
+  // The panel's ⋮ held only Inspect provenance and left with it (ui-jobs 625).
+  const flowsHead = await f1
+    .evaluate((row) => ({
+      menu: !!row.querySelector("[data-panel-menu]"),
+      help: !!row.querySelector('[data-anatomy="F16"]'),
+    }))
+    .catch(() => null);
+  check(
+    "2b. the Lifetime flows header draws no ⋮ and no ?",
+    !!flowsHead && !flowsHead.menu && !flowsHead.help,
+    JSON.stringify(flowsHead),
+  );
+  // The bars stand behind the panel's button, collapsed by default. A press
+  // before hydration is lost: each is pressed until what it opens shows.
+  const howTo = page.locator('[data-flow-help="F16"] button').first();
+  const openView = page.locator('[data-flows-view-toggle="compact"]').first();
+  for (let i = 0; i < 10 && !(await howTo.isVisible()); i++) {
+    await openView.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
+  }
+  const modalSel = '[role="dialog"][aria-label="How to read the bars"]';
+  for (let i = 0; i < 10 && !(await page.locator(modalSel).isVisible()); i++) {
+    await howTo.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
+  }
+  const modal = await page
+    .locator(modalSel)
+    .waitFor({ state: "visible", timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+  const stillOpen = await f1.locator("[data-flows-toggle]").getAttribute("aria-expanded");
+  check(
+    "2c. the bars' ? opens How to read the bars and the panel stays open",
+    modal && stillOpen === "true",
+    stillOpen,
+  );
+  await page.keyboard.press("Escape");
+
   const row = page.locator(`[data-event-id="${HOLDER_EVENT}"]`).first();
   const card = row.locator('[data-skel-section="detail-event"]').first();
   await row

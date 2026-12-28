@@ -35,6 +35,9 @@ export const PWN_FIRST_VIEW = {
     repaidAt: "The time of the repayment was not read. The interest and how long the loan ran are counted to it.",
     claimedAt: "The time of the lender's claim was not read.",
     due: "The loan's deadline was not read. The interest is counted to it.",
+    ranDue:
+      "From the loan's start to the repayment. The loan's deadline was not read, so the time it was given is not stated.",
+    claimedDue: "The loan's deadline was not read. The wait for the claim is counted from it.",
     terms: "The interest in the loan's terms was not read.",
   },
   ran: "Ran for",

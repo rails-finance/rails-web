@@ -113,6 +113,16 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       assert.match(src("lib/alchemix/position-route.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
+    // PWN's event route draws the loan's page, which mounts the context.
+    if (/return PwnLoanPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/pwn/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
+      continue;
+    }
+    // Maple's event route draws the deposit's page, which mounts the context.
+    if (/return MaplePositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/maple/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
+      continue;
+    }
     // Moonwell's event route draws the account's page, which mounts the context.
     if (/return MoonwellPositionPage\(/.test(s)) {
       assert.match(src("app/(app)/ethereum/moonwell/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);

@@ -178,7 +178,7 @@ export function AssetValue({ asset, prov, iconSize }: { asset: PwnAsset; prov?: 
 }
 
 /** The bundle's contents grouped by contract, one line each: an ERC20 reads
- *  "1,000 USDT", a single NFT "#3599", several of one contract "4×". They open
+ *  "1,000 USDT", a single NFT "PIRATE #3599", several "PIRATE 4×". They open
  *  from the Collateral headline (C19), each figure with the Token Bundler
  *  read's receipt. */
 function bundleBreakdown(assets: PwnBundleAsset[], bundleId: string, atBlock?: number | null): PanelRowBreakdown {
@@ -590,11 +590,15 @@ function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | nul
   if (state === "repaid") {
     if (closedAt == null) return unread(W.ran, W.unread.repaidAt);
     if (from == null) return unread(W.ran, W.unread.createdAt);
-    return due != null ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`) : null;
+    return due != null
+      ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`)
+      : row(W.ran, W.unread.ranDue, days(closedAt - from));
   }
   if (state === "defaulted") {
     if (closedAt == null) return unread(W.claimedAfter, W.unread.claimedAt);
-    return due != null ? row(W.claimedAfter, W.claimedAfterTip, days(closedAt - due)) : null;
+    return due != null
+      ? row(W.claimedAfter, W.claimedAfterTip, days(closedAt - due))
+      : unread(W.claimedAfter, W.unread.claimedDue);
   }
   if (from == null) return unread(W.openFor, W.unread.createdAt);
   return row(W.openFor, W.openForTip, now == null ? null : days(Math.floor((now - from) / 86400) * 86400));
@@ -703,8 +707,10 @@ export function pwnLoanSlots({
               <>
                 {dueDateText(struck)}
                 {moved > 0 && (
-                  <span className="block text-xs font-normal text-rb-500" data-prov-exempt="" data-pwn-extensions="">
-                    {W.extensions(countOf(moved, "extension"))}
+                  <span className="block text-xs font-normal text-rb-500" data-pwn-extensions="">
+                    <Prov info={extendedDeadlineProv({ loanId: v.loanId, version: v.version })} value={String(moved)}>
+                      {W.extensions(countOf(moved, "extension"))}
+                    </Prov>
                   </span>
                 )}
               </>
