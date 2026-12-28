@@ -2624,8 +2624,8 @@ async function checkChanges(page, tag, pg, width) {
  *  note's stretch, and no opened line is one a note states (ui-jobs 449,
  *  Maker's stability fee and Polaris's primary rate); each drawn row's days
  *  are marked days; opened, each line reads as its marker names it, inside a
- *  receipt; the row wears the sliders with the governance badge and no event
- *  number; at 390 its node stands on the spine. A life with no change has no
+ *  receipt; the row wears the sliders, its name says governance set it, and it has
+ *  no event number; at 390 its node stands on the spine. A life with no change has no
  *  row. Vault holders and Sky Savings draw their history without the flows
  *  model, so they have no rows (`CHANGE_ROWS_EXEMPT`). */
 const CHANGE_ROWS_EXEMPT = /\/vaults\/|\/sky-savings\//;
@@ -2655,7 +2655,7 @@ async function checkChangeRows(page, tag, pg, width) {
       rows: [...document.querySelectorAll("[data-protocol-change]")].map((r) => ({
         id: r.getAttribute("data-protocol-change"),
         days: (r.getAttribute("data-protocol-change-days") ?? "").split(",").map(Number),
-        badge: r.querySelector("[data-spine-actor-badge]")?.getAttribute("data-spine-actor-badge") ?? null,
+        named: r.querySelector('[aria-label$="set by governance"]') != null,
         numbered: r.querySelector("[data-event-number]") != null,
       })),
     };
@@ -2709,8 +2709,8 @@ async function checkChangeRows(page, tag, pg, width) {
       .slice(0, 200),
   );
   check(
-    `${tag}: each row wears the governance badge and no event number`,
-    st.rows.every((r) => r.badge === "governance" && !r.numbered),
+    `${tag}: each row's name says governance set it, and it has no event number`,
+    st.rows.every((r) => r.named && !r.numbered),
     JSON.stringify(st.rows.slice(0, 2)),
   );
   // Open the row holding the fixture's change (else the newest) and read its lines.

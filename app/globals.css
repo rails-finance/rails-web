@@ -4559,8 +4559,7 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
     content: "";
   }
 }
-/* A row that is no event (the cooldown, a market note) centres its drawing
-   and its caption on the line's x. */
+/* The boundary row centres its drawing and its caption on the line's x. */
 @media (max-width: 639.98px) {
   [data-pane-list] .spine-row.spine-seg:not(.pane-row) > .spine-cell,
   [data-pane-list] .spine-row.spine-seg:not(.pane-row) > .spine-content > .spine-t1 {

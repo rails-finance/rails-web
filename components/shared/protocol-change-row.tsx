@@ -178,8 +178,8 @@ export function ProtocolChangeRow({ group }: { group: ProtocolChangeGroup }) {
           })}
           <p className="text-xs text-rb-500">
             {one
-              ? "A change the protocol made to every position. It isn't included in this page's event counts."
-              : "Changes the protocol made to every position. They aren't included in this page's event counts."}
+              ? "A change governance made to every position. It isn't included in this page's event counts."
+              : "Changes governance made to every position. They aren't included in this page's event counts."}
           </p>
         </div>
       </NoteRowShell>

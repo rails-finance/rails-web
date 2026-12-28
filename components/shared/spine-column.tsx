@@ -197,6 +197,32 @@ const CHANGE_GLYPHS: Record<ChangeGlyph, LucideIcon | null> = {
   layers: Layers,
 };
 
+/** The rows that state something the account did not do: a market note, a
+ *  protocol change, a running cooldown, a live window. Their glyph stands in
+ *  the setting marks' disc on the unbroken line. */
+const QUIET_ICONS: ReadonlySet<SpineIcon | undefined> = new Set<SpineIcon>([
+  "market",
+  "protocol-change",
+  "cooldown",
+  "live-window",
+]);
+
+/** A quiet row's glyph, 14px as the setting marks' (`SettingGlyph`); a
+ *  protocol change that stopped something takes its tone. */
+function quietGlyph(icon: SpineIcon, note: SpineNoteGlyph, change: ChangeGlyph, tone?: Tone): ReactNode {
+  const g = { size: 14, strokeWidth: 2, color: SPINE_COLORS[tone ?? "default"], "aria-hidden": true } as const;
+  if (icon === "market") {
+    const Glyph = note === "terms" ? ScrollText : note === "share" ? ChartPie : ChartLine;
+    return <Glyph {...g} data-spine-note-glyph={note} />;
+  }
+  if (icon === "protocol-change") {
+    const Glyph = CHANGE_GLYPHS[change];
+    return Glyph ? <Glyph {...g} data-spine-change-glyph={change} /> : <RateIcon size={13} color={g.color} />;
+  }
+  if (icon === "cooldown") return <Hourglass {...g} data-spine-cooldown-glyph="" />;
+  return <Timer {...g} />;
+}
+
 /** Pulsing dot color matching the node's tone */
 const DOT_COLORS: Record<"default" | Tone, string> = {
   default: "bg-green-400",
@@ -457,6 +483,8 @@ export interface SpineColumnProps {
    *  unbroken spine, the flows run out to the flanks on plain lines. Set by the event card
    *  for a row whose head states a word; a row with none keeps its glyph. */
   pill?: SpinePill | null;
+  /** icon="cooldown" only: the time left, beside the spur where a rate stands. */
+  flankText?: ReactNode;
   /** Draw only the pill's word, with the actor's badge and the warning's
    *  tip: the event card places it first on T1's line. */
   wordOnly?: boolean;
@@ -1177,7 +1205,8 @@ export function SpineColumn({
   tip,
   bare,
   flankCaptions,
-  pill,
+  pill: pillGiven,
+  flankText,
   wordOnly,
   rowDotted,
 }: SpineColumnProps) {
@@ -1369,15 +1398,29 @@ export function SpineColumn({
       </>
     );
   };
-  /** A rate note's right flank, on the pill grid's columns so its arrow stands
-   *  under the coins and its rate under the amounts; no line, as the note
-   *  moved nothing. */
-  const noteRateFlank = (span: [number, number]) => (
-    <span className="col-span-2 flex items-center justify-self-start">
-      <span className="shrink-0 max-sm:hidden" style={{ width: PILL_STUB }} />
-      {rateFlank(span, true)}
-    </span>
-  );
+  // A quiet row draws in the pill's grid whatever its row: its glyph in the
+  // disc, or its flows where it moved tokens.
+  const isQuiet = !!effectiveIcon && QUIET_ICONS.has(effectiveIcon);
+  const quiet =
+    isQuiet && !(effectiveIcon === "market" && tokens?.length)
+      ? quietGlyph(effectiveIcon, noteGlyph, changeGlyph, changeTone)
+      : null;
+  const pill: SpinePill | null | undefined = pillGiven ?? (isQuiet ? { words: "", tone: "owner" } : undefined);
+  const disc = (glyph: ReactNode, hook: string | undefined, name?: string) => {
+    const mark = (
+      <span
+        {...(name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}
+        className="spine-mark"
+        style={{ width: MARK_DISC, height: MARK_DISC }}
+        data-spine-mark={hook}
+      >
+        {glyph}
+      </span>
+    );
+    return name ? <RevealTip tip={name}>{mark}</RevealTip> : mark;
+  };
+  // Over its row on a phone the node stands alone, centred on the line.
+  if (quiet && bare && !pillGiven) return <div className="flex justify-center">{disc(quiet, effectiveIcon)}</div>;
   // The node: a glyph that states why there is no flow, else the token rows.
   const node: ReactNode = (() => {
     switch (effectiveIcon) {
@@ -1451,70 +1494,12 @@ export function SpineColumn({
           <SwapIcon size={T} axis={swapAxis} />,
           swapLegs?.length ? <SwapLegs legs={swapLegs} /> : undefined,
         );
-      case "market": {
-        // A market note's node, among the quietest marks on the column: the
-        // glyph of what moved, thin, in the spine's neutral ink, no fill, no
-        // party colour, no pulse. Nothing happened to the ACCOUNT here.
-        // A rate note (ui-jobs 399) puts the rate after on the flank, as a
-        // rate change does.
-        const Glyph = noteGlyph === "terms" ? ScrollText : noteGlyph === "share" ? ChartPie : ChartLine;
-        return nodeRow(
-          <Glyph
-            size={T}
-            strokeWidth={1.25}
-            absoluteStrokeWidth
-            color={SPINE_COLORS.default}
-            aria-hidden="true"
-            data-spine-note-glyph={noteGlyph}
-          />,
-          rateSpan ? noteRateFlank(rateSpan) : undefined,
-        );
-      }
-      case "protocol-change": {
-        // A protocol change's node: a setting moved, in the spine's neutral
-        // ink, or the warning tone where the change stopped something.
-        // Nothing happened to the account here either.
-        const ink = changeTone ? SPINE_COLORS[changeTone] : "var(--color-rb-500)";
-        const Glyph = CHANGE_GLYPHS[changeGlyph];
-        const glyph = Glyph ? (
-          <Glyph
-            size={T}
-            strokeWidth={1.25}
-            absoluteStrokeWidth
-            color={ink}
-            aria-hidden="true"
-            data-spine-change-glyph={changeGlyph}
-          />
-        ) : (
-          <RateIcon size={T} color={ink} />
-        );
-        return nodeRow(
-          glyph,
-          iconDirection ? (
-            <>
-              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
-              <span />
-            </>
-          ) : undefined,
-        );
-      }
+      case "market":
+      case "protocol-change":
       case "cooldown":
-        return nodeRow(
-          <Hourglass
-            size={T}
-            strokeWidth={1.25}
-            absoluteStrokeWidth
-            color={SPINE_COLORS.default}
-            aria-hidden="true"
-            data-spine-cooldown-glyph=""
-          />,
-        );
       case "live-window":
-        // The live window's node: the notes' register (the account did
-        // nothing here), its own glyph.
-        return nodeRow(
-          <Timer size={T} strokeWidth={1.25} absoluteStrokeWidth color={SPINE_COLORS.default} aria-hidden="true" />,
-        );
+        // Drawn on its disc (`quietGlyph`), in the row's grid under the pill.
+        return null;
       case "close":
         return nodeRow(
           <LogOut size={T} strokeWidth={1.5} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
@@ -1693,29 +1678,17 @@ export function SpineColumn({
     // stands first on T1's line. An opening's rate takes the % mark on the
     // opening's rate row's node.
     const mark = pill.mark ?? (rateSpan && !effectiveIcon ? "rate" : undefined);
-    const markEl = mark && (
-      <RevealTip tip={pill.markTip ?? pill.words}>
-        <span
-          role="img"
-          aria-label={pill.markTip ?? pill.words}
-          className="spine-mark"
-          style={{
-            width: MARK_DISC,
-            height: MARK_DISC,
-          }}
-          data-spine-mark={mark}
-        >
-          <SettingGlyph mark={mark} />
-        </span>
-      </RevealTip>
-    );
+    const markName = pill.markTip ?? pill.words;
+    const markEl = quiet
+      ? disc(quiet, effectiveIcon, markName)
+      : mark && disc(<SettingGlyph mark={mark} />, mark, markName);
     // The rate after, where the row states one: a rate change, a delegate's
     // join, or the rate an opening set beside its token rows, its arrow in
     // the token icons' slot; else a rate or E-Mode change's arrow there.
     const rateIcon = effectiveIcon === "rate-change" || effectiveIcon === "delegate";
     // The row whose node the mark takes: the first, or an opening's rate row.
-    const markRow = pill.mark ? 0 : mark ? right.length : -1;
-    if (rateSpan && (rateIcon || !effectiveIcon))
+    const markRow = pill.mark || quiet ? 0 : mark ? right.length : -1;
+    if (rateSpan && (rateIcon || quiet || !effectiveIcon))
       right.push(
         <span key="rate" className="relative flex h-7 items-center" data-spine-rate-leg={rateActor}>
           <PillStub />
@@ -1725,7 +1698,25 @@ export function SpineColumn({
           )}
         </span>,
       );
-    else if ((effectiveIcon === "rate-change" || effectiveIcon === "emode") && iconDirection)
+    else if (flankText)
+      right.push(
+        <span key="text" className="flex h-7 items-center">
+          <PillStub />
+          <FlankSlot w={FLANK_ICON_SLOT}>
+            <FlankLineEl className="w-full" />
+          </FlankSlot>
+          <span
+            className="whitespace-nowrap text-row font-semibold tabular-nums"
+            style={{ paddingLeft: `calc(${FLANK_GAP} + ${PILL_PAD_X}px)` }}
+          >
+            {flankText}
+          </span>
+        </span>,
+      );
+    else if (
+      (effectiveIcon === "rate-change" || effectiveIcon === "emode" || effectiveIcon === "protocol-change") &&
+      iconDirection
+    )
       right.push(
         <span key="rate" className="flex h-7 items-center">
           <PillStub />
@@ -1867,23 +1858,18 @@ export function SpineColumn({
   }
 
   // Token flow mode — 1 or 2 rows of token icons with directional arrows.
-  // A market node may carry token rows beneath it: the share a protocol-wide
-  // act moved into this position (the PSM's, ui-jobs 402).
-  const rows = effectiveIcon && effectiveIcon !== "market" ? [] : (tokens ?? []);
+  const rows = effectiveIcon ? [] : (tokens ?? []);
   // A bottom-right badge (check / cross / swap / send) takes a paddingBottom
   // compensation; without it the badge clips into the row below.
-  // A market node's token rows (the PSM's share) leave the actor's badge to
-  // the diamond above them.
-  const rowActor: SpineActor = effectiveIcon ? "owner" : shownActor;
   const hasBadge = rows.some((r) => r.badge);
   // A multi-leg event carries one actor badge, on its top node (rails-ops
   // TO-DO-ui-jobs.md item 408): the first row drawn, the spine running
   // collateral, debt, held from the bottom up (standards/detail-page-anatomy.md).
   // The % leg under the rows wears the rate's actor unless the top row already
   // wears that badge.
-  const rateLegBadged = !(rows.length && rowActor !== "owner" && rowActor === rateActor);
+  const rateLegBadged = !(rows.length && shownActor !== "owner" && shownActor === rateActor);
   const tokenRows = bottomUp(rows).map((row, i) => {
-    const rowBadge: SpineActor = i === 0 ? rowActor : "owner";
+    const rowBadge: SpineActor = i === 0 ? shownActor : "owner";
     const mark = (
       <TokenChipIcon
         symbol={row.symbol}
@@ -1992,12 +1978,11 @@ export function SpineColumn({
         // to it; a tap on the link opens the link (SpineVal, pointer-events-auto).
         // While the amount's tooltip is open the node stands above the other
         // rows' nodes, the number column and a group's range (z-40).
-        className={`relative z-10${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon && !(effectiveIcon === "market" && rows.length) ? "" : " flex flex-col gap-y-1 items-center"}`}
+        className={`relative z-10${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon ? "" : " flex flex-col gap-y-1 items-center"}`}
         style={{ backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}`, paddingBottom: hasBadge ? 6 : undefined }}
       >
         {leadIn}
         {effectiveIcon ? node : tokenRows}
-        {effectiveIcon === "market" && tokenRows}
         {!effectiveIcon && rateSpan && (
           <NodeRow
             glyph={

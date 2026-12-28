@@ -34,6 +34,7 @@ import { DiscChevron, ExpandChevron } from "@/components/shared/expand-chevron";
 import { useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
 import { NotePane, NoteSeatContext, noteCard, noteRowData } from "@/components/shared/note-pane";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { SpineRowContext, type SpineRowSlot } from "@/components/shared/mobile-spine";
 import { SpineColumn, type SpineColumnProps, type SpineIcon } from "@/components/shared/spine-column";
 import { disclosureProps } from "@/components/shared/disclosure";
 import { useRowTarget } from "@/components/shared/row-target";
@@ -71,7 +72,7 @@ export interface NoteRowShellProps {
    *  the node's badge (the protocol where unset, ui-jobs 408). */
   spine?: Pick<
     SpineColumnProps,
-    "rateSpan" | "rateMoves" | "rateTone" | "rateProv" | "tokens" | "actor" | "noteGlyph" | "pill"
+    "rateSpan" | "rateMoves" | "rateTone" | "rateProv" | "tokens" | "actor" | "noteGlyph" | "pill" | "flankText"
   >;
   /** When a note's change was: beside a pane the row is then a card of the
    *  list. Unset on a row that is no note, which opens in place. */
@@ -88,12 +89,21 @@ export interface NoteRowShellProps {
 export function NoteRowShell(props: NoteRowShellProps) {
   const pane = useEventPane();
   const seat = useContext(NoteSeatContext);
+  // Who set it, in the row's name: the disc draws no badge.
+  const { actor, rateTone } = props.spine ?? {};
+  const by =
+    actor === "governance" || rateTone === "governance" ? "governance" : rateTone === "formula" ? "the protocol" : null;
+  const label = by ? `${props.label}, set by ${by}` : props.label;
   return pane && seat != null && props.when ? (
-    <NoteCard {...props} when={props.when} pane={pane} seat={seat} />
+    <NoteCard {...props} label={label} when={props.when} pane={pane} seat={seat} />
   ) : (
-    <NoteInRow {...props} />
+    <NoteInRow {...props} label={label} />
   );
 }
+
+/** Beside a pane the row's word stands next to its drawing, so the drawing
+ *  leaves no room for a caption under it. */
+const BESIDE_WORDS: SpineRowSlot = { target: true, titled: true, byOwner: true };
 
 /** A note's row as a card of the list beside the pane. */
 function NoteCard({
@@ -146,7 +156,9 @@ function NoteCard({
         {...target}
       >
         <div className="spine-cell">
-          <SpineColumn icon={icon} isLast={isLast} {...spine} />
+          <SpineRowContext.Provider value={BESIDE_WORDS}>
+            <SpineColumn icon={icon} isLast={isLast} {...spine} />
+          </SpineRowContext.Provider>
           {/* The keyboard's; the row takes the pointer. */}
           <button
             type="button"
@@ -158,7 +170,8 @@ function NoteCard({
             onClick={choose}
           />
         </div>
-        <div className="pane-row-title" data-pane-title="">
+        {/* A note's words are smaller on a phone: the margin centres them on the node. */}
+        <div className="pane-row-title max-sm:mt-0.5" data-pane-title="">
           {words}
         </div>
       </div>
@@ -185,6 +198,52 @@ function NoteInRow({ icon, isLast = false, label, marker, header, children, meta
   // under 640px the spine cell stands with the node and its flank, and the
   // header draws as the caption over the cell's foot, as an event row's does.
   const seg = meta !== undefined;
+
+  // Beside a pane the T1 shape is the list's row: the words in the title's
+  // column at every width, and the body under them.
+  if (seg && pane)
+    return (
+      <ProvReceiptsScope registry={registry}>
+        <div
+          data-note-shell=""
+          {...{ [marker.attr]: marker.value, [`${marker.attr}-open`]: open ? "" : undefined }}
+          data-anatomy="L7"
+          className={`spine-row evt-row evt-row-target spine-seg pane-row relative ${scale.cardRounded}`}
+          {...rowClick}
+        >
+          <div className="spine-cell">
+            <SpineRowContext.Provider value={BESIDE_WORDS}>
+              <SpineColumn icon={icon} isLast={isLast} {...spine} />
+            </SpineRowContext.Provider>
+          </div>
+          <div
+            className="group/evt disc-row disc-row-slow pane-row-title cursor-pointer max-sm:mt-0.5 outline-none"
+            data-pane-title=""
+            {...disclosureProps<HTMLDivElement>(open, panelId, toggle, "role")}
+            aria-label={label}
+          >
+            <span className="min-w-0">{header}</span>
+            {meta}
+            <span className="inline-flex h-5 items-center" data-evt-head-chev="">
+              <DiscChevron isOpen={open} />
+            </span>
+          </div>
+          {open && (
+            <div className="spine-content">
+              <div
+                id={panelId}
+                // On a phone the body runs from the line to the row's end, so
+                // the line stays clear beside it.
+                className="spine-body cursor-auto max-sm:col-span-full! max-sm:mt-2 max-sm:pl-[calc(var(--spine-gutter)+var(--spine-flank-l)+var(--spine-pill-w,24px))]"
+                data-row-body=""
+              >
+                {children}
+              </div>
+            </div>
+          )}
+        </div>
+      </ProvReceiptsScope>
+    );
 
   return (
     <ProvReceiptsScope registry={registry}>
@@ -215,9 +274,7 @@ function NoteInRow({ icon, isLast = false, label, marker, header, children, meta
                 // (note-gap.tsx). Under it: the caption, centred on the spine
                 // on the page's ground — the date alone, as an event row's
                 // phone caption carries no words.
-                <div
-                  className={`flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 ${pane ? "sm:pl-3 sm:pr-3" : "sm:pr-[52px]"}`}
-                >
+                <div className="flex min-h-14 flex-wrap items-center gap-1.5 pb-3 pl-5 pr-5 pt-4 max-sm:min-h-0 max-sm:justify-center max-sm:px-7 max-sm:pb-2.5 max-sm:pt-1.5 sm:pr-[52px]">
                   <span
                     className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs leading-5 max-sm:flex-wrap max-sm:justify-center max-sm:px-2 sm:contents"
                     style={{ backgroundColor: "var(--spine-ground, var(--background))" }}
