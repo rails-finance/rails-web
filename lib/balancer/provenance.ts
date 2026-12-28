@@ -11,6 +11,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { BalPosition } from "@/lib/balancer/position";
 import { stakedOf, walletRow } from "@/lib/balancer/position";
+import type { BalEvent, BalReading } from "@/lib/balancer/position-events";
 import { balChain } from "@/lib/balancer/chains";
 import {
   BALANCER_VAULT,
@@ -317,4 +318,81 @@ export function foundThrough(r: Partial<BalPositionsRead>): number | null {
   const tail = r.sources?.find((s) => s.source === "tail");
   if (tail?.unread == null) return null;
   return r.sources?.find((s) => s.source === "index")?.to ?? tail.from - 1;
+}
+
+// ── the history (the shared position page) ─────────────────────────────────
+
+const LOG: Partial<Record<BalEvent["kind"], string>> = { add: "LiquidityAdded", remove: "LiquidityRemoved" };
+
+const historyVia = (c: BalReceiptContext) =>
+  `rails-server · position index${c.r.transfers ? ` through block ${n(c.r.transfers.throughBlock)}` : ""}, then eth_getLogs to ${n(c.r.head.block)}`;
+
+/** A figure of one event: the BPT it moved, one of its tokens, or the BPT held after it. */
+export function balEventProv(part: "bpt" | "after" | { token: number }, e: BalEvent, c: BalReceiptContext): Provenance {
+  const { p, r } = c;
+  const source = { block: e.block, txHash: e.txHash };
+  const where = `at ${at(e)}`;
+  const base = { pclass: "emitted" as const, source, contract: vaultC(r), via: historyVia(c) };
+  if (part === "after")
+    return {
+      ...base,
+      kind: "derived",
+      summary: `BPT held after this event — the BPT this wallet's events up to this one add up to, in the wallet and staked, ${where}.`,
+      formula: "Σ BPT added and received − Σ BPT removed and sent",
+      inputs: [derived("events counted", n(e.n)), chain("BPT after, raw", e.after.heldRaw ?? "not known")],
+    };
+  if (typeof part === "object") {
+    const t = p.tokens[part.token];
+    return {
+      ...base,
+      kind: "chain",
+      summary: `${t.symbol} — the ${t.symbol} (${t.address}) this event ${e.kind === "add" ? "put into" : "took out of"} the pool, from the Vault's ${LOG[e.kind]} ${where}.`,
+      inputs: [chain(`${LOG[e.kind]} · amounts[${part.token}]`, fig(e.amounts?.[part.token] ?? 0))],
+    };
+  }
+  return {
+    ...base,
+    kind: "chain",
+    summary: `BPT — the amount in the Vault's Transfer of this pool's BPT${LOG[e.kind] ? ` ${e.kind === "add" ? "minted" : "burned"} with this ${LOG[e.kind]}` : ""} ${where}.`,
+    inputs: [
+      chain("Transfer · value", e.sharesRaw ?? "not known"),
+      ...(e.other ? [chain("the other address", e.other)] : []),
+    ],
+  };
+}
+
+/** A change in the pool's value per BPT between two readings. */
+export function growthProv(change: number, from: BalReading, to: BalReading, c: BalReceiptContext): Provenance {
+  return {
+    kind: "derived",
+    pclass: "state",
+    source: { block: to.block },
+    summary: `BPT rate — the pool's value per BPT at ${at(to)} over the same read at ${at(from)}, less one. It is the pool's invariant over its BPT total supply, in the invariant's units, so it gives a change and no worth. In a weighted pool it leaves out price moves between the tokens.`,
+    contract: vaultC(c.r),
+    via: via(`blocks ${n(from.block)} and ${n(to.block)}`),
+    formula: "getBptRate(pool) at the later block ÷ getBptRate(pool) at the earlier one − 1",
+    inputs: [
+      chain(`getBptRate · block ${n(from.block)}`, fig(from.rate)),
+      chain(`getBptRate · block ${n(to.block)}`, fig(to.rate)),
+      derived("change", `${fig(change * 100)}%`),
+    ],
+  };
+}
+
+/** The tokens every add put in, or every remove took out. */
+export function totalProv(
+  kind: "add" | "remove",
+  t: { events: number; amounts: readonly number[] },
+  c: BalReceiptContext,
+): Provenance {
+  return {
+    kind: "derived",
+    pclass: "emitted",
+    source: { block: c.r.head.block },
+    summary: `${kind === "add" ? "Put in" : "Taken out"} — each token the Vault's ${LOG[kind]} events for this wallet moved, added up over ${n(t.events)} ${t.events === 1 ? "event" : "events"}.`,
+    contract: vaultC(c.r),
+    via: historyVia(c),
+    formula: `Σ ${LOG[kind]} · amounts[i] ÷ 10^decimals[i]`,
+    inputs: c.p.tokens.map((tok, i) => derived(tok.symbol, fig(t.amounts[i]))),
+  };
 }

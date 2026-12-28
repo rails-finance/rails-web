@@ -7,15 +7,18 @@ import { BalancerPositionPage, balancerTabName } from "@/components/protocol/bal
 
 interface Props {
   params: Promise<{ pool: string; wallet: string }>;
+  /** `?fixture=<name>`: on a preview or in local dev, a made-up answer
+   *  (lib/balancer/position-page-fixture.ts). */
+  searchParams?: Promise<{ fixture?: string | string[] }>;
 }
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { pool, wallet } = await params;
   // The pool's symbol and the wallet, as the card names the share, off the read
   // the page makes (the same `cache()` entry); the pool alone where it did not answer.
-  const named = await balancerTabName(1, pool, wallet);
+  const named = await balancerTabName(1, pool, wallet, searchParams);
   return positionMetadata({
     session: "balancer-v3",
     subject: named?.subject ?? pool,
@@ -24,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { pool, wallet } = await params;
-  return <BalancerPositionPage chainId={1} pool={pool} wallet={wallet} />;
+  return <BalancerPositionPage chainId={1} pool={pool} wallet={wallet} search={searchParams} />;
 }

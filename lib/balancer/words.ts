@@ -96,6 +96,87 @@ export const rateText = (p: BalPosition): string => (p.rateChange == null ? "—
 export const rateSub = (p: BalPosition): string =>
   p.rateChange == null ? (p.then ? CARD_WORDS.rateUnread : CARD_WORDS.rateYoung) : CARD_WORDS.rateSub;
 
+/** "0.5 ETH", "0.5 ETH and 1,200 USDC", "1 A, 2 B and 3 C". */
+export const listed = (xs: readonly string[]): string =>
+  xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+
+/** What an event's card says of a figure it lacks, and of how it moved. */
+export const EVENT_WORDS = {
+  noShares: {
+    above_reach: "The BPT this event moved is not in Rails's record yet.",
+    past_cap: "The BPT this event moved is older than one read of this wallet returns.",
+    unmatched: "Rails could not match one amount of BPT to this event.",
+  },
+  noSharesShort: { above_reach: "not recorded yet", past_cap: "not read", unmatched: "not matched" },
+  heldUnknown: "The BPT held after this event is not known.",
+  unmatched: (kind: "minted" | "burned") =>
+    `Rails could not match this ${kind === "minted" ? "mint to one add" : "burn to one remove"} in the transaction.`,
+  stake: "Staked BPT is still the wallet's, so its share of the pool did not change.",
+  uneven: (kind: "add" | "remove", liquidityKind: number) =>
+    liquidityKind === 3 && kind === "add"
+      ? "It was a donation: the tokens went to every holder of the pool, and no BPT was minted for them."
+      : liquidityKind >= 3
+        ? "The pool's own rules set the amounts."
+        : "The tokens did not move in the pool's proportions, so the pool charged a swap fee on the difference.",
+  valueReading: "The BPT rate at this event is still being read.",
+  valueFailed: "The BPT rate at this event was not read.",
+  valueWhy: {
+    refused: "The pool gave no BPT rate at this block.",
+    no_data: "The pool gave no BPT rate at this block.",
+    read_failed: "The BPT rate at this event was not read.",
+  },
+  valuePast: "The BPT rate is read at this wallet's 40 newest event blocks, and this event is older.",
+  valueAbove: "The BPT rate at this event is not in Rails's record yet.",
+};
+
+/** The shared position page's overview and Explanation. */
+export const OVERVIEW = {
+  valueTip: (since: "event" | "window") =>
+    `How much the BPT rate, the pool's value per BPT, changed ${
+      since === "event" ? "since this wallet's first event with a reading" : "over the last 30 days"
+    }. It grows with the swap fees the pool keeps and its tokens' yield. In a weighted pool it leaves out price moves between the tokens.`,
+  heldTip: "Balancer Pool Tokens (BPT): the wallet's shares of the pool.",
+  stakedTip: "BPT the wallet staked in the pool's gauge, which holds it for the wallet. It counts in the share.",
+  receivedTip: "When BPT of this pool first came to this wallet.",
+  feeTip: "What the pool charges on each swap. The part it keeps raises the BPT rate.",
+  statusTip: (p: Pick<BalPosition, "paused" | "recoveryMode">) =>
+    p.recoveryMode
+      ? "In recovery mode, holders can withdraw in proportion to their share."
+      : "A paused pool takes no swaps, adds or removes until it reopens.",
+  putIn: {
+    label: "Put in",
+    tip: "The tokens this wallet's adds put into the pool. BPT it received by transfer is not in it.",
+    none: "its BPT came by transfer",
+  },
+  takenOut: {
+    label: "Taken out",
+    tip: "The tokens this wallet's removes took out of the pool. BPT it sent away is not in it.",
+    none: "its BPT left by transfer",
+  },
+  whileHeld: "BPT rate while held",
+  whileHeldTip:
+    "How much the BPT rate, the pool's value per BPT, changed from this wallet's first event with a reading to its last. In a weighted pool it leaves out price moves between the tokens.",
+  neverWord: "Never held",
+  withdraw: "It can be withdrawn for its part of each token the pool holds, and swaps change that mix.",
+  paused: "The pool is paused, so nothing can be added or withdrawn until it reopens.",
+  recovery: "The pool is in recovery mode, where BPT can still be withdrawn for its part of each token.",
+  noPrices:
+    "Balancer states a pool's value in the pool's own tokens and in no dollars, so this page has no dollar price.",
+  sinceEvent: "The first reading is at this wallet's first event with one.",
+  sinceWindow: "No reading at one of this wallet's events was available, so this is the last 30 days.",
+  valueBullets: [
+    "It is the pool's value per BPT, the same for every holder. Swap fees the pool keeps and its tokens' yield raise it.",
+    "The pool counts it in units of its own, so this page gives its change and no worth.",
+    "In a weighted pool it leaves out price moves between the tokens. The tokens above count them.",
+  ],
+  valuesFailed: "The readings at this wallet's events did not answer.",
+  valuesUnread: (n: number) =>
+    `The BPT rate was not read at ${n.toLocaleString("en-US")} of this wallet's event blocks.`,
+  valuesLeft: (n: number) =>
+    `It is read at the 40 newest event blocks, which leaves out ${n.toLocaleString("en-US")} older ${n === 1 ? "event" : "events"}.`,
+  compareTitle: "The table of 30 days ago and now",
+};
+
 export const READOUT = {
   /** The section's heading: the window where the pool has a past read, the present where it has none. */
   title: (p: BalPosition) => (p.then ? "Last 30 days" : "Pool now"),

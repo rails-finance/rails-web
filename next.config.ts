@@ -240,6 +240,7 @@ const nextConfig: NextConfig = {
           "/ethereum/pendle/[wallet]/[market]": ["./scripts/fixtures/pendle-position-page/**"],
           "/ethereum/uniswap-v3/position/[id]": ["./scripts/fixtures/uniswap-position-page/**"],
           "/ethereum/uniswap-v4/position/[id]": ["./scripts/fixtures/uniswap-position-page/**"],
+          "/ethereum/balancer-v3/position/[pool]/[wallet]": ["./scripts/fixtures/balancer-position-page/**"],
           "/ethereum/sky-savings/[holder]": ["./scripts/fixtures/sky-savings-position-page/**"],
           "/ethereum/pwn/[wallet]": ["./scripts/fixtures/pwn-position-page/**"],
           "/ethereum/pwn/[wallet]/event/[eventId]": ["./scripts/fixtures/pwn-position-page/**"],
