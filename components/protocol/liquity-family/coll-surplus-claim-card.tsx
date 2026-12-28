@@ -83,6 +83,7 @@ export function CollSurplusClaimCard({
       label: "Claimable collateral",
       value: "0",
       symbol: d.symbol,
+      address: d.address,
       prov: amountProv,
       transition: {
         before: fig(d.amount),
@@ -101,6 +102,7 @@ export function CollSurplusClaimCard({
             value: d.paidRaw != null ? exactOf(d.paidRaw, d.decimals) : fig(d.paid),
             display: fig(d.paid),
             symbol: d.symbol,
+            address: d.address,
             prov: claimPaidProv(d, at),
             usd:
               price != null
@@ -151,7 +153,16 @@ export function CollSurplusClaimCard({
       number: eventNumber,
     },
     spine: {
-      tokens: [{ symbol: d.symbol, direction: "left", value: d.amount, verb: "claimed", side: "collateral" }],
+      tokens: [
+        {
+          symbol: d.symbol,
+          address: d.address,
+          direction: "left",
+          value: d.amount,
+          verb: "claimed",
+          side: "collateral",
+        },
+      ],
       isLast: !!isLast,
     },
     head: {
@@ -174,6 +185,7 @@ export function CollSurplusClaimCard({
               ? [
                   {
                     symbol: d.symbol,
+                    address: d.address,
                     usd: price,
                     format: fmtUsd,
                     info: priceProv,

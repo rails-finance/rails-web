@@ -1,6 +1,6 @@
 // Run by scripts/test/listing-native-eth.test.mjs through tsx: the icon each
 // listing, and Compound V2's and Fluid's position cards, draw for native ETH, on an open row and an ended one, and for WETH.
-import { h, markup } from "./market-loaders.mjs";
+import { A, h, markup } from "./market-loaders.mjs";
 
 const { PositionsTable } = await import("@/components/shared/positions-table");
 const { LIQUITY_V1_POSITIONS_TABLE } = await import("@/components/protocol/liquity-v1/positions-table");
@@ -152,6 +152,82 @@ const fluidEventCards = (symbol) =>
       .join(""),
   );
 
+// The titles of the event pages, each family's own.
+const { EventPageTitle } = await import("@/components/shared/event-page-aside");
+const { NATIVE } = await import("@/lib/shared/asset-roster");
+const { compoundV2EventTitle } = await import("@/lib/compound-v2/explorer");
+const { fluidEventTitle } = await import("@/lib/fluid/explorer");
+const { liquityV1EventTitle } = await import("@/lib/liquity-v1/explorer");
+const { cowTradeTitle } = await import("@/lib/cow/explorer");
+const { pendleEventTitle } = await import("@/lib/pendle/explorer");
+const { aaveV3EventTitle } = await import("@/lib/aave-v3/explorer");
+const heading = (title) => marks(markup(h(EventPageTitle, { title })));
+const event = (protocol, data) => ({ ...run(protocol, data)[0], actionLabel: "Moved", flows: [], wallet: who });
+const fluidTitle = (supplySymbol) =>
+  heading(fluidEventTitle(event("fluid", { eventType: "operate", supplySymbol, borrowSymbol: "USDC", colDelta: "2" })));
+const cowLeg = (symbol) => ({ address: A(3), symbol, decimals: 18 });
+const cowTitle = (placedBy) =>
+  heading(
+    cowTradeTitle(
+      { sellAmount: "2000000000000000000", buyAmount: "3000000000000000000", placedBy },
+      { ...cowLeg("WETH"), address: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2" },
+      cowLeg("COW"),
+    ),
+  );
+
+// The rows a wallet's page and Compound V2's market list draw.
+const { LIQUITY_V1_WALLET_TABLES } = await import("@/components/wallet/tables/liquity-v1");
+const pendingEth = (kind) =>
+  LIQUITY_V1_WALLET_TABLES.find((t) => t.kind === kind)
+    .parts.sides.find((s) => s.label === "Pending ETH")
+    .peak.held({ card: { kind, row: { eth_gain_raw: "2000000000000000000" } } })[0].address;
+const { comptrollerMarketModel } = await import("@/lib/comptroller/product");
+const { CETH_ADDRESS } = await import("@/lib/compound-v2/asset-catalog");
+const cEthMarket = {
+  key: CETH_ADDRESS,
+  market: CETH_ADDRESS,
+  marketSymbol: "cETH",
+  underlying: null,
+  symbol: "ETH",
+  decimals: 18,
+  priceHasFeed: true,
+};
+const marketAsset = comptrollerMarketModel({
+  family: "compound-v2",
+  blockNumber: 1,
+  readBy: null,
+  markets: [cEthMarket],
+  failed: false,
+}).data.reserves.rows[0].asset;
+
+// A Liquity V1 owner's claim of the collateral a closed Trove left.
+const { CollSurplusClaimCard } = await import("@/components/protocol/liquity-family/coll-surplus-claim-card");
+const { collSurplusClaimEvent } = await import("@/lib/shared/liquity-coll-surplus-claim");
+const claimCard = (address) =>
+  marks(
+    markup(
+      h(CollSurplusClaimCard, {
+        event: collSurplusClaimEvent({
+          source: {
+            surplus: 2,
+            surplusRaw: "2000000000000000000",
+            pool: A(4),
+            claimed: { txHash: "0x1", logIndex: 1, block: 2, timestamp: 2, paidRaw: "2000000000000000000" },
+          },
+          family: "liquity-v1",
+          protocolName: "Liquity V1",
+          chainId: 1,
+          symbol: "ETH",
+          address,
+          owner: who,
+          creditTx: "0x2",
+          creditKind: "redemption",
+          creditAt: 1,
+        }),
+      }),
+    ),
+  );
+
 process.stdout.write(
   `${JSON.stringify({
     liquityV1: icons(LIQUITY_V1_POSITIONS_TABLE, trove),
@@ -222,6 +298,49 @@ process.stdout.write(
         { txHash: "0x1", blockNumber: 20_000_000 },
       ).pricePills.find((p) => p.symbol === "ETH").address,
     ),
+    titleCompoundV2: heading(
+      compoundV2EventTitle(
+        event("compound-v2", { eventType: "mint", market: "eth", marketSymbol: "ETH", assetsDelta: "2" }),
+      ),
+    ),
+    titleFluid: fluidTitle("ETH"),
+    titleFluidWeth: fluidTitle("WETH"),
+    titleV1: heading(
+      liquityV1EventTitle(event("liquity-v1", { eventType: "openTrove", collDelta: "2", debtDelta: "0" })),
+    ),
+    titleCow: cowTitle("ethflow"),
+    titleCowWeth: cowTitle(null),
+    titlePendle: heading(
+      pendleEventTitle(
+        {
+          kind: "buy_pt",
+          event: "Swap",
+          txHash: "0x1",
+          logIndex: 1,
+          block: 1,
+          timestamp: 1,
+          legs: [{ leg: "token", token: `0x${"0".repeat(40)}`, amount: "2000000000000000000" }],
+        },
+        null,
+        { [`0x${"0".repeat(40)}`]: { symbol: "ETH", decimals: 18 } },
+        who,
+      ),
+    ),
+    titleAaveV3: heading(
+      aaveV3EventTitle(
+        event("aave-v3", {
+          eventType: "swap",
+          amount: "2",
+          reserveSymbol: "USDC",
+          swap: { kind: "withdraw_and_swap", receivedAmount: "2", receivedSymbol: "ETH", receivedAsset: NATIVE },
+        }),
+        "ethereum",
+      ),
+    ),
+    walletDeposit: chip(pendingEth("liquity-v1-deposit")),
+    walletStake: chip(pendingEth("liquity-v1-stake")),
+    cEthMarket: chip(marketAsset.address),
+    v1Claim: claimCard(NATIVE),
     cEthCards: marks(cEthCards.join("")),
     fluidWeth: icons(FLUID_POSITIONS_TABLE, fluid("WETH")),
   })}\n`,

@@ -3689,6 +3689,8 @@ export interface CollSurplusClaimContext {
   protocolName: string;
   /** Collateral symbol as the page shows it. */
   symbol: string;
+  /** Its address, for its icon: native ETH's, on Liquity V1. */
+  address?: string;
   decimals: number;
   /** The branch's CollSurplusPool. */
   pool: string;
