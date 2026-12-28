@@ -52,7 +52,7 @@
 //     on the close day, and the price line draws no day after it (ruling 14);
 //   - at 390 a tap on a row selects it, opens the event view and moves the
 //     cursor to the event's day; Escape on the how-to-read leaves the view open.
-// On a Maple account, whose rows keep a ⋮: at 390 it holds "View on chart",
+// On a vault holder's page, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
 // the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
 // on Liquity V2.
@@ -1206,8 +1206,6 @@ const PAGES = [
   {
     id: "maple 0xc4ec",
     path: "/ethereum/maple/0xc4ec216635491a6d08cfe4537ed4dd767212d8c1",
-    // Its rows hold "View on chart" in their ⋮.
-    phoneMenu: true,
     lwOnly: true,
     family: { kind: "pool" },
     unit: "token",
@@ -1232,6 +1230,8 @@ const PAGES = [
   {
     id: "aave umbrella stkwaEthUSDC holder 0x5a2a",
     path: "/ethereum/aave-v3/vaults/0x6bf183243fdd1e306ad2c4450bc7dcf6f0bf8aa6/0x5a2a98d3c9720734c2fca8d5ec808b073c047ccd",
+    // Its rows hold "View on chart" in their ⋮.
+    phoneMenu: true,
     lwOnly: true,
     family: { kind: "vault" },
   },
@@ -3314,14 +3314,17 @@ async function checkFamilyLine(page, tag, pg) {
       );
   } else if (kind === "pool") {
     const pool = line.key.split(":")[1];
+    // Beside a pane the overview states each pool's shares and their rate.
     const card = await page
       .$$eval(
-        "[data-panel-row]",
-        (rows, pool) => {
-          const r = rows.find((e) => (e.getAttribute("data-panel-row") ?? "").toLowerCase() === `shares-${pool}`);
-          return r?.textContent?.match(/@\s*(\d+\.\d{4})/)?.[1] ?? "";
+        pane ? `[data-first-view-figure]${OVERVIEW_ONLY}` : "[data-panel-row]",
+        (rows, [pool, v]) => {
+          const rate = (r) => r?.textContent?.match(/@\s*(\d+\.\d{4})/)?.[1];
+          const own = rows.find((e) => (e.getAttribute("data-panel-row") ?? "").toLowerCase() === `shares-${pool}`);
+          const all = (own ? [own] : rows).map(rate).filter(Boolean);
+          return all.find((r) => r === v) ?? all[0] ?? "";
         },
-        pool,
+        [pool, v.toFixed(4)],
       )
       .catch(() => "");
     if (open)
