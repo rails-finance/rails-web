@@ -11,10 +11,12 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CHAINS } from "@/lib/shared/chains";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { csvCell, isoDate } from "@/lib/shared/events-to-csv";
+import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
 import { movedByFlows, type MovedAmount } from "@/lib/shared/moved-amount";
-import { NOT_READ, overviewMarkdown } from "@/lib/shared/overview-markdown";
+import { moreMarkdown, NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { actionCell, fmtUtc, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import { TERM_NOTES } from "@/lib/shared/term-notes";
 import { formatExactDecimal } from "@/lib/utils/format";
 
 export interface PositionExportsInput {
@@ -44,6 +46,8 @@ export interface PositionExportsInput {
   listNote?: string | null;
   /** The page's tables, after the overview. */
   tables?: () => string[];
+  /** The newest events in the page's sentences, and into `notes` the key of each note their marked words open. */
+  told?: (notes: Set<string>) => ExportedEvent[];
   /** The whole history for the CSV, where the page holds part of it and has a
    *  read that answers with all of it; rejects where that read fails. */
   whole?: () => Promise<WholeHistory>;
@@ -137,12 +141,17 @@ function markdown(p: PositionExportsInput): string {
         : rows.length < held.length || cut
           ? `the newest ${listed} of ${total}, oldest first`
           : `all ${listed}, oldest first`;
+  const drawn = document.querySelector("[data-first-view-stack]");
+  const notes = new Set(p.told ? overviewNotes(drawn) : []);
+  const told = p.told?.(notes) ?? [];
+  const counted = p.uncounted || tl.olderCountIsFloor ? null : tl.olderCount + held.length;
+  const said = sentencesNote(told.length, rows.length, counted, cut == null || p.whole != null);
   const out = [
     `# ${p.title}`,
     "",
     `> Snapshot of [this Rails page](${origin}${pathname}${search}) taken ${fmtUtc(Date.now() / 1000)}` +
       `${block ? `, its figures read at block ${n(Number(block))}` : ""}. ` +
-      `"${NOT_READ}" marks a figure the page has no answer for. Not financial advice.`,
+      `"${NOT_READ}" marks a figure the page has no answer for. ${said ? `${said} ` : ""}Not financial advice.`,
     "",
     ...(chain ? [`- **Network:** ${chain.name}`] : []),
     `- **Status:** ${p.status}`,
@@ -150,11 +159,12 @@ function markdown(p: PositionExportsInput): string {
     "",
     "## Overview",
     "",
-    ...(overviewMarkdown(document.querySelector("[data-first-view-stack]")) ?? [
-      "This page does not draw an overview.",
-    ]),
+    ...(overviewMarkdown(drawn) ?? ["This page does not draw an overview."]),
+    ...(p.told ? ["", ...moreMarkdown(drawn)] : []),
     ...(p.tables?.() ?? []),
     "",
+    ...sentencesMarkdown(told),
+    ...notesMarkdown(notes, TERM_NOTES),
   ];
   if (p.historyNotRead) return [...out, `## Events (${NOT_READ})`, "", p.historyNotRead, ""].join("\n");
   out.push(`## Events (${heading})`, "");
