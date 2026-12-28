@@ -89,7 +89,6 @@ import { LiquityFlowsNote, troveLives } from "@/lib/shared/liquity-flows-explana
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { computeBasedollarEconomics, basedollarLifetimeWithOpening } from "@/lib/basedollar/economics";
 import {
-  liquityForkEconomicsExplanation,
   liquityForkEconomicsContent,
   liquityForkRedemptionOutcome,
 } from "@/lib/shared/liquity-fork-economics-explanation";
@@ -171,6 +170,8 @@ export default function BasedollarTroveDetail({
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
   const [chain, setChain] = useState<LiquityForkTroveChainResponse | null>(null);
+  /** The live read has ended, whatever came. */
+  const [chainSettled, setChainSettled] = useState(false);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   // Standing display framing (risk view) — a global preference, so the reader's
@@ -257,6 +258,8 @@ export default function BasedollarTroveDetail({
         if (!cancelled && !data.chainStale) setChain(data);
       } catch {
         // Index-derived surfaces already render; the risk layer just stays off.
+      } finally {
+        if (!cancelled) setChainSettled(true);
       }
     })();
     return () => {
@@ -630,14 +633,14 @@ export default function BasedollarTroveDetail({
                     scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                     read={flows.read}
                     explanation={
-                      <div className="space-y-2 text-sm text-rb-500">
-                        {liquityForkEconomicsExplanation(towerData, forkOpts)}
+                      <div className="text-sm text-ink-body">
                         <LiquityFlowsNote
-                          collSymbol={view.collateralType}
+                          timeline={flows.timeline}
+                          now={view.status !== "open" || chain?.priceUsd ? "known" : chainSettled ? "unread" : "out"}
                           debtSymbol={DEBT_SYMBOL}
+                          surplusClaimed={surplus?.claimed != null}
                           unpriced={unpricedEvents(flows.events)}
                           lives={troveLives(flows.events)}
-                          zombie={chain?.status === "zombie"}
                           shutDown={shutdown != null}
                         />
                       </div>

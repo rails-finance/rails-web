@@ -36,9 +36,11 @@ const { MORPHO_SIDES } = await get("components/protocol/morpho/morpho-flows-note
 const { MakerFlowsNote, makerPhrases } = await get("components/protocol/makerdao/makerdao-flows-note.tsx");
 const { makerFlowBuckets, makerFlowEvents, makerFlowTimeline, makerPricing, MK, replayMaker } =
   await get("lib/makerdao/flows.ts");
-const { LiquityV1FlowsNote, liquityV1Phrases } = await get("lib/shared/liquity-flows-explanation.tsx");
+const { LiquityFlowsNote, LiquityV1FlowsNote, liquityV1Phrases, liquityV2Phrases, troveLives } = await get(
+  "lib/shared/liquity-flows-explanation.tsx",
+);
 const { liquityV1FlowEvents } = await get("lib/liquity-v1/flows.ts");
-const { liquityFlowBuckets, liquityFlowTimeline } = await get("lib/shared/liquity-flows.ts");
+const { liquityFlowBuckets, liquityFlowTimeline, liquityForkFlowEvents } = await get("lib/shared/liquity-flows.ts");
 const { dailyPricesFromAnswer } = await get("lib/api/fetch-daily-prices.ts");
 const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
 const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
@@ -69,6 +71,7 @@ const FAMILIES = {
   "Aave V3 on Base": [AAVE_V3_BASE_PHRASES, AAVE_V3_BASE_FLOW_BUCKETS],
   MakerDAO: [makerPhrases("DAI"), makerFlowBuckets("DAI")],
   "Liquity V1": [liquityV1Phrases(false), liquityFlowBuckets(false, "v1")],
+  "Liquity V2 and its forks": [liquityV2Phrases("BOLD", false), liquityFlowBuckets(false)],
   Dolomite: [DOLOMITE_PHRASES, dolomiteFlowBuckets()],
   "Compound V3": [
     compoundPhrases("USDC"),
@@ -675,4 +678,48 @@ test("LlamaLend: what soft liquidation sold, what it received, and a liquidation
   assert.match(unread["open-interest"], /holds and owes now was not read in full/);
   assert.doesNotMatch(unread["open-interest"], /leaving|Later/);
   assert.doesNotMatch(unread["closed-repaid"], /not read/);
+});
+
+/** A fork Trove sample's text. */
+function forkText(name, { live = true, shutDown = false, change = {} } = {}) {
+  const j = JSON.parse(
+    readFileSync(new URL(`../fixtures/liquity-fork-trove-page/${name}.json`, import.meta.url), "utf8"),
+  );
+  const events = liquityForkFlowEvents(j.events, () => true);
+  const chain = j.chain && { ...j.chain, ...change };
+  const timeline = liquityFlowTimeline(events, {
+    collSymbol: "weETH",
+    debtSymbol: "ebUSD",
+    surplusClaimed: false,
+    now: 1.8e9,
+    live:
+      live && chain
+        ? {
+            price: chain.priceUsd,
+            coll: chain.entireColl,
+            debt: chain.entireDebt,
+            batchFee: chain.accruedBatchManagementFee,
+            redistColl: chain.redistCollGain,
+            redistDebt: chain.redistDebtGain,
+          }
+        : null,
+  });
+  const props = { timeline, debtSymbol: "ebUSD", surplusClaimed: false, unpriced: 0, lives: troveLives(events) };
+  return text(h(LiquityFlowsNote, { ...props, shutDown, now: !chain || live ? "known" : "unread" }));
+}
+
+test("Liquity V2's forks: the sums close on price moves and on interest, which stops at a shutdown", () => {
+  const open = forkText("ebisu-sample");
+  assert.match(open, /\$913 taken by redemptions\. Price moves added \$3\.6K, leaving \$8\.9K supplied\./);
+  assert.match(open, /\$926 redeemed\. Later interest added \$4, leaving \$2\.1K owed\.$/);
+  assert.match(forkText("ebisu-sample", { shutDown: true }), /Later interest, up to the branch&#x27;s shutdown, added/);
+  assert.match(forkText("ebisu-closed"), /took in \$253 from liquidated Troves;[\s\S]* and \$3\.0K redeemed\.$/);
+  const unread = forkText("asymmetry-dormant", { live: false });
+  assert.match(unread, /holds and owes now was not read/);
+  assert.doesNotMatch(unread, /leaving|Later|Price moves/);
+  // What the live read counts since the last event is on its line, not in the interest.
+  assert.match(
+    forkText("ebisu-sample", { change: { redistDebtGain: 100, entireDebt: 2205.1 } }),
+    /took on \$100 of debt from liquidated Troves; .*Later interest added \$4,/,
+  );
 });

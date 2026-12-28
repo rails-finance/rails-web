@@ -1,76 +1,105 @@
-// The Lifetime flows panel's Explanation lines for a Liquity-family Trove
-// (lib/shared/liquity-flows.ts): what each side's lines are, what the two
-// remainders hold, the prices, and how a closed life and a zombie read.
+// The text of a Liquity-family Trove's lifetime flows (lib/shared/liquity-flows.ts):
+// each side's lines and what closes them, and what the record lacks.
 
 import type { ReactNode } from "react";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { carriedBullet, FlowsBullets, stillOpen } from "@/components/shared/flows-text";
 import { LIQUITY_V1_RECEIPT_READS } from "@/lib/liquity-v1/receipt-reads";
-import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
+import { flowSums, heldNow, type FlowPhrases, type FlowSums } from "@/lib/shared/flow-sums";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { LQ } from "@/lib/shared/liquity-flows";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
-export interface LiquityFlowsNoteProps {
-  collSymbol: string;
-  debtSymbol: string;
-  /** Events whose row carries no price of their own. */
-  unpriced: number;
-  /** The Trove closed and was opened again at least once. */
-  lives: number;
-  zombie: boolean;
-  /** The collateral between events is at the branch's daily price. */
-  daily?: boolean;
-  /** The branch shut down (ui-jobs 612): interest stopped then, and the Trove
-   *  takes no new debt. */
-  shutDown?: boolean;
+/** The sums with what the live read counts since the last event, as the chart's
+ *  last stop has them. */
+function sumsToday(timeline: FlowTimeline): FlowSums {
+  const sums: Record<string, number | null> = { ...flowSums(timeline) };
+  for (const { bucket, usd } of timeline.live.pending ?? [])
+    if (sums[bucket] !== null) sums[bucket] = usd == null ? null : (sums[bucket] ?? 0) + usd;
+  return sums;
 }
 
+export interface LiquityFlowsNoteProps {
+  timeline: FlowTimeline | null;
+  /** What the Trove holds and owes: "known" where it is closed or the live read
+   *  answered with a price, "out" while that read is. */
+  now: "known" | "out" | "unread";
+  debtSymbol: string;
+  /** The collateral a liquidation left over was claimed. */
+  surplusClaimed: boolean;
+  /** Events whose row carries no price of their own. */
+  unpriced: number;
+  /** The Trove's lives (it closed and opened again). */
+  lives: number;
+  /** The branch shut down (ui-jobs 612): interest stopped then. */
+  shutDown: boolean;
+}
+
+/** A Liquity V2 or fork Trove's lines. */
+export const liquityV2Phrases = (debtSymbol: string, surplusClaimed: boolean, shutDown = false): FlowPhrases => ({
+  collIn: [
+    [LQ.deposited, "deposited {}"],
+    [LQ.redistColl, "took in {} from liquidated Troves"],
+  ],
+  collOut: [
+    [LQ.withdrawn, "{} withdrawn"],
+    [LQ.collRedeemed, "{} taken by redemptions"],
+    [LQ.collLiquidated, "{} liquidated"],
+    [LQ.surplus, surplusClaimed ? "{} left over and claimed" : "{} left over to claim"],
+  ],
+  debtIn: [
+    [LQ.borrowed, `borrowed {} of ${debtSymbol}`],
+    [LQ.interest, "accrued {} of [interest]"],
+    [LQ.upfront, "was charged {} in borrowing fees"],
+    [LQ.batchFee, "was charged {} in batch management fees"],
+    [LQ.redistDebt, "took on {} of debt from liquidated Troves"],
+  ],
+  debtOut: [
+    [LQ.repaid, "{} repaid"],
+    [LQ.debtRedeemed, "{} redeemed"],
+    [LQ.debtLiquidated, "{} liquidated"],
+  ],
+  collIdle: true,
+  debtGrows: shutDown ? "interest, up to the branch's shutdown," : "interest",
+});
+
+/** The text of a Liquity V2 or fork Trove's flows (lib/shared/liquity-flows.ts). */
 export function LiquityFlowsNote({
-  collSymbol,
+  timeline,
+  now,
   debtSymbol,
+  surplusClaimed,
   unpriced,
   lives,
-  zombie,
-  daily = false,
-  shutDown = false,
+  shutDown,
 }: LiquityFlowsNoteProps): ReactNode {
+  if (!timeline) return null;
   return (
-    <div className="space-y-2" data-liquity-flows-note="" data-anatomy="F14">
-      <p>
-        The collateral side adds up to what the Trove holds: {collSymbol} deposited, plus redistribution gains from
-        liquidated Troves, less what was withdrawn, taken by redemptions and liquidated (and, after a liquidation, the
-        surplus left to claim). Each flow is valued at the branch&apos;s price when it happened, so the last line,
-        Market move, is the change in {collSymbol}&apos;s price since each flow.
-      </p>
-      <p>
-        The debt side adds up to what the Trove owes, in {debtSymbol} at its $1 face: borrowed, plus the interest, the
-        upfront fees, the batch management fees and the debt redistributed from liquidated Troves, less what was repaid,
-        redeemed and liquidated. Each event records the debt after it, so the interest to that event is exact; on a
-        batch member it is split into interest and the batch&apos;s fee by their two rates.{" "}
-        {shutDown
-          ? "Interest since the last event is the last line: the interest the Trove's rate built on its recorded debt until its branch shut down, when interest stopped."
-          : "Interest since the last event is the last line: the interest the Trove's rate has built on its recorded debt since then (at today's stop, the Trove's own current figure, with any redistribution and batch fee not yet recorded on their own lines)."}
-      </p>
-      <p>
-        {daily
-          ? "Between the Trove's events its collateral is valued at the branch's price at each day's close: the last price any Trove's operation on the branch recorded that day. A day no Trove touched keeps the day before's."
-          : "No daily price is recorded for the branch yet, so between the Trove's events its collateral keeps the price of its latest event, and a price more than 30 days old is stated as such."}
-        {unpriced === 1 && " One of its events carries no price; its flows take the nearest price before it."}
-        {unpriced > 1 &&
-          ` ${unpriced.toLocaleString("en-US")} of its events carry no price; their flows take the nearest price before them.`}
-      </p>
-      <p>
-        The bars and the sums cover every life of this Trove: a closed life&apos;s flows stay in the bars and the line
-        reads zero while the Trove is closed
-        {lives > 1 ? ` (it has had ${lives} lives)` : ""}. A dormant Trove, redeemed below the minimum debt, still holds
-        its collateral and owes its debt, so both stay solid on the bars
-        {shutDown ? "" : " until its owner closes it or brings it back above the minimum"}
-        {zombie ? "; this Trove is dormant now" : ""}.
-      </p>
-    </div>
+    <ul className="space-y-2" data-liquity-flows-note="" data-anatomy="F14">
+      <FlowsBullets
+        sums={now === "known" ? sumsToday(timeline) : flowSums(timeline)}
+        phrases={liquityV2Phrases(debtSymbol, surplusClaimed, shutDown)}
+        held={heldNow(timeline, now === "known")}
+        lifetimeMarked
+      />
+      {now === "unread" && stillOpen(timeline) && NOT_COMPARED}
+      {lives > 1 && <ExplainBullet>These amounts cover all {lives} lives of this Trove.</ExplainBullet>}
+      {unpriced > 0 && (
+        <ExplainBullet>
+          {unpriced === 1
+            ? "One event records no price, so it takes the price of the priced event nearest before it."
+            : `${unpriced.toLocaleString("en-US")} events record no price, so they take the price of the priced event nearest before them.`}
+        </ExplainBullet>
+      )}
+    </ul>
   );
 }
+
+const NOT_COMPARED = (
+  <ExplainBullet data-today-estimated="">
+    What the Trove holds and owes now was not read, so these amounts are not compared with it.
+  </ExplainBullet>
+);
 
 /** How many lives the replayed events hold: a new life opens on an event
  *  after one that left nothing. */
@@ -172,11 +201,7 @@ export function LiquityV1FlowsNote({
         held={heldNow(timeline, read)}
         lifetimeMarked
       />
-      {!read && stillOpen(timeline) && (
-        <ExplainBullet data-today-estimated="">
-          What the Trove holds and owes now was not read, so these amounts are not compared with it.
-        </ExplainBullet>
-      )}
+      {!read && stillOpen(timeline) && NOT_COMPARED}
       {life && life.of > 1 && (
         <ExplainBullet>
           These amounts cover life {life.n} of {life.of} of this wallet&apos;s Trove; each has its own page.
