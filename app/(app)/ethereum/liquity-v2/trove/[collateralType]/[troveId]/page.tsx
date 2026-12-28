@@ -113,10 +113,16 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
+  // A fixture with no map fixture beside it has no map: the live one is a request.
+  const mapped = !fixture || mapFixture != null;
   const mapOne =
-    detail || !maps || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
+    detail || !maps || !mapped || !tail.trove
+      ? undefined
+      : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
   const mapHref =
-    holder && fullMapShown("liquity-v2") ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
+    holder && fullMapShown("liquity-v2") && mapped
+      ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture)
+      : null;
   const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
     view: "detail",
@@ -141,6 +147,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
               shutdown: fixture.shutdown,
               branchCcr: fixture.branchCcr,
               walletCounts: fixture.walletCounts,
+              redemptions: fixture.redemptions,
             }
           : null
       }

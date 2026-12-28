@@ -18,6 +18,7 @@
 // Pure: tested offline in scripts/verify/verify-redemption-pace.ts.
 
 import type { Provenance } from "@/components/shared/provenance";
+import type { RedemptionReach } from "@/lib/liquity-v2/redemption-reach";
 
 /** One UTC day's total: `amount` in the series' unit, `count` the events. */
 export interface PaceDay {
@@ -45,6 +46,9 @@ export interface ProtocolActivity {
   help: string;
   /** The receipt for a day's figure. */
   prov: (at: PaceDay, dayWord: string) => Provenance;
+  /** The rates the redemptions reached and the position's own, where they were
+   *  read: the chart draws them over the bars (ui-jobs 1233). */
+  reach?: RedemptionReach;
 }
 
 /** "Whole WETH branch · BOLD redeemed a day". */
