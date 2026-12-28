@@ -9,7 +9,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AssetAmount } from "@/components/shared/asset-amount";
-import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, NoAmount } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -119,6 +119,15 @@ export function VaultHolderFirstView({
       />
     </Prov>
   );
+  /** One of the lower figures: the amount, or None. */
+  const lower = (a: RawAmount, info: Provenance): ReactNode =>
+    BigInt(a.raw) === ZERO ? (
+      <Prov info={info}>
+        <NoAmount />
+      </Prov>
+    ) : (
+      amount(a, info)
+    );
   /** An amount said in the summary, with no receipt of its own there. */
   const plain = (a: RawAmount): ReactNode => (
     <span data-prov-exempt="">
@@ -199,7 +208,7 @@ export function VaultHolderFirstView({
         }
       : noSum("Profit or loss", profitTip)),
   };
-  const side = (dir: "in" | "out"): FirstViewFigure => {
+  const side = (dir: "in" | "out", draw = lower): FirstViewFigure => {
     const label = dir === "in" ? "Put in" : "Taken out";
     const tip =
       dir === "in"
@@ -209,7 +218,7 @@ export function VaultHolderFirstView({
       ? {
           label,
           tip,
-          value: amount(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)),
+          value: draw(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)),
         }
       : noSum(label, tip);
   };
@@ -277,7 +286,7 @@ export function VaultHolderFirstView({
     ...(withheld
       ? none("decimals disagree")
       : d.maxWithdraw
-        ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c)) }
+        ? { value: lower(d.maxWithdraw, holdingWithdrawProv(c)) }
         : none(NOT_READ)),
   };
 
@@ -363,7 +372,7 @@ export function VaultHolderFirstView({
           date: never || d.lastAt == null ? null : formatDate(d.lastAt),
           tone: "muted",
         },
-    headlines: never ? [worth] : open ? [worth, profit] : [{ hook: "taken-out", ...side("out") }, profit],
+    headlines: never ? [worth] : open ? [worth, profit] : [{ hook: "taken-out", ...side("out", amount) }, profit],
     summary,
     figures: never
       ? [price]

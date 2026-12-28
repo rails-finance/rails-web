@@ -156,6 +156,9 @@ const SPAN_NOTE = "Whole days up to 90, months of 30.44 days up to two years, th
 
 const NOT_ENDED = "The events listed here do not show the position ending, so this figure is not shown.";
 
+/** A lower figure where there is nothing to state an amount of. */
+export const NoAmount = () => <span className="text-rb-500">None</span>;
+
 /** A closed position's "Open for": the life its page tells; "—" with `unread`
  *  where the page has not read its whole history, and with NOT_ENDED where no
  *  event ended the life (`to` null). */

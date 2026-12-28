@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, NoAmount, openForFigure } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -90,43 +90,55 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
   );
   const sum = (what: Parameters<typeof spSumProv>[0], raw: bigint, symbol: string, echo = false) =>
     fig(raw, symbol, spSumProv(what, c, "detail", dep), echo);
-  const withUnit = (value: ReactNode, symbol: string) => (
-    <>
-      {value} {symbol}
-    </>
-  );
+  /** A lower figure: the amount and its ticker, or None. */
+  const amount = (raw: bigint, symbol: string, info: Provenance): ReactNode =>
+    raw === ZERO ? (
+      <Prov info={info}>
+        <NoAmount />
+      </Prov>
+    ) : (
+      <>
+        {fig(raw, symbol, info)} {symbol}
+      </>
+    );
+  const summed = (what: Parameters<typeof spSumProv>[0], raw: bigint, symbol: string) =>
+    amount(raw, symbol, spSumProv(what, c, "detail", dep));
   const unread = { value: NOT_READ, unavailable: true as const };
   const waits = { value: null, pending: true as const };
 
   // What the events recorded, with what the pool has done since on an open deposit.
-  const total = (what: "burned" | "yieldGain" | "collGain", echo = false): ReactNode | null => {
+  const totalOf = (
+    what: "burned" | "yieldGain" | "collGain",
+  ): { raw: bigint; symbol: string; info: Provenance } | null => {
     const recorded = l[what];
     const symbol = what === "collGain" ? c : S;
-    if (closed || behind) return sum(what, recorded, symbol, echo);
+    if (closed || behind) return { raw: recorded, symbol, info: spSumProv(what, c, "detail", dep) };
     if (!now) return null;
     const since = { burned: now.pendingLoss, yieldGain: now.pendingYield, collGain: now.collSinceTouch }[what];
-    return fig(
-      recorded + since,
+    return {
+      raw: recorded + since,
       symbol,
-      spLifetimeNowProv(what, c, exactUnits(recorded), exactUnits(since), dep),
-      echo,
-    );
+      info: spLifetimeNowProv(what, c, exactUnits(recorded), exactUnits(since), dep),
+    };
   };
-  const lifeFigure = (label: string, tip: string, what: Parameters<typeof total>[0]): FirstViewFigure => {
-    const value = total(what);
+  /** The same figure, said in the summary. */
+  const total = (what: Parameters<typeof totalOf>[0]): ReactNode | null => {
+    const t = totalOf(what);
+    return t && fig(t.raw, t.symbol, t.info, true);
+  };
+  const lifeFigure = (label: string, tip: string, what: Parameters<typeof totalOf>[0]): FirstViewFigure => {
+    const t = totalOf(what);
     return {
       label,
       tip,
-      ...(value != null ? { value: withUnit(value, what === "collGain" ? c : S), ...asOf } : pending ? waits : unread),
+      ...(t ? { value: amount(t.raw, t.symbol, t.info), ...asOf } : pending ? waits : unread),
     };
   };
   const collEarned = lifeFigure(w.collEarned, w.collEarnedTip, "collGain");
   const burned = lifeFigure(w.burned, w.burnedTip, "burned");
 
   const kept: FirstViewFigure[] =
-    l.kept > ZERO
-      ? [{ label: w.yieldKept, tip: tips.yieldKept, value: withUnit(sum("kept", l.kept, S), S), ...asOf }]
-      : [];
+    l.kept > ZERO ? [{ label: w.yieldKept, tip: tips.yieldKept, value: summed("kept", l.kept, S), ...asOf }] : [];
 
   const headlines: FirstViewHeadline[] = closed
     ? [
@@ -183,7 +195,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
           tip: life?.again ? w.openForAgainTip : w.openForTip,
           unread: w.openForUnread,
         }),
-        { label: w.withdrawn, tip: w.withdrawnTip, value: withUnit(sum("withdrawn", l.withdrawn, S), S) },
+        { label: w.withdrawn, tip: w.withdrawnTip, value: summed("withdrawn", l.withdrawn, S) },
         ...kept,
         collEarned,
         burned,
@@ -193,7 +205,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
           label: w.yieldToClaim,
           tip: tips.pendingYield,
           ...(live
-            ? { value: withUnit(fig(live.pendingYield, S, spLiveProv("yieldGain", c, undefined, dep)), S) }
+            ? { value: amount(live.pendingYield, S, spLiveProv("yieldGain", c, undefined, dep)) }
             : pending
               ? waits
               : unread),
@@ -205,12 +217,12 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
               {
                 label: w.stashed,
                 tip: w.stashedTip,
-                value: withUnit(fig(live.stash, c, spLiveProv("stash", c, undefined, dep)), c),
+                value: amount(live.stash, c, spLiveProv("stash", c, undefined, dep)),
               },
               {
                 label: w.sinceEvent,
                 tip: w.sinceEventTip,
-                value: withUnit(fig(live.collSinceTouch, c, spLiveProv("collGain", c, undefined, dep)), c),
+                value: amount(live.collSinceTouch, c, spLiveProv("collGain", c, undefined, dep)),
               },
             ]
           : []),
@@ -275,7 +287,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
 
   function summaryOf(): ReactNode {
     const n = (text: string, nodes: Record<string, ReactNode>) => fillNodes(text, nodes, "the deposit's summary");
-    const gone = total("burned", true);
+    const gone = total("burned");
     const none = (closed ? l.burned : l.burned + (now?.pendingLoss ?? ZERO)) === ZERO;
     const said: ReactNode[] = [];
     if (closed && life?.to != null)
@@ -285,8 +297,8 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
     if (gone == null) {
       if (!pending) said.push(w.liquidationsUnread);
     } else if (none) said.push(closed ? w.notLiquidatedClosed : w.notLiquidated);
-    else said.push(n(w.liquidated, { burned: gone, gained: total("collGain", true) }));
-    const earned = total("yieldGain", true);
+    else said.push(n(w.liquidated, { burned: gone, gained: total("collGain") }));
+    const earned = total("yieldGain");
     if (earned != null) said.push(n(closed ? w.earnedClosed : w.earned, { earned }));
     return said.map((x, i) => (
       <span key={i}>

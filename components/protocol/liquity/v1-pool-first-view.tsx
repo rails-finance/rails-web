@@ -9,7 +9,7 @@
 // where the index is behind the chain they are the events' alone, with their date.
 
 import type { ReactNode } from "react";
-import { FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, NoAmount, openForFigure } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -106,11 +106,16 @@ function figureOf(
     ...extra,
     ...(amount
       ? {
-          value: (
-            <>
-              {figure(amount.raw, amount.symbol, amount.info)} {amount.symbol}
-            </>
-          ),
+          value:
+            amount.raw === ZERO ? (
+              <Prov info={amount.info}>
+                <NoAmount />
+              </Prov>
+            ) : (
+              <>
+                {figure(amount.raw, amount.symbol, amount.info)} {amount.symbol}
+              </>
+            ),
         }
       : missing(pending)),
   };

@@ -7,7 +7,7 @@
 
 import type { ReactNode } from "react";
 import { AssetAmount } from "@/components/shared/asset-amount";
-import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, NoAmount } from "@/components/shared/first-view/card-extras";
 import { firstViewFromCard } from "@/components/shared/first-view/slots";
 import { lidoStakeSlots, type LidoEarned } from "@/components/protocol/lido/lido-stake-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -74,7 +74,25 @@ export function LidoFirstView({
     ...(earned ? { earned: headline(earned.eth, earned.info) } : {}),
   };
   const headlines = slots.headlines.map((h) => (inEth[h.hook] ? { ...h, value: inEth[h.hook] } : h));
-  const figures = slots.figures.map((f) => (short && queued.includes(f.label) ? { ...f, under: short } : f));
+  // A token the wallet holds none of.
+  const without = new Map<string, "steth" | "wsteth">([
+    ...(s.now.stethShares > 0 ? [] : [[CARD_WORDS.steth, "steth"] as const]),
+    ...(s.now.wsteth > 0 ? [] : [[CARD_WORDS.wsteth, "wsteth"] as const]),
+  ]);
+  const figures = slots.figures.map((f) => {
+    if (short && queued.includes(f.label)) return { ...f, under: short };
+    const token = without.get(f.label);
+    return token
+      ? {
+          ...f,
+          value: (
+            <Prov info={cardProv(token, { s, r })}>
+              <NoAmount />
+            </Prov>
+          ),
+        }
+      : f;
+  });
   const values = {
     stake: plain(s.now.eth),
     steth: plain(s.now.stethEth),
