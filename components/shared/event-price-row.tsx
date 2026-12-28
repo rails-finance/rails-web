@@ -2,8 +2,8 @@
 
 // T2's price row (rails-ops reference/shared-event-card-spec.md §3; ui-jobs
 // 309 step 3, 761): the gas the owner paid, the event's outcome (claimable,
-// P/L) and a then/today chip per symbol the cells value, led by one clock
-// press for all of them. The shell draws it from
+// P/L) and a then/today chip per symbol the cells value, its icon before the
+// price, led by one clock press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
 import { priceUnread } from "@/components/shared/sheet-unread";
@@ -109,7 +109,7 @@ export interface EventPriceFigure {
   key: string;
   /** Words before the figure ("Fee"). */
   label?: string;
-  /** The token the figure prices or counts: its icon leads. */
+  /** The token the figure counts: its icon follows the figure. */
   symbol?: string;
   /** The token's contract, for the icon where the house table does not know
    *  the symbol. */
@@ -261,7 +261,7 @@ export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
               {text}
             </Prov>
           ) : (
-            <Prov info={p.info} value={exact} icon={icon}>
+            <Prov info={p.info} value={exact} icon={icon} iconFirst>
               {text}
             </Prov>
           )
@@ -271,10 +271,13 @@ export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
     return (
       <PriceChipShell key={p.symbol} bare title={flipped ? todayChipTitle(p.symbol) : p.title} figure={p.figure}>
         {p.named ? (
-          <span className="inline-flex items-center gap-1 font-normal tabular-nums text-rb-500">
-            {icon}
-            {p.symbol} {chip}
-            <span className="text-rb-400">· {flipped ? "latest block" : p.named.note}</span>
+          <span className="inline-flex flex-wrap items-center justify-end gap-x-1 font-normal tabular-nums text-rb-500">
+            <span className="inline-flex items-center gap-1">
+              {icon}
+              {p.symbol} {chip}
+              <span className="text-rb-400">·</span>
+            </span>
+            <span className="whitespace-normal text-rb-400">{flipped ? "latest block" : p.named.note}</span>
           </span>
         ) : (
           chip
@@ -317,11 +320,12 @@ export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
           </div>
         )}
         {/* The chips stand together at the row's right end, the group the
-            then/today press, its clock before them. */}
+            then/today press, its clock before them. A price stays on one
+            line; a named chip's note may take the next. */}
         {prices.length > 0 && (
           <PriceBasisGroup
             chips={prices.map((p) => ({ symbol: p.symbol, noToday: p.unit != null }))}
-            className="ml-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1"
+            className="ml-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap"
           >
             {chips}
           </PriceBasisGroup>
@@ -336,12 +340,12 @@ export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
               data-price-figure={f.key}
             >
               {f.label && <span>{f.label}</span>}
-              {icon}
               <span className="font-semibold text-foreground">
                 <Prov info={f.info} value={f.value ?? f.text}>
                   {f.text}
                 </Prov>
               </span>
+              {icon}
               {f.unit && <span>{f.unit}</span>}
             </span>
           );
