@@ -17,6 +17,7 @@
 // and position, no figure that carries a receipt, so the provenance tripwire
 // passes over it.
 
+import { InSentence } from "@/components/shared/in-sentence";
 import { INK } from "@/lib/shared/ui-grammar";
 import { createContext, Fragment, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
@@ -272,7 +273,7 @@ export function EventMarkdownRows({ close }: { close: () => void }) {
  *  sentence (rails-ops decision 0045, "Ruled since"), under the Explanation's
  *  receipt rule (`data-prov-exempt`, as on T3), and under it a chip the
  *  sentence leaves out (a liquidation's claimable surplus). */
-function EventPageSentence({ sentence, beside }: { sentence: ReactNode; beside?: ReactNode }) {
+export function EventPageSentence({ sentence, beside }: { sentence: ReactNode; beside?: ReactNode }) {
   return (
     <h1
       className="text-xl font-normal leading-snug text-foreground max-sm:text-lg"
@@ -280,7 +281,7 @@ function EventPageSentence({ sentence, beside }: { sentence: ReactNode; beside?:
       data-event-page-sentence=""
       data-prov-exempt=""
     >
-      {sentence}
+      <InSentence>{sentence}</InSentence>
       {beside && <span className="mt-2 flex">{beside}</span>}
     </h1>
   );

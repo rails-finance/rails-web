@@ -1,7 +1,8 @@
 /* The Ethereum Morpho vault holder's route where its reads fail
  * (app/(app)/ethereum/morpho/vaults/[vault]/[holder]/page.tsx): each figure not
  * read says so with its reason, and what was read still stands. Also the name
- * its address was typed as. */
+ * its address was typed as, an event's markets, and the vault page's health tile
+ * and fixture. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -49,4 +50,25 @@ test("a typed Basename stands beside the address, and one with no address says s
   assert.match(said.named, /^0x9632…0001 Searched made-up\.base\.eth/);
   assert.ok(!/Searched/.test(said.history));
   assert.match(said.unnamed, /No address is recorded for nobody\.base\.eth on Base/);
+});
+
+test("an event whose markets were not read says so, and one whose were draws them", () => {
+  assert.match(said.marketsUnread, /data-figure="row-markets-unread"[^>]*>Not read: the markets/);
+  assert.ok(!/data-row-allocation/.test(said.marketsUnread));
+  assert.match(said.marketsRead, /data-row-allocation="[1-9]/);
+  assert.ok(!/row-markets-unread/.test(said.marketsRead));
+});
+
+test("the vault page's health tile has the yield, withdrawals and losses lines", () => {
+  for (const line of ["Yield", "Withdrawals", "Losses"]) assert.match(said.health, new RegExp(`\\b${line}\\b`));
+  assert.ok(!/\b(Size|Steward)\b/.test(said.health));
+  assert.match(said.healthUnread, /Withdrawals The read did not answer\./);
+});
+
+test("the made-up vault's page opens by its name and its address", () => {
+  assert.equal(said.fixture.name, "Made-up USDC vault");
+  assert.ok(said.fixture.days.every((n) => n > 30));
+  assert.equal(said.fixture.config, true);
+  assert.equal(said.fixture.otherVault, null);
+  assert.equal(said.fixture.otherName, null);
 });

@@ -104,6 +104,8 @@ export interface PositionParts {
   /** The parts Figures gives a tab each, with its breakdown always drawn; left
    *  out, the sheet is one scroll with a switch. A constant. */
   figureTabs?: readonly FigurePart[];
+  /** The pane has a button that fills the window with it. */
+  fullScreen?: boolean;
   /** The contexts the family's cards read, worn around the timeline; null
    *  where they read none. */
   around: ((timeline: ReactNode) => ReactNode) | null;
@@ -124,6 +126,7 @@ export function PositionPage({
   timeline,
   unread,
   figureTabs,
+  fullScreen,
   around,
   focus,
   still = false,
@@ -179,6 +182,7 @@ export function PositionPage({
                 map={featureOn(map)}
                 activity={featureOn(activity)}
                 figureParts={figureTabs}
+                fullScreen={fullScreen}
               >
                 {around ? around(list) : list}
               </PaneSplit>

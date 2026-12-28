@@ -3,11 +3,11 @@
 // row's fields as rails-ops reference/liquity-v2-stability-pool-deposits.md
 // reads them. One doClaim flag claims both gains or neither: unclaimed yield
 // joins the deposit, unclaimed collateral is stashed, and a claim sends the
-// stash with the new collateral. Pure: no imports, so
-// scripts/test/liquity-v2-sp.test.mjs loads it directly.
+// stash with the new collateral. Tested in scripts/test/liquity-v2-sp.test.mjs.
+
+import { proseAmount, proseAmountPair } from "../shared/prose-amount";
 
 const ZERO = BigInt(0);
-const E18 = BigInt("1000000000000000000");
 
 /** The row's fields this file reads, raw 1e18 integer strings. */
 export interface SpProseRow {
@@ -27,13 +27,7 @@ export interface SpProseRow {
 
 const big = (raw: string | null | undefined): bigint => (raw == null || raw === "" ? ZERO : BigInt(raw));
 
-const exact = (v: bigint): string => {
-  const a = v < ZERO ? -v : v;
-  const frac = (a % E18).toString().padStart(18, "0").replace(/0+$/, "");
-  return `${(a / E18).toString()}${frac ? `.${frac}` : ""}`;
-};
-
-const amt = (v: bigint, symbol: string) => `${exact(v)} ${symbol}`;
+const amt = (v: bigint, symbol: string) => `${proseAmount(v)} ${symbol}`;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The bullet naming a sender other than the depositor; the card links the
@@ -50,7 +44,7 @@ export function spEventLabel(r: SpProseRow): string {
   if (change < ZERO) return "Withdrew";
   if (big(r.yield_gain_claimed) > ZERO || big(r.coll_gain_claimed) > ZERO) return "Claimed";
   if (big(r.yield_gain_since) - big(r.yield_gain_claimed) > ZERO) return "Compounded";
-  return "Touched";
+  return "No change";
 }
 
 /** The row's sentences, each one fact, never none. `coll` is the branch's
@@ -64,16 +58,17 @@ export function spEventSentences(r: SpProseRow, coll: string, stable = "BOLD"): 
   const loss = big(r.deposit_loss);
   if (loss > ZERO)
     out.push(
-      `Liquidations since the previous touch had burned ${amt(loss, stable)} of the deposit; this touch wrote it.`,
+      `Liquidations since the previous event had burned ${amt(loss, stable)} of the deposit; this event wrote it.`,
     );
   const gain = big(r.yield_gain_since);
   const claimed = big(r.yield_gain_claimed);
+  const [paid, taken] = proseAmountPair(gain, claimed);
   if (gain > ZERO)
     out.push(
       claimed === gain
         ? `The branch's interest paid ${amt(gain, stable)} of yield, all claimed.`
         : claimed > ZERO
-          ? `The branch's interest paid ${amt(gain, stable)} of yield and ${amt(claimed, stable)} was claimed; the rest stays in the deposit.`
+          ? `The branch's interest paid ${paid} ${stable} of yield and ${taken} ${stable} was claimed; the rest stays in the deposit.`
           : `The branch's interest paid ${amt(gain, stable)} of yield, kept in the deposit.`,
     );
   const collIn = big(r.coll_gain_since);
@@ -93,13 +88,14 @@ export function spEventSentences(r: SpProseRow, coll: string, stable = "BOLD"): 
         ? `Liquidations paid ${amt(collIn, coll)} in.`
         : `Liquidations paid ${amt(collIn, coll)} in, stashed for a later claim.`,
     );
+  const [sent, stashed] = proseAmountPair(collOut, stashBefore);
   if (collOut > ZERO)
     out.push(
       stashBefore > ZERO
-        ? `The touch sent ${amt(collOut, coll)} to the depositor, the ${amt(stashBefore, coll)} stashed at earlier touches included.`
-        : `The touch sent ${amt(collOut, coll)} to the depositor.`,
+        ? `The event sent ${sent} ${coll} to the depositor, the ${stashed} ${coll} stashed at earlier events included.`
+        : `The event sent ${amt(collOut, coll)} to the depositor.`,
     );
   if (change === ZERO && loss === ZERO && gain === ZERO && collIn === ZERO && collOut === ZERO)
-    out.push("The touch moved nothing.");
+    out.push("The event moved nothing.");
   return out;
 }

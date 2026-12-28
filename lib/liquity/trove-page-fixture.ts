@@ -11,6 +11,7 @@ import type { TroveTail } from "./trove-page-data";
 import type { TroveQueueAnswer } from "../../hooks/useDebtInFront";
 import type { LiquityV2BranchCcrResponse } from "@/lib/liquity-v2/branch-ccr";
 import type { WalletCounts } from "@/lib/wallet/summary-counts";
+import type { PageFixture } from "@/components/shared/page-fixture";
 import type { BranchShutdownLive } from "@/lib/liquity-fork/shutdown";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
@@ -24,6 +25,7 @@ export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "delegate-retired",
   "dormant",
   "shutdown",
+  "redemptions",
 ]);
 
 /** The rail-map fixture beside each Trove fixture: its owner's answer
@@ -68,6 +70,8 @@ interface TroveFixtureFile {
   branchCcr?: LiquityV2BranchCcrResponse;
   /** The wallet's summary (/api/chain/wallet/<address>/summary). */
   walletCounts?: WalletCounts;
+  /** What the Redemptions tab reads (`PageFixture.redemptions`). */
+  redemptions?: PageFixture["redemptions"];
 }
 
 async function readFixtureFile(file: string): Promise<TroveFixtureFile> {
@@ -93,6 +97,7 @@ export async function readTroveFixture(
       shutdown?: BranchShutdownLive;
       branchCcr?: LiquityV2BranchCcrResponse;
       walletCounts?: WalletCounts;
+      redemptions?: PageFixture["redemptions"];
     })
   | null
 > {
@@ -112,6 +117,7 @@ export async function readTroveFixture(
       ...(json.shutdown ? { shutdown: json.shutdown } : {}),
       ...(json.branchCcr ? { branchCcr: json.branchCcr } : {}),
       ...(json.walletCounts ? { walletCounts: json.walletCounts } : {}),
+      ...(json.redemptions ? { redemptions: json.redemptions } : {}),
     };
   } catch (err) {
     console.error("trove page fixture unreadable:", err);

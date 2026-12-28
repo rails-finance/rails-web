@@ -16,11 +16,13 @@ function Fig({ children }: { children: ReactNode }) {
 const amountText = (v: number, symbol: string) => `${formatCompact(v)} ${symbol}`;
 
 /** What was summed: a lead, then bullets built from the feeder's exact sums.
- *  `more`: the family's own bullet, last. */
+ *  `more`: the family's own bullet, last. `unread`: which events' share price was
+ *  not read (`unreadPriceWords`), where nothing else on the page says it. */
 export function vaultFlowsExplanation(
   computed: VaultPositionEconomics,
   input: { assetSymbol: string; shareSymbol: string; blockNumber: number },
   more?: ReactNode,
+  unread?: string,
 ): ReactNode {
   const { flows, data } = computed;
   const total = flows.counts.mints + flows.counts.burns + flows.counts.transfersIn + flows.counts.transfersOut;
@@ -102,6 +104,8 @@ export function vaultFlowsExplanation(
         the share totals and in no asset total above, and the bar values its shares at the share price at its block.
       </span>,
     );
+
+  if (unread) items.push(<span key="unread">{unread}</span>);
 
   if (more) items.push(<span key="more">{more}</span>);
 

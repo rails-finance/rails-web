@@ -28,6 +28,7 @@ import {
 } from "@/components/shared/lifetime-flows-scrubber";
 import type { FlowsLife } from "@/lib/shared/flows-combined";
 import { FlowsTotalsBullets, type FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
+import { InSentence } from "@/components/shared/in-sentence";
 import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups";
 import {
   flowsBuildingLine,
@@ -329,7 +330,7 @@ export function LifetimeFlowsPanel({
         unread ? (
           <StandingWait {...unread} />
         ) : explanation == null && !outcome && !totals && (pane || !chartWords) ? undefined : (
-          <>
+          <InSentence>
             {explanation}
             {(totals || outcome || (scrubber != null && againstHolding)) && (
               <ExplainGroup title="Lifetime totals" data-flow-totals="">
@@ -339,7 +340,7 @@ export function LifetimeFlowsPanel({
               </ExplainGroup>
             )}
             {!pane && chartWords}
-          </>
+          </InSentence>
         )
       }
       learnMore={learnMore}

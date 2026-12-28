@@ -70,6 +70,7 @@ import { VaultAllocationBand, VaultAllocationDetail } from "@/components/protoco
 import { Prov } from "@/components/shared/provenance";
 import { refetchWords, withheldCountWords, withheldPaneWords } from "@/lib/shared/vault-withheld-words";
 import { pctText, shareText } from "@/components/protocol/morpho-base/vault-exposure-parts";
+import type { NearSharePrice } from "@/lib/vaults/vault-flows";
 import { VaultTimelineRow, rawAmount as raw, type VaultTimelineProvKit } from "@/components/vaults/vault-timeline-row";
 import { vaultExplorer } from "@/lib/vaults/explorer";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
@@ -142,6 +143,9 @@ export interface MorphoBaseVaultTimelineProps {
   /** Why no amount in the asset is printed (its decimals disagree, ui-jobs
    *  664): each row's amounts in the asset read "—" with the reason. */
   amountsWithheld?: string;
+  /** The share price the panel values a row at where its block's was not read
+   *  (`nearSharePrices`). */
+  near?: Record<string, NearSharePrice | null>;
 }
 
 export function MorphoBaseVaultTimeline({
@@ -152,6 +156,7 @@ export function MorphoBaseVaultTimeline({
   decimalsOffset,
   chainId = MORPHO_BASE_CHAIN_ID,
   amountsWithheld,
+  near,
 }: MorphoBaseVaultTimelineProps) {
   const coords: VaultTimelineCoords = {
     chainId,
@@ -361,6 +366,7 @@ export function MorphoBaseVaultTimeline({
                   extraCells={(rowCoords) => [shareOfVaultCell(row, rowCoords, shareUnit)]}
                   extraRows={(rowCoords) => [shareOfVaultRow(row, rowCoords, shareUnit)]}
                   earlier={timeline.events[i + 1] ?? null}
+                  near={near?.[row.id]}
                   learnMore={vaultEventContent("morpho")}
                   detailNotes={(rowCoords) => (
                     <VaultAllocationDetail

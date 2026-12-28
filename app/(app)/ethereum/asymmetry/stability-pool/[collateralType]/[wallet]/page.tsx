@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 
 export const generateMetadata = (p: SpDepositParams) => forkSpDepositMetadata("asymmetry", p);
 
-export default function AsymmetryDepositPage({ params }: SpDepositParams) {
-  return <ForkSpDepositPage fork="asymmetry" params={params} />;
+export default function AsymmetryDepositPage({ params, searchParams }: SpDepositParams) {
+  return <ForkSpDepositPage fork="asymmetry" params={params} searchParams={searchParams} />;
 }

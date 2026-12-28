@@ -1,5 +1,6 @@
 // Run by scripts/test/morpho-holder-route.test.mjs through tsx: the Ethereum
-// Morpho vault holder's route over reads that fail, in words, printed as JSON.
+// Morpho vault holder's route over reads that fail, an event's markets, and the
+// vault page's fixture and health tile, printed as JSON.
 // Nothing leaves this process. The vault's answer is a page fixture's where a
 // case has one; every other read runs its loader and is refused.
 import { readFileSync } from "node:fs";
@@ -114,6 +115,26 @@ async function drawn(typed, answer) {
   );
 }
 
+const { morphoHolderTerms } = await import("@/components/vaults/morpho-holder-terms");
+const { MetaMorphoVaultHealth } = await import("@/components/vaults/vault-health-by-family");
+const { morphoVaultPageFixture } = await import("@/lib/vaults/page-fixture");
+const { unpackEvents } = await import("@/lib/vaults/holder-data");
+
+const event = unpackEvents(fixture("vault-holder/morpho-open").events)[0];
+/** What stands under an event's sheet, as markup. */
+const under = (e) =>
+  renderToString(
+    morphoHolderTerms(facts)
+      .rowExtras({ event: e, earlier: null, first: true, coords: { chainId: 1 }, shareUnit: "mmMADE-UP" })
+      .detailNotes({ chainId: 1, blockNumber: e.blockNumber }),
+  ).replace(/<!-- -->/g, "");
+
+const at = vault.vault.address;
+process.env.NODE_ENV = "development";
+const sample = await morphoVaultPageFixture("sample", at);
+const health = async (change = {}) =>
+  words(await settled(MetaMorphoVaultHealth({ data: { ...sample.data, ...change }, series: sample.series })));
+
 const holder = { ...facts, address: facts.holder };
 const held = { ...vault, chainStale: false, holder };
 const out = {
@@ -125,6 +146,17 @@ const out = {
     holder: { ...holder, claim: null, maxWithdraw: null },
   }),
   named: await drawn(NAME, held),
+  marketsRead: under(event),
+  marketsUnread: under({ ...event, extra: { ...event.extra, allocation: null } }),
+  health: await health(),
+  healthUnread: await health({ liquidity: null }),
+  fixture: {
+    name: sample.data.vault.name,
+    days: [sample.series.price.length, sample.series.assets.length],
+    config: sample.config != null,
+    otherVault: await morphoVaultPageFixture("sample", facts.holder),
+    otherName: await morphoVaultPageFixture("open", at),
+  },
   unnamed: await drawn("nobody.base.eth", held),
 };
 process.stdout.write(JSON.stringify(out), () => process.exit(0));

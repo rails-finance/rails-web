@@ -8,6 +8,7 @@ import LiquityV1DepositPage from "../../page";
 
 interface Props {
   params: Promise<{ wallet: string; eventId: string }>;
+  searchParams: Promise<{ fixture?: string | string[] }>;
 }
 
 // Restated: the parent route renders per request over a `no-store` read.
@@ -19,7 +20,7 @@ const DESCRIPTION =
 // The event's metadata, from the rows the parent page reads in the same
 // request (`loadLiquityV1Deposit`, cached). An event older than those rows
 // keeps the deposit's title.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { wallet: rawWallet, eventId } = await params;
   const depositor = normalizeDepositor(rawWallet);
   const named = {
@@ -30,7 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   } as const;
   if (!depositor) return positionMetadata({ ...named, canonicalPath: `${LIQUITY_V1_SP_PATH}/${rawWallet}` });
   const decoded = decodeEventId(eventId);
-  const data = await loadLiquityV1Deposit(depositor);
+  // A fixture page reads nothing live, for its title either.
+  const data = (await searchParams).fixture ? null : await loadLiquityV1Deposit(depositor);
   const row = data && data !== "missing" ? data.rows.find((r) => r.event_key === decoded) : undefined;
   return eventMetadata({
     ...named,
@@ -41,9 +43,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-// The parent deposit page, same params: the view reads `eventId` from the
-// route and draws the timeline alone in its pinned mode, the card on the
-// shared event page (rails-ops reference/app-anatomy.md, P4).
-export default async function LiquityV1DepositEventPage({ params }: Props) {
-  return LiquityV1DepositPage({ params });
+// The parent page, which opens at the event in the address
+// (lib/shared/event-landing.ts).
+export default async function LiquityV1DepositEventPage({ params, searchParams }: Props) {
+  return LiquityV1DepositPage({ params, searchParams });
 }

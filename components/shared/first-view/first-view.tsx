@@ -11,7 +11,7 @@
 
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Box } from "lucide-react";
-import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, INK, TONE } from "@/lib/shared/ui-grammar";
+import { FIRST_VIEW, FIRST_VIEW_HISTORY_ORDER, INK, PRESSABLE_WORDS, TONE } from "@/lib/shared/ui-grammar";
 import { LatestPrices } from "@/components/shared/latest-prices";
 import { useReadBlockTime } from "@/components/shared/position-read";
 import { ReadStamp } from "@/components/wallet/read-stamp";
@@ -25,6 +25,7 @@ import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { StandingSlot } from "@/components/shared/event-pane";
+import { InSentence } from "@/components/shared/in-sentence";
 import { StandingMore } from "@/components/shared/standing-more";
 import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
@@ -117,9 +118,7 @@ export function Tipped({
       interactive={listed != null || words == null}
       className={`rounded-sm focus-ring ${className ?? ""}`}
     >
-      <span className="cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline">
-        {children}
-      </span>
+      <span className={PRESSABLE_WORDS}>{children}</span>
     </RevealTip>
   );
 }
@@ -147,7 +146,11 @@ export function Glance({ glance, topline }: { glance: FirstViewGlance; topline?:
         <div className={`relative ${track}`} data-glance-track="">
           {pending && <SkeletonBar width="100%" className="block h-full" />}
           {share != null && (
-            <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
+            // A share too small for the track still shows.
+            <div
+              className="h-full rounded-sm bg-green-500 dark:bg-green-400"
+              style={{ width: `${share * 100}%`, minWidth: share > 0 ? 3 : undefined }}
+            />
           )}
           {mark != null && (
             <div
@@ -647,7 +650,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                   </div>
                   {notice && (
                     <div className={FIRST_VIEW.notice} data-first-view-notice="" data-anatomy="Z1.4">
-                      {notice}
+                      <InSentence>{notice}</InSentence>
                     </div>
                   )}
                 </div>
@@ -670,11 +673,13 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     data-anatomy="Z1.5"
                     data-first-view-summary=""
                   >
-                    {history ? (
-                      <FirstViewHistorySummary history={history} />
-                    ) : (
-                      (summary ?? <FirstViewSummary slots={slots} />)
-                    )}
+                    <InSentence>
+                      {history ? (
+                        <FirstViewHistorySummary history={history} />
+                      ) : (
+                        (summary ?? <FirstViewSummary slots={slots} />)
+                      )}
+                    </InSentence>
                     <StandingMore />
                   </p>
                   {note && (

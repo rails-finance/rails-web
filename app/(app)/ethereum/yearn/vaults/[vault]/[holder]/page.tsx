@@ -108,7 +108,7 @@ async function holdingOf(data: YearnVaultResponse): Promise<VaultHolderData | Ho
       assetDecimals: vault.asset.decimals,
       createdBlock: entry.createdBlock,
     });
-    // The daily share price is Rails's store, not the history: without it the
+    // The daily share price comes from Rails's store. Without it the
     // chart keeps the price read at each event.
     const daily = await loadHolderDailyPrices(allEvents, { chainId: YEARN_CHAIN_ID, vault: vault.address }).catch(
       (error) => {

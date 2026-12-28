@@ -21,8 +21,11 @@ import {
   priceUnits,
 } from "../../lib/liquity-v1/sp-math.ts";
 import { spHeadFigures } from "../../lib/liquity-v1/sp-chain-read.ts";
-import { spEventLabel, spEventSentences } from "../../lib/liquity-v1/sp-event-prose.ts";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
 import { liquityV1DepositHref, normalizeDepositor } from "../../lib/liquity-v1/sp-routes.ts";
+
+registerAppResolver();
+const { spEventLabel, spEventSentences } = await import("../../lib/liquity-v1/sp-event-prose.ts");
 
 const WALLET = "0x8aad71ecd4712c48d6443718009f73e580148b12";
 const TAG = "0x30e5d10dc30a0ce2545a4dbe8de4fcba590062c5";
@@ -104,12 +107,12 @@ test("sentences: the open names its front end; the Trove touch says where the ET
   const open = spEventSentences(ROWS[0]);
   assert.ok(open.some((s) => s.includes("0x30e5…62c5") && s.includes("LQTY")));
   const trove = spEventSentences(ROWS[9]);
-  assert.ok(trove.some((s) => s.includes("0.174754075080119069 ETH") && s.includes("Trove")));
-  assert.ok(trove.some((s) => s.includes("300.538253303451974898 LUSD") && s.includes("burned")));
+  assert.ok(trove.some((s) => s.includes("0.1748 ETH") && s.includes("Trove")));
+  assert.ok(trove.some((s) => s.includes("300.54 LUSD") && s.includes("burned")));
   const untagged = spEventSentences({ ...ROWS[0], front_end: "0x0000000000000000000000000000000000000000" });
   assert.ok(untagged.includes("The deposit opened through no front end."));
   const still = spEventSentences({ ...ROWS[1], deposit_loss: "0", eth_gain: "0", lqty_gain: "0" });
-  assert.deepEqual(still, ["The touch moved nothing."]);
+  assert.deepEqual(still, ["The event moved nothing."]);
 });
 
 test("the chain read: the pending figures, and null where the chain saw a touch the index has not", () => {

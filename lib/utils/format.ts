@@ -235,9 +235,25 @@ export const indefiniteArticle = (word: string): "A" | "An" =>
 
 const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/;
 
-/** a − b on plain decimal strings, exactly (no float in the path). Null when
+/** A number's string with its exponent written out ("1e-8" → "0.00000001"),
+ *  digit for digit: a server that prints a float sends one below 1e-6 or from
+ *  1e21 up. Any other string comes back as it is. */
+export function withoutExponent(s: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?e([+-]?\d{1,3})$/i.exec(s);
+  if (!m) return s;
+  const [, sign, int, frac = "", exp] = m;
+  const digits = int + frac;
+  const point = int.length + Number(exp);
+  const whole = point > 0 ? digits.slice(0, point).padEnd(point, "0") : "0";
+  const part = point > 0 ? digits.slice(point) : "0".repeat(-point) + digits;
+  const rest = part.replace(/0+$/, "");
+  return `${sign}${whole.replace(/^0+(?=\d)/, "")}${rest ? `.${rest}` : ""}`;
+}
+
+/** x − y on plain decimal strings, exactly (no float in the path). Null when
  *  either is not a plain decimal. */
-export function decimalSub(a: string, b: string): string | null {
+export function decimalSub(x: string, y: string): string | null {
+  const [a, b] = [withoutExponent(x), withoutExponent(y)];
   if (!PLAIN_DECIMAL.test(a) || !PLAIN_DECIMAL.test(b)) return null;
   const scale = Math.max(a.split(".")[1]?.length ?? 0, b.split(".")[1]?.length ?? 0);
   const toInt = (s: string): bigint => {
@@ -290,8 +306,11 @@ export function decimalDiv(a: string, b: string, scale = 18): string | null {
 }
 
 /** An exact plain-decimal string grouped with thousands separators
- *  ("-5205.71498" → "-5,205.71498"): the string's own digits, no float. */
-export const formatExactDecimal = (s: string): string => {
+ *  ("-5205.71498" → "-5,205.71498"): the string's own digits, no float. A
+ *  string that is no decimal ("—", one already grouped) stands as it is. */
+export const formatExactDecimal = (text: string): string => {
+  const s = withoutExponent(text);
+  if (!PLAIN_DECIMAL.test(s)) return text;
   const neg = s.startsWith("-");
   const [int, frac] = (neg ? s.slice(1) : s).split(".");
   return `${neg ? "-" : ""}${numberText(BigInt(int))}${frac ? `.${frac}` : ""}`;

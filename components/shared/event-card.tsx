@@ -23,6 +23,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventExplanation } from "@/components/shared/event-explanation";
+import { InSentence } from "@/components/shared/in-sentence";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
 import { EventCardMenu } from "@/components/shared/event-card-menu";
 import { ToolsMenu } from "@/components/shared/tools-menu";
@@ -918,7 +919,7 @@ function EventCardView(props: EventCardProps) {
       {pageMode && <h2 className={`pt-4 ${PAGE_SECTION_HEADING}`}>{EVENT_PAGE_WORDS.explanation}</h2>}
       <div className={`pb-3 text-sm text-ink-body ${pageMode ? "pt-2" : "pt-4"}`} data-explanation-body="">
         <ExplainerLeadOnTitleContext.Provider value={!!pageSentence && leadGrouped}>
-          {explanationNode}
+          <InSentence>{explanationNode}</InSentence>
         </ExplainerLeadOnTitleContext.Provider>
       </div>
       {footerNode}

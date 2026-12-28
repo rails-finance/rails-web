@@ -131,9 +131,3 @@ export function stakeLegs(r: StakeOp): StakeLegs {
     stake: big(r.stake_after),
   };
 }
-
-/** The PriceFeed's price (1e18, USD per ETH) as a number. */
-export const priceUnits = (raw: string | null | undefined): number | null => {
-  const v = big(raw);
-  return v > ZERO ? units(v) : null;
-};

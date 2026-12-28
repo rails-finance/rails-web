@@ -47,9 +47,11 @@ import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
 import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
+import { LIQUITY_V1_POOL_FIXTURE_NAMES } from "../../lib/liquity-v1/pool-page-fixture";
 import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { VAULT_HOLDER_FIXTURES } from "../../lib/vaults/holder-fixture";
 import { PENDLE_FIXTURE_NAMES } from "../../lib/pendle/position-page-fixture";
+import { SP_PAGE_FIXTURE_NAMES } from "../../lib/liquity-v2/sp-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { ASSET_PAGE_FIXTURE_NAMES } from "../../lib/api/asset-page-fixture";
@@ -270,6 +272,17 @@ const listed: FixturePage[] = [
       noted: false,
     }));
   }),
+  ...LIQUITY_V1_POOL_FIXTURE_NAMES.deposit.flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/stability-pool", "wallet"),
+  ),
+  ...LIQUITY_V1_POOL_FIXTURE_NAMES.stake.flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/staking", "wallet"),
+  ),
+  ...Object.entries(SP_PAGE_FIXTURE_NAMES).flatMap(([dep, names]) =>
+    names.flatMap((n) =>
+      positionPages(dep, "liquity-v2-sp-page", n, `/ethereum/${dep}/stability-pool`, ["collateralType", "wallet"]),
+    ),
+  ),
   ...[...SKY_FIXTURE_NAMES].flatMap((n) =>
     positionPages("sky-savings", "sky-savings-position-page", n, "/ethereum/sky-savings", "holder"),
   ),

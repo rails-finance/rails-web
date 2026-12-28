@@ -279,6 +279,7 @@ export function RevealTip({
           ref={bubbleRef}
           id={bubbleId}
           role="tooltip"
+          data-reveal-tip-bubble=""
           data-prov-hidden=""
           className={`${interactive ? "pointer-events-auto" : "pointer-events-none"} absolute ${below ? "top-full mt-2.5" : "bottom-full mb-2.5"} ${align === "end" ? "right-0" : "left-0"} z-[var(--z-dropdown)] ${wrap ? "w-max max-w-[min(20rem,calc(100vw-1.5rem))] whitespace-normal break-words" : "whitespace-nowrap"} rounded-2xl border p-3 text-xs font-medium tabular-nums text-foreground shadow-lg`}
           style={{

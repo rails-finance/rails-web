@@ -1,15 +1,13 @@
 #!/usr/bin/env node
-// THE VAULT SECTION'S SEAM — the position card's context strip, the heading's way out,
+// THE VAULT SECTION'S SEAM — what could be withdrawn, the heading's way out,
 // the section's metadata and share card, and the section's bookmarks.
 // ----------------------------------------------------------------------------
-// Both chains. Every expected figure is THIS SCRIPT'S OWN chain read: the
-// redeemable amount on each fixture's card is compared against this script's
-// own `maxRedeem(holder)` (Ethereum) / `maxWithdraw(holder)` (Base) at the block
-// the PAGE states it read at, formatted through this script's own copy of the
-// section's print rules — never against the page's own data attribute, and
-// never against the loader that produced it. The umbrella fixture's cooldown
-// cluster is compared against this script's own `getStakerCooldown(holder)`,
-// including which of the four states the BLOCK's own timestamp puts it in.
+// Both chains. Every expected figure is THIS SCRIPT'S OWN chain read: what each
+// holder could withdraw is compared against this script's own
+// `maxWithdraw(holder)` at the block the PAGE states it read at, never against
+// the loader that produced it. The umbrella fixture's cooldown is compared
+// against this script's own `getStakerCooldown(holder)`, including which of the
+// four states the BLOCK's own timestamp puts it in.
 //
 // The only things taken from the page are the block it names (`[data-vault-block]`
 // — check S1's own subject, since a figure read at a different block would be a
@@ -27,16 +25,15 @@
 // No `eth_getLogs` anywhere: every read here is an `eth_call` at one block.
 //
 // ── WHAT EACH SECTION ASSERTS ────────────────────────────────────────────────
-//   S1  THE STRIP. What could be withdrawn is the holder line of the readout's
-//       Withdrawals line (V7) since the holder card went plain (V8, ui-jobs
-//       553; Exit's function words left the face, decision 0059). No `.w-64` runway and no
-//       progress/meter element anywhere in the strip — the strip is WORDS ONLY
-//       (Miles, 2026-09-09). The redeemable figure equals this script's own call
-//       at the page's own block, printed by this script's own copy of the
-//       section's rule. The umbrella fixture's cooldown cluster agrees with this
-//       script's own `getStakerCooldown` — state AND the UTC instant. And the
-//       paragraphs the strip replaced are GONE: no `p[data-figure=
-//       "holder-max-redeem"]` anywhere on the page.
+//   S1  WHAT COULD BE WITHDRAWN. On Ethereum it is the overview's figure "Can
+//       withdraw now", whose exact amount and ticker equal this script's own
+//       `maxWithdraw` at the page's own block. On Base it is the holder line of
+//       the readout's Withdrawals line (V7), in the form this script's own
+//       `maxWithdraw` against its own claim puts it in. No progress or meter
+//       element stands in either. The umbrella fixture's cooldown, in the notice
+//       under the overview, agrees with this script's own `getStakerCooldown`,
+//       state AND the UTC instant. No `p[data-figure="holder-max-redeem"]` is
+//       anywhere on the page.
 //   S2  THE WAY OUT. Position headings dropped Back on 14 Dec 2026 (992af3075).
 //       The heading's facehash is the link to the holder's wallet dashboard,
 //       labelled so, and the dashboard answers 200; the holder's address beside
@@ -74,6 +71,7 @@
 // does and the log always names the three it used.
 //
 // ── PROVED IT CAN FAIL, 2026-09-09, BASE=http://localhost:3801 ──────────────
+// On the holder card of that day, which the Ethereum pages no longer draw.
 // Four breaks, applied ONE AT A TIME to the real source and reverted.
 //
 //  A  THE STRIP STATED THE BALANCE AS REDEEMABLE — `shareText(holder.shares,
@@ -172,7 +170,6 @@ const bas = createPublicClient({
 });
 
 const VAULT_ABI = parseAbi([
-  "function maxRedeem(address) view returns (uint256)",
   "function maxWithdraw(address) view returns (uint256)",
   "function balanceOf(address) view returns (uint256)",
   "function convertToAssets(uint256) view returns (uint256)",
@@ -181,28 +178,6 @@ const VAULT_ABI = parseAbi([
   "function asset() view returns (address)",
   "function getStakerCooldown(address) view returns ((uint192 amount, uint32 endOfCooldown, uint32 withdrawalWindow))",
 ]);
-
-/** The UNIT the page prints a redeemable figure in, read by this script from
- *  the chain rather than taken from the route or the page: the share token's
- *  own `symbol()`/`decimals()` on Ethereum, and the vault's `asset()`'s on
- *  Base, both at the block the page states. An expectation must never come out
- *  of the thing under test. */
-async function unitAt(client, vault, blockNumber, isBase) {
-  const at = { blockNumber: BigInt(blockNumber) };
-  if (!isBase) {
-    const [symbol, decimals] = await Promise.all([
-      client.readContract({ address: vault, abi: VAULT_ABI, functionName: "symbol", ...at }),
-      client.readContract({ address: vault, abi: VAULT_ABI, functionName: "decimals", ...at }),
-    ]);
-    return { symbol: symbol || "shares", decimals: Number(decimals) };
-  }
-  const asset = await client.readContract({ address: vault, abi: VAULT_ABI, functionName: "asset", ...at });
-  const [symbol, decimals] = await Promise.all([
-    client.readContract({ address: asset, abi: VAULT_ABI, functionName: "symbol", ...at }),
-    client.readContract({ address: asset, abi: VAULT_ABI, functionName: "decimals", ...at }),
-  ]);
-  return { symbol, decimals: Number(decimals) };
-}
 
 let failures = 0;
 let passes = 0;
@@ -224,19 +199,6 @@ const exactUnits = (raw, decimals) => {
   const s = String(raw).padStart(decimals + 1, "0");
   const cut = s.length - decimals;
   return (s.slice(0, cut) + "." + s.slice(cut)).replace(/\.?0+$/, "");
-};
-const shareText = (raw, decimals) => {
-  const value = Number(raw) / Math.pow(10, decimals);
-  const text = value.toLocaleString("en-US", { maximumFractionDigits: 6 });
-  return value !== 0 && parseFloat(text.replace(/,/g, "")) === 0 ? exactUnits(raw, decimals) : text;
-};
-const assetText = (raw, decimals) => {
-  const value = Number(raw) / Math.pow(10, decimals);
-  const text = value.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: decimals <= 6 ? 2 : 6,
-  });
-  return value !== 0 && parseFloat(text.replace(/,/g, "")) === 0 ? exactUnits(raw, decimals) : text;
 };
 /** Where a chain's vaults live, since rails-ops decision 0028 put each one
  *  under the protocol whose factory deployed it: Base's MetaMorpho vaults are
@@ -322,99 +284,84 @@ for (const f of fixtures) {
   if (!f) continue;
   const { context, page, url, status } = await openFixture(f);
   const isBase = f.chain === 8453;
-  // What could be withdrawn is `maxWithdraw` against the claim, in the
-  // readout's Withdrawals line (V7) since ui-jobs 553.
-  const figure = "withdrawals";
   check(`S1·${f.label} the position page answers 200`, status === 200, `status ${status} · ${url}`);
 
-  // The card's own frame streams in behind a Suspense boundary; wait for it
-  // rather than racing it, so an absent card is a finding and not a timing.
-  await page.waitForSelector("[data-position-card], [data-position-card-absent]", { timeout: 120_000 }).catch(() => {});
-  await page.waitForSelector("[data-health-line='withdrawals']", { timeout: 120_000 }).catch(() => {});
-  const strip = await page.evaluate((figureName) => {
-    const inner = document.querySelector("[data-position-card]");
-    if (!inner) return { card: false };
-    // THE STRIP IS THE CARD'S, AND A SIBLING OF ITS STATS. PositionCardShell
-    // draws `[data-position-card]` and the disclosure row that carries
-    // `rowExtra` as two children of one frame, so the strip is looked for on
-    // the FRAME rather than inside the stats block.
-    const card = inner.parentElement ?? inner;
-    const fig = document.querySelector(`[data-health-line="${figureName}"]`);
-    const cooldown = card.querySelector('[data-figure="holder-cooldown"]');
-    const root = inner;
-    return {
-      card: true,
-      figureText: fig ? (fig.textContent || "").replace(/\s+/g, " ").trim() : null,
-      cooldownText: cooldown ? (cooldown.textContent || "").trim() : null,
-      runways: root ? root.querySelectorAll(".w-64").length : -1,
-      meters: root ? root.querySelectorAll('progress, meter, [role="progressbar"]').length : -1,
-      // The two paragraphs the strip replaced.
-      oldParagraphs: document.querySelectorAll('p[data-figure="holder-max-redeem"], p[data-figure="holder-cooldown"]')
-        .length,
-      block: Number(document.querySelector("[data-vault-block]")?.getAttribute("data-vault-block") ?? 0),
-    };
-  }, figure);
+  // The holding streams in behind a Suspense boundary; wait for it rather than
+  // racing it, so an absent one is a finding and not a timing.
+  const ROOT_OF = isBase ? "[data-position-card]" : "[data-vault-holder-first-view]";
+  await page.waitForSelector(ROOT_OF, { timeout: 120_000 }).catch(() => {});
+  if (isBase) await page.waitForSelector("[data-health-line='withdrawals']", { timeout: 120_000 }).catch(() => {});
+  const strip = await page.evaluate(
+    ({ rootOf, onBase }) => {
+      const root = document.querySelector(rootOf);
+      if (!root) return { drawn: false };
+      const fig = document.querySelector(
+        onBase ? "[data-health-line='withdrawals']" : `${rootOf} [data-first-view-figure="Can withdraw now"]`,
+      );
+      const amount = fig?.querySelector("[data-prov-exact]");
+      return {
+        drawn: true,
+        figureText: fig ? (fig.textContent || "").replace(/\s+/g, " ").trim() : null,
+        exact: amount?.getAttribute("data-prov-exact") ?? null,
+        symbol: amount?.getAttribute("data-prov-symbol") ?? null,
+        cooldownText: document.querySelector('[data-figure="holder-cooldown"]')?.textContent?.trim() ?? null,
+        meters: root.querySelectorAll('progress, meter, [role="progressbar"]').length,
+        oldParagraphs: document.querySelectorAll('p[data-figure="holder-max-redeem"]').length,
+        block: Number(document.querySelector("[data-vault-block]")?.getAttribute("data-vault-block") ?? 0),
+      };
+    },
+    { rootOf: ROOT_OF, onBase: isBase },
+  );
 
-  if (!strip.card) {
-    check(`S1·${f.label} the detail card rendered`, false, "no [data-position-card] on the page");
+  if (!strip.drawn) {
+    check(`S1·${f.label} the holding rendered`, false, `no ${ROOT_OF} on the page`);
     await context.close();
     continue;
   }
 
   check(
-    `S1a·${f.label} the readout states what of this position could be withdrawn`,
-    /could be withdrawn/.test(strip.figureText ?? ""),
-    JSON.stringify({ figure, text: strip.figureText }),
+    `S1a·${f.label} the page states what of this position could be withdrawn`,
+    isBase ? /could be withdrawn/.test(strip.figureText ?? "") : strip.exact != null,
+    JSON.stringify({ text: strip.figureText, exact: strip.exact }),
   );
-  check(`S1d·${f.label} no runway in the strip`, strip.runways === 0, `.w-64 elements: ${strip.runways}`);
-  check(`S1e·${f.label} no meter in the strip`, strip.meters === 0, `progress/meter elements: ${strip.meters}`);
-  check(
-    `S1f·${f.label} the paragraphs the strip replaced are gone`,
-    strip.oldParagraphs === 0,
-    `${strip.oldParagraphs} left`,
-  );
+  check(`S1e·${f.label} no meter in it`, strip.meters === 0, `progress/meter elements: ${strip.meters}`);
+  check(`S1f·${f.label} no redeemable paragraph is drawn`, strip.oldParagraphs === 0, `${strip.oldParagraphs} left`);
   check(`S1g·${f.label} the page names the block it read at`, strip.block > 0, `block ${strip.block}`);
 
   // ── this script's OWN read, at the page's own block ──────────────────────
   if (strip.block > 0) {
     const client = isBase ? bas : eth;
-    let own = null;
-    let claim = null;
+    const at = { blockNumber: BigInt(strip.block) };
+    const own = (address, functionName, args) =>
+      client.readContract({ address, abi: VAULT_ABI, functionName, args, ...at });
     try {
-      const at = { blockNumber: BigInt(strip.block) };
-      own = await client.readContract({
-        address: f.vault,
-        abi: VAULT_ABI,
-        functionName: "maxWithdraw",
-        args: [f.holder],
-        ...at,
-      });
-      const shares = await client.readContract({
-        address: f.vault,
-        abi: VAULT_ABI,
-        functionName: "balanceOf",
-        args: [f.holder],
-        ...at,
-      });
-      claim = await client.readContract({
-        address: f.vault,
-        abi: VAULT_ABI,
-        functionName: "convertToAssets",
-        args: [shares],
-        ...at,
-      });
+      const withdrawable = await own(f.vault, "maxWithdraw", [f.holder]);
+      if (isBase) {
+        const claim = await own(f.vault, "convertToAssets", [await own(f.vault, "balanceOf", [f.holder])]);
+        // The line's three forms: all of it, none of it, or a part of it.
+        const want =
+          withdrawable >= claim
+            ? /All of this position/
+            : withdrawable === BigInt(0)
+              ? /None of this position/
+              : /of this position's/;
+        check(
+          `S1h·${f.label} the withdrawable line is this script's own maxWithdraw against its own claim`,
+          want.test(strip.figureText ?? ""),
+          `line ${JSON.stringify(strip.figureText)}, own maxWithdraw ${withdrawable}, claim ${claim} @ ${strip.block}`,
+        );
+      } else {
+        const asset = await own(f.vault, "asset");
+        const [symbol, decimals] = await Promise.all([own(asset, "symbol"), own(asset, "decimals")]);
+        const want = exactUnits(withdrawable, Number(decimals));
+        check(
+          `S1h·${f.label} "Can withdraw now" is this script's own maxWithdraw, in the vault's asset`,
+          strip.exact === want && strip.symbol === symbol,
+          `page "${strip.exact} ${strip.symbol}", own "${want} ${symbol}" @ ${strip.block}`,
+        );
+      }
     } catch (error) {
-      check(`S1h·${f.label} the withdrawable line is this script's own read`, false, scrub(error.message));
-    }
-    if (own != null && claim != null) {
-      // The line's three forms: all of it, none of it, or a part of it.
-      const want =
-        own >= claim ? /All of this position/ : own === BigInt(0) ? /None of this position/ : /of this position's/;
-      check(
-        `S1h·${f.label} the withdrawable line is this script's own maxWithdraw against its own claim`,
-        want.test(strip.figureText ?? ""),
-        `line ${JSON.stringify(strip.figureText)}, own maxWithdraw ${own}, claim ${claim} @ ${strip.block}`,
-      );
+      check(`S1h·${f.label} what could be withdrawn is this script's own read`, false, scrub(error.message));
     }
   }
 
@@ -448,8 +395,7 @@ for (const f of fixtures) {
             : blockTs < end + window
               ? "open"
               : "expired";
-      // The card's Cooldown stat states the state in a few words; the sentence
-      // is its read-more.
+      // The notice states the state in a few words.
       const expected =
         state === "none"
           ? "None"
@@ -461,7 +407,7 @@ for (const f of fixtures) {
       check(
         `S1i·${f.label} the cooldown cluster is this script's own read`,
         strip.cooldownText === expected,
-        `card ${JSON.stringify(strip.cooldownText)}, own ${JSON.stringify(expected)} (state ${state} at block ts ${blockTs})`,
+        `page ${JSON.stringify(strip.cooldownText)}, own ${JSON.stringify(expected)} (state ${state} at block ts ${blockTs})`,
       );
     }
   } else if (strip.cooldownText != null) {

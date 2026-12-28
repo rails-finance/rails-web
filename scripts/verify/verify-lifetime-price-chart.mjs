@@ -3911,8 +3911,12 @@ async function checkPace(page, tag, pg, rows, width) {
   if (pane) {
     check(`${t}: it is drawn once its tab is chosen`, (await panel()) == null);
     opening = await firstFrames(page, "tab");
-    await page.waitForSelector("[data-flow-pace]", { state: "attached", timeout: 60000 }).catch(() => {});
+    await page
+      .waitForSelector(":is([data-flow-pace], [data-redemption-reach])", { state: "attached", timeout: 60000 })
+      .catch(() => {});
     if (!check(`${t}: the pane shows the Redemptions tab`, await openPaneTab(page, "activity"))) return;
+    // Where the branch's rates are read the tab draws the reach chart in the bars' place.
+    if ((await page.locator("[data-redemption-reach]").count()) > 0) return checkReach(page, t, pg, rows, own, width);
   }
   const p0 = await panel();
   if (!check(`${t}: the protocol activity panel stands ${pane ? "in its tab" : "under the events"}`, p0 != null))
@@ -4129,6 +4133,81 @@ async function checkPace(page, tag, pg, rows, width) {
     checkFirstFrames(`${tag} charts`, "the price tip", await firstFrames(page, "charts"));
     await page.waitForTimeout(1500);
   }
+}
+
+/** The Redemptions tab where the branch's rates are read (ui-jobs 1233): the
+ *  reach chart's date line walks its days (every seventh at 390) and its
+ *  readout states the redemption-pace route's BOLD and count for each; a day
+ *  the Trove was redeemed names its share; every figure has a receipt. */
+async function checkReach(page, t, pg, rows, own, width, answer = null) {
+  const iso = (d) => new Date(d * 86_400_000).toISOString().slice(0, 10);
+  const first = Math.floor(rows[0].ts / DAY);
+  const today = Math.floor(Date.now() / 86_400_000);
+  const days = (
+    answer ??
+    (await hostFetch(
+      `${BASE}/api/liquity-v2/redemption-pace?branch=${pg.pace}&from=${iso(first)}&to=${iso(today)}`,
+    ).then((r) => r.json()))
+  ).days;
+  const want = new Map((days ?? []).map((d) => [Date.parse(`${d.day}T00:00:00Z`) / 86_400_000, d]));
+  await page.waitForSelector("[data-redemption-reach-box] canvas", { timeout: 30000 }).catch(() => {});
+  check(`${t}: the reach chart is drawn`, (await page.locator("[data-redemption-reach-box] canvas").count()) > 0);
+  check(`${t}: its three figures stand over it`, (await page.locator("[data-redemption-reach-head]").count()) === 1);
+  const slider = page.locator("[data-redemption-reach] [role=slider]").first();
+  if (!check(`${t}: its date line is a slider`, (await slider.count()) === 1)) return;
+  await slider.focus();
+  await page.keyboard.press("Home");
+  const max = Number(await slider.getAttribute("aria-valuemax"));
+  const read = new Map();
+  for (let i = 0; i <= max; i++) {
+    if (i > 0) await page.keyboard.press("ArrowRight");
+    if (width < 640 && i % 7 !== 0 && i !== max) continue;
+    await page.waitForTimeout(30);
+    const r = await page
+      .$eval("[data-reach-readout]", (e) => {
+        const dd = [...e.querySelectorAll("dd")];
+        return {
+          day: Number(e.getAttribute("data-reach-readout")),
+          redeemed: dd[0]?.textContent ?? "",
+          mine: !!e.querySelector("[data-reach-to-event]"),
+          prov: !!dd[0]?.querySelector(
+            ".prov-locate-box, [data-prov-covered], [data-prov-inspect], [data-prov-pickable]",
+          ),
+        };
+      })
+      .catch(() => null);
+    if (r) read.set(r.day, r);
+  }
+  const wrong = [...read.values()].filter((r) => {
+    const w = want.get(r.day) ?? { bold: 0, count: 0 };
+    return !(
+      r.redeemed.startsWith(`${Math.round(w.bold).toLocaleString("en-US")} BOLD`) &&
+      (w.count === 0
+        ? /none so far|no redemption/
+        : new RegExp(`\\b${w.count.toLocaleString("en-US")} redemption`)
+      ).test(r.redeemed)
+    );
+  });
+  check(
+    `${t}: its readout states the route's day at ${read.size} days`,
+    read.size > 0 && wrong.length === 0,
+    wrong
+      .slice(0, 3)
+      .map((r) => `${r.day}: ${r.redeemed}`)
+      .join("; "),
+  );
+  const unmarked = [...read.values()].filter((r) => r.mine !== own.has(r.day));
+  check(
+    `${t}: the days this Trove was redeemed, and no others, link to its event`,
+    unmarked.length === 0,
+    unmarked.slice(0, 3).map((r) => r.day),
+  );
+  if (BASE.includes("localhost"))
+    check(
+      `${t}: the readout's BOLD is inside a <Prov>`,
+      [...read.values()].every((r) => r.prov),
+    );
+  await openPaneTab(page, "chart");
 }
 
 /** Presses Show (the protocol activity panel, `kind` "activity"), its tab in

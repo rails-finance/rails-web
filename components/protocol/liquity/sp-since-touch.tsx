@@ -30,9 +30,9 @@ import { spFeedProv, spLiveProv, spPendingLossProv, spSumProv } from "@/lib/liqu
 import { spCardTips } from "@/lib/liquity/sp-card-tips";
 
 const ZERO = BigInt(0);
-const NEXT = "Before the next touch";
-const sinceLabel = (sinceOpen: boolean) => (sinceOpen ? "Since its open" : "Since its last touch");
-const sinceWords = (sinceOpen: boolean) => (sinceOpen ? "since its open" : "since the last touch");
+const NEXT = "Before the next event";
+const sinceLabel = (sinceOpen: boolean) => (sinceOpen ? "Since its open" : "Since its last event");
+const sinceWords = (sinceOpen: boolean) => (sinceOpen ? "since its open" : "since the last event");
 
 const fmt = (raw: bigint) => formatNumber(units(raw < ZERO ? -raw : raw));
 const usd = (n: number) => `$${formatNumber(Math.abs(n))}`;
@@ -110,10 +110,10 @@ export function LiquityV2DepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
-          summary: `${c} paid in, in USD — the ${c} liquidations have paid the deposit since its last touch, times the branch price feed's price for ${c} ${atHead}.`,
+          summary: `${c} paid in, in USD — the ${c} liquidations have paid the deposit since its last event, times the branch price feed's price for ${c} ${atHead}.`,
           formula: "getDepositorCollGain(depositor) × price",
           inputs: [
-            { label: `${c} paid in since last touch`, value: exactUnits(paidIn), kind: "chain", pclass: "state" },
+            { label: `${c} paid in since last event`, value: exactUnits(paidIn), kind: "chain", pclass: "state" },
             { label: `${c} in USD`, value: String(price), kind: "chain", pclass: "oracle" },
           ],
         }
@@ -123,13 +123,13 @@ export function LiquityV2DepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
-          summary: `Change in USD since the last touch — the ${c} paid in since the last touch at the branch price feed, plus the ${S} yield pending, less the ${S} burned, ${S} counted at $1, ${atHead}. The depositor did nothing inside this window.`,
+          summary: `Change in USD since the last event — the ${c} paid in since the last event at the branch price feed, plus the ${S} yield pending, less the ${S} burned, ${S} counted at $1, ${atHead}. The depositor did nothing inside this window.`,
           formula: `${c} paid in × price + yield − burned`,
           inputs: [
             { label: `${c} paid in, in USD`, value: String(collValue), kind: "chain-derived", pclass: "oracle" },
-            { label: `${S} yield since last touch`, value: exactUnits(gain), kind: "chain", pclass: "state" },
+            { label: `${S} yield since last event`, value: exactUnits(gain), kind: "chain", pclass: "state" },
             {
-              label: `${S} burned since last touch`,
+              label: `${S} burned since last event`,
               value: exactUnits(burned),
               kind: "chain-derived",
               pclass: "state",
@@ -146,11 +146,11 @@ export function LiquityV2DepositSinceTouchRow({
   const stableNetProv: Provenance = {
     kind: "chain-derived",
     pclass: "state",
-    summary: `Change in ${S} since the last touch — the ${S} yield pending, getDepositorYieldGainWithPending(depositor), less the ${S} burned, deposits(depositor) − getCompoundedBoldDeposit(depositor), ${atHead}. The ${c} paid in is not valued: no price is read for ${S}. The depositor did nothing inside this window.`,
+    summary: `Change in ${S} since the last event — the ${S} yield pending, getDepositorYieldGainWithPending(depositor), less the ${S} burned, deposits(depositor) − getCompoundedBoldDeposit(depositor), ${atHead}. The ${c} paid in is not valued: no price is read for ${S}. The depositor did nothing inside this window.`,
     formula: "yield − burned",
     inputs: [
-      { label: `${S} yield since last touch`, value: exactUnits(gain), kind: "chain", pclass: "state" },
-      { label: `${S} burned since last touch`, value: exactUnits(burned), kind: "chain-derived", pclass: "state" },
+      { label: `${S} yield since last event`, value: exactUnits(gain), kind: "chain", pclass: "state" },
+      { label: `${S} burned since last event`, value: exactUnits(burned), kind: "chain-derived", pclass: "state" },
     ],
   };
   const signedStable = `${stableNet < ZERO ? "−" : "+"}${fmt(stableNet)} ${S}`;
@@ -159,11 +159,11 @@ export function LiquityV2DepositSinceTouchRow({
   const beforeProv: Provenance = {
     kind: "chain-derived",
     pclass: "state",
-    summary: `Deposit before the next touch — the deposit now, getCompoundedBoldDeposit(depositor), plus the ${S} yield pending, getDepositorYieldGainWithPending(depositor), ${atHead}: what the next touch starts from before it claims or moves anything.`,
+    summary: `Deposit before the next event — the deposit now, getCompoundedBoldDeposit(depositor), plus the ${S} yield pending, getDepositorYieldGainWithPending(depositor), ${atHead}: what the next event starts from before it claims or moves anything.`,
     formula: "getCompoundedBoldDeposit(depositor) + yield",
     inputs: [
       { label: "deposit now", value: exactUnits(now), kind: "chain", pclass: "state" },
-      { label: `${S} yield since last touch`, value: exactUnits(gain), kind: "chain", pclass: "state" },
+      { label: `${S} yield since last event`, value: exactUnits(gain), kind: "chain", pclass: "state" },
     ],
   };
 
@@ -179,7 +179,7 @@ export function LiquityV2DepositSinceTouchRow({
         rows: [
           {
             key: "last",
-            label: "At the last touch",
+            label: "At the last event",
             amount: bo(recorded, fmt(recorded), spSumProv("recorded", c, "detail", dep)),
             tip: tips.recorded,
           },
@@ -187,7 +187,7 @@ export function LiquityV2DepositSinceTouchRow({
             ? [
                 {
                   key: "burned",
-                  label: "Burned since last touch",
+                  label: "Burned since last event",
                   amount: bo(-burned, `−${fmt(burned)}`, spPendingLossProv(c, dep)),
                   tip: tips.sheet.burned,
                 },
@@ -197,7 +197,7 @@ export function LiquityV2DepositSinceTouchRow({
             ? [
                 {
                   key: "yield",
-                  label: `${S} yield since last touch`,
+                  label: `${S} yield since last event`,
                   amount: bo(gain, `+${fmt(gain)}`, spLiveProv("yieldGain", c, undefined, dep)),
                   tip: tips.sheet.yield,
                 },
@@ -221,7 +221,7 @@ export function LiquityV2DepositSinceTouchRow({
             ? [
                 {
                   key: "last",
-                  label: "Stashed at the last touch",
+                  label: "Stashed at the last event",
                   amount: co(stash, fmt(stash), spSumProv("stash", c, "detail", dep)),
                   tip: tips.sheet.stash,
                 },
@@ -231,7 +231,7 @@ export function LiquityV2DepositSinceTouchRow({
             ? [
                 {
                   key: "paid",
-                  label: "Paid in since last touch",
+                  label: "Paid in since last event",
                   amount: co(paidIn, `+${fmt(paidIn)}`, spLiveProv("collGain", c, undefined, dep)),
                   tip: tips.sheet.paid,
                 },
@@ -240,7 +240,7 @@ export function LiquityV2DepositSinceTouchRow({
         ],
         total: SHEET_NO_USD,
         after: NEXT,
-        untouched: "Not changed since the last touch",
+        untouched: "Not changed since the last event",
         totalAmount: co(stash + paidIn, fmt(stash + paidIn), spLiveProv("pendingColl", c, undefined, dep)),
         totalTip: tips.sheet.collTotal,
       },
@@ -259,7 +259,7 @@ export function LiquityV2DepositSinceTouchRow({
         <Prov info={stableNetProv} value={exactUnits(stableNet)}>
           {signedStable}
         </Prov>{" "}
-        {sinceWords(sinceOpen)}. The next touch writes these figures.
+        {sinceWords(sinceOpen)}. The next event writes these figures.
       </>
     ) : price != null && collValueProv && netProv && collValue != null && net != null ? (
       <>
@@ -282,10 +282,10 @@ export function LiquityV2DepositSinceTouchRow({
         <Prov info={netProv} value={String(net)}>
           {signedUsd(net)}
         </Prov>{" "}
-        {sinceWords(sinceOpen)}. The next touch writes these figures.
+        {sinceWords(sinceOpen)}. The next event writes these figures.
       </>
     ) : (
-      "The next touch writes these figures."
+      "The next event writes these figures."
     ),
   };
 
@@ -329,7 +329,7 @@ export function LiquityV2DepositSinceTouchRow({
             </>
           )}
           {/* The block is a link to the touch's block on the chain's explorer. */}
-          <span className="ml-auto text-xs text-rb-500" data-prov-exempt="">
+          <span className="ml-auto text-xs text-rb-500 max-sm:ml-0 max-sm:basis-full" data-prov-exempt="">
             from block <BlockRef block={fromBlock} chainId={dep.chainId} /> · {elapsed} ago
           </span>
         </>

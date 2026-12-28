@@ -17,8 +17,11 @@ import {
   units,
 } from "../../lib/liquity-v1/staking-math.ts";
 import { stakeHeadFigures } from "../../lib/liquity-v1/staking-chain-read.ts";
-import { stEventLabel, stEventSentences } from "../../lib/liquity-v1/staking-event-prose.ts";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
 import { liquityV1StakeHref, normalizeStaker } from "../../lib/liquity-v1/staking-routes.ts";
+
+registerAppResolver();
+const { stEventLabel, stEventSentences } = await import("../../lib/liquity-v1/staking-event-prose.ts");
 
 const ROWS = [
   {
@@ -85,13 +88,13 @@ test("each touch's label and words", () => {
     ["Opened", "Staked", "Claimed", "Unstaked"],
   );
   assert.deepEqual(stEventSentences(ROWS[0]), [
-    "The staker staked 203.938063121465830844 LQTY.",
-    "No fees were pending, so the touch paid none.",
+    "The staker staked 203.94 LQTY.",
+    "No fees were pending, so the event paid none.",
   ]);
   assert.deepEqual(stEventSentences(ROWS[2]), [
     "The staker called unstake with 0, which claims the fees and moves no LQTY.",
-    "The touch paid the staker 1.02673275052023636 LUSD of borrowing fees.",
-    "The touch paid the staker 0.000000009429237494 ETH of redemption fees.",
+    "The event paid the staker 1.03 LUSD of borrowing fees.",
+    "The event paid the staker 0.000000009429 ETH of redemption fees.",
   ]);
   assert.equal(stEventLabel({ ...ROWS[3], stake_after: "0" }), "Unstaked all");
 });

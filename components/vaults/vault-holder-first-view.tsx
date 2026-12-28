@@ -174,8 +174,7 @@ export function VaultHolderFirstView({
           ? "This address's history in the vault did not come back from Ethereum just now."
           : "This address's history is not drawn, so nothing is added up."
         : NO_SUM[earned.status]);
-  const unread = life.unread != null || earned.status === "unread" || earned.status === "carried";
-  const whyNoSum = withheld ? "decimals disagree" : unread ? NOT_READ : "not stated";
+  const whyNoSum = withheld ? "decimals disagree" : NOT_READ;
   // The notice under the overview says why a history is not drawn.
   const noSumSaid = noSumTip != null && !(earned.status === "unreplayed" && !withheld);
   const noSum = (label: string, tip: string) => ({
@@ -223,7 +222,7 @@ export function VaultHolderFirstView({
     tip: firstSeen?.at ? W.sinceTip : whole || !noSumTip ? W.sinceUnread : noSumTip,
     ...(firstSeen?.at
       ? { value: <Prov info={holdingFirstSeenProv(c, firstSeen.block)}>{formatDate(firstSeen.at)}</Prov> }
-      : none(whole || life.unread ? NOT_READ : "not stated")),
+      : none(NOT_READ)),
   };
   const sharesHeld: FirstViewFigure = {
     label: W.shares,

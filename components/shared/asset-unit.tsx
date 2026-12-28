@@ -5,6 +5,7 @@
 // the image's text and title, or the symbol in words where the token has no
 // mark, so no figure reads unitless (decision 0028 point 8).
 
+import { AfterFigure, tickerWord, useInSentence } from "@/components/shared/in-sentence";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 
 export function AssetUnit({
@@ -17,6 +18,7 @@ export function AssetUnit({
   /** False where the symbol did not decode: the words set in mono. */
   named?: boolean;
 }) {
+  if (useInSentence()) return <AfterFigure>{tickerWord(symbol, address)}</AfterFigure>;
   const word = <span className={`text-[10px] font-medium text-rb-500 ${named ? "" : "font-mono"}`}>{symbol}</span>;
   return (
     <span className="inline-flex shrink-0" title={symbol} data-asset-unit={symbol}>

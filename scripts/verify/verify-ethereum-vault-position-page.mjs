@@ -57,9 +57,10 @@
 //       (T5f, with T2l and T3f — rails-ops TO-DO-infra §5.13)
 //   T6  the page's visible words: ≤ 600 with a holder, ≤ 450 without, and the
 //       family mechanic prose is in the intro drawer
-//   T7  the tower: six lifetime sums against this script's own, the same split
-//       again in the figures the BARS are drawn from, the claim now against
-//       this script's own `convertToAssets`, the asset-less rows counted
+//   T7  the tower: six lifetime sums against this script's own, what the
+//       transfers add to Put in and Taken out between this script's own worth of
+//       those shares at the life's first block and at the page's, the claim now
+//       against this script's own `convertToAssets`, the asset-less rows counted
 //   T8  regression: the two shipped vault verifiers still pass unchanged
 //   T9  the page names this holder and this vault, and states its own balance
 //   10  the fixtures still are what the checks above assume they are
@@ -129,6 +130,10 @@
 //      🔑 F5 is the fixture for this check precisely because it has 2,975
 //      transfers in and no mints at all; on F2, which has mints and no
 //      transfers, the two buckets are equal and the break cannot be seen.
+//      The record of that run. The new page's root carries no bar figure, so
+//      T7c2 now reads Put in and Taken out: a transfer counted twice, or not at
+//      all, puts what the transfers add outside the two worths it is held to.
+//      What the bars draw is not read here.
 //
 //  (d) ONE MECHANIC SECTION KEPT ON THE FACE — the Umbrella leading paragraph
 //      put back into components/vaults/aave-ethereum-vault-view.tsx above the
@@ -1447,12 +1452,34 @@ check(
   f5Page.tower.minted === f5Own.sums.minted.toString() && f5Page.tower.in === f5Own.sums.in.toString(),
   `page minted ${f5Page.tower.minted}, own mints ${f5Own.sums.minted}, own transfers in ${f5Own.sums.in}`,
 );
-// …and the same claim about what a reader sees: Put in counts a share received
-// at its worth, so it is at least what was deposited, and above it here.
+// …and the same claim about what a reader sees. Put in counts a share received
+// at its worth in its block. The share price of a static aToken only rises, so
+// what the transfers add lies between those shares' worth at the life's first
+// block and at the page's, both this script's own calls.
+const worthAt = (shares, blockNumber) =>
+  client.readContract({
+    address: F5.vault,
+    abi: VAULT_ABI,
+    functionName: "convertToAssets",
+    args: [shares],
+    blockNumber: BigInt(blockNumber),
+  });
+const f5Added = [];
+for (const [said, page, legs, shares, count] of [
+  ["put in", f5Page.tower.putIn, f5Own.sums.deposited, f5Own.sums.in, f5Own.counts.in],
+  ["taken out", f5Page.tower.takenOut, f5Own.sums.withdrawn, f5Own.sums.out, f5Own.counts.out],
+]) {
+  const low = await worthAt(shares, f5Own.rows[0].blockNumber);
+  const high = await worthAt(shares, f5Page.pageBlock);
+  const added = page == null ? null : BigInt(page) - legs;
+  // Each transfer's worth is a division, one unit each.
+  const ok = shares > 0n && added != null && added >= low - BigInt(count) && added <= high + BigInt(count);
+  f5Added.push({ ok, text: `${said}: transfers add ${added}, own worth ${low} to ${high}` });
+}
 check(
-  "T7c2 …and Put in and Taken out count the transfers' worth beside the deposits and the withdrawals",
-  BigInt(f5Page.tower.putIn ?? 0) > f5Own.sums.deposited && BigInt(f5Page.tower.takenOut ?? 0) > f5Own.sums.withdrawn,
-  `put in ${f5Page.tower.putIn} over ${f5Own.sums.deposited} deposited, taken out ${f5Page.tower.takenOut} over ${f5Own.sums.withdrawn} withdrawn`,
+  "T7c2 …and Put in and Taken out count the transfers' worth, once, beside the deposits and the withdrawals",
+  f5Added.every((a) => a.ok),
+  f5Added.map((a) => a.text).join("; "),
 );
 check(
   "T7d burned and transferred out are this script's own sums",
