@@ -45,7 +45,20 @@ export interface UniPoolRead {
   lpFee: number;
 }
 
-export interface UniLogAmount {
+/** An event's place in the position's history: absent from an answer made
+ *  before rails-server gave it, and never null. */
+export interface UniEventPlace {
+  /** Unix seconds. */
+  time?: number;
+  /** Its transaction; a V4 entry's is on its receipt. */
+  txHash?: string;
+  /** Its number in the whole history, from 0. V4's two entries of one event share it. */
+  order?: number;
+  /** Its number among the position's events in its transaction, from 0. */
+  orderInTx?: number;
+}
+
+export interface UniLogAmount extends UniEventPlace {
   block: number;
   amount0: string;
   amount1: string;

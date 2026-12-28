@@ -113,6 +113,18 @@ export function shown(p: Pick<PoolPosition, "price" | "priceThen" | "range" | "b
   };
 }
 
+/** The range and the price on a track, 0 to 1, on a log scale padded around
+ *  both. A side with no bound runs to the end of the track. */
+export function rangeTrack(s: Pick<ReturnType<typeof shown>, "low" | "high" | "open" | "price">) {
+  const low = s.open === "low" ? s.high : s.low;
+  const high = s.open === "high" ? s.low : s.high;
+  const lo = Math.log(Math.min(low, s.price));
+  const hi = Math.log(Math.max(high, s.price));
+  const pad = (hi - lo) * 0.15 || 0.1;
+  const x = (v: number) => (Math.log(v) - (lo - pad)) / (hi - lo + 2 * pad);
+  return { from: s.open === "low" ? 0 : x(s.low), to: s.open === "high" ? 1 : x(s.high), price: x(s.price) };
+}
+
 // ── The protocol's cut ─────────────────────────────────────────────────────
 
 const pips = (x: number) => `${(x / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
@@ -702,7 +714,7 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
           : []),
     [
       "Impermanent loss is how much less the position is worth now than the tokens it held 30 days ago, both at today's price.",
-      "With fees takes the 30-day fees off that loss. Below zero, the fees outweighed it.",
+      " With fees takes the 30-day fees off that loss. Below zero, the fees outweighed it.",
     ],
     ...(sd
       ? [

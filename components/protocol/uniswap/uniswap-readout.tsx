@@ -25,6 +25,7 @@ import {
   type ExplainGroupWords,
   type PoolRow,
   type PoolTable,
+  type RowKey,
   type Seg,
 } from "@/lib/uniswap/words";
 
@@ -155,6 +156,28 @@ export function PoolReadout({
       />
     </ProvSection>
   );
+}
+
+/** The position's table as `ThenNowTable` draws it, less the rows `skip` names. */
+export function uniswapTable(c: UniReceiptContext, skip: readonly RowKey[] = []): ThenNowWords {
+  const { then, groups } = readoutTable(c.p);
+  return {
+    then,
+    now: READOUT.now,
+    groups: groups
+      .map((g) => ({
+        title: g.title,
+        rows: g.rows
+          .filter((row) => !skip.includes(row.key))
+          .map((row) => ({
+            ...row,
+            id: `${row.part}:${row.key}:${row.label}`,
+            info: lineProv(row.key, c),
+            data: { "data-pool-line": row.key },
+          })),
+      }))
+      .filter((g) => g.rows.length > 0),
+  };
 }
 
 export function UniswapReadout({

@@ -53,6 +53,9 @@ import { MAPLE_FIXTURE_NAMES } from "../../lib/maple/position-page-fixture";
 import { PWN_FIXTURE_NAMES } from "../../lib/pwn/position-page-fixture";
 import { VAULT_HOLDER_FIXTURES } from "../../lib/vaults/holder-fixture";
 import { PENDLE_FIXTURE_NAMES } from "../../lib/pendle/position-page-fixture";
+import { eventsPlaced, uniHistory } from "../../lib/uniswap/position-events";
+import type { UniPositionRead } from "../../lib/uniswap/types";
+import { UNISWAP_FIXTURE_NAMES } from "../../lib/uniswap/position-page-fixture";
 import { SP_PAGE_FIXTURE_NAMES } from "../../lib/liquity-v2/sp-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
@@ -281,6 +284,18 @@ const listed: FixturePage[] = [
     positionPages("maple", "maple-position-page", n, "/ethereum/maple", "wallet"),
   ),
   ...[...PWN_FIXTURE_NAMES].flatMap((n) => positionPages("pwn", "pwn-position-page", n, "/ethereum/pwn", "wallet")),
+  // A Uniswap position and its newest event, where its events have a place.
+  ...[...UNISWAP_FIXTURE_NAMES].flatMap((n) => {
+    const r = JSON.parse(
+      readFileSync(path.join(ROOT, "scripts/fixtures/uniswap-position-page", `${n}.json`), "utf8"),
+    ) as UniPositionRead;
+    const last = eventsPlaced(r) ? uniHistory(r).events.at(-1) : undefined;
+    return ["", ...(last ? [`/event/${last.id}`] : [])].map((p) => ({
+      family: "uniswap",
+      url: `/ethereum/uniswap-${r.version}/position/${r.id}${p}?fixture=${n}`,
+      noted: false,
+    }));
+  }),
   ...LIQUITY_V1_POOL_FIXTURE_NAMES.deposit.flatMap((n) =>
     positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/stability-pool", "wallet"),
   ),
