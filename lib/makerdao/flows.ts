@@ -776,7 +776,6 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
     factorNotes: { [debt]: debtNotes },
     ...(stands.length > 0 ? { priceStands: { [coll]: stands } } : {}),
     seriesCarry: true,
-    oldAfter: NEAR_DAYS,
     ...(stored
       ? {}
       : {

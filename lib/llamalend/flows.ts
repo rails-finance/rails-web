@@ -1012,7 +1012,6 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
     },
     ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
-    oldAfter: NEAR_DAYS,
     carriedWhy: {
       [COLL]: "LlamaLend is not in the daily price store, so a day between events keeps the last event's price.",
     },

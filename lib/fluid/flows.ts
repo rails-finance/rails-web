@@ -685,7 +685,6 @@ export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions)
     dailyPrices,
     ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
-    ...(borrower ? { oldAfter: NEAR_DAYS } : {}),
     // Without the store, a day between events keeps the last event's price.
     ...(borrower && !daily
       ? {

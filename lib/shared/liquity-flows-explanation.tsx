@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import { LIQUITY_V1_RECEIPT_READS } from "@/lib/liquity-v1/receipt-reads";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
 export interface LiquityFlowsNoteProps {
@@ -50,7 +51,7 @@ export function LiquityFlowsNote({
       <p>
         {daily
           ? "Between the Trove's events its collateral is valued at the branch's price at each day's close: the last price any Trove's operation on the branch recorded that day. A day no Trove touched keeps the day before's."
-          : "No daily price is recorded for the branch yet, so between the Trove's events its collateral keeps the price of its latest event, and a price more than 30 days old is stated as such."}
+          : `No daily price is recorded for the branch yet, so between the Trove's events its collateral keeps the price of its latest event, and a price more than ${NEAR_DAYS} days old is stated as such.`}
         {unpriced === 1 && " One of its events carries no price; its flows take the nearest price before it."}
         {unpriced > 1 &&
           ` ${unpriced.toLocaleString("en-US")} of its events carry no price; their flows take the nearest price before them.`}
@@ -161,8 +162,8 @@ export function LiquityV1FlowsNote({
           ` ${n(prices.nearest, "One event takes", "events take")} the nearest recorded price before ${prices.nearest === 1 ? "it" : "them"}.`}
         {notAskedOf(notAsked?.prices, prices.dayClose + prices.nearest, ["event", "events"])}{" "}
         {daily
-          ? "Between events the line and the bars take ETH's price at each day's close from 19 May 2025 (the last price any Liquity V2 WETH Trove recorded that day); before then, the price of the Trove's latest event, a price more than 30 days old stated as such."
-          : "Between events the line and the bars keep the price of the Trove's latest event, a price more than 30 days old stated as such."}
+          ? `Between events the line and the bars take ETH's price at each day's close from 19 May 2025 (the last price any Liquity V2 WETH Trove recorded that day); before then, the price of the Trove's latest event, a price more than ${NEAR_DAYS} days old stated as such.`
+          : `Between events the line and the bars keep the price of the Trove's latest event, a price more than ${NEAR_DAYS} days old stated as such.`}
       </p>
       <p>
         The bars and the sums cover this life of the Trove

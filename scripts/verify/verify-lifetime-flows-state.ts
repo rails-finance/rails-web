@@ -1061,7 +1061,29 @@ test("with daily prices the stale WBTC step is gone and the slider runs to today
   assert.ok(Math.abs(a - b) / a < 0.05, `the step's day: ${a} and ${b}`);
 });
 
-test("a gap past SERIES_GAP_DAYS keeps the older price and marks the refresh", () => {
+test("with event prices alone, a price is old from the 8th day", () => {
+  const m = buildFlowModel({
+    buckets: [{ key: "deposited", label: "Deposited", side: "collateral", dir: "in" }],
+    days: [
+      {
+        day: 1000,
+        events: 1,
+        tick: "collateral",
+        cum: { deposited: 100 },
+        balances: [{ asset: "0xa", symbol: "A", side: "collateral", amount: 1 }],
+        prices: [{ asset: "0xa", usd: 100, ts: 1000 * 86_400 + 86_399 }],
+      },
+    ],
+    live: { collateralUsd: 100, debtUsd: 0 },
+    today: 1030,
+  }) as FlowModel;
+  assert.deepEqual(
+    [7, 8, 20].map((d) => stateAt(m, d).stale.length),
+    [0, 1, 1],
+  );
+});
+
+test("a gap past NEAR_DAYS keeps the older price and marks the refresh", () => {
   const t: FlowTimeline = {
     buckets: [{ key: "deposited", label: "Deposited", side: "collateral", dir: "in" }],
     days: [

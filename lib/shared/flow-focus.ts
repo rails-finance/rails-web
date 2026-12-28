@@ -724,7 +724,7 @@ export interface AssetBalance {
    *  for it, or the nearest one stands too far from the event, `far` naming where ("from 3 Sep 2022"). */
   noPrice?: "none" | "unread" | "unasked" | { far: string };
   /** The day of the price (Unix seconds), where it is an old one at the event
-   *  (`STALE_DAYS`). */
+   *  (`NEAR_DAYS`). */
   pricedAt?: number;
   /** The event left the market alone: its last recorded balance, with the
    *  interest its index added by the event's block. */

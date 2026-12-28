@@ -9,6 +9,7 @@ import { formatPrice, formatUsdValue } from "@/components/shared/economics-chart
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { DecimalSum } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { priceOperand } from "@/lib/shared/price-operand";
 import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
 import { ExplainBullet, ExplainGroup, ExplainMore, Fig } from "@/components/shared/explain-groups";
@@ -298,7 +299,7 @@ export function LiquityFlowsExplanation({
         {f.feesReceivedColl > 0 && (
           <p>Redemptions left {tok(f.feesReceivedColl, coll, 4)} with the Trove as fees; neither net counts them.</p>
         )}
-        {!daily && <p>A price more than 30 days old is marked as such.</p>}
+        {!daily && <p>A price more than {NEAR_DAYS} days old is marked as such.</p>}
         {gas.totalGasCostEth > DUST && (
           <p>
             The Trove&apos;s transactions paid <Fig>{gas.totalGasCostEth.toFixed(4)} ETH</Fig> (
