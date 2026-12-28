@@ -110,18 +110,21 @@ export interface TokenSide {
   word: string;
   /** The balance grows between events. */
   grows: boolean;
+  /** What takes from the balance between events, where one thing does: "a fall
+   *  in the pool's rate". */
+  falls?: string;
 }
 
 /** Under this share of a side's largest amount, a gap is rounding. */
 const ROUNDING = 5e-4;
 
 /** What the tokens now come to over what moved: later interest where the
- *  balance grows, else unexplained. `none` where they agree, and where the side
+ *  balance grows, what takes from it where one thing does, else unexplained. `none` where they agree, and where the side
  *  is closed. */
 export function tokenRest(
   sums: FlowSums,
-  { into, out, now, grows }: TokenSide,
-): { kind: "none" | "interest" | "unexplained"; amount: number; open: boolean } | null {
+  { into, out, now, grows, falls }: TokenSide,
+): { kind: "none" | "interest" | "fall" | "unexplained"; amount: number; open: boolean } | null {
   if (now == null) return null;
   const total = (lines: readonly FlowPhrase[]) => lines.reduce((n, [b]) => n + (sums[b] ?? 0), 0);
   const [i, o] = [total(into), total(out)];
@@ -129,7 +132,8 @@ export function tokenRest(
   const near = Math.max(i, o, now) * ROUNDING;
   const open = now > near;
   if (Math.abs(amount) <= near) return { kind: "none", amount: 0, open };
-  return { kind: grows && open && amount > 0 ? "interest" : "unexplained", amount, open };
+  const kind = !open ? "unexplained" : amount > 0 ? grows && "interest" : falls && "fall";
+  return { kind: kind || "unexplained", amount, open };
 }
 
 /** How many of the lines' amounts have no price, interest aside. */

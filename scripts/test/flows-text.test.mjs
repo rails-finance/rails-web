@@ -43,6 +43,10 @@ const { dailyPricesFromAnswer } = await get("lib/api/fetch-daily-prices.ts");
 const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
 const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
 const { fluidFlowBuckets } = await get("lib/fluid/flows.ts");
+const { PwnFlowsNote, pwnDebtSide } = await get("components/protocol/pwn/pwn-flows-note.tsx");
+const { PWN, pwnFlowBuckets, pwnFlowEvents, pwnFlowFacts, pwnFlowReplay } = await get("lib/pwn/flows.ts");
+const { pwnFlowLoan } = await get("hooks/usePwnFlows.ts");
+const { viewFromSummary } = await get("lib/pwn/economics.ts");
 const { FRANKENCOIN_SIDES, FrankencoinFlowsNote } = await get(
   "components/protocol/frankencoin/frankencoin-flows-note.tsx",
 );
@@ -209,6 +213,7 @@ test("today's worth: none before the live read answers, and a side with a missin
 const TOKEN_FAMILIES = {
   "Morpho and Lido Lend": [MORPHO_SIDES, morphoFlowBuckets({ borrower: true, lender: true, settled: true })],
   Fluid: [FLUID_SIDES, fluidFlowBuckets(true)],
+  "PWN's debt": [{ debt: pwnDebtSide(true) }, pwnFlowBuckets().filter((b) => b.side === "debt")],
   Frankencoin: [FRANKENCOIN_SIDES, frankencoinFlowBuckets()],
 };
 for (const [family, [sides, buckets]] of Object.entries(TOKEN_FAMILIES))
@@ -486,4 +491,43 @@ test("Frankencoin: a mint's parts and the sales are named, and nothing grows bet
   assert.doesNotMatch(frankencoinText("expired", { open: false }), /unexplained/);
   const odd = (e, i) => (i === 1 ? { ...e, mintedBefore: BigInt(1) } : e);
   assert.match(frankencoinText("sample", { before: odd }), /starts? from a balance the event before/);
+});
+
+/** Each recorded PWN loan's text, by name. */
+function pwnTexts(change = {}) {
+  const { fixtures } = JSON.parse(readFileSync(new URL("../verify/fixtures/pwn-flows.json", import.meta.url), "utf8"));
+  return Object.fromEntries(
+    fixtures.map((f) => {
+      const view = { ...viewFromSummary(f.summary), ...change };
+      const loan = pwnFlowLoan(view);
+      const now = 1.8e9;
+      const facts = pwnFlowFacts(pwnFlowReplay(loan, pwnFlowEvents(f.events, loan.loanId), { now }), now);
+      return [f.name, text(h(PwnFlowsNote, { facts, view }))];
+    }),
+  );
+}
+
+test("PWN: what was lent, its interest and how it ended, and who moved the deadline", () => {
+  const t = pwnTexts();
+  assert.match(
+    t["repaid-fixed-erc20"],
+    /this loan paid the borrower 4\.7K USDC and charged 100 USDC of fixed interest; 4\.8K USDC repaid\.$/,
+  );
+  assert.match(t["defaulted-accruing"], /cleared by the lender&#x27;s claim\.$/);
+  assert.match(t["lapsed-accruing"], /Later interest added .*, leaving .* owed\.\nInterest stopped at the deadline\.$/);
+  assert.match(t["lapsed-fixed"], /of fixed interest, leaving 50\.2 USDC owed\.$/);
+  assert.match(t["repaid-fixed-extended"], /The holder of the loan&#x27;s NFT moved the deadline later 4 times/);
+  for (const [name, words] of Object.entries(t))
+    assert.doesNotMatch(words, /unexplained|missing from this record/, name);
+  const late = pwnTexts({ repaidAt: 1.79e9, dueValue: "1700000000", dueKind: "expiration", extendedDueAt: null });
+  assert.match(late["repaid-fixed-erc20"], /repaid after its deadline of .* an extension is missing from this record/);
+});
+
+test("in tokens: a balance one thing can lower names it, and any other gap is unexplained", () => {
+  const side = { symbol: "USDC", into: [["in", "deposited {}"]], out: [], word: "in the pool", grows: true, now: 90 };
+  const say = (s) =>
+    text(h(TokenFlowsBullets, { sums: { in: 100 }, sides: [{ ...side, ...s }], lifetimeMarked: false }));
+  assert.match(say({ falls: "a fall" }), /Since then a fall took away 10\.0 USDC, leaving 90\.0 USDC in the pool\.$/);
+  assert.match(say({}), /These amounts leave 10\.0 USDC unexplained\.$/);
+  assert.match(say({ falls: "a fall", now: 0 }), /unexplained\.$/);
 });

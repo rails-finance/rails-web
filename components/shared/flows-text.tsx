@@ -168,10 +168,12 @@ export function TokenFlowsBullets({
   sums,
   sides,
   lifetimeMarked,
+  subject = "this position",
 }: {
   sums: FlowSums;
   sides: readonly TokenSide[];
   lifetimeMarked: boolean;
+  subject?: string;
 }) {
   const marked = new Set<string>();
   const drawn = sides.filter((s) => s.into.some(([b]) => sums[b] !== undefined));
@@ -182,7 +184,7 @@ export function TokenFlowsBullets({
     const into = parts(s.into);
     const out = parts(s.out);
     const rest = tokenRest(sums, s);
-    const left = rest?.open && (rest.kind === "interest" || into.length + out.length > 1) && (
+    const left = rest?.open && (rest.kind === "interest" || rest.kind === "fall" || into.length + out.length > 1) && (
       <>
         , leaving {amount(s.now!)} {s.word}
       </>
@@ -193,7 +195,7 @@ export function TokenFlowsBullets({
           "It"
         ) : (
           <>
-            Over its {lifetimeMarked ? <Term note="lifetime-flows-tokens">lifetime</Term> : "lifetime"}, this position
+            Over its {lifetimeMarked ? <Term note="lifetime-flows-tokens">lifetime</Term> : "lifetime"}, {subject}
           </>
         )}{" "}
         {listed(into)}
@@ -203,6 +205,13 @@ export function TokenFlowsBullets({
           <>
             {" "}
             Later interest added {amount(rest.amount)}
+            {left}.
+          </>
+        )}
+        {rest?.kind === "fall" && (
+          <>
+            {" "}
+            Since then {s.falls} took away {amount(-rest.amount)}
             {left}.
           </>
         )}
