@@ -1231,8 +1231,12 @@ test("Aave V4: the open overview draws the spoke's read, a bar while a read is o
   // worked out, and the fall from today's price.
   has("v4Live", "each asset counted at its collateral factor, divided by the debt");
   has("v4Live", "From today's price that is a fall of 37%.");
-  // The spoke's read out: the health factor, the factor, the liquidation and the glance wait.
-  assert.equal(bars("v4Reading"), 4);
+  // The spoke's read out: both balances, the health factor, the factor, the liquidation and the glance wait.
+  assert.equal(bars("v4Reading"), 6);
+  // Where it failed, the last event's balances at their date.
+  assert.equal(got.v4Failed.html.match(/data-as-of="/g).length, 2);
+  has("v4Failed", "interest since then.");
+  for (const k of ["v4Live", "v4Reading", "v4PricesFailed"]) assert.doesNotMatch(got[k].html, /data-as-of/, k);
   assert.doesNotMatch(got.v4Failed.text, / —/);
   has("v4Failed", "Collateral factor not read Liquidates at not read");
   for (const k of ["v4Failed", "v4PricesFailed", "v4DebtUnpriced", "v4AllFailed"]) assert.equal(bars(k), 0, k);
@@ -1317,12 +1321,12 @@ test("Aave V4: a position closed with a trace of shares left ended at its last e
 });
 
 test("Aave V4: a debt with no supply in the events states no collateral until the spoke is read", () => {
-  for (const id of ["v4Unsupplied", "v4UnsuppliedFailed"]) {
-    const { text } = got[id];
-    assert.ok(text.includes("This position on Aave V4 (Main spoke) owes 1.0K"), text);
-    assert.ok(!text.includes("of collateral"), text);
-  }
-  assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 6);
+  const failed = got.v4UnsuppliedFailed.text;
+  assert.ok(failed.includes("This position on Aave V4 (Main spoke) owes 1.0K"), failed);
+  // The debt is the read's to say too, while it is out.
+  assert.ok(!got.v4Unsupplied.text.includes("owes"), got.v4Unsupplied.text);
+  for (const { text } of [got.v4Unsupplied, got.v4UnsuppliedFailed]) assert.ok(!text.includes("of collateral"), text);
+  assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 7);
   assert.ok(got.v4UnsuppliedFailed.text.startsWith("Collateral not read Debt"), got.v4UnsuppliedFailed.text);
 });
 

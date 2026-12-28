@@ -15,10 +15,11 @@
 // `groupBySpoke` run, just without the price multiply neither of them needs
 // for the token-unit fields.
 
+import { aaveV4Held, aaveV4Owed } from "@/lib/aave-v4/last-balances";
 import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
 import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import { aaveV4Ending, aaveV4LatestLife, aaveV4LiquidationTimes } from "@/lib/aave-v4/latest-life";
-import { calculateAaveEconomics } from "@/lib/aave-v4/spoke-cards";
+import { groupBySpoke } from "@/lib/aave-v4/spoke-cards";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { scaleChainBalance, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
@@ -84,7 +85,8 @@ export function aaveV4SpokeShareCardModel(
   // Price-free: `calculateAaveEconomics` only needs a `prices` map for its USD
   // fields (peakSupplyUsd/peakDebtUsd, left unused below) — the per-reserve
   // token peaks and the terminal/liquidated read are pure event reductions.
-  const economics = calculateAaveEconomics(spokeEvents);
+  const group = groupBySpoke(spokeEvents)[0];
+  const economics = group?.result ?? null;
 
   const chainSupplies = chain ? chainAmounts(chain, (r) => r.supplyBalanceRaw) : [];
   const chainBorrows = chain ? chainAmounts(chain, (r) => r.debtBalanceRaw) : [];
@@ -92,14 +94,13 @@ export function aaveV4SpokeShareCardModel(
   // The chain read is the authoritative "right now" (matches
   // `patchSpokeCardWithChain`'s own isClosed rule); without one — a failed or
   // skipped chain fetch — fall back to the event-derived running balance the
-  // same way `ReserveStats.currentSupplied`'s own doc comment names:
-  // supplied − withdrawn − liquidatedCollateral (and the debt-side mirror).
+  // same way: the last event's, at its date (lib/aave-v4/last-balances.ts).
   const fallbackSupplies: Amount[] = [];
   const fallbackBorrows: Amount[] = [];
   if (!chain && economics) {
     for (const r of economics.reserves) {
-      const supply = r.supplied - r.withdrawn - r.liquidatedCollateral;
-      const debt = r.borrowed - r.repaid - r.liquidatedDebt;
+      const supply = aaveV4Held(r);
+      const debt = aaveV4Owed(r);
       if (supply > 0) fallbackSupplies.push({ symbol: r.symbol, amount: supply });
       if (debt > 0) fallbackBorrows.push({ symbol: r.symbol, amount: debt });
     }
@@ -161,6 +162,6 @@ export function aaveV4SpokeShareCardModel(
     market: opts.market,
     status,
     stats,
-    asOf: new Date(),
+    asOf: open && !chain && group?.balancesAsOf ? new Date(group.balancesAsOf.at * 1000) : new Date(),
   };
 }

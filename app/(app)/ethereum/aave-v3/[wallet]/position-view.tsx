@@ -503,9 +503,11 @@ export default function AaveV3PositionDetail({
     () => ({ path: "/api/aave-v3/flows/series", params: { wallet, market } }),
     [wallet, market],
   );
+  // A closed account holds what its last event left, with no read of today.
+  const balancesRead = !chainSettled || view?.status !== "open" || (chain != null && !chain.chainStale);
   const flowSeriesTimeline = useMemo(
-    () => (flowSeries ? aaveV3FlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress) : null),
-    [flowSeries, towerData, view],
+    () => (flowSeries ? aaveV3FlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress, balancesRead) : null),
+    [flowSeries, towerData, view, balancesRead],
   );
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices

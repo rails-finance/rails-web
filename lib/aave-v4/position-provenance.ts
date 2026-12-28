@@ -34,6 +34,7 @@
 // figure says "Aave's oracle", never "Chainlink", and a figure priced off
 // chain says it came from a market feed.
 
+import type { AaveV4BalancesAsOf } from "@/lib/aave-v4/last-balances";
 import { allDigits } from "@/lib/shared/leg-rows";
 import { interestRows } from "@/lib/shared/interest-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
@@ -143,6 +144,23 @@ export function chainTruthProv(what: string, field?: string): Provenance {
       ? `${SPOKE_POSITION_VIA} · spoke getUserSuppliedAssets / getUserTotalDebt · ${field}`
       : `${SPOKE_POSITION_VIA} · spoke getUserSuppliedAssets / getUserTotalDebt`,
   };
+}
+
+/** A balance where the spoke was not read: what the position's last event
+ *  states (lib/aave-v4/last-balances.ts). */
+export function lastBalanceProv(what: string, asOf: AaveV4BalancesAsOf | undefined): Provenance {
+  if (!asOf) return accumProv(what, { formula: "in − out" });
+  const at = `block ${asOf.block.toLocaleString("en-US")}`;
+  return asOf.basis === "chain"
+    ? {
+        kind: "chain",
+        pclass: "indexed",
+        source: { block: asOf.block },
+        summary: `${what} at ${at}, the position's last event. The spoke was not read just now, so interest since then is not in it.`,
+        contract: { name: "Aave V4 spoke" },
+        via: "the position's shares after its last event, valued at the hub's state at that block",
+      }
+    : accumProv(`${what} at ${at}, the position's last event, with no interest in it`, { formula: "in − out" });
 }
 
 /** A raw value read off one event log (the moved amount: suppliedAmount,

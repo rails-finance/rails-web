@@ -441,9 +441,11 @@ export default function SparkPositionDetail({
   );
 
   const flowSeriesSource = useMemo(() => ({ path: "/api/spark/flows/series", params: { wallet } }), [wallet]);
+  // A closed account holds what its last event left, with no read of today.
+  const balancesRead = !chainSettled || view?.status !== "open" || (chain != null && !chain.chainStale);
   const flowSeriesTimeline = useMemo(
-    () => (flowSeries ? sparkFlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress) : null),
-    [flowSeries, towerData, view],
+    () => (flowSeries ? sparkFlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress, balancesRead) : null),
+    [flowSeries, towerData, view, balancesRead],
   );
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices

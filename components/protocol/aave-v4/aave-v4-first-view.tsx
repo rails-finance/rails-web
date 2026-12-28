@@ -8,6 +8,7 @@
 // where nothing answers, the overview gives the peaks and says so.
 
 import type { ReactNode } from "react";
+import { AsOfLine } from "@/components/shared/as-of-line";
 import {
   AaveFamilyHeadingMenuRows,
   aaveFamilyFirstViewSlots,
@@ -38,6 +39,7 @@ import { rateSymbolLabel, type AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-car
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
 import { aaveV4PeakState } from "@/lib/aave-v4/usd-receipt";
 import type { AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
+import { asOfWords, type AsOf } from "@/lib/shared/as-of";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -48,6 +50,7 @@ const PROV_EXEMPT =
   "an overview entry: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its figures draw in";
 
 const NAME = "the Aave V4 overview's summary";
+const BALANCES = ["supplied", "collateral", "debt"];
 const PEAKS = ["peak-collateral", "peak-debt"] as const;
 /** The card's one liquidation read, by what the position holds. */
 const LIQUIDATION = ["liquidates-at", "liquidation-drop", "liquidation", "health-bucket"];
@@ -89,10 +92,13 @@ function onLiveRead(
   live: AaveV4LiveRead,
   prices: "pending" | "failed" | "answered",
   unseen: boolean,
+  asOf: AsOf | undefined,
 ): PositionCardSlots {
   if (card.surface !== "detail" || !card.panel) return card;
   const spokeRead = live === null ? "pending" : live === "failed" ? "failed" : "answered";
   const weighed = spokeRead === "answered" ? prices : spokeRead;
+  const dated = spokeRead === "failed" ? asOf : undefined;
+  const isDated = (id: string) => BALANCES.includes(id) && !(unseen && id === "collateral");
   const waiting = ["liquidation-threshold", "liquidation"];
   const labelled = (id: string) => FIGURES.find((f) => [f.id].flat().includes(id))?.label ?? id;
   return {
@@ -100,10 +106,23 @@ function onLiveRead(
     heads: card.heads.map((h) => ({
       ...h,
       ...(h.id === "health-factor" ? { labelTip: HF_TIP } : {}),
-      // The supplies that are not collateral, under the collateral.
-      ...(h.sub != null ? { below: h.sub } : {}),
+      // The supplies that are not collateral, under the collateral, then the
+      // date of a balance that is not today's.
+      ...(h.sub != null || (dated && isDated(h.id))
+        ? {
+            below: (
+              <>
+                {h.sub}
+                {dated && isDated(h.id) && <AsOfLine asOf={dated} />}
+              </>
+            ),
+          }
+        : {}),
       // The card's bar stands for a price: it ends when the price read does.
       ...(h.pending && prices !== "pending" ? { pending: false } : {}),
+      // A balance holds its place while the read is out: the last event's is
+      // smaller by the interest since.
+      ...(BALANCES.includes(h.id) && spokeRead === "pending" ? { value: null, usd: undefined, pending: true } : {}),
       ...(h.id === "health-factor" && spokeRead !== "answered"
         ? { value: null, pending: spokeRead === "pending" }
         : {}),
@@ -211,7 +230,7 @@ export function AaveV4FirstView({
   const slots = aaveFamilyFirstViewSlots({
     card: card.outcome
       ? { ...card, outcome: { ...card.outcome, dates: [{ at: endedAt }] } }
-      : onLiveRead(card, live !== null && !chain ? "failed" : live, prices, unsaid),
+      : onLiveRead(card, live !== null && !chain ? "failed" : live, prices, unsaid, spoke.balancesAsOf),
     empty: [
       // Which supplies are collateral is the read's to say.
       ...(chain && spoke.supplyBreakdown.collateralSymbols.length === 0 ? ["collateral"] : []),
@@ -282,12 +301,7 @@ export function AaveV4FirstView({
   const [supplied] = said.headlines;
   const debtSaid = said.headlines.find((h) => h.hook === "debt" && !h.pending);
   const summary = unsaid ? (
-    debtSaid && (
-      <>
-        {fillNodes(W.owesOnly, { debt: debtSaid.said ?? debtSaid.value }, NAME)}
-        {live !== null && ` ${W.collateralUnread}`}
-      </>
-    )
+    debtSaid && <>{fillNodes(W.owesOnly, { debt: debtSaid.said ?? debtSaid.value }, NAME)}</>
   ) : owes || !supplied || supplied.pending ? (
     <FirstViewSummary slots={said} />
   ) : (
@@ -297,7 +311,19 @@ export function AaveV4FirstView({
     <FirstViewWithReceipts
       slots={{
         ...said,
-        summary,
+        summary:
+          summary && live !== null && !chain && spoke.balancesAsOf ? (
+            <>
+              {summary} {W.balancesAsOf(asOfWords(spoke.balancesAsOf), spoke.balancesAsOf.basis === "chain", unsaid)}
+              {unsaid && ` ${W.collateralUnread}`}
+            </>
+          ) : unsaid && live !== null && summary ? (
+            <>
+              {summary} {W.collateralUnread}
+            </>
+          ) : (
+            summary
+          ),
         ...(unseen && live !== null ? { glance: null } : {}),
         ...(note ? { note: <p className="text-sm text-ink-body">{note}</p> } : {}),
       }}

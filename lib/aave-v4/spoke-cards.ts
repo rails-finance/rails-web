@@ -26,6 +26,7 @@ import { aaveV4UsdReceipt, type AaveV4UsdRow } from "@/lib/aave-v4/usd-receipt";
 import { v4Apy } from "@/lib/aave-v4/rates";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { aaveV4Held, aaveV4LastBalances, aaveV4Owed, type AaveV4BalancesAsOf } from "@/lib/aave-v4/last-balances";
 import { interestSinceZero, numOrNull, type LaneRow } from "@/lib/shared/interest-since-zero";
 import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import { type PriceEntry, resolvePrice } from "@/lib/aave/prices";
@@ -100,6 +101,10 @@ export interface ReserveStats {
   currentSupplied?: number;
   /** Chain-state current debt balance for this reserve. See `currentSupplied`. */
   currentBorrowed?: number;
+  /** The balances the position's last event states, for where the spoke was
+   *  not read (lib/aave-v4/last-balances.ts). */
+  statedSupplied?: number;
+  statedBorrowed?: number;
   /** Chain-state liquidation threshold for this (spoke, reserve), when an
    *  on-chain read has been applied (see `patchReservesWithChain`). Undefined
    *  on purely event-derived reserves — the card then works out no figure from it
@@ -187,6 +192,7 @@ export interface SpokeGroup {
   hub: HubTier;
   events: BaseActivityEvent[];
   result: AaveEconomicsResult;
+  balancesAsOf?: AaveV4BalancesAsOf;
   totalSupplyUsd: number;
   totalDebtUsd: number;
   /** Assets held here that no price source covers. They add nothing to the two
@@ -300,6 +306,9 @@ export interface AaveSpokeCardInfo {
    *  is worked out: the health factor, the room to borrow, the liquidation
    *  prices and the collateral factor have no figure. */
   factorUnread?: true;
+  /** The balances are the last event's, the spoke not read; absent on the
+   *  spoke's read. */
+  balancesAsOf?: AaveV4BalancesAsOf;
   /** The spoke reserves the position holds now, by reserve id, from the
    *  chain read: a collateral-enabled supply, a debt, or both. Absent before
    *  the chain read lands. */
@@ -673,6 +682,30 @@ function perToken(rows: readonly RunningReserve[]): Map<string, number> {
 
 const reserveKey = (id: number | undefined, hub: string | undefined): string => (id != null ? `#${id}` : (hub ?? ""));
 
+/** A reserve no event has moved. */
+function emptyReserve(symbol: string): ReserveStats {
+  return {
+    symbol,
+    supplied: 0,
+    withdrawn: 0,
+    borrowed: 0,
+    repaid: 0,
+    liquidatedDebt: 0,
+    liquidatedCollateral: 0,
+    liquidationCount: 0,
+    eventCount: 0,
+    debtSeries: [],
+    peakDebt: 0,
+    peakDebtTimestamp: 0,
+    peakSupply: 0,
+    flowEvents: [],
+    withdrawnUsd: 0,
+    repaidUsd: 0,
+    liquidatedDebtUsd: 0,
+    liquidatedCollateralUsd: 0,
+  };
+}
+
 export function calculateAaveEconomics(
   events: BaseActivityEvent[],
   eventIndexMap?: Map<string, number>,
@@ -760,26 +793,7 @@ export function calculateAaveEconomics(
 
     let stats = reserveMap.get(symbol);
     if (!stats) {
-      stats = {
-        symbol,
-        supplied: 0,
-        withdrawn: 0,
-        borrowed: 0,
-        repaid: 0,
-        liquidatedDebt: 0,
-        liquidatedCollateral: 0,
-        liquidationCount: 0,
-        eventCount: 0,
-        debtSeries: [],
-        peakDebt: 0,
-        peakDebtTimestamp: 0,
-        peakSupply: 0,
-        flowEvents: [],
-        withdrawnUsd: 0,
-        repaidUsd: 0,
-        liquidatedDebtUsd: 0,
-        liquidatedCollateralUsd: 0,
-      };
+      stats = emptyReserve(symbol);
       reserveMap.set(symbol, stats);
     }
     stats.eventCount++;
@@ -1060,6 +1074,28 @@ export function resolveFallbackCollateral(reserves: ReserveStats[]): ReserveStat
 
 // ---- Spoke grouping ----
 
+/** The reserves with the balances the last event states: nothing for one its
+ *  lists leave out, and a row for one the events in hand never moved. Whether
+ *  such a supply is collateral is not known. */
+function withStated(
+  reserves: ReserveStats[],
+  stated: { supplied: Map<string, number>; borrowed: Map<string, number> },
+): ReserveStats[] {
+  const known = new Set(reserves.map((r) => r.symbol));
+  const others = [...new Set([...stated.supplied.keys(), ...stated.borrowed.keys()])].filter((s) => !known.has(s));
+  return [
+    ...reserves,
+    ...others.map((symbol) => ({
+      ...emptyReserve(symbol),
+      ...(stated.supplied.has(symbol) ? { collateralUnclear: true as const } : {}),
+    })),
+  ].map((r) => ({
+    ...r,
+    statedSupplied: stated.supplied.get(r.symbol) ?? 0,
+    statedBorrowed: stated.borrowed.get(r.symbol) ?? 0,
+  }));
+}
+
 /** The wallet's position on each spoke, from the rows it owns: a row it sent
  *  for another owner's position moves none of its balances. */
 export function groupBySpoke(
@@ -1079,30 +1115,30 @@ export function groupBySpoke(
 
   const groups: SpokeGroup[] = [];
   for (const [name, spokeEvents] of spokeMap) {
-    const result = calculateAaveEconomics(spokeEvents, eventIndexMap, prices);
-    if (!result) continue;
+    const added = calculateAaveEconomics(spokeEvents, eventIndexMap, prices);
+    if (!added) continue;
+    const last = aaveV4LastBalances(spokeEvents);
+    const result = last?.stated ? { ...added, reserves: withStated(added.reserves, last.stated) } : added;
     // RULE: Rails never invents a price (lib/aave-v4/unpriced.ts). A reserve no
     // source prices adds nothing to either total; its symbol rides along so the
     // surfaces that print these figures can say the total is partial and name
     // what is missing.
     const unpricedSymbols: string[] = [];
     for (const r of pricesHaveLoaded(prices) ? result.reserves : []) {
-      const held = Math.max(0, r.supplied - r.withdrawn) + Math.max(0, r.borrowed - r.repaid);
+      const held = aaveV4Held(r) + aaveV4Owed(r);
       if (held > unpricedFloor(r) && resolvePrice(r.symbol, prices) == null) unpricedSymbols.push(r.symbol);
     }
     const totalSupplyUsd = result.reserves.reduce(
-      (s, r) => s + Math.max(0, r.supplied - r.withdrawn) * (resolvePrice(r.symbol, prices) ?? 0),
+      (s, r) => s + aaveV4Held(r) * (resolvePrice(r.symbol, prices) ?? 0),
       0,
     );
-    const totalDebtUsd = result.reserves.reduce(
-      (s, r) => s + Math.max(0, r.borrowed - r.repaid) * (resolvePrice(r.symbol, prices) ?? 0),
-      0,
-    );
+    const totalDebtUsd = result.reserves.reduce((s, r) => s + aaveV4Owed(r) * (resolvePrice(r.symbol, prices) ?? 0), 0);
     groups.push({
       name,
       hub: SPOKE_HUB[name] ?? "Core",
       events: spokeEvents,
       result,
+      ...(last ? { balancesAsOf: last.asOf } : {}),
       totalSupplyUsd,
       totalDebtUsd,
       unpricedSymbols,
@@ -1151,10 +1187,9 @@ function unpricedHoldingsOf(
   return reserves.flatMap((r) => {
     if (resolvePrice(r.symbol, prices) != null) return [];
     const out: NonNullable<AaveSpokeCardInfo["unpricedHoldings"]> = [];
-    if (Math.max(0, r.supplied - r.withdrawn) > unpricedFloor(r))
+    if (aaveV4Held(r) > unpricedFloor(r))
       out.push({ symbol: r.symbol, side: "supply", collateralEnabled: r.collateralEnabled ?? true });
-    if (Math.max(0, r.borrowed - r.repaid) > unpricedFloor(r))
-      out.push({ symbol: r.symbol, side: "debt", collateralEnabled: false });
+    if (aaveV4Owed(r) > unpricedFloor(r)) out.push({ symbol: r.symbol, side: "debt", collateralEnabled: false });
     return out;
   });
 }
@@ -1175,8 +1210,8 @@ export function buildSpokeCards(
     const partial: AaveV4PeakWithheld | undefined = whole ? undefined : { state: "partial", symbols: [] };
     const peakSupplyUsd = partial ? 0 : g.result.peakSupplyUsd;
     const peakDebtUsd = partial ? 0 : g.result.peakDebtUsd;
-    const liveSupplying = heldSymbols(g.result.reserves, (r) => Math.max(0, r.supplied - r.withdrawn), prices);
-    const liveBorrowing = heldSymbols(g.result.reserves, (r) => Math.max(0, r.borrowed - r.repaid), prices);
+    const liveSupplying = heldSymbols(g.result.reserves, aaveV4Held, prices);
+    const liveBorrowing = heldSymbols(g.result.reserves, aaveV4Owed, prices);
     const supplyingSymbols =
       liveSupplying.length > 0 ? liveSupplying : heldSymbols(g.result.reserves, (r) => r.peakSupply, prices);
     const borrowingSymbols =
@@ -1204,7 +1239,7 @@ export function buildSpokeCards(
     // price — lib/aave-v4/unpriced.ts).
     const calcSupplies = g.result.reserves
       .map((r) => {
-        const netSupply = Math.max(0, r.supplied - r.withdrawn);
+        const netSupply = aaveV4Held(r);
         if (netSupply <= 0.0001) return null;
         const price = resolvePrice(r.symbol, prices);
         if (price == null) return null;
@@ -1217,7 +1252,7 @@ export function buildSpokeCards(
       .filter(Boolean) as { symbol: string; amount: number; price: number; lt: number; collateralEnabled: boolean }[];
     const calcDebts = g.result.reserves
       .map((r) => {
-        const netDebt = Math.max(0, r.borrowed - r.repaid);
+        const netDebt = aaveV4Owed(r);
         if (netDebt <= 0.0001) return null;
         const price = resolvePrice(r.symbol, prices);
         if (price == null) return null;
@@ -1228,9 +1263,7 @@ export function buildSpokeCards(
     const calcResult = calculateAaveV4Position({ supplies: calcSupplies, debts: calcDebts });
     // A supply that is not collateral weighs nothing, read or not. A debt with
     // no collateral known has its collateral still to read.
-    const collateral = g.result.reserves.filter(
-      (r) => r.supplied - r.withdrawn > 0.0001 && (r.collateralEnabled ?? true),
-    );
+    const collateral = g.result.reserves.filter((r) => aaveV4Held(r) > 0.0001 && (r.collateralEnabled ?? true));
     const factorUnread =
       collateral.some((r) => r.lt == null) || (collateral.length === 0 && calcResult.totalDebtUsd > 0);
 
@@ -1285,6 +1318,7 @@ export function buildSpokeCards(
 
     return {
       ...(factorUnread ? { factorUnread: true as const } : {}),
+      ...(g.balancesAsOf ? { balancesAsOf: g.balancesAsOf } : {}),
       name: g.name,
       hub: g.hub,
       debtHubs: [],
