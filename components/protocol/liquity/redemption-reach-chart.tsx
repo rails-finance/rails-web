@@ -558,7 +558,23 @@ function Readout({
         }
       >
         {high.rate == null ? (
-          none(REACH_WORDS.whyNone[high.why ?? "unread"])
+          <>
+            {none(REACH_WORDS.whyNone[high.why ?? "unread"])}
+            {reach.retry && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={reach.retry.ask}
+                  disabled={reach.retry.asking}
+                  className="focus-ring cursor-pointer rounded-sm text-[var(--text-link)] hover:underline disabled:cursor-default disabled:no-underline"
+                  data-reach-retry=""
+                >
+                  {reach.retry.asking ? "Reading…" : "Try again"}
+                </button>
+              </>
+            )}
+          </>
         ) : (
           <>
             <Prov info={reachProv(branch, word, high.top)} value={String(high.rate)}>

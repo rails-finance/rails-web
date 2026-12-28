@@ -630,6 +630,7 @@ export default function TroveView({
   const paceOnly = savedPace ?? flowPace.pace;
   const ratesAnswer = rates.read === "done" ? rates.answer : null;
   const reaches = rates.read === "done" || rates.read === "failed";
+  const ratesRetry = rates.read === "failed" ? rates.retry : undefined;
   const boldObs = boldDaily.read === "done" ? boldDaily.obs : null;
   const pace = useMemo(() => {
     // Held until the rates' read ends, so the tab draws one chart and keeps it.
@@ -648,8 +649,8 @@ export default function TroveView({
       })),
       boldObs,
     );
-    return { ...paceOnly, help: REACH_WORDS.help(paceOnly.unit), reach };
-  }, [paceOnly, rates.read, reaches, ratesAnswer, boldObs, liquityEvents]);
+    return { ...paceOnly, help: REACH_WORDS.help(paceOnly.unit), reach: { ...reach, retry: ratesRetry } };
+  }, [paceOnly, rates.read, reaches, ratesAnswer, ratesRetry, boldObs, liquityEvents]);
   const flowTimeline = useMemo(
     () => (flowReplayed && pace ? { ...flowReplayed, activity: pace } : flowReplayed),
     [flowReplayed, pace],

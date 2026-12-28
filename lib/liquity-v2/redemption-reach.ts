@@ -74,6 +74,9 @@ export interface ReachDay {
   top?: ReachTop;
 }
 
+/** How long the rates' read has to answer, in the browser and in the proxy. */
+export const RATES_WAIT_MS = 15_000;
+
 export interface RedemptionReach {
   days: ReadonlyMap<number, ReachDay>;
   from: number;
@@ -84,6 +87,8 @@ export interface RedemptionReach {
   taken: ReadonlyMap<number, { amount: number; count: number; first: string }>;
   /** BOLD's price at each completed day's end, ascending; null where it was not read. */
   price: readonly (readonly [number, number])[] | null;
+  /** Where the rates' read failed: asks for them again, and whether that is under way. */
+  retry?: { ask: () => void; asking: boolean };
 }
 
 export interface OwnEvent {
