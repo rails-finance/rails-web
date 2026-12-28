@@ -61,7 +61,7 @@
 // anyone's balance. That multiplication is a projection of an event that has not
 // happened.
 //
-// CACHED FOR FIVE MINUTES, WITH THE BLOCK STATED — the same contract the Base
+// CACHED FOR TEN MINUTES, WITH THE BLOCK STATED — the same contract the Base
 // directory keeps: the page prints the block the cached reading describes, and a
 // failed read is returned stale and NOT cached.
 //
@@ -118,10 +118,10 @@ const MECHANIC_ABI = parseAbi([
 
 const META_CALLS = ["name", "symbol", "decimals", "asset", "totalAssets", "totalSupply"] as const;
 
-/** How long a directory reading is served before it is re-read: five minutes.
+/** How long a directory reading is served before it is re-read: ten minutes.
  *  The page states the block it was read at, so a cached reading is never
  *  passed off as the head. */
-export const AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS = 300;
+export const AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS = 600;
 
 type Call = { status: string; result?: unknown };
 const ok = (r: Call | undefined): unknown => (r?.status === "success" ? r.result : undefined);
@@ -402,7 +402,7 @@ async function readDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
   }
 }
 
-/** Is this reading usable? A stale one must not be cached for five minutes —
+/** Is this reading usable? A stale one must not be cached for ten minutes —
  *  the next request should try the chain again. */
 const isReadable = (d: AaveEthereumVaultDirectoryResponse) =>
   !d.chainStale && d.rows.length > 0 && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
@@ -419,7 +419,7 @@ const cachedDirectory = unstable_cache(sharedRead, ["aave-ethereum-vault-directo
 
 /**
  * Every vault Aave's own enumerators name on Ethereum, at one pinned block,
- * cached for five minutes. A failed read is returned stale and NOT cached.
+ * cached for ten minutes. A failed read is returned stale and NOT cached.
  */
 export async function loadAaveEthereumVaultDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
   const cached = await cachedDirectory();

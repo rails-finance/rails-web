@@ -12,6 +12,7 @@ import "server-only";
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptRead, READ_WAIT_MS } from "@/lib/api/kept-read";
 import { isReadCeiling } from "@/lib/shared/read-ceiling";
 import { apiSlot, isPastReadDeadline } from "@/lib/wallet/api-hop";
 import type { UniChainId, UniProtocol } from "@/lib/uniswap/deployments";
@@ -23,7 +24,7 @@ import type { UniPairRead, UniPositionRead, UniPositionsRead, UniswapVersion } f
 export type UniAnswer<T> = { kind: "ok"; data: T } | { kind: "not-found" } | { kind: "ceiling" } | { kind: "error" };
 
 /** One at-block route's answer; `who` names the protocol in the log. Aerodrome's client reads through it.
- *  `revalidate`: seconds the answer is kept, or "no-store" for none. */
+ *  `revalidate`: the seconds past which no answer is served (kept-read.ts), or "no-store" to keep none. */
 export async function readAtBlock<T>(
   path: string,
   revalidate: number | "no-store",
@@ -36,7 +37,11 @@ export async function readAtBlock<T>(
     return await apiSlot(async (): Promise<UniAnswer<T>> => {
       const res = await fetch(
         `${base}${path}`,
-        createAuthFetchOptions(revalidate === "no-store" ? { cache: "no-store" } : { next: { revalidate } }),
+        createAuthFetchOptions(
+          revalidate === "no-store"
+            ? { cache: "no-store", signal: AbortSignal.timeout(READ_WAIT_MS) }
+            : keptRead(revalidate),
+        ),
       );
       if (res.status === 404) return { kind: "not-found" };
       if (res.status === 503 && isReadCeiling(503, await res.json().catch(() => null))) return { kind: "ceiling" };

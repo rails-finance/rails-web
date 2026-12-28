@@ -24,7 +24,8 @@ export async function resolve(spec, ctx, next) {
 }`;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { eventsPlaced, uniHistory, uniTotals } = await import("../../lib/uniswap/position-events.ts");
+const { formatDate } = await import("../../lib/date.ts");
+const { eventsPlaced, exportCut, uniHistory, uniTotals } = await import("../../lib/uniswap/position-events.ts");
 const { uniFlows } = await import("../../lib/uniswap/flow-timeline.ts");
 const { uniEventLabel } = await import("../../lib/uniswap/event-label.ts");
 const { poolPosition } = await import("../../lib/uniswap/position.ts");
@@ -49,6 +50,34 @@ test("an answer without its events' times, places or history keeps the page it h
   e.txHash = e.v4.txHash;
   delete e.v4;
   assert.equal(eventsPlaced(v4), false);
+});
+
+test("with the newest blocks not read, the index's events are drawn, and a chart that they fall short of is not", () => {
+  const whole = load("sample");
+  const tail = { from: whole.head.block - 9, to: whole.head.block, unread: "slow" };
+  const r = { ...whole, history: null, archivedHistory: whole.history, tail };
+  assert.equal(eventsPlaced(r), true);
+  const got = uniHistory(r);
+  assert.deepEqual(got.events, uniHistory(whole).events);
+  assert.match(got.tail, new RegExp(`after block ${(tail.from - 1).toLocaleString("en-US")}\\.`));
+  assert.equal(
+    got.through,
+    `Through ${formatDate(whole.head.time - 120)}, block ${(tail.from - 1).toLocaleString("en-US")}`,
+  );
+  // Within two minutes of midnight the block's day is not sure.
+  const midnight = { ...r, head: { ...r.head, time: 1_790_035_200 + 130 } };
+  assert.match(uniHistory(midnight).through, /^Through block [\d,]+$/);
+  assert.equal(uniHistory(whole).through, null);
+  assert.match(exportCut(r), /^This list ends at block [\d,]+\. The position's events after it were not read\.$/);
+  assert.equal(exportCut(whole), null);
+  assert.equal(got.undrawn, null, "they add up to the liquidity at the page's block");
+  assert.equal(poolPosition(r).sinceDeposit, null, "no figure against deposits");
+  const short = structuredClone(r);
+  short.archivedHistory.increase.pop();
+  assert.equal(uniHistory(short).undrawn, uniHistory(short).tail);
+  // A whole history says neither, and an answer with the tail unread and no events keeps the page it had.
+  assert.deepEqual([uniHistory(whole).tail, uniHistory(whole).undrawn], [null, null]);
+  assert.equal(eventsPlaced({ ...r, archivedHistory: null }), false);
 });
 
 test("V3: a collection's fees are what it paid less what was withdrawn before it", () => {
@@ -202,4 +231,33 @@ test("the exports take a fee's every digit", async () => {
     both.slice(2).map((a) => a.exact),
     ["0.0241", "88.3"],
   );
+});
+
+test("the exports say which fees are not known, and which stand on a block's last event", async () => {
+  const { uniMoved } = await import("../../lib/uniswap/explorer.ts");
+  const r = load("hook");
+  const each = (order, change) => {
+    for (const x of Object.values(r.history).flat()) if (x.order === order) Object.assign(x.v4, change);
+  };
+  const p = poolPosition(r);
+  const said = (e) => uniMoved(e, p).filter((a) => a.exact == null);
+  assert.deepEqual(said(uniHistory(r).events.at(-1)), []);
+  each(3, { feesSplit: "unknown", fees0: null, fees1: null });
+  assert.deepEqual(said(uniHistory(r).events.at(-1)), [{ symbol: "Fees", exact: null, missing: "not known" }]);
+
+  const b = load("hook");
+  const block = b.history.decrease[0].block;
+  for (const x of Object.values(b.history).flat())
+    if (x.order >= 2) {
+      x.block = block;
+      Object.assign(x.v4, { feesSplit: "block" }, x.order === 2 ? { fees0: "0", fees1: "0" } : {});
+    }
+  const [first, last] = uniHistory(b).events.slice(-2);
+  assert.deepEqual(said(first), [{ symbol: "Fees", exact: null, missing: "counted in event 4" }]);
+  assert.match(uniMoved(last, p).at(-1).as, /^of fees, for 2 events in this block, to within 1 raw unit$/);
+});
+
+test("Uniswap V4 on Ethereum wears no history tag, as V3 does not", async () => {
+  const { historyOf } = await import("../../lib/shared/protocols.ts");
+  assert.deepEqual([historyOf("uniswap-v3"), historyOf("uniswap-v4")], [null, null]);
 });

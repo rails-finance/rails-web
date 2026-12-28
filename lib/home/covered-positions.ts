@@ -92,4 +92,6 @@ export type CoveredPositions = {
    *  backend's `walletCountProtocols` equals it — see `walletClauseIsInScope`
    *  in components/home/covered-stats.tsx. */
   protocolCount: number;
+  /** When the oldest answer in the count was made, unix seconds; null where one states no time. */
+  readAt: number | null;
 };

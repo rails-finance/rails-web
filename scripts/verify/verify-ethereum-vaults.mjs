@@ -89,7 +89,7 @@
 // break groups, each aimed at different checks, run, then reverted. Section 14
 // was added later the same day and has its own group — GROUP 4, at the foot.
 // Restored run WITH section 14: 33/33 · 1 SKIP (BASE=http://localhost:3614). The dev
-// data cache holds a directory reading for five minutes, so every group deleted
+// data cache holds a directory reading for ten minutes, so every group deleted
 // .next/cache/fetch-cache and reloaded the page before the run — a loader break
 // judged against a cached reading proves nothing.
 //
@@ -690,7 +690,7 @@ check(
 // so the assertion is explicit rather than a side effect.
 // ui-jobs 771: the roster prints no block (its read stamp shows the age); the
 // block is printed beside the catalogue count on the vaults info page. Both pages
-// read one five-minute cache that answers with its old entry while it refreshes, so
+// read one ten-minute cache that answers with its old entry while it refreshes, so
 // the info page's block may be before or after the roster's.
 const infoText = (await (await hostFetch(`${BASE}${ROSTER}/info`)).text())
   .replace(/<!--.*?-->/g, "")

@@ -16,7 +16,6 @@
 // explorer lands here by being added to `lib/shared/protocols`.
 
 import { useEffect } from "react";
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CHAINS } from "@/lib/shared/chains";
 import { firstPageHref, launchedChains, protocolForPathname, type ProtocolEntry } from "@/lib/shared/protocols";
@@ -27,6 +26,7 @@ import { useScopedRoster } from "@/lib/shared/explorer-scope";
 import { notifyUrlChanged } from "@/lib/shared/use-url-search-params";
 import { useBetaNote } from "@/lib/shared/beta-context";
 import { BetaBadge, TestnetBadge } from "@/components/shared/beta-badge";
+import { ListLink } from "@/components/shared/list-link";
 
 // Row states (Miles 13 Nov 2026, ui-jobs 661):
 //   rest    → text-foreground on a transparent border; hover → the border turns
@@ -52,11 +52,10 @@ function ExplorerRow({
   const beta = useBetaNote(entry.id);
   const chain = CHAINS[entry.chainId];
   return (
-    <Link
+    <ListLink
       href={entry.href}
       data-switcher-explorer=""
       aria-current={current}
-      prefetch={current ? false : undefined}
       onClick={current === "page" ? undefined : onNavigate}
       className={`flex min-w-0 items-center gap-2.5 rounded-lg border border-transparent px-[7px] py-[11px] text-sm transition-colors focus-ring ${
         current === "page" ? ROW_CURRENT : current ? ROW_WITHIN : ROW_REST
@@ -66,7 +65,7 @@ function ExplorerRow({
       <span className="truncate">{entry.label}</span>
       {beta && <BetaBadge note={beta} placement="chooser" />}
       {chain.testnet && <TestnetBadge chain={chain.name} placement="chooser" />}
-    </Link>
+    </ListLink>
   );
 }
 

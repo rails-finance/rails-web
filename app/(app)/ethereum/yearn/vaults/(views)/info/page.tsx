@@ -13,7 +13,7 @@
 // alone (ui-jobs 771). The census count comes from the roster the pages serve
 // (lib/yearn/vault-roster.ts: the box's weekly census over the baked
 // catalogue). THE ENDORSED COUNT IS A CHAIN READ: the roster's loader caches a
-// good read for five minutes; a failed read is re-read on every request until
+// good read for ten minutes; a failed read is re-read on every request until
 // its cache entry expires, and while it fails the count is stated as not read
 // and the prose stands.
 
@@ -136,7 +136,7 @@ export default async function YearnVaultsInfoPage() {
               answers must match the event before it joins.
             </li>
             <li>
-              Each total and share price is read at the block the read stamp names, and re-read at most every five
+              Each total and share price is read at the block the read stamp names, and re-read at most every ten
               minutes.
             </li>
           </ul>

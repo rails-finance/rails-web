@@ -17,6 +17,7 @@
 //
 // Pure: scripts/test/uniswap-events.test.mjs reads it.
 
+import { formatDate } from "../date";
 import { nearestRead, type DatedRead } from "../shared/near-price";
 import { amountsFor, Pricer, quoteIsToken0, sqrtFromX96, type Amounts } from "./position";
 import type { UniPositionRead } from "./types";
@@ -76,11 +77,45 @@ export interface UniPriceRead extends DatedRead {
   block: number;
 }
 
+/** The events the page draws: the whole history, or where the newest blocks were not read, those
+ *  through the index's checkpoint. */
+export const drawnHistory = (r: UniPositionRead): UniPositionRead["history"] =>
+  r.history ?? (r.tail ? (r.archivedHistory ?? null) : null);
+
+export const tailUnreadWords = (throughBlock: number): string =>
+  `Rails could not read this position's events after block ${throughBlock.toLocaleString("en-US")}. Try again in a minute.`;
+
+/** Why a total stops at the block `throughWords` names. */
+export const TAIL_TOTALS =
+  "Rails could not read this position's events after that block, so these totals leave out any since. Try again in a minute.";
+
+const SLOT_S = 12;
+/** Slots without a block that could lie between the block and the page's. */
+const MISSED = 10;
+
+/** Where the events that were read end: "Through 27 Dec 2026, block 26,100,000"; null where all were
+ *  read. A block's day is counted back from the page's block, 12 seconds each (Ethereum, the one chain
+ *  whose answer has a tail), and left out within two minutes of midnight. */
+export function throughWords(r: Pick<UniPositionRead, "tail" | "head">): string | null {
+  if (!r.tail) return null;
+  const block = r.tail.from - 1;
+  const latest = r.head.time - (r.head.block - block) * SLOT_S;
+  const day = formatDate(latest);
+  const dated = day === formatDate(latest - MISSED * SLOT_S) ? `${day}, ` : "";
+  return `Through ${dated}block ${block.toLocaleString("en-US")}`;
+}
+
+/** What the exports' list of events leaves out, as a sentence; null where it holds them all. */
+export const exportCut = (r: UniPositionRead): string | null =>
+  r.tail
+    ? `This list ends at block ${(r.tail.from - 1).toLocaleString("en-US")}. The position's events after it were not read.`
+    : null;
+
 /** Whether every event names its transaction, its time and its place, and on V4
  *  carries its receipt, which the position page needs: an answer from before the server gave them, or
  *  with no history, keeps the page it had. */
 export function eventsPlaced(r: UniPositionRead): boolean {
-  const h = r.history;
+  const h = drawnHistory(r);
   if (!h || h.increase.length === 0 || (r.historyPending ?? 0) > 0 || r.historyFailed) return false;
   return [...h.increase, ...h.decrease, ...h.collect].every(
     (e) =>
@@ -125,7 +160,7 @@ interface Raw {
 }
 
 function rawEvents(r: UniPositionRead): Raw[] {
-  const h = r.history!;
+  const h = drawnHistory(r)!;
   const place = (e: (typeof h.collect)[number]) => ({
     block: e.block,
     time: e.time!,
@@ -212,6 +247,14 @@ export interface UniHistory {
   events: UniEvent[];
   /** Every price the page read, oldest first. */
   reads: UniPriceRead[];
+  /** Said where the newest blocks were not read: the events may stop short of the page's block. */
+  tail: string | null;
+  /** Where the totals then end (`throughWords`): events that leave the liquidity as it is, a collection
+   *  or an equal add and remove, can be missing with nothing to show it. */
+  through: string | null;
+  /** Said where the events do stop short: they do not add up to the liquidity at the page's block, so
+   *  no chart is drawn. */
+  undrawn: string | null;
 }
 
 /** The position's events, oldest first; call it where `eventsPlaced`. */
@@ -286,7 +329,8 @@ export function uniHistory(r: UniPositionRead, natives?: readonly string[]): Uni
       v4: e.v4,
     };
   });
-  return { events, reads };
+  const tail = r.tail ? tailUnreadWords(r.tail.from - 1) : null;
+  return { events, reads, tail, through: throughWords(r), undrawn: held === BigInt(r.liquidity) ? null : tail };
 }
 
 export const NO_AMOUNTS: Amounts = { base: 0, quote: 0 };

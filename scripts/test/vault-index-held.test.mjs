@@ -259,3 +259,13 @@ test("the lines name what is missing and the time of what is held", () => {
     "The vaults of Yearn on Ethereum and Maple on Ethereum are as read at 2026-12-23 10:00 UTC; the latest read failed.",
   ]);
 });
+
+test("the index is as old as its oldest answered roster; one with no block states no time", async () => {
+  const { indexReadAt } = await import("../../lib/vaults/index-rosters.ts");
+  const at = (blockNumber, readAt) => ({ blockNumber, readAt });
+  assert.equal(
+    indexReadAt([at(9, "2026-12-28T09:12:00Z"), at(8, "2026-12-28T08:00:00.500Z"), at(0, "2026-12-01T00:00:00Z")]),
+    Date.UTC(2026, 11, 28, 8) / 1000,
+  );
+  assert.equal(indexReadAt([at(0, "2026-12-01T00:00:00Z")]), null);
+});

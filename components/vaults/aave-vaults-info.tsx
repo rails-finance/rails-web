@@ -9,7 +9,7 @@
 // listing's "How this listing is built" drawer.
 //
 // THE CATALOGUE COUNT IS A CHAIN READ: what Aave's enumerators answer at a
-// block. The page asks the roster's loader, which caches a good read for five
+// block. The page asks the roster's loader, which caches a good read for ten
 // minutes; a failed read is re-read on every request until its cache entry
 // expires, and while it fails the count is stated as not read and the prose
 // stands.
@@ -178,7 +178,7 @@ export async function AaveVaultsInfo() {
               Aave has not published.
             </li>
             <li>
-              Each total and share price is read at the block the read stamp names, and re-read at most every five
+              Each total and share price is read at the block the read stamp names, and re-read at most every ten
               minutes.
             </li>
           </ul>

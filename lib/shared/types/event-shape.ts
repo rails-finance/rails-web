@@ -3521,8 +3521,8 @@ export interface AlchemixV3Context {
  *  no attribution is recoverable from the log and none is attempted
  *  (rails-ops decisions/0032). It leaves the position's grade where it was.
  *
- *  `status: "unavailable"` is the marker a surface must honour by rendering
- *  NOTHING — a cleared amount of zero is a real answer (a position with no
+ *  `status: "unavailable"` is the marker a surface must honour by giving NO
+ *  FIGURE, only the reason in words — a cleared amount of zero is a real answer (a position with no
  *  earmarked debt at that redemption) and arrives as `status: "stated"` with
  *  `amountRaw: "0"`. The two must never render alike. */
 export interface AlchemixDebtClearedFromReadings {

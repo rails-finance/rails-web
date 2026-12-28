@@ -18,7 +18,7 @@
 // there was to make catalogue membership the whole test. It is the whole test
 // here too.
 //
-// It is deliberately NOT cached. The directory's five-minute cache is right for
+// It is deliberately NOT cached. The directory's ten-minute cache is right for
 // a roster read that eighteen rows share; here the roster read is the served
 // test, and a served test answered at one block while the figures are read at
 // another is two claims wearing one block number. One request, one block, one
