@@ -1,0 +1,365 @@
+"use client";
+
+// A vault holder's overview, on every family: the shared first view
+// (components/shared/first-view/) over what the page read at its block and what
+// the replay of the holder's transfers adds up to (lib/vaults/holder-data.ts).
+// A deposit has no debt, so the glance is the holder's share of the vault. Each
+// figure is in the vault's asset, but the shares held, which name their token.
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { AssetAmount } from "@/components/shared/asset-amount";
+import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import {
+  NOT_READ,
+  type FirstViewFigure,
+  type FirstViewGlance,
+  type FirstViewHeadline,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import { unavailableWords } from "@/components/shared/position-card-panel";
+import { Prov, type Provenance } from "@/components/shared/provenance";
+import type { VaultHolderTerms } from "@/components/vaults/holder-terms";
+import { VaultVenueMark } from "@/components/vaults/vault-venue-mark";
+import { formatDate } from "@/lib/date";
+import { formatCompact } from "@/lib/shared/format-compact";
+import { positionName } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { sharePriceText } from "@/lib/shared/vault-amount-text";
+import type { VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
+import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
+import { formatUnitsExact } from "@/lib/utils/format";
+import type { VaultEarned } from "@/lib/vaults/earned";
+import type { VaultHolderData } from "@/lib/vaults/holder-data";
+import { HOLDER_FAMILY, HOLDER_WORDS as W } from "@/lib/vaults/holder-words";
+import {
+  holdingClaimProv,
+  holdingEarnedProv,
+  holdingFirstSeenProv,
+  holdingFlowSideProv,
+  holdingFractionProv,
+  holdingNoSumProv,
+  holdingProfitPctProv,
+  holdingSharesProv,
+  holdingWithdrawProv,
+  type HoldingCoords,
+} from "@/lib/vaults/holding-provenance";
+import { yearnVaultEndorsedProv } from "@/lib/yearn/vault-provenance";
+
+// check:prov reads this.
+const PROV_EXEMPT = "FirstViewWithReceipts (components/shared/first-view/card-extras.tsx) mounts the receipts scope";
+
+const ZERO = BigInt(0);
+const capital = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`;
+
+/** Why the sums of what went in and out have no figure. */
+const NO_SUM: Record<Exclude<VaultEarned["status"], "ok">, string> = {
+  carried: "The vault's share price on the day of one of this address's transfers could not be read.",
+  unreplayed: "This address's history does not add up to its balance at this read.",
+  unread: "The vault did not answer what this balance is worth.",
+};
+
+/** One decimal from 1%, two figures under it, a true minus. */
+const pct = (fraction: number): string => {
+  const a = Math.abs(fraction * 100);
+  if (a === 0) return "0%";
+  // exponent-safe: toPrecision runs on 0.0001 ≤ a < 1 only
+  const text = a >= 1 ? a.toFixed(1) : a < 0.0001 ? "under 0.0001" : a.toPrecision(2);
+  return `${fraction < 0 ? "−" : ""}${text}%`;
+};
+
+export function VaultHolderFirstView({
+  data: d,
+  terms,
+  coords,
+  priceAssets,
+  priceReason,
+  menu,
+}: {
+  data: VaultHolderData;
+  terms: VaultHolderTerms;
+  coords: VaultTimelineCoords;
+  priceAssets: LatestPriceAsset[];
+  priceReason?: string;
+  /** The holding's ⋯ menu (`DetailMenu` with `pill`). */
+  menu: ReactNode;
+}) {
+  const { vault, asset, shares, claim, history, withheld } = d;
+  const { earned, firstSeen } = history;
+  const c: HoldingCoords = {
+    readBy: d.readBy,
+    chainId: 1,
+    blockNumber: d.block,
+    vault: vault.address,
+    vaultName: vault.name,
+    shareSymbol: vault.symbol,
+    shareDecimals: d.shareDecimals,
+    assetSymbol: asset.symbol,
+    assetDecimals: asset.decimals,
+    holder: d.holder,
+  };
+  const open = BigInt(shares.raw) > ZERO;
+  const never = !open && d.timeline.unread == null && d.timeline.coverage.logCount === 0;
+  const family = HOLDER_FAMILY[d.family];
+
+  // ── amounts in the asset ───────────────────────────────────────────────────
+  const amountOf = (raw: string): RawAmount => ({ raw, value: Number(raw) / 10 ** asset.decimals });
+  const amount = (a: RawAmount, info: Provenance, signed = false): ReactNode => (
+    <Prov info={info}>
+      <AssetAmount
+        value={a.value}
+        symbol={asset.symbol}
+        address={asset.address}
+        exact={formatUnitsExact(a.raw, asset.decimals)}
+        display={a.value === 0 ? "0" : signed && a.value > 0 ? `+${formatCompact(a.value)}` : undefined}
+        signed={signed}
+      />
+    </Prov>
+  );
+  /** An amount said in the summary, with no receipt of its own there. */
+  const plain = (a: RawAmount): ReactNode => (
+    <span data-prov-exempt="">
+      {formatCompact(Math.abs(a.value))} {asset.symbol}
+    </span>
+  );
+  /** A figure with none says why in its place. */
+  const none = (why: string): Pick<FirstViewHeadline, "value" | "unavailable"> => ({
+    value: unavailableWords(why),
+    unavailable: true,
+  });
+  const whyNoSum = withheld ? "decimals disagree" : "not stated";
+
+  const worth: FirstViewHeadline = {
+    hook: "worth-now",
+    label: "Worth now",
+    tip: withheld ?? `What this address's shares are worth in ${asset.symbol} now, by the vault's conversion.`,
+    ...(withheld
+      ? none(whyNoSum)
+      : claim
+        ? { value: amount(claim, holdingClaimProv(c, "Worth now")) }
+        : none(NOT_READ)),
+  };
+  const ok = earned.status === "ok" && !withheld ? earned : null;
+  // Money that went in and out many times makes a percentage of all of it read
+  // as a return it is not: none past ten times the most ever held.
+  const put =
+    ok && BigInt(ok.inRaw) > ZERO && BigInt(ok.inRaw) <= BigInt(d.peakRaw) * BigInt(10)
+      ? Number(ok.earnedRaw) / Number(ok.inRaw)
+      : null;
+  const life = d.timeline;
+  // A history not read, or too long to draw, was never held against the balance.
+  const whole = life.reconcile != null;
+  const noSumTip =
+    withheld ??
+    (earned.status === "ok"
+      ? undefined
+      : earned.status === "unreplayed" && !whole
+        ? life.unread
+          ? "This address's history in the vault did not come back from Ethereum just now."
+          : "This address's history is not drawn, so nothing is added up."
+        : NO_SUM[earned.status]);
+  // The notice under the overview says why a history is not drawn.
+  const noSumSaid = noSumTip != null && !(earned.status === "unreplayed" && !withheld);
+  const noSum = (label: string, tip: string) => ({
+    label,
+    tip: noSumTip ?? tip,
+    ...(withheld || earned.status === "ok" || (earned.status === "unreplayed" && !whole)
+      ? none(whyNoSum)
+      : {
+          value: <Prov info={holdingNoSumProv(c, earned)}>{unavailableWords(whyNoSum)}</Prov>,
+          unavailable: true as const,
+        }),
+  });
+  const profitTip = `Worth now plus what was taken out, minus what was put in, in ${asset.symbol}. ${put != null ? "The percentage is of everything put in. " : ""}${capital(terms.rewards)} are left out.`;
+  const profit: FirstViewHeadline = {
+    hook: "profit",
+    ...(ok
+      ? {
+          label: "Profit or loss",
+          tip: profitTip,
+          value: amount(amountOf(ok.earnedRaw), holdingEarnedProv(c, ok, "Profit or loss"), true),
+          ...(put != null
+            ? {
+                below: (
+                  <span className="tabular-nums">
+                    <Prov info={holdingProfitPctProv(c, ok)}>{pct(put)}</Prov> of the {plain(amountOf(ok.inRaw))} put in
+                  </span>
+                ),
+              }
+            : {}),
+        }
+      : noSum("Profit or loss", profitTip)),
+  };
+  const side = (dir: "in" | "out"): FirstViewFigure => {
+    const label = dir === "in" ? "Put in" : "Taken out";
+    const tip =
+      dir === "in"
+        ? `Every amount of ${asset.symbol} this address put into the vault. Shares received from another address count at their worth when they arrived.`
+        : `Every amount of ${asset.symbol} this address took out of the vault. Shares sent to another address count at their worth when they left.`;
+    return ok
+      ? { label, tip, value: amount(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)) }
+      : noSum(label, tip);
+  };
+  const since: FirstViewFigure = {
+    label: W.since,
+    tip: W.sinceTip,
+    ...(firstSeen?.at
+      ? { value: <Prov info={holdingFirstSeenProv(c, firstSeen.block)}>{formatDate(firstSeen.at)}</Prov> }
+      : none(NOT_READ)),
+  };
+  const sharesHeld: FirstViewFigure = {
+    label: W.shares,
+    tip: W.sharesTip(vault.symbol),
+    value: (
+      <Prov info={holdingSharesProv(c)}>
+        <AssetAmount
+          value={shares.value}
+          symbol={vault.symbol}
+          address={vault.address}
+          exact={formatUnitsExact(shares.raw, d.shareDecimals)}
+          display={open ? undefined : "0"}
+        />
+      </Prov>
+    ),
+  };
+  const endorsed: FirstViewFigure[] =
+    d.family === "yearn"
+      ? [
+          {
+            label: W.endorsement,
+            tip: W.endorsementTip,
+            ...(d.vault.endorsed == null
+              ? none(NOT_READ)
+              : {
+                  value: (
+                    <Prov info={yearnVaultEndorsedProv({ ...c, blockNumber: d.block }, d.vault.endorsed)}>
+                      <span className="inline-flex items-center gap-1.5">
+                        {d.vault.endorsed && <VaultVenueMark family="yearn" />}
+                        {d.vault.endorsed ? "Endorsed" : "Not endorsed"}
+                      </span>
+                    </Prov>
+                  ),
+                }),
+          },
+        ]
+      : [];
+  const price: FirstViewFigure = {
+    label: W.sharePrice,
+    tip: withheld ?? W.sharePriceTip(vault.symbol, asset.symbol),
+    ...(withheld
+      ? none(whyNoSum)
+      : d.sharePrice
+        ? {
+            value: (
+              <Prov info={terms.sharePrice(d)} value={formatUnitsExact(d.sharePrice.raw, asset.decimals)}>
+                {sharePriceText(d.sharePrice, asset.decimals)} {asset.symbol}
+              </Prov>
+            ),
+          }
+        : none(NOT_READ)),
+  };
+  const withdraw: FirstViewFigure = {
+    label: W.withdraw,
+    tip: withheld ?? W.withdrawTip(asset.symbol),
+    ...(withheld
+      ? none(whyNoSum)
+      : d.maxWithdraw
+        ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c)) }
+        : none(NOT_READ)),
+  };
+
+  // ── the glance ─────────────────────────────────────────────────────────────
+  const fraction =
+    d.totalSupply && BigInt(d.totalSupply.raw) > ZERO ? Number(shares.raw) / Number(d.totalSupply.raw) : null;
+  const glance: FirstViewGlance = {
+    label: W.glance,
+    tip: fraction == null ? W.glanceTipUnread : W.glanceTip(pct(fraction)),
+    ...(fraction != null
+      ? { tipFigures: [{ label: W.glance, value: pct(fraction), info: holdingFractionProv(c) }] }
+      : { unavailable: NOT_READ }),
+    share: fraction == null ? null : Math.min(1, fraction),
+    mark: null,
+  };
+
+  // ── the summary ────────────────────────────────────────────────────────────
+  const r = d.timeline.reconcile;
+  const inVault = (
+    <Link href={terms.vaultHref} className={INLINE_LINK} prefetch={false} data-link="vault-market">
+      {vault.name}
+    </Link>
+  );
+  const lost = ok != null && ok.earnedRaw.startsWith("-");
+  const result = ok && ok.earnedRaw !== "0" && (
+    <>
+      {" "}
+      It has made a {lost ? "loss" : "profit"} of {plain(amountOf(ok.earnedRaw))}
+      {firstSeen?.at ? <> since {formatDate(firstSeen.at)}</> : null}.
+    </>
+  );
+  const checked = r?.reconciled && !never && (
+    <>
+      {" "}
+      <span data-figure="timeline-reconciled">
+        Its events add up to the vault&rsquo;s balance at block{" "}
+        <Prov info={terms.gate(coords, r)}>{r.toBlock.toLocaleString("en-US")}</Prov>.
+      </span>
+    </>
+  );
+  const summary = never ? (
+    <>
+      {W.neverHeld} The vault is {inVault}.
+    </>
+  ) : (
+    <>
+      This address {open ? "holds" : "no longer holds"} shares of {inVault}
+      {open && claim && !withheld ? <>, worth {plain(claim)}</> : null}.{result}
+      {noSumSaid ? <> {noSumTip}</> : null}
+      {checked}
+    </>
+  );
+
+  const slots: FirstViewSlots = {
+    hook: "vault-holder-first-view",
+    noun: POSITION_NOUN[terms.session],
+    heading: {
+      protocol: family.protocol,
+      market: {
+        text: vault.symbol,
+        label: vault.name,
+        tip: W.marketTip(family.kind, vault.name, vault.symbol, asset.symbol),
+      },
+      // A holding is its holder's address, which the heading above names.
+      id: null,
+      name: positionName({ market: vault.symbol, noun: POSITION_NOUN[terms.session], id: d.holder }),
+      status: open ? null : { word: never ? W.never : W.closed, tone: "muted" },
+      menu,
+    },
+    glance: open ? glance : null,
+    outcome: open
+      ? null
+      : {
+          label: W.outcome,
+          ...(never ? {} : { tip: W.outcomeTip }),
+          word: never ? W.never : W.closed,
+          date: never || d.lastAt == null ? null : formatDate(d.lastAt),
+          tone: "muted",
+        },
+    headlines: never ? [worth] : open ? [worth, profit] : [{ hook: "taken-out", ...side("out") }, profit],
+    summary,
+    figures: never
+      ? [price]
+      : open
+        ? [side("in"), side("out"), sharesHeld, price, withdraw, since, ...endorsed]
+        : [side("in"), price, since, ...endorsed],
+    foot: {
+      readBlock: d.block,
+      readAt: d.at,
+      prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN[terms.session] },
+      counters: null,
+    },
+    map: null,
+  };
+  return <FirstViewWithReceipts slots={slots} />;
+}

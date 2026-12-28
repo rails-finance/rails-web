@@ -1,0 +1,361 @@
+{
+  "collateralType": "tBTC",
+  "wallet": "0x5a7e00000000000000000000000000000000d0e5",
+  "capturedAt": 1798414127,
+  "timeline": {
+    "collateral_type": "tBTC",
+    "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+    "served_thru_block": "26724940",
+    "totalEvents": 4,
+    "pagination": {
+      "limit": 500,
+      "offset": 0,
+      "order": "desc"
+    },
+    "rows": [
+      {
+        "collateral_type": "tBTC",
+        "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+        "event_key": "sp_op:0xc9744727a3a2c14777dc6fb3e488f87635e020ad5795c3473a09ba727215e09c_3",
+        "operation": 1,
+        "block_number": "26425707",
+        "tx_index": 9,
+        "log_index": 3,
+        "tx_hash": "0xc9744727a3a2c14777dc6fb3e488f87635e020ad5795c3473a09ba727215e09c",
+        "block_timestamp": "1794823200",
+        "tx_from": "0x5a7e00000000000000000000000000000000d0e5",
+        "gas_used": "210000",
+        "effective_gas_price": "250000000",
+        "deposit_loss": "0",
+        "top_up_or_withdrawal": "-4000000000000000000000",
+        "yield_gain_since": "133900000000000000000",
+        "yield_gain_claimed": "0",
+        "coll_gain_since": "0",
+        "coll_gain_claimed": "0",
+        "deposit_before": "22724900000000000000000",
+        "deposit_after": "18858800000000000000000",
+        "stash_before": "0",
+        "stash_after": "0",
+        "deposited_to_here": "25000000000000000000000",
+        "withdrawn_to_here": "4000000000000000000000",
+        "burned_to_here": "2371500000000000000000",
+        "yield_gain_to_here": "381500000000000000000",
+        "yield_claimed_to_here": "151200000000000000000",
+        "coll_gain_to_here": "28284230252115708",
+        "coll_claimed_to_here": "28284230252115708"
+      },
+      {
+        "collateral_type": "tBTC",
+        "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+        "event_key": "sp_op:0xf74ba8c054d290b0879da862e1dcf87738c6e383f61ed8d5b230efaae9a76263_3",
+        "operation": 1,
+        "block_number": "26144907",
+        "tx_index": 9,
+        "log_index": 3,
+        "tx_hash": "0xf74ba8c054d290b0879da862e1dcf87738c6e383f61ed8d5b230efaae9a76263",
+        "block_timestamp": "1791453600",
+        "tx_from": "0x5a7e00000000000000000000000000000000d0e5",
+        "gas_used": "210000",
+        "effective_gas_price": "250000000",
+        "deposit_loss": "1240750000000000065536",
+        "top_up_or_withdrawal": "0",
+        "yield_gain_since": "151200000000000000000",
+        "yield_gain_claimed": "151200000000000000000",
+        "coll_gain_since": "15472535629453682",
+        "coll_gain_claimed": "28284230252115708",
+        "deposit_before": "23965650000000000065536",
+        "deposit_after": "22724900000000000000000",
+        "stash_before": "12811694622662026",
+        "stash_after": "0",
+        "deposited_to_here": "25000000000000000000000",
+        "withdrawn_to_here": "0",
+        "burned_to_here": "2371500000000000000000",
+        "yield_gain_to_here": "247600000000000000000",
+        "yield_claimed_to_here": "151200000000000000000",
+        "coll_gain_to_here": "28284230252115708",
+        "coll_claimed_to_here": "28284230252115708"
+      },
+      {
+        "collateral_type": "tBTC",
+        "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+        "event_key": "sp_op:0x214c5403ae06e606e70039cf7dc3e2cefca6ca93645774fa0c709aa5048d0d69_3",
+        "operation": 0,
+        "block_number": "25871307",
+        "tx_index": 9,
+        "log_index": 3,
+        "tx_hash": "0x214c5403ae06e606e70039cf7dc3e2cefca6ca93645774fa0c709aa5048d0d69",
+        "block_timestamp": "1788170400",
+        "tx_from": "0x5a7e00000000000000000000000000000000d0e5",
+        "gas_used": "210000",
+        "effective_gas_price": "250000000",
+        "deposit_loss": "1130749999999999934464",
+        "top_up_or_withdrawal": "5000000000000000000000",
+        "yield_gain_since": "96400000000000000000",
+        "yield_gain_claimed": "0",
+        "coll_gain_since": "12811694622662026",
+        "coll_gain_claimed": "0",
+        "deposit_before": "20000000000000000000000",
+        "deposit_after": "23965650000000000065536",
+        "stash_before": "0",
+        "stash_after": "12811694622662026",
+        "deposited_to_here": "25000000000000000000000",
+        "withdrawn_to_here": "0",
+        "burned_to_here": "1130749999999999934464",
+        "yield_gain_to_here": "96400000000000000000",
+        "yield_claimed_to_here": "0",
+        "coll_gain_to_here": "12811694622662026",
+        "coll_claimed_to_here": "0"
+      },
+      {
+        "collateral_type": "tBTC",
+        "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+        "event_key": "sp_op:0xf07e3f0795a9cbb42777085e31d4184a4983de9a5ccc3f195cbfbfc617026a17_3",
+        "operation": 0,
+        "block_number": "25640907",
+        "tx_index": 9,
+        "log_index": 3,
+        "tx_hash": "0xf07e3f0795a9cbb42777085e31d4184a4983de9a5ccc3f195cbfbfc617026a17",
+        "block_timestamp": "1785405600",
+        "tx_from": "0x5a7e00000000000000000000000000000000d0e5",
+        "gas_used": "210000",
+        "effective_gas_price": "250000000",
+        "deposit_loss": "0",
+        "top_up_or_withdrawal": "20000000000000000000000",
+        "yield_gain_since": "0",
+        "yield_gain_claimed": "0",
+        "coll_gain_since": "0",
+        "coll_gain_claimed": "0",
+        "deposit_before": "0",
+        "deposit_after": "20000000000000000000000",
+        "stash_before": "0",
+        "stash_after": "0",
+        "deposited_to_here": "20000000000000000000000",
+        "withdrawn_to_here": "0",
+        "burned_to_here": "0",
+        "yield_gain_to_here": "0",
+        "yield_claimed_to_here": "0",
+        "coll_gain_to_here": "0",
+        "coll_claimed_to_here": "0"
+      }
+    ],
+    "position": {
+      "collateral_type": "tBTC",
+      "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+      "status": "open",
+      "deposit_raw": "18858800000000000000000",
+      "stash_raw": "0",
+      "deposited_raw": "25000000000000000000000",
+      "withdrawn_raw": "4000000000000000000000",
+      "burned_raw": "2371500000000000000000",
+      "yield_gain_raw": "381500000000000000000",
+      "yield_claimed_raw": "151200000000000000000",
+      "coll_gain_raw": "28284230252115708",
+      "coll_claimed_raw": "28284230252115708",
+      "first_block": "25640907",
+      "first_timestamp": "1785405600",
+      "last_block": "26425707",
+      "last_timestamp": "1794823200",
+      "last_tx_hash": "0xc9744727a3a2c14777dc6fb3e488f87635e020ad5795c3473a09ba727215e09c",
+      "op_count": 4,
+      "tx_count": 4
+    }
+  },
+  "liquidations": {
+    "collateral_type": "tBTC",
+    "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+    "served_thru_block": "26724940",
+    "units": {
+      "bold": "1e18 USDaf",
+      "coll": "1e18 tBTC",
+      "price": "1e18 USDaf per tBTC"
+    },
+    "branch_check": {
+      "deposits": 512,
+      "closed_stretches": 430,
+      "unreconciled": 0
+    },
+    "totals": {
+      "bold_lost": "3467000000000000000000",
+      "coll_gained": "42821500297238930",
+      "coll_gained_value": "3640349999999999934464",
+      "net": "173349999999999934464",
+      "liquidations": 5
+    },
+    "since_last_touch": {
+      "from": {
+        "event_key": "sp_op:0xc9744727a3a2c14777dc6fb3e488f87635e020ad5795c3473a09ba727215e09c_3",
+        "block_number": "26425707",
+        "block_timestamp": "1794823200",
+        "tx_hash": "0xc9744727a3a2c14777dc6fb3e488f87635e020ad5795c3473a09ba727215e09c",
+        "deposit": "18858800000000000000000"
+      },
+      "to": null,
+      "liquidations": [
+        {
+          "block_number": "26528007",
+          "block_timestamp": "1796050800",
+          "tx_hash": "0x3ab9df460fb41333f88dc8676710a5bc80c72cdeebcf01aeda09fe131b3f23ea",
+          "tx_index": 12,
+          "log_index": 88,
+          "price": "80399999999999995805696",
+          "pool_bold_before": "48000000000000000000000000",
+          "pool_debt_offset": "1629965851485778522493477",
+          "pool_coll_sent": "21286867463433675949",
+          "deposit_before": "18858800000000000000000",
+          "bold_lost": "640400000000000000000",
+          "coll_gained": "8363432835820896",
+          "coll_gained_value": "672420000000000000000",
+          "net": "32020000000000000000"
+        },
+        {
+          "block_number": "26657607",
+          "block_timestamp": "1797606000",
+          "tx_hash": "0x40b2d0bb546b3f3ff4fd175d81c5c42f86e1b5abb3f2479d4124791329f47a6f",
+          "tx_index": 12,
+          "log_index": 88,
+          "price": "77399999999999993708544",
+          "pool_bold_before": "48000000000000000000000000",
+          "pool_debt_offset": "1199051508365169279409827",
+          "pool_coll_sent": "16266202632860824660",
+          "deposit_before": "18218400000000000000000",
+          "bold_lost": "455100000000000000000",
+          "coll_gained": "6173837209302326",
+          "coll_gained_value": "477855000000000032768",
+          "net": "22755000000000032768"
+        }
+      ],
+      "totals": {
+        "bold_lost": "1095500000000000000000",
+        "coll_gained": "14537270045123222",
+        "coll_gained_value": "1150275000000000032768",
+        "net": "54775000000000032768"
+      },
+      "residual": null,
+      "reconciles": null
+    },
+    "stretches": [
+      {
+        "from": {
+          "event_key": "sp_op:0xf07e3f0795a9cbb42777085e31d4184a4983de9a5ccc3f195cbfbfc617026a17_3",
+          "block_number": "25640907",
+          "block_timestamp": "1785405600",
+          "tx_hash": "0xf07e3f0795a9cbb42777085e31d4184a4983de9a5ccc3f195cbfbfc617026a17",
+          "deposit": "20000000000000000000000"
+        },
+        "to": {
+          "event_key": "sp_op:0x214c5403ae06e606e70039cf7dc3e2cefca6ca93645774fa0c709aa5048d0d69_3",
+          "block_number": "25871307",
+          "block_timestamp": "1788170400",
+          "tx_hash": "0x214c5403ae06e606e70039cf7dc3e2cefca6ca93645774fa0c709aa5048d0d69",
+          "deposit_loss": "1130749999999999934464",
+          "coll_gain_since": "12811694622662026"
+        },
+        "liquidations": [
+          {
+            "block_number": "25714407",
+            "block_timestamp": "1786287600",
+            "tx_hash": "0x03e5a518a2298427aed6d6d9925419af754aa6731f05f366169e2d06455b6cb8",
+            "tx_index": 12,
+            "log_index": 88,
+            "price": "96799999999999991611392",
+            "pool_bold_before": "48000000000000000000000000",
+            "pool_debt_offset": "745200000000000000000000",
+            "pool_coll_sent": "8083264462809916800",
+            "deposit_before": "20000000000000000000000",
+            "bold_lost": "310500000000000000000",
+            "coll_gained": "3368026859504132",
+            "coll_gained_value": "326024999999999967232",
+            "net": "15524999999999967232"
+          },
+          {
+            "block_number": "25779207",
+            "block_timestamp": "1787065200",
+            "tx_hash": "0x7855dd5a15c37d7f73879c72067b89b25aa1a29e47669a855a4fda89de1a6533",
+            "tx_index": 12,
+            "log_index": 88,
+            "price": "91200000000000000000000",
+            "pool_bold_before": "48000000000000000000000000",
+            "pool_debt_offset": "1999644480560704784492851",
+            "pool_coll_sent": "23022222638034430127",
+            "deposit_before": "19689500000000000000000",
+            "bold_lost": "820249999999999934464",
+            "coll_gained": "9443667763157894",
+            "coll_gained_value": "861262499999999852544",
+            "net": "41012499999999918080"
+          }
+        ],
+        "totals": {
+          "bold_lost": "1130749999999999934464",
+          "coll_gained": "12811694622662026",
+          "coll_gained_value": "1187287499999999819776",
+          "net": "56537499999999885312"
+        },
+        "residual": {
+          "bold_lost": "0",
+          "coll_gained": "0"
+        },
+        "reconciles": true
+      },
+      {
+        "from": {
+          "event_key": "sp_op:0x214c5403ae06e606e70039cf7dc3e2cefca6ca93645774fa0c709aa5048d0d69_3",
+          "block_number": "25871307",
+          "block_timestamp": "1788170400",
+          "tx_hash": "0x214c5403ae06e606e70039cf7dc3e2cefca6ca93645774fa0c709aa5048d0d69",
+          "deposit": "23965650000000000065536"
+        },
+        "to": {
+          "event_key": "sp_op:0xf74ba8c054d290b0879da862e1dcf87738c6e383f61ed8d5b230efaae9a76263_3",
+          "block_number": "26144907",
+          "block_timestamp": "1791453600",
+          "tx_hash": "0xf74ba8c054d290b0879da862e1dcf87738c6e383f61ed8d5b230efaae9a76263",
+          "deposit_loss": "1240750000000000065536",
+          "coll_gain_since": "15472535629453682"
+        },
+        "liquidations": [
+          {
+            "block_number": "26024007",
+            "block_timestamp": "1790002800",
+            "tx_hash": "0x74f0a43d5dc9334254c4d9f14f17c4a3b8a00cbd40d4375c95554aa62d8d8a3d",
+            "tx_index": 12,
+            "log_index": 88,
+            "price": "84200000000000006291456",
+            "pool_bold_before": "48000000000000000000000000",
+            "pool_debt_offset": "2485056737455483284737418",
+            "pool_coll_sent": "30989424873257213301",
+            "deposit_before": "23965650000000000065536",
+            "bold_lost": "1240750000000000065536",
+            "coll_gained": "15472535629453682",
+            "coll_gained_value": "1302787500000000081920",
+            "net": "62037500000000016384"
+          }
+        ],
+        "totals": {
+          "bold_lost": "1240750000000000065536",
+          "coll_gained": "15472535629453682",
+          "coll_gained_value": "1302787500000000081920",
+          "net": "62037500000000016384"
+        },
+        "residual": {
+          "bold_lost": "0",
+          "coll_gained": "0"
+        },
+        "reconciles": true
+      }
+    ]
+  },
+  "chain": {
+    "branch": "tBTC",
+    "depositor": "0x5a7e00000000000000000000000000000000d0e5",
+    "blockNumber": 26724950,
+    "blockTimestamp": 1798414127,
+    "compoundedRaw": "17763300000000000000000",
+    "recordedRaw": "18858800000000000000000",
+    "collGainRaw": "14537270045123222",
+    "stashRaw": "0",
+    "yieldGainRaw": "118650000000000000000",
+    "priceRaw": "64480000000000000000000",
+    "priceStale": false,
+    "totalDepositsRaw": "1404196800000000000000000"
+  }
+}

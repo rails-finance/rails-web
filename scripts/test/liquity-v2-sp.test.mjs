@@ -220,7 +220,7 @@ test("the sentences read V2's fields: the yield is BOLD, the claim includes the 
   assert.ok(s3.includes("The branch's interest paid 1.5 BOLD of yield, all claimed."));
   assert.ok(s3.includes("Liquidations paid 0.002 WETH in."));
   assert.ok(
-    s3.includes("The touch sent 0.007 WETH to the depositor, the 0.005 WETH stashed at earlier touches included."),
+    s3.includes("The event sent 0.007 WETH to the depositor, the 0.005 WETH stashed at earlier events included."),
   );
   const other = spEventSentences({ ...ROWS[0], tx_from: "0x1111111111111111111111111111111111111111" }, "WETH");
   assert.ok(other.includes("0x1111…1111 sent the transaction."));
@@ -234,10 +234,10 @@ test("routes: a branch in any case, a depositor lowercased", () => {
   assert.equal(liquityV2DepositHref("rETH", WALLET), `/ethereum/liquity-v2/stability-pool/rETH/${WALLET}`);
 });
 
-test("a touch that moves BOLD, yield and collateral by nothing is Touched, and says so", () => {
+test("a touch that moves BOLD, yield and collateral by nothing reads No change, and says so", () => {
   const nothing = row({ operation: 1, deposit_before: E(5), deposit_after: E(5) });
-  assert.equal(spEventLabel(nothing), "Touched");
-  assert.deepEqual(spEventSentences(nothing, "WETH"), ["The touch moved nothing."]);
+  assert.equal(spEventLabel(nothing), "No change");
+  assert.deepEqual(spEventSentences(nothing, "WETH"), ["The event moved nothing."]);
   // Yield earned and kept is Compounded; earned and all claimed is Claimed.
   const kept = row({ operation: 1, yield_gain_since: E(1), deposit_before: E(5), deposit_after: E(6) });
   assert.equal(spEventLabel(kept), "Compounded");

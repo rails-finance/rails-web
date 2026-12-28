@@ -1,18 +1,14 @@
 // ONE EVENT — /ethereum/yearn/vaults/<vault>/<holder>/event/<id>.
 // ----------------------------------------------------------------------------
-// A thin re-render of the holding page one segment up, in which
-// `ChainTruthTimeline` finds `eventId` on the route params and draws ONE card
-// with its detail open, plus "View in timeline →" back to
-// `<holding>?at=<id>`. See the Ethereum Aave twin of this file for the full
-// statement of the shape; what is Yearn's own is stated here.
+// The holding's page one segment up, opened on this event
+// (lib/shared/event-landing.ts).
 //
 // THE ID IS A CHAIN COORDINATE — `txHash:logIndex`, percent-encoded into one
 // opaque segment.
 //
-// ⚠️ THE WEI-EXACT GATE IS NOT BYPASSED. This page draws no timeline of its
-// own: the holding page states the gate first and renders the shell only where
-// the replayed balance equalled `balanceOf` at the page's block, so a gate that
-// failed draws no card here either.
+// The holding's page draws its events only where the replayed balance equalled
+// `balanceOf` at the page's block, so a check that failed draws no card here
+// either.
 //
 // ── THERE IS NO SHARE IMAGE ON THIS ROUTE, AND IT IS A FACT, NOT AN OMISSION ─
 // The other two vault families' event cards are drawn from the STORED TAIL —
@@ -42,6 +38,7 @@ import YearnVaultHoldingPage from "../../page";
 
 interface Props {
   params: Promise<{ vault: string; holder: string; eventId: string }>;
+  searchParams: Promise<{ fixture?: string | string[] }>;
 }
 
 // Restated rather than re-exported (Next reads this segment option by static
@@ -79,8 +76,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-// THIN: the same parent page, the same params — see the Aave twin's own note
-// on why passing the promise straight through stays valid.
-export default async function YearnVaultEventPage({ params }: Props) {
-  return YearnVaultHoldingPage({ params });
+export default async function YearnVaultEventPage({ params, searchParams }: Props) {
+  const { vault, holder } = await params;
+  return YearnVaultHoldingPage({ params: Promise.resolve({ vault, holder }), searchParams });
 }

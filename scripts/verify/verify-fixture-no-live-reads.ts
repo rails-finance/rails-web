@@ -47,9 +47,12 @@ import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
 import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
+import { LIQUITY_V1_POOL_FIXTURE_NAMES } from "../../lib/liquity-v1/pool-page-fixture";
 import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { MAPLE_FIXTURE_NAMES } from "../../lib/maple/position-page-fixture";
 import { PWN_FIXTURE_NAMES } from "../../lib/pwn/position-page-fixture";
+import { SP_PAGE_FIXTURE_NAMES } from "../../lib/liquity-v2/sp-page-fixture";
+import { VAULT_HOLDER_FIXTURES } from "../../lib/vaults/holder-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { ASSET_PAGE_FIXTURE_NAMES } from "../../lib/api/asset-page-fixture";
@@ -152,6 +155,11 @@ function positionPages(
   ];
 }
 
+/** Where each vault holder route's fixtures open. */
+const VAULT_HOLDER_PATHS: Record<string, string> = {
+  yearn: "/ethereum/yearn/vaults",
+};
+
 /** A table's made-up addresses, whichever side of it holds them. */
 const byAddress = (family: string, prefix: string, table: Record<string, string>): FixturePage[] =>
   Object.entries(table).map(([k, v]) => ({ family, url: `${prefix}/${(k.startsWith("0x") ? k : v).toLowerCase()}` }));
@@ -227,6 +235,33 @@ const listed: FixturePage[] = [
     positionPages("maple", "maple-position-page", n, "/ethereum/maple", "wallet"),
   ),
   ...[...PWN_FIXTURE_NAMES].flatMap((n) => positionPages("pwn", "pwn-position-page", n, "/ethereum/pwn", "wallet")),
+  ...LIQUITY_V1_POOL_FIXTURE_NAMES.deposit.flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/stability-pool", "wallet"),
+  ),
+  ...LIQUITY_V1_POOL_FIXTURE_NAMES.stake.flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/staking", "wallet"),
+  ),
+  ...Object.entries(SP_PAGE_FIXTURE_NAMES).flatMap(([dep, names]) =>
+    names.flatMap((n) =>
+      positionPages(dep, "liquity-v2-sp-page", n, `/ethereum/${dep}/stability-pool`, ["collateralType", "wallet"]),
+    ),
+  ),
+  // A made-up vault's page.
+  {
+    family: "vault-page",
+    url: "/ethereum/yearn/vaults/0x9630000000000000000000000000000000000002?fixture=sample",
+    noted: false,
+  },
+  // A vault holding's page: the file names its vault and its holder.
+  ...Object.entries(VAULT_HOLDER_FIXTURES).flatMap(([route, names]) =>
+    Object.entries(names).flatMap(([n, name]) => {
+      if (!VAULT_HOLDER_PATHS[route]) return [];
+      const file = path.join(ROOT, "scripts/fixtures/vault-holder", `${name}.json`);
+      const { facts } = JSON.parse(readFileSync(file, "utf8"));
+      const url = `${VAULT_HOLDER_PATHS[route]}/${facts.vault.address}/${facts.holder}?fixture=${n}`;
+      return [{ family: "vault-holder", url, noted: false }];
+    }),
+  ),
   ...[...SKY_FIXTURE_NAMES].flatMap((n) =>
     positionPages("sky-savings", "sky-savings-position-page", n, "/ethereum/sky-savings", "holder"),
   ),

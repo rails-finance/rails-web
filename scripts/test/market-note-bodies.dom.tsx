@@ -3,13 +3,13 @@
 // builders the pages use.
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import { morphoVaultTermsNotes } from "@/components/protocol/morpho-base/vault-timeline";
+import { morphoVaultTermsNotes } from "@/components/vaults/morpho-holder-terms";
 import { PolarisDeploymentProvider } from "@/components/protocol/polaris/polaris-deployment";
 import { PolarisPsmGapRow } from "@/components/protocol/polaris/polaris-psm-gap-row";
 import { LiquityV2DepositLiquidationsRow } from "@/components/protocol/liquity/sp-liquidations";
 import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { MarketNoteRow } from "@/components/shared/market-note-row";
-import { aaveVaultTermsNotes } from "@/components/vaults/aave-vault-timeline";
+import { aaveVaultTermsNotes } from "@/components/vaults/aave-holder-terms";
 import { ChainProvider } from "@/lib/shared/chain-context";
 import type { MarketNote, PsmGapNote, SpLiquidationsNote } from "@/lib/shared/market-note";
 import type { AaveVaultNote, MorphoVaultNote } from "@/lib/shared/vault-holder-timeline";

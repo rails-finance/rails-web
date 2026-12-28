@@ -109,7 +109,7 @@ test("sentences: the open names its front end; the Trove touch says where the ET
   const untagged = spEventSentences({ ...ROWS[0], front_end: "0x0000000000000000000000000000000000000000" });
   assert.ok(untagged.includes("The deposit opened through no front end."));
   const still = spEventSentences({ ...ROWS[1], deposit_loss: "0", eth_gain: "0", lqty_gain: "0" });
-  assert.deepEqual(still, ["The touch moved nothing."]);
+  assert.deepEqual(still, ["The event moved nothing."]);
 });
 
 test("the chain read: the pending figures, and null where the chain saw a touch the index has not", () => {

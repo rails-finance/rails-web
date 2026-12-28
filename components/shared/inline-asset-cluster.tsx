@@ -3,6 +3,8 @@
 import { useContext } from "react";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import type { AssetMark } from "@/lib/shared/asset-mark";
+import { OutOfSentence, Ticker, tickerWord, useInSentence } from "@/components/shared/in-sentence";
+import { listWords } from "@/lib/shared/flows-sum";
 import { TokenChipIcon } from "./token-chip-icon";
 
 // Compact inline icon cluster for "value + icons" rows on position cards.
@@ -26,7 +28,24 @@ export interface InlineAssetClusterProps {
 export function InlineAssetCluster({ assets, size = 28, overlap = 9, max = 3 }: InlineAssetClusterProps) {
   // Inside the breakdown button the title falls quiet with the figure's tips.
   const quiet = useContext(QuietTipsContext);
+  const inSentence = useInSentence();
   if (assets.length === 0) return null;
+  if (inSentence) {
+    const words = assets.flatMap((a) => tickerWord(a.symbol, a.address) ?? []);
+    if (words.length === assets.length)
+      return (
+        <>
+          <Ticker>{words[0]}</Ticker>
+          {listWords(words).slice(words[0].length)}
+        </>
+      );
+    // One has neither symbol nor address: the icons stay.
+    return (
+      <OutOfSentence>
+        <InlineAssetCluster assets={assets} size={size} overlap={overlap} max={max} />
+      </OutOfSentence>
+    );
+  }
   const overflows = assets.length > max;
   const visible = overflows ? assets.slice(0, max) : assets;
   const hidden = overflows ? assets.slice(max) : [];

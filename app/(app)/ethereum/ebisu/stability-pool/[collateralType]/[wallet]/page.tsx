@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 
 export const generateMetadata = (p: SpDepositParams) => forkSpDepositMetadata("ebisu", p);
 
-export default function EbisuDepositPage({ params }: SpDepositParams) {
-  return <ForkSpDepositPage fork="ebisu" params={params} />;
+export default function EbisuDepositPage({ params, searchParams }: SpDepositParams) {
+  return <ForkSpDepositPage fork="ebisu" params={params} searchParams={searchParams} />;
 }

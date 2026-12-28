@@ -89,14 +89,16 @@
 //      ever looked at a WETH vault would have called that build correct.
 //
 // ── THE REFUSALS THIS PAGE IS BUILT ON ────────────────────────────────
-// No USD, no APY, no annualised figure, no interest earned, no profit or loss.
-// No line, curve or series through the share prices — each is a read at a block
-// the holder chose by transacting (rails-ops decision 0017 §6). No brand or
+// No USD, no APY, no annualised figure and no interest earned.
+// No line across days not read: the Chart tab draws the share price through the
+// days the daily store read and the days of this address's events, and a day
+// with no read is drawn dotted at the last one (`vaultShareLine`, whose points
+// scripts/test/vault-holder-page.test.mjs holds to the days read). The rows
+// draw no line. No brand or
 // curator names; a counterparty is an address. Section 6 is those refusals as
 // checks, and it reads the RENDERED page rather than the source.
 
 import { hostFetch } from "./lib/host.mjs";
-import { holdingCardChecks, readHoldingCard } from "./lib/holding-card.mjs";
 import { chromium } from "./lib/browser.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector, decodeAbiParameters } from "viem";
 import { mainnet } from "viem/chains";
@@ -365,21 +367,46 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
   };
   const heads = page.locator("[data-vault-timeline-rows] [data-event-id] [role='button']");
   const domRows = await heads.count();
+  // Each row opens in the pane beside the list, one at a time, with its figures
+  // under the Figures tab. The RAW figures are attributes on the detail
+  // (components/vaults/vault-timeline-row.tsx), so a check here is wei-exact,
+  // and the empty string is the detail's UNREAD marker rather than a zero.
+  const rowFigures = [];
   if (expandRows) {
-    for (let i = 0; i < domRows; i++) {
+    const ids = await page
+      .locator("[data-vault-timeline-rows] [data-event-id]")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-event-id")));
+    for (const id of ids) {
       try {
-        await heads.nth(i).click({ force: true, timeout: 4000 });
+        await page
+          .locator(`[data-vault-timeline-rows] [data-event-id="${id}"]`)
+          .first()
+          .click({ timeout: 4000, position: { x: 300, y: 30 } });
+        const tab = page
+          .getByRole("tab", { name: "Figures" })
+          .or(page.getByRole("radio", { name: "Figures" }))
+          .or(page.getByRole("button", { name: "Figures" }));
+        await tab.first().click({ timeout: 4000 });
+        const detail = page.locator(`[data-pane-body$="${id}"] [data-row-kind]`).first();
+        await detail.waitFor({ state: "attached", timeout: 4000 });
+        rowFigures.push(
+          await detail.evaluate(
+            (d, id) => ({
+              id,
+              kind: d.getAttribute("data-row-kind"),
+              block: Number(d.getAttribute("data-row-block")),
+              sharesDelta: d.getAttribute("data-row-shares-delta"),
+              balanceAfter: d.getAttribute("data-row-balance-after"),
+              sharePrice: d.getAttribute("data-row-share-price") || null,
+              assets: d.getAttribute("data-row-assets") || null,
+            }),
+            id,
+          ),
+        );
       } catch {
-        /* a row that would not open is caught by the tripwire count below */
+        /* a group of like events opens as a group: its members' figures are not read */
       }
     }
-    await page.waitForTimeout(900);
-    // An opened card shows its Explanation tab first; the row's figures are on
-    // the other.
-    await page
-      .locator("[data-vault-timeline-rows] [data-card-tab='figures']")
-      .evaluateAll((els) => els.forEach((el) => el.click()));
-    await page.waitForTimeout(600);
   }
   const out = {
     url,
@@ -394,7 +421,6 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
     unreconciledText: await text("[data-figure='timeline-unreconciled']"),
     horizonText: await text("[data-figure='timeline-horizon']"),
     unreadText: await text("[data-figure='timeline-unread']"),
-    accrualText: await text("[data-figure='timeline-accrual']"),
     // The tower's RAW attributes — a check on this surface is wei-exact rather
     // than a check on formatted cents, the rule both existing vault verifiers
     // hold to.
@@ -405,35 +431,20 @@ async function readPage(vault, holder, { expandRows = false } = {}) {
       out: await attr("[data-vault-flows-tower]", "data-transferred-out-raw"),
       sharesNow: await attr("[data-vault-flows-tower]", "data-shares-now-raw"),
       claimNow: await attr("[data-vault-flows-tower]", "data-claim-now-raw"),
+      putIn: await attr("[data-vault-flows-tower]", "data-put-in-raw"),
+      takenOut: await attr("[data-vault-flows-tower]", "data-taken-out-raw"),
+      earned: await attr("[data-vault-flows-tower]", "data-earned-raw"),
     },
     bodyText: (await page.locator("body").innerText()).replace(/\s+/g, " "),
-    timelineText: (await page.locator("[data-vault-timeline]").count())
-      ? (await page.locator("[data-vault-timeline]").first().innerText()).replace(/\s+/g, " ")
-      : "",
-    // Every SVG geometry inside the timeline, for the no-line refusal.
+    // The rows' words alone: the heading may say the holder is a Safe.
+    timelineText: (await page.locator("[data-vault-timeline] [data-event-id]").allInnerTexts())
+      .join(" ")
+      .replace(/\s+/g, " "),
+    // Every SVG geometry inside the rows, for the no-line refusal.
     svgGeometry: await page
-      .locator("[data-vault-timeline] path, [data-vault-timeline] polyline, [data-vault-timeline] polygon")
+      .locator("[data-event-id] path, [data-event-id] polyline, [data-event-id] polygon")
       .evaluateAll((els) => els.map((e) => e.getAttribute("d") || e.getAttribute("points") || "")),
-    // The RAW figures in each row's open detail, keyed by the row's own id —
-    // what sections 4 and 5 read. They are attributes on the detail panel
-    // (components/vaults/vault-timeline-row.tsx), so a check here is wei-exact
-    // rather than a check on a formatted figure, and the empty string is the
-    // panel's own UNREAD marker rather than a zero.
-    rowFigures: await page.locator("[data-vault-timeline-rows] [data-event-id]").evaluateAll((els) =>
-      els.map((e) => {
-        const d = e.querySelector("[data-row-kind]");
-        return {
-          id: e.getAttribute("data-event-id"),
-          kind: d?.getAttribute("data-row-kind") ?? null,
-          block: d ? Number(d.getAttribute("data-row-block")) : null,
-          sharesDelta: d?.getAttribute("data-row-shares-delta") ?? null,
-          balanceAfter: d?.getAttribute("data-row-balance-after") ?? null,
-          sharePrice: d?.getAttribute("data-row-share-price") || null,
-          assets: d?.getAttribute("data-row-assets") || null,
-          text: e.innerText.replace(/\s+/g, " "),
-        };
-      }),
-    ),
+    rowFigures,
     tripwireBookends: await page.locator("[data-prov-tripwire]").count(),
     uncovered: await page
       .locator("[data-prov-uncovered]")
@@ -645,7 +656,11 @@ const EXPANDED = new Map();
 for (const f of FIXTURES)
   EXPANDED.set(`${f.vault}:${f.holder}`, await readPage(f.vault, f.holder, { expandRows: true }));
 
-const legMismatch = [];
+// A check on rows no one opened is no check: each fixture must open one.
+const opened = FIXTURES.map((f) => EXPANDED.get(`${f.vault}:${f.holder}`).rowFigures.length);
+const unopened = FIXTURES.filter((_, i) => opened[i] === 0).map((f) => `${short(f.holder)}: no row opened`);
+const openedWords = `${opened.reduce((a, b) => a + b, 0)} rows opened (${opened.join(", ")})`;
+const legMismatch = [...unopened];
 for (const f of FIXTURES) {
   const key = `${f.vault}:${f.holder}`;
   const own = new Map(OWN.get(key).rows.map((r) => [r.id, r]));
@@ -667,8 +682,7 @@ for (const f of FIXTURES) {
 check(
   "4a every mint's and burn's asset leg is the `assets` word of the ERC-4626 log in its own transaction, matched by share count",
   legMismatch.length === 0,
-  legMismatch.slice(0, 3).join(" | ") ||
-    `${FIXTURES.reduce((a, f) => a + OWN.get(`${f.vault}:${f.holder}`).rows.filter((r) => r.assets != null).length, 0)} legs matched`,
+  legMismatch.slice(0, 3).join(" | ") || openedWords,
 );
 
 const bad4b = FIXTURES.filter((f) => {
@@ -720,8 +734,8 @@ for (const f of FIXTURES) {
 }
 check(
   "5b every sampled row's share price equals this script's own convertToAssets(10^decimals) AT THAT ROW'S OWN BLOCK, across a 6-decimal and an 18-decimal asset",
-  priceMismatch.length === 0 && pricesChecked > 0,
-  priceMismatch.slice(0, 3).join(" | ") ||
+  priceMismatch.length === 0 && pricesChecked > 0 && unopened.length === 0,
+  [...unopened, ...priceMismatch].slice(0, 3).join(" | ") ||
     `${pricesChecked} prices, ${new Set(FIXTURES.map((f) => OWN.get(`${f.vault}:${f.holder}`).decimals)).size} decimal classes`,
 );
 
@@ -757,8 +771,8 @@ check(
     )
     .join(", ") || `${FIXTURES.length} pages`,
 );
-// A LINE THROUGH TWO SHARE PRICES IS THE REFUSAL DECISION 0017 §6 NAMES. A
-// sparkline of them would put those NUMBERS into an SVG's own geometry, so this
+// THE ROWS DRAW NO LINE THROUGH THEIR SHARE PRICES: nothing was read between
+// two events there, and the Chart tab draws the days read. A sparkline of them would put those NUMBERS into an SVG's own geometry, so this
 // takes every number out of every path, polyline and polygon in the timeline
 // and asserts none carries two or more of the drawn prices.
 //
@@ -770,7 +784,7 @@ check(
 // DIFFERENT prices; a flat line through one repeated value is not one, and
 // cannot be told apart from an icon. Counting path segments cannot work either
 // — a lucide glyph has more of them than a four-point line would.
-const bad6c = [];
+const bad6c = [...unopened];
 for (const f of FIXTURES) {
   const key = `${f.vault}:${f.holder}`;
   const prices = [
@@ -788,10 +802,10 @@ for (const f of FIXTURES) {
   }
 }
 check(
-  "6c and no line, curve or series through the share prices — no SVG geometry in the timeline carries two of them",
+  "6c and no line across days not read — no SVG geometry in the rows carries two of their share prices",
   bad6c.length === 0,
   bad6c.join(" | ") ||
-    `${FIXTURES.reduce((a, f) => a + PAGES.get(`${f.vault}:${f.holder}`).svgGeometry.length, 0)} SVG geometries examined, none of them a price series`,
+    `${FIXTURES.reduce((a, f) => a + PAGES.get(`${f.vault}:${f.holder}`).svgGeometry.length, 0)} SVG geometries examined, none of them a price series; ${openedWords}`,
 );
 // A COUNTERPARTY IS AN ADDRESS. The timeline may print a short address and a
 // date and nothing that reads as a brand or a curator.
@@ -869,16 +883,47 @@ if (![...EXPANDED.values()].some((p) => p.tripwireBookends > 0)) {
   );
 }
 
-// ═══ 10: the holder card (ui-jobs 407 step 4, 410) ═════════════════════════
-// Yearn has no census: every figure is a call at the page's block, and Earned
-// is the page's replay. The first fixture is a 6-decimal asset with all four
-// kinds of leg.
-holdingCardChecks(
-  check,
-  "10",
-  await readHoldingCard(browser, `${BASE}/ethereum/yearn/vaults/${FIXTURES[0].vault}/${FIXTURES[0].holder}`),
-  FIXTURES[0].decimals,
-);
+// ═══ 10: put in, taken out, profit or loss (ui-jobs 407 step 4, 410) ═══════
+// The first fixture is a 6-decimal asset with all four kinds of leg. A mint's
+// and a burn's leg is the ERC-4626 word; a transfer's is its shares at this
+// script's own share price at its block.
+{
+  const f = FIXTURES[0];
+  const own = OWN.get(`${f.vault}:${f.holder}`);
+  const page = PAGES.get(`${f.vault}:${f.holder}`).tower;
+  let putIn = 0n;
+  let takenOut = 0n;
+  let transfers = 0n;
+  let unread = 0;
+  for (const r of own.rows) {
+    const shares = BigInt(r.shares);
+    let worth = r.assets != null ? BigInt(r.assets) : null;
+    if (worth == null && r.kind !== "transfer-self") {
+      const price = await ownSharePrice(f.vault, own.decimals, r.block);
+      transfers++;
+      if (price == null) unread++;
+      else worth = ((shares < 0n ? -shares : shares) * BigInt(price)) / 10n ** BigInt(own.decimals);
+    }
+    if (worth == null) continue;
+    if (shares > 0n) putIn += worth;
+    else takenOut += worth;
+  }
+  // A transfer's worth is a division: one unit each.
+  const near = (a, b) => a != null && (BigInt(a) > b ? BigInt(a) - b : b - BigInt(a)) <= transfers;
+  if (unread > 0)
+    skip("10a put in and taken out equal this script's own sums", `${unread} share prices did not answer`);
+  else
+    check(
+      "10a put in and taken out equal this script's own sums",
+      near(page.putIn, putIn) && near(page.takenOut, takenOut),
+      `page in ${page.putIn} out ${page.takenOut}, own in ${putIn} out ${takenOut}`,
+    );
+  check(
+    "10b profit or loss is the claim plus what was taken out less what was put in, wei-exact",
+    page.earned != null && BigInt(page.earned) === BigInt(page.claimNow) + BigInt(page.takenOut) - BigInt(page.putIn),
+    `page ${page.earned}`,
+  );
+}
 
 console.log(`\n${passed}/${passed + failed} checks passed${skipped ? ` · ${skipped} SKIP` : ""}`);
 await browser.close();

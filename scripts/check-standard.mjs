@@ -69,12 +69,6 @@ const { PROTOCOLS } = await import("../lib/shared/protocols.ts");
 // until the feature is turned on there or the entry is ruled. The check fails
 // where the file holds more of them (a new opt-out) or fewer (a stale entry).
 const CONFLICTS = [
-  {
-    where: "app/(app)/ethereum/liquity-v1/stability-pool/[wallet]/deposit-view.tsx",
-    row: "S68",
-    ids: { "liquity-v1": 1 },
-  },
-  { where: "app/(app)/ethereum/liquity-v1/staking/[wallet]/stake-view.tsx", row: "S68", ids: { "liquity-v1": 1 } },
   { where: "app/(app)/ethereum/liquity-v2/redeemer/[address]/redeemer-view.tsx", row: "S86", ids: { liquity: 1 } },
   { where: "app/(app)/ethereum/liquity-v2/redeemer/[address]/redeemer-view.tsx", row: "S95", ids: { liquity: 1 } },
   { where: "components/protocol/cow/cow-aave-swap-card.tsx", row: "S104", ids: { "aave-v4": 1 } },
@@ -100,18 +94,19 @@ const CONFLICTS = [
     row: "S57",
     ids: { asymmetry: 1, basedollar: 1, ebisu: 1 },
   },
-  {
-    where: "components/protocol/liquity/sp-deposit-page.tsx",
-    row: "S68",
-    ids: { asymmetry: 1, basedollar: 1, ebisu: 1, liquity: 1 },
-  },
-  { where: "components/protocol/liquity/sp-deposit-page.tsx", row: "S86", ids: { liquity: 1 } },
   { where: "components/protocol/liquity/sp-event-card.tsx", row: "S104", ids: { liquity: 1 } },
+  {
+    where: "components/protocol/liquity/pages/sp-deposit-view.tsx",
+    row: "S57",
+    ids: { asymmetry: 1, basedollar: 1, ebisu: 1 },
+  },
+  { where: "components/protocol/liquity/sp-position-page.tsx", row: "S86", ids: { liquity: 1 } },
   {
     where: "components/protocol/liquity/sp-event-card.tsx",
     row: "S132",
     ids: { asymmetry: 1, basedollar: 1, ebisu: 1, liquity: 1 },
   },
+  { where: "components/protocol/liquity/v1-pool-position-page.tsx", row: "S57", ids: { "liquity-v1": 1 } },
   { where: "components/protocol/liquity/v1-sp-deposit-card.tsx", row: "S52", ids: { "liquity-v1": 2 } },
   { where: "components/protocol/liquity/v1-sp-deposit-card.tsx", row: "S57", ids: { "liquity-v1": 1 } },
   { where: "components/protocol/liquity/v1-sp-event-card.tsx", row: "S132", ids: { "liquity-v1": 1 } },

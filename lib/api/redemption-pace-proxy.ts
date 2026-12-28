@@ -14,13 +14,15 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Forward to `${RAILS_API_URL}${path}`. `branch` is the request's branch
  * resolved to the symbol the backend takes, or null where it names none of
- * the protocol's; `branches` names them in the 400.
+ * the protocol's; `branches` names them in the 400. `waitMs` is how long the
+ * backend has to answer, after which this is a 504.
  */
 export async function proxyRedemptionPace(
   request: NextRequest,
   path: string,
   branch: string | null,
   branches: string,
+  waitMs?: number,
 ): Promise<NextResponse> {
   const q = request.nextUrl.searchParams;
   if (!branch) return NextResponse.json({ error: `branch must be one of ${branches}` }, { status: 400 });
@@ -38,7 +40,10 @@ export async function proxyRedemptionPace(
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
   try {
-    const response = await fetch(`${api}${path}?${range}`, createAuthFetchOptions(undefined, readerIp));
+    const response = await fetch(
+      `${api}${path}?${range}`,
+      createAuthFetchOptions(waitMs ? { signal: AbortSignal.timeout(waitMs) } : undefined, readerIp),
+    );
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);
       return NextResponse.json({ error: `Backend error: ${response.statusText}` }, { status: response.status });
@@ -47,6 +52,7 @@ export async function proxyRedemptionPace(
     return NextResponse.json(body, { headers: proxyCacheControl(response) });
   } catch (error) {
     console.error(`Error fetching ${path} from backend:`, error);
-    return NextResponse.json({ error: "Failed to fetch the redemption pace" }, { status: 500 });
+    const late = error instanceof Error && error.name === "TimeoutError";
+    return NextResponse.json({ error: "Failed to fetch the redemption pace" }, { status: late ? 504 : 500 });
   }
 }

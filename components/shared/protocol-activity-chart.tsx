@@ -40,6 +40,7 @@ import type {
 } from "lightweight-charts";
 import { Plus, X } from "lucide-react";
 import { lwTickLabel, useLwColors, useLwLib, type LwColors } from "@/components/shared/lw-chart-kit";
+import { flatLine, followLink, linkedChartOptions, sendPointer } from "@/components/shared/linked-chart";
 import { ScrubberMark, closeTs, xOf, type MarkState } from "@/components/shared/lifetime-flows-lw";
 import type { FlowsLwLink } from "@/components/shared/lifetime-flows-lw-axis";
 import { Prov } from "@/components/shared/provenance";
@@ -266,36 +267,14 @@ export function ProtocolActivityChart({
     const el = box.current;
     if (!lib || !el || !shown) return;
     const c = lib.createChart(el, {
-      autoSize: true,
+      ...linkedChartOptions(lib, gridRef),
       layout: {
         background: { type: lib.ColorType.Solid, color: "transparent" },
         attributionLogo: false,
         fontSize: 10,
         panes: { enableResize: false },
       },
-      crosshair: { mode: lib.CrosshairMode.Normal },
-      grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.12, bottom: 0 } },
-      timeScale: {
-        borderVisible: false,
-        rightOffset: 0,
-        lockVisibleTimeRangeOnResize: true,
-        minBarSpacing: 0.05,
-        maxBarSpacing: 60,
-        tickMarkFormatter: (t: Time, type: number) => lwTickLabel(t, type),
-      },
-      localization: {
-        locale: "en-GB",
-        timeFormatter: (t: Time) => {
-          const g = gridRef.current;
-          const ts = !g || g.step >= DAY_S ? (t as number) + (g?.step ?? DAY_S) - 1 : (t as number);
-          return `${shortDate(ts)} ${shortDateYear(ts)}`;
-        },
-      },
-      // The window is the chart above's: nothing here scrolls or scales it.
-      handleScroll: false,
-      handleScale: false,
-      kineticScroll: { mouse: false, touch: false },
     });
     const s = c.addSeries(lib.LineSeries, {
       priceLineVisible: false,
@@ -323,41 +302,14 @@ export function ProtocolActivityChart({
     });
     s.attachPrimitive(b);
     Object.assign(el, { flowPacePlace: () => b.place() });
-    // The hover is drawn on the chart above too.
-    const onHover = (p: MouseEventParams<Time>) => {
-      if (!p.sourceEvent) return;
-      linkRef.current?.hover(p.time == null ? null : (p.time as number));
-    };
-    c.subscribeCrosshairMove(onHover);
-    const onLeave = () => linkRef.current?.hover(null);
-    const onWheel = (e: WheelEvent) => linkRef.current?.wheel(e);
-    const onGesture = (e: Event) => linkRef.current?.gesture(e);
-    // Applied on a change only: each applyOptions redraws the chart.
-    let crossMode: number = lib.CrosshairMode.Normal;
-    const onPointer = (e: PointerEvent) => {
-      const mode = e.pointerType === "mouse" ? lib.CrosshairMode.Normal : lib.CrosshairMode.Hidden;
-      if (mode === crossMode && !linkHover.current) return;
-      crossMode = mode;
-      linkHover.current = false;
-      c.applyOptions({ crosshair: { mode, horzLine: { visible: true, labelVisible: true } } });
-    };
-    el.addEventListener("pointerleave", onLeave);
-    el.addEventListener("wheel", onWheel, { passive: false });
-    for (const e of ["gesturestart", "gesturechange"]) el.addEventListener(e, onGesture, { passive: false });
-    el.addEventListener("pointerdown", onPointer);
-    el.addEventListener("pointermove", onPointer);
+    const unsend = sendPointer(lib, c, el, linkRef, linkHover);
     chart.current = c;
     base.current = s;
     mark.current = m;
     bars.current = b;
     setReady((n) => n + 1);
     return () => {
-      c.unsubscribeCrosshairMove(onHover);
-      el.removeEventListener("pointerleave", onLeave);
-      el.removeEventListener("wheel", onWheel);
-      for (const e of ["gesturestart", "gesturechange"]) el.removeEventListener(e, onGesture);
-      el.removeEventListener("pointerdown", onPointer);
-      el.removeEventListener("pointermove", onPointer);
+      unsend();
       chart.current = null;
       base.current = null;
       tickLines.current = [];
@@ -375,53 +327,20 @@ export function ProtocolActivityChart({
     if (!c || !s || !link) return;
     const g = link.grid;
     gridRef.current = g;
-    s.setData(Array.from({ length: g.count }, (_, i) => ({ time: cellTime(g, i) as UTCTimestamp, value: 0 })));
+    s.setData(flatLine(g, 0));
     c.applyOptions({ timeScale: { timeVisible: g.step < DAY_S, secondsVisible: false } });
     markState.current.grid = g;
     barState.current.grid = g;
-    // Both plots one width: the wider value axis sets the other's.
-    let frame: number | null = null;
-    const align = () => {
-      if (frame != null) return;
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        const mw = link.chart.priceScale("right").width();
-        const sw = c.priceScale("right").width();
-        if (mw > sw) c.applyOptions({ rightPriceScale: { minimumWidth: mw } });
-        else if (sw > mw) link.chart.applyOptions({ rightPriceScale: { minimumWidth: sw } });
+    const unfollow = followLink(c, link, linkHover, {
+      series: s,
+      onAligned: () => {
         setTicks.current();
         setAxisN((n) => n + 1);
-      });
-    };
-    const sync = () => {
-      const r = link.chart.timeScale().getVisibleLogicalRange();
-      if (r) c.timeScale().setVisibleLogicalRange(r);
-      align();
-    };
-    const mirror = (p: MouseEventParams<Time>) => {
-      if (!p.sourceEvent) return;
-      if (p.time == null) return c.clearCrosshairPosition();
-      if (!linkHover.current) {
-        linkHover.current = true;
-        c.applyOptions({ crosshair: { horzLine: { visible: false, labelVisible: false } } });
-      }
-      c.setCrosshairPosition(0, p.time, s);
-    };
-    sync();
+      },
+    });
     bars.current?.update();
     mark.current?.update();
-    link.chart.timeScale().subscribeVisibleLogicalRangeChange(sync);
-    link.chart.timeScale().subscribeSizeChange(sync);
-    link.chart.subscribeCrosshairMove(mirror);
-    // Its value axis lays out after the first draw: the widths are held level then too.
-    c.timeScale().subscribeSizeChange(align);
-    return () => {
-      c.timeScale().unsubscribeSizeChange(align);
-      if (frame != null) cancelAnimationFrame(frame);
-      link.chart.timeScale().unsubscribeVisibleLogicalRangeChange(sync);
-      link.chart.timeScale().unsubscribeSizeChange(sync);
-      link.chart.unsubscribeCrosshairMove(mirror);
-    };
+    return unfollow;
   }, [link, ready]);
 
   // The bars' days.

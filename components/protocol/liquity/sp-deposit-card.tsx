@@ -55,7 +55,7 @@ import { spCardTips } from "@/lib/liquity/sp-card-tips";
 const NOUN = "Deposit";
 const ZERO = BigInt(0);
 /** Where the chain has seen a touch the index has not read. */
-const INDEX_BEHIND = "the index has not yet read the newest touch";
+const INDEX_BEHIND = "the index has not yet read the newest event";
 
 export interface LiquityV2DepositCardProps {
   row: LiquityV2DepositRow<string>;
@@ -354,10 +354,10 @@ export function liquityV2DepositSlots({
     // deposit would not add up with the chain's figures: one line says so.
     left.push(
       indexBehind
-        ? { id: "index-behind", label: "At the last touch", value: null, unavailable: INDEX_BEHIND }
+        ? { id: "index-behind", label: "At the last event", value: null, unavailable: INDEX_BEHIND }
         : {
             id: "recorded",
-            label: "At the last touch",
+            label: "At the last event",
             tip: tips.recorded,
             asset: { symbol: BOLD, address: boldAddr },
             value: (
@@ -396,7 +396,7 @@ export function liquityV2DepositSlots({
   if (now)
     right.push({
       id: "burned-since",
-      label: "Burned since last touch",
+      label: "Burned since last event",
       tip: tips.burnedSince,
       asset: { symbol: BOLD, address: boldAddr },
       value: (

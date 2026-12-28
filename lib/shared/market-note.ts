@@ -1342,9 +1342,9 @@ export function spLiquidationsSentence(note: SpLiquidationsNote): string {
   const to = note.stretch.to;
   if (n === 0 && to)
     return (
-      `Between blocks ${formatBlock(note.from.block)} and ${formatBlock(note.to.block)}, the closing touch wrote ` +
+      `Between blocks ${formatBlock(note.from.block)} and ${formatBlock(note.to.block)}, the closing event wrote ` +
       `${tokenAmount(e18(to.deposit_loss))} ${note.unitLabel} burned and ${tokenAmount(e18(to.coll_gain_since))} ${note.branch} paid in, ` +
-      `and no liquidation between the two touches accounts for it`
+      `and no liquidation between the two events accounts for it`
     );
   const net = e18(t.net);
   return (

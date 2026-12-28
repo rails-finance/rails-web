@@ -23,8 +23,10 @@
 // THE PRICE VIEW IS THE SHARE PRICE (rails-ops reference/lifetime-price-chart.md,
 // ruling 8; ui-jobs 328 step 7): one share in the asset, the row's
 // `sharePriceAtBlock` on each day with an event (its last), and on the page's
-// block the card's share price. No daily share price is recorded for a vault,
-// so a day between events keeps the last event's, drawn dotted. A holding has
+// block the card's share price. A caller with the store's daily share price
+// (`daily`) fills the days between, and the shares held on a day are valued at
+// that day's; without it a day between events keeps the last event's, drawn
+// dotted. A holding has
 // no liquidation, so the view has no level.
 
 import type { FlowBucket, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -71,6 +73,9 @@ export interface VaultFlowOptions {
   /** The card's share price at the page's block (one share's
    *  `convertToAssets`), in the asset; null where its read failed. */
   sharePriceNow: number | null;
+  /** The store's share price a day, raw. A day with one values the shares held
+   *  at it; with none, a day between events keeps the last event's. */
+  daily?: readonly { day: number; block: number; raw: string }[];
 }
 
 const toUnits = (raw: string, decimals: number): number => Number(raw) / 10 ** decimals;
@@ -163,15 +168,18 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
   // The share price on each day a row read one (its last that day), and today
   // the page's read: a day between keeps the last (`seriesCarry`).
   const obs = new Map<number, [number, number, number]>();
+  const prices = dailyPrices(rows, o, open ? today : lastDay + 1);
+  for (const [day, p, block] of prices) obs.set(day, [day, p * G, block]);
   rows.forEach((e, i) => {
     if (read[i] == null || !(read[i]! > 0)) return;
     const day = Math.floor(e.timestamp / DAY_S);
     obs.set(day, [day, read[i]! * G, e.blockNumber]);
   });
+  const stored = prices.length > 0;
   if (open && priceNow != null) obs.set(today, [today, priceNow * G, o.blockNumber]);
   const shareObs = [...obs.values()].sort((a, b) => a[0] - b[0]);
 
-  const share = vaultShareLine(rows, read, o, open ? today : null);
+  const share = vaultShareLine(rows, read, o, open ? today : null, prices);
 
   return {
     unit: { symbol: o.assetSymbol, scale },
@@ -198,10 +206,12 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
           },
         }
       : {}),
-    priceSource: `the vault's convertToAssets of one ${o.shareSymbol}, read at each event's block and at the page's`,
+    priceSource: `the vault's convertToAssets of one ${o.shareSymbol}, read ${stored ? "once a day, " : ""}at each event's block and at the page's`,
     seriesCarry: true,
     carriedWhy: {
-      [SHARE]: "No daily share price is recorded for this vault, so a day between events keeps the last event's.",
+      [SHARE]: stored
+        ? "No share price was stored for this day, so it keeps the last one read."
+        : "No daily share price is recorded for this vault, so a day between events keeps the last event's.",
     },
     today: open ? today : lastDay + 1,
     totalEvents: rows.length,
@@ -222,11 +232,22 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
         collateral: `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block.`,
       },
       heldBasis: {
-        collateral: `the ${o.shareSymbol} held after the last event by then, at that event's share price; at block ${o.blockNumber.toLocaleString("en-US")}, the vault's convertToAssets of the balance.`,
+        collateral: `the ${o.shareSymbol} held after the last event by then, at ${stored ? "the day's" : "that event's"} share price; at block ${o.blockNumber.toLocaleString("en-US")}, the vault's convertToAssets of the balance.`,
       },
-      linePrices: `in ${o.assetSymbol}, with the shares at the share price of their latest event`,
+      linePrices: stored
+        ? `in ${o.assetSymbol}, with the shares at each day's share price`
+        : `in ${o.assetSymbol}, with the shares at the share price of their latest event`,
     },
   };
+}
+
+/** The stored share price on each day the holding has a chart, in the asset. */
+function dailyPrices(rows: VaultHolderEvent[], o: VaultFlowOptions, last: number): [number, number, number][] {
+  const first = Math.floor(rows[0].timestamp / DAY_S);
+  return (o.daily ?? []).flatMap((d) => {
+    const p = toUnits(d.raw, o.assetDecimals);
+    return d.day >= first && d.day <= last && d.block <= o.blockNumber && p > 0 ? [[d.day, p, d.block]] : [];
+  });
 }
 
 /** Places a share price prints to: six, and more under 1 so six significant
@@ -235,16 +256,17 @@ export function shareDigits(p: number): number {
   return p >= 1 || !(p > 0) ? 6 : Math.min(12, 5 - Math.floor(Math.log10(p)));
 }
 
-/** The share price the chart draws: on each day with an event the last read
- *  `sharePriceAtBlock` there, at its block, and on `todayDay` (an open
+/** The share price the chart draws: the store's on each day it holds, the last
+ *  read `sharePriceAtBlock` on a day with an event, and on `todayDay` (an open
  *  holding) the card's share price at the page's block. Null with no point. */
 export function vaultShareLine(
   rows: VaultHolderEvent[],
   read: (number | null)[],
   o: VaultFlowOptions,
   todayDay: number | null,
+  daily: readonly PricePoint[] = [],
 ): PriceSeries | null {
-  const byDay = new Map<number, PricePoint>();
+  const byDay = new Map<number, PricePoint>(daily.map((d) => [d[0], d]));
   rows.forEach((e, i) => {
     const p = read[i];
     if (p == null || !(p > 0)) return;
@@ -257,19 +279,24 @@ export function vaultShareLine(
   if (points.length === 0) return null;
   const a = o.assetSymbol;
   const sh = o.shareSymbol;
+  const stored = daily.length > 0;
   return {
     key: `vault:${o.vaultAddress.toLowerCase()}:share-price`,
     // The tip's mark is the share's letter, as the series it replaces drew.
     asset: { symbol: sh, chain: o.chainId },
     unit: a.toLowerCase(),
     grain: "daily",
-    source: `the vault's convertToAssets of one ${sh}, read at each of this address's events and at the page's block`,
+    source: `the vault's convertToAssets of one ${sh}, read ${stored ? "once a day, " : ""}at each of this address's events and at the page's block`,
     points,
     here: {
       live: `Share price — the ${a} one ${sh} redeems for at the page's block {block}: the vault's convertToAssets, the card's share price.`,
-      read: `Share price on {day} — the ${a} one ${sh} redeemed for at block {block}, the vault's convertToAssets read at this address's event there. A day with no event keeps the last event's.`,
+      read: stored
+        ? `Share price on {day} — the ${a} one ${sh} redeemed for at block {block}, the vault's convertToAssets there. A day with no read keeps the last one.`
+        : `Share price on {day} — the ${a} one ${sh} redeemed for at block {block}, the vault's convertToAssets read at this address's event there. A day with no event keeps the last event's.`,
       formula: `convertToAssets(1 ${sh}) at the block`,
     },
-    help: `on the days of this address's events: the ${a} one ${sh} redeems for, the vault's convertToAssets read at each event's block, and today the card's share price. No daily share price is recorded for the vault, so a day between events keeps the last event's, drawn dotted. A vault holding has no liquidation line.`,
+    help: stored
+      ? `one read a day: the ${a} one ${sh} redeems for, by the vault's convertToAssets. A day with an event takes the read at that event's block, and today is the page's block. A day with no read keeps the last one, drawn dotted. A vault holding has no liquidation line.`
+      : `on the days of this address's events: the ${a} one ${sh} redeems for, the vault's convertToAssets read at each event's block, and today the card's share price. No daily share price is recorded for the vault, so a day between events keeps the last event's, drawn dotted. A vault holding has no liquidation line.`,
   };
 }

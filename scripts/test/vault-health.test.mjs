@@ -4,7 +4,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { vaultHealth, spanOf, yearlyOf } from "../../lib/vaults/health.ts";
-import { healthLines, durationText, flooredPct, signedPct, ASSET_DOOR } from "../../lib/vaults/health-words.ts";
+import {
+  HEALTH_EXPLAINER,
+  healthLines,
+  durationText,
+  flooredPct,
+  signedPct,
+  ASSET_DOOR,
+} from "../../lib/vaults/health-words.ts";
 
 const F = { amount: (v) => v.toFixed(1), day: (d) => `day ${d}` };
 const END = 20_400;
@@ -167,4 +174,11 @@ test("numbers: durations, floored shares, signed changes", () => {
   assert.equal(flooredPct(0.25), "25%");
   assert.equal(signedPct(0.041), "+4.1%");
   assert.equal(signedPct(-0.00001), "0.0%");
+});
+
+test("the explanation names only the lines drawn", () => {
+  const said = HEALTH_EXPLAINER.reads(new Set(["yield", "losses", "withdrawals"])).join(" ");
+  assert.match(said, /^Yield and losses come from the vault's share price, read once a day\. Withdrawals are read/);
+  assert.ok(!/size|steward|total assets/i.test(said));
+  assert.deepEqual(HEALTH_EXPLAINER.reads(new Set(["steward"])), ["The steward is read at this page's block."]);
 });

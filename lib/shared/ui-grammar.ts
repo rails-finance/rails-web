@@ -183,6 +183,11 @@ export const PAGE_LINK =
  */
 export const INLINE_LINK = "text-blue-600 dark:text-[var(--text-link)] hover:underline";
 
+/** Words in running text that open a tip or a panel (the first view's `Tipped`,
+ *  a ticker in a sentence): plain at rest, a dotted underline on hover. Focus
+ *  is `focus-ring` on the control. */
+export const PRESSABLE_WORDS = "cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline";
+
 /**
  * Dropdown / overlay-panel title — the heading row at the top of every
  * `overlay-panel` (sort menu, filter dropdown, filter-section dropdown, …). One

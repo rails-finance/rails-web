@@ -7,12 +7,48 @@
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import type { VaultHolderEvent } from "@/lib/shared/vault-holder-timeline";
-import { seriesReads, type VaultSeries } from "@/lib/vaults/yield";
+import { seriesReads, type VaultSeries, type VaultYieldRead } from "@/lib/vaults/yield";
 import { vaultSeriesKey } from "@/lib/vaults/yield-read";
 import { holdingWorthPoints, type HoldingWorthLine } from "@/lib/vaults/holding-worth";
 
 const REVALIDATE_SECONDS = 3600;
 const DAY = 86_400;
+
+/** The vault's stored share price a day, from the day before the holder's first
+ *  event; empty where there is no event or the store did not answer. */
+export async function loadHolderDailyPrices(
+  events: readonly VaultHolderEvent[],
+  o: { chainId: number; vault: string },
+): Promise<VaultYieldRead[]> {
+  return seriesReads(await loadSeries(events, o), { zeroIsRead: false });
+}
+
+async function loadSeries(
+  events: readonly VaultHolderEvent[],
+  o: { chainId: number; vault: string },
+): Promise<VaultSeries | null> {
+  const base = process.env.RAILS_API_URL;
+  if (!base || events.length === 0) return null;
+  const firstAt = Math.min(...events.map((e) => (e.timestamp > 0 ? e.timestamp : Infinity)));
+  const key = vaultSeriesKey(o.chainId, o.vault);
+  // A day before the first row, so the first stored day after it is in the answer.
+  const from = Number.isFinite(firstAt) ? Math.floor(firstAt / DAY) - 1 : 0;
+  const qs = new URLSearchParams({ chain: String(o.chainId), series: key, from: String(Math.max(0, from)) });
+  try {
+    const res = await fetch(
+      `${base}/api/prices/daily?${qs.toString()}`,
+      createAuthFetchOptions({ next: { revalidate: REVALIDATE_SECONDS } }),
+    );
+    if (!res.ok) {
+      console.error(`holding worth: the daily store answered ${res.status} for ${key}`);
+      return null;
+    }
+    return ((await res.json()) as { series?: Record<string, VaultSeries> }).series?.[key] ?? {};
+  } catch (error) {
+    console.error("holding worth: the daily store did not answer", error);
+    return null;
+  }
+}
 
 /** The worth line, or null where the replay failed, the holding has no rows
  *  or the store did not answer. */
@@ -29,28 +65,10 @@ export async function loadHoldingWorth(
     claimRaw: string | null;
   },
 ): Promise<HoldingWorthLine | null> {
-  const base = process.env.RAILS_API_URL;
-  if (!base || !o.replayed || events.length === 0) return null;
-  const firstAt = Math.min(...events.map((e) => (e.timestamp > 0 ? e.timestamp : Infinity)));
+  if (!o.replayed) return null;
+  const series = await loadSeries(events, o);
+  if (!series) return null;
   const key = vaultSeriesKey(o.chainId, o.vault);
-  // A day before the first row, so the first stored day after it is in the answer.
-  const from = Number.isFinite(firstAt) ? Math.floor(firstAt / DAY) - 1 : 0;
-  const qs = new URLSearchParams({ chain: String(o.chainId), series: key, from: String(Math.max(0, from)) });
-  let series: VaultSeries | undefined;
-  try {
-    const res = await fetch(
-      `${base}/api/prices/daily?${qs.toString()}`,
-      createAuthFetchOptions({ next: { revalidate: REVALIDATE_SECONDS } }),
-    );
-    if (!res.ok) {
-      console.error(`holding worth: the daily store answered ${res.status} for ${key}`);
-      return null;
-    }
-    series = ((await res.json()) as { series?: Record<string, VaultSeries> }).series?.[key];
-  } catch (error) {
-    console.error("holding worth: the daily store did not answer", error);
-    return null;
-  }
   const points = holdingWorthPoints(events, seriesReads(series, { zeroIsRead: false }), {
     shareDecimals: o.shareDecimals,
     now:
@@ -58,5 +76,5 @@ export async function loadHoldingWorth(
         ? { day: Math.floor(o.blockTimestamp / DAY), block: o.block, claimRaw: o.claimRaw }
         : null,
   });
-  return { key, points, storeDay: series?.firstDay ?? null };
+  return { key, points, storeDay: series.firstDay ?? null };
 }

@@ -57,6 +57,28 @@ const holdingClaimProv_ = (c: HoldingCoords, label = "Claim"): Provenance => ({
   via: `${lane(c)} · convertToAssets(balanceOf(holder)) @ the pinned block`,
 });
 
+/** The most this holder can withdraw now, by the vault's `maxWithdraw`. */
+const holdingWithdrawProv_ = (c: HoldingCoords): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  source: { block: c.blockNumber },
+  verify: recompute("the vault's maxWithdraw(the holder)", c),
+  summary: `Can withdraw now. The most ${c.assetSymbol} the vault would let this address withdraw at block ${n(c.blockNumber)}, by its maxWithdraw.`,
+  contract: vaultContract(c),
+  via: `${lane(c)} · maxWithdraw(holder) @ the pinned block`,
+});
+
+/** The holder's share balance now. */
+const holdingSharesProv_ = (c: HoldingCoords): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  source: { block: c.blockNumber },
+  verify: recompute("the vault's balanceOf(the holder)", c),
+  summary: `Shares held. This address's balance of ${c.shareSymbol} at block ${n(c.blockNumber)}, by the vault's balanceOf.`,
+  contract: vaultContract(c),
+  via: `${lane(c)} · balanceOf(holder) @ the pinned block`,
+});
+
 /** First seen from the replay: the block of this address's first Transfer in
  *  the vault, on a holding page that reads no census row (Yearn). */
 const holdingFirstSeenProv_ = (c: HoldingCoords, block: number): Provenance => ({
@@ -233,3 +255,5 @@ export const holdingFlowSideProv = withServerRead(holdingFlowSideProv_);
 export const holdingProfitPctProv = withServerRead(holdingProfitPctProv_);
 export const holdingNoSumProv = withServerRead(holdingNoSumProv_);
 export const holdingWorthLineProv = withServerRead(holdingWorthLineProv_);
+export const holdingWithdrawProv = withServerRead(holdingWithdrawProv_);
+export const holdingSharesProv = withServerRead(holdingSharesProv_);

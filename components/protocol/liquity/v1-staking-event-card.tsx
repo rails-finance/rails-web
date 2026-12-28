@@ -106,12 +106,12 @@ export function LiquityV1StakeEventCard({
             "Stake after — the stake before this claim, carried over: unstake(0) emits no StakeChanged.",
             "stake before",
           )
-        : coord("Stake after — the touch's StakeChanged _newStake."),
+        : coord("Stake after — the event's StakeChanged _newStake."),
     ),
     txCell({
       txHash: row.tx_hash,
       block: row.block_number,
-      info: coord("Block — the block this touch's logs were emitted in."),
+      info: coord("Block — the block this event's logs were emitted in."),
       chainId: MAINNET_CHAIN_ID,
     }),
   ];

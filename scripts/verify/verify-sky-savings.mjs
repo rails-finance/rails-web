@@ -248,7 +248,17 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
       ].map((e) => e.getAttribute("data-prov-exact")),
       text: document.body.innerText,
       head: document.querySelector("[data-position-heading]")?.innerText ?? "",
-      summary: (document.querySelector("[data-first-view-summary]")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+      // Its last word may be the button that opens the position today in full.
+      summary: [...(document.querySelector("[data-first-view-summary]")?.childNodes ?? [])]
+        .map((n) => {
+          const kept = n.cloneNode(true);
+          if (kept.matches?.("button")) return "";
+          kept.querySelectorAll?.("button").forEach((b) => b.remove());
+          return kept.textContent;
+        })
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim(),
       // The info bar's block, whichever reading it shows, or its bare number.
       block:
         document.querySelector("[data-first-view-foot] [data-read-block]")?.getAttribute("data-read-block") ??
@@ -467,7 +477,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   const got = await phone.evaluate(() => ({
     runs: [...document.querySelectorAll("[data-market-note-run]")].map((e) => ({
       n: Number(e.querySelector("[data-group-count]")?.getAttribute("data-group-count") ?? 0),
-      text: e.querySelector('[role="button"][aria-label]')?.getAttribute("aria-label") ?? "",
+      text: e.querySelector(':is([role="button"], [data-spine-toggle])[aria-label]')?.getAttribute("aria-label") ?? "",
     })),
     single: [...document.querySelectorAll('[data-market-note^="vault-terms:savings-rate:"]')].filter(
       (e) => !e.closest("[data-market-note-run]"),
@@ -636,6 +646,23 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     chart: `${PANE} [data-pane-charts] span.prov-locate-box:not([data-pane-flows] *)`,
     flows: "[data-flow-panel] span.prov-locate-box",
   };
+  // In the middle of the window, clear of the pane's tabs and foot. A figure
+  // another one on the chart stands over is opened by key, as a reader without
+  // a pointer does. One the page redrew while it was looked at is left.
+  const pressReceipt = async (box) => {
+    await box
+      .evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }), null, { timeout: 5000 })
+      .catch(() => {});
+    await p2.waitForTimeout(100);
+    const at = await box.boundingBox({ timeout: 2000 }).catch(() => null);
+    if (!at) return;
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    const clear = await box
+      .evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [x, y], { timeout: 2000 })
+      .catch(() => false);
+    if (clear) await p2.mouse.click(x, y);
+    else await box.press("Enter", { timeout: 5000 }).catch(() => {});
+  };
   const openIn = async (section) => {
     opened[section] = 0;
     const boxes = p2.locator(SECTIONS[section]);
@@ -643,8 +670,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     for (let i = 0; i < nb; i++) {
       const bx = boxes.nth(i);
       if (!(await bx.isVisible())) continue;
-      await bx.scrollIntoViewIfNeeded();
-      await bx.click();
+      await pressReceipt(bx);
       const pop = await p2.waitForSelector(".prov-inspect-pop", { timeout: 5000 }).catch(() => null);
       if (!pop) continue;
       const t = await pop.innerText();

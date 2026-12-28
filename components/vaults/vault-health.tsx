@@ -150,7 +150,7 @@ export function VaultHealth({
                 {HEALTH_DISCLAIMER}
               </p>
               <ExplainGroup title={HEALTH_EXPLAINER.readsTitle}>
-                {HEALTH_EXPLAINER.reads.map((r) => (
+                {HEALTH_EXPLAINER.reads(new Set(lines.map((l) => l.key))).map((r) => (
                   <ExplainBullet key={r}>{r}</ExplainBullet>
                 ))}
                 <ExplainBullet>{HEALTH_EXPLAINER.greyed}</ExplainBullet>

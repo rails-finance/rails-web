@@ -36,11 +36,11 @@ const NOUN = "LQTY stake";
 const MARKET = "Staking";
 const ZERO = BigInt(0);
 /** Where the chain has seen a touch the index has not read. */
-const INDEX_BEHIND = "the index has not yet read the newest touch";
+const INDEX_BEHIND = "the index has not yet read the newest event";
 const PENDING_LUSD_TIP =
-  "The stake's share of the borrowing fees paid in since its last touch. The next touch pays it out.";
+  "The stake's share of the borrowing fees paid in since its last event. The next event pays it out.";
 const PENDING_ETH_TIP =
-  "The stake's share of the redemption fees paid in since its last touch. The next touch pays it out.";
+  "The stake's share of the redemption fees paid in since its last event. The next event pays it out.";
 
 export interface LiquityV1StakeCardProps {
   row: LiquityV1StakeRow;
@@ -208,7 +208,7 @@ export function liquityV1StakeSlots({
     {
       id: "lusd-paid",
       label: "LUSD paid",
-      tip: "The borrowing fees the stake's touches have paid out.",
+      tip: "The borrowing fees the stake's events have paid out.",
       asset: { symbol: "LUSD", address: V1_SP_TOKENS.LUSD },
       value: (
         <Prov info={stSumProv("lusdGain")}>
@@ -219,7 +219,7 @@ export function liquityV1StakeSlots({
     {
       id: "eth-paid",
       label: "ETH paid",
-      tip: "The redemption fees the stake's touches have paid out.",
+      tip: "The redemption fees the stake's events have paid out.",
       asset: { symbol: "ETH", address: V1_SP_TOKENS.ETH },
       value: (
         <Prov info={stSumProv("ethGain")}>
@@ -232,7 +232,7 @@ export function liquityV1StakeSlots({
     {
       id: "staked",
       label: "Staked",
-      tip: "The LQTY the stake's touches put in.",
+      tip: "The LQTY the stake's events put in.",
       asset: { symbol: "LQTY", address: V1_SP_TOKENS.LQTY },
       value: (
         <Prov info={stSumProv("staked")}>
@@ -243,7 +243,7 @@ export function liquityV1StakeSlots({
     {
       id: "unstaked",
       label: "Unstaked",
-      tip: "The LQTY the stake's touches took out.",
+      tip: "The LQTY the stake's events took out.",
       asset: { symbol: "LQTY", address: V1_SP_TOKENS.LQTY },
       value: (
         <Prov info={stSumProv("unstaked")}>
@@ -340,7 +340,7 @@ export function liquityV1StakeSlots({
   const left: PositionPanelRow[] = lifetime ? movedRows(lifetime) : [];
   const right: PositionPanelRow[] = lifetime ? paidRows(lifetime) : [];
   if (indexBehind)
-    left.unshift({ id: "index-behind", label: "At the last touch", value: null, unavailable: INDEX_BEHIND });
+    left.unshift({ id: "index-behind", label: "At the last event", value: null, unavailable: INDEX_BEHIND });
   // A stake of 0 has no share; one too small to print reads as the floor.
   const share = now && pool && now.stake > ZERO ? stakeShare(now.stake, pool.totalRaw) : null;
   if (now && pool && share != null)

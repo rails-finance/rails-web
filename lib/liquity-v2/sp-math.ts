@@ -124,6 +124,8 @@ export interface DepositNow {
   pendingColl: bigint;
   /** Collateral paid in since the last touch. */
   collSinceTouch: bigint;
+  /** stashedColl. */
+  stash: bigint;
   /** getDepositorYieldGainWithPending. */
   pendingYield: bigint;
 }
@@ -138,6 +140,7 @@ export function depositNowFromChain(chain: DepositChainFigures): DepositNow {
     pendingLoss: max0(big(chain.recordedRaw) - now),
     pendingColl: coll + big(chain.stashRaw),
     collSinceTouch: coll,
+    stash: big(chain.stashRaw),
     pendingYield: big(chain.yieldGainRaw),
   };
 }

@@ -16,8 +16,9 @@ import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet-testnets";
 import { IndexNotice } from "@/components/shared/index-notice";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { INLINE_LINK, NEW_HEADING } from "@/lib/shared/ui-grammar";
-import { Suspense, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, use, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { WalletHeader, WalletProtocolHeader } from "@/components/wallet/wallet-header";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import { protocolEntryOf } from "@/lib/wallet/position-protocol";
@@ -60,11 +61,12 @@ import {
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
-import { namesElsewhere } from "@/lib/wallet/elsewhere";
+import { TryAgain } from "@/components/shared/try-again";
+import { COW_TRADES_READ, FOUND_LINE, namesElsewhere, walletFound } from "@/lib/wallet/elsewhere";
 import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
+import type { readCowWallet } from "@/lib/sources/api/cow";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
-import type { CowWalletEntry } from "@/lib/cow/types";
 import type { WalletFamilyRead, WalletPosition, WalletRead } from "@/lib/wallet/types";
 import { ArrowDown, Vault } from "lucide-react";
 import {
@@ -82,16 +84,14 @@ import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { walletPositionAssetKeys } from "@/lib/wallet/aim-assets";
 import { COW_TERMS } from "@/lib/cow/terms";
-import {
-  LiquidityBoundary,
-  LiquidityReading,
-  LiquiditySection,
-  WhenLiquidityEmpty,
-} from "@/components/wallet/wallet-liquidity";
+import { LiquidityBoundary, LiquidityReading, LiquiditySection } from "@/components/wallet/wallet-liquidity";
 import type { WalletLiquidity } from "@/lib/wallet/types";
 import type { UnreadExplorer } from "@/lib/wallet/read-wallet";
 
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
+
+/** The trades, telling none from a read that failed. */
+type CowRead = Awaited<ReturnType<typeof readCowWallet>>;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -287,8 +287,8 @@ const cowHref = (address: string) => `/ethereum/cow/${address}`;
  *  linking to the wallet's CoW page. Streamed: the page passes the read
  *  unawaited, and a wallet with no trade, or a read that failed or ran past
  *  its budget, draws nothing. */
-function Trades({ address, cow }: { address: string; cow: Promise<CowWalletEntry | null> }) {
-  const entry = use(cow);
+function Trades({ address, cow }: { address: string; cow: Promise<CowRead> }) {
+  const { entry } = use(cow);
   if (!entry) return null;
   const { summary: s, asOf } = entry;
   const count = (
@@ -340,9 +340,77 @@ function Trades({ address, cow }: { address: string; cow: Promise<CowWalletEntry
   );
 }
 
-/** `children` where the wallet has no CoW trade, which the page would list. */
-function WhenNoTrades({ cow, children }: { cow: Promise<CowWalletEntry | null>; children: ReactNode }) {
-  return use(cow) ? null : children;
+/** The reads that failed, with the button that reads them again; then the
+ *  explorers the page does not read. */
+function FailedReads({ unread, notRead }: { unread: string[]; notRead: UnreadExplorer[] }) {
+  const router = useRouter();
+  const [reading, start] = useTransition();
+  return (
+    <>
+      {unread.length > 0 && (
+        <p className="text-sm text-foreground/80" data-wallet-found="unread">
+          {reading ? (
+            <span role="status">Reading the wallet’s positions…</span>
+          ) : (
+            <TryAgain ask={() => start(router.refresh)}>{andList(unread)} could not be read.</TryAgain>
+          )}
+        </p>
+      )}
+      {notRead.length > 0 && <NotReadLine explorers={notRead} />}
+    </>
+  );
+}
+
+/** The same where the liquidity read failed or was not made: the trades read is
+ *  named once it is known to have failed. */
+function FailedReadsAlone({
+  cow,
+  unread,
+  notRead,
+}: { cow: Promise<CowRead> | null } & Parameters<typeof FailedReads>[0]) {
+  const failed = cow != null && use(cow).failed;
+  return <FailedReads unread={failed ? [...unread, COW_TRADES_READ] : unread} notRead={notRead} />;
+}
+
+/** What stands under the address of a wallet with no protocol to draw (W3): what
+ *  the reads found, or the ones that failed. The page draws `FailedReads` with the
+ *  listings that failed until the liquidity and the trades land, and where they
+ *  never do. */
+function Found({
+  cow,
+  liquidity,
+  partial,
+  notRead,
+  hidden,
+}: {
+  cow: Promise<CowRead>;
+  liquidity: Promise<WalletLiquidity>;
+  partial: string[];
+  notRead: UnreadExplorer[];
+  /** A line says the wallet's testnet positions are hidden: none says it has no others. */
+  hidden: boolean;
+}) {
+  const { found, unread } = walletFound(use(liquidity), use(cow), partial);
+  return (
+    <>
+      {found && !hidden && (
+        <p className="text-sm text-foreground/80" data-wallet-reads="" data-wallet-found={found}>
+          {found === "nothing" ? (
+            <>
+              Rails found no positions for this wallet on the{" "}
+              <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
+                protocols and chains it covers
+              </Link>
+              .
+            </>
+          ) : (
+            FOUND_LINE[found]
+          )}
+        </p>
+      )}
+      <FailedReads unread={unread} notRead={notRead} />
+    </>
+  );
 }
 
 const familyChain = (r: WalletFamilyRead) => `${r.name} on ${chainMeta(r.chain).name}`;
@@ -416,9 +484,9 @@ export function WalletView({
    *  reverse record does not name it, else null. Null for no `?ens=`. */
   searchedName?: Promise<string | null> | null;
   read: WalletRead;
-  /** The wallet's CoW trades, unawaited (`readCowWalletEntry`); W7. Null
+  /** The wallet's CoW trades, unawaited (`readCowWallet`); W7. Null
    *  where one protocol is chosen, which is read alone. */
-  cow: Promise<CowWalletEntry | null> | null;
+  cow: Promise<CowRead> | null;
   /** The wallet's liquidity positions, read at visit after the page's main read and
    *  unawaited (`readWalletLiquidity`); W9. Null where one protocol is chosen. */
   liquidity: Promise<WalletLiquidity> | null;
@@ -564,39 +632,33 @@ export function WalletView({
       <Trades address={address} cow={cow} />
     </Suspense>
   );
-  // The liquidity positions (W9), below the protocol sections: drawn, like the trades, with
-  // neither Kind nor Status chosen.
-  const liquiditySection = liquidity && !byKind && status == null && (
-    <LiquidityBoundary
-      fallback={
-        <p className="text-xs text-rb-500" data-wallet-liquidity-unanswered="">
-          Liquidity positions could not be read.
-        </p>
-      }
-    >
-      <Suspense fallback={<LiquidityReading />}>
-        <LiquiditySection read={liquidity} />
-      </Suspense>
-    </LiquidityBoundary>
-  );
-  // The empty wallet's sentence (W3) and, under it, the launched explorers the page does not
-  // read: drawn together. Where the switch hid rows, the hidden line stands in the sentence's place.
-  const noPositions = cow && (
-    <Suspense fallback={null}>
-      <WhenNoTrades cow={cow}>
-        {!hiddenLine && (
-          <p className="text-sm text-foreground/80" data-wallet-reads="">
-            Rails found no positions for this wallet on the{" "}
-            <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
-              protocols and chains it covers
-            </Link>
-            .
-          </p>
-        )}
-        {notRead.length > 0 && <NotReadLine explorers={notRead} />}
-      </WhenNoTrades>
+  // A wallet with no protocol to draw: the page says what its other reads found,
+  // and names the ones that failed.
+  const finds = !chosen && !read.error && all.length === 0 && cow != null && liquidity != null;
+  const partial = read.trailPartial ?? missing;
+  const failedAlone = (
+    <Suspense fallback={<FailedReads unread={partial} notRead={notRead} />}>
+      <FailedReadsAlone cow={cow} unread={partial} notRead={notRead} />
     </Suspense>
   );
+  // The liquidity positions (W9), below the protocol sections: drawn, like the trades, with
+  // neither Kind nor Status chosen.
+  const liquiditySection = (named: boolean) =>
+    liquidity &&
+    !byKind &&
+    status == null && (
+      <LiquidityBoundary
+        fallback={
+          <p className="text-xs text-rb-500" data-wallet-liquidity-unanswered="">
+            Liquidity positions could not be read.
+          </p>
+        }
+      >
+        <Suspense fallback={<LiquidityReading />}>
+          <LiquiditySection read={liquidity} named={named} />
+        </Suspense>
+      </LiquidityBoundary>
+    );
   const filterBar = (
     <WalletFilterBar
       address={address}
@@ -687,7 +749,7 @@ export function WalletView({
               <section className="flex max-w-xl flex-col gap-3" data-wallet-error="">
                 <IndexNotice className="text-sm text-foreground/80" />
               </section>
-              {liquiditySection}
+              {liquiditySection(false)}
               {trades}
             </>
           ) : filtered && all.length === 0 && positions.length > 0 ? (
@@ -722,7 +784,7 @@ export function WalletView({
                         {hiddenLine}
                       </p>
                     )}
-                    {missing.length > 0 ? (
+                    {chosen && missing.length > 0 ? (
                       <p className="text-sm text-foreground/80" data-wallet-unanswered="">
                         {andList(missing)} could not be read.
                       </p>
@@ -760,15 +822,22 @@ export function WalletView({
                             : `Rails holds no ${chosen.name} position for this wallet.`}
                         </p>
                       )
-                    ) : liquidity && liquiditySection ? (
-                      // Drawn once the liquidity read settles with none (W9 lists any it finds).
-                      <LiquidityBoundary fallback={null}>
-                        <Suspense fallback={null}>
-                          <WhenLiquidityEmpty read={liquidity}>{noPositions}</WhenLiquidityEmpty>
-                        </Suspense>
-                      </LiquidityBoundary>
                     ) : (
-                      noPositions
+                      <LiquidityBoundary fallback={failedAlone}>
+                        {finds ? (
+                          <Suspense fallback={partial.length > 0 && <FailedReads unread={partial} notRead={notRead} />}>
+                            <Found
+                              cow={cow}
+                              liquidity={liquidity}
+                              partial={partial}
+                              notRead={notRead}
+                              hidden={hiddenLine != null}
+                            />
+                          </Suspense>
+                        ) : (
+                          failedAlone
+                        )}
+                      </LiquidityBoundary>
                     )}
                     {hiddenLine && chosen && (
                       <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
@@ -789,7 +858,7 @@ export function WalletView({
                     <WalletLookup positionHref={(w) => `/wallet/${w}`} placeholder="Wallet address or ENS name" />
                     <StartHereLine />
                   </section>
-                  {liquiditySection}
+                  {liquiditySection(finds)}
                   {trades}
                 </>,
               )}
@@ -828,7 +897,7 @@ export function WalletView({
                       {hiddenLine}
                     </p>
                   )}
-                  {liquiditySection}
+                  {liquiditySection(false)}
                   {trades}
                 </>,
               )}

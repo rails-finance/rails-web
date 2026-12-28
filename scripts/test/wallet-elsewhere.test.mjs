@@ -72,7 +72,11 @@ test("a read that did not answer is named, whatever stopped it", () => {
   const sources = [src({ state: "ceiling" }), balancer({ state: "failed" })];
   const e = walletElsewhere(A, { ms: 1, positions: [], sources }, { entry: null, failed: true }, []);
   assert.deepEqual(e.rows, []);
-  assert.deepEqual(e.unread, ["Uniswap V3 and V4 on Ethereum", "Balancer V3 on Ethereum", "CoW trades"]);
+  assert.deepEqual(e.unread, [
+    "Uniswap V3 and V4 on Ethereum",
+    "Balancer V3 on Ethereum",
+    "CoW Protocol trades on Ethereum",
+  ]);
 });
 
 test("a link names one of the panel's explorers, or a protocol the page draws", () => {
