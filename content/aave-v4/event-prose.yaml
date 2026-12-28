@@ -164,11 +164,11 @@ placeholders:
   earned_usd:
     rounding: usd
     means: |-
-      The interest the supply earned, at today's prices.
+      The interest the supply earned: at the prices it built up at on Ethereum, at today's on Base. In tokens where a part of it has no dollars.
   paid_usd:
     rounding: usd
     means: |-
-      The interest the debt accrued, at today's prices.
+      The interest the debt accrued: at the prices it built up at on Ethereum, at today's on Base. In tokens where a part of it has no dollars.
   hf:
     rounding: hf
     means: |-
@@ -442,6 +442,9 @@ position_words:
     Leaving out the part opened through a swap aggregator, the supply has earned {earned_usd} of interest.
   interest_unknown: |-
     The position was opened through a swap aggregator, so its interest cannot be worked out.
+  # The page holds the newest events only.
+  interest_older: |-
+    Interest so far is not counted: it needs every event, and this page holds only the newest.
   no_debt: |-
     With nothing borrowed, the position cannot be liquidated.
   capacity_no_debt: |-

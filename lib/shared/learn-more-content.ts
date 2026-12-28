@@ -410,7 +410,14 @@ export function liquityLifetimeFlowsContent(opts: { isBatched?: boolean } = {}):
  *  has them (supply interest, liquidations) or the spoke draws them (the bars
  *  and the price chart) are named only then. */
 export function aaveV4EconomicsContent(
-  has: { supplyInterest?: boolean; liquidations?: boolean; bars?: boolean; priceChart?: boolean } = {},
+  has: {
+    supplyInterest?: boolean;
+    /** The text states interest at the prices it built up at. */
+    interestAtEvents?: boolean;
+    liquidations?: boolean;
+    bars?: boolean;
+    priceChart?: boolean;
+  } = {},
 ): LearnMoreContent {
   const details: LearnMoreContent["details"] = [
     {
@@ -423,7 +430,7 @@ export function aaveV4EconomicsContent(
     },
     {
       bold: "Interest",
-      text: "no event moves it: balances grow every block, so interest is what a balance holds beyond the amounts its events moved.",
+      text: `no event moves it: balances grow every block, so interest is what a balance holds beyond the amounts its events moved.${has.interestAtEvents ? " What built up between two events is valued at the price on the day of the later one, and what has built up since the last at the latest block's." : ""}`,
     },
   ];
   if (has.bars) {

@@ -104,6 +104,9 @@ function openBullets(
     return r != null && r.prov == null;
   });
 
+  // Its tokens would stand in for the dollars while the prices are out.
+  const interest = spoke.oracleRead || spoke.interestPnl?.olderLeftOut ? interestBullet(spoke.interestPnl) : null;
+
   let lead: ReactNode;
   if (supplyOnly) {
     lead = supplyStr
@@ -111,7 +114,7 @@ function openBullets(
         ? positionNodes("lead_supply_unpriced", { supply_assets: name(supplyStr) })
         : positionNodes("lead_supply", { supply_usd, supply_assets: name(supplyStr) })
       : positionNodes("lead_supply_bare", { supply_usd });
-    add("holdings", "interest", interestBullet(spoke.interestPnl));
+    add("holdings", "interest", interest);
     add("risk", "no-risk", positionNodes("no_debt"));
     if (spoke.borrowingPowerUsd > 1)
       add("risk", "power", positionNodes("capacity_no_debt", { capacity: usd(spoke.borrowingPowerUsd) }));
@@ -140,7 +143,7 @@ function openBullets(
           : positionNodes("lead_bare", { coll_usd, debt_usd });
 
   // ── Holdings ──
-  add("holdings", "interest", interestBullet(spoke.interestPnl));
+  add("holdings", "interest", interest);
 
   // ── Risk ──
   if (spoke.healthFactor != null) {

@@ -12,7 +12,13 @@ import { interestBullet } from "@/components/protocol/aave-v4/aave-v4-position-l
 import { Prov } from "@/components/shared/provenance";
 import { fmtUsd, hfProseV4 } from "@/lib/aave-v4/format";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
-import { borrowRoomProv, LIQ_BONUS_PROV, LIQ_DUST_PROV, healthFactorProv } from "@/lib/aave-v4/position-provenance";
+import {
+  borrowRoomProv,
+  INTEREST_AT_EVENTS_PROVS,
+  LIQ_BONUS_PROV,
+  LIQ_DUST_PROV,
+  healthFactorProv,
+} from "@/lib/aave-v4/position-provenance";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { liquidationBuffer, type AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
@@ -117,7 +123,7 @@ export function AaveV4PositionNotice({
   const room = read && priced && spoke.borrowingPowerUsd > 1 && aaveV4SpokeSideUsd(spoke, "debt")?.prov !== null;
   const capacity = <Prov info={borrowRoomProv(spoke)}>{fmtUsd(spoke.borrowingPowerUsd).display}</Prov>;
   // The overview states the interest; a part no event explains is said here.
-  const interest = spoke.interestPnl?.unattributed ? interestBullet(spoke.interestPnl) : null;
+  const interest = spoke.interestPnl?.unattributed ? interestBullet(spoke.interestPnl, INTEREST_AT_EVENTS_PROVS) : null;
   const external = ext.external.toLocaleString("en-US");
   const total = ext.total.toLocaleString("en-US");
   const lines: NoticeSentence[] = [
