@@ -84,16 +84,22 @@ export const ALCHEMIX_FIRST_VIEW = {
   ltvIs: " Its LTV is {ltv}.",
   cleared: " Redemptions have cleared {amount} of its debt in {span}.",
   /** The note's lines. */
-  net: "Those redemptions took {taken} of its collateral: {net} for its owner, counting the debt they cleared.",
-  took: "Those redemptions took {taken} of its collateral.",
-  netEnded: "Redemptions cleared {amount} of its debt and took {taken} of its collateral: {net} for its owner.",
-  tookEnded: "Redemptions cleared {amount} of its debt and took {taken} of its collateral.",
-  closedWith: "The owner paid the debt with {paid} of the collateral.",
-  closedReturned: "The owner paid the debt with {paid} of the collateral and got {returned} back.",
+  net: "Redemptions came to {net} for its owner: the debt they cleared less the collateral they took.",
+  /** The same and the close, of the latest life alone: the text under the
+   *  summary names every life's amounts together. */
+  latest: {
+    net: "Since it opened again, redemptions took {taken} of its collateral: {net} for its owner, counting the debt they cleared.",
+    took: "Since it opened again, redemptions took {taken} of its collateral.",
+    netEnded:
+      "After it opened again, redemptions cleared {amount} of its debt and took {taken} of its collateral: {net} for its owner.",
+    tookEnded: "After it opened again, redemptions cleared {amount} of its debt and took {taken} of its collateral.",
+    closedWith: "At the last close, the owner paid the debt with {paid} of the collateral.",
+    closedReturned: "At the last close, the owner paid the debt with {paid} of the collateral and got {returned} back.",
+  },
   liquidatedOnce: (on: string) => `It was liquidated in part on ${on}.`,
   liquidatedOften: (n: number, on: string) => `It has been liquidated in part ${n} times, last on ${on}.`,
   earlier: (closed: string, from: string) =>
-    `It was emptied on ${closed} and opened again on ${from}. The figures here start from then.`,
+    `It was emptied on ${closed} and opened again on ${from}. The figures in this summary start from then.`,
   earlierLiquidated: (when: string) => `Before that it was liquidated ${when}.`,
   v2: "{account} is this owner's account from before Alchemix V3, moved here in April 2026.",
   /** Over an ended position's timeline. */
@@ -101,20 +107,11 @@ export const ALCHEMIX_FIRST_VIEW = {
     "This position closed on {date} (block {block}). Nothing on the market can change it after that, so the timeline shows no later redemptions.",
   endedWindowUndated:
     "This position closed at block {block}. Nothing on the market can change it after that, so the timeline shows no later redemptions.",
-  /** The Lifetime flows Explanation's opening lines. */
+  /** The text's line on the debt set aside. */
   terms: {
-    price:
-      "One {vault} share is worth {price}. The vault's yield raises that price, and with it the collateral's worth; the debt stays as it is.",
-    earmarked: "{earmarked} of the debt is set aside for redemptions.",
-    earmarkedCost:
-      "{earmarked} of the debt is set aside for redemptions. Clearing it all at today's share price would take {shares}.",
+    earmarkedCost: "Clearing the {earmarked} set aside for redemptions would take {shares} at today's share price.",
     earmarkedCostUnread:
-      "{earmarked} of the debt is set aside for redemptions. Clearing it all at today's share price would take {shares}: the market's redemption fee was not read.",
-    fee: "A redemption takes collateral worth the debt it clears, plus a {fee} fee.",
-    feeUnread:
-      "A redemption takes collateral worth the debt it clears, plus a {fee} fee: the market's rate was not read.",
-    liquidations: "The {market} market has had {count} so far.",
-    noLiquidations: "{count} on the {market} market has been liquidated so far.",
+      "Clearing the {earmarked} set aside for redemptions would take {shares}: the market's redemption fee was not read.",
   },
   notice: {
     atThreshold: "Its LTV of {ltv} is at or past the liquidation threshold of {threshold}, so anyone may liquidate it.",

@@ -6,6 +6,7 @@
 // (the reading before a close, a redemption's net) is not in hand here, so the
 // sentence is the one the card states before those land.
 
+import type { ReactNode } from "react";
 import {
   isAlchemistEvent,
   isAlchemixV2Event,
@@ -18,7 +19,7 @@ import { transmuterExplainerLines, type TransmuterEvent } from "@/lib/alchemix/t
 import { movedAmount, v2Sentence, type AlchemixV2Event } from "@/lib/alchemix/v2-lines";
 import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
 import { lineProtocolFeeStep } from "@/lib/alchemix/lines";
-import { firstSentenceText } from "@/lib/alchemix/sentence-text";
+import { firstSentenceText } from "@/lib/shared/sentence-words";
 import { alchemixEventHeading } from "@/lib/alchemix/event-label";
 
 /** What the page knows beyond the rows: the line's share ticker and its
@@ -29,15 +30,21 @@ export interface AlchemixSentencePage {
   early?: TransmuterEarlyClaim | null;
 }
 
-export function alchemixEventSentence(
+export const alchemixEventSentence = (
   event: BaseActivityEvent,
   rows: readonly BaseActivityEvent[],
   page: AlchemixSentencePage = {},
-): string {
-  const words = alchemixEventHeading(event, rows);
+): string => firstSentenceText(alchemixEventTeaser(event, rows, page)) ?? alchemixEventHeading(event, rows);
+
+/** The Explanation's teaser from the rows in hand; null for a row of another family. */
+export function alchemixEventTeaser(
+  event: BaseActivityEvent,
+  rows: readonly BaseActivityEvent[],
+  page: AlchemixSentencePage = {},
+): ReactNode {
   if (isAlchemixV2Event(event)) {
     const e = event as AlchemixV2Event;
-    return firstSentenceText(v2Sentence(e, movedAmount(e.context.data))) ?? words;
+    return v2Sentence(e, movedAmount(e.context.data));
   }
   if (isTransmuterEvent(event)) {
     const transmuter = rows.filter(isTransmuterEvent);
@@ -45,15 +52,15 @@ export function alchemixEventSentence(
     const legs = withRiders([event], ridersByTx) as TransmuterEvent[];
     const claim = legs.some((l) => l.context.data.eventType === "transmuter_position_claimed");
     const lines = transmuterExplainerLines(legs, page.mytSymbol ?? "vault shares", claim ? (page.early ?? null) : null);
-    return firstSentenceText(lines[0]) ?? words;
+    return lines[0];
   }
-  if (!isAlchemistEvent(event)) return words;
+  if (!isAlchemistEvent(event)) return null;
   const alchemist = rows.filter(isAlchemistEvent);
   const { ridersByTx } = splitRidingTransfers(alchemist, (e) => e.context.data.scope === "position");
   const legs = withRiders([event], ridersByTx);
   const siblings = alchemist.filter((e) => e.txHash === event.txHash);
   const ctx = event.context.data;
-  const teaser = alchemixExplainerTeaser(legs, siblings.length > 0 ? siblings : [event], {
+  return alchemixExplainerTeaser(legs, siblings.length > 0 ? siblings : [event], {
     underlyingDecimals: page.underlyingDecimals ?? null,
     mytSymbol: page.mytSymbol ?? "shares",
     protocolFeeBps: lineProtocolFeeStep(ctx.chainId, ctx.lineKey, event.blockNumber)?.bps ?? null,
@@ -61,5 +68,4 @@ export function alchemixEventSentence(
     redemptionNet: null,
     underlyingSymbol: null,
   });
-  return firstSentenceText(teaser) ?? words;
 }

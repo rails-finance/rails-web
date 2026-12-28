@@ -7,6 +7,7 @@
 //
 // Pure, with type imports only: scripts/test/uniswap.test.mjs reads it.
 
+import { numberText } from "../utils/format.ts";
 import { protocolName, uniDeployment, type UniProtocol } from "./deployments";
 import type { HookFlag, PoolPosition, ProtocolCut } from "./position";
 import type { AsideReason, PairOrder, PoolCard } from "./pairs";
@@ -20,15 +21,15 @@ export function num(x: number, sig = 4): string {
   if (!Number.isFinite(x)) return "–";
   if (x === 0) return "0";
   const a = Math.abs(x);
-  if (a >= 1e9) return `${(x / 1e9).toLocaleString("en-US", { maximumFractionDigits: 2 })} bn`;
-  if (a >= 1e6) return `${(x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })} M`;
-  if (a >= 1000) return x.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  return x.toLocaleString("en-US", { maximumSignificantDigits: sig });
+  if (a >= 1e9) return `${numberText(x / 1e9, { maximumFractionDigits: 2 })} bn`;
+  if (a >= 1e6) return `${numberText(x / 1e6, { maximumFractionDigits: 2 })} M`;
+  if (a >= 1000) return numberText(x, { maximumFractionDigits: 0 });
+  return numberText(x, { maximumSignificantDigits: sig });
 }
 
 /** "+1.25%", "−3.10%", "0.00%". */
 export function pct(x: number, digits = 2): string {
-  const s = (x * 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const s = numberText(x * 100, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const zero = Number(s.replace(/[^0-9.]/g, "")) === 0;
   return `${zero ? "" : x > 0 ? "+" : "−"}${s.replace("-", "")}%`;
 }
@@ -36,9 +37,15 @@ export function pct(x: number, digits = 2): string {
 /** A share, unsigned: "0.312%". */
 export const share = (x: number, digits = 3): string => pct(x, digits).replace("+", "");
 
-/** A change against holding, stated the docs' way as a loss: a position worth 1.2% less reads "1.20%",
- *  and one the fees carried past holding reads below zero. */
+/** A change against holding, stated the docs' way as a loss: a position worth 1.2% less reads "1.20%". */
 export const loss = (x: number): string => pct(x === 0 ? 0 : -x).replace("+", "");
+
+/** A change against holding that can go either way: "7.84% ahead of holding", "1.20% behind holding". */
+export function againstHoldingWords(x: number): { text: string; tone?: "gain" | "loss" } {
+  const size = share(Math.abs(x), 2);
+  if (size === share(0, 2)) return { text: "level with holding" };
+  return x > 0 ? { text: `${size} ahead of holding`, tone: "gain" } : { text: `${size} behind holding`, tone: "loss" };
+}
 
 /** "9 Nov 2026" from unix seconds. */
 export function day(ts: number): string {
@@ -63,12 +70,12 @@ export const versionLabel = (v: UniswapVersion, protocol: UniProtocol = "uniswap
 /** The chain a position's or a card's pool is on: "Ethereum", "Base". */
 const chainName = (p: { protocol: UniProtocol; chainId: number }) => uniDeployment(p.protocol, p.chainId).chainName;
 
-const feeText = (fee: number) => `${(fee / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+const feeText = (fee: number) => `${numberText(fee / 1e4, { maximumFractionDigits: 4 })}%`;
 
 /** "0.3%", or "set by its hook, 3% now" for a dynamic fee. */
 export function feeLabel(p: Pick<PoolPosition, "fee" | "dynamicFee" | "lpFeePct">): string {
   return p.dynamicFee
-    ? `set by its hook, ${p.lpFeePct.toLocaleString("en-US", { maximumFractionDigits: 4 })}% now`
+    ? `set by its hook, ${numberText(p.lpFeePct, { maximumFractionDigits: 4 })}% now`
     : feeText(p.fee);
 }
 
@@ -127,9 +134,9 @@ export function rangeTrack(s: Pick<ReturnType<typeof shown>, "low" | "high" | "o
 
 // ── The protocol's cut ─────────────────────────────────────────────────────
 
-const pips = (x: number) => `${(x / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+const pips = (x: number) => `${numberText(x / 1e4, { maximumFractionDigits: 4 })}%`;
 
-const bps = (x: number) => `${(x / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const bps = (x: number) => `${numberText(x / 100, { maximumFractionDigits: 2 })}%`;
 
 /** The Steward line's sentence on the protocol's cut. */
 export function cutSentence(c: ProtocolCut): string {
@@ -202,7 +209,9 @@ export const POSITION_PAGE = {
     `${p.dynamicFee ? "Dynamic fee" : `Fee ${feeText(p.fee)}`} · ${chainName(p)}${p.hooks ? ` · hook ${short(p.hooks)}` : ""}`,
   notFound: (v: UniswapVersion, id: string, protocol: UniProtocol = "uniswap") =>
     `${versionLabel(v, protocol)} has no position ${positionNumber(id)}.`,
-  unanswered: "The read of this position did not answer. Try again in a minute.",
+  /** The page's name where its read did not answer. */
+  unnamed: (id: string) => `Position ${positionNumber(id)}`,
+  unanswered: "This position's figures could not be read.",
 };
 
 /** A position with no liquidity: the card says Closed and the readout drops its rows. */
@@ -352,6 +361,8 @@ export interface PoolRow {
   unread?: true;
   /** One line under the label, up to eight words, lower case: why a figure moved or a cell is empty. */
   note?: string;
+  /** Colours the figure now as a gain or a loss. */
+  tone?: "gain" | "loss";
 }
 export interface PoolTable {
   /** The past column's date; null where the pool had no state 30 days back. */
@@ -495,8 +506,9 @@ export function readoutTable(p: PoolPosition): PoolTable {
     single: true,
     ...(p.fees30d === null && why ? { note: why } : {}),
   };
+  const withFees = p.againstHoldingWithFees !== null ? againstHoldingWords(p.againstHoldingWithFees) : null;
   const against: PoolRow[] =
-    p.againstHolding !== null && p.againstHoldingWithFees !== null
+    p.againstHolding !== null && withFees
       ? [
           {
             key: "against",
@@ -511,8 +523,9 @@ export function readoutTable(p: PoolPosition): PoolTable {
             part: "yours",
             label: "With fees",
             then: null,
-            now: loss(p.againstHoldingWithFees),
+            now: withFees.text,
             single: true,
+            ...(withFees.tone ? { tone: withFees.tone } : {}),
           },
         ]
       : [];
@@ -545,9 +558,11 @@ export function readoutTable(p: PoolPosition): PoolTable {
                 ? V4_HISTORY.rowFailed(p.v4History.attempts)
                 : p.v4History?.kind === "pending"
                   ? V4_HISTORY.rowPending(p.v4History.events)
-                  : p.version === "v4"
-                    ? "deposits not read for V4"
-                    : "deposits not read on this visit",
+                  : p.tailUnread
+                    ? "not read"
+                    : p.version === "v4"
+                      ? "deposits not read for V4"
+                      : "deposits not read on this visit",
           },
         ]
       : [];
@@ -665,19 +680,59 @@ export function readoutTable(p: PoolPosition): PoolTable {
   };
 }
 
+const STAKED = "PancakeSwap's farm holds a staked position, and only its staker can withdraw it, at any block.";
+const NO_HOOK = "The pool has no pause and no hook, so nothing can stop or charge a withdrawal.";
+const SUBSCRIBER = "A subscriber contract is notified of the position's changes.";
+
+/** What the pool's hook can do to a withdrawal; null with no hook. */
+const hookWithdrawal = (p: Pick<PoolPosition, "hooks" | "hookPermissions">): string | null =>
+  !p.hooks
+    ? null
+    : p.hookPermissions.some((f) => REMOVE.has(f))
+      ? `The pool's hook ${short(p.hooks)} runs on every withdrawal and can block it or take from it.`
+      : `The pool's hook ${short(p.hooks)} runs on ${list(hookActions(p.hookPermissions))}, and has no permission on withdrawals.`;
+
+const feeSetter = (p: PoolPosition): string =>
+  p.dynamicFee && p.hooks
+    ? `The hook ${short(p.hooks)} sets this pool's fee, and can change it at any swap.`
+    : `Nobody can change this pool's ${feeLabel(p)} fee.`;
+
+const cutSetter = (pr: UniProtocol): string =>
+  pr === "pancakeswap"
+    ? "The owner of PancakeSwap's factory sets the protocol fee."
+    : "Uniswap's governance sets the protocol fee.";
+
+/** What another contract can do to an open position: its farm, its pool's hook, its subscriber. */
+export const positionControls = (p: PoolPosition): string[] =>
+  isClosed(p)
+    ? []
+    : [p.staked ? STAKED : hookWithdrawal(p), p.hasSubscriber ? SUBSCRIBER : null].filter((s) => s != null);
+
+/** Who can change the pool's terms, for the position's Learn more. */
+export const poolTerms = (p: PoolPosition): string[] => [
+  ...(p.hooks ? [] : [NO_HOOK]),
+  feeSetter(p),
+  `${cutSentence(p.protocolCut)} ${cutSetter(p.protocol)}`,
+];
+
 // ── Door 1: a V4 position's history (rails-ops reference/uniswap-v4-token-amounts-proposal.md §3, §5) ──
 
 const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
 
+const rawUnits = (n: number) => `${n.toLocaleString("en-US")} raw ${n === 1 ? "unit" : "units"}`;
+
 export const V4_HISTORY = {
   title: "Events",
   explainerLabel: "explanation of these events",
+  unread: "This position's events were not read. Try again in a minute.",
   pending: (n: number) => `These events are being read, with ${n.toLocaleString("en-US")} to go.`,
   failed: (attempts: number) =>
     `The token amounts of these events could not be read, after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}.`,
   hook: "This pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts.",
   feesUnknown: (n: number) =>
     `Collected and the total since first deposit leave out the fees of ${events(n)}, which one reading of their block cannot split from the principal.`,
+  hookTotals:
+    "The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from the amounts of its events.",
   /** The readout's Against deposits row, under its figure. */
   rowShort: (n: number) => `short by the fees of ${events(n)}`,
   rowPending: (n: number) => `${events(n)} still being read`,
@@ -691,7 +746,9 @@ export const V4_HISTORY = {
   noFees: "No fees",
   feesNotKnown: "Fees not known",
   /** The block's total, on the position's last event in the block. */
-  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${n - 1} raw units`,
+  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${rawUnits(n - 1)}`,
+  /** The same, under the fee figures' label. */
+  blockShort: (n: number) => `for ${events(n)} in this block, to within ${rawUnits(n - 1)}`,
   /** An earlier event of that block, linking to the total. */
   inBlockTotal: (carrier: number) => `Fees counted in event ${carrier.toLocaleString("en-US")}`,
   explainer: [
@@ -707,7 +764,6 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
   const opened = p.openedInWindow && p.opened ? p.opened.time : null;
   const newInWindow = !opened && p.openedInWindow;
   const sd = p.sinceDeposit;
-  const removes = p.hookPermissions.some((f) => REMOVE.has(f));
   const position: Seg[][] = [
     ["Each swap pays the pool's fee to the liquidity in range at that moment."],
     ...(opened
@@ -719,7 +775,7 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
           : []),
     [
       "Impermanent loss is how much less the position is worth now than the tokens it held 30 days ago, both at today's price.",
-      " With fees takes the 30-day fees off that loss. Below zero, the fees outweighed it.",
+      " With fees adds the 30-day fees to what it is worth now, and says how far that is ahead of holding those tokens or behind it.",
     ],
     ...(sd
       ? [
@@ -737,17 +793,9 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
         ]
       : []),
     ["The position's share is of the liquidity in range now, the part that earns fees."],
-    p.staked
-      ? ["PancakeSwap's farm holds a staked position, and only its staker can withdraw it, at any block."]
-      : !p.hooks
-        ? ["The pool has no pause and no hook, so nothing can stop or charge a withdrawal."]
-        : removes
-          ? [`The pool's hook ${short(p.hooks)} runs on every withdrawal and can block it or take from it.`]
-          : [
-              `The pool's hook ${short(p.hooks)} runs on ${list(hookActions(p.hookPermissions))}, and has no permission on withdrawals.`,
-            ],
-    ...(p.staked ? [["The pool has no pause and no hook, so nothing can stop or charge a withdrawal."]] : []),
-    ...(p.hasSubscriber ? [["A subscriber contract is notified of the position's changes."]] : []),
+    [p.staked ? STAKED : (hookWithdrawal(p) ?? NO_HOOK)],
+    ...(p.staked ? [[NO_HOOK]] : []),
+    ...(p.hasSubscriber ? [[SUBSCRIBER]] : []),
     ...(p.staked
       ? [["A staked position keeps earning the pool's swap fees, and earns CAKE while it is in range."]]
       : []),
@@ -755,15 +803,8 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
   const pool: Seg[][] = [
     ["Full range fees: what a full-range position in this pool earned in fees in 30 days, as a share of its value."],
     ["A donation to the pool counts as a fee in the pool's figure."],
-    p.dynamicFee && p.hooks
-      ? [`The hook ${short(p.hooks)} sets this pool's fee, and can change it at any swap.`]
-      : [`Nobody can change this pool's ${feeLabel(p)} fee.`],
-    [
-      cutSentence(p.protocolCut),
-      p.protocol === "pancakeswap"
-        ? " The owner of PancakeSwap's factory sets the protocol fee."
-        : " Uniswap's governance sets the protocol fee.",
-    ],
+    [feeSetter(p)],
+    [cutSentence(p.protocolCut), ` ${cutSetter(p.protocol)}`],
   ];
   return [
     {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereum-vault-directory";
+import { aaveEthereumVaultDirectoryForReader } from "@/lib/sources/chain/aave-ethereum-vault-directory";
 
 // Every vault Aave's own enumerators name on Ethereum, at one pinned block —
 // the roster, addressable.
@@ -15,7 +15,7 @@ import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereu
 // `convertToAssets(10 ** decimals)` and each family's own mechanic on every
 // address they returned, all at one block the response states.
 //
-// The loader caches its reading for five minutes and refuses to cache a failed
+// The loader caches its reading for ten minutes and refuses to cache a failed
 // one (lib/sources/chain/aave-ethereum-vault-directory.ts), so a drawer opened
 // twice in a minute costs one wave and a bad minute on the RPC is answered as
 // `chainStale: true` with no figures rather than as stale numbers.
@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const data = await loadAaveEthereumVaultDirectory();
+    const data = await aaveEthereumVaultDirectoryForReader();
     return NextResponse.json(data);
   } catch (error) {
     console.error("The Aave vault roster did not answer:", error);

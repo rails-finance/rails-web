@@ -28,4 +28,6 @@ export type HomeStats = {
    *  the two figures in one sentence figures about the same explorers. See
    *  `walletClauseIsInScope` in components/home/covered-stats.tsx. */
   walletCountProtocols: number;
+  /** When the answer was made, unix seconds; null where it states no time. */
+  readAt: number | null;
 };

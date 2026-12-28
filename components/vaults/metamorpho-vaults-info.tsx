@@ -146,7 +146,7 @@ export async function MetaMorphoVaultsInfo({ chainId }: { chainId: MetaMorphoCha
             <li>A vault created after the census block joins when the census runs again.</li>
             <li>Names are read live, because a V1.1 owner can rename a vault.</li>
             <li>
-              Each total and share price is read at the block the read stamp names, and re-read at most every five
+              Each total and share price is read at the block the read stamp names, and re-read at most every ten
               minutes.
             </li>
           </ul>

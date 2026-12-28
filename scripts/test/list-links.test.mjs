@@ -113,3 +113,27 @@ test("every shared row piece draws a ListLink where this test reads it, and each
     for (const n of names ?? []) assert.ok(drawsListLink(f, n), `${f}: ${n} draws no ListLink`);
   for (const f of SHORT) assert.ok(prefetching(f, read(f)).length > 0, `${f} has no looped link that prefetches`);
 });
+
+/** What stands on every page, by the functions whose links may prefetch: the
+ *  reader's own saved wallets, listings and positions, in a menu they open. */
+const EVERY_PAGE = {
+  "components/AppFooter.tsx": [],
+  "components/site/SiteFooter.tsx": [],
+  "components/nav/wallet-panel.tsx": [],
+  "components/nav/explorer-chooser.tsx": [],
+  "components/nav/profile-menu.tsx": ["WalletRow", "LinkRow"],
+};
+
+test("the footers' and the menus' links do not prefetch", () => {
+  for (const [f, own] of Object.entries(EVERY_PAGE)) {
+    const src = read(f);
+    const sf = ts.createSourceFile(f, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const ownLines = sf.statements
+      .filter((s) => ts.isFunctionDeclaration(s) && own.includes(s.name?.text))
+      .map((s) => [s.getStart(), s.end].map((at) => sf.getLineAndCharacterOfPosition(at).line + 1));
+    assert.equal(ownLines.length, own.length, f);
+    const found = prefetching(f, src, null).filter((l) => !ownLines.some(([a, b]) => l >= a && l <= b));
+    assert.deepEqual(found, [], `${f}: use ListLink (components/shared/list-link.tsx)`);
+    assert.match(src, /<ListLink\b/, f);
+  }
+});

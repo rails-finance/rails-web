@@ -1,9 +1,8 @@
 "use client";
 
-// The flows Explanation of an Aave V4 position: what its lifetime figures
-// count and how each is valued, the totals per side, what liquidations took,
-// and the gas. The Ethereum page draws it in its Explanation tab and the Base
-// page in its Lifetime flows panel.
+// The lifetime totals of an Aave V4 position on Base, in its Lifetime flows
+// panel: the index serves Base no flow history. Ethereum's text is
+// aave-v4-flows-text.tsx.
 
 import type { ReactNode } from "react";
 import { ExplainBullet } from "@/components/shared/explain-groups";
@@ -30,13 +29,9 @@ export function AaveV4FlowsNote({
   figures,
   liqNet,
   gasEth,
-  peaks,
 }: Pick<ReturnType<typeof useAaveV4LifetimeTotals>, "totals" | "figures" | "liqNet"> & {
   /** Null where an event has no gas recorded. */
   gasEth: number | null;
-  /** An open position's highest supply and debt, where the page's overview
-   *  does not give them. */
-  peaks?: ReactNode;
 }) {
   return (
     <div className="space-y-2">
@@ -92,7 +87,6 @@ export function AaveV4FlowsNote({
             .
           </ExplainBullet>
         )}
-        {peaks && <ExplainBullet>{peaks}</ExplainBullet>}
         {gasEth !== 0 && (
           <ExplainBullet>
             {gasEth == null ? (

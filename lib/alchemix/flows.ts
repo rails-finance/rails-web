@@ -37,6 +37,7 @@ import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline, FlowUnsure } from
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import { repayTakenRaw } from "@/lib/alchemix/repay-credit";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
+import { tokenSums, type FlowSums } from "@/lib/shared/flow-sums";
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import type { BaseActivityEvent, AlchemixV3EventType } from "@/lib/shared/types/event-shape";
 import { isAlchemistEvent } from "@/lib/shared/types/event-shape";
@@ -791,14 +792,14 @@ export function alchemixFocusEvents(rp: AlchemixFlowReplay, o: AlchemixFlowOptio
 
 /** What the Explanation states beside the bars. */
 export interface AlchemixFlowFacts {
-  /** Line redemptions that cleared or took something, and those whose
-   *  figures the readings could not state. */
-  redemptions: number;
+  /** Each line's tokens over the life. */
+  sums: FlowSums;
+  /** Line redemptions whose figures the readings could not state. */
   redemptionsUnstated: number;
-  /** Repays, the shares their callers paid in, and those whose cleared debt
-   *  was not resolved. */
+  /** Repays, and the shares their callers paid in. */
   repays: number;
   repaySharesIn: number;
+  /** Repays whose cleared debt was not resolved. */
   unresolved: number;
   /** Closes (self-liquidations). */
   closes: number;
@@ -811,10 +812,10 @@ export function alchemixFlowFacts(rp: AlchemixFlowReplay): AlchemixFlowFacts {
   const r = rp.replayed;
   const repays = rp.rows.filter((x) => x.kind === "repay");
   return {
-    redemptions: r.filter((x) => x.ev.kind === "redemption" && x.legs.length > 0).length,
-    redemptionsUnstated: r.filter((x) => x.ev.kind === "redemption" && x.ev.unstated.length > 0).length,
+    sums: tokenSums(r),
     repays: repays.length,
     repaySharesIn: repays.reduce((s, x) => s + x.outsideShares, 0),
+    redemptionsUnstated: r.filter((x) => x.ev.kind === "redemption" && x.ev.unstated.length > 0).length,
     unresolved: rp.rows.filter((x) => x.unstated.some((u) => u.why.includes("not resolved"))).length,
     closes: rp.rows.filter((x) => x.kind === "self_liquidated").length,
     nearest: r.filter((x) => !x.ownPrice && x.sharePrice != null && x.legs.some((l) => COLL_KEYS.has(l.bucket))).length,

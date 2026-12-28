@@ -79,6 +79,7 @@ import { AAVE_V3_FLOW_BUCKETS } from "@/lib/aave-v3/flows-timeline";
 import { useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import type { AaveHealthSource } from "@/lib/aave-v3/flows-health";
+import { interestFromSeries } from "@/lib/aave-v3/interest-at-events";
 import { lifetimeFromSeries } from "@/lib/aave-v3/flows-timeline";
 import { fetchFlowSeries, type FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import {
@@ -219,6 +220,8 @@ export default function SparkPositionDetail({
   // the whole history, so a windowed or folder-served page draws it too. A
   // failed read says so in the panel.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
+  const [flowTries, setFlowTries] = useState(0);
+  const readFlowsAgain = useCallback(() => setFlowTries((n) => n + 1), []);
   const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
     if (fixture) return;
@@ -233,7 +236,7 @@ export default function SparkPositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, fixture]);
+  }, [wallet, fixture, flowTries]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -243,6 +246,16 @@ export default function SparkPositionDetail({
   );
   const precomputedLifetime = useMemo(
     () => (flowSeries ? lifetimeFromSeries(flowSeries) : undefined) ?? pageLifetime,
+    [flowSeries, pageLifetime],
+  );
+
+  // The interest up to each balance's last event, at the prices it built up at.
+  const pastInterest = useMemo(
+    () => ({
+      days: flowSeries ? interestFromSeries(flowSeries) : undefined,
+      assets: flowSeries?.assets,
+      rowsWhole: pageLifetime == null,
+    }),
     [flowSeries, pageLifetime],
   );
 
@@ -415,8 +428,11 @@ export default function SparkPositionDetail({
   // The tower's data feeds both the bars and their Explanation prose, so it's
   // computed once and shared rather than re-derived for each.
   const towerData = useMemo(
-    () => (liveView ? computeSparkEconomics(liveView, lifetimeEvents, precomputedLifetime, laneInterest) : null),
-    [liveView, lifetimeEvents, precomputedLifetime, laneInterest],
+    () =>
+      liveView
+        ? computeSparkEconomics(liveView, lifetimeEvents, precomputedLifetime, laneInterest, pastInterest)
+        : null,
+    [liveView, lifetimeEvents, precomputedLifetime, laneInterest, pastInterest],
   );
 
   const flowSeriesSource = useMemo(() => ({ path: "/api/spark/flows/series", params: { wallet } }), [wallet]);
@@ -638,6 +654,7 @@ export default function SparkPositionDetail({
         flowSeries={flowSeriesSource}
         flowFocus={flowFocus}
         flowsRead={peakFlows.read}
+        readFlowsAgain={readFlowsAgain}
         levels={levels}
         tl={tl}
         closed={closed}

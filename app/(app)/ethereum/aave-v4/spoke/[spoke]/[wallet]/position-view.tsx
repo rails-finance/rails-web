@@ -9,6 +9,7 @@
 // components/protocol/aave-v4/aave-v4-base-spoke-view.tsx.
 
 import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { v4InterestAtEvents } from "@/lib/aave-v4/past-interest";
 import { aaveV4UnlistedDebts } from "@/lib/aave-v4/unlisted-debt";
 import { type ReactNode } from "react";
 import Link from "next/link";
@@ -146,16 +147,29 @@ export default function AaveV4PositionView({
       : positionsLeg === "pending"
         ? null
         : ("failed" as const);
-  const exports = activeCard
+  // The interest at the prices it built up at, for what the page says of it:
+  // the notice waits for the day rows and the prices; a copy made before them
+  // has its tokens.
+  const reserves = activeGroup?.result.reserves ?? NO_RESERVES;
+  const pnl = activeCard?.interestPnl;
+  const card =
+    activeCard && pnl
+      ? {
+          ...activeCard,
+          interestPnl: v4InterestAtEvents(pnl, reserves, p.prices, flows.past, p.sharesMatch),
+        }
+      : activeCard;
+  const exports = card
     ? aaveV4Exports({
         spokeName,
         wallet,
-        card: activeCard,
+        card,
         reserves: activeGroup?.result.reserves ?? [],
         prices: p.prices,
         events: p.positionEvents,
         csvFilename: `${SESSION}-${spokeSlug}-${wallet.slice(0, 10)}-activity.csv`,
         fetchAllEvents: !historyComplete ? p.fetchAllHistory : undefined,
+        page: p.exportPage,
       })
     : null;
   return (
@@ -206,7 +220,7 @@ export default function AaveV4PositionView({
         positionNotice={
           <AaveV4PositionNotice
             spokeName={spokeName}
-            spoke={activeCard}
+            spoke={card && (flows.read === "reading" || !oracleRead) ? { ...card, interestPnl: null } : card}
             live={live}
             externalActivity={p.externalActivity}
           />

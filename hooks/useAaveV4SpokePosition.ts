@@ -32,6 +32,7 @@ import {
   buildSpokeCards,
   groupBySpoke,
   computeAaveV4InterestPnl,
+  V4_INTEREST_NOT_COUNTED,
   computeAaveV4InterestSinceZero,
   resolveFallbackCollateral,
   liquidationBuffer,
@@ -43,6 +44,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { barPriceProv } from "@/lib/aave-v4/position-provenance";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
+import { aaveV4ExportPage } from "@/lib/aave-v4/export-events";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { useFlowFocusRoot } from "@/components/shared/flow-focus-context";
 import { aaveV4FocusEvents, isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
@@ -285,7 +287,7 @@ export function useAaveV4SpokePosition({
       : [];
     return {
       ...patched,
-      interestPnl: computeAaveV4InterestPnl(patchedReserves, chainTruthPrices),
+      interestPnl: wholeSpoke ? computeAaveV4InterestPnl(patchedReserves, chainTruthPrices) : V4_INTEREST_NOT_COUNTED,
       // The interest inside today's balances, for the card's "incl." lines:
       // since each balance last started from zero, on this spoke's rows.
       interestSinceZero: computeAaveV4InterestSinceZero(
@@ -574,6 +576,19 @@ export function useAaveV4SpokePosition({
     olderCountIsFloor: leftOutUnknown,
   });
 
+  /** What the position's copy carries of the page, read at the press. */
+  const exportPage = () =>
+    aaveV4ExportPage(
+      {
+        rows: tl.sortedEvents,
+        numberOf: tl.eventNumberOf,
+        siblings: txSiblings,
+        previousRates,
+        debtLifeInterest: historyComplete ? debtLifeInterest : null,
+      },
+      leftOutUnknown ? null : olderCount,
+    );
+
   return {
     loading,
     error,
@@ -603,6 +618,7 @@ export function useAaveV4SpokePosition({
     /** Said after the count of events, where some are left out uncounted. */
     countDetail: leftOutUnknown ? " · older events left out, how many is not known" : undefined,
     fetchAllHistory,
+    exportPage,
     liveLevels,
     sharesMatch,
     focusRoot,

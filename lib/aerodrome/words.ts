@@ -9,6 +9,7 @@
 //
 // Pure: scripts/test/aerodrome.test.mjs reads it.
 
+import { numberText } from "../utils/format.ts";
 import {
   cardStatus,
   day,
@@ -37,8 +38,7 @@ import type { AeroPositionsRead, SlipstreamDeployment } from "./types";
 const DAY = 86_400;
 
 /** "0.3%" from pips. */
-export const feePct = (pips: number): string =>
-  `${(pips / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+export const feePct = (pips: number): string => `${numberText(pips / 1e4, { maximumFractionDigits: 4 })}%`;
 
 /** "5 Nov 2026, 18:00 UTC". */
 export function dayTime(ts: number): string {

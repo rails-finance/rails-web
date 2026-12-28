@@ -30,6 +30,7 @@
 //     which rows are shown, and the counts line says how many of the funded
 //     vaults are shown.
 
+import { TryAgainLine } from "@/components/shared/try-again-line";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { assetParamNames, vaultHasAsset } from "@/lib/vaults/asset-param";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -433,7 +434,9 @@ export function VaultRoster({
         {intro}
         <section className="mb-6" data-skel-section={`${skel}-stale`}>
           <p className="max-w-3xl text-[13px] leading-relaxed text-rb-500">
-            The vaults could not be read from chain just now, so no figure is stated for any of them.
+            <TryAgainLine>
+              The vaults could not be read from chain just now, so no figure is stated for any of them.
+            </TryAgainLine>
           </p>
         </section>
       </>

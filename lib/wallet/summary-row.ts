@@ -3,6 +3,7 @@
 // shaping in lib/wallet/families/ shares. SERVER-ONLY by use: the route and
 // the page read through lib/wallet/read-wallet.ts.
 
+import { numberText } from "../utils/format.ts";
 import type { WalletKind } from "./wallet-filters";
 
 export interface WalletSummaryRow {
@@ -82,7 +83,7 @@ export function amountText(amount: number, symbol: string | null | undefined): s
   const n =
     amount >= 1000
       ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(amount)
-      : amount.toLocaleString("en-US", { maximumFractionDigits: amount < 1 ? 4 : 2 });
+      : numberText(amount, { maximumFractionDigits: amount < 1 ? 4 : 2 });
   return symbol ? `${n} ${symbol}` : n;
 }
 

@@ -6,6 +6,7 @@ import { getHomeStats } from "@/lib/home/home-stats-data";
 import { getValueHeld } from "@/lib/home/value-held-data";
 import { CoveredCaption, CoveredClaim } from "@/components/home/covered-stats";
 import { FiguresBody } from "@/components/about/figures-body";
+import { oldestRead } from "@/lib/shared/answered-at";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { DetailBackButton } from "@/components/shared/detail-back-row";
 
@@ -51,6 +52,7 @@ export default async function FiguresPage() {
           value={valueHeld}
           claim={<CoveredClaim covered={covered} valueHeld={valueHeld} />}
           caption={<CoveredCaption covered={covered} stats={stats} />}
+          countedAt={oldestRead(stats ? [covered.readAt, stats.readAt] : [covered.readAt])}
         />
       ) : (
         <IndexNotice />

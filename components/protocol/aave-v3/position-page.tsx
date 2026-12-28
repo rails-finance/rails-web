@@ -43,6 +43,7 @@ export interface AaveV3PositionPageProps extends TextPageServed, CardWaits {
   flowSeries: FlowSeriesSource;
   flowFocus: FlowFocusValue;
   flowsRead: FlowsRead;
+  readFlowsAgain: () => void;
   levels: FlowsLevelsAsk;
 }
 
@@ -62,6 +63,7 @@ export function AaveV3PositionPage({
   flowSeries,
   flowFocus,
   flowsRead,
+  readFlowsAgain,
   levels,
   liveOut,
   ...page
@@ -80,12 +82,16 @@ export function AaveV3PositionPage({
         tower
           ? {
               read: flowsRead,
+              again: readFlowsAgain,
               timeline: flowTimeline,
               over,
               series: flowSeries,
               after,
               levels,
               explanation: aaveV3EconomicsExplanation(tower),
+              // The Explanation names what only the events state, at the prices
+              // the flows read gives them.
+              standing: flowsRead === "reading" ? { read: "reading", ask: readFlowsAgain } : undefined,
               inText: "flows",
               liveOut,
               learnMore: aaveV3EconomicsContent({}, tower),

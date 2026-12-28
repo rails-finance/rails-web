@@ -51,6 +51,7 @@ import {
   priceAtBlockProv,
   type CompoundV2Coords,
 } from "@/lib/compound-v2/event-provenance";
+import { compoundV2Underlying } from "@/lib/compound-v2/underlying";
 import {
   COMPOUND_V2_ADDRESSES,
   COMPOUND_V2_MARKET_BY_KEY,
@@ -252,6 +253,7 @@ export function useCompoundV2Cells({ ctx, txHash, blockNumber, wallet, eventId, 
       ? [
           {
             symbol: ctx.marketSymbol,
+            address: compoundV2Underlying(ctx.market),
             usd: priceAt,
             info: priceAtBlockProv(ctx.marketSymbol, coords),
             title: `${ctx.marketSymbol} price at this event: Compound's ${oracleNote(blockNumber)}`,

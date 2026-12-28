@@ -262,3 +262,13 @@ test("each chain's explorer path is the URL slug's, with a page behind it", asyn
     assert.ok(existsSync(new URL("position/[pool]/[wallet]/page.tsx", dir)), `${c.home}/position exists`);
   }
 });
+
+test("an add brings into the position, a remove takes out, and staking does neither", async () => {
+  const { registerAppResolver } = await import("../lib/app-resolver.mjs");
+  registerAppResolver();
+  const { balAdds } = await import("../../lib/balancer/explorer.ts");
+  const by = (...kinds) => kinds.map((kind) => balAdds({ kind }));
+  assert.deepEqual(by("add", "received", "minted"), [true, true, true]);
+  assert.deepEqual(by("remove", "sent", "burned"), [false, false, false]);
+  assert.deepEqual(by("staked", "unstaked", "self"), [null, null, null]);
+});

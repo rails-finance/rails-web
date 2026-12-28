@@ -9,7 +9,8 @@
 //      each string one non-empty line.
 //   2. Every id the code reads exists: template ids, the variants the
 //      generator picks, the sentence ids it says (each in a template of the
-//      case that says it, or shared and listed in that template's order),
+//      case that says it or calls a helper that does, or shared and listed in
+//      that template's order),
 //      every word id (L1_WORDS.x, L2_WORDS.x, …, an L1 group's `word`), every
 //      fragment, every modal and FAQ link id.
 //   3. Every placeholder in every string is one the code supplies there: a
@@ -32,6 +33,45 @@ import { isOptOutReasonLine } from "./lib/standard-check.mjs";
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 const { parseContent } = createRequire(import.meta.url)("./yaml-loader.cjs");
 const read = (rel) => readFileSync(resolvePath(ROOT, rel), "utf8");
+
+/** By template prefix: a sentence a helper can say that the case calling it
+ *  never reaches, and why. */
+const NEVER_SAID = {
+  liquity1: [["liquity1.redemption", "liq.less_safe", "a redemption takes equal value off both sides, over 100%"]],
+  compound3: [
+    ["compound3.withdraw", "base.owes", "a withdrawal from the lent balance leaves no debt"],
+    ["compound3.supply_collateral", "coll.still_backs", "sayCollateral(true)"],
+    ["compound3.supply_collateral", "coll.no_debt_out", "sayCollateral(true)"],
+    ["compound3.withdraw_collateral", "coll.backs_debt", "sayCollateral(false)"],
+    ["compound3.withdraw_collateral", "coll.no_debt_in", "sayCollateral(false)"],
+  ],
+  aave3: [
+    ["aave3.supply", "hf.closed", "hfLine(false)"],
+    ["aave3.supply", "hf.cleared", "hfLine(false)"],
+    ["aave3.borrow", "hf.closed", "hfLine(false)"],
+    ["aave3.borrow", "hf.cleared", "hfLine(false)"],
+  ],
+  aave4: [
+    ["aave4.toggle", "by_manager_tx", "whoLine(false)"],
+    ["aave4.toggle", "by_manager_alone_tx", "whoLine(false)"],
+    ["aave4.toggle", "sibling", "whoLine(false)"],
+  ],
+  spark: [
+    ["spark.supply", "hf.closed", "health()"],
+    ["spark.borrow", "hf.closed", "health()"],
+    ["spark.transfer_in", "hf.closed", "health()"],
+  ],
+  maker: [["maker.open", "risk.drop_mat", "risk() asks for it on every other template"]],
+  morpho: [
+    ["morpho.borrow", "liq.none", "a borrow leaves debt; one under 1e-9 of a token goes without the sentence"],
+    ["morpho.supply_collateral", "liq.less_safe", "a deposit raises the health factor"],
+  ],
+  frankencoin: [
+    ["frankencoin.withdraw_collateral", "limit.no_debt", "limit(true)"],
+    ["frankencoin.withdraw_collateral", "limit.full", "limit(true)"],
+    ["frankencoin.adjust_price", "limit.at", "limit(false)"],
+  ],
+};
 
 /**
  * One entry per family with a strings file. `generator` holds `entry` (the
@@ -831,12 +871,34 @@ function checkFamily(family, F) {
     void lastEnd;
   }
   const allTemplates = [...templates.values()];
+  // What each helper before the switch says, the helpers it calls included.
+  const helpers = new Map(
+    [...gen.slice(fnStart, switchStart).matchAll(/\n  const (\w+) = \([^\n]*=> \{\n([\s\S]*?)\n  \};/g)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+  const calledIn = (src, seen = new Set()) => {
+    for (const [name, body] of helpers)
+      if (!seen.has(name) && new RegExp(`\\b${name}\\(`).test(src)) calledIn(body, seen.add(name));
+    return seen;
+  };
+  const never = new Set((NEVER_SAID[F.prefix] ?? []).map(([id, s]) => `${id} ${s}`));
   for (const c of cases) {
+    for (const id of c.ids)
+      for (const name of calledIn(c.src))
+        for (const s of saidIn(helpers.get(name)))
+          if (s.id && templates.has(id) && !sayable(templates.get(id)).includes(s.id) && !never.delete(`${id} ${s.id}`))
+            failIn(
+              GENERATOR,
+              `case ${id} calls ${name}(), which says "${s.id}": ${id} lacks it (or say why it cannot, in NEVER_SAID)`,
+            );
     const ts = c.isDefault
       ? [templates.get(F.fallback)].filter(Boolean)
       : c.ids.map((id) => templates.get(id)).filter(Boolean);
     checkSaid(saidIn(c.src), ts, c.isDefault ? "the default case" : `case ${c.ids.join(" / ")}`);
   }
+  for (const x of never) fail(`NEVER_SAID names "${x}", which its case no longer asks for`);
   // Helpers before the switch and the same-block sentence after it: some template says each.
   checkSaid(saidIn(gen.slice(fnStart, switchStart)), allTemplates, "a helper of liquityEventProse");
   checkSaid(saidIn(gen.slice(sameBlock, fnEnd)), allTemplates, "the same-block step");

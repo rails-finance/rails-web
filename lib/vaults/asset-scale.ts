@@ -33,6 +33,7 @@ const ABI = parseAbi([
 ]);
 
 async function readScales(chainId: ChainId, assets: string[]): Promise<Record<string, AssetScale>> {
+  if (assets.length === 0) return {};
   const c = vaultHeadClient("vault-asset-scale", chainId);
   const list = [...new Set(assets.map((a) => a.toLowerCase()))] as Address[];
   const first = await c.multicall({
@@ -80,8 +81,7 @@ async function readScales(chainId: ChainId, assets: string[]): Promise<Record<st
 }
 
 /** The assets among `assets` whose scales disagree, by lowercased address.
- *  Cached for five minutes, the rosters' window; a read that fails marks
- *  nothing. */
+ *  Cached for five minutes; a read that fails marks nothing. */
 export const loadAssetScales = unstable_cache(
   (chainId: ChainId, assets: string[]) =>
     readScales(chainId, assets).catch((error) => {

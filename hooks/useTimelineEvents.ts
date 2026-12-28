@@ -120,7 +120,7 @@ import {
   type OpeningBucket,
   type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
-import type { ServedFolder, ServedTimelineRow } from "@/lib/shared/timeline-folder";
+import { numbersOfRows, type ServedFolder, type ServedTimelineRow } from "@/lib/shared/timeline-folder";
 import { folderDays as foldersByDay } from "@/lib/shared/timeline-folder-reductions";
 import { folderAdmits, folderMatchCount, type FolderFilterAxes } from "@/lib/shared/timeline-folder-filter";
 import { compareWithinBlock } from "@/lib/shared/event-order";
@@ -856,7 +856,6 @@ export function useTimelineEvents(
   // folder (see `FolderMembersProvider`), which is the same walk one level
   // down.
   const numberByIndex = useMemo(() => {
-    const map = new Map<string, number>();
     if (servedRows && eventsServed != null) {
       // The first served row's ordinal. The opening balance covers everything
       // below the cut and these rows cover everything from it, so the two meet
@@ -865,19 +864,9 @@ export function useTimelineEvents(
       // in flight `openingCount` is 0 and the seed is short; the first folder's
       // own `ordinalFirst` snaps it, and the memo recomputes when the balance
       // lands, exactly as the flat path's numbering does.
-      let cursor = openingCount + 1;
-      for (const row of servedRows) {
-        if (row.kind === "folder") {
-          cursor = row.folder.ordinalLast + 1;
-          continue;
-        }
-        map.set(row.event.id, cursor);
-        cursor += 1;
-      }
-      return map;
+      return numbersOfRows(servedRows, openingCount + 1);
     }
-    sortedEvents.forEach((e, i) => map.set(e.id, openingCount + i + 1));
-    return map;
+    return new Map(sortedEvents.map((e, i) => [e.id, openingCount + i + 1]));
   }, [sortedEvents, openingCount, servedRows, eventsServed]);
   const numbers = placed?.numbers ?? numberByIndex;
   const eventNumberOf = useCallback((e: BaseActivityEvent) => numbers.get(e.id) ?? 0, [numbers]);

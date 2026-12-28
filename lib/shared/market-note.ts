@@ -49,6 +49,7 @@
 // kind, and a third kind should have to touch only the four prose helpers at
 // the foot of this file and its own provenance module.
 
+import { numberText } from "../utils/format.ts";
 import type { SpDeploymentId } from "@/lib/liquity-v2/sp-deployment";
 import type { BaseActivityEvent, PolarisContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
@@ -1096,7 +1097,7 @@ const elapsedFigure = (note: MarketNote): { elapsed?: string } => {
 /** A primary rate, as the percentage it is — two decimals, matching what the
  *  step mark and the stat cards state everywhere else on the position. */
 export const formatRatePercent = (n: number): string =>
-  `${(n * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  `${numberText(n * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 /** A percentage-point move, unsigned — the prose's magnitude, the direction
  *  word beside it carrying the sign the figure no longer does. "Points",
@@ -1104,13 +1105,13 @@ export const formatRatePercent = (n: number): string =>
  *  it (Miles, 2026-09-10), and since the same day the header states the
  *  LATER RATE rather than the move, so this figure is prose only. */
 const formatDeltaPpMagnitude = (n: number): string =>
-  `${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} points`;
+  `${numberText(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} points`;
 
 /** The same move, signed, with the typographic minus (U+2212) the rest of the
  *  site uses for a negative figure — the export's exact value and the row
  *  annotation. Same unit word, for the same reason. */
 const formatDeltaPpSigned = (n: number): string =>
-  `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} points`;
+  `${n < 0 ? "−" : "+"}${numberText(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} points`;
 
 /** A debt or interest amount in the market's stable — compact above 1,000;
  *  below it, always two decimals (`4.61`, `0.00` — never a bare `0`), the
@@ -1120,7 +1121,7 @@ const formatStableAmount = (n: number): string => {
     Math.abs(n) >= 1_000
       ? { notation: "compact", maximumFractionDigits: 2 }
       : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  return n.toLocaleString("en-US", opts);
+  return numberText(n, opts);
 };
 
 /** A holding and the yearly interest on it, in a RESERVE's own units. The
@@ -1133,7 +1134,7 @@ const formatStableAmount = (n: number): string => {
 const formatReserveAmount = (n: number): string => {
   const opts: Intl.NumberFormatOptions =
     Math.abs(n) >= 1_000 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  return n.toLocaleString("en-US", opts);
+  return numberText(n, opts);
 };
 
 /** The same, for a rate step. */
@@ -1303,7 +1304,7 @@ function aaveFamilyInterestClause(note: RateStepNote, f: RateStepFigures, live: 
 // export, and a third kind lands here rather than in four files.
 
 const signedShare = (n: number, digits: number) =>
-  `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: digits })}`;
+  `${n < 0 ? "−" : "+"}${numberText(Math.abs(n), { maximumFractionDigits: digits })}`;
 
 /** A PSM gap in one sentence: the trades between two touches and the share
  *  the later touch wrote. */
@@ -1332,8 +1333,8 @@ const e18 = (raw: string): number => {
 };
 const tokenAmount = (n: number): string =>
   Math.abs(n) >= 0.001 || n === 0
-    ? n.toLocaleString("en-US", { maximumFractionDigits: 3 })
-    : n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
+    ? numberText(n, { maximumFractionDigits: 3 })
+    : numberText(n, { maximumSignificantDigits: 3 });
 
 /** A Liquity V2 (or fork) deposit's liquidations between two touches, in one clause. */
 export function spLiquidationsSentence(note: SpLiquidationsNote): string {

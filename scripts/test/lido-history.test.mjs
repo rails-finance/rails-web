@@ -211,6 +211,11 @@ const rendered = JSON.parse(
   ),
 );
 
+test("a transfer's worth in ETH draws native ETH's mark", () => {
+  assert.ok(rendered.list.includes("/eth.png"));
+  assert.ok(!rendered.list.includes("/weth.png"));
+});
+
 test("the rendered history: a U13.1 card per row, the cap notice and the line about rows before share logs", () => {
   const html = rendered.list;
   assert.equal([...html.matchAll(/data-anatomy="U13\.1" data-lido-transfer="([a-z-]+)"/g)].length, rows.length);

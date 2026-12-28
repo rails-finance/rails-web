@@ -347,7 +347,7 @@ export default function FrankencoinPositionView({
       position={position}
       view={view}
       chain={chain}
-      clone={chain?.isClone ?? cloneParent != null}
+      liveOut={!chainSettled}
       heading={topRow}
       overview={
         <>

@@ -8,18 +8,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const got = JSON.parse(
-  execFileSync(
-    process.execPath,
-    [
-      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
-      "--tsconfig",
-      "tsconfig.json",
-      "scripts/test/balancer-first-view.render.mjs",
-    ],
-    { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
-  ),
-);
+const drawn = (script) =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      [path.join(REPO, "node_modules/tsx/dist/cli.mjs"), "--tsconfig", "tsconfig.json", script],
+      { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    ),
+  );
+const got = drawn("scripts/test/balancer-first-view.render.mjs");
 const has = (state, words) =>
   assert.ok(got[state].view.includes(words), `${state} lacks "${words}": ${got[state].view}`);
 const lacks = (state, words) => assert.ok(!got[state].view.includes(words), `${state} has "${words}"`);
@@ -70,4 +67,95 @@ test("a history cut to its newest moves states no first event, and its sums as t
 
 test("a wallet with all its BPT staked holds none beside it", () => {
   assert.match(got.allStaked.view, /BPT in the wallet BPT in the wallet\..*? None BPT staked/);
+});
+
+test("staked in a gauge: the share counts it and the page says where it is", () => {
+  has("allStaked", "It has 30 BPT of that staked in the pool's gauge.");
+  assert.match(got.allStaked.view, /BPT staked.*30 BPT in gauge 0xba1a/);
+  lacks("allStaked", "holds no BPT");
+});
+
+test("sent to another address: the page says how much, where and when", () => {
+  assert.match(
+    got.sent.view,
+    /holds no BPT.* It sent 22\.5 BPT to 0xc0c0\S+ on \d+ \w+ 2026\. BPT another contract holds/,
+  );
+  assert.match(got.sentTwice.view, /It sent 22\.5 BPT to 2 other addresses, last on \d+ \w+ 2026\./);
+  has("sent", "Closed");
+  lacks("closed", "It sent");
+});
+
+test("moved after the record's last block: what is held is not read, and no 0 is stated", () => {
+  for (const state of ["unplaced", "unplacedNew"]) {
+    has(state, "this wallet holds is not read yet.");
+    has(state, "Rails's record of this wallet's BPT moves ends at block 26,099,990.");
+    assert.match(got[state].view, /Worth now, in tokens.*?— not read/);
+    assert.match(got[state].view, /BPT held.*?— not read/);
+    lacks(state, "holds no BPT");
+    lacks(state, "Closed");
+    assert.doesNotMatch(got[state].view, /(^|\s)0(\.0+)?( BPT|%)/);
+    assert.doesNotMatch(got[state].explained, /holds no BPT/);
+    assert.deepEqual(got[state].table, ["The pool"]);
+    assert.equal(got[state].chart, false);
+  }
+  has("unplaced", "22.5 BPT left the wallet after that, staked or sent on");
+  has("unplacedNew", "Some of its BPT left the wallet after that");
+  // A remove the record does not hold yet is where the BPT went.
+  has("removedNew", "This wallet holds no BPT");
+  // Part of it left: the rest is stated, with what is missing.
+  has("unplacedPart", "This wallet holds 32.4 BPT");
+  has("unplacedPart", "20 BPT left the wallet after that");
+});
+
+test("the BPT sent and the BPT not placed have receipts, and the last transfer is linked", () => {
+  const [sent] = got.sentTwice.receipts;
+  assert.match(sent.summary, /added up over 2 transfers\./);
+  assert.match(sent.via, /position index through block 26,099,990/);
+  assert.equal(sent.inputs.length, 2);
+  assert.ok(sent.inputs[0].label.includes(got.sentTwice.lastTx));
+  assert.deepEqual(got.sentTwice.links, [got.sentTwice.lastTx]);
+  const [part] = got.unplacedPart.receipts;
+  assert.deepEqual(
+    part.inputs.map((i) => i.value),
+    ["52400000000000000000", "2400000000000000000", "30000000000000000000"],
+  );
+  assert.equal(got.unplacedNew.receipts.length, 0);
+});
+
+test("a cut history never reads as BPT that is not placed", () => {
+  for (const state of ["cutShort", "pastCap", "cut"]) {
+    assert.equal(got[state].unplaced, null, state);
+    has(state, "This wallet holds no BPT");
+    lacks(state, "Rails's record of this wallet's BPT moves");
+  }
+});
+
+test("BPT that left a gauge after the record's last block is not read, and is not a 0", () => {
+  has("leftGauge", "this wallet holds is not read yet.");
+  has("leftGauge", "22.5 BPT left the wallet after that");
+});
+
+const NEWEST = "Rails could not read what this wallet added or removed after block 26,099,990. Try again in a minute.";
+
+test("with the newest adds and removes unread, a wallet with no BPT is not called closed unless its record ends at none", () => {
+  for (const state of ["tailLeft", "tailCut", "tailNone"]) {
+    has(state, "this wallet holds is not read yet.");
+    has(state, NEWEST);
+    assert.match(got[state].view, /BPT held.*?— not read/, state);
+    for (const words of ["Closed", "Never held", "holds no BPT", "staked or sent on"]) lacks(state, words);
+    assert.doesNotMatch(got[state].explained, /holds no BPT/);
+    assert.ok(got[state].explained.includes(NEWEST), state);
+    assert.deepEqual(got[state].table, ["The pool"]);
+    assert.equal(got[state].unplaced, null);
+    assert.equal(got[state].chart, false);
+  }
+  has("tailClosed", "Closed");
+  has("tailClosed", NEWEST);
+});
+
+test("an open share states what it holds and that its newest adds and removes were not read", () => {
+  has("tailOpen", "This wallet holds 52.4 BPT");
+  has("tailOpen", NEWEST);
+  assert.equal(got.tailOpen.chart, true);
+  lacks("tailRead", "could not read");
 });

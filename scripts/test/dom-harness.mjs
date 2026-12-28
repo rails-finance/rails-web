@@ -97,8 +97,9 @@ export async function openPage(browser, { html, js = "", stored, local = {}, jso
   const ctx = await browser.newContext({ ...(viewport && { viewport }), ...(hasTouch && { hasTouch }) });
   await ctx.route("**/*", (r) => {
     const url = r.request().url();
-    if (url === "http://dom.test/") return r.fulfill({ contentType: "text/html", body: html });
-    if (url === "http://dom.test/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    if (url === "http://dom.test/") return r.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+    if (url === "http://dom.test/bundle.js")
+      return r.fulfill({ contentType: "text/javascript; charset=utf-8", body: js });
     const path = url.startsWith("http://dom.test/") ? url.slice("http://dom.test".length) : null;
     if (path != null && Object.hasOwn(json, path))
       return r.fulfill({ contentType: "application/json", body: JSON.stringify(json[path]) });

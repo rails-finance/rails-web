@@ -53,7 +53,7 @@ import { amountOf } from "@/lib/alchemix/amount";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { BlockRef } from "@/components/shared/block-ref";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
-import { toPlainDecimal } from "@/lib/utils/format";
+import { toPlainDecimal, numberText } from "@/lib/utils/format";
 import type { ChainId } from "@/lib/shared/chains";
 import {
   liveFigureProv,
@@ -67,7 +67,7 @@ import {
  *  card states. */
 export function formatSharePrice(price: number, decimals: number): string {
   const digits = Math.min(decimals, 6);
-  return price.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return numberText(price, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 /** The tag: none while open; the lifecycle word for a closed position, and

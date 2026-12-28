@@ -6,6 +6,7 @@
 // its read's block. A missing price draws no figure. Pure, so
 // scripts/test/polaris-usd-receipt.test.mjs asserts it.
 
+import { numberText } from "@/lib/utils/format";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
@@ -117,7 +118,7 @@ export function polarisEquity(
   const gold = o.market === "goldp";
   const round = (v: number) => (gold ? Math.round(v * 1e6) / 1e6 : Math.round(v * 100) / 100);
   const text = (v: number) =>
-    `${v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("en-US", gold ? { maximumFractionDigits: 6 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${stable}`;
+    `${v < 0 ? "−" : ""}${numberText(Math.abs(v), gold ? { maximumFractionDigits: 6 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${stable}`;
   const price = shownPrice(o.pethInDebt);
   const worth = round(shownAmount(o.coll) * price);
   const equity = round(worth - shownAmount(o.debt));

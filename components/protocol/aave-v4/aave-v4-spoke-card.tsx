@@ -212,7 +212,7 @@ function AaveV4MenuRows({ pagePath }: { pagePath: string }) {
   );
 }
 
-/** "$X since 25 Jun 2026": the interest inside one side, or null below a cent. */
+/** "$X since 25 Jun 2026, at today's price": the interest inside one side, or null below a cent. */
 function interestRow(spoke: AaveSpokeCardInfo, side: "supply" | "debt"): PositionPanelRow | null {
   const got = side === "supply" ? spoke.interestSinceZero?.supply : spoke.interestSinceZero?.debt;
   if (!got || got.usd < 0.01) return null;
@@ -221,26 +221,26 @@ function interestRow(spoke: AaveSpokeCardInfo, side: "supply" | "debt"): Positio
     ? {
         id: "supply-interest",
         label: "Earned interest",
-        tip: "The interest the supplied balance has earned, in dollars: what it holds beyond its supplies and withdrawals since it last started from zero.",
+        tip: "The interest the supplied balance has earned, at today's price: what it holds beyond its supplies and withdrawals since it last started from zero.",
         value: (
           <span>
             <Prov info={got.prov}>
               <PanelFigure>{v.display}</PanelFigure>
             </Prov>{" "}
-            since {formatDate(got.since)}
+            since {formatDate(got.since)}, at today&apos;s price
           </span>
         ),
       }
     : {
         id: "borrow-interest",
         label: "Accrued interest",
-        tip: "The interest the debt has accrued, in dollars: what it holds beyond its borrows and repayments since it last started from zero.",
+        tip: "The interest the debt has accrued, at today's price: what it holds beyond its borrows and repayments since it last started from zero.",
         value: (
           <span>
             <Prov info={got.prov}>
               <PanelFigure>{v.display}</PanelFigure>
             </Prov>{" "}
-            since {formatDate(got.since)}
+            since {formatDate(got.since)}, at today&apos;s price
           </span>
         ),
       };

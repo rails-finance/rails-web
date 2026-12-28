@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadYearnEthereumVaultDirectory } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
+import { yearnEthereumVaultDirectoryForReader } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 
 // Every vault the Yearn V3 factories made on Ethereum, at one pinned block —
 // the roster, addressable, the way the Morpho Base and Aave vault rosters are.
@@ -9,7 +9,7 @@ import { loadYearnEthereumVaultDirectory } from "@/lib/sources/chain/yearn-ether
 // numbers without the page — a verifier re-deriving the roster, or a reader
 // checking one vault's totals against the block the response names.
 //
-// The loader caches its reading for five minutes and refuses to cache a failed
+// The loader caches its reading for ten minutes and refuses to cache a failed
 // one (lib/sources/chain/yearn-ethereum-vault-directory.ts), so a bad minute on
 // the RPC is answered as `chainStale: true` with no figures rather than as stale
 // numbers.
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const data = await loadYearnEthereumVaultDirectory();
+    const data = await yearnEthereumVaultDirectoryForReader();
     return NextResponse.json(data);
   } catch (error) {
     console.error("The Yearn vault roster did not answer:", error);

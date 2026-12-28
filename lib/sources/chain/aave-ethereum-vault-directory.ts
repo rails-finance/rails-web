@@ -61,14 +61,14 @@
 // anyone's balance. That multiplication is a projection of an event that has not
 // happened.
 //
-// CACHED FOR FIVE MINUTES, WITH THE BLOCK STATED — the same contract the Base
+// CACHED FOR TEN MINUTES, WITH THE BLOCK STATED — the same contract the Base
 // directory keeps: the page prints the block the cached reading describes, and a
 // failed read is returned stale and NOT cached.
 //
 // NO USD anywhere. A stake token's `latestAnswer()` is a USD oracle price and is
 // deliberately not read: this section states native units only.
 
-import { unstable_cache } from "next/cache";
+import { forReader, keptHourly } from "@/lib/api/kept-hourly";
 import { sharedFill } from "./shared-fill";
 import { parseAbi, type ContractFunctionParameters } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
@@ -118,10 +118,10 @@ const MECHANIC_ABI = parseAbi([
 
 const META_CALLS = ["name", "symbol", "decimals", "asset", "totalAssets", "totalSupply"] as const;
 
-/** How long a directory reading is served before it is re-read: five minutes.
+/** How long a directory reading is served before it is re-read: ten minutes.
  *  The page states the block it was read at, so a cached reading is never
  *  passed off as the head. */
-export const AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS = 300;
+export const AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS = 600;
 
 type Call = { status: string; result?: unknown };
 const ok = (r: Call | undefined): unknown => (r?.status === "success" ? r.result : undefined);
@@ -402,7 +402,7 @@ async function readDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
   }
 }
 
-/** Is this reading usable? A stale one must not be cached for five minutes —
+/** Is this reading usable? A stale one must not be cached for ten minutes —
  *  the next request should try the chain again. */
 const isReadable = (d: AaveEthereumVaultDirectoryResponse) =>
   !d.chainStale && d.rows.length > 0 && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
@@ -413,16 +413,22 @@ const sharedRead = () => sharedFill("aave-ethereum-vault-directory", () => readD
 
 // An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
 // The key's version moves when a row gains a field (the stake's owner, ui-jobs 549 step 4).
-const cachedDirectory = unstable_cache(sharedRead, ["aave-ethereum-vault-directory", "2"], {
+const cachedDirectory = keptHourly("aave-ethereum-vault-directory", sharedRead, {
+  version: "2",
   revalidate: AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS,
 });
 
 /**
  * Every vault Aave's own enumerators name on Ethereum, at one pinned block,
- * cached for five minutes. A failed read is returned stale and NOT cached.
+ * cached for ten minutes. A failed read is returned stale and NOT cached.
+ * No answer is older than an hour (kept-hourly.ts).
  */
 export async function loadAaveEthereumVaultDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
   const cached = await cachedDirectory();
   if (isReadable(cached)) return cached;
   return sharedRead();
 }
+
+/** The same for a page a reader waits on: stale past 15 s. */
+export const aaveEthereumVaultDirectoryForReader = (): Promise<AaveEthereumVaultDirectoryResponse> =>
+  forReader(loadAaveEthereumVaultDirectory(), empty);

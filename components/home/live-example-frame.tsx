@@ -13,6 +13,7 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { PILL_CTA } from "@/lib/shared/ui-grammar";
 import { LIVE_EXAMPLE_TROVE_ID, LIVE_EXAMPLE_TROVE_PATH } from "@/lib/home/live-example";
 import { unpackLiveExample, type WireLiveExample } from "@/lib/home/live-example-wire";
+import { ReadTimeLine } from "@/components/shared/read-time-line";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { collateralPriceInfo } from "@/lib/liquity/trove-page-words";
 
@@ -101,6 +102,8 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
         still
         trove={trove}
         currentPrice={price}
+        heldPrice={price}
+        nowRead={liveState && price ? "known" : "unread"}
         shutdown={null}
         surplusClaimed={false}
         surplusState={null}
@@ -136,7 +139,7 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
         flowsRead="done"
         againstHolding={null}
         now={now}
-        daily={dailyObs != null}
+        dailyFailed={dailyObs == null}
       />
     </div>
   );
@@ -351,6 +354,7 @@ export function LiveExampleFrame({ data }: { data: WireLiveExample | null }) {
               View a live position
             </Link>
           </div>
+          <ReadTimeLine at={data?.readAt} verb="Position read" className="mt-4 text-center" />
         </div>
       </div>
     </>

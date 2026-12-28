@@ -1,4 +1,4 @@
-// The Lifetime flows panel's Explanation lines and "?" for a Frankencoin
+// The Lifetime flows panel's text and "?" for a Frankencoin
 // position (lib/frankencoin/flows.ts; rails-ops
 // reference/lifetime-flows-scrubber.md, "Frankencoin").
 
@@ -6,80 +6,93 @@ import type { ReactNode } from "react";
 import { FrankencoinTerms } from "@/components/protocol/frankencoin/frankencoin-terms";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import type { FrankencoinFlowFacts } from "@/lib/frankencoin/flows";
-import { fmtFcColl, fmtZchf } from "@/lib/frankencoin/figures";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { TokenFlowsBullets } from "@/components/shared/flows-text";
+import { FC, type FrankencoinFlowFacts } from "@/lib/frankencoin/flows";
+import type { TokenSide } from "@/lib/shared/flow-sums";
 
 const DOCS = "https://docs.frankencoin.com";
 
 export interface FrankencoinFlowsNoteProps {
   facts: FrankencoinFlowFacts | null;
   collSymbol: string;
-  /** The position is a clone: its first deposit and mint came with the clone. */
-  clone: boolean;
-  /** The live read, for the terms a mint, a challenge and the expiry run on;
-   *  null while it is out, where it failed and on a closed position. */
+  /** The live read, for the terms a mint and a challenge run on; null while it
+   *  is out, where it failed and on a closed position. */
   chain: FrankencoinChainResponse | null;
 }
 
-const count = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
+/** A position's lines by token: its collateral's and ZCHF's. */
+export const FRANKENCOIN_SIDES = {
+  collateral: {
+    into: [[FC.deposited, "deposited {}"]],
+    out: [
+      [FC.withdrawn, "{} withdrawn"],
+      [FC.soldChallenge, "{} sold by challenge"],
+      [FC.soldForced, "{} sold at expiry"],
+    ],
+    word: "held",
+    grows: false,
+  },
+  debt: {
+    into: [
+      [FC.paidOut, "received {} from its mints"],
+      [FC.reserve, "set aside {} as its [reserve share|reserve-share]"],
+      [FC.interest, "was charged {} of interest up front"],
+      [FC.minted, "minted {} (split not read)"],
+    ],
+    out: [
+      [FC.repaid, "{} repaid"],
+      [FC.reserveBack, "{} of reserve share returned"],
+      [FC.repaidWhole, "{} repaid (split not read)"],
+      [FC.clearedChallenge, "{} cleared by challenge sales"],
+      [FC.clearedForced, "{} cleared by forced sales"],
+    ],
+    word: "owed",
+    grows: false,
+  },
+} as const satisfies Record<string, Pick<TokenSide, "into" | "out" | "word" | "grows">>;
 
-export function FrankencoinFlowsNote({ facts, collSymbol, clone, chain }: FrankencoinFlowsNoteProps): ReactNode {
-  const f = facts;
+export function FrankencoinFlowsNote({ facts: f, collSymbol, chain }: FrankencoinFlowsNoteProps): ReactNode {
+  const unsplit = f ? f.unsplitMints + f.unsplitRepays : 0;
+  const gaps = f ? f.collGaps + f.debtGaps : 0;
   return (
-    <div className="space-y-2" data-frankencoin-flows-note="" data-anatomy="F14">
+    <ul className="space-y-2" data-frankencoin-flows-note="" data-anatomy="F14">
+      {f && (
+        <TokenFlowsBullets
+          sums={f.sums}
+          sides={[
+            { ...FRANKENCOIN_SIDES.collateral, symbol: collSymbol, now: f.now?.collateral },
+            { ...FRANKENCOIN_SIDES.debt, symbol: "ZCHF", now: f.now?.debt },
+          ]}
+          lifetimeMarked={false}
+        />
+      )}
+      {f && !f.now && (
+        <ExplainBullet data-today-estimated="">
+          What the position holds and owes now was not read, so these amounts are not compared with it.
+        </ExplainBullet>
+      )}
+      {unsplit > 0 && (
+        <ExplainBullet>
+          {unsplit === 1
+            ? "The receipt of one mint or repayment was not read, so its interest and reserve share are not told apart. Reload to try again."
+            : `The receipts of ${unsplit.toLocaleString("en-US")} mints or repayments were not read, so their interest and reserve share are not told apart. Reload to try again.`}
+        </ExplainBullet>
+      )}
+      {f && f.understated > 0 && (
+        <ExplainBullet>
+          Its first event states less collateral than it held, so the deposit is counted from the next one.
+        </ExplainBullet>
+      )}
+      {gaps > 0 && (
+        <ExplainBullet>
+          {gaps === 1
+            ? "One event starts from a balance the event before it did not leave; the difference is counted with that event."
+            : `${gaps.toLocaleString("en-US")} events start from a balance the event before did not leave; each difference is counted with its event.`}
+        </ExplainBullet>
+      )}
       {chain && !chain.isClosed && <FrankencoinTerms chain={chain} />}
-      <p>
-        Frankencoin has no price oracle, so nothing states what the {collSymbol} is worth in ZCHF: the collateral bar is
-        in {collSymbol} and the debt bar in ZCHF, each on its own scale. The line draws each side on its own scale too,
-        its top labelled in its token.
-      </p>
-      <p>
-        Every ledger row (the position&apos;s MintingUpdate) states its collateral and its debt after it, so each line
-        is exact to the base unit: a row&apos;s figure less what the row before left is what it deposited, withdrew,
-        minted or repaid.
-        {clone
-          ? " This position is a clone: its first deposit and mint came in the transaction that cloned it, and are counted as Deposited and minted like any other."
-          : ""}
-        {f && f.understated > 0
-          ? " The clone's first row states less collateral than it held (a V1 quirk), so its collateral is counted from the next row, which books the clone's deposit."
-          : ""}
-      </p>
-      <p>
-        The debt is gross. Each mint adds its whole amount, and its transaction&apos;s receipt splits it into what the
-        wallet was paid out, the reserve share (kept in the reserve against this position and returned on repayment) and
-        the interest for the remaining term, paid up front and not returned (Interest paid up front, dashed). Nothing
-        accrues afterwards, so the debt moves only on a row and stays flat between rows. A repayment&apos;s receipt
-        splits it into what the payer paid (Repaid) and the reserve share the reserve gave back.
-        {f && f.splitMints > 0
-          ? ` Here ${count(f.splitMints, "one mint", "mints")} paid ${fmtZchf(f.interest)} ZCHF of interest and set aside ${fmtZchf(f.reserve)} ZCHF of reserve share${f.reserveBack > 0 ? `, and repayments got ${fmtZchf(f.reserveBack)} ZCHF of it back` : ""}.`
-          : ""}
-        {f && f.unsplitMints + f.unsplitRepays > 0
-          ? ` ${count(f.unsplitMints + f.unsplitRepays, "One receipt was", "receipts were")} not read, so ${f.unsplitMints + f.unsplitRepays === 1 ? "its row stays" : "their rows stay"} whole (Minted, or Repaid, split not read); reload to read ${f.unsplitMints + f.unsplitRepays === 1 ? "it" : "them"} again.`
-          : ""}
-      </p>
-      {f && f.challengeSales + f.forcedSales > 0 && (
-        <p>
-          Frankencoin has no liquidation.{" "}
-          {f.challengeSales > 0 &&
-            `${count(f.challengeSales, "A challenge sale", "challenge sales")} (the second phase of a challenge nobody averted) sold collateral (Sold by challenge) and cleared debt with the bids (Cleared by challenge sale). `}
-          {f.forcedSales > 0 &&
-            `${count(f.forcedSales, "A forced sale", "forced sales")} after expiry sold collateral (Sold at expiry) and cleared debt (Cleared by forced sale). `}
-          The opened sale rows name the buyer and where the ZCHF went.
-        </p>
-      )}
-      {f && (f.collGaps + f.debtGaps > 0 || f.liveGap) && (
-        <p>
-          {f.collGaps + f.debtGaps > 0 &&
-            `${count(f.collGaps + f.debtGaps, "One row starts", "rows start")} from a figure the row before did not leave; the difference is booked on that row. `}
-          {f.liveGap &&
-            `Today's read of the contract differs from the last ledger row${f.liveGap.coll !== 0 ? ` by ${f.liveGap.coll > 0 ? "+" : "−"}${fmtFcColl(Math.abs(f.liveGap.coll))} ${collSymbol}` : ""}${f.liveGap.debt !== 0 ? `${f.liveGap.coll !== 0 ? " and" : " by"} ${f.liveGap.debt > 0 ? "+" : "−"}${fmtZchf(Math.abs(f.liveGap.debt))} ZCHF` : ""}: no row records it, so at today it is the last line of its side, Moved without a ledger row.`}
-        </p>
-      )}
-      <p>
-        Frankencoin is not in the shared daily price store and needs no price here: between rows each side stays in its
-        token as its last row left it.
-      </p>
-    </div>
+    </ul>
   );
 }
 
@@ -114,9 +127,20 @@ export function frankencoinFlowsContent(hub?: "v1" | "v2"): LearnMoreContent {
         sources: [{ label: "the reserve", url: `${DOCS}/reserve` }],
       },
       {
-        bold: "Sales",
-        text: "a challenge nobody averts sells the position's collateral in its second phase, and an expired position's collateral can be force-sold; the proceeds clear its debt. Frankencoin has no liquidation.",
+        bold: "Challenges",
+        text: `Frankencoin has no liquidation: anyone can challenge the declared price. In the first phase anyone can avert the challenge by buying the challenger's stake at that price. In the second the position's collateral sells at a price that falls to zero, and the proceeds clear its debt.${hub === "v1" ? " The first phase ends at the position's expiry where that comes sooner." : ""}`,
         sources: [{ label: "challenges and sales", url: `${DOCS}/positions/auctions` }],
+      },
+      {
+        bold: "Expiry",
+        text:
+          hub === "v1"
+            ? "a position cannot mint after its expiry."
+            : "after its expiry a position cannot mint, and anyone may buy its collateral in a forced sale.",
+      },
+      {
+        bold: "No price oracle",
+        text: "nothing in Frankencoin states what the collateral is worth in ZCHF, so each side is counted in its token and drawn on its own scale.",
       },
     ],
     links: [{ label: "Frankencoin docs", url: DOCS }],

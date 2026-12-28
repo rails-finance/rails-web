@@ -38,6 +38,7 @@ import {
   type LiquityV1SeededReads,
 } from "@/lib/liquity-v1/use-event-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import { collSurplusClaimEvent } from "@/lib/shared/liquity-coll-surplus-claim";
 import { liquityFlowTimeline, liquityFocusEvents } from "@/lib/shared/liquity-flows";
 import { startLiveRead } from "@/lib/shared/live-read";
@@ -230,6 +231,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     protocolName: "Liquity V1",
     chainId: MAINNET_CHAIN_ID,
     symbol: "ETH",
+    address: NATIVE,
     owner: wallet,
     creditTx: closingTx,
     creditKind: lastType === "liquidation" ? "liquidation" : "redemption",
@@ -428,7 +430,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
       over,
       read: flowsRead,
       mapped,
-      hasDaily: daily.obs != null,
+      dailyFailed: daily.failed,
       hasReceipts: flowReads != null,
       /** `mapped` once the whole history and its receipts are held. */
       held: lifeRows != null && flowReads != null ? mapped : null,

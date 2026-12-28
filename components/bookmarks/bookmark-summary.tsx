@@ -111,22 +111,18 @@ export function BookmarkSummary({ address }: { address: string }) {
       ref={ref}
       className="flex min-h-4 flex-wrap items-center gap-2 text-xs"
       data-anatomy="B2.1"
-      data-bookmark-summary={state.kind === "read" ? (protocols.length > 0 ? "read" : "none") : state.kind}
+      data-bookmark-summary={
+        state.kind === "read"
+          ? protocols.length > 0
+            ? "read"
+            : state.summary.partial
+              ? "partial"
+              : "none"
+          : state.kind
+      }
     >
       {state.kind === "waiting" && <SkeletonBar width={96} />}
-      {state.kind === "failed" && (
-        <span className="text-rb-500">
-          Positions couldn&apos;t be read.{" "}
-          <button
-            type="button"
-            onClick={read}
-            className={`cursor-pointer rounded-sm transition-colors focus-ring ${INPLACE_TEXT}`}
-          >
-            Retry
-          </button>
-        </span>
-      )}
-      {state.kind === "read" && protocols.length === 0 && (
+      {state.kind === "read" && !state.summary.partial && protocols.length === 0 && (
         // The counts read the mainnet families; a wallet held only on the
         // Sepolia testnet (Polaris) is none here.
         <span className="text-rb-500" title={WALLET_COUNTS_SCOPE}>
@@ -136,6 +132,18 @@ export function BookmarkSummary({ address }: { address: string }) {
       {protocols.map((p) => (
         <Holding key={`${p.chain}/${p.family}`} p={p} address={key} />
       ))}
+      {(state.kind === "failed" || (state.kind === "read" && state.summary.partial)) && (
+        <span className="text-rb-500" data-bookmark-unread="">
+          {state.kind === "failed" ? "Positions" : "Some positions"} couldn&apos;t be read.{" "}
+          <button
+            type="button"
+            onClick={read}
+            className={`cursor-pointer rounded-sm transition-colors focus-ring ${INPLACE_TEXT}`}
+          >
+            Retry
+          </button>
+        </span>
+      )}
     </div>
   );
 }

@@ -21,8 +21,10 @@ import {
   type BaseActivityEvent,
   type CompoundV2Context,
 } from "@/lib/shared/types/event-shape";
+import type { CompoundV2Event } from "@/lib/compound-v2/event-prose";
+import { externalActor } from "@/lib/shared/external-actor";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
-import { soleFlowAddress } from "@/lib/shared/format-event";
+import { compoundV2FlowAddress } from "@/lib/compound-v2/flow-address";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import { cTokenT1Caption, cTokenT1Kind } from "@/lib/compound-v2/head-words";
 import { COMPOUND_V2_HEAD_WORDS } from "@/lib/compound-v2/event-templates";
@@ -73,6 +75,25 @@ export function compoundV2T1Caption(ctx: CompoundV2Context, actionLabel: string)
   });
 }
 
+/** The address that acted for the owner; null where the owner did, and on a
+ *  liquidation or a seizure, whose words say it. */
+export function compoundV2ActedBy({ wallet, context: { data } }: CompoundV2Event): string | null {
+  return data.eventType === "liquidation" || data.eventType.startsWith("seize_")
+    ? null
+    : externalActor({ txFrom: data.txFrom, poolCaller: data.caller }, wallet);
+}
+
+/** An event's word with the account its explanation leaves unnamed: a
+ *  transfer's other one, a liquidator, a seizure's other party. */
+export function compoundV2NamedCaption(event: CompoundV2Event): string {
+  const ctx = event.context.data;
+  const caption = compoundV2T1Caption(ctx, event.actionLabel);
+  const { party } = compoundV2HeadSpec({ ...event, ctx, mode: "row" });
+  return party
+    ? cTokenT1Caption(caption, COMPOUND_V2_HEAD_WORDS, { lead: party.prefix, address: party.address })
+    : caption;
+}
+
 /** A row's words as it reads, its word then its amounts. */
 export function compoundV2RowWords(event: BaseActivityEvent): string {
   if (!isCompoundV2Event(event)) return event.actionLabel;
@@ -111,7 +132,7 @@ export function compoundV2HeadSpec({
         value: covered,
         raw: ctx.assetsDelta ?? undefined,
         symbol: ctx.marketSymbol,
-        address: soleFlowAddress(flows, ctx.marketSymbol),
+        address: compoundV2FlowAddress(flows, ctx.marketSymbol),
         prov: liqDebtRepaidProv(ctx.marketSymbol, coords, ctx.raw?.amount),
         debtSide: true,
       });
@@ -123,7 +144,7 @@ export function compoundV2HeadSpec({
         value: -seized,
         raw: ctx.seizeTokens,
         symbol: collCSym,
-        address: soleFlowAddress(flows, collCSym),
+        address: compoundV2FlowAddress(flows, collCSym),
         prov: seizeTokensProv(collCSym, coords, ctx.raw?.seizeTokens, compoundV2SeizeShareOf(ctx)),
         // A cToken count, named so it does not read as the underlying.
         suffix: collCSym,
@@ -138,7 +159,7 @@ export function compoundV2HeadSpec({
         value: d,
         raw: ctx.cTokensDelta ?? undefined,
         symbol: cSym,
-        address: soleFlowAddress(flows, cSym),
+        address: compoundV2FlowAddress(flows, cSym),
         prov: seizeLegProv(cSym, ctx.eventType, coords, ctx.raw?.cTokens, compoundV2SeizeShareOf(ctx)),
         suffix: cSym,
       });
@@ -157,7 +178,7 @@ export function compoundV2HeadSpec({
         value: d,
         raw: (isCTokenLane ? ctx.cTokensDelta : ctx.assetsDelta) ?? undefined,
         symbol: shown,
-        address: soleFlowAddress(flows, shown),
+        address: compoundV2FlowAddress(flows, shown),
         prov,
         ...(isCTokenLane ? { suffix: cSym } : {}),
       });

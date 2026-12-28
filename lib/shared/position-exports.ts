@@ -5,14 +5,18 @@
 // holds only the newest part of says so in both files, and what the page did
 // not read is "not read".
 
+import type { WholeHistoryFetch } from "@/components/shared/export-menu";
+import { heldSentence } from "@/lib/shared/csv-cover";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CHAINS } from "@/lib/shared/chains";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { csvCell, isoDate } from "@/lib/shared/events-to-csv";
+import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
 import { movedByFlows, type MovedAmount } from "@/lib/shared/moved-amount";
-import { NOT_READ, overviewMarkdown } from "@/lib/shared/overview-markdown";
+import { moreMarkdown, NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { actionCell, fmtUtc, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import { TERM_NOTES } from "@/lib/shared/term-notes";
 import { formatExactDecimal } from "@/lib/utils/format";
 
 export interface PositionExportsInput {
@@ -33,6 +37,10 @@ export interface PositionExportsInput {
   csvFilename: string;
   /** An event's amounts; empty where it moves none. Absent, its token flows. */
   moved?: (e: BaseActivityEvent) => MovedAmount[];
+  /** Whether an event adds to the position or takes from it, null for neither.
+   *  With it the Markdown signs every amount from the position's side; the CSV
+   *  keeps the wallet's. */
+  adds?: (e: BaseActivityEvent) => boolean | null;
   /** The end of the history the page does not hold and nothing counts, or the
    *  sentence for a cut that is at neither end. */
   uncounted?: "older" | "newer" | { said: string } | null;
@@ -42,19 +50,33 @@ export interface PositionExportsInput {
   listNote?: string | null;
   /** The page's tables, after the overview. */
   tables?: () => string[];
+  /** The newest events in the page's sentences, and into `notes` the key of each note their marked words open. */
+  told?: (notes: Set<string>) => ExportedEvent[];
+  /** The whole history for the CSV, where the page holds part of it and has a
+   *  read that answers with all of it; rejects where that read fails. */
+  whole?: () => Promise<WholeHistory>;
+}
+
+export interface WholeHistory {
+  /** Oldest first. */
+  events: BaseActivityEvent[];
+  /** Events the read still left out. */
+  missing: number;
+  moved?: PositionExportsInput["moved"];
 }
 
 /** The page's own menu row takes these (`ExportMenuProps`). */
 export interface PositionExports {
   buildMarkdown: () => string;
   buildCsv: () => string;
+  /** Read before `buildCsv`, which then writes what it answered. */
+  fetchAllEvents?: () => Promise<WholeHistoryFetch>;
   events: BaseActivityEvent[];
   csvFilename: string;
   scopeNote?: string;
 }
 
 const n = (v: number) => v.toLocaleString("en-US");
-const events = (v: number) => `${n(v)} event${v === 1 ? "" : "s"}`;
 
 const cell = (s: string) => s.replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -72,33 +94,45 @@ function amountWords(a: MovedAmount): string {
 const amountCsv = (a: MovedAmount): string =>
   a.exact == null ? amountWords(a) : `${a.symbol} ${a.sign ?? ""}${a.exact}${a.as ? ` ${a.as}` : ""}`;
 
+/** The amounts column's name, with the side its signs are counted from. */
+const amountsHead = (amounts: MovedAmount[], side: "position" | "wallet", minus: string): string =>
+  amounts.some((a) => a.sign) ? `Amounts (+ into the ${side}; ${minus} out of it)` : "Amounts";
+
 /** What the history the page holds leaves out, and what its numbers count
  *  from; null where it holds all of it. */
 export function cutSentence({ tl, uncounted }: Pick<PositionExportsInput, "tl" | "uncounted">): string | null {
-  const held = tl.sortedEvents.length;
-  if (uncounted && typeof uncounted === "object") return uncounted.said;
+  const held = tl.sortedEvents;
+  if (uncounted && typeof uncounted === "object") return `${uncounted.said} ${heldSentence(held)}`;
   if (uncounted === "newer")
-    return (
-      `This list is cut short: it holds the oldest ${events(held)}. The newer ones were not read. ` +
-      `The numbers are places in the whole history.`
-    );
+    return `${heldSentence(held)} Later events may be missing. The numbers are places in the whole history.`;
   if (uncounted === "older")
     return (
-      `This list is cut short: it holds the newest ${events(held)}. The older ones were not read. ` +
+      `${heldSentence(held)} Earlier events may be missing. ` +
       `The numbers count from the oldest event listed and are not places in the whole history.`
     );
   if (tl.olderCount <= 0) return null;
   const least = tl.olderCountIsFloor;
   return (
-    `This list is cut short: it holds the newest ${n(held)} of ${least ? "at least " : ""}${events(tl.olderCount + held)}. ` +
+    `${heldSentence(held, tl.olderCount + held.length, least)} Earlier events are left out. ` +
     (least
       ? "The numbers count from that least total, so an event can stand later in the whole history than its number."
       : "The numbers are places in the whole history.")
   );
 }
 
+const CSV_WHOLE = "The CSV holds every event.";
+
+/** A history held whole, each event at its place in it. */
+function wholeList(sortedEvents: BaseActivityEvent[]): Pick<PositionExportsInput, "tl" | "uncounted"> {
+  const at = new Map(sortedEvents.map((e, i) => [e.id, i + 1]));
+  return {
+    tl: { sortedEvents, eventNumberOf: (e) => at.get(e.id) ?? 0, olderCount: 0, olderCountIsFloor: false },
+    uncounted: null,
+  };
+}
+
 function markdown(p: PositionExportsInput): string {
-  const { tl, moved = (e) => movedByFlows(e.flows) } = p;
+  const { tl, moved = (e) => movedByFlows(e.flows), adds } = p;
   const held = tl.sortedEvents;
   const { origin, pathname, search } = window.location;
   const block = document.querySelector("[data-first-view-block]")?.getAttribute("data-first-view-block");
@@ -115,12 +149,17 @@ function markdown(p: PositionExportsInput): string {
         : rows.length < held.length || cut
           ? `the newest ${listed} of ${total}, oldest first`
           : `all ${listed}, oldest first`;
+  const drawn = document.querySelector("[data-first-view-stack]");
+  const notes = new Set(p.told ? overviewNotes(drawn) : []);
+  const told = p.told?.(notes) ?? [];
+  const counted = p.uncounted || tl.olderCountIsFloor ? null : tl.olderCount + held.length;
+  const said = sentencesNote(told.length, rows.length, counted, cut == null || p.whole != null);
   const out = [
     `# ${p.title}`,
     "",
     `> Snapshot of [this Rails page](${origin}${pathname}${search}) taken ${fmtUtc(Date.now() / 1000)}` +
       `${block ? `, its figures read at block ${n(Number(block))}` : ""}. ` +
-      `"${NOT_READ}" marks a figure the page has no answer for. Not financial advice.`,
+      `"${NOT_READ}" marks a figure the page has no answer for. ${said ? `${said} ` : ""}Not financial advice.`,
     "",
     ...(chain ? [`- **Network:** ${chain.name}`] : []),
     `- **Status:** ${p.status}`,
@@ -128,30 +167,36 @@ function markdown(p: PositionExportsInput): string {
     "",
     "## Overview",
     "",
-    ...(overviewMarkdown(document.querySelector("[data-first-view-stack]")) ?? [
-      "This page does not draw an overview.",
-    ]),
+    ...(overviewMarkdown(drawn) ?? ["This page does not draw an overview."]),
+    ...(p.told ? ["", ...moreMarkdown(drawn)] : []),
     ...(p.tables?.() ?? []),
     "",
+    ...sentencesMarkdown(told),
+    ...notesMarkdown(notes, TERM_NOTES),
   ];
   if (p.historyNotRead) return [...out, `## Events (${NOT_READ})`, "", p.historyNotRead, ""].join("\n");
   out.push(`## Events (${heading})`, "");
   if (cut) out.push(cut, "");
-  if (rows.length < held.length) out.push(`The CSV lists all ${n(held.length)} events the page holds.`, "");
+  if (rows.length < held.length)
+    out.push(p.whole ? CSV_WHOLE : `The CSV has all ${n(held.length)} events the page holds.`, "");
   if (p.listNote) out.push(p.listNote, "");
   if (rows.length > 0) {
-    out.push(`| # | Date | Action | Amounts |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
+    const amounts = (e: BaseActivityEvent): MovedAmount[] => {
+      if (!adds) return moved(e);
+      const into = adds(e);
+      return moved(e).map((a) => (a.sign ? { ...a, sign: into == null ? undefined : into ? "+" : "-" } : a));
+    };
+    const head = amountsHead(rows.flatMap(amounts), adds ? "position" : "wallet", "−");
+    out.push(`| # | Date | Action | ${head} |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
     for (const e of rows)
       out.push(
         `| ${tl.eventNumberOf(e)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, cell(exportActionLabel(e)))} | ` +
-          `${cell(moved(e).map(amountWords).join("; ")) || "none moved"} |${txTail(e)}`,
+          `${cell(amounts(e).map(amountWords).join("; ")) || "none moved"} |${txTail(e)}`,
       );
     out.push("");
   }
   return out.join("\n");
 }
-
-const CSV_HEAD = ["#", "Date (UTC)", "Block", "Action", "Wallet", "Amounts", "Tx Hash", "Explorer"];
 
 function csv(p: PositionExportsInput): string {
   const { tl, moved = (e) => movedByFlows(e.flows) } = p;
@@ -168,17 +213,29 @@ function csv(p: PositionExportsInput): string {
     e.txHash,
     e.etherscanUrl,
   ]);
-  return [CSV_HEAD, ...lead, ...rows]
+  const amounts = amountsHead(tl.sortedEvents.flatMap(moved), "wallet", "-");
+  const head = ["#", "Date (UTC)", "Block", "Action", "Wallet", amounts, "Tx Hash", "Explorer"];
+  return [head, ...lead, ...rows]
     .map((r) => r.map((v) => csvCell(typeof v === "string" ? textCell(v) : v)).join(","))
     .join("\r\n");
 }
 
 /** The ⋮'s export rows for the page. Both files are built at the press. */
 export function positionExports(p: PositionExportsInput): PositionExports {
-  const scopeNote = [cutSentence(p), p.historyNotRead].filter(Boolean).join(" ");
+  const { whole } = p;
+  const scopeNote = [cutSentence(p), whole && CSV_WHOLE, p.historyNotRead].filter(Boolean).join(" ");
+  let got: WholeHistory | null = null;
   return {
     buildMarkdown: () => markdown(p),
-    buildCsv: () => csv(p),
+    buildCsv: () => csv(got ? { ...p, ...wholeList(got.events), moved: got.moved ?? p.moved } : p),
+    ...(whole
+      ? {
+          fetchAllEvents: async () => {
+            got = await whole();
+            return { events: got.events, missing: got.missing };
+          },
+        }
+      : {}),
     events: p.tl.sortedEvents,
     csvFilename: p.csvFilename,
     ...(scopeNote ? { scopeNote } : {}),

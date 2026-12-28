@@ -54,6 +54,8 @@ export type MarkdownHistoryScope = {
 };
 
 type SliceOptions = {
+  /** The most rows listed. */
+  most?: number;
   /** Heading used when nothing is omitted. Default "Activity timeline". */
   title?: string;
   /** Noun for one event — "row" where a protocol's timeline is not 1:1. */
@@ -71,8 +73,8 @@ export function markdownTimelineSlice<T extends BaseActivityEvent>(
   history: MarkdownHistoryScope | undefined,
   opts: SliceOptions = {},
 ): { rows: T[]; heading: string; firstIndex: number } {
-  const { title = "Activity timeline", unit = "event", suffix = "" } = opts;
-  const rows = events.length > MARKDOWN_EVENT_ROWS ? events.slice(-MARKDOWN_EVENT_ROWS) : events;
+  const { title = "Activity timeline", unit = "event", suffix = "", most = MARKDOWN_EVENT_ROWS } = opts;
+  const rows = events.length > most ? events.slice(-most) : events;
   const plural = (v: number) => `${unit}${v === 1 ? "" : "s"}`;
   // A window whose opening balance never arrived knows its own rows and
   // nothing else. It says so: no total, and the numbering is local to what is
@@ -213,13 +215,13 @@ export function exportScopeNote(
   if (round)
     return (
       `The figures cover the ${events.length.toLocaleString("en-US")} events this page holds round its event. ` +
-      `The Markdown snapshot lists the most recent ${listed} of them; the CSV downloads every event.`
+      `The Markdown snapshot lists the most recent ${listed} of them; the CSV holds every event.`
     );
   if (scope.totalEvents == null) {
     return (
       `The summary of everything before this page's window did not load, so the figures cover only the ` +
       `${events.length.toLocaleString("en-US")} events in view. The Markdown snapshot lists the most recent ` +
-      `${listed}; the CSV downloads every event.`
+      `${listed}; the CSV holds every event.`
     );
   }
   const total = scope.totalEvents.toLocaleString("en-US");

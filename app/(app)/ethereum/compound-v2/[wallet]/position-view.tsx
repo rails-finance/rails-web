@@ -41,6 +41,8 @@ import {
   WHOLE_HISTORY,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { heldTimeline, readExportPage } from "@/lib/shared/export-page";
+import { tellCompoundV2Event } from "@/lib/compound-v2/export-events";
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -70,11 +72,12 @@ import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddr } from "@/lib/shared/format-event";
 import type { CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
 import { compoundV2WithLiveDebts } from "@/lib/compound-v2/live-view";
+import { compoundV2Underlying } from "@/lib/compound-v2/underlying";
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
-import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider, unseenDebtOf } from "@/components/shared/unlisted-debt-context";
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { compoundV2PeakLines, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
@@ -418,14 +421,13 @@ export default function CompoundV2PositionView({
 
   // The top row's price dropdown: the on-chain oracle price of each
   // market the account currently touches. Deduped by the underlying token
-  // (the two WBTC markets share one asset; cETH keys on its own market).
+  // (the two WBTC markets share one asset; cETH's is native ETH).
   const stripAssets = useMemo<LatestPriceAsset[]>(() => {
     if (!view || view.status !== "open") return [];
     const seen = new Set<string>();
     const out: LatestPriceAsset[] = [];
     for (const r of [...view.supplies, ...view.borrows]) {
-      const cat = COMPOUND_V2_MARKET_BY_KEY[r.market];
-      const address = (cat?.underlying ?? cat?.ctoken ?? r.market).toLowerCase();
+      const address = (compoundV2Underlying(r.market) ?? r.market).toLowerCase();
       if (seen.has(address)) continue;
       seen.add(address);
       const p = view.priceByMarket?.[r.market];
@@ -444,6 +446,9 @@ export default function CompoundV2PositionView({
     return out;
   }, [view]);
 
+  const history = { events: v2Events, folders: servedFolders };
+  const unlisted = cardView == null ? [] : unlistedOf(cardView, live, history);
+  const exportScope = markdownHistoryScope(exported.window, exported.events, exported.folders);
   const exports = liveView
     ? compoundV2Exports({
         wallet,
@@ -459,8 +464,13 @@ export default function CompoundV2PositionView({
           params: { wallet },
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
-        history: markdownHistoryScope(exported.window, exported.events, exported.folders),
+        history: exportScope,
         scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
+        page: () =>
+          readExportPage(
+            heldTimeline(exported.events, exportScope),
+            tellCompoundV2Event(siblingsByTx, unseenDebtOf(unlisted)),
+          ),
       })
     : null;
 
@@ -511,9 +521,8 @@ export default function CompoundV2PositionView({
         </div>
       ),
     );
-  const history = { events: v2Events, folders: servedFolders };
   return (
-    <UnseenDebtProvider debts={cardView == null ? [] : unlistedOf(cardView, live, history)}>
+    <UnseenDebtProvider debts={unlisted}>
       <CompoundV2PositionPage
         liveOut={!chainSettled}
         wallet={wallet}

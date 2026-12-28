@@ -61,7 +61,7 @@ import {
   type FlowUnsure,
   type FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { aaveV3EventLegs, aaveV3LiquidationTxs } from "@/lib/aave-v3/chain-truth-tower";
+import { aaveV3EventLegs, aaveV3LiquidationTxs, withATokenRepayLeg } from "@/lib/aave-v3/chain-truth-tower";
 import { aaveV3PriceNote } from "@/lib/aave-v3/price-notes";
 import {
   AAVE_V3_FLOW_BUCKETS,
@@ -70,7 +70,6 @@ import {
   aaveV3LegBucket,
   countsTx,
   aaveFamilyByOther,
-  withATokenRepayLeg,
 } from "@/lib/aave-v3/flows-timeline";
 
 const DAY_S = 86_400;

@@ -56,6 +56,7 @@ import { folderFlows, mergeFlowBuckets } from "@/lib/shared/timeline-folder-redu
 import type { Provenance } from "@/components/shared/provenance";
 import { v3Brand, v3Possessive, type V3Protocol } from "./protocol-name";
 import { laneFor, splitHeld, type AaveLaneInterest } from "./lane-interest";
+import { interestKey, valueInterest, type PastInterest, type PastInterestByLane } from "./interest-at-events";
 import { laneInterestProv, laneNetProv } from "@/lib/aave-v3/event-provenance";
 import { isAaveCollector } from "./liquidation-fee";
 import { getProtocolContract } from "@/lib/shared/known-infrastructure";
@@ -140,6 +141,9 @@ export interface ReserveFlows {
    *  to the wallet, or swapped into another reserve. Summed from the loaded
    *  rows only (the index's summary has no such leg). */
   soldToRepay?: number;
+  /** aTokens a repay burned in place of tokens from the wallet: the same
+   *  amount is in `repaid`. */
+  usedToRepay?: number;
   withdrawnSwapped?: number;
   swappedOut?: number;
   /** aToken transfers: in from another account, out to one. A transfer to a
@@ -153,9 +157,9 @@ export interface ReserveFlows {
   repaidBySwap?: number;
   /** Per leg, the part of its amount whose events carried an oracle price at
    *  their block, and that part's value at those prices. A leg summed
-   *  elsewhere (an opening balance, a folder) has none; the tower values the
-   *  rest of a leg at today's price. `leftOut`: an event behind it has no price
-   *  within 7 days, `usd` leaves it out, and the leg has no value. */
+   *  elsewhere (an opening balance, a folder) has none. A leg with a part of no
+   *  price has no value: a past event is never valued at today's price.
+   *  `leftOut`: no price within 7 days of an event behind it. */
   atEvent?: Partial<Record<FlowLeg, { amount: number; usd: number; leftOut?: true }>>;
   /** Of `liquidatedCollateral`, the liquidation fee sent to the Aave treasury. */
   treasuryFee?: number;
@@ -176,6 +180,7 @@ export type FlowLeg =
   | "liquidatedDebt"
   | "writtenOff"
   | "soldToRepay"
+  | "usedToRepay"
   | "withdrawnSwapped"
   | "swappedOut"
   | "transferredIn"
@@ -212,6 +217,7 @@ function decimalsOf(events: BaseActivityEvent[] | undefined, address: string): n
 /** The legs only the loaded rows carry (the index's summary sums none). */
 const WINDOW_LEGS = [
   "soldToRepay",
+  "usedToRepay",
   "withdrawnSwapped",
   "swappedOut",
   "transferredIn",
@@ -229,6 +235,7 @@ const supplyOut = (r: ReserveFlows): number =>
   r.withdrawn +
   r.liquidatedCollateral +
   legOf(r, "soldToRepay") +
+  legOf(r, "usedToRepay") +
   legOf(r, "withdrawnSwapped") +
   legOf(r, "swappedOut") +
   legOf(r, "transferredOut");
@@ -429,6 +436,16 @@ export const AAVE_V3_CLASSIFIER: AaveFamilyClassifier = {
   legs: aaveV3EventLegs,
 };
 
+/** The collateral leg of a repay made with aTokens, added to the event's own
+ *  legs: the repaid leg's asset, amount and price, on the collateral side. A
+ *  repay-with-collateral swap is a swap event, whose legs stay as they are. */
+export function withATokenRepayLeg(ev: BaseActivityEvent, legs: AaveV3EventLeg[]): AaveV3EventLeg[] {
+  const ctx = ev.context?.data as { eventType?: string; useATokens?: boolean } | undefined;
+  if (ctx?.eventType !== "repay" || ctx.useATokens !== true) return legs;
+  const repaid = legs.find((l) => l.leg === "repaid" && !l.fromCollateral);
+  return repaid ? [...legs, { ...repaid, leg: "usedToRepay" }] : legs;
+}
+
 /** Per reserve, the lifetime flows the events' legs add up to. */
 export function reduceAaveFamilyLifetime(
   events: BaseActivityEvent[],
@@ -452,7 +469,7 @@ export function reduceAaveFamilyLifetime(
   };
   const liqTxs = classifier.liquidationTxs(events);
   for (const ev of events)
-    for (const l of classifier.legs(ev, liqTxs)) {
+    for (const l of withATokenRepayLeg(ev, classifier.legs(ev, liqTxs))) {
       const r = get(l.symbol, l.address);
       if (l.leg) addLeg(r, l.leg, l.amount, l.price);
       if (l.treasuryFee) r.treasuryFee = (r.treasuryFee ?? 0) + l.amount;
@@ -557,7 +574,8 @@ export function aaveV3LifetimeWithOpening(
     for (const leg of LEGS) r[leg] += scaled[leg] ?? 0;
   }
   // A leg summed outside the loaded rows has no event price: only the loaded
-  // rows' priced part rides along, and the tower values the rest today.
+  // rows' priced part rides along, and the leg has no value until the route's
+  // sums land (`lifetimeFromSeries`).
   for (const [symbol, windowFlows] of reduceAaveFamilyLifetime(events, classifier)) {
     if (refused.has(symbol)) continue;
     const r = get(symbol, windowFlows.address);
@@ -860,6 +878,17 @@ export type AaveV3TowerData = ChainTruthTowerData & {
   liquidationFeeZero?: true;
   /** The assets with an event that no price within 7 days values: the ledger is in tokens. */
   noNearPrice?: string[];
+  /** The assets with an event whose price was not read: the ledger is in tokens. */
+  priceNotRead?: string[];
+  /** Interest the dollar figures leave out, in tokens. `withheld`: it would
+   *  move the side's price change, which is then not stated. */
+  interestUnpriced?: {
+    side: "supply" | "debt";
+    symbol: string;
+    amount: number;
+    why: "no-near" | "not-read";
+    withheld?: true;
+  }[];
   /** The tokens whose flows and interest do not reach what is held or owed,
    *  and by how much. The side then states no price change. */
   unexplained?: { side: "supply" | "debt"; symbol: string; amount: number }[];
@@ -879,6 +908,15 @@ export function computeAaveV3Economics(
    *  0033). A side holding one reserve splits into that net and the interest
    *  on top, transfers included, with no conservation gate. */
   laneInterest?: readonly AaveLaneInterest[] | null,
+  /** Interest up to each balance's last event at its events' prices, from the
+   *  route's day rows (`interestFromSeries`), and whether `events` is the whole
+   *  history (by default, where no lifetime is given). */
+  past: {
+    days?: PastInterestByLane;
+    rowsWhole?: boolean;
+    /** The route's assets: a reserve with no row on the page has its decimals here. */
+    assets?: Record<string, { decimals: number }>;
+  } = {},
 ): AaveV3TowerData {
   const prices = view.priceByAddress;
   const usdOf = (address: string | undefined, amount: number): number | null => {
@@ -904,10 +942,11 @@ export function computeAaveV3Economics(
 
   // Interest rows beside the flows, at the prices it accrued at: each row's
   // interest since the balance last moved, valued at that row's oracle price
-  // (the stretch it closes); what accrued since the last row at today's. The
-  // interest segment of a debt still owed is part of what is owed now and
-  // stays at today's price.
-  const interestAtEvent = new Map<string, { amount: number; usd: number }>();
+  // (the stretch it closes), or from the route's day rows where those cover
+  // more; what accrued since the last event at today's. The interest segment
+  // of a debt still owed is part of what is owed now and stays at today's price.
+  const interestRows = new Map<string, PastInterest>();
+  const interestUnpriced: (NonNullable<AaveV3TowerData["interestUnpriced"]>[number] & { now: number | null })[] = [];
   for (const e of events ?? []) {
     if (!isAaveV3Event(e)) continue;
     const c = e.context.data;
@@ -923,23 +962,39 @@ export function computeAaveV3Economics(
     ];
     for (const [sym, side, amt, px] of legs) {
       const n = Number(amt ?? "0");
-      if (!sym || !(n > 0) || px == null || !(px > 0)) continue;
+      if (!sym || !(n > 0)) continue;
       const key = `${side}:${sym}`;
-      const cur = interestAtEvent.get(key) ?? { amount: 0, usd: 0 };
-      interestAtEvent.set(key, { amount: cur.amount + n, usd: cur.usd + n * px });
+      const cur = interestRows.get(key) ?? { amount: 0, usd: 0, unpriced: 0 };
+      if (px != null && px > 0) {
+        cur.amount += n;
+        cur.usd += n * px;
+      } else cur.unpriced += n;
+      interestRows.set(key, cur);
     }
   }
+  const decimalsIn = (address: string): number | undefined =>
+    decimalsOf(events, address) ?? past.assets?.[address.toLowerCase()]?.decimals;
   const interestUsd = (
     side: "supply" | "debt",
     symbol: string,
     address: string | undefined,
     amount: number,
   ): number | null => {
-    const at = interestAtEvent.get(`${side}:${symbol}`);
-    if (!at || at.amount <= DUST) return usdOf(address, amount);
-    if (at.amount >= amount) return at.usd * (amount / at.amount);
-    const rest = usdOf(address, amount - at.amount);
-    return rest == null ? null : at.usd + rest;
+    const lane = address ? laneFor(laneInterest, address, side) : undefined;
+    const held = (side === "supply" ? view.supplies : view.borrows).find(
+      (h) => h.address.toLowerCase() === address?.toLowerCase(),
+    );
+    const decimals = held?.decimals ?? (address ? decimalsIn(address) : undefined);
+    const v = valueInterest({
+      amount,
+      toLast: lane && decimals != null ? Number(lane.interest) / 10 ** decimals : null,
+      rows: interestRows.get(`${side}:${symbol}`),
+      days: address ? past.days?.get(interestKey(side, address)) : undefined,
+      rowsWhole: past.rowsWhole ?? precomputedLifetime == null,
+      now: usdOf(address, 1),
+    });
+    if (v.unpriced) interestUnpriced.push({ side, symbol, ...v.unpriced, now: usdOf(address, 1) });
+    return v.usd;
   };
 
   // Tokens whose decimals did not load are left out of every line and total,
@@ -977,8 +1032,8 @@ export function computeAaveV3Economics(
         : null,
     leftOut,
   );
-  // A flow's value: the part whose events carried a price at that event's
-  // oracle price, the rest at today's.
+  // A flow's value: each event at its block's oracle price or the nearest
+  // within 7 days. With a part that has none, the flow has no value.
   const settledAtEvent = (r: ReserveFlows, leg: FlowLeg): boolean => {
     const amount = r[leg] ?? 0;
     const p = r.atEvent?.[leg];
@@ -987,23 +1042,23 @@ export function computeAaveV3Economics(
   const legUsd = (r: ReserveFlows, leg: FlowLeg): number | null => {
     const amount = r[leg] ?? 0;
     const p = r.atEvent?.[leg];
-    if (p?.leftOut) return null;
-    if (!p || p.amount <= DUST) return usdOf(r.address, amount);
-    if (settledAtEvent(r, leg)) return p.usd;
-    const rest = usdOf(r.address, amount - p.amount);
-    return rest == null ? null : p.usd + rest;
+    if (amount <= DUST) return 0;
+    if (!p || p.leftOut) return null;
+    return settledAtEvent(r, leg) ? p.usd : null;
   };
   /** A flow with no dollar figure says why. */
   const withReason = (prov: Provenance, r: ReserveFlows, leg: FlowLeg): Provenance =>
-    r.atEvent?.[leg]?.leftOut
-      ? {
+    legUsd(r, leg) != null
+      ? prov
+      : {
           ...prov,
           summary: [
             prov.summary,
-            `No dollar figure: an event in it has no ${r.symbol} price within ${NEAR_DAYS} days.`,
+            r.atEvent?.[leg]?.leftOut
+              ? `No dollar figure: an event in it has no ${r.symbol} price within ${NEAR_DAYS} days.`
+              : `No dollar figure: the ${r.symbol} price at an event in it was not read.`,
           ].join(" "),
-        }
-      : prov;
+        };
   const flowLines = (leg: FlowLeg, flow: AaveV3LifetimeFlow, keyPrefix: string): TowerLine[] =>
     lifetime
       ? [...lifetime.values()]
@@ -1023,6 +1078,7 @@ export function computeAaveV3Economics(
   const collExited = [
     ...flowLines("withdrawn", "withdrawn", "coll-withdrawn"),
     ...labelled(flowLines("soldToRepay", "sold to repay", "coll-sold"), "Sold to repay"),
+    ...labelled(flowLines("usedToRepay", "used to repay", "coll-used"), "Used to repay"),
     ...labelled(
       flowLines("withdrawnSwapped", "withdrawn and swapped", "coll-withdrawn-swapped"),
       "Withdrawn and swapped",
@@ -1141,7 +1197,7 @@ export function computeAaveV3Economics(
         const held = (side === "supply" ? view.supplies : view.borrows).find(
           (h) => h.address.toLowerCase() === lane.reserve,
         );
-        const decimals = held?.decimals ?? decimalsOf(events, lane.reserve);
+        const decimals = held?.decimals ?? decimalsIn(lane.reserve);
         if (!f || decimals == null || leftOut.has(f.symbol)) return [];
         // A reserve still held: its balance now less the lane's net, so the
         // interest since the lane's last move is in it too and the lines
@@ -1277,6 +1333,10 @@ export function computeAaveV3Economics(
     .filter((r) => Object.values(r.atEvent ?? {}).some((p) => p?.leftOut))
     .map((r) => r.symbol);
 
+  const priceNotRead = [...(lifetime?.values() ?? [])]
+    .filter((r) => !noNearPrice.includes(r.symbol) && FLOW_LEGS.some((leg) => legUsd(r, leg) == null))
+    .map((r) => r.symbol);
+
   // Lifetime inflow (the faded side bar) — USD when valued; a token amount is
   // only meaningful when one reserve flowed, else suppressed.
   const inflow = (leg: FlowLeg): number => {
@@ -1333,6 +1393,14 @@ export function computeAaveV3Economics(
         ? usdSum(collExited) + usdSum(collLiquidated)
         : usdSum(debtExited) + usdSum(debtLiquidated) + usdSum(debtWrittenOff);
     const change = heldUsd - (inUsd - outUsd);
+    // Interest left out is part of this difference: under half a percent of it,
+    // no digit shown would move.
+    const without = interestUnpriced.filter((i) => i.side === side);
+    const worth = without.reduce((s, i) => s + i.amount * (i.now ?? Infinity), 0);
+    if (worth > 0 && worth >= Math.abs(change) * 0.005) {
+      for (const i of without) i.withheld = true;
+      return null;
+    }
     if (Math.abs(change) < 0.5) return null;
     return {
       key: `${side}-price-change`,
@@ -1396,6 +1464,18 @@ export function computeAaveV3Economics(
     ...(notLoaded.length > 0 ? { notLoaded } : {}),
     flowsPricedAtEvents: valued && flowsAtEventPrices,
     ...(noNearPrice.length > 0 ? { noNearPrice } : {}),
+    ...(priceNotRead.length > 0 ? { priceNotRead } : {}),
+    ...(valued && interestUnpriced.length > 0
+      ? {
+          interestUnpriced: interestUnpriced.map(({ side, symbol, amount, why, withheld }) => ({
+            side,
+            symbol,
+            amount,
+            why,
+            ...(withheld ? { withheld } : {}),
+          })),
+        }
+      : {}),
     ...(unexplained.length > 0 ? { unexplained } : {}),
     ...(liquidationSplit.length > 0 ? { liquidationSplit } : {}),
     ...(liquidationFeeZero ? { liquidationFeeZero: true as const } : {}),

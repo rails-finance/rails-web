@@ -29,10 +29,10 @@ export async function GET(request: NextRequest) {
       listedTokenKeys().catch(() => [] as string[]),
     ]);
     const list = built?.list ?? (await fetchAssetPricesServer(ip));
-    const cards = built?.cards ?? null;
+    const cards = built?.listsUnread.length === 0 ? built.cards : null;
     const priced = new Set(list.rows.flatMap((r) => r.chains.map((c) => `${c}:${r.token}`)));
     const unpriced = listed.filter((k) => !priced.has(k));
-    // Where the cards were not read, every row keeps its link (the resolver
+    // Where the cards or an explorer's list were not read, every row keeps its link (the resolver
     // sends a token with no page back).
     const paged = cards
       ? new Set(

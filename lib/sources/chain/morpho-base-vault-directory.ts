@@ -31,11 +31,11 @@
 // cheap beside `totalAssets()`, so the chunk count stands. A V1.0 vault
 // reverts on it, and a revert or a failure is null on the row, never zero.
 //
-// CACHED FOR FIVE MINUTES, WITH THE BLOCK STATED. The directory is the same
+// CACHED FOR TEN MINUTES, WITH THE BLOCK STATED. The directory is the same
 // question for every reader and it is the section's most expensive read, so it
-// goes through Next's data cache (`unstable_cache`, revalidate 300s) and the
+// goes through Next's data cache (`unstable_cache`, revalidate 600s) and the
 // page prints the block the cached reading was taken at — a reader who lands on
-// a four-minute-old directory is told which block it describes. The holder
+// a nine-minute-old directory is told which block it describes. The holder
 // lookup on the same page is NOT cached: it is per address, and stays a read
 // at the head on every request.
 //
@@ -57,7 +57,7 @@
 // and vaults are grouped by asset so no two quantities of different things are
 // ever placed in one ordered list.
 
-import { unstable_cache } from "next/cache";
+import { forReader, keptHourly } from "@/lib/api/kept-hourly";
 import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
@@ -100,10 +100,10 @@ const ONE_SHARE = BigInt(10) ** BigInt(18);
  *  the count is a fact about the code. */
 const DIRECTORY_REQUESTS = 10;
 
-/** How long a directory reading is served before it is re-read: five minutes.
+/** How long a directory reading is served before it is re-read: ten minutes.
  *  The page states the block it was read at, so a cached reading is never
  *  passed off as the head. */
-export const DIRECTORY_REVALIDATE_SECONDS = 300;
+export const DIRECTORY_REVALIDATE_SECONDS = 600;
 
 type Call = { status: string; result?: unknown };
 const ok = (r: Call | undefined): unknown => (r?.status === "success" ? r.result : undefined);
@@ -193,7 +193,8 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
   try {
     const client = vaultHeadClient("morpho-vault-directory", chainId);
     // ONE block read; every call below is pinned to it.
-    const blockNumber = await client.getBlockNumber();
+    const block = await client.getBlock();
+    const blockNumber = block.number;
 
     const size = Math.ceil(roster.length / DIRECTORY_REQUESTS);
     const chunks = Array.from({ length: DIRECTORY_REQUESTS }, (_, i) => roster.slice(i * size, (i + 1) * size)).filter(
@@ -275,7 +276,7 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
       const liquidity = await readMetaMorphoIlliquid(
         client,
         chainId,
-        blockNumber,
+        block,
         funded.map((r) => r.address.toLowerCase()),
         queues,
       );
@@ -308,7 +309,7 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
 }
 
 /** Is any row's `totalAssets` a real figure? A stale reading must not be
- *  cached for five minutes — the next request should try the chain again. */
+ *  cached for ten minutes — the next request should try the chain again. */
 const isReadable = (d: MorphoBaseVaultDirectoryResponse) =>
   !d.chainStale && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
@@ -320,15 +321,16 @@ const sharedRead = (chainId: MetaMorphoChainId) =>
 // An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
 // The arguments are part of the cache key, so each chain is its own entry. The
 // key's version moves when a row gains a field (the queue, ui-jobs 549 step 4).
-const cachedDirectory = unstable_cache(sharedRead, ["morpho-base-vault-directory", "2"], {
+const cachedDirectory = keptHourly("metamorpho-vault-directory", sharedRead, {
+  version: "2",
   revalidate: DIRECTORY_REVALIDATE_SECONDS,
 });
 
 /**
- * Every catalogued vault on `chainId` at one pinned block, cached for five
+ * Every catalogued vault on `chainId` at one pinned block, cached for ten
  * minutes. A failed read is returned stale and NOT cached — `unstable_cache`
  * would otherwise serve the failure for the whole window — so a reader after a
- * blip gets a fresh attempt.
+ * blip gets a fresh attempt. No answer is older than an hour (kept-hourly.ts).
  */
 export async function loadMetaMorphoVaultDirectory(
   chainId: MetaMorphoChainId,
@@ -336,6 +338,14 @@ export async function loadMetaMorphoVaultDirectory(
   const cached = await cachedDirectory(chainId);
   if (isReadable(cached)) return cached;
   return sharedRead(chainId);
+}
+
+/** The same for a page a reader waits on: stale past 15 s. */
+export async function metaMorphoVaultDirectoryForReader(
+  chainId: MetaMorphoChainId,
+): Promise<MorphoBaseVaultDirectoryResponse> {
+  const roster = loadMetaMorphoVaultRoster(chainId);
+  return forReader(loadMetaMorphoVaultDirectory(chainId), async () => empty(await roster));
 }
 
 /** Base's directory: `loadMetaMorphoVaultDirectory(8453)`. */

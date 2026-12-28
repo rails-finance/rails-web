@@ -134,7 +134,7 @@
         "kind": "troves",
         "collateralUsd": 1061087.6372340524,
         "debtUsd": 287963.5,
-        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdSource": "a price worked out from Chainlink's feeds, debt in BOLD",
         "usdOwnOracle": true,
         "buffer": 0.701476259938622,
         "riskFigure": {

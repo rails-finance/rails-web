@@ -10,6 +10,7 @@
 // A figure about one position belongs at T2 or T3, never here.
 
 import type { LearnMoreContent, LearnMoreLink } from "@/components/shared/learn-more-modal";
+import { feePercent, protocolFeeNow, type ProtocolFeeStep } from "@/lib/alchemix/protocol-fee";
 import { ALCHEMIX_V2_DOCS } from "@/lib/alchemix/transmuter-words";
 
 const DOCS = "https://docs.alchemix.fi";
@@ -346,7 +347,16 @@ export function alchemixPositionContent(status: string, infoHref: string): Learn
 
 /** The Lifetime flows "?": what the bars and the line add up, in which unit,
  *  and what they leave out. */
-export const ALCHEMIX_LIFETIME_FLOWS: LearnMoreContent = {
+/** The market's redemption fee now, and where it was read. */
+function feeWords(fee: ProtocolFeeStep | null): string {
+  if (!fee) return "The market's redemption fee was not read.";
+  const read = `read from the Alchemist at block ${fee.lastRead.block.toLocaleString("en-US")} on ${fee.lastRead.date}`;
+  return fee.bps === 0
+    ? `This market charges no redemption fee now, ${read}.`
+    : `This market's redemption fee is ${feePercent(fee.bps)} of the shares a redemption takes, ${read}.`;
+}
+
+export const alchemixLifetimeFlows = (chainId: number, lineKey: string): LearnMoreContent => ({
   title: "About the lifetime flows",
   intro:
     "The bars add up every event of this position over its whole life, and the line under them draws what it held and owed at the end of each day. Every figure is in the asset under the vault (USDC or WETH): the collateral at the vault's share price, each unit of the synthetic owed counted as one unit of that asset, as the Alchemist counts it. No dollar figure is used.",
@@ -360,7 +370,7 @@ export const ALCHEMIX_LIFETIME_FLOWS: LearnMoreContent = {
   details: [
     {
       bold: "Redemptions",
-      text: "a redemption belongs to the whole market and names no position. What it cleared and took from this position is the difference of the readings either side of it, never a figure from its own event.",
+      text: `a redemption belongs to the whole market and names no position. It clears part of each position's debt and takes collateral worth that much, plus the market's redemption fee where it charges one. What one position lost is the difference of the readings either side of it. ${feeWords(protocolFeeNow(chainId, lineKey))}`,
     },
     {
       bold: "Repays",
@@ -375,12 +385,12 @@ export const ALCHEMIX_LIFETIME_FLOWS: LearnMoreContent = {
       text: "at the liquidation threshold anyone can liquidate, and it costs 1.5% of the collateral above the debt. The collateral repays debt until the LTV is back below the max LTV. Where it no longer covers the debt, or the whole market is below its minimum collateralization, all the debt is cleared from it.",
     },
     {
-      bold: "Interest",
-      text: "none accrues on an Alchemix debt, so no carrying cost is drawn.",
+      bold: "Yield and interest",
+      text: "the vault's yield raises what one of its shares is worth, and with it the collateral's worth. No interest accrues on an Alchemix debt, so no carrying cost is drawn.",
     },
   ],
   links: [ALCHEMIX_DOCS.selfRepayingLoans, ALCHEMIX_DOCS.transmuter, ALCHEMIX_DOCS.fees],
-};
+});
 
 /** The one modal a V2 row carries on a V3 position's timeline. */
 export const ALCHEMIX_V2: LearnMoreContent = {

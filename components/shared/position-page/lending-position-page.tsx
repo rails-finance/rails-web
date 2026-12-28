@@ -94,8 +94,3 @@ export function LendingPositionPage({
     />
   );
 }
-
-/** The Explanation's words on the flows, in the pane's muted text. */
-export function FlowsText({ children }: { children: ReactNode }) {
-  return <div className="space-y-2 text-sm text-rb-500">{children}</div>;
-}

@@ -42,6 +42,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { interestFromSeries } from "@/lib/aave-v3/interest-at-events";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3PositionView } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
@@ -1367,9 +1368,34 @@ test("Aave V3, served as folders: the ledger reads the route's totals and meets 
   const { off, checked } = ledgerAgainstBars(ledger, f.series, prices);
   assert.deepEqual(off, []);
   assert.ok(checked >= 5, `${checked} rows checked`);
-  // With the flows whole, the collateral column states its price change.
-  assert.ok(ledger.collateral.priceChange != null, "a collateral price change");
+  // The saved answer has no indexes, so interest in the folders is not read:
+  // it is named, no line takes today's price for it, and no price change stands.
+  assert.deepEqual(
+    ledger.interestUnpriced?.map((i) => [i.side, i.symbol, i.why]),
+    [["supply", "WETH", "not-read"]],
+  );
+  assert.equal(ledger.collateral.priceChange, null);
+  // With it read, the collateral column states its price change.
+  const read = computeAaveV3Economics(view, f.events, undefined, lifetime, f.laneInterest, {
+    days: interestAt(f.laneInterest, f.series, prices),
+  });
+  assert.equal(read.interestUnpriced, undefined);
+  assert.ok(read.collateral.priceChange != null, "a collateral price change");
 });
+
+/** Each lane's interest as the day rows would give it, every stretch at `prices`. */
+function interestAt(
+  lanes: AaveLaneInterest[],
+  series: FlowSeries,
+  prices: Record<string, number>,
+): ReturnType<typeof interestFromSeries> {
+  return new Map(
+    lanes.map((l) => {
+      const amount = Number(l.interest) / 10 ** (series.assets[l.reserve]?.decimals ?? 18);
+      return [`${l.axis}:${l.reserve}`, { amount, usd: amount * prices[l.reserve], unpriced: 0 }];
+    }),
+  );
+}
 
 /** The debt column adds up to what is owed: in + interest − out ± price change. */
 function debtAddsUp(ledger: ReturnType<typeof computeAaveV3Economics>): void {
@@ -1427,7 +1453,7 @@ test("SparkLend 0x685f…128c: repayments over borrowing leave no negative princ
   for (const [name, ledger] of [
     ["rows", computeSparkEconomics(view, events)],
     ["route", computeSparkEconomics(view, undefined, lifetime)],
-    ["route, lanes", computeSparkEconomics(view, events, lifetime, lanes)],
+    ["route, lanes", computeSparkEconomics(view, events, lifetime, lanes, { days: interestAt(lanes, series, prices) })],
   ] as const) {
     const d = ledger.debt;
     assert.ok(ledger.valued, name);

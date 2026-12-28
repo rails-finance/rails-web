@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { FirstViewWithReceipts, NoAmount } from "@/components/shared/first-view/card-extras";
 import {
+  GLANCE_NOT_READ,
   NOT_READ,
   glanceSharePct,
   type FirstViewFigure,
@@ -18,22 +19,26 @@ import {
 } from "@/components/shared/first-view/slots";
 import { Prov } from "@/components/shared/provenance";
 import { ThenNowTable } from "@/components/shared/then-now-table";
+import { Unplaced } from "@/components/protocol/balancer/balancer-flows-explanation";
 import { balancerTable } from "@/components/protocol/balancer/balancer-readout";
 import { formatDate } from "@/lib/date";
 import { balChain } from "@/lib/balancer/chains";
 import { BPT } from "@/lib/balancer/explorer";
-import { balTotals, type BalEvent, type BalGrowth } from "@/lib/balancer/position-events";
+import { units } from "@/lib/balancer/position";
+import { balSent, balTotals, tailUnreadWords, type BalEvent, type BalGrowth } from "@/lib/balancer/position-events";
 import {
   balEventProv,
   cardProv,
   growthProv,
+  holdingUnread,
   lineProv,
+  sentProv,
   stakedProv,
   totalProv,
   type BalReceiptContext,
 } from "@/lib/balancer/provenance";
 import { CARD_WORDS, LABEL, OVERVIEW as W, listed, rateSub } from "@/lib/balancer/words";
-import { chainMeta, type ChainId } from "@/lib/shared/chains";
+import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -64,7 +69,9 @@ export function BalancerFirstView({
   const { p, r } = c;
   const session = balChain(p.chainId).session;
   const noun = POSITION_NOUN[session];
-  const open = p.now.shares > 0;
+  // The page's block finds none, and where the wallet's BPT went is not read.
+  const unread = holdingUnread(c);
+  const open = p.now.shares > 0 || unread;
   const never = !open && events.length === 0;
   // The oldest moves of a long history are not read, so its first event is not known.
   const whole = r.transfers?.complete === true;
@@ -123,7 +130,7 @@ export function BalancerFirstView({
   };
 
   // ── the figures ────────────────────────────────────────────────────────────
-  const gauge = (address: string) => (
+  const address = (address: string) => (
     <a
       key={address}
       href={`${chainMeta(p.chainId as ChainId).explorerBase}/address/${address}`}
@@ -159,16 +166,18 @@ export function BalancerFirstView({
               {`${num(split.staked.shares)} ${BPT}`}
             </Prov>
           ),
-          under: <>in gauge {split.staked.gauges.map((g, i) => [i > 0 && ", ", gauge(g)])}</>,
+          under: <>in gauge {split.staked.gauges.map((g, i) => [i > 0 && ", ", address(g)])}</>,
         },
       ]
-    : [
-        {
-          label: "BPT held",
-          tip: W.heldTip,
-          value: <Prov info={lineProv("shares", "yours", c)!}>{`${num(p.now.shares)} ${BPT}`}</Prov>,
-        },
-      ];
+    : unread
+      ? [{ label: "BPT held", tip: W.heldTip, value: "—", unavailable: true, under: NOT_READ }]
+      : [
+          {
+            label: "BPT held",
+            tip: W.heldTip,
+            value: <Prov info={lineProv("shares", "yours", c)!}>{`${num(p.now.shares)} ${BPT}`}</Prov>,
+          },
+        ];
   const began: FirstViewFigure[] = p.firstAdd
     ? [
         {
@@ -186,7 +195,8 @@ export function BalancerFirstView({
             ...(whole
               ? {
                   value: <Prov info={balEventProv("bpt", first, c)}>{formatDate(first.time)}</Prov>,
-                  under: CARD_WORDS.byTransferSub,
+                  // An add above the index's reach may not be in the list.
+                  ...(r.tail?.unread ? {} : { under: CARD_WORDS.byTransferSub }),
                 }
               : { value: "—", unavailable: true as const, under: W.older }),
           },
@@ -212,7 +222,15 @@ export function BalancerFirstView({
   ];
 
   const where = `${LABEL}'s ${p.symbol} pool`;
-  const summary = never ? (
+  const { unplaced } = c;
+  const tail = r.tail?.unread && r.transfers ? tailUnreadWords(r.transfers.throughBlock) : null;
+  const left = unplaced && <Unplaced u={unplaced} c={c} />;
+  const sent = open ? null : balSent(events);
+  const summary = unread ? (
+    <>
+      {W.unread(where)} {left} {tail}
+    </>
+  ) : never ? (
     <>This wallet has never held BPT, the shares of {where}.</>
   ) : !open ? (
     <>
@@ -220,12 +238,33 @@ export function BalancerFirstView({
       {whole
         ? `Its first event was on ${formatDate(first.time)}, and its last on ${formatDate(last.time)}.`
         : `Its last event was on ${formatDate(last.time)}.`}
+      {sent && (
+        <span data-balancer-sent="">
+          {" "}
+          It sent {whole ? "" : "at least "}
+          <Prov info={sentProv(sent, c)}>{`${num(units(sent.raw, 18))} ${BPT}`}</Prov> to{" "}
+          {sent.to.length === 1 ? address(sent.to[0]) : `${sent.to.length.toLocaleString("en-US")} other addresses`}
+          {sent.events.length === 1 ? " on " : ", last on "}
+          <a
+            href={explorerUrl(p.chainId as ChainId, "tx", sent.events[sent.events.length - 1].txHash)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={INLINE_LINK}
+          >
+            {formatDate(sent.events[sent.events.length - 1].time)}
+          </a>
+          . {W.sentOn}
+        </span>
+      )}
+      {tail && <> {tail}</>}
     </>
   ) : (
     <>
       This wallet holds {num(p.now.shares)} {BPT}, its shares of {where}.
       {split && ` It has ${num(split.staked.shares)} ${BPT} of that staked in the pool's gauge.`}{" "}
       {p.paused && !p.recoveryMode ? W.paused : p.recoveryMode ? W.recovery : W.withdraw}
+      {left && <> {left}</>}
+      {tail && <> {tail}</>}
     </>
   );
 
@@ -245,15 +284,17 @@ export function BalancerFirstView({
       status: open ? null : { word: never ? W.neverWord : CARD_WORDS.closed, tone: "muted" },
       menu,
     },
-    glance: open
-      ? {
-          label: "Share of the pool",
-          tip: CARD_WORDS.shareTip,
-          share: Math.min(1, p.now.share),
-          figure: { value: glanceSharePct(p.now.share), info: cardProv("share", c) },
-          mark: null,
-        }
-      : null,
+    glance: unread
+      ? { label: "Share of the pool", tip: CARD_WORDS.shareTip, ...GLANCE_NOT_READ, mark: null }
+      : open
+        ? {
+            label: "Share of the pool",
+            tip: CARD_WORDS.shareTip,
+            share: Math.min(1, p.now.share),
+            figure: { value: glanceSharePct(p.now.share), info: cardProv("share", c) },
+            mark: null,
+          }
+        : null,
     outcome: open
       ? null
       : {
@@ -269,7 +310,9 @@ export function BalancerFirstView({
             hook: "worth-now",
             label: "Worth now, in tokens",
             tip: CARD_WORDS.holdsTip,
-            ...amounts(p.now.holds, cardProv("holds", c)),
+            ...(unread
+              ? { value: "—", unavailable: true as const, below: NOT_READ }
+              : amounts(p.now.holds, cardProv("holds", c))),
           },
           value,
         ]

@@ -15,7 +15,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const ROOT = pathToFileURL(REPO + "/").href;
 const stub = (body) => "data:text/javascript," + encodeURIComponent(body);
 const CARDS = stub(
-  "export const fetchAssetExplorerServer = async () => ({ cards: await globalThis.__searchAssets.cards() });",
+  "export const fetchAssetIndexCardsServer = async () => ({ cards: await globalThis.__searchAssets.cards() });",
 );
 const NAMES = stub(`
 export const isStoredErc20Chain = (c) => [1, 8453, 42161, 11155111].includes(c);

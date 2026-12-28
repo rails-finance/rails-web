@@ -17,7 +17,7 @@ import { PositionReadProvider } from "@/components/shared/position-read";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { PendleEventCard } from "@/components/protocol/pendle/pendle-event-card";
 import { PendleFirstView } from "@/components/protocol/pendle/pendle-first-view";
-import { pendleExplanation } from "@/components/protocol/pendle/pendle-flows-explanation";
+import { pendleExplanation, pendleFlowsContent } from "@/components/protocol/pendle/pendle-flows-explanation";
 import { pendleNoteRows } from "@/components/protocol/pendle/pendle-note-rows";
 import { usePendleReadAfter } from "@/components/protocol/pendle/read-after";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
@@ -159,8 +159,11 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
             undrawn: flows.timeline ? undefined : `No chart is drawn. ${flows.undrawn.map((u) => u.why).join(" ")}`,
             over: () => undefined,
             after,
-            explanation: pendleExplanation(p, { block, meta, undrawn: flows.undrawn }),
-            learnMore: null,
+            // With no chart, its place says why.
+            explanation: pendleExplanation(p, { block, meta, undrawn: flows.timeline ? flows.undrawn : [] }),
+            inText: "all",
+            liveOut: false,
+            learnMore: pendleFlowsContent(p),
             againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
           }}
           around={null}

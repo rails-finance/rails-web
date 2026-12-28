@@ -35,6 +35,8 @@ function load(branch: LiquityDailyBranch): Promise<DayObs[] | null> {
 export function useLiquityDailyPrices(branch: LiquityDailyBranch | null): {
   obs: DayObs[] | null;
   settled: boolean;
+  /** Asked for and not answered: a fixture page asks for none. */
+  failed: boolean;
 } {
   const [state, setState] = useState<{ branch: LiquityDailyBranch; obs: DayObs[] | null } | null>(null);
   // A fixture page reads nothing live (components/shared/page-fixture.tsx):
@@ -50,9 +52,10 @@ export function useLiquityDailyPrices(branch: LiquityDailyBranch | null): {
       live = false;
     };
   }, [branch, fixture]);
-  if (fixture || !branch) return { obs: null, settled: true };
+  if (fixture || !branch) return { obs: null, settled: true, failed: false };
   const settled = state?.branch === branch;
-  return { obs: settled ? (state?.obs ?? null) : null, settled };
+  const obs = settled ? (state?.obs ?? null) : null;
+  return { obs, settled, failed: settled && obs == null };
 }
 
 /** The daily branch for a Liquity V2 collateral symbol, or null. */

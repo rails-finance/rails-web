@@ -45,6 +45,7 @@
 //
 // Pure: tested offline in scripts/verify/verify-fluid-flows.ts.
 
+import { fluidLegAddress } from "@/lib/fluid/asset-catalog";
 import { actedByOther } from "@/lib/shared/external-actor";
 import type {
   FlowBucket,
@@ -562,8 +563,19 @@ export function fluidFlowMarks(
     ),
     live: { collateralUsd: 0, debtUsd: 0 },
     totalEvents: left.length,
+    ...legAddresses(o),
   };
 }
+
+/** The legs' addresses, for their icons: native ETH's, the one the vault's
+ *  names give. */
+const legAddresses = (o: FluidFlowOptions): Pick<FlowTimeline, "addresses"> => {
+  const known = [o.collSymbol, o.debtSymbol].flatMap((s) => {
+    const a = fluidLegAddress(s);
+    return a ? [[s, a]] : [];
+  });
+  return known.length > 0 ? { addresses: Object.fromEntries(known) } : {};
+};
 
 /** The position's rows as the Lifetime flows panel's timeline, in the debt
  *  token (a borrower) or the collateral token. Null with no rows. */
@@ -695,6 +707,7 @@ export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions)
       : {}),
     indexes,
     today: open ? today : endDay,
+    ...legAddresses(o),
     labels: { collateral: "Collateral", debt: "Debt" },
     words: fluidFlowWords(o.collSymbol, o.debtSymbol, borrower, daily != null),
   };

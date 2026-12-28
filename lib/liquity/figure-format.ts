@@ -6,32 +6,33 @@
 // standards/detail-page-anatomy.md, "The disclosure ladder"). The rail map
 // writes its Liquity V2 figures through the same functions (ui-jobs 954).
 
+import { numberText } from "../utils/format.ts";
 import { formatCompact } from "../shared/format-compact";
 
 /** A debt amount: whole units from a thousand up, up to two places below. */
 export function fmtDebt(n: number): string {
   if (Math.abs(n) < 0.01) return "0";
-  if (Math.abs(n) >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  if (Math.abs(n) >= 1000) return numberText(n, { maximumFractionDigits: 0 });
+  return numberText(n, { maximumFractionDigits: 2 });
 }
 
 /** A collateral amount: four places, grouped. */
 export function fmtColl(n: number): string {
   if (n === 0) return "0";
-  return n.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  return numberText(n, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 }
 
 /** A Stability Pool deposit's BOLD as its row states it: the compact form
  *  from 0.01, two significant digits below it, so 0.000083 BOLD does not
  *  read as 0.0001. */
 export function fmtKept(n: number): string {
-  return n >= 0.01 ? formatCompact(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 2 });
+  return n >= 0.01 ? formatCompact(n) : numberText(n, { maximumSignificantDigits: 2 });
 }
 
 /** A Stability Pool deposit's collateral gain as its row states it: the
  *  compact form from one, four significant digits below it. */
 export function fmtGain(n: number): string {
-  return n >= 1 ? formatCompact(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  return n >= 1 ? formatCompact(n) : numberText(n, { maximumSignificantDigits: 4 });
 }
 
 /** A dollar value in the value pill or the price chip: whole dollars. */
@@ -40,12 +41,12 @@ export function fmtUsdWhole(value: number | undefined | null): string {
   if (value != null && Number.isNaN(value)) return "—";
   if (value == null || value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
-  return "$" + value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return "$" + numberText(value, { maximumFractionDigits: 0 });
 }
 
 /** Accrued interest on the debt cell's sub-line: two places, grouped. */
 export function fmtAccrued(n: number): string {
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** An annual interest rate as the rate cell, the header pills and the

@@ -167,13 +167,23 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   totalGlyph += r.glyph;
   totalTokens += r.tokens;
   totalStations += r.stations;
+  // With no card, the page's own words say whether the history was not read, or is empty.
+  const said =
+    r.cards === 0
+      ? await page
+          .locator("main")
+          .first()
+          .innerText({ timeout: 5000 })
+          .then((t) => ` The page reads: ${JSON.stringify(t.replace(/\s+/g, " ").trim().slice(0, 600))}`)
+          .catch(() => " The page has no main text.")
+      : "";
   if (drawsPane(path) && (r.cards === 0 || !(await standsPane(page)))) {
     fail++;
-    console.log(`FAIL  ${label}: no row beside a pane (${r.cards} cards)`);
+    console.log(`FAIL  ${label}: no row beside a pane (${r.cards} cards)${said}`);
     continue;
   }
   if (r.cards === 0) {
-    console.log(`SKIP  ${label}: no cards`);
+    console.log(`SKIP  ${label}: no cards${said}`);
     continue;
   }
   for (const h of r.handovers) {

@@ -363,6 +363,7 @@ const SPARK_FLOW_VERB: Partial<Record<AaveV3LifetimeFlow, string>> = {
   withdrawn:
     "withdrew (a transfer to the Spark WETH gateway included: the gateway withdraws it as ETH in the same transaction)",
   repaid: "repaid",
+  "used to repay": "used to repay debt in the same asset, burning its spTokens in place of tokens from the wallet",
   "liquidated collateral":
     "lost in liquidations (the Spark treasury's fee included: an spToken transfer to the treasury in the liquidation's transaction)",
   "liquidated debt": "had cleared in liquidations",
@@ -405,8 +406,8 @@ export const sparkInterestCaptionProv = (side: "supply" | "debt"): Provenance =>
   pclass: "indexed",
   summary:
     side === "supply"
-      ? "Interest earned inside the collateral balance above. Per reserve, the interest added since the balance last started from zero (a balance under a cent counts as zero). Each row states the balance before and after it, so each row's before less the previous row's after is the interest between them, and the balance now less the last row's after is the interest since. Valued at the price the SparkLend oracle reports now. Interest from before that start left with earlier withdrawals; the Lifetime flows panel counts all of it."
-      : "Interest charged inside the debt balance above. Per reserve, the interest added since the debt last started from zero. Each row states the debt before and after it, so each row's before less the previous row's after is the interest between them, and the debt now less the last row's after is the interest since. Valued at the price the SparkLend oracle reports now. Interest from before that start was repaid; the Lifetime flows panel counts all of it.",
+      ? "Interest earned inside the collateral balance above. Per reserve, the interest added since the balance last started from zero (a balance under a cent counts as zero). Each row states the balance before and after it, so each row's before less the previous row's after is the interest between them, and the balance now less the last row's after is the interest since. Valued at the price the SparkLend oracle reports now. Interest from before that start left with earlier withdrawals; the Lifetime flows panel counts all of it, each stretch at its price then."
+      : "Interest charged inside the debt balance above. Per reserve, the interest added since the debt last started from zero. Each row states the debt before and after it, so each row's before less the previous row's after is the interest between them, and the debt now less the last row's after is the interest since. Valued at the price the SparkLend oracle reports now. Interest from before that start was repaid; the Lifetime flows panel counts all of it, each stretch at its price then.",
   contract: SPARK,
   via: "Σ (row before − previous row after) + (balance now − last row after), since the balance last started from zero, × IAaveOracle getAssetPrice, per reserve",
   formula: "interest since the balance started from zero × oracle price",

@@ -44,6 +44,8 @@ import { MAINNET_CHAIN_ID, chainMeta, explorerUrl } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
 import { capShows, type CapState } from "@/lib/shared/aave-market-view";
 import { DEPRECATED_CONSEQUENCE } from "@/lib/compound-v2/deprecated-markets";
+import { isCEth } from "@/lib/compound-v2/asset-catalog";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import { MOONWELL_BASE_BORROW_FREEZE_DATE } from "@/lib/moonwell-base/borrow-freeze";
 import { COMPTROLLER_FAMILIES, vocabFamily, type ComptrollerFamily } from "@/lib/comptroller/families";
 import type { ComptrollerMarket, ComptrollerRead } from "@/lib/comptroller/markets";
@@ -167,6 +169,9 @@ const pct = (f: number | null, dp = 1) => (f == null ? "—" : `${Number((f * 10
 const usdText = (v: number | null) => (v == null ? "—" : fmtUsd(v).display);
 const tokens = (v: number | null, symbol: string) => (v == null ? "—" : `${formatCompact(v)} ${symbol}`);
 /** An amount in dollars at the oracle's price; null where either was not read. */
+/** A market's token as the asset pages key it: native ETH's sentinel for cETH,
+ *  which has no token contract. */
+const tokenOf = (m: ComptrollerMarket) => m.underlying ?? (isCEth(m.market) ? NATIVE : m.market);
 const usdOf = (m: ComptrollerMarket, n: number | null) => (n != null && m.priceUsd != null ? n * m.priceUsd : null);
 const above = (n: number | null, floor = 0): n is number => n != null && n > floor;
 const NUM = "tabular-nums text-[13px]";
@@ -349,7 +354,7 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
       <Prov {...receipt} echo>
         <span className="inline-flex items-center gap-1.5">
           {formatCompact(n)}
-          <AssetUnit symbol={m.symbol} address={m.underlying ?? m.market} />
+          <AssetUnit symbol={m.symbol} address={tokenOf(m)} />
         </span>
       </Prov>
     );
@@ -979,7 +984,7 @@ function marketRow(x: Ctx, m: ComptrollerMarket): ReserveRowModel {
     href: `${x.f.root}/markets/${m.key}`,
     asset: {
       symbol: m.symbol,
-      address: m.underlying ?? m.market,
+      address: tokenOf(m),
       receipt: cmIdentityProv(x.v, c, m.underlying, m.identityNote),
       tags: <Tags x={x} m={m} />,
       sub: <div className="truncate text-[12px] text-rb-500">{m.marketSymbol}</div>,
@@ -1659,7 +1664,7 @@ export function ComptrollerMarketPage({ read, asset }: { read: ComptrollerRead; 
         data: {
           identity: {
             symbol: m.symbol,
-            address: m.underlying ?? m.market,
+            address: tokenOf(m),
             tags: <Tags x={{ ...x, shared: { mintPaused: false, borrowPaused: false, borrowClosed: false } }} m={m} />,
           },
           head: reserveHead(x, m),

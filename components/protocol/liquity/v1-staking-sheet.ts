@@ -155,6 +155,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
         name: "Fees paid",
         tip: TIPS.fees,
         icons: ["LUSD", "ETH"],
+        iconAddresses: { ETH: NATIVE },
         carry: feeCarry,
         before: undefined,
         rows: feeRows,

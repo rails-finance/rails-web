@@ -57,9 +57,20 @@ export interface LiquityV1PoolPositionPageProps<Row extends PoolRow>
   };
   reads: Pick<
     ReturnType<typeof usePoolReads<Row, { status: "open" | "closed" }, unknown, unknown>>,
-    "row" | "open" | "total" | "waiting" | "whole" | "listed" | "lifePending" | "lifeFailed" | "flowsReady"
+    | "row"
+    | "open"
+    | "total"
+    | "waiting"
+    | "whole"
+    | "readWhole"
+    | "listed"
+    | "lifePending"
+    | "lifeFailed"
+    | "flowsReady"
   >;
   events: BaseActivityEvent[];
+  /** A row as the timeline's event. */
+  eventOf: (row: Row) => BaseActivityEvent;
   /** What an event moved, for the exports. */
   moved: (row: Row) => MovedAmount[];
   size: TimelineSizeDim[];
@@ -98,6 +109,7 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
   words: w,
   reads,
   events,
+  eventOf,
   moved,
   size,
   flows,
@@ -107,7 +119,7 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
   overview,
   ...cards
 }: LiquityV1PoolPositionPageProps<Row>) {
-  const { row, open, total, whole, listed, lifePending } = reads;
+  const { row, open, total, whole, readWhole, listed, lifePending } = reads;
   const olderCount = Math.max(0, total - listed.length);
   const rowById = useMemo(() => new Map(listed.map((r) => [r.event_key, r])), [listed]);
   const flowFocus = useFlowFocusValue(useFlowFocusRoot(flows?.focus ?? NO_FOCUS), flows?.timeline ?? null);
@@ -203,6 +215,17 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
             tl,
             csvFilename: `${storeKey}-${wallet}.csv`,
             moved: (e) => moved(rowById.get(e.id)!),
+            whole: readWhole
+              ? async () => {
+                  const rows = await readWhole();
+                  const byId = new Map(rows.map((r) => [r.event_key, r]));
+                  return {
+                    events: rows.map(eventOf),
+                    missing: Math.max(0, total - rows.length),
+                    moved: (e) => moved(byId.get(e.id)!),
+                  };
+                }
+              : undefined,
           }),
           reading: lifePending,
         },

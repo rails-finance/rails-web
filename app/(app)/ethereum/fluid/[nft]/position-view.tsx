@@ -46,7 +46,14 @@ import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows, type FirstViewMenuTone } from "@/components/shared/first-view/menu-rows";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { Image as ImageIcon } from "lucide-react";
-import { FLUID_ADDRESSES, FLUID_UNNAMED, fluidUnscaled, vaultKindOf } from "@/lib/fluid/asset-catalog";
+import {
+  FLUID_ADDRESSES,
+  FLUID_UNNAMED,
+  fluidHeldNow,
+  fluidLegAddress,
+  fluidUnscaled,
+  vaultKindOf,
+} from "@/lib/fluid/asset-catalog";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { fluidLifeOf } from "@/lib/fluid/life";
@@ -331,12 +338,13 @@ export default function FluidPositionView({
     return [
       {
         symbol: supply,
+        address: fluidLegAddress(supply),
         price: debtPerCol,
         unit: debtPerCol ? borrow : undefined,
         label: `${supply} in ${borrow} (the vault's oracle)`,
         info: priceInfo,
       },
-      { symbol: borrow, label: `${borrow}, the vault's debt token` },
+      { symbol: borrow, address: fluidLegAddress(borrow), label: `${borrow}, the vault's debt token` },
     ];
   }, [view, chain]);
 
@@ -356,6 +364,7 @@ export default function FluidPositionView({
         return [
           {
             symbol: supply,
+            address: fluidLegAddress(supply),
             price: debtPerCol,
             unit: borrow,
             label: `${supply} in ${borrow} (the vault's oracle)`,
@@ -373,7 +382,7 @@ export default function FluidPositionView({
               at.source,
             ),
           },
-          { symbol: borrow, label: `${borrow}, the vault's debt token` },
+          { symbol: borrow, address: fluidLegAddress(borrow), label: `${borrow}, the vault's debt token` },
         ];
       },
       (row) => row.context.data.eventType !== "transfer" && row.context.data.eventType !== "mint",
@@ -451,7 +460,7 @@ export default function FluidPositionView({
   const identityText = () => positionTitle("Fluid", named);
   const name = positionName(named).text;
   const status: FluidStatusWord = !closed ? "open" : view && fluidEndedLiquidated(view, life) ? "liquidated" : "closed";
-  const owed = chain?.borrowExact ?? view?.settled?.borrow ?? view?.debtNet;
+  const owed = chain?.borrowExact ?? (view ? fluidHeldNow(view, "borrow") : undefined);
   return (
     <LandingRowContext.Provider value={landingRow}>
       <FluidPositionPage

@@ -77,6 +77,7 @@ import type {
   FlowReason,
   FlowUnsure,
 } from "@/lib/shared/flows-timeline";
+import { tokenSums, type FlowSums } from "@/lib/shared/flow-sums";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, LlamalendContext, LlamalendEventType } from "@/lib/shared/types/event-shape";
@@ -688,6 +689,9 @@ export interface LlamalendFlowReplay {
   /** Grains per token of the unit: the model's figures are the unit × this. */
   grain: number;
   scale: number;
+  /** The position is open, and what the live read states of it. */
+  open: boolean;
+  live: LlamalendLive | null;
 }
 
 const legOf = (r: LlamalendReplayed, k: string) => r.legs.find((l) => l.bucket === k && !l.conv)?.amount ?? 0;
@@ -735,7 +739,7 @@ export function llamalendFlowReplay(events: LlamalendFlowEvent[], o: LlamalendFl
     peak = Math.max(peak, inColl, inDebt, r.coll * (r.price ?? 0) + r.conv, r.debt);
   }
   const scale = unitScaleFor(peak);
-  return { replayed, borrowRate, borrowIndex, grain: 10 ** scale, scale };
+  return { replayed, borrowRate, borrowIndex, grain: 10 ** scale, scale, open: o.open, live: o.live };
 }
 
 /** The growth factor of a balance `dt` seconds after its row, at `rate`. */
@@ -1146,8 +1150,13 @@ export function llamalendFocusEvents(rp: LlamalendFlowReplay, collSymbol: string
   });
 }
 
-/** What the Explanation counts. */
+/** What the text says and counts. */
 export interface LlamalendFlowFacts {
+  /** Each line's tokens over the life, with what the AMM has traded since the
+   *  last event. `bands` are the borrowed token's, in the bands. */
+  sums: { tokens: FlowSums; bands: FlowSums };
+  /** What it holds in the bands and owes now; null for one not read. */
+  now: { coll: number | null; conv: number | null; debt: number | null };
   /** Rows valued at their block's oracle price, at the nearest read row's
    *  within 7 days, and with no figure. */
   pricing: Record<LlamalendPriceFrom, number>;
@@ -1157,19 +1166,8 @@ export interface LlamalendFlowFacts {
   /** Rows before which the AMM had sold collateral, or bought it back. */
   softSold: number;
   boughtBack: number;
-  /** Sold or bought back since the last event, by the live read. */
-  softSinceLast: "sold" | "bought" | null;
-  liquidations: number;
-  partialLiquidations: number;
-  selfLiquidations: number;
-  /** Underwater partial repays: rows with no after-image. */
-  unstatedRepays: number;
-  /** Rows with no after-image whose balances the archive read, and rows
-   *  left unstated. */
-  readRows: number;
+  /** Rows whose balances after them no log states and no read gave. */
   unstatedRows: number;
-  /** Rows with interest since the row before. */
-  accruedRows: number;
   /** Converted borrowed token taken by hard liquidations, tokens. */
   convertedTaken: number;
   /** Of the debt self-liquidations repaid, the part met from the borrowed
@@ -1178,8 +1176,6 @@ export interface LlamalendFlowFacts {
   /** The server stored the position's state at its rows' blocks: the
    *  borrowed token in the bands is on the bars. */
   withConv: boolean;
-  /** Today's bar counts it, from the live read. */
-  convToday: boolean;
   /** Rows whose converted balance is carried (not stored yet), and closing
    *  repays whose trades since the row before are valued at the row's
    *  price. */
@@ -1187,7 +1183,32 @@ export interface LlamalendFlowFacts {
   convEstimatedRows: number;
 }
 
-export function llamalendFlowFacts(rp: LlamalendFlowReplay, timeline: FlowTimeline | null): LlamalendFlowFacts {
+/** The sums and what stands now. */
+function sumsAndNow({ replayed, open, live }: LlamalendFlowReplay): Pick<LlamalendFlowFacts, "sums" | "now"> {
+  const of = (conv: boolean) =>
+    tokenSums(replayed.map((r) => ({ legs: r.legs.filter((l) => Boolean(l.conv) === conv) }))) as Record<
+      string,
+      number
+    >;
+  const [tokens, bands] = [of(false), of(true)];
+  const last = replayed.at(-1);
+  if (!last || !open) return { sums: { tokens, bands }, now: { coll: 0, conv: 0, debt: 0 } };
+  const add = (sums: Record<string, number>, bucket: string, n: number) => {
+    sums[bucket] = (sums[bucket] ?? 0) + n;
+  };
+  const sold = (live?.coll ?? last.coll) - last.coll;
+  if (Math.abs(sold) > tolOf(last.coll, last.ev.collDecimals))
+    add(tokens, sold < 0 ? LL.softSold : LL.boughtBack, Math.abs(sold));
+  const got = (live?.converted ?? last.conv) - last.conv;
+  if (Math.abs(got) > tolOf(last.conv, last.ev.debtDecimals))
+    add(bands, got > 0 ? LL.softReceived : LL.softSpent, Math.abs(got));
+  return {
+    sums: { tokens, bands },
+    now: { coll: live?.coll ?? null, conv: live?.converted ?? null, debt: live?.debt ?? null },
+  };
+}
+
+export function llamalendFlowFacts(rp: LlamalendFlowReplay): LlamalendFlowFacts {
   const pricing = { row: 0, nearest: 0, none: 0 };
   let convertedTaken = 0;
   let metDebt = 0;
@@ -1198,25 +1219,16 @@ export function llamalendFlowFacts(rp: LlamalendFlowReplay, timeline: FlowTimeli
       metDebt += human(metDebtOf(r.ev, r.ev.convertedTaken), r.ev.debtDecimals);
   }
   const has = (k: string) => rp.replayed.filter((r) => r.legs.some((l) => l.bucket === k && !l.conv)).length;
-  const pend = timeline?.live.pending?.[0]?.bucket;
-  const liq = rp.replayed.filter((r) => r.ev.kind === "liquidation");
   return {
+    ...sumsAndNow(rp),
     pricing,
     notAsked: rp.replayed.filter((r) => r.priceFrom !== "row" && r.ev.notAsked).length,
     softSold: has(LL.softSold),
     boughtBack: has(LL.boughtBack),
-    softSinceLast: pend === LL.softSold ? "sold" : pend === LL.boughtBack ? "bought" : null,
-    liquidations: liq.filter((r) => !r.ev.self).length,
-    partialLiquidations: liq.filter((r) => !r.ev.self && (!r.debtStated || r.ev.read)).length,
-    selfLiquidations: liq.filter((r) => r.ev.self).length,
-    unstatedRepays: rp.replayed.filter((r) => r.ev.kind === "repay" && (!r.collStated || r.ev.read)).length,
-    readRows: rp.replayed.filter((r) => r.ev.read).length,
     unstatedRows: rp.replayed.filter((r) => !r.collStated || !r.debtStated).length,
-    accruedRows: has(LL.accrued),
     convertedTaken,
     metDebt,
     withConv: llamalendHasConv(rp.replayed.map((r) => r.ev)),
-    convToday: timeline?.todayPrices?.[CONV] != null,
     convUnreadRows: rp.replayed.filter((r) => r.convUnread).length,
     convEstimatedRows: rp.replayed.filter((r) => r.convEstimated).length,
   };

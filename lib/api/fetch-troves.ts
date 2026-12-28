@@ -32,6 +32,8 @@ export interface FetchTrovesParams {
   maxDebt?: number;
   minCollUsd?: number;
   maxCollUsd?: number;
+  /** Each row carries its branch's price and when it was read. */
+  livePrice?: boolean;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
   limit?: number;
@@ -69,6 +71,7 @@ export function trovesQuery(p: FetchTrovesParams): URLSearchParams {
   for (const k of ["minDebt", "maxDebt", "minCollUsd", "maxCollUsd"] as const) {
     if (p[k] != null) qs.set(k, String(p[k]));
   }
+  if (p.livePrice) qs.set("livePrice", "1");
   if (p.sortBy) qs.set("sortBy", p.sortBy);
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));

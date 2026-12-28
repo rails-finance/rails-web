@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const via = parseVia(sp.get(VIA_PARAM))?.id;
   const id = via && listing.has(via) && ORDER.includes(via) ? via : canonicalExplorer(card?.chips ?? [], chain, ORDER);
   const entry = id ? WITH_ASSETS.find((p) => p.id === id) : undefined;
-  if (!entry) return NextResponse.redirect(back, 307);
+  if (!entry) return data.listsUnread.length > 0 ? unread(back) : NextResponse.redirect(back, 307);
   return NextResponse.redirect(new URL(protocolAssetsHref(entry.href, t), request.nextUrl.origin), 307);
 }
 

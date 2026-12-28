@@ -6,11 +6,7 @@
 
 import type { ReactNode } from "react";
 import type { useFrankencoinFlows } from "@/hooks/useFrankencoinFlows";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { FrankencoinEventCard } from "@/components/protocol/frankencoin/frankencoin-event-card";
 import {
   FrankencoinFlowsNote,
@@ -25,13 +21,11 @@ import { FRANKENCOIN_AUCTION_RUNS } from "@/lib/frankencoin/timeline-runs";
 import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
 
-export interface FrankencoinPositionPageProps extends LendingPageServed {
+export interface FrankencoinPositionPageProps extends TextPageServed {
   position: string;
   /** The position as the page reads it now. */
   view: FrankencoinPositionView;
   chain: FrankencoinChainResponse | null;
-  /** The position is a clone, by the live read or the timeline. */
-  clone: boolean;
   /** What bears on the position's risk now: a challenge, a pause, the expiry. */
   positionNotice: ReactNode;
   /** What an event's card needs from the rest of the history. */
@@ -43,9 +37,9 @@ export function FrankencoinPositionPage({
   position,
   view,
   chain,
-  clone,
   facts,
   flows,
+  liveOut,
   ...page
 }: FrankencoinPositionPageProps) {
   const focus = flows.read !== "failed" ? flows.focus : null;
@@ -58,11 +52,9 @@ export function FrankencoinPositionPage({
       flows={{
         ...flows,
         after,
-        explanation: (
-          <FlowsText>
-            <FrankencoinFlowsNote facts={flows.facts} collSymbol={view.collateralSymbol} clone={clone} chain={chain} />
-          </FlowsText>
-        ),
+        explanation: <FrankencoinFlowsNote facts={flows.facts} collSymbol={view.collateralSymbol} chain={chain} />,
+        inText: "all",
+        liveOut,
         learnMore: frankencoinFlowsContent(view.hub),
         againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
       }}

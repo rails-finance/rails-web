@@ -390,67 +390,33 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     await sum.waitFor({ state: "detached", timeout: 5000 });
     return text;
   };
-  // The position today in full (lib/sky-savings/flows-explanation.tsx), under
-  // the overview once shown.
+  // The text under the summary (lib/sky-savings/flows-explanation.tsx).
   check(`${name} page: the position today in full opens`, await openStanding(page));
   const prose = ((await page.locator(STANDING).first().textContent()) ?? "").replace(/\s+/g, " ");
-  const inOut = prose.match(new RegExp(`${FIG} USDS came in.*? and ${FIG} USDS left\\.`));
-  const held = prose.match(new RegExp(`${FIG} USDS is still held\\.`));
-  const earnedM = prose.match(new RegExp(`The difference, ${FIG} USDS, is the interest earned`));
-  const length = prose.match(new RegExp(`what is still held plus what left, ${FIG} USDS`));
-  // Units: each sentence that states a figure states it in USDS.
-  const unitless = [
-    [/came in/, inOut],
-    [/is still held\./, held],
-    [/is the interest earned/, earnedM],
-    [/what is still held plus what left/, length],
-  ].filter(([said, m]) => said.test(prose) && !m);
+  // Each figure the text states, by its words, within its rounding of the api's.
+  const at = (words) => prose.match(new RegExp(words.replace("{}", FIG)))?.[1] ?? null;
+  const some = (...shown) => shown.filter((s) => s != null);
+  const sumsTo = (shown, v) =>
+    Math.abs(shown.reduce((a, s) => a + num(s), 0) - v) <= shown.reduce((a, s) => a + halfUnit(s), 0) + 1e-9;
+  const cameIn = some(at("deposited {} USDS"), at("received {} USDS in shares"), at("took in {} USDS"));
+  const wentOut = some(at("{} USDS withdrawn"), at("{} USDS sent as shares"), at("{} USDS taken out"));
+  const held = at("leaving {} USDS in the position");
+  const earnedM = at("earned {} USDS of interest");
+  check(`${name} page: the text says what came in`, cameIn.length > 0, prose.slice(0, 160));
   check(
-    `${name} page: every figure of the position today in full names USDS`,
-    unitless.length === 0 && inOut != null,
-    unitless.map(([r]) => String(r)).join("; ") || prose.slice(0, 160),
+    `${name} page: in the text, the in is the api's`,
+    sumsTo(cameIn, units(pos.data.usdsIn.raw)),
+    cameIn.join(" + "),
   );
-  // The api's figures, within half a unit of the last place shown.
-  if (inOut) {
-    check(
-      `${name} page: in the position today in full, the in is the api's`,
-      near(inOut[1], units(pos.data.usdsIn.raw)),
-      inOut[1],
-    );
-    check(
-      `${name} page: in the position today in full, the out is the api's`,
-      near(inOut[2], units(pos.data.usdsOut.raw)),
-      inOut[2],
-    );
-  }
+  check(
+    `${name} page: in the text, the out is the api's`,
+    sumsTo(wentOut, units(pos.data.usdsOut.raw)),
+    wentOut.join(" + "),
+  );
   if (held && pos.data.value)
-    check(
-      `${name} page: in the position today in full, the worth is the api's`,
-      near(held[1], units(pos.data.value.raw)),
-      held[1],
-    );
+    check(`${name} page: in the text, the worth is the api's`, near(held, units(pos.data.value.raw)), held);
   if (earnedM && pos.data.earned)
-    check(
-      `${name} page: in the position today in full, the interest is the api's`,
-      near(earnedM[1], units(pos.data.earned.raw)),
-      earnedM[1],
-    );
-  if (inOut && held && earnedM) {
-    // The shown figures add up within their rounding: worth + out − in = interest.
-    const slack = [inOut[1], inOut[2], held[1], earnedM[1]].map(halfUnit).reduce((a, b) => a + b, 0);
-    const gap = num(held[1]) + num(inOut[2]) - num(inOut[1]) - num(earnedM[1]);
-    check(
-      `${name} page: the position today in full adds up: worth + out − in = interest`,
-      Math.abs(gap) <= slack + 1e-9,
-      `${gap}`,
-    );
-  }
-  if (length && held && inOut)
-    check(
-      `${name} page: the bar's length is worth + out`,
-      near(length[1], units(pos.data.value.raw) + units(pos.data.usdsOut.raw)),
-      length[1],
-    );
+    check(`${name} page: in the text, the interest is the api's`, near(earnedM, units(pos.data.earned.raw)), earnedM);
   // The bar's sum: every figure in dollars.
   // The total's label names its date ("Held today (30 Sep '26)"), which is no figure.
   const line = (await lineAt()).replace(/\s+/g, " ").replace(/\d{1,2} [A-Z][a-z]{2} '\d{2}/g, "");

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { LwNotice } from "@/components/shared/lw-attribution";
+import { ListLink } from "@/components/shared/list-link";
 
 /** Slim app footer used on protocol pages (/liquity-v2, /trove/*).
  *  Single row: copyright + legal. Feedback is the floating button's (H26,
@@ -18,17 +18,17 @@ export function AppFooter() {
       {/* The hairline spans the text's width, in the muted text tone at half strength.
           96px under the last line keep it clear of the feedback button (H26). */}
       <div className="max-w-7xl mx-auto px-4">
-        <div className="border-t border-rb-500/50 pt-6 pb-24" data-footer-foot="">
+        <div className="border-t border-rb-500/50 pt-6 pb-24">
           <div className="flex flex-col md:flex-row justify-between items-center md:items-start gap-6 md:gap-4">
             <div className="flex flex-col md:flex-row items-center gap-4">
               <p className="text-xs text-rb-500">© {new Date().getUTCFullYear()} Rails</p>
               <div className="flex gap-4">
-                <Link href="/privacy" className="text-rb-500 hover:text-foreground text-xs transition-colors">
+                <ListLink href="/privacy" className="text-rb-500 hover:text-foreground text-xs transition-colors">
                   Privacy Policy
-                </Link>
-                <Link href="/terms" className="text-rb-500 hover:text-foreground text-xs transition-colors">
+                </ListLink>
+                <ListLink href="/terms" className="text-rb-500 hover:text-foreground text-xs transition-colors">
                   Terms of Service
-                </Link>
+                </ListLink>
               </div>
             </div>
           </div>

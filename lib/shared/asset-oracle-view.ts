@@ -13,7 +13,7 @@
 // only. A failed or missing read is "–" with its reason. Pure.
 
 import { formatDate } from "../date";
-import { formatExact } from "../utils/format";
+import { formatExact, numberText } from "../utils/format";
 import { NEAR_DAYS } from "./near-price";
 import { ROW_DAYS, type ChainPrice } from "./asset-prices";
 import { delayedLine, protocolFamily, type PageLine, type PageSeries } from "./asset-roster";
@@ -217,7 +217,7 @@ export function alsoListed(
 /** "$1,697.10", "$0.9998": cents from $10, four decimals under it. */
 export function fmtPriceNow(v: number): string {
   const d = v >= 10 ? 2 : 4;
-  return `$${v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+  return `$${numberText(v, { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 }
 
 /** A gap in percent, signed to two decimals: "+0.01%", "−0.32%", "0.00%". */

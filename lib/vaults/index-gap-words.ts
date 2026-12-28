@@ -1,5 +1,5 @@
 // What /start's coin list and asset step, /vaults and /vaults/products say when
-// a roster of the vault index did not answer (lib/vaults/index-held.ts, `gaps`). Client-safe.
+// a roster of the vault index did not answer, or has not yet (lib/vaults/index-held.ts, `gaps`). Client-safe.
 
 import type { VaultIndexGaps } from "@/lib/vaults/index-held";
 import { VAULT_INDEX_LISTED, VAULT_INDEX_PROTOCOL_LABEL, chainName } from "@/lib/vaults/index-rosters";
@@ -29,8 +29,11 @@ export function indexGapLines(
   const out: string[] = [];
   if (gaps.rosters.length > 0) {
     const all = gaps.rosters.length >= listed;
-    const what = all ? "The vault index" : `The vaults of ${and(gaps.rosters.map(rosterName))}`;
-    out.push(`${what} could not be read just now, so ${WITHOUT[all && page === "rosters" ? "counts" : page]}.`);
+    const vaults = `The vaults of ${and(gaps.rosters.map(rosterName))}`;
+    const what = gaps.late
+      ? `${all ? "The vault lists" : vaults} are still being read`
+      : `${all ? "The vault index" : vaults} could not be read just now`;
+    out.push(`${what}, so ${WITHOUT[all && page === "rosters" ? "counts" : page]}.`);
   } else if (page === "counts" && gaps.holders) {
     out.push("The holder counts could not be read just now, so the vault counts are left out.");
   }
@@ -41,6 +44,8 @@ export function indexGapLines(
     byTime.set(at, [...(byTime.get(at) ?? []), rosterName(h)]);
   }
   for (const [at, names] of byTime)
-    out.push(`The vaults of ${and(names)} are as read at ${at}; the latest read failed.`);
+    out.push(
+      `The vaults of ${and(names)} are as read at ${at}; ${gaps.late ? "the next read has not finished" : "the latest read failed"}.`,
+    );
   return out;
 }

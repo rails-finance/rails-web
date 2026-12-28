@@ -62,6 +62,23 @@ export const FLUID_UNSCALED = "unread";
 export const fluidUnread = (symbol: string) => [{ symbol, noReload: true as const }];
 export const fluidUnscaled = (amount: string | null | undefined): boolean => amount === FLUID_UNSCALED;
 
+/** What the index's row says of a side now: its settled read, else the events'
+ *  sum; `FLUID_UNSCALED` where no read has reached the position since its last
+ *  event. */
+export function fluidHeldNow(
+  v: {
+    settled: { supply: string; borrow: string } | null;
+    unread?: boolean;
+    colNet: string;
+    debtNet: string;
+  },
+  side: "supply" | "borrow",
+): string {
+  if (v.settled) return v.settled[side];
+  if (v.unread) return FLUID_UNSCALED;
+  return side === "supply" ? v.colNet : v.debtNet;
+}
+
 export function vaultKindLabel(vaultType: number): string {
   switch (vaultKindOf(vaultType)) {
     case "smart-col":

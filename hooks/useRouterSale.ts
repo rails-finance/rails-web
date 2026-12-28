@@ -12,13 +12,46 @@
 
 import { useEffect, useState } from "react";
 import type { ChainId } from "@/lib/shared/chains";
-import { fetchTxLegs } from "@/lib/api/fetch-tx-legs";
+import { fetchTxLegs, heldTxLegs } from "@/lib/api/fetch-tx-legs";
 import { saleVenue } from "@/lib/shared/sale-venue";
-import { saleReading, type RouterSale } from "@/lib/shared/tx-legs";
+import { saleReading, type RouterSale, type TxLegs } from "@/lib/shared/tx-legs";
 
 export interface RouterSaleRead {
   sale?: RouterSale;
   to?: string;
+}
+
+/** What a transfer out's receipt says of it. */
+function readingOf(legs: TxLegs, counterparty: string): RouterSaleRead {
+  const r = saleReading(legs, counterparty);
+  return {
+    ...(r.sold
+      ? {
+          sale: {
+            via: counterparty.toLowerCase(),
+            leg: r.leg,
+            legsBack: r.legsBack,
+            feeLegs: r.feeLegs,
+            ...(r.partial ? { partial: r.partial } : {}),
+          },
+        }
+      : {}),
+    ...(legs.to ? { to: legs.to } : {}),
+  };
+}
+
+/** The same where the page has read it, asking for nothing: null for a row that
+ *  makes no read, undefined where its answer is not in. */
+export function heldRouterSale(args: {
+  chainId: ChainId;
+  txHash: string;
+  wallet: string;
+  counterparty?: string | null;
+}): RouterSaleRead | null | undefined {
+  const { chainId, txHash, wallet, counterparty } = args;
+  if (!counterparty || !saleVenue(counterparty, chainId)) return null;
+  const legs = heldTxLegs(chainId, txHash, wallet);
+  return legs && readingOf(legs, counterparty);
 }
 
 export function useRouterSale(args: {
@@ -39,24 +72,7 @@ export function useRouterSale(args: {
     let live = true;
     fetchTxLegs(chainId, txHash, wallet, counterparty).then((legs) => {
       if (!live || !legs) return;
-      const r = saleReading(legs, counterparty);
-      setRead({
-        key,
-        read: {
-          ...(r.sold
-            ? {
-                sale: {
-                  via: counterparty.toLowerCase(),
-                  leg: r.leg,
-                  legsBack: r.legsBack,
-                  feeLegs: r.feeLegs,
-                  ...(r.partial ? { partial: r.partial } : {}),
-                },
-              }
-            : {}),
-          ...(legs.to ? { to: legs.to } : {}),
-        },
-      });
+      setRead({ key, read: readingOf(legs, counterparty) });
     });
     return () => {
       live = false;

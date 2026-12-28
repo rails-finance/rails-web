@@ -9,7 +9,7 @@
 // listing's "How this listing is built" drawer.
 //
 // THE CATALOGUE COUNT IS A CHAIN READ: what Aave's enumerators answer at a
-// block. The page asks the roster's loader, which caches a good read for five
+// block. The page asks the roster's loader, which caches a good read for ten
 // minutes; a failed read is re-read on every request until its cache entry
 // expires, and while it fails the count is stated as not read and the prose
 // stands.
@@ -23,6 +23,7 @@
 //
 // SERVER-ONLY.
 
+import { forReader } from "@/lib/api/kept-hourly";
 import Link from "next/link";
 import {
   GlossaryLink,
@@ -33,7 +34,7 @@ import {
 } from "@/components/shared/protocol-info-page";
 import { AaveFirstPartySources } from "@/components/vaults/aave-first-party-sources";
 import { Prov } from "@/components/shared/provenance";
-import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereum-vault-directory";
+import { aaveEthereumVaultDirectoryForReader } from "@/lib/sources/chain/aave-ethereum-vault-directory";
 import { aaveVaultCatalogueProv, aaveVaultFamilyCountProv } from "@/lib/aave-vaults/vault-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ethereumVaultRosterHref, ethereumVaultsListingHref } from "@/lib/vaults/routes";
@@ -134,7 +135,7 @@ const MENU: readonly [MenuSection, ...MenuSection[]] = [
 ];
 
 export async function AaveVaultsInfo() {
-  const [census, data] = await Promise.all([loadCensus(), loadAaveEthereumVaultDirectory()]);
+  const [census, data] = await Promise.all([forReader(loadCensus(), () => []), aaveEthereumVaultDirectoryForReader()]);
   const coords = { blockNumber: data.blockNumber || undefined, readBy: serverReadOf(data) };
   const empty = census.filter((c) => c.participants === 0);
   const emptyBlocks = new Set(empty.map((c) => c.censusBlock));
@@ -178,7 +179,7 @@ export async function AaveVaultsInfo() {
               Aave has not published.
             </li>
             <li>
-              Each total and share price is read at the block the read stamp names, and re-read at most every five
+              Each total and share price is read at the block the read stamp names, and re-read at most every ten
               minutes.
             </li>
           </ul>

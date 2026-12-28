@@ -4,7 +4,7 @@
 // ----------------------------------------------------------------------------
 // THE VAULTS' QUEUES. Which markets a vault on Rails's roster lends into is
 // the vault directory's `queue` (each funded vault's withdraw queue, read with
-// the illiquid test and cached five minutes; lib/sources/chain/
+// the illiquid test and cached ten minutes; lib/sources/chain/
 // morpho-base-vault-directory.ts). The roster reuses that cached reading and
 // adds no read of its own. Arbitrum has no vault roster: null.
 //

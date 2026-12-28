@@ -897,8 +897,3 @@ export function makerPricing(replayed: MakerReplayed[]): Record<MakerPriceFrom, 
   for (const r of replayed) if (r.legs.some((l) => COLL_KEYS.has(l.bucket))) out[r.priceFrom]++;
   return out;
 }
-
-/** Whether a vault ever owed. */
-export function makerBorrower(events: MakerFlowEvent[]): boolean {
-  return events.some((e) => e.debtAfter > DUST || e.debtChange !== 0);
-}

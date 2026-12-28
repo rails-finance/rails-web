@@ -185,3 +185,13 @@ test("a fixture answers only for its address, and never in production", async ()
     null,
   );
 });
+
+test("every side of a V1 pool sheet that draws ETH names native ETH", () => {
+  const dir = new URL("../../components/protocol/liquity/", import.meta.url);
+  for (const f of ["v1-sp-sheet.ts", "v1-sp-since-touch.tsx", "v1-staking-sheet.ts", "v1-staking-since-touch.tsx"]) {
+    const src = readFileSync(new URL(f, dir), "utf8");
+    const sides = [...src.matchAll(/icons: \[[^\]]*"ETH"[^\]]*\],\s*(.*)/g)];
+    assert.ok(sides.length > 0, f);
+    for (const [, next] of sides) assert.equal(next, "iconAddresses: { ETH: NATIVE },", f);
+  }
+});

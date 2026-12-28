@@ -41,13 +41,16 @@ export interface FluidPositionSummary {
    *  not read. */
   colNet: string;
   debtNet: string;
-  /** Settled overlay at head (vault resolver truth) — null when absent
-   *  (closed position, or the worker hasn't refreshed it yet). */
+  /** The newest settled read of the position (vault resolver truth) — null
+   *  where no read has reached it, or none since its last event. */
   settled: {
     supply: string;
     borrow: string;
     updatedBlock: number | null;
   } | null;
+  /** No read has reached the position since its last event: its amounts now are
+   *  not known, and `fluidHeldNow` says so. */
+  unread: boolean;
   eventCount: number;
   /** Distinct transactions of the position's own — liquidation sweeps (done TO
    *  the position) excluded, the figure the meta titles "Transactions
@@ -112,6 +115,9 @@ export interface RawFluidPositionRow {
     owner: string | null;
     updated_block: string | null;
   } | null;
+  /** The position was read before and not since its last event; `chain` is
+   *  null then. Optional while the API deploys. */
+  unread?: boolean;
 }
 
 const ZERO = BigInt(0);
@@ -178,6 +184,7 @@ export function buildFluidPositionRows(rows: RawFluidPositionRow[]): FluidPositi
             updatedBlock: r.chain.updated_block != null ? Number(r.chain.updated_block) : null,
           }
         : null,
+      unread: r.unread === true,
       eventCount: Number(r.event_count ?? 0),
       txCount: Number(r.tx_count ?? r.event_count ?? 0),
       liquidationCount: Number(r.liq_count ?? 0),

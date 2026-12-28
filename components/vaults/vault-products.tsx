@@ -29,8 +29,9 @@ import { ProvSection } from "@/components/shared/section-menu";
 import { RosterReadStamp } from "@/components/vaults/roster-read-stamp";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { VAULT_FAMILIES, type VaultFamily } from "@/lib/vaults/families";
-import { loadVaultIndex } from "@/lib/vaults/index-read";
+import { vaultIndexForReader } from "@/lib/vaults/index-read";
 import { indexDown, type VaultIndexGaps } from "@/lib/vaults/index-held";
+import { TryAgainLine } from "@/components/shared/try-again-line";
 import { indexGapLines } from "@/lib/vaults/index-gap-words";
 import {
   chainName,
@@ -113,7 +114,7 @@ const isoSeconds = (iso: string | null | undefined): number | null => {
 
 /** The rows, from the index read: a count per family and listed chain. */
 async function readProducts(): Promise<{ rows: ProductRow[]; gaps: VaultIndexGaps; down: boolean }> {
-  const index = await loadVaultIndex();
+  const index = await vaultIndexForReader();
   const { rosters, vaults } = index;
   const listed = VAULT_INDEX_LISTED();
   const byKey = new Map(rosters.map((r) => [vaultIndexRosterKey(r), r]));
@@ -434,7 +435,7 @@ export async function VaultProducts() {
     <>
       {indexGapLines(gaps, "rosters").map((line) => (
         <p key={line} className="mb-4 text-sm text-rb-500" data-index-gap="">
-          {line}
+          <TryAgainLine>{line}</TryAgainLine>
         </p>
       ))}
       {down && (

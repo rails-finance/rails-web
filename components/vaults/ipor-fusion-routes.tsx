@@ -22,7 +22,7 @@ import {
   iporFusionPageFixture,
   iporFusionVaultFixture,
 } from "@/lib/ipor-fusion/page-fixture";
-import { loadIporFusionVaultDirectory } from "@/lib/sources/chain/ipor-fusion-vault-directory";
+import { iporFusionVaultDirectoryForReader } from "@/lib/sources/chain/ipor-fusion-vault-directory";
 import { IPOR_ROLE_LOG_LANE, loadIporFusionVault } from "@/lib/sources/chain/ipor-fusion-vault";
 import { iporFusionRoster, iporFusionRosterEntry, type IporFusionChainId } from "@/lib/ipor-fusion/vault-roster";
 import { iporRosterCensusProv } from "@/lib/ipor-fusion/vault-provenance";
@@ -89,7 +89,7 @@ export async function IporFusionRosterPage({
   const saved = chainId === 1 && iporFusionPageFixture(fixture);
   if (fixture && chainId === 1 && !saved && railFixturesAllowed(process.env)) notFound();
   const initialSearch = sp.toString();
-  const data = saved ? iporFusionDirectoryFixture() : await loadIporFusionVaultDirectory(chainId);
+  const data = saved ? iporFusionDirectoryFixture() : await iporFusionVaultDirectoryForReader(chainId);
   const page = (
     <div className="min-h-screen">
       <div className="py-8">
@@ -195,7 +195,7 @@ export function IporFusionInfoPage({ chainId }: { chainId: IporFusionChainId }) 
           , each found from the creation event the factory emits. Anyone may deploy from the factory, so a vault on the
           list is not one IPOR curates. The list is a floor: a vault deployed by hand or by an earlier factory emits no
           such event, and a vault made since that block joins when the census runs again. Every figure is read from
-          chain at one block, at most five minutes old.
+          chain at one block, and re-read at most every ten minutes.
         </p>
       ),
     },

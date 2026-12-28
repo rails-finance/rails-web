@@ -11,12 +11,13 @@
 // balances.
 //
 // Balances now: the borrow and lend sides from the head read (collateral,
-// debt and supply to the head block); a depositor's vault shares in WETH at
-// the index's sealed block (`vault.value`).
+// debt and supply to the head block). An account holding vault shares takes
+// every balance at the index's sealed block, the one its vault value is at, and
+// the line names it: amounts of two blocks are never added.
 //
 // No figure where: the history is partial; the head read is missing or its
 // shares and collateral differ from the last event's (the chain ahead of the
-// index); a balance is unread; a vault's shares moved to or from another
+// index), or a vault holder's last event is after the index's block; a balance is unread; a vault's shares moved to or from another
 // address, or the vault settled for the depositor (the flows are then more
 // than the owner's). Relative imports only, so the unit tests read it.
 
@@ -29,7 +30,9 @@ import {
 } from "../shared/against-holding";
 import type { LidoLendTimelineRow } from "../shared/types/event-shape";
 import type { LidoLendMarket } from "./deployment";
+import { lidoLendVaultSupply } from "./flows";
 import type { LidoLendHeadPosition } from "./head";
+import type { LidoLendPositionSummary } from "./rows";
 import { big } from "./view";
 
 const ZERO = BigInt(0);
@@ -47,8 +50,8 @@ export interface LidoLendHoldingInput {
   head: { block: number; timestamp: number; price: number; pos: LidoLendHeadPosition | null } | null;
   /** The index's last-event figures, for the chain-ahead guard. */
   index: { collateralRaw: string | null; borrowShares: string | null; supplyShares: string | null };
-  /** A vault depositor's shares in WETH (null where unread); absent with no vault side. */
-  vaultValue?: number | null;
+  /** The index's balances, all at `totalsBlock`. */
+  indexed: Pick<LidoLendPositionSummary, "borrow" | "lend" | "vault" | "totalsBlock"> | null;
 }
 
 export function lidoLendAgainstHolding(o: LidoLendHoldingInput): AgainstHolding | null {
@@ -69,12 +72,10 @@ export function lidoLendAgainstHolding(o: LidoLendHoldingInput): AgainstHolding 
   };
   let borrowSide = false;
   let lendSide = false;
-  let vaultSide = false;
   for (const r of rows) {
     const d = (r.detail ?? {}) as Record<string, unknown>;
     if (r.side === "borrow") borrowSide = true;
     if (r.side === "lend") lendSide = true;
-    if (r.side === "vault") vaultSide = true;
     switch (r.src) {
       case "supply_collateral":
         add(S, u(r.coll, C), "in", "owner");
@@ -135,13 +136,21 @@ export function lidoLendAgainstHolding(o: LidoLendHoldingInput): AgainstHolding 
       !same(o.index.supplyShares, pos.supplyShares)
     )
       return null;
+  }
+  const vault = o.indexed ? lidoLendVaultSupply(o.indexed) : undefined;
+  if (vault === null) return null;
+  if (vault) {
+    // An event after that block is in the flows and not in its balances.
+    if (rows.some((r) => Number(r.block_number) > vault.block)) return null;
+    const b = o.indexed?.borrow;
+    if (b && !b.debt) return null;
+    if (b && b.collateral.n > 0) now.push({ symbol: S, amount: b.collateral.n, side: "held" });
+    if (b?.debt && b.debt.n > 0) now.push({ symbol: W, amount: b.debt.n, side: "owed" });
+    if (vault.amount > 0) now.push({ symbol: W, amount: vault.amount, side: "held" });
+  } else if (pos && (borrowSide || lendSide)) {
     if (pos.collateral.n > 0) now.push({ symbol: S, amount: pos.collateral.n, side: "held" });
     if (pos.debt.n > 0) now.push({ symbol: W, amount: pos.debt.n, side: "owed" });
     if (pos.supplied.n > 0) now.push({ symbol: W, amount: pos.supplied.n, side: "held" });
-  }
-  if (vaultSide) {
-    if (o.vaultValue == null) return null;
-    if (o.vaultValue > 0) now.push({ symbol: W, amount: o.vaultValue, side: "held" });
   }
   const at = `block ${head.block.toLocaleString("en-US")}`;
   const pricedAt: PricedAt = head.timestamp;
@@ -155,6 +164,11 @@ export function lidoLendAgainstHolding(o: LidoLendHoldingInput): AgainstHolding 
     pricedAt,
     block: head.block,
     ownerChanged: false,
-    unit: { symbol: "WETH", at: LIDO_LEND_HOLDING_AT },
+    unit: {
+      symbol: "WETH",
+      at: vault
+        ? `${LIDO_LEND_HOLDING_AT}, with balances at block ${vault.block.toLocaleString("en-US")}`
+        : LIDO_LEND_HOLDING_AT,
+    },
   });
 }

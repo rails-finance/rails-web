@@ -18,6 +18,7 @@ import {
   type CTokenLifeDays,
 } from "@/lib/shared/ctoken-flows";
 import { addCents, sumLeg, type FlowDayRow, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import type { IndexKnot } from "@/lib/shared/ctoken-index";
 
 /** One day with events. The lines run over the life so far, their dollars
@@ -172,7 +173,8 @@ export function compoundV2ValuesTimeline(
   const addresses: Record<string, string> = {};
   for (const m of last.keys()) {
     const { symbol, underlying } = COMPOUND_V2_MARKET_BY_KEY[m] ?? {};
-    if (symbol && underlying) addresses[symbol] ??= underlying;
+    // cETH has no underlying token: it holds native ETH.
+    if (symbol) addresses[symbol] ??= underlying ?? NATIVE;
   }
   const timeline = ctokenLifeTimeline(
     {

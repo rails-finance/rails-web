@@ -82,7 +82,11 @@
         "timestamp": 1776158460,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0xc985a9d74a58760175740d3729eca671acb3b59e51a14d76149f16db812bba98",
-        "gas": { "gasUsed": 210000, "gasCostEth": 0.000294, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 210000,
+          "gasCostEth": 0.000294,
+          "gasCostUsd": 0
+        },
         "actionType": "supply",
         "actionLabel": "Supply & Enable Collateral",
         "flows": [
@@ -116,14 +120,22 @@
                 "symbol": "WETH",
                 "amount": "23.999999999999999999",
                 "hub": "core",
-                "price": { "usd": 3261.6168, "source": "iaave-oracle", "block": 24877612 }
+                "price": {
+                  "usd": 3261.6168,
+                  "source": "iaave-oracle",
+                  "block": 24877612
+                }
               }
             ],
             "allDebts": [],
             "alsoToggledCollateral": true,
             "enabled": true,
             "supplyAPR": "0.0160",
-            "price": { "usd": 3261.6168, "source": "iaave-oracle", "block": 24877612 },
+            "price": {
+              "usd": 3261.6168,
+              "source": "iaave-oracle",
+              "block": 24877612
+            },
             "raw": {
               "amount": "24000000000000000000",
               "shares": "23748575243634813269",
@@ -144,7 +156,11 @@
         "timestamp": 1776159600,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0x363659e28c228791488a078fd5ef6cfbae933633e90d37e461600a29a8519631",
-        "gas": { "gasUsed": 210713, "gasCostEth": 0.000294998, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 210713,
+          "gasCostEth": 0.000294998,
+          "gasCostUsd": 0
+        },
         "actionType": "borrow",
         "actionLabel": "Borrow",
         "flows": [
@@ -178,7 +194,11 @@
                 "symbol": "WETH",
                 "amount": "24.000013735867189439",
                 "hub": "core",
-                "price": { "usd": 3261.703, "source": "iaave-oracle", "block": 24877707 }
+                "price": {
+                  "usd": 3261.703,
+                  "source": "iaave-oracle",
+                  "block": 24877707
+                }
               }
             ],
             "allDebts": [
@@ -186,12 +206,20 @@
                 "symbol": "USDC",
                 "amount": "30000.000001",
                 "hub": "core",
-                "price": { "usd": 0.999982, "source": "iaave-oracle", "block": 24877707 },
+                "price": {
+                  "usd": 0.999982,
+                  "source": "iaave-oracle",
+                  "block": 24877707
+                },
                 "borrowAPR": "0.0470"
               }
             ],
             "borrowAPR": "0.0470",
-            "price": { "usd": 0.999982, "source": "iaave-oracle", "block": 24877707 },
+            "price": {
+              "usd": 0.999982,
+              "source": "iaave-oracle",
+              "block": 24877707
+            },
             "raw": {
               "amount": "30000000000",
               "shares": "29652301937",
@@ -211,7 +239,11 @@
         "timestamp": 1778079720,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0xb114e467e906dfd54defee12fc94ecde3a88d37eda54e0e8a32abf0601b7229d",
-        "gas": { "gasUsed": 211426, "gasCostEth": 0.000295996, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 211426,
+          "gasCostEth": 0.000295996,
+          "gasCostUsd": 0
+        },
         "actionType": "supply",
         "actionLabel": "Supply",
         "flows": [
@@ -245,13 +277,21 @@
                 "symbol": "WETH",
                 "amount": "24.023149258074923889",
                 "hub": "core",
-                "price": { "usd": 3286.2985, "source": "iaave-oracle", "block": 25037053 }
+                "price": {
+                  "usd": 3286.2985,
+                  "source": "iaave-oracle",
+                  "block": 25037053
+                }
               },
               {
                 "symbol": "USDT",
                 "amount": "5999.999999",
                 "hub": "core",
-                "price": { "usd": 0.999421, "source": "iaave-oracle", "block": 25037053 }
+                "price": {
+                  "usd": 0.999421,
+                  "source": "iaave-oracle",
+                  "block": 25037053
+                }
               }
             ],
             "allDebts": [
@@ -259,12 +299,20 @@
                 "symbol": "USDC",
                 "amount": "30084.855118",
                 "hub": "core",
-                "price": { "usd": 0.999421, "source": "iaave-oracle", "block": 25037053 },
+                "price": {
+                  "usd": 0.999421,
+                  "source": "iaave-oracle",
+                  "block": 25037053
+                },
                 "borrowAPR": "0.0470"
               }
             ],
             "supplyAPR": "0.0310",
-            "price": { "usd": 0.999421, "source": "iaave-oracle", "block": 25037053 },
+            "price": {
+              "usd": 0.999421,
+              "source": "iaave-oracle",
+              "block": 25037053
+            },
             "raw": {
               "amount": "6000000000",
               "shares": "5922850121",
@@ -285,7 +333,11 @@
         "timestamp": 1779363000,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0x23de7e9e50970e5f44038af18251cd368daaa57df5076fa78f848a42059afa00",
-        "gas": { "gasUsed": 212139, "gasCostEth": 0.000296995, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 212139,
+          "gasCostEth": 0.000296995,
+          "gasCostUsd": 0
+        },
         "actionType": "borrow",
         "actionLabel": "Borrow",
         "flows": [
@@ -319,13 +371,21 @@
                 "symbol": "WETH",
                 "amount": "24.038611496356095056",
                 "hub": "core",
-                "price": { "usd": 3176.9923, "source": "iaave-oracle", "block": 25143549 }
+                "price": {
+                  "usd": 3176.9923,
+                  "source": "iaave-oracle",
+                  "block": 25143549
+                }
               },
               {
                 "symbol": "USDT",
                 "amount": "6007.471489",
                 "hub": "core",
-                "price": { "usd": 0.99994, "source": "iaave-oracle", "block": 25143549 }
+                "price": {
+                  "usd": 0.99994,
+                  "source": "iaave-oracle",
+                  "block": 25143549
+                }
               }
             ],
             "allDebts": [
@@ -333,19 +393,31 @@
                 "symbol": "USDC",
                 "amount": "30141.566612",
                 "hub": "core",
-                "price": { "usd": 0.99994, "source": "iaave-oracle", "block": 25143549 },
+                "price": {
+                  "usd": 0.99994,
+                  "source": "iaave-oracle",
+                  "block": 25143549
+                },
                 "borrowAPR": "0.0470"
               },
               {
                 "symbol": "GHO",
                 "amount": "8000.000000000000000001",
                 "hub": "core",
-                "price": { "usd": 1, "source": "iaave-oracle", "block": 25143549 },
+                "price": {
+                  "usd": 1,
+                  "source": "iaave-oracle",
+                  "block": 25143549
+                },
                 "borrowAPR": "0.0520"
               }
             ],
             "borrowAPR": "0.0520",
-            "price": { "usd": 1, "source": "iaave-oracle", "block": 25143549 },
+            "price": {
+              "usd": 1,
+              "source": "iaave-oracle",
+              "block": 25143549
+            },
             "raw": {
               "amount": "8000000000000000000000",
               "shares": "7864792015084579939858",
@@ -365,7 +437,11 @@
         "timestamp": 1783656720,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0x82f79cfea1cc9cdd34ce4ad8b7a99f530a5d7d9d069e786fb8db9c9dbed51268",
-        "gas": { "gasUsed": 212852, "gasCostEth": 0.000297993, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 212852,
+          "gasCostEth": 0.000297993,
+          "gasCostUsd": 0
+        },
         "actionType": "liquidation",
         "actionLabel": "Liquidation",
         "flows": [],
@@ -396,13 +472,21 @@
                 "symbol": "WETH",
                 "amount": "19.460346520462918878",
                 "hub": "core",
-                "price": { "usd": 2039.4718, "source": "iaave-oracle", "block": 25499874 }
+                "price": {
+                  "usd": 2039.4718,
+                  "source": "iaave-oracle",
+                  "block": 25499874
+                }
               },
               {
                 "symbol": "USDT",
                 "amount": "6032.470312",
                 "hub": "core",
-                "price": { "usd": 0.999995, "source": "iaave-oracle", "block": 25499874 }
+                "price": {
+                  "usd": 0.999995,
+                  "source": "iaave-oracle",
+                  "block": 25499874
+                }
               }
             ],
             "allDebts": [
@@ -410,19 +494,35 @@
                 "symbol": "USDC",
                 "amount": "21331.31731",
                 "hub": "core",
-                "price": { "usd": 0.999995, "source": "iaave-oracle", "block": 25499874 },
+                "price": {
+                  "usd": 0.999995,
+                  "source": "iaave-oracle",
+                  "block": 25499874
+                },
                 "borrowAPR": "0.0470"
               },
               {
                 "symbol": "GHO",
                 "amount": "8055.682368344665833183",
                 "hub": "core",
-                "price": { "usd": 1, "source": "iaave-oracle", "block": 25499874 },
+                "price": {
+                  "usd": 1,
+                  "source": "iaave-oracle",
+                  "block": 25499874
+                },
                 "borrowAPR": "0.0520"
               }
             ],
-            "collateralPrice": { "usd": 2039.4718, "source": "iaave-oracle", "block": 25499874 },
-            "debtPrice": { "usd": 0.999995, "source": "iaave-oracle", "block": 25499874 },
+            "collateralPrice": {
+              "usd": 2039.4718,
+              "source": "iaave-oracle",
+              "block": 25499874
+            },
+            "debtPrice": {
+              "usd": 0.999995,
+              "source": "iaave-oracle",
+              "block": 25499874
+            },
             "raw": {
               "amount": "9000000000",
               "liquidatedCollateralAmount": "4630000000000000000",
@@ -448,7 +548,11 @@
         "timestamp": 1783764300,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0xd4ac63ace3f89b1800a104a9b061a721e69ff204c3b14e6530a6d887672ac942",
-        "gas": { "gasUsed": 213565, "gasCostEth": 0.000298991, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 213565,
+          "gasCostEth": 0.000298991,
+          "gasCostUsd": 0
+        },
         "actionType": "repay",
         "actionLabel": "Repay",
         "flows": [
@@ -483,13 +587,21 @@
                 "symbol": "WETH",
                 "amount": "19.461393624880777332",
                 "hub": "core",
-                "price": { "usd": 2049.4812, "source": "iaave-oracle", "block": 25508802 }
+                "price": {
+                  "usd": 2049.4812,
+                  "source": "iaave-oracle",
+                  "block": 25508802
+                }
               },
               {
                 "symbol": "USDT",
                 "amount": "6033.096662",
                 "hub": "core",
-                "price": { "usd": 0.999982, "source": "iaave-oracle", "block": 25508802 }
+                "price": {
+                  "usd": 0.999982,
+                  "source": "iaave-oracle",
+                  "block": 25508802
+                }
               }
             ],
             "allDebts": [
@@ -497,19 +609,31 @@
                 "symbol": "USDC",
                 "amount": "17334.660858",
                 "hub": "core",
-                "price": { "usd": 0.999982, "source": "iaave-oracle", "block": 25508802 },
+                "price": {
+                  "usd": 0.999982,
+                  "source": "iaave-oracle",
+                  "block": 25508802
+                },
                 "borrowAPR": "0.0470"
               },
               {
                 "symbol": "GHO",
                 "amount": "8057.077501047544481539",
                 "hub": "core",
-                "price": { "usd": 1, "source": "iaave-oracle", "block": 25508802 },
+                "price": {
+                  "usd": 1,
+                  "source": "iaave-oracle",
+                  "block": 25508802
+                },
                 "borrowAPR": "0.0520"
               }
             ],
             "borrowAPR": "0.0470",
-            "price": { "usd": 0.999982, "source": "iaave-oracle", "block": 25508802 },
+            "price": {
+              "usd": 0.999982,
+              "source": "iaave-oracle",
+              "block": 25508802
+            },
             "raw": {
               "amount": "4000000000",
               "shares": "3909840718",
@@ -529,7 +653,11 @@
         "timestamp": 1787147040,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0xf688ff9865bcae077b5f7591138eff40e38de9a5912996e2dfed5164a3e970d5",
-        "gas": { "gasUsed": 214278, "gasCostEth": 0.000299989, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 214278,
+          "gasCostEth": 0.000299989,
+          "gasCostUsd": 0
+        },
         "actionType": "withdraw",
         "actionLabel": "Withdraw",
         "flows": [
@@ -564,19 +692,31 @@
                 "symbol": "WETH",
                 "amount": "14.494318722922759534",
                 "hub": "core",
-                "price": { "usd": 3294.1326, "source": "iaave-oracle", "block": 25789527 }
+                "price": {
+                  "usd": 3294.1326,
+                  "source": "iaave-oracle",
+                  "block": 25789527
+                }
               },
               {
                 "symbol": "wstETH",
                 "amount": "4.019999999999999999",
                 "hub": "core",
-                "price": { "usd": 4078.9457, "source": "iaave-oracle", "block": 25789527 }
+                "price": {
+                  "usd": 4078.9457,
+                  "source": "iaave-oracle",
+                  "block": 25789527
+                }
               },
               {
                 "symbol": "USDT",
                 "amount": "6052.791592",
                 "hub": "core",
-                "price": { "usd": 0.999983, "source": "iaave-oracle", "block": 25789527 }
+                "price": {
+                  "usd": 0.999983,
+                  "source": "iaave-oracle",
+                  "block": 25789527
+                }
               }
             ],
             "allDebts": [
@@ -584,19 +724,31 @@
                 "symbol": "USDC",
                 "amount": "17420.083754",
                 "hub": "core",
-                "price": { "usd": 0.999983, "source": "iaave-oracle", "block": 25789527 },
+                "price": {
+                  "usd": 0.999983,
+                  "source": "iaave-oracle",
+                  "block": 25789527
+                },
                 "borrowAPR": "0.0470"
               },
               {
                 "symbol": "GHO",
                 "amount": "8100.945982151075319904",
                 "hub": "core",
-                "price": { "usd": 1, "source": "iaave-oracle", "block": 25789527 },
+                "price": {
+                  "usd": 1,
+                  "source": "iaave-oracle",
+                  "block": 25789527
+                },
                 "borrowAPR": "0.0520"
               }
             ],
             "supplyAPR": "0.0160",
-            "price": { "usd": 3294.1326, "source": "iaave-oracle", "block": 25789527 },
+            "price": {
+              "usd": 3294.1326,
+              "source": "iaave-oracle",
+              "block": 25789527
+            },
             "raw": {
               "amount": "5000000000000000000",
               "shares": "4920474939520418111",
@@ -635,7 +787,11 @@
                 "timestamp": 1787147040,
                 "wallet": "0x1111111111111111111111111111111111111111",
                 "etherscanUrl": "https://etherscan.io/tx/0xf688ff9865bcae077b5f7591138eff40e38de9a5912996e2dfed5164a3e970d5",
-                "gas": { "gasUsed": 214278, "gasCostEth": 0.000299989, "gasCostUsd": 0 },
+                "gas": {
+                  "gasUsed": 214278,
+                  "gasCostEth": 0.000299989,
+                  "gasCostUsd": 0
+                },
                 "actionType": "supply",
                 "actionLabel": "Supply",
                 "flows": [
@@ -669,19 +825,31 @@
                         "symbol": "WETH",
                         "amount": "19.494318722922759533",
                         "hub": "core",
-                        "price": { "usd": 3294.1326, "source": "iaave-oracle", "block": 25789527 }
+                        "price": {
+                          "usd": 3294.1326,
+                          "source": "iaave-oracle",
+                          "block": 25789527
+                        }
                       },
                       {
                         "symbol": "wstETH",
                         "amount": "4.019999999999999999",
                         "hub": "core",
-                        "price": { "usd": 4078.9457, "source": "iaave-oracle", "block": 25789527 }
+                        "price": {
+                          "usd": 4078.9457,
+                          "source": "iaave-oracle",
+                          "block": 25789527
+                        }
                       },
                       {
                         "symbol": "USDT",
                         "amount": "6052.791592",
                         "hub": "core",
-                        "price": { "usd": 0.999983, "source": "iaave-oracle", "block": 25789527 }
+                        "price": {
+                          "usd": 0.999983,
+                          "source": "iaave-oracle",
+                          "block": 25789527
+                        }
                       }
                     ],
                     "allDebts": [
@@ -689,19 +857,31 @@
                         "symbol": "USDC",
                         "amount": "17420.083754",
                         "hub": "core",
-                        "price": { "usd": 0.999983, "source": "iaave-oracle", "block": 25789527 },
+                        "price": {
+                          "usd": 0.999983,
+                          "source": "iaave-oracle",
+                          "block": 25789527
+                        },
                         "borrowAPR": "0.0470"
                       },
                       {
                         "symbol": "GHO",
                         "amount": "8100.945982151075319904",
                         "hub": "core",
-                        "price": { "usd": 1, "source": "iaave-oracle", "block": 25789527 },
+                        "price": {
+                          "usd": 1,
+                          "source": "iaave-oracle",
+                          "block": 25789527
+                        },
                         "borrowAPR": "0.0520"
                       }
                     ],
                     "supplyAPR": "0.0004",
-                    "price": { "usd": 4078.9457, "source": "iaave-oracle", "block": 25789527 },
+                    "price": {
+                      "usd": 4078.9457,
+                      "source": "iaave-oracle",
+                      "block": 25789527
+                    },
                     "raw": {
                       "amount": "4020000000000000000",
                       "shares": "3979591026770338349",
@@ -726,7 +906,11 @@
         "timestamp": 1790755800,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0x2a39729e2d9c402d6d22fe69249eb93859bf1f0a7d376388cb8f9cbe0974069e",
-        "gas": { "gasUsed": 214991, "gasCostEth": 0.000300987, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 214991,
+          "gasCostEth": 0.000300987,
+          "gasCostUsd": 0
+        },
         "actionType": "withdraw",
         "actionLabel": "Withdraw",
         "flows": [
@@ -761,19 +945,31 @@
                 "symbol": "WETH",
                 "amount": "13.020434695447891624",
                 "hub": "core",
-                "price": { "usd": 2998.1925, "source": "iaave-oracle", "block": 26089010 }
+                "price": {
+                  "usd": 2998.1925,
+                  "source": "iaave-oracle",
+                  "block": 26089010
+                }
               },
               {
                 "symbol": "wstETH",
                 "amount": "4.020182158663741656",
                 "hub": "core",
-                "price": { "usd": 3722.5175, "source": "iaave-oracle", "block": 26089010 }
+                "price": {
+                  "usd": 3722.5175,
+                  "source": "iaave-oracle",
+                  "block": 26089010
+                }
               },
               {
                 "symbol": "USDT",
                 "amount": "6073.802452",
                 "hub": "core",
-                "price": { "usd": 0.999938, "source": "iaave-oracle", "block": 26089010 }
+                "price": {
+                  "usd": 0.999938,
+                  "source": "iaave-oracle",
+                  "block": 26089010
+                }
               }
             ],
             "allDebts": [
@@ -781,19 +977,31 @@
                 "symbol": "USDC",
                 "amount": "17511.214238",
                 "hub": "core",
-                "price": { "usd": 0.999938, "source": "iaave-oracle", "block": 26089010 },
+                "price": {
+                  "usd": 0.999938,
+                  "source": "iaave-oracle",
+                  "block": 26089010
+                },
                 "borrowAPR": "0.0470"
               },
               {
                 "symbol": "GHO",
                 "amount": "8147.745564702155544876",
                 "hub": "core",
-                "price": { "usd": 1, "source": "iaave-oracle", "block": 26089010 },
+                "price": {
+                  "usd": 1,
+                  "source": "iaave-oracle",
+                  "block": 26089010
+                },
                 "borrowAPR": "0.0520"
               }
             ],
             "supplyAPR": "0.0160",
-            "price": { "usd": 2998.1925, "source": "iaave-oracle", "block": 26089010 },
+            "price": {
+              "usd": 2998.1925,
+              "source": "iaave-oracle",
+              "block": 26089010
+            },
             "raw": {
               "amount": "1500000000000000000",
               "shares": "1473487540918894370",
@@ -814,7 +1022,11 @@
         "timestamp": 1795541160,
         "wallet": "0x1111111111111111111111111111111111111111",
         "etherscanUrl": "https://etherscan.io/tx/0xef99c6676aea2d8ae1d3b1a1d81c41d4cc540b626c7ed3f376cde0af852a5138",
-        "gas": { "gasUsed": 215704, "gasCostEth": 0.000301986, "gasCostUsd": 0 },
+        "gas": {
+          "gasUsed": 215704,
+          "gasCostEth": 0.000301986,
+          "gasCostUsd": 0
+        },
         "actionType": "borrow",
         "actionLabel": "Borrow",
         "flows": [
@@ -849,19 +1061,31 @@
                 "symbol": "WETH",
                 "amount": "13.051488061554521472",
                 "hub": "core",
-                "price": { "usd": 3305.6538, "source": "iaave-oracle", "block": 26486135 }
+                "price": {
+                  "usd": 3305.6538,
+                  "source": "iaave-oracle",
+                  "block": 26486135
+                }
               },
               {
                 "symbol": "wstETH",
                 "amount": "4.020423708330089366",
                 "hub": "core",
-                "price": { "usd": 4118.9046, "source": "iaave-oracle", "block": 26486135 }
+                "price": {
+                  "usd": 4118.9046,
+                  "source": "iaave-oracle",
+                  "block": 26486135
+                }
               },
               {
                 "symbol": "USDT",
                 "amount": "6101.663693",
                 "hub": "core",
-                "price": { "usd": 0.999869, "source": "iaave-oracle", "block": 26486135 }
+                "price": {
+                  "usd": 0.999869,
+                  "source": "iaave-oracle",
+                  "block": 26486135
+                }
               }
             ],
             "allDebts": [
@@ -869,19 +1093,31 @@
                 "symbol": "USDC",
                 "amount": "23132.056902",
                 "hub": "core",
-                "price": { "usd": 0.999869, "source": "iaave-oracle", "block": 26486135 },
+                "price": {
+                  "usd": 0.999869,
+                  "source": "iaave-oracle",
+                  "block": 26486135
+                },
                 "borrowAPR": "0.0470"
               },
               {
                 "symbol": "GHO",
                 "amount": "8209.803681716765102119",
                 "hub": "core",
-                "price": { "usd": 1, "source": "iaave-oracle", "block": 26486135 },
+                "price": {
+                  "usd": 1,
+                  "source": "iaave-oracle",
+                  "block": 26486135
+                },
                 "borrowAPR": "0.0520"
               }
             ],
             "borrowAPR": "0.0470",
-            "price": { "usd": 0.999869, "source": "iaave-oracle", "block": 26486135 },
+            "price": {
+              "usd": 0.999869,
+              "source": "iaave-oracle",
+              "block": 26486135
+            },
             "raw": {
               "amount": "5500000000",
               "shares": "5285354649",
@@ -896,10 +1132,17 @@
       }
     ],
     "totalEvents": 9,
-    "eventsBySpoke": { "Main": 9 },
+    "eventsBySpoke": {
+      "Main": 9
+    },
     "cutoffBlock": null,
-    "statusBySpoke": { "Main": "open" },
-    "swaps": { "paired": 0, "merged": 0 }
+    "statusBySpoke": {
+      "Main": "open"
+    },
+    "swaps": {
+      "paired": 0,
+      "merged": 0
+    }
   },
   "chain": {
     "wallet": "0x1111111111111111111111111111111111111111",
@@ -987,11 +1230,31 @@
   },
   "oracle": {
     "prices": {
-      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": { "usd": 3183.6509, "source": "iaave-oracle", "symbol": "WETH" },
-      "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": { "usd": 3973.4191, "source": "iaave-oracle", "symbol": "wstETH" },
-      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": { "usd": 0.999678, "source": "iaave-oracle", "symbol": "USDC" },
-      "0xdac17f958d2ee523a2206206994597c13d831ec7": { "usd": 0.999678, "source": "iaave-oracle", "symbol": "USDT" },
-      "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": { "usd": 1, "source": "iaave-oracle", "symbol": "GHO" }
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+        "usd": 3183.6509,
+        "source": "iaave-oracle",
+        "symbol": "WETH"
+      },
+      "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+        "usd": 3973.4191,
+        "source": "iaave-oracle",
+        "symbol": "wstETH"
+      },
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": {
+        "usd": 0.999678,
+        "source": "iaave-oracle",
+        "symbol": "USDC"
+      },
+      "0xdac17f958d2ee523a2206206994597c13d831ec7": {
+        "usd": 0.999678,
+        "source": "iaave-oracle",
+        "symbol": "USDT"
+      },
+      "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": {
+        "usd": 1,
+        "source": "iaave-oracle",
+        "symbol": "GHO"
+      }
     },
     "blockNumber": 26670039,
     "blockTimestamp": null
@@ -1010,8 +1273,8 @@
         "both",
         [78278.8, 0, 0, 29999.46, 0, 0],
         [
-          ["collateral", "weth", 24.00001373586719],
-          ["debt", "usdc", 30000.000001]
+          ["collateral", "weth", 24.00001373586719, 1],
+          ["debt", "usdc", 30000.000001, 1]
         ],
         [
           ["weth", 3261.703, 1776159600],
@@ -1030,9 +1293,9 @@
         "collateral",
         [84275.33, 0, 0, 29999.46, 0, 0],
         [
-          ["collateral", "weth", 24.023149258074923],
-          ["collateral", "usdt", 5999.999999],
-          ["debt", "usdc", 30084.855118]
+          ["collateral", "weth", 24.023149258074923, 1.00096397954],
+          ["collateral", "usdt", 5999.999999, 1],
+          ["debt", "usdc", 30084.855118, 1.0028285039]
         ],
         [
           ["usdt", 0.999421, 1778079720],
@@ -1049,10 +1312,10 @@
         "debt",
         [84275.33, 0, 0, 37999.46, 0, 0],
         [
-          ["collateral", "weth", 24.038611496356094],
-          ["collateral", "usdt", 6007.471489],
-          ["debt", "usdc", 30141.566612],
-          ["debt", "gho", 8000]
+          ["collateral", "weth", 24.038611496356094, 1.0016082391],
+          ["collateral", "usdt", 6007.471489, 1.001245248334],
+          ["debt", "usdc", 30141.566612, 1.004718887033],
+          ["debt", "gho", 8000, 1]
         ],
         [
           ["gho", 1, 1779363000],
@@ -1070,10 +1333,10 @@
         "liquidation",
         [84275.33, 0, 9442.75, 37999.46, 0, 8999.95],
         [
-          ["collateral", "weth", 19.46034652046292],
-          ["collateral", "usdt", 6032.470312],
-          ["debt", "usdc", 21331.31731],
-          ["debt", "gho", 8055.6823683446655]
+          ["collateral", "weth", 19.46034652046292, 1.003763863871],
+          ["collateral", "usdt", 6032.470312, 1.005411718834],
+          ["debt", "usdc", 21331.31731, 1.0110439103],
+          ["debt", "gho", 8055.6823683446655, 1.006960296043]
         ],
         [
           ["weth", 2039.4718, 1783656720],
@@ -1094,10 +1357,10 @@
         "debt",
         [84275.33, 0, 9442.75, 37999.46, 3999.93, 8999.95],
         [
-          ["collateral", "weth", 19.461393624880778],
-          ["collateral", "usdt", 6033.096662],
-          ["debt", "usdc", 17334.660858],
-          ["debt", "gho", 8057.0775010475445]
+          ["collateral", "weth", 19.461393624880778, 1.003817873473],
+          ["collateral", "usdt", 6033.096662, 1.005516110501],
+          ["debt", "usdc", 17334.660858, 1.011202384987],
+          ["debt", "gho", 8057.0775010475445, 1.007134687631]
         ],
         [
           ["usdc", 0.999982, 1783764300],
@@ -1115,11 +1378,11 @@
         "collateral",
         [100672.69, 16470.66, 9442.75, 37999.46, 3999.93, 8999.95],
         [
-          ["collateral", "weth", 14.49431872292276],
-          ["collateral", "wsteth", 4.02],
-          ["collateral", "usdt", 6052.791592],
-          ["debt", "usdc", 17420.083754],
-          ["debt", "gho", 8100.945982151075]
+          ["collateral", "weth", 14.49431872292276, 1.00551614866],
+          ["collateral", "wsteth", 4.02, 1],
+          ["collateral", "usdt", 6052.791592, 1.008798598835],
+          ["debt", "usdc", 17420.083754, 1.016185455431],
+          ["debt", "gho", 8100.945982151075, 1.012618247769]
         ],
         [
           ["wsteth", 4078.9457, 1787147040],
@@ -1141,11 +1404,11 @@
         "collateral",
         [100672.69, 20967.95, 9442.75, 37999.46, 3999.93, 8999.95],
         [
-          ["collateral", "weth", 13.020434695447891],
-          ["collateral", "wsteth", 4.020182158663742],
-          ["collateral", "usdt", 6073.802452],
-          ["debt", "usdc", 17511.214238],
-          ["debt", "gho", 8147.745564702155]
+          ["collateral", "weth", 13.020434695447891, 1.007327895222],
+          ["collateral", "wsteth", 4.020182158663742, 1.0000453131],
+          ["collateral", "usdt", 6073.802452, 1.012300408835],
+          ["debt", "usdc", 17511.214238, 1.021501473062],
+          ["debt", "gho", 8147.745564702155, 1.018468195588]
         ],
         [
           ["weth", 2998.1925, 1790755800],
@@ -1164,11 +1427,11 @@
         "debt",
         [100672.69, 20967.95, 9442.75, 43498.74, 3999.93, 8999.95],
         [
-          ["collateral", "weth", 13.051488061554522],
-          ["collateral", "wsteth", 4.02042370833009],
-          ["collateral", "usdt", 6101.663693],
-          ["debt", "usdc", 23132.056902],
-          ["debt", "gho", 8209.803681716765]
+          ["collateral", "weth", 13.051488061554522, 1.009730343577],
+          ["collateral", "wsteth", 4.02042370833009, 1.000105400082],
+          ["collateral", "usdt", 6101.663693, 1.016943949003],
+          ["debt", "usdc", 23132.056902, 1.028550724908],
+          ["debt", "gho", 8209.803681716765, 1.026225460215]
         ],
         [
           ["usdc", 0.999869, 1795541160],
@@ -1183,11 +1446,26 @@
       ]
     ],
     "assets": {
-      "weth": { "symbol": "WETH", "decimals": 18 },
-      "usdc": { "symbol": "USDC", "decimals": 6 },
-      "usdt": { "symbol": "USDT", "decimals": 6 },
-      "gho": { "symbol": "GHO", "decimals": 18 },
-      "wsteth": { "symbol": "wstETH", "decimals": 18 }
+      "weth": {
+        "symbol": "WETH",
+        "decimals": 18
+      },
+      "usdc": {
+        "symbol": "USDC",
+        "decimals": 6
+      },
+      "usdt": {
+        "symbol": "USDT",
+        "decimals": 6
+      },
+      "gho": {
+        "symbol": "GHO",
+        "decimals": 18
+      },
+      "wsteth": {
+        "symbol": "wstETH",
+        "decimals": 18
+      }
     },
     "prices": {
       "weth": {
@@ -2471,7 +2749,10 @@
         "maxGapDays": 0
       }
     },
-    "live": { "collateralUsd": 57572.43677428635, "debtUsd": 31436.54340031999 },
+    "live": {
+      "collateralUsd": 57572.43677428635,
+      "debtUsd": 31436.54340031999
+    },
     "unpricedLegs": 0
   }
 }

@@ -4,13 +4,15 @@
 // up to two decimals. Pure: no imports, so the unit tests run it under node.
 // A position's figures keep `formatCompact` (lib/shared/format-compact.ts).
 
+import { numberText } from "../utils/format.ts";
+
 const UNITS: readonly (readonly [number, string])[] = [
   [1e9, "B"],
   [1e6, "M"],
   [1e3, "K"],
 ];
 
-const upTo2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const upTo2 = (n: number) => numberText(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function compactFigure(value: number): string {
   if (!Number.isFinite(value)) return String(value);

@@ -20,6 +20,9 @@ const plain = new Intl.NumberFormat("en-US");
 
 /** `value.toLocaleString("en-US", options)`, the same text. */
 export function numberText(value: number | bigint, options?: NumberTextOptions): string {
+  // A missing figure throws and a string prints as it is, as they do there: a
+  // formatter prints null as "0".
+  if (typeof value !== "number" && typeof value !== "bigint") return (value as number).toLocaleString("en-US", options);
   if (!options) return plain.format(value);
   // Every option it is given, a type's wider ones included.
   let key = "";

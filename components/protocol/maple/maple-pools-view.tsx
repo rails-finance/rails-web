@@ -28,6 +28,7 @@
 // (/ethereum/maple/pools/<pool>), the read stamp states the time of the read
 // and the ⋮ opens its pages.
 
+import { numberText } from "@/lib/utils/format";
 import { readSum, whenRead } from "@/lib/shared/read-digits";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import { RatioBar, type RatioBarTick, pct } from "@/components/shared/ratio-bar";
@@ -74,7 +75,7 @@ const amount = (v: number, symbol: string): React.ReactNode => {
 const poolTotal = (v: number, symbol: string): React.ReactNode => {
   if (Math.abs(v) < 1e9) return amount(v, symbol);
   const f = formatCompactTitled(v);
-  const millions = (v / 1e6).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const millions = numberText(v / 1e6, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return <span title={`${f.title} ${symbol}`}>{`${millions}M ${symbol}`}</span>;
 };
 

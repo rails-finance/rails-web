@@ -6,6 +6,7 @@
 //
 // Pure: type imports, the family table and the steward note from health-words.ts.
 
+import { numberText } from "../utils/format.ts";
 import { VAULT_FAMILIES, type VaultFamily } from "./families";
 import { STEWARD_ATTESTATION } from "./health-words";
 
@@ -23,6 +24,9 @@ export const COMPARE_PAGE = {
   exposure: "Where the money is lent",
   holders: "Who holds it",
   notFound: (keys: readonly string[]) => `Not found in the vault index: ${keys.join(", ")}.`,
+  notRead: (keys: readonly string[]) => `Could not be read just now: ${keys.join(", ")}.`,
+  notReadYet: (keys: readonly string[]) => `Still being read: ${keys.join(", ")}.`,
+  partly: (names: readonly string[]) => `Some figures could not be read just now: ${names.join(", ")}.`,
   differences: "Differences",
   /** Under Differences where every fact it names is the same. */
   noDifferences: "These vaults agree on every fact in this table.",
@@ -70,8 +74,7 @@ export interface CompareCell {
   read: boolean;
 }
 
-const pct = (x: number) =>
-  `${(x * 100).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`;
+const pct = (x: number) => `${numberText(x * 100, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`;
 
 export const FEE_WORDS = {
   metamorpho: (fee: number): CompareCell =>

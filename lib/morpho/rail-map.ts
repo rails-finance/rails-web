@@ -31,6 +31,7 @@
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
+import { numberText } from "../utils/format.ts";
 import type {
   RailFlow,
   RailFootpathModel,
@@ -226,7 +227,7 @@ export function morphoVaultShare(ppm: number | null): string | null {
   if (ppm == null) return null;
   if (ppm < 100) return "under 0.01%";
   const pct = ppm < 10000 ? Math.floor(ppm / 100) / 100 : Math.floor(ppm / 1000) / 10;
-  return `${pct.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  return `${numberText(pct, { maximumFractionDigits: 2 })}%`;
 }
 
 /** The line under a vault zone's title: "Closed", or the shares held in

@@ -50,19 +50,22 @@ export function protocolChangesSection(
   read: ChangeLogRead<AaveConfigLogAnswer> | undefined,
   reserves: readonly { symbol: string; address: string }[],
   since: number | null | undefined,
+  /** The most rows listed, the newest ones; every one by default. */
+  most = Infinity,
 ): string[] {
   if (!read) return [];
   if (read.unavailable) return ["## Protocol changes", "", CHANGES_UNAVAILABLE_NOTE, ""];
   if (!read.log) return ["## Protocol changes", "", "Parameter changes still loading", ""];
   const held = new Map<string, string>();
   for (const r of reserves) if (!held.has(r.address.toLowerCase())) held.set(r.address.toLowerCase(), r.symbol);
-  const rows = aaveReserveChanges(read.log.logs as AaveReserveLog[], held, since ?? 0);
-  if (rows.length === 0) return [];
+  const all = aaveReserveChanges(read.log.logs as AaveReserveLog[], held, since ?? 0);
+  if (all.length === 0) return [];
+  const rows = all.slice(-most);
   const chain = read.log.chainId as ChainId;
   const out = [
     "## Protocol changes",
     "",
-    `Each row is a change to a reserve this position holds, from the ${read.log.configurator} PoolConfigurator's logs since the position's first event, oldest first.`,
+    `Each row is a change to a reserve this position holds, from the ${read.log.configurator} PoolConfigurator's logs since the position's first event, oldest first.${rows.length < all.length ? ` The newest ${rows.length} of ${all.length} are listed.` : ""}`,
     "",
     "| Date | Reserve | Change | Receipt |",
     "|------|---------|--------|---------|",
@@ -77,3 +80,11 @@ export function protocolChangesSection(
   out.push("");
   return out;
 }
+
+/** What the copy says of e-mode changes the page does not hold. */
+export const emodeChangesMissing = (read: "reading" | "failed" | "done"): string | null =>
+  read === "failed"
+    ? "E-mode changes were not read."
+    : read === "reading"
+      ? "E-mode changes had not loaded when this was copied."
+      : null;

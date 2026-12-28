@@ -1,13 +1,13 @@
 "use client";
 
-// The terms in force on a Frankencoin position, over the Lifetime flows
-// Explanation: what a mint pays, the reserve share it sets aside, how a
-// challenge runs, and the expiry with the sale after it. The words are
+// The terms in force on a Frankencoin position, a bullet of the Lifetime flows
+// text: what a mint pays, the reserve share it sets aside, and how long a
+// challenge's phases run. The expiry is a figure of the overview. The words are
 // content/frankencoin/event-prose.yaml's `position_words`.
 
 import { Fragment, type ReactNode } from "react";
 import { Prov } from "@/components/shared/provenance";
-import { formatDate } from "@/lib/date";
+import { ExplainBullet } from "@/components/shared/explain-groups";
 import { ppmToPct } from "@/lib/frankencoin/asset-catalog";
 import {
   liveChallengePeriodProv,
@@ -26,7 +26,7 @@ const PROV_EXEMPT =
   "the Lifetime flows Explanation: it draws inside the panel's how-to-read (components/shared/lifetime-flows-panel.tsx)";
 
 /** The position's terms now: what a mint pays, the reserve share it sets
- *  aside, how a challenge runs, and the expiry with the sale after it. */
+ *  aside, and how long a challenge's phases run. */
 export function FrankencoinTerms({ chain }: { chain: FrankencoinChainResponse }) {
   const now = Date.now() / 1000;
   const by = serverReadOf(chain);
@@ -67,26 +67,16 @@ export function FrankencoinTerms({ chain }: { chain: FrankencoinChainResponse })
       positionNodes("challenge_phases", {
         phase: <Prov info={liveChallengePeriodProv(chain.position, by)}>{phaseText(chain.challengePeriod)}</Prov>,
       }),
-      positionNodes("challenge_sale"),
-      positionNodes("challenge_sale_two"),
-      ...(chain.hub === "v1" ? [positionNodes("challenge_phase_v1")] : []),
     );
-  if (!chain.expired && chain.expiration != null && chain.expiration > now) {
-    const expiry = formatDate(chain.expiration);
-    const days = Math.round((chain.expiration - now) / 86400).toLocaleString("en-US");
-    out.push(
-      chain.hub === "v1" ? positionNodes("expires_v1", { expiry, days }) : positionNodes("expires", { expiry, days }),
-    );
-  }
   if (out.length === 0) return null;
   return (
-    <p data-frankencoin-terms="">
+    <ExplainBullet data-frankencoin-terms="">
       {out.map((node, i) => (
         <Fragment key={i}>
           {i > 0 && " "}
           {node}
         </Fragment>
       ))}
-    </p>
+    </ExplainBullet>
   );
 }

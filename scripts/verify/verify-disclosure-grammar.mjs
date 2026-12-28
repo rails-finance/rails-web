@@ -10,14 +10,13 @@
 // no position card, the card menu opened from the position heading's share button; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. An Aave vault holder's page, whose cards open in place: the
-// Lifetime flows header's chevron after its heading, no ⋮; a card's chevron in
-// the row's tools, the number in the number column; the opened
-// card's Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at
-// its row's right end on the Figures tab. Also there: the event ⋮ in the
-// header, a press on it opening the menu and leaving the card closed, T6
-// holding the "?" alone, and the position card's price strip and no card
+// chevron. An Aave vault holder's page: the Lifetime flows header's chevron
+// after its heading, no ⋮, the position card's price strip and no card
 // chevron. An Aave V4 position on the main spoke: its card's liquidation row.
+// A card opened in place (its tools, number column, Explanation | Figures
+// strip, event ⋮, T6 and the tools' reveal: 2d to 2h, 4a to 4e, 5l, 5m, 5o,
+// 5q) is read by verify-cards-in-place.mjs, which waits for a page whose cards
+// open in place on a shown chain.
 // Aave V3 on Ethereum, SparkLend, Fluid, Ebisu, Asymmetry and PWN, whose
 // pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
@@ -48,7 +47,8 @@
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
-import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
+import { waitOnFigures } from "./lib/card-tabs.mjs";
+import { allHeads, headItems, waitHeads } from "./lib/t1-heads.mjs";
 import {
   figureTabWords,
   openFigureTab,
@@ -58,7 +58,7 @@ import {
   paneReadLands,
   selectRow,
 } from "./lib/event-pane.mjs";
-import { shownRoute, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, passExit, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
@@ -74,11 +74,11 @@ const ASYMMETRY =
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
 /** The page's fixture, for its rows' words. It reads nothing at an event's block, so it draws no sheet. */
 const SPARK = "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample";
-/** Its cards open in place: sections 2, 4, 5d and 5e are deleted with the last page
- *  whose do. The card is verify-card-tabs.mjs's, which has a sheet. */
+/** Its cards stand beside a pane. Its cards opened in place were read here
+ *  until the page moved onto PositionPage; those checks wait in
+ *  verify-cards-in-place.mjs. */
 const HOLDER =
   "/ethereum/aave-v3/vaults/0x7bc3485026ac48b6cf9baf0a377477fff5703af8/0x634826fb67d4eb9633f0011fae8e23cf99acd6f0";
-const HOLDER_EVENT = "0x386ee149ce06cce688af210acd99d1b222f6bd4606e7702ca170b4b5eac5e423:77";
 /** The page's fixture, an open position whose overview states the drop to liquidation; read by 4i. */
 const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample";
 const FLUID = "/ethereum/fluid/19428";
@@ -104,8 +104,14 @@ function check(name, ok, detail = "") {
   return ok;
 }
 
+// Stated and passed over, as the paused sheet subjects are: the run ends PASS
+// or FAIL on what it reads.
 if (!shownRoute(BASEDOLLAR) && inPart(BASEDOLLAR))
-  notChecked("a fork's cards opened in place: the head's words (5a, 5c, 5d, 5e) and a redemption's (5b, 5b2)");
+  console.log(
+    pausedReason(
+      "skipped a fork's cards opened in place: the head's words (5a, 5c, 5d, 5e) and a redemption's (5b, 5b2)",
+    ),
+  );
 
 const browser = await chromium.launch();
 
@@ -131,14 +137,6 @@ async function open(width, path, { touch = false, store = null } = {}) {
   return { ctx, page, errors };
 }
 
-/** The opacity of a timeline row's tools (its ⋮ and chevron). */
-const toolsOpacity = (card) =>
-  card
-    .locator('[data-anatomy="T1"] [data-row-tools]')
-    .first()
-    .evaluate((el) => Number(getComputedStyle(el).opacity))
-    .catch(() => null);
-
 /** The gap, in px, from the end of `textSel`'s text to the chevron in `scope`. */
 const chevGap = (scope, textSel) =>
   scope
@@ -155,50 +153,6 @@ const chevGap = (scope, textSel) =>
       return Math.round(chev.getBoundingClientRect().left - range.getBoundingClientRect().right);
     }, textSel)
     .catch(() => null);
-
-/** The timeline's first card outside any group, with its number pill. */
-async function firstCard(page, word = /./) {
-  const lone = '[data-event-id]:not([data-group-frame] *) [data-skel-section="detail-event"]';
-  const card = page
-    .locator(`${lone}:has([data-event-number]):has([data-evt-head-chev])`)
-    .filter({ has: page.locator("[data-t1-word]", { hasText: word }) })
-    .first();
-  await card.waitFor({ timeout: 120000 }).catch(() => {});
-  const id = await card.evaluate((c) => c.closest("[data-event-id]").getAttribute("data-event-id")).catch(() => "");
-  // By id from here: a row above it may draw late.
-  const row = page.locator(`[data-event-id="${id}"]`).first();
-  return {
-    pill: row.locator("[data-event-number]").first(),
-    card: row.locator('[data-skel-section="detail-event"]').first(),
-  };
-}
-
-/** The header's layout: whether the pill is the last thing on its line, and
- *  where the chevron and the ⋮ stand. */
-const headerLayout = (card) =>
-  card.locator('[data-anatomy="T1"]').evaluate((t1) => {
-    const pill = t1.querySelector("[data-event-number]");
-    const chev = t1.querySelector("[data-evt-head-chev]");
-    const menu = t1.querySelector("[data-event-menu]");
-    const vis = (el) => {
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
-    };
-    const p = pill?.getBoundingClientRect();
-    const lineItems = [...t1.querySelectorAll("span, a, button, svg, img")].filter((el) => {
-      if (!vis(el) || !p || el === pill || pill.contains(el)) return false;
-      const r = el.getBoundingClientRect();
-      return r.bottom > p.top && r.top < p.bottom;
-    });
-    const pillLast = !!p && lineItems.every((el) => el.getBoundingClientRect().right <= p.right + 0.5);
-    return {
-      pillLast,
-      pillInHead: !!pill,
-      chev: !!chev && vis(chev),
-      menu: !!menu,
-      menuBeforePill: !!menu && !!p && menu.getBoundingClientRect().right <= p.left + 0.5,
-    };
-  });
 
 // ── 1. Liquity V2's page at 1280, a pointer that hovers ───────────
 // The page draws no position card; the card's ⋮ (C17)
@@ -263,7 +217,7 @@ if (inPart(TROVE)) {
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. A vault holder: Lifetime flows and a card opened in place, 1280 ──────────
+// ── 2. A vault holder: Lifetime flows, 1280 ─────────────────────────────────────
 if (inPart(HOLDER)) {
   const { ctx, page, errors } = await open(1280, HOLDER);
   const f1 = page.locator('[data-anatomy="F1"]').first();
@@ -312,109 +266,6 @@ if (inPart(HOLDER)) {
   );
   await page.keyboard.press("Escape");
 
-  const row = page.locator(`[data-event-id="${HOLDER_EVENT}"]`).first();
-  const card = row.locator('[data-skel-section="detail-event"]').first();
-  await row
-    .locator("[data-event-number]")
-    .first()
-    .waitFor({ timeout: 120000 })
-    .catch(() => {});
-  await card.scrollIntoViewIfNeeded().catch(() => {});
-  const layout = await headerLayout(card).catch(() => null);
-  // Repointed (ui-jobs 309 step 11): since ui-jobs 250 the number stands in
-  // the row's number column, and every timeline card's ⋮
-  // carries "View event page" (the number is plain text).
-  check(
-    "2d. the card: the chevron stands in the header, the number in the number column",
-    !!layout &&
-      layout.chev &&
-      !layout.pillInHead &&
-      (await card.locator("[data-number-column] [data-event-number]").count()) > 0,
-    JSON.stringify(layout),
-  );
-  // Repointed: a timeline row's chevron stands at the row's
-  // right end after its ⋮, in the row's tools, which show while the row is
-  // hovered.
-  const toolsPlace = await card
-    .locator('[data-anatomy="T1"]')
-    .evaluate((t1) => {
-      const tools = t1.querySelector("[data-row-tools]");
-      const chev = tools?.querySelector("[data-evt-head-chev]");
-      const menu = tools?.querySelector("[data-event-menu]");
-      if (!chev || !menu) return null;
-      return Math.round(chev.getBoundingClientRect().left - menu.getBoundingClientRect().right);
-    })
-    .catch(() => null);
-  check(
-    "2e. the card: the chevron stands in the row's tools, after the ⋮",
-    toolsPlace != null && toolsPlace >= 0 && toolsPlace <= 12,
-    `${toolsPlace}px`,
-  );
-  const head = card.locator('[data-anatomy="T1"] > div').first();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(400);
-  const restOp = await toolsOpacity(card);
-  await head.hover({ position: { x: 200, y: 20 } });
-  await page.waitForTimeout(400);
-  const hoverOp = await toolsOpacity(card);
-  check(
-    "2f. the card: the row's ⋮ and chevron are hidden until the row is hovered",
-    restOp === 0 && hoverOp === 1,
-    `${restOp} → ${hoverOp}`,
-  );
-  await head.click({ position: { x: 200, y: 20 } });
-  // 2h (ui-jobs 370, replacing T3's row with the chevron after its words): the
-  // opened card's explanation and figures are the strip's two tabs, and it
-  // opens on Explanation.
-  await card
-    .locator('[data-anatomy~="T2"]')
-    .first()
-    .waitFor({ state: "attached", timeout: 60000 })
-    .catch(() => {});
-  await card
-    .locator("[data-card-tab]")
-    .first()
-    .waitFor({ state: "attached", timeout: 30000 })
-    .catch(() => {});
-  const strip = await card
-    .evaluate((c) => ({
-      tabs: [...c.querySelectorAll('[role="tablist"] [data-card-tab]')].map((b) => [
-        b.getAttribute("data-card-tab"),
-        b.textContent.trim(),
-      ]),
-      open: c.querySelector("[data-card-tab-open]")?.getAttribute("data-card-tab-open") ?? null,
-    }))
-    .catch(() => null);
-  check(
-    "2h. the card: the opened card draws the Explanation | Figures strip, open on Explanation",
-    JSON.stringify(strip?.tabs) ===
-      JSON.stringify([
-        ["explanation", "Explanation"],
-        ["figures", "Figures"],
-      ]) && strip.open === "explanation",
-    JSON.stringify(strip),
-  );
-  // 2g (ui-jobs 330): the opened card's T2 is the event sheet, which draws no
-  // ledger cell, so the Collateral and Debt rows' chevrons are gone with it;
-  // its one disclosure is the breakdown switch, on the Figures tab at the
-  // right end of the tab strip (decision 0044), measured to the strip's
-  // content edge.
-  await waitOnFigures(card, "[data-sheet-switch]", 60000);
-  const switchPlace = await card
-    .locator('[role="tablist"]')
-    .first()
-    .evaluate((row) => {
-      const b = row.querySelector("[data-sheet-switch]");
-      if (!b) return null;
-      const edge = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
-      return { rightGap: Math.round(edge - b.getBoundingClientRect().right) };
-    })
-    .catch(() => null);
-  check(
-    "2g. the card: the sheet's breakdown switch stands at the right end of the tab strip",
-    !!switchPlace && switchPlace.rightGap >= 0 && switchPlace.rightGap <= 2,
-    JSON.stringify(switchPlace),
-  );
   // 2i retired (ui-jobs 309 step 11): "no event ⋮ on the opened card". Since
   // ui-jobs 250 the event page is reached from the row's ⋮ ("View event page")
   // on every family, Liquity V2 included, and the number is plain text.
@@ -458,89 +309,9 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// ── 4. A vault holder: the event ⋮ in the header ──────────────────────────────
+// ── 4. A vault holder: the position card ──────────────────────────────────────
 if (inPart(HOLDER)) {
   const { ctx, page, errors } = await open(1280, HOLDER);
-  const pill = page.locator("[data-event-id] [data-event-number]").first();
-  await pill.waitFor({ timeout: 120000 }).catch(() => {});
-  await page.waitForTimeout(1500);
-  const card = page.locator("[data-event-id]").first();
-  const layout = await headerLayout(card).catch(() => null);
-  check(
-    // Repointed (ui-jobs 309 step 11): the number left the header for the
-    // number column with ui-jobs 250.
-    "4a. the event ⋮ stands in the header, the number in the number column",
-    !!layout && layout.chev && layout.menu && !layout.pillInHead,
-    JSON.stringify(layout),
-  );
-  // Pressed until the menu shows: a press before hydration is lost.
-  for (let i = 0; i < 6; i++) {
-    await card
-      .locator("[data-event-head-menu] [data-event-menu] > button")
-      .click({ timeout: 10000 })
-      .catch(() => {});
-    const shown = await card
-      .locator('[data-event-menu] [role="menu"]')
-      .waitFor({ state: "visible", timeout: 5000 })
-      .then(() => true)
-      .catch(() => false);
-    if (shown) break;
-  }
-  const items = await card
-    .locator('[data-event-menu] [role="menu"] [data-menu-item]')
-    .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item")))
-    .catch(() => []);
-  // ui-jobs 535, 1184: Open event page, Copy transaction hash, and no row that
-  // hides the type of event.
-  const after = items.slice(1);
-  const order = ["copy-hash", "hide-group"];
-  check(
-    "4b. a press on it opens the menu: Open event page, Copy transaction hash",
-    items[0] === "view-page" &&
-      items[1] === "copy-hash" &&
-      after.every((i) => order.includes(i)) &&
-      after.every((i, k) => k === 0 || order.indexOf(after[k - 1]) < order.indexOf(i)),
-    JSON.stringify(items),
-  );
-  const closed = await card.locator('[data-anatomy="T2"]').count();
-  check("4c. and leaves the card closed", closed === 0, `${closed} T2 found`);
-  await page.keyboard.press("Escape");
-  await card
-    .locator('[data-event-menu] [role="menu"]')
-    .waitFor({ state: "hidden", timeout: 3000 })
-    .catch(() => {});
-  await card.locator("[data-event-head-menu] [data-event-menu] > button").focus();
-  await page.keyboard.press("Enter");
-  const byKey = await card
-    .locator('[data-event-menu] [role="menu"]')
-    .waitFor({ state: "visible", timeout: 3000 })
-    .then(() => true)
-    .catch(() => false);
-  const closedKey = await card.locator('[data-anatomy="T2"]').count();
-  check("4d. Enter on the ⋮ opens the menu and leaves the card closed", byKey && closedKey === 0, `${closedKey} T2`);
-  await page.keyboard.press("Escape");
-  await card
-    .locator('[data-anatomy="T1"] > div')
-    .first()
-    .click({ position: { x: 100, y: 20 } });
-  // T6 ends the explanation, on the opened card's Explanation tab (ui-jobs 370).
-  await card
-    .locator('[data-anatomy~="T2"]')
-    .first()
-    .waitFor({ state: "attached", timeout: 30000 })
-    .catch(() => {});
-  await showCardTab(card, "explanation");
-  await card
-    .locator('[data-anatomy="T6"]')
-    .first()
-    .waitFor({ state: "attached", timeout: 30000 })
-    .catch(() => {});
-  const t6 = await card
-    .locator('[data-anatomy="T6"]')
-    .first()
-    .evaluate((el) => ({ menu: !!el.querySelector("[data-event-menu]"), help: el.querySelectorAll("button").length }))
-    .catch(() => null);
-  check("4e. T6 holds the ? and no ⋮", !!t6 && !t6.menu && t6.help >= 1, JSON.stringify(t6));
   // 4f repointed (322/330): the card rows' open state left with their toggles.
   const summary = await page.locator('[data-anatomy~="P1"] [data-position-strip]').count();
   const inHead = await page.locator("[data-card-header] [data-position-strip]").count();
@@ -591,55 +362,11 @@ if (inPart(AAVE_V4)) {
 
 // ── 5. ui-jobs 302: the chevron last, the icon with its amount, the delay ──
 
-/** A T1 head's visible leaf items, left to right: the words, the icons ("IMG")
- *  and the chevron ("CHEV"), up to the date. `last` is whether the chevron is
- *  the last of them on the left cluster (before the right end's date/time). */
-const headItems = (t1) =>
-  t1.evaluate((el) => {
-    const vis = (e) => {
-      const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
-    };
-    const chev = el.querySelector("[data-evt-head-chev]");
-    const meta = el.querySelector(".evt-meta");
-    const items = [...el.querySelectorAll("span, img")]
-      .filter((e) => vis(e) && !e.querySelector("span, img") && !(meta && meta.contains(e)))
-      .map((e) => {
-        if (chev && chev.contains(e)) return "CHEV";
-        if (e.tagName === "IMG") return e.hasAttribute("data-party-icon") ? "PARTY" : "IMG";
-        return e.textContent.trim();
-      })
-      .filter((t, i, a) => t && !(t === "CHEV" && a[i - 1] === "CHEV"));
-    return { items, chev: !!chev && vis(chev), last: items.length > 0 && items[items.length - 1] === "CHEV" };
-  });
-
-/** Every T1 on the page that has a chevron: [number, words] with the images
- *  counted, so a family-wide "no icon" and "chevron last" reads in one call. */
-async function allHeads(page) {
-  const heads = page.locator('[data-anatomy="T1"]');
-  const n = Math.min(await heads.count(), 40);
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const h = await headItems(heads.nth(i)).catch(() => null);
-    if (h && h.chev) out.push(h);
-  }
-  return out;
-}
-
 /** Open the first group (a redemption run): from its ⋮ since ui-jobs 250. */
 async function openFolder(page) {
   const folder = page.locator(CLOSED_GROUP).first();
   if (await folder.count()) await openGroup(page, folder).catch(() => {});
   await page.waitForTimeout(2500);
-}
-
-async function waitHeads(page) {
-  await page
-    .locator('[data-anatomy="T1"]')
-    .first()
-    .waitFor({ timeout: 180000 })
-    .catch(() => {});
-  await page.waitForTimeout(3000);
 }
 
 /** An adjust of one leg, in the head's words. */
@@ -795,97 +522,6 @@ if (inPart(TROVE)) {
     .catch(() => -1);
   check("5j. 390: no Liquity row draws a chevron", rows > 0 && chevs === 0, `${chevs} shown over ${rows} rows`);
   check("5k. no page error", errors.length === 0, errors.join("; "));
-  await ctx.close();
-}
-
-// 5d. Chain-truth families at 1280, values on: no icon beside a hidden amount,
-// the chevron last.
-for (const [name, path, strict] of [["A vault holder", HOLDER, false]].filter(([, path]) => inPart(path))) {
-  const { ctx, page, errors } = await open(1280, path);
-  await waitHeads(page);
-  const heads = await allHeads(page);
-  const isAmount = (t) => /^[+−-]?\s?[<\d]/.test(t ?? "");
-  const stray = heads.filter((h) =>
-    strict ? h.items.includes("IMG") : h.items.some((t, i) => t === "IMG" && !isAmount(h.items[i - 1])),
-  );
-  const unlast = heads.filter((h) => !h.last);
-  check(
-    `5l. ${name} 1280, values on: ${heads.length} heads, ${strict ? "no icon in any" : "no icon without its amount"}`,
-    heads.length > 0 && stray.length === 0,
-    JSON.stringify(stray.slice(0, 2)),
-  );
-  check(
-    `5m. ${name} 1280: the chevron is last in every head`,
-    heads.length > 0 && unlast.length === 0,
-    JSON.stringify(unlast.slice(0, 2)),
-  );
-  check(`5n. ${name}: no page error`, errors.length === 0, errors.join("; "));
-  await ctx.close();
-}
-
-// 5e. The reveal: a timeline row's tools show while the row is hovered and
-// hide on leave, a 150 ms fade each way; instant on keyboard
-// focus.
-if (inPart(HOLDER)) {
-  const { ctx, page, errors } = await open(1280, HOLDER);
-  await waitHeads(page);
-  const { card } = await firstCard(page);
-  await card.scrollIntoViewIfNeeded();
-  const head = card.locator('[data-anatomy="T1"] > div').first();
-  const op = () => toolsOpacity(card);
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(600);
-  const rest = await op();
-  await head.hover({ position: { x: 200, y: 20 } });
-  await page.waitForTimeout(400);
-  const shown = await op();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(400);
-  const left = await op();
-  check(
-    "5o. T1: the row's tools hidden at rest, shown 400 ms after entering, hidden 400 ms after leaving",
-    rest === 0 && shown === 1 && left === 0,
-    `${rest} · ${shown} · ${left}`,
-  );
-  // 5p dropped: it read the card row's chevron on hover ([data-card-row]
-  // [data-disc-chev]); 322/330 retired the row toggles.
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(400);
-  await page.evaluate(() => document.activeElement?.blur?.());
-  const focusTarget = card
-    .locator(
-      '[data-anatomy="T1"] [data-event-menu] > button, [data-anatomy="T1"] [role="button"], [data-anatomy="T1"] button',
-    )
-    .first();
-  const hasFocusable = (await focusTarget.count()) > 0;
-  if (hasFocusable) {
-    await page.keyboard.press("Tab");
-    // Walk the tab order until focus sits inside this card's header.
-    let inside = false;
-    for (let i = 0; i < 200 && !inside; i++) {
-      inside = await head.evaluate(
-        (h) =>
-          h.contains(document.activeElement) ||
-          h.closest("[data-skel-section]")?.querySelector('[data-anatomy="T1"]')?.contains(document.activeElement) ||
-          false,
-      );
-      if (!inside) await page.keyboard.press("Tab");
-    }
-    await page.waitForTimeout(250);
-    const focusOp = inside ? await op() : null;
-    check(
-      "5q. keyboard focus in the T1 header shows its ⋮ and chevron within 250 ms",
-      inside && focusOp === 1,
-      `${inside} · ${focusOp}`,
-    );
-  } else {
-    check(
-      "5q. keyboard focus in the T1 header shows its ⋮ and chevron within 250 ms",
-      false,
-      "no focusable control in the header",
-    );
-  }
-  check("5r. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
 

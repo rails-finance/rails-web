@@ -362,13 +362,43 @@ export interface ChipsView {
   listed: ListedToken[];
 }
 
+/** Holds a read to a reader's wait, `instead` standing in past it (`readerWait`). */
+type Wait = <T>(read: Promise<T>, instead: () => T) => Promise<T>;
+
+/** The lists that need a read; null where one was not read. */
+export interface ReadLists {
+  llama: [string, string][] | null;
+  pendle: PendleMarketRef[] | null;
+  morpho: [string, string][] | null;
+}
+
+/** The lists that need a read, asked at once. */
+export async function readLists(wait: Wait = (read) => read): Promise<ReadLists> {
+  const one = <T>(read: Promise<T>) => wait<T | null>(read, () => null).catch(() => null);
+  const [llama, pendle, morpho] = await Promise.all([
+    one(llamalendTokens()),
+    one(pendleMarkets()),
+    one(morphoSupplySymbols()),
+  ]);
+  return { llama, pendle, morpho };
+}
+
+/** The explorers whose assets a view leaves out, wholly or in part, for want of a read. */
+const unreadLists = (l: ReadLists): string[] => [
+  ...(l.llama ? [] : ["llamalend"]),
+  ...(l.pendle ? [] : ["pendle"]),
+  ...(l.morpho ? [] : ["morpho", "morpho-base"]),
+];
+
 /** The chips for each `chain:token`, from the roster and the explorers' lists,
  *  and the tokens the lists name by symbol: launched explorers only, and in
- *  `every` with the unlaunched ones too. `listsOnly` leaves out the lists that need a read. */
+ *  `every` with the unlaunched ones too. `lists` are the ones that need a read,
+ *  read here where not given; `unread` names the explorers of those not read. */
 export async function assetChips(
   assets: RosterAsset[],
-  { listsOnly = false }: { listsOnly?: boolean } = {},
-): Promise<ChipsView & { every: ChipsView }> {
+  lists?: ReadLists,
+): Promise<ChipsView & { every: ChipsView; unread: string[] }> {
+  const read = lists ?? (await readLists());
   const hits: Hit[] = [...STATIC_HITS];
   for (const a of assets)
     for (const l of a.lines)
@@ -376,19 +406,16 @@ export async function assetChips(
         const h = rosterHit(a, s.key);
         if (h) hits.push(h);
       }
-  const llama = listsOnly ? [] : await llamalendTokens().catch(() => [] as [string, string][]);
-  for (const [t, symbol] of llama)
+  for (const [t, symbol] of read.llama ?? [])
     hits.push({ explorer: "llamalend", chain: 1, token: t, from: "catalog", page: "/markets", symbol });
   // The cache can serve an older roster when a refresh fails: a market past
   // its expiry is dropped here too.
   const now = Date.now() / 1000;
-  const pendle = (listsOnly ? [] : await pendleMarkets().catch(() => [] as PendleMarketRef[])).filter(
-    (m) => m.expired !== true && m.expiry > now,
-  );
+  const pendle = (read.pendle ?? []).filter((m) => m.expired !== true && m.expiry > now);
   for (const { token, use } of pendleUses(pendle))
     hits.push({ explorer: "pendle", chain: 1, token, from: "catalog", page: "/markets", uses: [use] });
 
-  const morpho = new Map(listsOnly ? [] : await morphoSupplySymbols().catch(() => [] as [string, string][]));
+  const morpho = new Map(read.morpho ?? []);
   if (morpho.size)
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
@@ -477,6 +504,7 @@ export async function assetChips(
     chips: shown,
     listed: listedBy(launched),
     every: { chips: out, listed: listedBy(() => true) },
+    unread: unreadLists(read),
   };
 }
 
@@ -492,7 +520,7 @@ export async function unpricedPage(
   const { chips, listed } = await assetChips([]);
   const hit = listed.find((l) => l.chain === chain && l.token === t);
   if (!hit) return null;
-  const figures = await assetCardFigures().catch(() => [] as [string, CardFigure][]);
+  const figures = (await assetCardFigures()) ?? [];
   return {
     symbol: hit.symbol,
     chips: chips.get(`${chain}:${t}`) ?? [],

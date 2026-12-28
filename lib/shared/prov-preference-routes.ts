@@ -232,6 +232,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/liquity-v1/assets/[token]",
   "/ethereum/liquity-v1/info",
   "/ethereum/liquity-v1/system",
+  "/ethereum/liquity-v2",
   "/ethereum/liquity-v2/assets/[token]",
   "/ethereum/liquity-v2/branches",
   "/ethereum/liquity-v2/info",

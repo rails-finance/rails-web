@@ -47,6 +47,7 @@ import { pct } from "@/components/shared/ratio-bar";
 import { fluidPositionContent } from "@/lib/fluid/position-content";
 import { AmountUnread } from "@/components/shared/not-loaded";
 import {
+  fluidHeldNow,
   fluidLegAddress,
   fluidUnread,
   fluidUnscaled,
@@ -55,6 +56,7 @@ import {
   poolShareLabel,
   vaultKindLabel,
 } from "@/lib/fluid/asset-catalog";
+import { fluidNotReadSince } from "@/lib/fluid/live-view";
 import { formatNumber, formatExact } from "@/lib/utils/format";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
@@ -90,6 +92,9 @@ export interface FluidPositionView {
   /** Settled overlay at the stamped block (resolver truth: liquidations +
    *  accrued interest applied) — null when the worker hasn't refreshed it. */
   settled: { supply: string; borrow: string; updatedBlock: number | null } | null;
+  /** FluidPositionSummary's: no read since the last event. */
+  unread?: boolean;
+  lastBlockNumber?: number | null;
   owner: string | null;
   eventCount: number;
   /** Distinct transactions of the position's own (sweeps excluded) — what the
@@ -131,21 +136,26 @@ export function fluidPairText(v: FluidPositionView, chain?: FluidPositionChainRe
 /** One leg's figure, by lane strength: the page's LIVE resolver read at head
  *  when it landed, the worker's stamped settled overlay next, the Σ replay
  *  last — each wrapped in the provenance that names its basis. Null (a dash)
- *  where the leg holds nothing. */
+ *  where the leg holds nothing; "—" with why where no read has reached the
+ *  position since its last event. */
 function legFigure(v: FluidPositionView, side: "supply" | "borrow", chain?: FluidPositionChainResponse | null) {
   const sym = fluidLegName(v, side, chain);
-  const sigma = side === "supply" ? v.colNet : v.debtNet;
-  const settled = v.settled ? (side === "supply" ? v.settled.supply : v.settled.borrow) : null;
   const live = chain && chain.found && !chain.chainStale ? chain : null;
-  const exact = live != null ? (side === "supply" ? live.supplyExact : live.borrowExact) : (settled ?? sigma);
-  if (fluidUnscaled(exact)) return <AmountUnread tokens={fluidUnread(sym)} />;
+  const exact = live != null ? (side === "supply" ? live.supplyExact : live.borrowExact) : fluidHeldNow(v, side);
+  if (fluidUnscaled(exact))
+    return <AmountUnread tokens={fluidUnread(sym)} why={live ? undefined : fluidNotReadSince(v)} />;
   const amount = Number(exact);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const prov =
     live != null
       ? liveSettledProv(side, sym, live.blockNumber, serverReadOf(live))
-      : settled != null
-        ? settledNowProv(side, sym, v.settled?.updatedBlock)
+      : v.settled
+        ? settledNowProv(
+            side,
+            sym,
+            v.settled.updatedBlock,
+            v.settled.updatedBlock != null && v.settled.updatedBlock === v.lastBlockNumber,
+          )
         : positionSigmaProv(side, sym);
   return (
     <Prov info={prov}>
@@ -345,8 +355,8 @@ export function fluidCardSlots({
   const hasDebt =
     live != null
       ? fluidLegHolds(live.borrow, "chain")
-      : fluidUnscaled(v.settled?.borrow ?? v.debtNet) ||
-        fluidLegHolds(v.settled?.borrow ?? v.debtNet, v.settled ? "chain" : "flows");
+      : fluidUnscaled(fluidHeldNow(v, "borrow")) ||
+        fluidLegHolds(fluidHeldNow(v, "borrow"), v.settled ? "chain" : "flows");
 
   // Position ratio: debt ÷ (collateral × the vault oracle's liquidate price),
   // the engine's own figure. Only with live debt against live collateral.
@@ -503,6 +513,8 @@ export function viewFromSummary(s: FluidPositionSummary): FluidPositionView {
     colNet: s.colNet,
     debtNet: s.debtNet,
     settled: s.settled,
+    lastBlockNumber: s.lastBlockNumber,
+    unread: s.unread,
     owner: s.owner,
     eventCount: s.eventCount,
     txCount: s.txCount,

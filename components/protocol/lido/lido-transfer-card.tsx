@@ -36,6 +36,7 @@ import {
   type LidoHistoryRow,
   type LidoTransferKind,
 } from "@/lib/lido/history";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import { transferProv } from "@/lib/lido/provenance";
 import { lidoTransferBullets } from "@/lib/lido/explainer-clauses";
 import type { RowStake } from "@/lib/lido/stake-after";
@@ -43,7 +44,7 @@ import { STETH, WSTETH } from "@/lib/lido/types";
 import { lidoSheet } from "@/components/protocol/lido/lido-sheet";
 import { HISTORY, num } from "@/lib/lido/words";
 
-const ETH = { symbol: "ETH", address: "0x0000000000000000000000000000000000000000" };
+const ETH = { symbol: "ETH", address: NATIVE };
 
 /** The head's amount and ETH figures: the value signed as the row moved the wallet, out rows (sent, unwrapped,
  *  queued, a wrap's stETH leg) negative, their ETH included, a transfer to self positive; the exact figure the
@@ -97,7 +98,7 @@ export function LidoTransferCard({
   if (figures.eth && ethProv)
     deltas.push({
       ...figures.eth,
-      symbol: ETH.symbol,
+      ...ETH,
       prov: ethProv,
       label: HISTORY.worth,
       suffix: ETH.symbol,
@@ -162,7 +163,7 @@ export function LidoTransferCard({
       key: "eth",
       label: HISTORY.cells.eth,
       value: weiExact(row.eth),
-      symbol: ETH.symbol,
+      ...ETH,
       prov: ethProv,
       echo: true,
     });

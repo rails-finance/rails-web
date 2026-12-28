@@ -97,6 +97,8 @@ import { ProvInspectorIndicator, putDownInspector } from "@/components/shared/pr
 import { menuEntries } from "@/lib/shared/sessions";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SAVED_NAME, SAVED_PATH } from "@/components/shared/bookmarks-name";
+import { usePageMark } from "@/lib/shared/page-marks";
+import { ListLink } from "@/components/shared/list-link";
 
 /** The control's and the menu's accessible name: what the menu holds as a whole. */
 const MENU_NAME = "Saved and settings";
@@ -224,7 +226,7 @@ function KindGroup({
   const headId = `${menuId}-${kind}`;
   return (
     <div role="group" aria-labelledby={headId} className={GROUP} data-profile-menu-kind={kind}>
-      <Link
+      <ListLink
         id={headId}
         href={`${SAVED_PATH}?tab=${kind}`}
         role="menuitem"
@@ -238,7 +240,7 @@ function KindGroup({
         <span className={COUNT_BADGE} data-profile-menu-count={count}>
           {count}
         </span>
-      </Link>
+      </ListLink>
       <div className="mt-1">{children}</div>
     </div>
   );
@@ -359,7 +361,7 @@ function ProvInspectorSwitch({ onDone }: { onDone: () => void }) {
       <span id={descId} className="sr-only">
         Shows where each figure comes from.
       </span>
-      <Link
+      <ListLink
         href={PROV_ABOUT_PATH}
         role="menuitem"
         aria-label="About the inspector"
@@ -369,7 +371,7 @@ function ProvInspectorSwitch({ onDone }: { onDone: () => void }) {
         data-profile-menu-prov-about=""
       >
         <CircleHelp className="size-3.5" aria-hidden="true" />
-      </Link>
+      </ListLink>
       <span
         className={`pointer-events-none relative ml-auto inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
           on ? "bg-teal-500" : "bg-rb-300 dark:bg-rb-700"
@@ -486,9 +488,12 @@ export function ProfileMenu() {
 
   const close = useCallback((refocus = true) => {
     setOpen(false);
-    if (refocus) requestAnimationFrame(() => trigger.current?.focus());
+    // The page can have scrolled the control out of view while the menu stood open.
+    if (refocus) requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }, []);
   const done = useCallback(() => close(false), [close]);
+
+  usePageMark("menuOpen", mounted && open && place ? "" : null);
 
   // A navigation closes it.
   useEffect(() => setOpen(false), [pathname]);
@@ -674,7 +679,7 @@ export function ProfileMenu() {
               {/* With nothing saved, the way in, first in the menu (ui-jobs 509;
                   Miles 13 Nov 2026). */}
               {!anything && (
-                <Link
+                <ListLink
                   href={START_PATH}
                   role="menuitem"
                   onClick={done}
@@ -683,13 +688,13 @@ export function ProfileMenu() {
                 >
                   New to Rails? Start here
                   <Signpost className="ml-auto size-4 shrink-0" aria-hidden="true" />
-                </Link>
+                </ListLink>
               )}
               {/* The first section, Saved views: its header is the way to
                   /saved-views, whatever is saved, and never collapses (Miles
                   13 Nov 2026, mockup; ui-jobs 652). */}
               <div role="group" aria-labelledby={`${menuId}-saved`} data-profile-menu-section="saved">
-                <Link
+                <ListLink
                   id={`${menuId}-saved`}
                   href={SAVED_PATH}
                   role="menuitem"
@@ -699,7 +704,7 @@ export function ProfileMenu() {
                 >
                   <Bookmark className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                   {SAVED_NAME}
-                </Link>
+                </ListLink>
                 {/* Inset: the hairline stays inside the panel's padding. */}
                 <div aria-hidden="true" className={`mt-1 ${HAIRLINE}`} data-profile-menu-rule="inset" />
                 <div data-profile-menu-saved-body="">
@@ -708,14 +713,14 @@ export function ProfileMenu() {
                   {!listed && (
                     <p className="mt-3 px-3 text-xs text-rb-500" data-profile-menu-empty="">
                       {anything ? "Starred saved views show here," : "Your saved views will display here,"}{" "}
-                      <Link
+                      <ListLink
                         href={SAVED_PATH}
                         role="menuitem"
                         onClick={done}
                         className={`${INLINE_LINK} whitespace-nowrap rounded-sm outline-none focus-visible:ring-[1.5px] focus-visible:ring-blue-500`}
                       >
                         learn more
-                      </Link>
+                      </ListLink>
                     </p>
                   )}
                   {/* Focus views: the starred views, the view in use, and Off (ui-jobs 652). */}

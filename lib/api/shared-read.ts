@@ -17,6 +17,7 @@
 
 import { unstable_cache } from "next/cache";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptHour } from "@/lib/api/kept-hour";
 
 /** An answer that is not a 2xx, with the `code` its body names, where it names one. */
 export class ApiReadError extends Error {
@@ -32,7 +33,18 @@ export class ApiReadError extends Error {
 /** `path`'s answer, shared by every reader; a call past `timeoutMs` is a failed read. */
 export async function sharedApiRead<T>(
   path: string,
-  { revalidate, timeoutMs, readerIp }: { revalidate: number; timeoutMs: number; readerIp?: string | null },
+  {
+    revalidate,
+    timeoutMs,
+    readerIp,
+    hourly = false,
+  }: {
+    revalidate: number;
+    timeoutMs: number;
+    readerIp?: string | null;
+    /** No answer older than an hour (kept-hour.ts). */
+    hourly?: boolean;
+  },
 ): Promise<T> {
   const base = process.env.RAILS_API_URL;
   if (!base) throw new Error("RAILS_API_URL environment variable is not set");
@@ -48,7 +60,7 @@ export async function sharedApiRead<T>(
       }
       return (await res.json()) as T;
     },
-    ["shared-api-read", "1", path],
+    ["shared-api-read", "1", path, ...(hourly ? [keptHour(path)] : [])],
     { revalidate },
   );
   return read();

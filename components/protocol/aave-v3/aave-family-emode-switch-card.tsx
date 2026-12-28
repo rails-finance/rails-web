@@ -22,6 +22,7 @@ import { hfLabelV4 } from "@/lib/aave-v4/format";
 import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import type { V3PoolIdentity } from "@/lib/aave-v3/pool-context";
 import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
+import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import { sparkEventState } from "@/lib/spark/event-state";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { aaveFamilyEmodeWords } from "@/lib/aave-v3/head-words";
@@ -64,6 +65,42 @@ function switchProv(
     via: `Pool UserEModeSet log (categoryId ${s.toId}) in tx ${coords.txHash.slice(0, 10)}… at block ${coords.blockNumber}${s.toId !== 0 ? " · the category's figures read from the Pool at the block" : ""}`,
     formula: "UserEModeSet categoryId",
   };
+}
+
+/** The health factor either side of the change, from the account's read; undefined where a side has none. */
+export function emodeSwitchHealth(data: AaveV3PositionState): { before: number; after: number } | undefined {
+  const state = sparkEventState(NO_RESERVE, undefined, data, undefined);
+  return state?.before.hf != null && state.after.hf != null
+    ? { before: state.before.hf, after: state.after.hf }
+    : undefined;
+}
+
+/** The card's explanation, a sentence each. */
+export function emodeSwitchSentences(
+  s: Switch,
+  em: string,
+  hf: ReturnType<typeof emodeSwitchHealth>,
+  hfFormat: (hf: number | null) => string,
+): string[] {
+  const limits =
+    s.ltvBps != null && s.liquidationThresholdBps != null
+      ? ` (borrow up to ${bpsPct(s.ltvBps)}, liquidation at ${bpsPct(s.liquidationThresholdBps)})`
+      : "";
+  return [
+    ...(s.toId !== 0
+      ? [
+          `The wallet chose the ${name(s.toId, s.toLabel)} ${em} category.`,
+          `Collateral the category covers now counts at the category’s limits${limits} in place of each asset’s own, and the position may borrow only assets in the category.`,
+        ]
+      : [
+          `The wallet left the ${name(s.fromId, s.fromLabel)} ${em} category: each asset counts at its own limits again.`,
+        ]),
+    ...(hf
+      ? [
+          `Nothing was supplied or borrowed; the health factor went from ${hfFormat(hf.before)} to ${hfFormat(hf.after)}.`,
+        ]
+      : []),
+  ];
 }
 
 export function AaveFamilyEmodeSwitchCard({
@@ -122,7 +159,6 @@ export function AaveFamilyEmodeSwitchCard({
   };
   const entering = s.toId !== 0;
   const state = read.status === "ready" ? read.state : undefined;
-  const hfMoved = state && state.before.hf != null && state.after.hf != null ? state : undefined;
   const acc = read.raw?.account;
 
   // The switch's one figure, from the log: the category before → after.
@@ -234,28 +270,7 @@ export function AaveFamilyEmodeSwitchCard({
     explainer: {
       body: (
         <p className="text-sm leading-relaxed">
-          {entering ? (
-            <>
-              The wallet chose the {name(s.toId, s.toLabel)} {em} category. Collateral the category covers now counts at
-              the category&rsquo;s limits
-              {s.ltvBps != null && s.liquidationThresholdBps != null
-                ? ` (borrow up to ${bpsPct(s.ltvBps)}, liquidation at ${bpsPct(s.liquidationThresholdBps)})`
-                : ""}{" "}
-              in place of each asset&rsquo;s own, and the position may borrow only assets in the category.
-            </>
-          ) : (
-            <>
-              The wallet left the {name(s.fromId, s.fromLabel)} {em} category: each asset counts at its own limits
-              again.
-            </>
-          )}
-          {hfMoved ? (
-            <>
-              {" "}
-              Nothing was supplied or borrowed; the health factor went from {hfFormat(hfMoved.before.hf)} to{" "}
-              {hfFormat(hfMoved.after.hf)}.
-            </>
-          ) : null}
+          {emodeSwitchSentences(s, em, read.raw && emodeSwitchHealth(read.raw), hfFormat).join(" ")}
         </p>
       ),
     },

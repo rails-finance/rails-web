@@ -15,10 +15,10 @@
 // A ZERO AND AN ABSENCE STAY APART: `totalAssets` zero is an empty vault, a
 // reading; null is a call that did not answer.
 //
-// CACHED FOR FIVE MINUTES PER CHAIN, WITH THE BLOCK STATED; a failed read is
+// CACHED FOR TEN MINUTES PER CHAIN, WITH THE BLOCK STATED; a failed read is
 // never cached. The Yearn roster's loader keeps the same contract.
 
-import { unstable_cache } from "next/cache";
+import { forReader, keptHourly } from "@/lib/api/kept-hourly";
 import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
@@ -42,7 +42,7 @@ const PER = 4;
  *  further, so the count is a fact about the code. */
 const DIRECTORY_REQUESTS: Record<IporFusionChainId, number> = { 1: 3, 42161: 4, 8453: 4 };
 
-export const IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS = 300;
+export const IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS = 600;
 
 type Call = { status: string; result?: unknown };
 const ok = (r: Call | undefined): unknown => (r?.status === "success" ? r.result : undefined);
@@ -86,15 +86,28 @@ export interface IporFusionVaultDirectoryResponse {
   rows: IporFusionVaultDirectoryRow[];
 }
 
-async function readDirectory(chainId: IporFusionChainId): Promise<IporFusionVaultDirectoryResponse> {
+const censusOf = (chainId: IporFusionChainId) => {
   const roster = iporFusionRoster(chainId);
-  const base = {
+  return {
     chainId,
     factory: roster.factory,
     censusBlock: roster.censusBlock,
     censusBlockIso: roster.censusBlockIso,
     catalogSize: roster.vaults.length,
   };
+};
+
+const empty = (chainId: IporFusionChainId): IporFusionVaultDirectoryResponse => ({
+  ...censusOf(chainId),
+  blockNumber: 0,
+  chainStale: true,
+  readAt: new Date().toISOString(),
+  rows: [],
+});
+
+async function readDirectory(chainId: IporFusionChainId): Promise<IporFusionVaultDirectoryResponse> {
+  const roster = iporFusionRoster(chainId);
+  const base = censusOf(chainId);
   try {
     const client = vaultHeadClient("ipor-vault-directory", chainId);
     const blockNumber = await client.getBlockNumber();
@@ -168,7 +181,7 @@ async function readDirectory(chainId: IporFusionChainId): Promise<IporFusionVaul
   } catch (error) {
     rethrowAtBuild(error);
     console.error(`IPOR Fusion vault roster chain read failed on chain ${chainId}:`, error);
-    return { ...base, blockNumber: 0, chainStale: true, readAt: new Date().toISOString(), rows: [] };
+    return empty(chainId);
   }
 }
 
@@ -180,12 +193,14 @@ const sharedRead = (chainId: IporFusionChainId) =>
   sharedFill(`ipor-fusion-vault-directory:${chainId}`, () => readDirectory(chainId));
 
 // An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
-const cachedDirectory = unstable_cache(sharedRead, ["ipor-fusion-vault-directory", "2"], {
+const cachedDirectory = keptHourly("ipor-fusion-vault-directory", sharedRead, {
+  version: "2",
   revalidate: IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS,
 });
 
 /** Every censused IPOR Fusion vault on `chainId` at one pinned block, cached
- *  five minutes; a failed read is returned stale and not cached. */
+ *  ten minutes; a failed read is returned stale and not cached. No answer is
+ *  older than an hour (kept-hourly.ts). */
 export async function loadIporFusionVaultDirectory(
   chainId: IporFusionChainId,
 ): Promise<IporFusionVaultDirectoryResponse> {
@@ -193,3 +208,8 @@ export async function loadIporFusionVaultDirectory(
   if (isReadable(cached)) return cached;
   return sharedRead(chainId);
 }
+
+/** The same for a page a reader waits on: stale past 15 s. */
+export const iporFusionVaultDirectoryForReader = (
+  chainId: IporFusionChainId,
+): Promise<IporFusionVaultDirectoryResponse> => forReader(loadIporFusionVaultDirectory(chainId), () => empty(chainId));
