@@ -88,9 +88,6 @@ function besideOverview(view: MaplePositionView, live: MaplePositionView["pools"
     return [
       `## ${p.symbol} pool`,
       "",
-      ...(p.currentValue == null
-        ? [`- **Pool claim:** not read. The overview's figure is the deposited principal in its place.`]
-        : []),
       `- **Deposited principal:** ${p.lifetimeDeposited > 0 ? `${amt(p.depositedPrincipal)} ${p.assetSymbol}, deposits less withdrawals and fills over the whole history` : "none recorded under this wallet's address"}. Shares that arrived by transfer, as a deposit through Maple's router does, are not counted.`,
       ...(st ? [rateLine(st, p.assetSymbol)] : [`- **NAV vs exit rate:** not read`]),
       ...(cat ? [contractLine(cat)] : []),

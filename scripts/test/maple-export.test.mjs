@@ -83,8 +83,9 @@ test("a pool read that failed: its figures read not read, never 0", opts, async 
       pools: position.pools.map((p) => ({ ...p, currentValue: null })),
     },
   }));
-  // The page draws the deposited principal where a claim was not read.
-  assert.match(section(md, "syrupUSDC pool"), /^- \*\*Pool claim:\*\* not read\./m);
+  assert.match(section(md, "Overview"), /\*\*Pool claim:\*\* not read/);
+  assert.match(section(md, "Overview"), /What they would pay out now was not read, so it is not stated here\./);
+  assert.match(section(md, "syrupUSDC pool"), /\*\*Deposited principal:\*\* /);
   assert.match(section(md, "syrupUSDC pool"), /\*\*NAV vs exit rate:\*\* not read/);
   assert.equal(section(md, "Pool access"), "");
 });
