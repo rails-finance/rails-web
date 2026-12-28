@@ -73,12 +73,12 @@
 //      this script's own reads), the reserve reached by this script's OWN
 //      asset() hops, the deficit figures, the owner, the wrapper hop and its
 //      share price — and that stkGHO, which holds GHO directly, has no wrapper
-//   6  the holder half, read off the holder card (V8, ui-jobs 553): the raw
-//      balance and claim on its root, Worth now and its share of the vault,
-//      Profit or loss (decision 0048) or the words for its absence, a face
-//      with no stat rows, blocks or function names (decision 0059 point 1),
-//      the Umbrella holder's cooldown against the block's OWN timestamp, and
-//      the catalogue-member cross-link
+//   6  the holder half, read off the holding's page: the raw balance and claim
+//      on its root, Worth now and its share of the vault, Profit or loss
+//      (decision 0048) or the words for its absence and the reason, an overview
+//      with no function names (decision 0059 point 1), the Umbrella holder's
+//      cooldown against the block's OWN timestamp, and the catalogue-member
+//      cross-link
 //   7  ENS: a name resolves to the address this script's own resolver returns,
 //      and a name that does not resolve states that rather than reading nothing
 //   8  no USD anywhere on any of the four pages, and no rate of return
@@ -494,10 +494,15 @@ async function readVaultPage(vault, holder) {
   // comparison against a formatted figure would either fail or pass on a
   // substring. `[data-figure-value]` is the value alone; an inline figure has no
   // such child and IS its own value.
-  const amount = async (name) => {
-    const box = page.locator(`[data-figure="${name}"] [data-prov-exact]`);
-    if ((await box.count()) === 0) return null;
+  // An overview headline: its whole text, and its amount where it has one.
+  const headline = async (name) => {
+    const at = `[data-first-view-headline="${name}"]`;
+    const said = await grab(at);
+    if (said == null) return null;
+    const box = page.locator(`${at} [data-prov-exact]`);
+    if ((await box.count()) === 0) return { said, text: null, exact: null, symbol: null };
     return {
+      said,
       text: (await box.first().innerText()).replace(/\s+/g, " ").trim(),
       exact: await box.first().getAttribute("data-prov-exact"),
       symbol: await box.first().getAttribute("data-prov-symbol"),
@@ -557,28 +562,26 @@ async function readVaultPage(vault, holder) {
     wrapperPrice: await figure("umbrella-wrapper-price"),
     wrapperIndex: await figure("umbrella-wrapper-index"),
     // holder
-    // The holder card (V8, ui-jobs 553) carries the raw reads on its root.
-    holderAddress: await grab("[data-position-card][data-holder]", "data-holder"),
-    holderSharesRaw: await grab("[data-position-card][data-holder]", "data-shares-raw"),
-    holderClaimRaw: await grab("[data-position-card][data-holder]", "data-claim-raw"),
-    holderStatus: await grab("[data-position-card][data-holder]", "data-status"),
-    holderCooldownState: await grab("[data-position-card][data-holder]", "data-holder-cooldown-state"),
+    // The holding's page carries its raw reads on its root, and its overview
+    // the figures. An AssetAmount prints the compact form in an aria-hidden span
+    // and carries the exact figure and the ticker on that span's
+    // `data-prov-exact` and `data-prov-symbol`.
+    holderAddress: await grab("[data-vault-timeline]", "data-vault-timeline"),
+    holderSharesRaw: await grab("[data-vault-timeline]", "data-shares-now-raw"),
+    holderClaimRaw: await grab("[data-vault-timeline]", "data-claim-now-raw"),
+    holderCooldownState: await grab("[data-holder-cooldown-state]", "data-holder-cooldown-state"),
     holderCooldown: await figure("holder-cooldown"),
-    // Its figures: Put in, Taken out, Worth now (with the share of the vault
-    // beneath) and Profit or loss. An AssetAmount prints the compact form in an
-    // aria-hidden span and carries the exact figure and the ticker on that
-    // span's `data-prov-exact` and `data-prov-symbol`, so the compact text, the
-    // exact figure and the ticker are read off one element.
     holderFraction: await figure("holder-fraction"),
-    holderClaim: await amount("holder-claim"),
-    holderEarned: await amount("holder-earned"),
-    holderEarnedStatus: await grab('[data-figure="holder-earned"]', "data-earned-status"),
-    holderEarnedRaw: await grab('[data-figure="holder-earned"]', "data-earned-raw"),
-    holderStatLabels: await page
-      .locator("[data-position-card][data-holder] [data-panel-row]")
-      .evaluateAll((els) => els.map((e) => e.getAttribute("data-panel-row"))),
-    // The card's face: the heading row and the figures, the (i) pane closed.
-    holderFace: await grab("[data-position-card][data-holder] [data-nosnippet]"),
+    holderClaim: await headline("worth-now"),
+    holderEarned: await headline("profit"),
+    holderEarnedStatus: await grab("[data-vault-timeline]", "data-earned-status"),
+    holderEarnedRaw: await grab("[data-vault-timeline]", "data-earned-raw"),
+    holderSummary: await grab("[data-vault-holder-first-view] [data-first-view-summary]"),
+    // Why a history is not drawn, in the notice under the overview.
+    holderWhyNotDrawn: await grab(
+      ["unread", "horizon", "unreconciled", "building"].map((w) => `[data-figure="timeline-${w}"]`).join(", "),
+    ),
+    holderFace: await grab("[data-vault-holder-first-view]"),
     holderCatalogued: await figure("holder-catalogued"),
     catalogueMember: await grab("[data-catalogue-member]", "data-catalogue-member"),
     // The nesting sentence: whose backing these shares are (plan §5). The
@@ -594,7 +597,6 @@ async function readVaultPage(vault, holder) {
     holderVaultHolders: await grab("[data-holder-vault-holders]", "data-holder-vault-holders"),
     holderVaultHoldersHref: await grab("[data-link='holder-vault-holders']", "href"),
     lookupError: await grab("[data-lookup-error]", "data-lookup-error"),
-    ensNote: (await page.getByText("resolved through mainnet ENS").count()) > 0,
     stamp: {
       block: await grab("[data-read-stamp]", "data-read-block"),
       text: await grab("[data-read-stamp]"),
@@ -1146,9 +1148,8 @@ const assetDecOf = (f) => Number(TOKEN.get(OWN.get(f.vault)?.asset)?.decimals ??
 const shareSymOf = (f) => OWN.get(f.vault)?.symbol ?? null;
 const assetSymOf = (f) => TOKEN.get(OWN.get(f.vault)?.asset)?.symbol ?? null;
 
-// 6c — Redeemable now, Exit, the wrapper's claim and the shape line left the
-// holder card (V8, decision 0059 point 1); the readout below it (V7) states
-// withdrawals.
+// 6c — Exit, the wrapper's claim and the shape line are not on the page. What
+// the holder can withdraw now is verify-vault-section-seam.mjs's S1.
 
 // 6d — Worth now is the compact form of this script's own convertToAssets read,
 // with the exact figure and the ticker on the same element; the share of the
@@ -1178,15 +1179,15 @@ for (const f of HOLDERS) {
     printedBad.push(`${k} Worth now ticker "${p.holderClaim?.symbol}" vs "${assetSymOf(f)}"`);
 }
 check(
-  "6d Worth now is the card's compact form of this script's own convertToAssets read, with the exact figure and ticker on the same element, and the share of the vault beneath it is this script's balanceOf over totalSupply, in en-US",
+  "6d Worth now is the overview's compact form of this script's own convertToAssets read, with the exact figure and ticker on the same element, and the share of the vault beneath it is this script's balanceOf over totalSupply, in en-US",
   printedBad.length === 0,
   printedBad.slice(0, 3).join("; ") || `${HOLDERS.length} holders: Worth now and the share of the vault compared`,
 );
 // Earned (decision 0048) is the claim plus every amount out minus every amount
 // in, over the vault's whole history. This suite makes eth_calls only, so it
 // reads the figure's shape and the statement behind it: a signed integer in the
-// asset's units that is the printed Earned figure, or the words "no figure"
-// in plain words.
+// asset's units that is the printed Earned figure, or "not read" or "not
+// stated" in its place, with the reason in the summary or in the notice.
 const earnedBad = [];
 for (const f of HOLDERS) {
   const p = pageOf(f);
@@ -1207,17 +1208,25 @@ for (const f of HOLDERS) {
     }
     if (p.holderEarned?.symbol !== assetSymOf(f)) earnedBad.push(`${k} Earned ticker "${p.holderEarned?.symbol}"`);
   } else if (["carried", "unreplayed", "unread"].includes(p.holderEarnedStatus ?? "")) {
-    if (!/not stated/.test(p.bodyText)) earnedBad.push(`${k} Earned ${p.holderEarnedStatus} but no "not stated" words`);
+    const words = p.holderEarnedStatus === "unreplayed" ? /not (?:read|stated)/ : /not read/;
+    if (p.holderEarned?.text != null || !words.test(p.holderEarned?.said ?? ""))
+      earnedBad.push(`${k} Earned ${p.holderEarnedStatus}, printed "${p.holderEarned?.said}"`);
+    const why = {
+      carried: /share price on the day of one of this address's transfers could not be read/,
+      unread: /did not answer what this balance is worth/,
+    }[p.holderEarnedStatus];
+    if (why ? !why.test((p.holderSummary ?? "").replace(/\u2019/g, "'")) : !p.holderWhyNotDrawn)
+      earnedBad.push(`${k} Earned ${p.holderEarnedStatus} with no reason on the page`);
   } else earnedBad.push(`${k} Earned status "${p.holderEarnedStatus}"`);
 }
 check(
-  '6d2 Profit or loss is a signed integer in the asset\'s units whose exact figure and ticker are on the printed element, or it says "not stated" with the reason',
+  '6d2 Profit or loss is a signed integer in the asset\'s units whose exact figure and ticker are on the printed element, or it says "not read" or "not stated" with the reason',
   earnedBad.length === 0,
   earnedBad.slice(0, 3).join("; ") ||
     `${HOLDERS.length} holders: ${HOLDERS.map((f) => pageOf(f).holderEarnedStatus).join(", ")}`,
 );
 // 6f — the Cooldown line (Umbrella only), against the block's OWN timestamp:
-// the state on the card's root and the words on the line.
+// the state on the notice's line and the words in it.
 const cooldownBad = [];
 for (const f of HOLDERS.filter((h) => isStake(h))) {
   const p = pageOf(f);
@@ -1249,7 +1258,7 @@ for (const f of HOLDERS.filter((h) => isStake(h))) {
     cooldownBad.push(`${short(f.holder)}: Cooldown line "${p.holderCooldown}" vs "${wantWords}"`);
 }
 for (const f of HOLDERS.filter((h) => !isStake(h)))
-  if (pageOf(f).holderCooldown !== null || pageOf(f).holderCooldownState !== "")
+  if (pageOf(f).holderCooldown !== null || pageOf(f).holderCooldownState !== null)
     cooldownBad.push(`${short(f.holder)} on ${short(f.vault)}: a vault with no cooldown draws a Cooldown line`);
 const cooldownStates = new Set(HOLDERS.filter((h) => isStake(h)).map((f) => pageOf(f).holderCooldownState));
 check(
@@ -1258,20 +1267,20 @@ check(
   cooldownBad.join("; ") ||
     `${HOLDERS.filter((h) => isStake(h)).length} stake-token holders across ${cooldownStates.size} state(s): ${[...cooldownStates].join(", ")}`,
 );
-// 6i — the face carries no researcher rows: no stat panel, no block number,
-// no function name (decision 0059 point 1); each figure's receipt keeps them.
+// 6i — the overview names no contract function (decision 0059 point 1); each
+// figure's receipt keeps them. Its summary names the block its events add up
+// at, so a block number is no longer asked to be absent.
 const faceBad = [];
 for (const f of HOLDERS) {
-  const p = pageOf(f);
+  const face = pageOf(f).holderFace;
   const k = short(f.holder);
-  if (p.holderStatLabels.length > 0) faceBad.push(`${k} draws stat rows ${p.holderStatLabels.join("/")}`);
-  if (/\bblock\b|\w\(\)/.test(p.holderFace ?? "")) faceBad.push(`${k} face "${(p.holderFace ?? "").slice(0, 120)}"`);
-  if (!p.holderFace) faceBad.push(`${k} no card face`);
+  if (!face) faceBad.push(`${k} no overview`);
+  else if (/\w\(\)/.test(face)) faceBad.push(`${k} overview "${face.slice(0, 120)}"`);
 }
 check(
-  "6i the holder card's face draws no stat rows, no block number and no function name",
+  "6i the holding's overview names no contract function",
   faceBad.length === 0,
-  faceBad.slice(0, 3).join("; ") || `${HOLDERS.length} holders: faces read`,
+  faceBad.slice(0, 3).join("; ") || `${HOLDERS.length} holders: overviews read`,
 );
 // The cross-link: the layer holding itself.
 const memberPage = holderPages.get(`${WA_USDC}:${STK_USDC}`);
@@ -1289,9 +1298,9 @@ check(
 const ownEns = await client.getEnsAddress({ name: normalize(ENS_NAME) });
 const ensPage = await readVaultPage(SGHO, ENS_NAME);
 check(
-  "7a a typed ENS name reads the address THIS SCRIPT's own resolver returns, and the page says which registry answered",
-  ownEns != null && lc(ensPage.holderAddress) === lc(ownEns) && ensPage.ensNote,
-  `own resolver ${ownEns}; page holder ${ensPage.holderAddress}; registry stated: ${ensPage.ensNote}`,
+  "7a a typed ENS name reads the address THIS SCRIPT's own resolver returns, and the page shows the name",
+  ownEns != null && lc(ensPage.holderAddress) === lc(ownEns) && ensPage.bodyText?.includes(ENS_NAME),
+  `own resolver ${ownEns}; page holder ${ensPage.holderAddress}; name shown: ${ensPage.bodyText?.includes(ENS_NAME)}`,
 );
 const ownMiss = await client.getEnsAddress({ name: normalize(ENS_MISS) }).catch(() => null);
 const missPage = await readVaultPage(SGHO, ENS_MISS);

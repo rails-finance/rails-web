@@ -239,7 +239,7 @@ const f3Dom = await f3Page.evaluate(
               kind: "run",
               count: Number(m[2]),
               member: m[1],
-              said: (el.querySelector(".spine-pill-grid") ?? el).innerText.replace(/\s+/g, " ").trim(),
+              said: (el.querySelector(".spine-pill-grid")?.innerText ?? "").replace(/\s+/g, " ").trim(),
             }
           : { kind: "event", id: el.getAttribute("data-event-id") };
       }),
@@ -298,14 +298,15 @@ if (windowMismatch !== -1 || folders.length === 0) {
   // R2 — the Σ, compared inside the band its last digit allows.
   const sumBad = [];
   for (const f of folders) {
-    // The row's figures: the shares and, where the vault stated a leg, the asset.
+    // Every row here is a transfer (R0a), which states no asset, so the shares
+    // are the one figure the folder draws.
     const parsed = (f.drawn.said.match(/[\d,]+(?:\.\d+)?[KM]?/g) ?? []).map(parseCompact).filter(Boolean);
     const sum = f.members.reduce((acc, e) => {
       const d = BigInt(e.sharesDelta);
       return acc + (d < 0n ? -d : d);
     }, 0n);
     const own = Number(sum) / 10 ** f.members[0].shareDecimals;
-    if (!parsed.some((p) => Math.abs(p.value - own) <= p.band))
+    if (parsed.length !== 1 || Math.abs(parsed[0].value - own) > parsed[0].band)
       sumBad.push(
         `row ${f.i} (${f.members.length} ${f.drawn.member}): states "${f.drawn.said}", own ${own.toLocaleString("en-US", { maximumFractionDigits: 6 })}`,
       );

@@ -158,9 +158,9 @@ async function holdingOf(data: AaveEthereumVaultResponse): Promise<VaultHolderDa
       shareSymbol: vault.symbol ?? undefined,
       holder: holder.address,
     };
-    // The daily share price is Rails's store and a change's day a block's time,
-    // not the history: without them the chart keeps the price read at each
-    // event, and marks no change.
+    // The daily share prices come from Rails's store and a change's day from its
+    // block's time. Without them the chart keeps the price read at each event,
+    // and marks no change.
     const [daily, changes] = await Promise.all([
       loadHolderDailyPrices(allEvents, { chainId: MAINNET_CHAIN_ID, vault: vault.address }).catch((error) => {
         console.error("Aave vault holding: its daily share prices did not come back —", error);

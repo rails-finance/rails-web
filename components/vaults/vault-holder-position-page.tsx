@@ -250,6 +250,9 @@ export function VaultHolderPositionPage({
   const hooks = {
     "data-vault-block": block,
     "data-vault-timeline": holder,
+    "data-shares-now-raw": d.shares.raw,
+    "data-claim-now-raw": d.claim?.raw ?? "",
+    "data-earned-status": d.history.earned.status,
     "data-vault-timeline-rows": events.length,
     "data-vault-timeline-notes": notes?.length ?? 0,
     ...(cut ? { "data-vault-timeline-of": cut.of } : {}),
@@ -271,8 +274,6 @@ export function VaultHolderPositionPage({
           "data-deposited-assets-raw": flows.depositedAssets.toString(),
           "data-withdrawn-assets-raw": flows.withdrawnAssets.toString(),
           "data-assetless-rows": flows.counts.assetlessTransfers,
-          "data-shares-now-raw": d.shares.raw,
-          "data-claim-now-raw": d.claim?.raw ?? "",
         }
       : {}),
     ...(d.history.earned.status === "ok"
