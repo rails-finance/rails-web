@@ -104,13 +104,19 @@ async function readPage(url, [width, height]) {
       await page.waitForTimeout(150);
       const keyed = await page.evaluate(readCard, true);
       check(`a. ${at}, ${tab}: focus clear of the tabs and the foot`, !keyed.over.length, keyed.over.join("; "));
-      await page.evaluate(() => {
-        const base = document.querySelector("[data-pane-base]");
-        const pane = document.querySelector("[data-event-pane]");
-        for (let i = 0; i < 200 && base.getBoundingClientRect().top < pane.getBoundingClientRect().bottom; i++)
-          window.scrollBy({ top: 20, behavior: "instant" });
-      });
-      await page.waitForTimeout(150);
+      // Until the panel's foot is in view, and still is once the page has settled.
+      for (let n = 0; n < 6; n++) {
+        const moved = await page.evaluate(() => {
+          const over = () =>
+            document.querySelector("[data-pane-base]").getBoundingClientRect().top <
+            document.querySelector("[data-event-pane]").getBoundingClientRect().bottom;
+          const was = over();
+          for (let i = 0; i < 200 && over(); i++) window.scrollBy({ top: 20, behavior: "instant" });
+          return was;
+        });
+        await page.waitForTimeout(250);
+        if (!moved) break;
+      }
       const pressed = await page.evaluate(readCard, false);
       check(`b. ${at}, ${tab}: the card ends over the tabs`, pressed.gap >= 0, `${pressed.gap}px`);
       check(`b. ${at}, ${tab}: each part takes its press`, !pressed.over.length, pressed.over.join("; "));
