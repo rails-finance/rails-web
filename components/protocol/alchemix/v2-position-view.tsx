@@ -10,6 +10,8 @@
 // a sentence, in no figure.
 
 import { useEffect, useMemo, type ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
+import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { DetailMenu } from "@/components/shared/position-card";
@@ -21,7 +23,8 @@ import { AlchemixV2PositionPage } from "@/components/protocol/alchemix/v2-positi
 import { v2PositionPath, v3PositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { ALCHEMIX_V2_DOCS, V2_WORDS } from "@/lib/alchemix/transmuter-words";
-import { computeAlchemixV2Economics } from "@/lib/alchemix/v2-economics";
+import { computeAlchemixV2Economics, v2WorthLine } from "@/lib/alchemix/v2-economics";
+import type { TowerLine } from "@/lib/shared/chain-truth-economics";
 import { ALCHEMIX_V2_FIRST_VIEW as W } from "@/lib/alchemix/v2-first-view-words";
 import type { AlchemixV2Event } from "@/lib/alchemix/v2-lines";
 import { v2SharesProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenance";
@@ -44,10 +47,21 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
   </a>
 );
 
+const Worth = ({ line }: { line: TowerLine }) => (
+  <>
+    {W.worth}
+    <Prov info={line.prov} value={line.exact} symbol={line.symbol}>
+      {formatCompact(line.amount)} {line.symbol}
+    </Prov>
+  </>
+);
+
 /** Under the summary: the vault shares, why the totals do not add up to the
  *  debt, and where the collateral went. */
 function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coords: AlchemixV2Coords }) {
   const shares = p.collateral.filter((c) => c.underlying && !c.readStale && c.shares.raw !== "0");
+  // Several vaults over one token: the headline adds them up, so each says its worth.
+  const added = new Set(shares.map((c) => c.underlying!.address)).size < shares.length;
   const { sweptTo, sweepTxHash } = p.closure;
   return (
     <div className="space-y-1 text-sm text-ink-body" data-alchemix-v2-note="">
@@ -73,6 +87,7 @@ function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coo
                   >
                     {formatCompact(Number(c.shares.raw) / 10 ** c.yieldToken.decimals)} {c.yieldToken.symbol} shares
                   </Prov>
+                  {added && <Worth line={v2WorthLine(c, c.underlying!, p, coords)} />}
                 </span>
               )),
             },
@@ -80,7 +95,15 @@ function Note({ p, coords }: { p: AlchemixV2PositionData<BaseActivityEvent>; coo
           )}
         </p>
       )}
-      {p.events.length > 0 && <p>{W.yieldPaid}</p>}
+      {p.events.length > 0 && (
+        <p>
+          {fillNodes(
+            W.yieldPaid,
+            { docs: <Out href={`${ALCHEMIX_V2_DOCS}/alchemix-ecosystem/alchemist`}>{W.v2Docs}</Out> },
+            "the Alchemix V2 note",
+          )}
+        </p>
+      )}
       <p>
         {fillNodes(
           W.swept.replace("{how}", sweepTxHash ? W.sweptHow : ""),
@@ -167,7 +190,17 @@ export function AlchemixV2PositionView({
                     pagePath={v2PositionPath(deployment, p.lineKey, p.account)}
                     identityText={identityText}
                     name={name}
-                  />
+                  >
+                    {p.accountUrl ? (
+                      <ToolsMenuItem
+                        icon={<ExternalLink size={16} />}
+                        title="The account on the explorer"
+                        subtitle="Open it"
+                        opensPage
+                        onClick={() => window.open(p.accountUrl!, "_blank", "noopener")}
+                      />
+                    ) : null}
+                  </FirstViewMenuRows>
                 ),
                 exports: { off: "No exports on this card yet.", standard: "S57" },
               }}

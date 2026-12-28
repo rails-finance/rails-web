@@ -27,7 +27,13 @@
 
 import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
 import { isAlchemixV2Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { v2FrozenDebtProv, v2SummedProv, v2UnderlyingProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenance";
+import {
+  v2FrozenDebtProv,
+  v2HeldSumProv,
+  v2SummedProv,
+  v2UnderlyingProv,
+  type AlchemixV2Coords,
+} from "@/lib/alchemix/v2-provenance";
 import type { AlchemixV2PositionSummary } from "@/types/api/alchemix";
 import { V2_WORDS } from "@/lib/alchemix/transmuter-words";
 import { decimalAdd, formatUnitsExact } from "@/lib/utils/format";
@@ -61,15 +67,22 @@ const scaled = (raw: bigint, decimals: number) => ({
   exact: formatUnitsExact(raw.toString(), decimals),
 });
 
-/** The collateral in the snapshot, a line per underlying token. Two yield
- *  tokens over one underlying are the same token and sum. */
-export function v2Held(p: AlchemixV2PositionSummary, coords: AlchemixV2Coords): TowerLine[] {
-  const byUnderlying = new Map<string, { symbol: string; raw: bigint; decimals: number; first: TowerLine["prov"] }>();
-  for (const c of p.collateral) {
-    const u = c.underlying;
-    if (!u || c.readStale) continue;
-    const prev = byUnderlying.get(u.address);
-    const prov = v2UnderlyingProv(
+type V2Underlying = AlchemixV2PositionSummary["collateral"][number]["underlying"];
+
+/** One yield token's worth in the snapshot, with the read of its rate. */
+export function v2WorthLine(
+  c: AlchemixV2PositionSummary["collateral"][number],
+  u: NonNullable<V2Underlying>,
+  p: AlchemixV2PositionSummary,
+  coords: AlchemixV2Coords,
+): TowerLine {
+  return {
+    key: `worth-${c.yieldToken.address}`,
+    symbol: u.symbol,
+    address: u.address,
+    ...scaled(BigInt(u.raw), u.decimals),
+    usd: null,
+    prov: v2UnderlyingProv(
       u.symbol,
       u.raw,
       u.decimals,
@@ -78,24 +91,43 @@ export function v2Held(p: AlchemixV2PositionSummary, coords: AlchemixV2Coords): 
       u.perShareRaw,
       p.frozenAtBlock,
       coords,
-    );
-    byUnderlying.set(u.address, {
-      symbol: u.symbol,
-      decimals: u.decimals,
-      raw: (prev?.raw ?? BigInt(0)) + BigInt(u.raw),
-      first: prev?.first ?? prov,
-    });
+    ),
+  };
+}
+
+/** The collateral in the snapshot, a line per underlying token. Two yield
+ *  tokens over one underlying are the same token and sum. */
+export function v2Held(p: AlchemixV2PositionSummary, coords: AlchemixV2Coords): TowerLine[] {
+  const byUnderlying = new Map<string, { raw: bigint; decimals: number; parts: { of: string; line: TowerLine }[] }>();
+  for (const c of p.collateral) {
+    const u = c.underlying;
+    if (!u || c.readStale || BigInt(u.raw) === BigInt(0)) continue;
+    const sum = byUnderlying.get(u.address) ?? { raw: BigInt(0), decimals: u.decimals, parts: [] };
+    sum.raw += BigInt(u.raw);
+    sum.parts.push({ of: c.yieldToken.symbol, line: v2WorthLine(c, u, p, coords) });
+    byUnderlying.set(u.address, sum);
   }
-  return [...byUnderlying.entries()]
-    .filter(([, v]) => v.raw > BigInt(0))
-    .map(([address, v]) => ({
+  return [...byUnderlying.entries()].map(([address, { raw, decimals, parts }]) => {
+    const { symbol, prov } = parts[0].line;
+    return {
       key: `held-${address}`,
-      symbol: v.symbol,
+      symbol,
       address,
-      ...scaled(v.raw, v.decimals),
+      ...scaled(raw, decimals),
       usd: null,
-      prov: v.first,
-    }));
+      prov:
+        parts.length === 1
+          ? prov
+          : v2HeldSumProv(
+              symbol,
+              raw.toString(),
+              decimals,
+              parts.map((x) => ({ of: x.of, exact: x.line.exact! })),
+              p.frozenAtBlock,
+              coords,
+            ),
+    };
+  });
 }
 
 export function computeAlchemixV2Economics(
