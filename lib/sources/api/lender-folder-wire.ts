@@ -20,6 +20,7 @@
 // file the asset under. So each `/timeline` and `/timeline/folder` proxy passes
 // its folders through here.
 
+import { makerActionName } from "@/lib/makerdao/action-names";
 import { ilkDebtMeta, ilkToCollateralSymbol } from "@/lib/makerdao/asset-catalog";
 import { MAPLE_SHARE_DECIMALS, maplePoolOf } from "@/lib/maple/asset-catalog";
 import type { Erc20Meta } from "@/lib/sources/chain/erc20-meta";
@@ -43,7 +44,8 @@ function withLegs(folder: UpstreamFolder, resolve: FolderAssetResolver): ServedF
   };
 }
 
-/** A MakerDAO folder as the page reads it, named from the vault's ilk. */
+/** A MakerDAO folder as the page reads it: its legs named from the vault's ilk,
+ *  its events' kinds as the page files each event (`getEventActionKey`). */
 export function makerServedFolder(folder: UpstreamFolder, ilk: string | null): ServedFolder {
   const resolve: FolderAssetResolver = {
     symbol: (key) =>
@@ -56,7 +58,14 @@ export function makerServedFolder(folder: UpstreamFolder, ilk: string | null): S
             : undefined,
     decimals: (key) => (key === "collateral" ? INK_DECIMALS : key === "debtDai" ? RAD_DECIMALS : undefined),
   };
-  return withLegs(folder, resolve);
+  const served = withLegs(folder, resolve);
+  const name = (key: string) => makerActionName(key, ilk ? ilkDebtMeta(ilk).symbol : "DAI");
+  return {
+    ...served,
+    counts: served.counts.map((c) => ({ ...c, key: name(c.key) })),
+    cells: served.cells?.map((c) => ({ ...c, kind: name(c.kind) })) ?? served.cells,
+    ...(served.shape ? { shape: served.shape.map(name) } : {}),
+  };
 }
 
 /** A Morpho folder as the page reads it. A token whose decimals did not load
