@@ -7,6 +7,7 @@
 // RULES.
 // - "absent" is a server with no rates route (a 404): the tab then draws the
 //   pace alone. Any other failure leaves the rates unread, in the tab as it is.
+// - A rates read with no answer in RATES_WAIT_MS is a failed one.
 // - The price has its own state and holds nothing back.
 // - A fixture page reads nothing here.
 
@@ -16,6 +17,8 @@ import type { DayPrice, ReachAnswer } from "@/lib/liquity-v2/redemption-reach";
 
 export type RatesRead = { read: "reading" | "failed" | "absent" } | { read: "done"; answer: ReachAnswer };
 export type PriceRead = { read: "reading" | "failed" } | { read: "done"; obs: DayPrice[] };
+
+const RATES_WAIT_MS = 15_000;
 
 const READING = { read: "reading" } as const;
 
@@ -50,18 +53,22 @@ export function useRedemptionReach(
       if (!gone.signal.aborted) setState((s) => ({ ...(s?.key === key ? s : { key }), ...part }));
     };
     const { from, to } = range;
-    readRates(
-      `/api/liquity-v2/redemption-rates?branch=${branch}&from=${isoDay(from)}&to=${isoDay(to)}`,
-      gone.signal,
-    ).then(
-      (rates) => put({ rates }),
-      () => put({ rates: { read: "failed" } }),
-    );
+    const slow = new AbortController();
+    const wait = setTimeout(() => slow.abort(), RATES_WAIT_MS);
+    readRates(`/api/liquity-v2/redemption-rates?branch=${branch}&from=${isoDay(from)}&to=${isoDay(to)}`, slow.signal)
+      .then(
+        (rates) => put({ rates }),
+        () => put({ rates: { read: "failed" } }),
+      )
+      .finally(() => clearTimeout(wait));
     readPrice(`/api/liquity-v2/bold-prices/daily?from=${from}&to=${to}`, gone.signal).then(
       (price) => put({ price }),
       () => put({ price: { read: "failed" } }),
     );
-    return () => gone.abort();
+    return () => {
+      gone.abort();
+      slow.abort();
+    };
     // `key` stands for the branch and the range.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

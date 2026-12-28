@@ -519,7 +519,7 @@ export function PaneSplit({
   const split = useRef<HTMLDivElement>(null);
   const still = pane?.still === true;
   const column = useRef<HTMLDivElement>(null);
-  const full = usePaneFull(pane, column, split);
+  const full = usePaneFull(pane, column, split, fullScreen && !still);
   useLayoutEffect(() => {
     const el = split.current;
     const main = el?.closest("main");

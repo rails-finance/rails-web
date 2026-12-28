@@ -31,11 +31,13 @@ const hold = (row: HTMLElement | null | undefined) => {
 };
 
 /** What the pane's column wears while it fills the window. `split` holds the
- *  list and the column, and keeps its height while the column is out of it. */
+ *  list and the column, and keeps its height while the column is out of it.
+ *  A pane with no button (`on` false) leaves the history alone. */
 export function usePaneFull(
   pane: EventPane | null,
   column: RefObject<HTMLDivElement | null>,
   split: RefObject<HTMLDivElement | null>,
+  on: boolean,
 ) {
   const full = useEventPaneState((s) => s.full);
 
@@ -53,7 +55,7 @@ export function usePaneFull(
     }
   }, [full]);
   useEffect(() => {
-    if (!pane) return;
+    if (!pane || !on) return;
     const wide = window.matchMedia(FULL_QUERY);
     const onPop = () => {
       const top = ownsTop();
@@ -76,7 +78,7 @@ export function usePaneFull(
       wide.removeEventListener("change", onWidth);
       window.history.scrollRestoration = "auto";
     };
-  }, [pane, split]);
+  }, [pane, split, on]);
 
   useLayoutEffect(() => {
     const row = split.current;

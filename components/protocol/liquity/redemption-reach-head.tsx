@@ -48,7 +48,7 @@ export function RedemptionReachHead({
   };
   const high = reachOver(reach, to, WINDOW);
   const { debtInFront, queueDebtTotal } = queue ?? {};
-  const last = [...reach.days].filter(([, d]) => d.rate != null).sort((a, b) => b[0] - a[0])[0];
+  const last = activity.days.reduce((t, d) => (d.count > 0 && d.day > t ? d.day : t), -1);
   return (
     <ProvReceiptsScope registry={registry}>
       {/* The date over the pane is the selected event's. */}
@@ -101,7 +101,7 @@ export function RedemptionReachHead({
             ),
             under:
               calls === 0 ? (
-                `none since ${last ? shortDate(last[0] * 86_400) : "it opened"}`
+                `none since ${last >= 0 ? shortDate(last * 86_400) : "it opened"}`
               ) : (
                 <Prov info={windowProv} value={String(calls)}>
                   {calls} {calls === 1 ? activity.noun[0] : activity.noun[1]}
