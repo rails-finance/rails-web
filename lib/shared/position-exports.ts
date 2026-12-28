@@ -37,6 +37,10 @@ export interface PositionExportsInput {
   csvFilename: string;
   /** An event's amounts; empty where it moves none. Absent, its token flows. */
   moved?: (e: BaseActivityEvent) => MovedAmount[];
+  /** Whether an event adds to the position or takes from it, null for neither.
+   *  With it the Markdown signs every amount from the position's side; the CSV
+   *  keeps the wallet's. */
+  adds?: (e: BaseActivityEvent) => boolean | null;
   /** The end of the history the page does not hold and nothing counts, or the
    *  sentence for a cut that is at neither end. */
   uncounted?: "older" | "newer" | { said: string } | null;
@@ -90,6 +94,10 @@ function amountWords(a: MovedAmount): string {
 const amountCsv = (a: MovedAmount): string =>
   a.exact == null ? amountWords(a) : `${a.symbol} ${a.sign ?? ""}${a.exact}${a.as ? ` ${a.as}` : ""}`;
 
+/** The amounts column's name, with the side its signs are counted from. */
+const amountsHead = (amounts: MovedAmount[], side: "position" | "wallet", minus: string): string =>
+  amounts.some((a) => a.sign) ? `Amounts (+ into the ${side}; ${minus} out of it)` : "Amounts";
+
 /** What the history the page holds leaves out, and what its numbers count
  *  from; null where it holds all of it. */
 export function cutSentence({ tl, uncounted }: Pick<PositionExportsInput, "tl" | "uncounted">): string | null {
@@ -124,7 +132,7 @@ function wholeList(sortedEvents: BaseActivityEvent[]): Pick<PositionExportsInput
 }
 
 function markdown(p: PositionExportsInput): string {
-  const { tl, moved = (e) => movedByFlows(e.flows) } = p;
+  const { tl, moved = (e) => movedByFlows(e.flows), adds } = p;
   const held = tl.sortedEvents;
   const { origin, pathname, search } = window.location;
   const block = document.querySelector("[data-first-view-block]")?.getAttribute("data-first-view-block");
@@ -173,18 +181,22 @@ function markdown(p: PositionExportsInput): string {
     out.push(p.whole ? CSV_WHOLE : `The CSV lists all ${n(held.length)} events the page holds.`, "");
   if (p.listNote) out.push(p.listNote, "");
   if (rows.length > 0) {
-    out.push(`| # | Date | Action | Amounts |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
+    const amounts = (e: BaseActivityEvent): MovedAmount[] => {
+      if (!adds) return moved(e);
+      const into = adds(e);
+      return moved(e).map((a) => (a.sign ? { ...a, sign: into == null ? undefined : into ? "+" : "-" } : a));
+    };
+    const head = amountsHead(rows.flatMap(amounts), adds ? "position" : "wallet", "−");
+    out.push(`| # | Date | Action | ${head} |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
     for (const e of rows)
       out.push(
         `| ${tl.eventNumberOf(e)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, cell(exportActionLabel(e)))} | ` +
-          `${cell(moved(e).map(amountWords).join("; ")) || "none moved"} |${txTail(e)}`,
+          `${cell(amounts(e).map(amountWords).join("; ")) || "none moved"} |${txTail(e)}`,
       );
     out.push("");
   }
   return out.join("\n");
 }
-
-const CSV_HEAD = ["#", "Date (UTC)", "Block", "Action", "Wallet", "Amounts", "Tx Hash", "Explorer"];
 
 function csv(p: PositionExportsInput): string {
   const { tl, moved = (e) => movedByFlows(e.flows) } = p;
@@ -201,7 +213,9 @@ function csv(p: PositionExportsInput): string {
     e.txHash,
     e.etherscanUrl,
   ]);
-  return [CSV_HEAD, ...lead, ...rows]
+  const amounts = amountsHead(tl.sortedEvents.flatMap(moved), "wallet", "-");
+  const head = ["#", "Date (UTC)", "Block", "Action", "Wallet", amounts, "Tx Hash", "Explorer"];
+  return [head, ...lead, ...rows]
     .map((r) => r.map((v) => csvCell(typeof v === "string" ? textCell(v) : v)).join(","))
     .join("\r\n");
 }

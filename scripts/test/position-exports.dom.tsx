@@ -55,13 +55,30 @@ const event = (i: number): BaseActivityEvent =>
     });
     return { md: made.buildMarkdown(), csv: made.buildCsv() };
   },
+  sides: () => {
+    const sortedEvents = [1, 2, 3].map(event);
+    const made = positionExports({
+      title: "T",
+      status: "Open",
+      wallet: null,
+      tl: { sortedEvents, eventNumberOf: (e) => sortedEvents.indexOf(e) + 1, olderCount: 0, olderCountIsFloor: false },
+      csvFilename: "t.csv",
+      moved: () => [
+        { symbol: "WETH", exact: "5", sign: "-" },
+        { symbol: "BPT", exact: "2", sign: "+" },
+        { symbol: "WETH", exact: "1", as: "of fees" },
+      ],
+      adds: (e) => [true, false, null][sortedEvents.indexOf(e)],
+    });
+    return { md: made.buildMarkdown(), csv: made.buildCsv() };
+  },
   overview(html: string, figures: Record<string, { exact: string; symbol: string | null }>) {
     const root = document.getElementById("root")!;
     root.innerHTML = html;
     for (const [id, figure] of Object.entries(figures)) recordFigure(document.getElementById(id)!, figure);
     return overviewMarkdown(root);
   },
-  files(count: number, older: number, floor: boolean, more: Partial<PositionExportsInput> = {}) {
+  files(count: number, older: number, floor: boolean, more: Partial<PositionExportsInput> = {}, unsigned = false) {
     const sortedEvents = Array.from({ length: count }, (_, i) => event(i + 1));
     const made = positionExports({
       title: "Test · Position 1",
@@ -74,6 +91,7 @@ const event = (i: number): BaseActivityEvent =>
         olderCountIsFloor: floor,
       },
       csvFilename: "test.csv",
+      ...(unsigned ? { moved: () => [{ symbol: "A", exact: "1" }] } : {}),
       ...more,
     });
     return { md: made.buildMarkdown(), csv: made.buildCsv(), note: made.scopeNote ?? null };

@@ -51,6 +51,11 @@ export function balActivity(e: BalEvent, p: BalPosition): BaseActivityEvent {
   };
 }
 
+/** Whether an event adds to the position; null where it only changes where its
+ *  BPT is held, the wallet or a gauge. */
+export const balAdds = (e: Pick<BalEvent, "kind">): boolean | null =>
+  e.kind === "self" || e.kind === "staked" || e.kind === "unstaked" ? null : bringsIn(e);
+
 /** The BPT and the tokens an event moved, exact, for the page's exports. */
 export function balMoved(e: BalEvent, r: BalPositionRead): MovedAmount[] {
   const into = bringsIn(e);

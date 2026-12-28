@@ -25,7 +25,7 @@ import { useBalReadAfter } from "@/components/protocol/balancer/read-after";
 import { useShareValues, type ShareValuesRead } from "@/components/protocol/balancer/use-share-values";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { balChain } from "@/lib/balancer/chains";
-import { balActivity, balMoved, balancerExplorer } from "@/lib/balancer/explorer";
+import { balActivity, balAdds, balMoved, balancerExplorer } from "@/lib/balancer/explorer";
 import { balFlows } from "@/lib/balancer/flow-timeline";
 import { balPosition } from "@/lib/balancer/position";
 import {
@@ -145,6 +145,7 @@ export function BalancerPosition({
           tl,
           csvFilename: `${session}-${pool}-${wallet}.csv`,
           moved: (e) => balMoved(byId.get(e.id)!, r),
+          adds: (e) => balAdds(byId.get(e.id)!),
           uncounted: cut == null ? null : { said: cut },
           tables: () => thenNowMarkdown(balancerTable(c), "no figure"),
         }),

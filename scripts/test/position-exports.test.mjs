@@ -66,6 +66,23 @@ check("a whole history: numbered, exact, an unread amount named", async () => {
   assert.match(rows[1], /^1,.*USDC \+1234\.56789; ODD: not read/);
 });
 
+check("amounts name the side their signs are counted from", async () => {
+  const wallet = await run("files", 2, 0, false);
+  assert.match(wallet.md, /\| Amounts \(\+ into the wallet; − out of it\) \|/);
+  assert.match(wallet.csv, /^#,.*,Amounts \(\+ into the wallet; - out of it\),Tx Hash/);
+  // The first event puts tokens in, the second takes them out, the third does neither.
+  const { md, csv } = await run("sides");
+  assert.match(md, /\| Amounts \(\+ into the position; − out of it\) \|/);
+  assert.match(md, /\| 1 \|[^\n]*\| \+5 WETH; \+2 BPT; 1 WETH of fees \|/);
+  assert.match(md, /\| 2 \|[^\n]*\| −5 WETH; −2 BPT; 1 WETH of fees \|/);
+  assert.match(md, /\| 3 \|[^\n]*\| 5 WETH; 2 BPT; 1 WETH of fees \|/);
+  assert.match(csv, /Amounts \(\+ into the wallet; - out of it\)/);
+  for (const row of csv.split("\r\n").slice(1)) assert.match(row, /WETH -5; BPT \+2; WETH 1 of fees/);
+  const none = await run("files", 2, 0, false, { historyNotRead: null }, true);
+  assert.match(none.md, /\| Amounts \|/);
+  assert.match(none.csv, /,Amounts,/);
+});
+
 check("a counted cut keeps the whole history's numbers", async () => {
   const { md, csv } = await run("files", 60, 100, false);
   assert.match(md, /## Events \(the newest 50 of 160, oldest first\)/);
