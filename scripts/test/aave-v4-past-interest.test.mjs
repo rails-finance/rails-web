@@ -118,7 +118,7 @@ test("the text names interest apart from price moves, and joins the two where it
   const apart = words({ supply: 21_500, debt: 20 });
   assert.match(apart, /supplied \$200[^;]* and earned \$22K of interest; /);
   assert.match(apart, /Price moves added \$78K/);
-  assert.match(apart, /borrowed \$1\.0K and accrued \$20[^;.]* of interest\./);
+  assert.match(apart, /borrowed \$1\.0K and accrued \$20 of interest, leaving \$1\.0K owed\./);
   assert.doesNotMatch(apart, /Price moves and interest/);
   const joined = words({ supply: null, debt: 20 });
   assert.match(joined, /Price moves and interest added \$99/);
