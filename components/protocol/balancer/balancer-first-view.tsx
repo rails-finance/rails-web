@@ -281,8 +281,25 @@ export function BalancerFirstView({
             ...(valuesRead === "reading"
               ? [{ label: W.whileHeld, tip: W.whileHeldTip, value: null, pending: true }]
               : growth
-                ? [{ label: W.whileHeld, tip: W.whileHeldTip, value: growthOf(growth), under: `${formatDate(growth.from.time)} to ${formatDate(growth.to.time)}` }]
-                : []),
+                ? [
+                    {
+                      label: W.whileHeld,
+                      tip: W.whileHeldTip,
+                      value: growthOf(growth),
+                      under: `${formatDate(growth.from.time)} to ${formatDate(growth.to.time)}`,
+                    },
+                  ]
+                : valuesRead === "failed"
+                  ? [
+                      {
+                        label: W.whileHeld,
+                        tip: W.whileHeldTip,
+                        value: "—",
+                        unavailable: true as const,
+                        under: NOT_READ,
+                      },
+                    ]
+                  : []),
           ],
     more: <ThenNowTable {...balancerTable(c, open ? ["Swap fee"] : [])} rowAnatomy="U5.1" />,
     foot: {

@@ -167,7 +167,7 @@ export const OVERVIEW = {
   valueBullets: [
     "It is the pool's value per BPT, the same for every holder. Swap fees the pool keeps and its tokens' yield raise it.",
     "The pool counts it in units of its own, so this page gives its change and no worth.",
-    "In a weighted pool it leaves out price moves between the tokens. The tokens above count them.",
+    "In a weighted pool it leaves out price moves between the tokens.",
   ],
   valuesFailed: "The readings at this wallet's events did not answer.",
   valuesUnread: (n: number) =>
