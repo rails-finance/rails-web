@@ -18,6 +18,7 @@ import {
   type FlowEvent,
   type FlowLeg,
   type FlowTimeline,
+  type FlowUnsure,
 } from "@/lib/shared/flows-timeline";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { BandPoint, DayObs, PriceBand } from "@/lib/shared/price-series";
@@ -92,6 +93,25 @@ export function uniFlows(r: UniPositionRead, p: PoolPosition, { events, reads }:
       }
       if (m.amounts.quote > 0) legs.push({ bucket: m.bucket, usd: m.amounts.quote * G, symbol: Q });
     }
+    const unsure: FlowUnsure[] = [
+      ...(e.price?.at === "near"
+        ? [
+            {
+              side: "collateral" as const,
+              why: `The pool's price at this event was not read, so ${B} is valued at the one read on ${formatDate(e.price.time)}.`,
+              held: true,
+            },
+          ]
+        : []),
+      ...(e.fees == null
+        ? [
+            {
+              side: "collateral" as const,
+              why: "This event's fees are not known: one reading of its block cannot split them from the principal.",
+            },
+          ]
+        : []),
+    ];
     return {
       id: e.id,
       ts: e.time,
@@ -105,17 +125,7 @@ export function uniFlows(r: UniPositionRead, p: PoolPosition, { events, reads }:
         // One quote token is one of the unit.
         { asset: QUOTE, usd: G },
       ],
-      ...(e.price?.at === "near"
-        ? {
-            unsure: [
-              {
-                side: "collateral" as const,
-                why: `The pool's price at this event was not read, so ${B} is valued at the one read on ${formatDate(e.price.time)}.`,
-                held: true,
-              },
-            ],
-          }
-        : {}),
+      ...(unsure.length > 0 ? { unsure } : {}),
     };
   });
   const used = new Set([

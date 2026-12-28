@@ -66,6 +66,7 @@ const FIXTURES = [
   {
     path: "/ethereum/uniswap-v4/position/50101",
     key: "v4:50101",
+    full: true,
     status: "live",
     shape: (g, tag) => {
       check(`${tag} 5a range bar full`, g.bar === "full", g.bar);
@@ -91,10 +92,38 @@ for (const f of FIXTURES) {
   const tag = f.key;
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${BASE}${f.path}`, NAV);
+  await page
+    .locator("[data-uniswap-first-view], [data-pool-readout] [data-pool-line]")
+    .first()
+    .waitFor({ state: "attached", timeout: WAIT })
+    .catch(() => {});
   // Once the api states each event's time and place, the shared position page
   // answers and has no card to read (scripts/test/uniswap-first-view.test.mjs).
   if (await page.locator("[data-uniswap-first-view]").count()) {
-    check(`${tag} 1 the shared position page answers`, true);
+    await page
+      .locator('[id^="evt-"][id$="-label"]')
+      .first()
+      .waitFor({ state: "attached", timeout: WAIT })
+      .catch(() => {});
+    const v = await page.evaluate(() => ({
+      heads: [...document.querySelectorAll("[data-first-view-headline]")].map((el) => ({
+        hook: el.getAttribute("data-first-view-headline"),
+        figure: /\d/.test(el.textContent),
+      })),
+      range: document.querySelector("[data-first-view-range]")?.getAttribute("data-first-view-range") ?? null,
+      track: document.querySelectorAll("[data-first-view-range] [data-range-track]").length,
+      events: document.querySelectorAll('[id^="evt-"][id$="-label"]').length,
+      sw: document.scrollingElement.scrollWidth,
+      cw: document.documentElement.clientWidth,
+    }));
+    const hooks = v.heads.map((h) => h.hook).join("|");
+    check(`${tag} 1f the headlines are Worth now and Uncollected fees`, hooks === "worth-now|uncollected-fees", hooks);
+    check(`${tag} 1g each headline has a figure`, v.heads.length > 0 && v.heads.every((h) => h.figure));
+    const want = f.status === "out of range" ? "out" : f.status === "live" ? "in" : null;
+    check(`${tag} 2 the range says in or out`, want ? v.range === want : v.range !== null, v.range);
+    check(`${tag} 5 a full range has no track`, v.track === (f.full ? 0 : 1), String(v.track));
+    check(`${tag} 1h the timeline has its events`, v.events > 0, String(v.events));
+    check(`${tag} 1e no sideways scroll at 390px`, v.sw <= v.cw, `${v.sw} vs ${v.cw}`);
     await page.close();
     continue;
   }
