@@ -277,6 +277,9 @@ test("with the newest events not read, none is said to be on its way", () => {
   const r = v4Read({ historyPending: 2, tail: { from: 10, to: 19, unread: "slow" }, archivedHistory: null });
   const p = poolPosition(r);
   assert.deepEqual(p.v4History, { kind: "unread" });
+  // Where the earlier ones were read, they are not called unread.
+  const some = { ...r, historyPending: 0, archivedHistory: { increase: [], decrease: [], collect: [] } };
+  assert.equal(poolPosition(some).v4History, null);
   assert.equal(readoutTable(p).groups[0].rows.find((x) => x.key === "deposits").note, "not read");
 });
 

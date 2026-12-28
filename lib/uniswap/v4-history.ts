@@ -98,8 +98,8 @@ export function v4Events(h: NonNullable<UniPositionRead["history"]>): V4EventRow
 export function v4HistoryState(r: UniPositionRead): V4HistoryState | null {
   if (r.version !== "v4") return null;
   if (r.historyFailed) return { kind: "failed", attempts: r.historyFailed.attempts, error: r.historyFailed.error };
-  // With the newest events not read, none is being read either.
-  if (r.tail && !r.history) return { kind: "unread" };
+  // With the newest events not read, none is being read either, and those before them stand in `archivedHistory`.
+  if (r.tail && !r.history) return r.archivedHistory ? null : { kind: "unread" };
   if (r.historyPending && r.historyPending > 0) return { kind: "pending", events: r.historyPending };
   if (!r.history) return null;
   const events = v4Events(r.history);

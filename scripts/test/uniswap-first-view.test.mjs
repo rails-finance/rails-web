@@ -60,12 +60,13 @@ const THROUGH =
   /Through \d+ \w+ 20\d\d, block [\d,]+\.? Rails could not read this position's events after that block, so these totals leave out any since\./;
 
 test("with the newest events not read, the page says from which block, and against deposits is not read", () => {
-  for (const s of ["tailOpen", "tailHook"]) {
+  for (const s of ["tailOpen", "tailHook", "tailOpenCollectUnread"]) {
     assert.match(got[s], TAIL, s);
     assert.match(got[s], /Against deposits.*?— not read/, s);
     assert.match(got[s], /Worth now.*[\d,.]+ USDC Uncollected fees/, s);
   }
   assert.match(got.tailExplained, THROUGH);
+  assert.match(got.tailOpenCollectExplained, THROUGH);
   assert.match(got.tailExplained, /Put in [\d,.]+ WETH/);
   for (const s of ["open", "closed", "hook"]) assert.doesNotMatch(got[s], TAIL, s);
 });

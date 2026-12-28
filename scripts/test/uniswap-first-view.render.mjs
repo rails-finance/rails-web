@@ -63,6 +63,14 @@ process.stdout.write(
     tailExplained: explained("sample", unreadTail()),
     tailClosedExplained: explained("closed", unreadTail(lastOutUnread)),
     // A collection alone in the blocks not read leaves the liquidity as it was.
+    tailOpenCollectUnread: draw(
+      "sample",
+      unreadTail((r) => r.history.collect.pop()),
+    ),
+    tailOpenCollectExplained: explained(
+      "sample",
+      unreadTail((r) => r.history.collect.pop()),
+    ),
     tailCollectUnread: draw(
       "closed",
       unreadTail((r) => r.history.collect.pop()),
