@@ -30,12 +30,13 @@ import { type MorphoDayMiss, morphoDayPriceMap, morphoMissedDays, morphoPriceDay
 import {
   LIDO_LEND_FLOW_PRICE_DAYS,
   lidoLendFlowEvents,
+  lidoLendFlowSums,
   lidoLendNeedsPrices,
   lidoLendVaultSupply,
   type LidoLendFlowRow,
 } from "@/lib/lido-lend/flows";
 import { loadLidoLendAtBlock, type LidoLendFixturePrices } from "@/lib/lido-lend/use-at-block";
-import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
+import { tokensNow, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import type { LidoLendMarket } from "@/lib/lido-lend/deployment";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -60,6 +61,8 @@ export interface LidoLendFlowsInput {
 export interface LidoLendFlowsNoteFacts {
   /** Each line's tokens over the position's life, and what is held now. */
   sums: FlowSums;
+  /** The rows with no vault rate of their own, which the sums leave out, and their shares. */
+  unrated: ReturnType<typeof lidoLendFlowSums>["unrated"];
   now: TokensNow | null;
   /** The block a vault depositor's supply is stated at, where not the head read's. */
   supplyBlock?: number;
@@ -236,9 +239,11 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
     const last = replay.replayed[replay.replayed.length - 1];
     const held = tokensNow(p.open, h ? (flowLive ?? {}) : null, last);
+    const stated = lidoLendFlowSums(replay.replayed);
     return {
-      sums: tokenSums(replay.replayed),
-      now: held,
+      ...stated,
+      // With a move left out, the supply now is not what the sums come to.
+      now: held && stated.unrated ? { ...held, supply: null } : held,
       ...(p.open && held?.supply && vaultSupply ? { supplyBlock: vaultSupply.block } : {}),
       todayUnread: held ? Object.values(held).includes(null) : p.liveFailed === true,
       roles: replay.roles,

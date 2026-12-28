@@ -9,7 +9,8 @@
 // Relative imports only, so the unit tests read it.
 
 import { byChainPlace } from "../shared/event-order";
-import type { MorphoFlowEvent } from "../morpho/flows";
+import { MO, type MorphoFlowEvent, type MorphoReplayed } from "../morpho/flows";
+import { tokenSums, type FlowSums } from "../shared/flow-sums";
 import type { LidoLendTimelineRow } from "../shared/types/event-shape";
 import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
 import { big, lidoLendActor } from "./view";
@@ -90,6 +91,24 @@ export function lidoLendVaultSupply(
   return { amount: p.vault.value.n + direct.n, block: p.totalsBlock };
 }
 
+/** Each line's tokens for the text, which leaves out what a row with no vault
+ *  rate moved, and those rows' shares. */
+export function lidoLendFlowSums(replayed: readonly MorphoReplayed[]): {
+  sums: FlowSums;
+  unrated: { rows: number; into: number; out: number } | null;
+} {
+  const unrated = { rows: 0, into: 0, out: 0 };
+  const stated = replayed.map((r) => {
+    const carried = r.ev.carriedRate;
+    if (!carried) return r;
+    unrated.rows++;
+    if (carried.shares > 0) unrated.into += carried.shares;
+    else unrated.out -= carried.shares;
+    return { legs: r.legs.filter((l) => l.bucket === MO.earned || l.bucket === MO.supplyLoss) };
+  });
+  return { sums: tokenSums(stated), unrated: unrated.rows > 0 ? unrated : null };
+}
+
 /** The rows that move a balance, oldest first, as Morpho's replay events.
  *  `prices` maps a block to its UTC day's price (`morphoDayPriceMap`). */
 export function lidoLendFlowEvents(
@@ -112,13 +131,21 @@ export function lidoLendFlowEvents(
   // A supply row states its side alone, so each takes the other side's last
   // balance with it: the replay reads one supply for the account.
   const held: Record<"lend" | "vault", number | null> = { lend: 0, vault: 0 };
-  // A vault row with no rate takes the last row's, so the direct supply's rows
-  // after it keep a whole balance; the next row with one states what it earned.
-  let rate: LidoLendTimelineRow | null = null;
-  const vaultAt = (r: LidoLendTimelineRow, shares: bigint): number | null => {
-    const own = vaultValue(r, shares, m);
-    if (own != null) rate = r;
-    return own ?? (rate ? vaultValue(rate, shares, m) : null);
+  // The chart needs a balance on every row, so a vault row with no rate takes
+  // the last row's, else the first one's after it, and says so (`carriedRate`).
+  const rated = (f: LidoLendFlowRow) => f.row.side === "vault" && vaultValue(f.row, ZERO, m) != null;
+  let last = sorted.find(rated) ?? null;
+  const vaultMove = (f: LidoLendFlowRow, before: bigint, after: bigint) => {
+    const own = rated(f);
+    if (own) last = f;
+    const at = (shares: bigint) => (last ? vaultValue(last.row, shares, m) : null);
+    const shares = human(after - before, VAULT_SHARE_DECIMALS) ?? 0;
+    return {
+      supplyBefore: at(before),
+      supplyAfter: at(after),
+      assetsDelta: last ? shares : 0,
+      ...(own ? {} : { carriedRate: { shares, ts: last?.ts ?? null } }),
+    };
   };
   const lent = (side: "lend" | "vault", ev: MorphoFlowEvent) => {
     const other = held[side === "lend" ? "vault" : "lend"];
@@ -205,9 +232,7 @@ export function lidoLendFlowEvents(
           collDelta: 0,
           debtBefore: null,
           debtAfter: null,
-          supplyBefore: vaultAt(r, after - moved),
-          supplyAfter: vaultAt(r, after + keep),
-          assetsDelta: human(moved, VAULT_SHARE_DECIMALS) ?? 0,
+          ...vaultMove(f, after - moved, after + keep),
           loanRepaid: 0,
           price: null,
         });
@@ -221,9 +246,7 @@ export function lidoLendFlowEvents(
           collDelta: 0,
           debtBefore: null,
           debtAfter: null,
-          supplyBefore: vaultAt(r, after + settled),
-          supplyAfter: vaultAt(r, after),
-          assetsDelta: -(human(settled, VAULT_SHARE_DECIMALS) ?? 0),
+          ...vaultMove(f, after + settled, after),
           loanRepaid: 0,
           price: null,
           settled: "lender",

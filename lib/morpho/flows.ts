@@ -271,6 +271,9 @@ export interface MorphoFlowEvent {
    *  collateral taken and debt cancelled) or a lender's (its supply
    *  exchanged for collateral). */
   settled?: "borrower" | "lender";
+  /** Lido Lend: the vault shares a row moved (signed) whose own rate was not
+   *  stored. Its supply is at the rate of the row at `ts`, null with none. */
+  carriedRate?: { shares: number; ts: number | null };
 }
 
 const num = (v: unknown): number | null => {
@@ -618,6 +621,15 @@ function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
         side: "debt",
         why: `a liquidation left no collateral, and with no price of ${o.collSymbol} any bad debt is counted as repaid by its liquidator.`,
       });
+    if (r.ev.carriedRate) {
+      const { ts } = r.ev.carriedRate;
+      unsure.push({
+        side: "collateral",
+        why: `The vault's rate was not stored for its shares moved on ${formatDate(r.ev.ts)}${ts != null ? `, so they are valued at the rate of ${formatDate(ts)}` : ""}.`,
+        held: true,
+        untilNext: true,
+      });
+    }
     if (roles.lender) {
       balances.push({ asset: SUPPLY, symbol: o.loanSymbol, side: "collateral", amount: Math.max(0, r.supply) });
       prices.push({ asset: SUPPLY, usd: G });
