@@ -20,6 +20,7 @@
 // on its market within 7 days, another row's or a day's close, and has no dollars
 // where there is none.
 
+import { NATIVE } from "@/lib/shared/asset-roster";
 import { compoundV2EthFactor } from "@/lib/compound-v2/at-block-prices";
 import type { BaseActivityEvent, CompoundV2Context } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
@@ -125,7 +126,7 @@ export function compoundV2FlowRows(
       kind: KIND[c.eventType],
       market: c.market,
       symbol: c.marketSymbol,
-      underlying: m?.underlying ?? null,
+      underlying: m ? (m.underlying ?? NATIVE) : null,
       supplyBefore: supply ? num(c.supplyBefore) : null,
       supplyAfter: supply ? num(c.supplyAfter) : null,
       debtBefore: supply ? null : num(c.debtBefore),

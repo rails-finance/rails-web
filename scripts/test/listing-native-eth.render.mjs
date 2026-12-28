@@ -52,6 +52,37 @@ const icons = (parts, row) =>
       return [status, marks(html)];
     }),
   );
+
+// What the position pages draw: the chip an ETH amount of the zero address (Uniswap V4, Lido) or
+// of WETH gets, Liquity V1's pool sheets, and the address a cETH row names.
+const { TokenChipIcon } = await import("@/components/shared/token-chip-icon");
+const { EventSheetView } = await import("@/components/shared/event-sheet");
+const { spDepositSheet } = await import("@/components/protocol/liquity/v1-sp-sheet");
+const { stStakeSheet } = await import("@/components/protocol/liquity/v1-staking-sheet");
+const { compoundV2FlowRows } = await import("@/lib/compound-v2/flows");
+const { readFileSync } = await import("node:fs");
+const rowsOf = (name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/liquity-v1-pool-pages/${name}.json`, import.meta.url), "utf8")).timeline
+    .rows;
+const sheets = (rows, sheetOf) =>
+  marks(rows.map((r) => markup(h(EventSheetView, { sheet: sheetOf(r), breakdown: true }))).join(""));
+const chip = (address) => marks(markup(h(TokenChipIcon, { symbol: "ETH", address })));
+const [cEth] = compoundV2FlowRows(
+  [
+    {
+      id: "1",
+      timestamp: 1,
+      blockNumber: 1,
+      txHash: "0x1",
+      context: {
+        protocol: "compound-v2",
+        data: { eventType: "mint", market: "eth", marketSymbol: "ETH", side: "supply" },
+      },
+    },
+  ],
+  null,
+);
+
 process.stdout.write(
   `${JSON.stringify({
     liquityV1: icons(LIQUITY_V1_POSITIONS_TABLE, trove),
@@ -62,6 +93,11 @@ process.stdout.write(
     })),
     fluidCard: cards(fluidCard.FluidPositionCard, fluid("ETH"), (r) => ({ v: r })),
     fluidWethCard: cards(fluidCard.FluidPositionCard, fluid("WETH"), (r) => ({ v: r })),
+    zeroAddress: chip(`0x${"0".repeat(40)}`),
+    wrapped: chip("0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"),
+    v1Deposit: sheets(rowsOf("deposit-open"), spDepositSheet),
+    v1Stake: sheets(rowsOf("stake-open"), stStakeSheet),
+    cEth: chip(cEth.underlying),
     fluidWeth: icons(FLUID_POSITIONS_TABLE, fluid("WETH")),
   })}\n`,
   () => process.exit(0),
