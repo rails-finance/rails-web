@@ -70,8 +70,8 @@ test("the pool's collateral is also in the position's unit, at that block's rate
 
 test("a read that did not answer gives no fall and says so; one still out says nothing", () => {
   for (const rows of [got.unread, got.noBefore])
-    assert.equal(own(rows), "This position: how far its debt and collateral fell was not read. It stays open.");
-  assert.match(own(got.noColl), /to 42,772\.512\. How far its collateral fell was not read\./);
+    assert.equal(own(rows), "This position: its debt and collateral changes were not read. It stays open.");
+  assert.match(own(got.noColl), /to 42,772\.512\. Its collateral change was not read\./);
   assert.equal(own(got.reading), undefined);
 });
 
