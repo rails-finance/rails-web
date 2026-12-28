@@ -11,7 +11,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { BalPosition } from "@/lib/balancer/position";
 import { stakedOf, walletRow } from "@/lib/balancer/position";
-import type { BalEvent, BalReading } from "@/lib/balancer/position-events";
+import type { BalEvent, BalReading, BalUnplaced } from "@/lib/balancer/position-events";
 import { balChain } from "@/lib/balancer/chains";
 import {
   BALANCER_VAULT,
@@ -31,7 +31,13 @@ const fig = (x: number) => numberText(x, { maximumSignificantDigits: 8 });
 export interface BalReceiptContext {
   p: BalPosition;
   r: BalPositionRead;
+  /** The history's (`balHistory`). */
+  unplaced?: BalUnplaced | null;
 }
+
+/** The page's block finds no BPT and the wallet's events do not say where it
+ *  went: what it holds is not known, so no figure of it is stated. */
+export const holdingUnread = (c: BalReceiptContext): boolean => c.p.now.shares === 0 && c.unplaced != null;
 
 const vaultC = (r: { vault: string }) => ({ name: "Balancer V3 Vault", address: r.vault });
 const via = (blocks: string) => `rails-server · eth_call @ ${blocks}`;

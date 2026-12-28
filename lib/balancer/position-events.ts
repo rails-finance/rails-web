@@ -51,6 +51,17 @@ export interface BalHistory {
   events: BalEvent[];
   /** Why what was held on past days is not drawn, as a sentence; null where it is. */
   undrawn: string | null;
+  unplaced: BalUnplaced | null;
+}
+
+/** BPT the wallet's events leave with it and the page's block does not find in
+ *  the wallet or its gauges: it moved after `throughBlock`, where the index's
+ *  transfers end, so where it went is not read. A gauge first staked in after
+ *  that block is not known either. */
+export interface BalUnplaced {
+  /** Null where the event that brought it in is above the index's reach too. */
+  raw: string | null;
+  throughBlock: number;
 }
 
 export type BalPlacedRead = BalPositionRead & { transfers: NonNullable<BalPositionRead["transfers"]> };
@@ -88,6 +99,18 @@ function change(e: Pick<BalEvent, "kind" | "sharesRaw" | "sharesWhy">): bigint |
 }
 
 const n = (v: number) => v.toLocaleString("en-US");
+
+/** A donation: an add that mints no BPT (`BalFlow.liquidityKind`). */
+const DONATION = 3;
+
+function unplacedOf(events: readonly BalEvent[], now: bigint, throughBlock: number): BalUnplaced | null {
+  const recent = events.filter((e) => e.sharesWhy === "above_reach" && e.liquidityKind !== DONATION);
+  // A remove whose BPT is not recorded yet can be where it went.
+  if (recent.some((e) => e.kind === "remove")) return null;
+  const known = events.reduce((s, e) => s + (change(e) ?? ZERO), ZERO);
+  if (recent.length > 0) return now <= known ? { raw: null, throughBlock } : null;
+  return known > now ? { raw: (known - now).toString(), throughBlock } : null;
+}
 
 export function balHistory(r: BalPlacedRead): BalHistory {
   const gauges = gaugesOf(r);
@@ -133,17 +156,31 @@ export function balHistory(r: BalPlacedRead): BalHistory {
     return { ...e, n: i + 1, after: { heldRaw: held?.toString() ?? null } };
   });
   const recent = events.some((e) => e.sharesWhy === "above_reach");
+  const cut = !complete || events.some((e) => e.sharesWhy === "past_cap");
+  const unplaced = cut || below ? null : unplacedOf(events, heldNowRaw(r), throughBlock);
   const undrawn =
     events.length === 0
       ? null
-      : !complete || events.some((e) => e.sharesWhy === "past_cap")
+      : cut
         ? "This wallet has moved this pool's BPT more times than one read returns, so what it held on past days is not known."
-        : below || (!recent && held !== heldNowRaw(r))
+        : below || unplaced || (!recent && held !== heldNowRaw(r))
           ? `This wallet's events to block ${n(throughBlock)} do not add up to the BPT it holds now, so what it held on past days is not known.`
           : null;
   return {
     events: undrawn ? events.map((e) => ({ ...e, after: { heldRaw: null } })) : events,
     undrawn,
+    unplaced,
+  };
+}
+
+/** The BPT the wallet sent to other addresses, its gauges aside; null where none. */
+export function balSent(events: readonly BalEvent[]): { raw: string; to: string[]; last: BalEvent } | null {
+  const of = events.filter((e) => e.kind === "sent" && e.sharesRaw != null && e.other != null);
+  if (of.length === 0) return null;
+  return {
+    raw: of.reduce((s, e) => s + BigInt(e.sharesRaw!), ZERO).toString(),
+    to: [...new Set(of.map((e) => e.other!.toLowerCase()))],
+    last: of[of.length - 1],
   };
 }
 

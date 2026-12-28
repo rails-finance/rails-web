@@ -15,7 +15,14 @@ import { units } from "@/lib/balancer/position";
 import { balTotals, type BalEventKind, type BalGrowth, type BalHistory } from "@/lib/balancer/position-events";
 import { growthProv, totalProv, type BalReceiptContext } from "@/lib/balancer/provenance";
 import type { BalShareValues } from "@/lib/balancer/types";
-import { CARD_WORDS, OVERVIEW as W, cardExplainer, listed, readoutExplainer } from "@/lib/balancer/words";
+import {
+  CARD_WORDS,
+  OVERVIEW as W,
+  cardExplainer,
+  listed,
+  readoutExplainer,
+  unplacedWords,
+} from "@/lib/balancer/words";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { num, pct } from "@/lib/uniswap/words";
 
@@ -26,7 +33,7 @@ const n = (v: number) => v.toLocaleString("en-US");
 
 export function balancerExplanation(
   c: BalReceiptContext,
-  { events, undrawn }: BalHistory,
+  { events, undrawn, unplaced }: BalHistory,
   growth: BalGrowth | null,
   { values, read }: { values: BalShareValues | null; read: "reading" | "done" | "failed" },
 ): ReactNode {
@@ -34,7 +41,10 @@ export function balancerExplanation(
   // The oldest moves of a long history are not read, so these are its least.
   const whole = c.r.transfers?.complete === true;
   const t = balTotals(events, p.tokens.length);
-  const holdings = cardExplainer(p).find((g) => g.title === "Holdings");
+  const holdings = cardExplainer(
+    p,
+    unplaced ? unplacedWords(unplaced.raw == null ? null : units(unplaced.raw, 18), unplaced.throughBlock) : undefined,
+  ).find((g) => g.title === "Holdings");
   const total = (kind: "add" | "remove") => {
     const x = kind === "add" ? t.added : t.removed;
     return (

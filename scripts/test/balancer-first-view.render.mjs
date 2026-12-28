@@ -11,6 +11,18 @@ const { balancerExplanation } = await import("@/components/protocol/balancer/bal
 const { balPosition } = await import("@/lib/balancer/position");
 const { balGrowth, balHistory, readingsOf } = await import("@/lib/balancer/position-events");
 
+const { holdingUnread } = await import("@/lib/balancer/provenance");
+const { balancerTable } = await import("@/components/protocol/balancer/balancer-readout");
+const { balFlows } = await import("@/lib/balancer/flow-timeline");
+
+const OTHER = `0x${"c0".repeat(20)}`;
+/** The closed sample's add, held then moved by `rows` after it. */
+const added = (rows) => (r) => {
+  r.flows = r.flows.slice(0, 1);
+  r.transfers.rows = rows.map((o, i) => ({ ...r.transfers.rows[0], order: i + 1, orderInTx: i, ...o }));
+  r.past.balance = "5000000000000000000";
+};
+
 const text = (node) =>
   renderToStaticMarkup(node)
     .replace(/<[^>]+>/g, " ")
@@ -24,11 +36,14 @@ const draw = (name, { read = "done", change = () => {} } = {}) => {
   );
   change(r);
   const p = balPosition(r);
-  const c = { p, r };
   const history = balHistory(r);
+  const c = { p, r, unplaced: history.unplaced };
   const got = read === "done" ? values : null;
-  const growth = read === "reading" ? null : balGrowth(r, readingsOf(history.events, got), p.now.shares === 0);
+  const closed = p.now.shares === 0 && !holdingUnread(c);
+  const growth = read === "reading" ? null : balGrowth(r, readingsOf(history.events, got), closed);
   return {
+    table: balancerTable(c).groups.map((g) => g.title),
+    chart: balFlows(r, history, []).timeline != null,
     view: text(
       React.createElement(BalancerFirstView, { c, events: history.events, growth, valuesRead: read, menu: null }),
     ),
@@ -48,6 +63,30 @@ process.stdout.write(
     allStaked: draw("sample", {
       change: (r) => {
         r.balance = "0";
+      },
+    }),
+    // Sent to an address that is not one of the pool's gauges.
+    sent: draw("closed", { change: added([{ to: OTHER }]) }),
+    sentTwice: draw("closed", {
+      change: added([
+        { to: OTHER, sharesRaw: "2500000000000000000" },
+        { to: `0x${"d0".repeat(20)}`, sharesRaw: "20000000000000000000" },
+      ]),
+    }),
+    // It left the wallet after the last block of the index's transfers.
+    unplaced: draw("closed", { change: added([]) }),
+    unplacedNew: draw("closed", {
+      change: (r) => {
+        added([])(r);
+        Object.assign(r.flows[0], { sharesRaw: null, sharesWhy: "above_reach" });
+      },
+    }),
+    removedNew: draw("closed", {
+      change: (r) => Object.assign(r.flows.at(-1), { sharesRaw: null, sharesWhy: "above_reach" }),
+    }),
+    unplacedPart: draw("sample", {
+      change: (r) => {
+        r.balance = "2400000000000000000";
       },
     }),
     cut: draw("closed", {
