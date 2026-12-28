@@ -6,10 +6,13 @@ import Link from "next/link";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { VaultHolderTerms } from "@/components/vaults/holder-terms";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { searchedNameOf } from "@/lib/wallet/searched-name";
 
 /** What the address in the path resolved to. */
 export interface HolderLookup {
   address: string | null;
+  /** The name typed in the path, where it resolved to the address. */
+  ensName?: string | null;
   typed: string;
   error: string | null;
 }
@@ -44,7 +47,12 @@ export function VaultHolderUnread({
         session={session}
         fallbackHref={vaultHref}
         wallet={lookup.address ?? undefined}
-        owner={{ wallet: lookup.address, filterProtocol: null, bookmark: false }}
+        owner={{
+          wallet: lookup.address,
+          searchedName: searchedNameOf(lookup.ensName),
+          filterProtocol: null,
+          bookmark: false,
+        }}
         tools={false}
         showPrices={false}
         showStamp={false}

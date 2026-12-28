@@ -113,7 +113,17 @@ console.log(
     unreadRoster: unreadPage("roster"),
     unreadDecimals: unreadPage("decimals"),
     withheld: page("yearn", edit({ facts: { withheld: "Its decimals disagree." } })),
-    unanswered: page("yearn", edit({ facts: { claim: null, sharePrice: null, maxWithdraw: null, totalSupply: null } })),
+    unanswered: page("yearn", (f) =>
+      edit({
+        facts: {
+          claim: null,
+          sharePrice: null,
+          maxWithdraw: null,
+          totalSupply: null,
+          vault: { ...f.facts.vault, endorsed: null },
+        },
+      })(f),
+    ),
     cooldown: page("sgho", edit({ facts: { cooldown: { state: "waiting", text: "Ends 1 Jan 2027" } } })),
   }),
 );

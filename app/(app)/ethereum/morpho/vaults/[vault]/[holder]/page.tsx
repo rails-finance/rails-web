@@ -213,7 +213,7 @@ export default async function EthereumMorphoVaultPositionPage({ params, searchPa
   if (fixture)
     return (
       <PageFixtureProvider value={{ name: fixture.name }}>
-        <VaultHolderPositionPage data={fixture.data ?? notFound()} />
+        <VaultHolderPositionPage data={fixture.data ?? notFound()} typedName={ADDRESS.test(typed) ? null : typed} />
       </PageFixtureProvider>
     );
 

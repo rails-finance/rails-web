@@ -135,7 +135,11 @@ export function VaultHolderFirstView({
   const worth: FirstViewHeadline = {
     hook: "worth-now",
     label: "Worth now",
-    tip: withheld ?? `What this address's shares are worth in ${asset.symbol} now, by the vault's conversion.`,
+    tip:
+      withheld ??
+      (claim
+        ? `What this address's shares are worth in ${asset.symbol} now, by the vault's conversion.`
+        : W.vaultUnread),
     ...(withheld
       ? none("decimals disagree")
       : claim
@@ -216,10 +220,10 @@ export function VaultHolderFirstView({
   };
   const since: FirstViewFigure = {
     label: W.since,
-    tip: W.sinceTip,
+    tip: firstSeen?.at ? W.sinceTip : whole || !noSumTip ? W.sinceUnread : noSumTip,
     ...(firstSeen?.at
       ? { value: <Prov info={holdingFirstSeenProv(c, firstSeen.block)}>{formatDate(firstSeen.at)}</Prov> }
-      : none(NOT_READ)),
+      : none(whole || life.unread ? NOT_READ : "not stated")),
   };
   const sharesHeld: FirstViewFigure = {
     label: W.shares,
@@ -241,7 +245,7 @@ export function VaultHolderFirstView({
       ? [
           {
             label: W.endorsement,
-            tip: W.endorsementTip,
+            tip: d.vault.endorsed == null ? W.endorsementUnread : W.endorsementTip,
             ...(d.vault.endorsed == null
               ? none(NOT_READ)
               : {
@@ -259,7 +263,7 @@ export function VaultHolderFirstView({
       : [];
   const price: FirstViewFigure = {
     label: W.sharePrice,
-    tip: withheld ?? W.sharePriceTip(vault.symbol, asset.symbol),
+    tip: withheld ?? (d.sharePrice ? W.sharePriceTip(vault.symbol, asset.symbol) : W.vaultUnread),
     ...(withheld
       ? none("decimals disagree")
       : d.sharePrice
@@ -274,7 +278,7 @@ export function VaultHolderFirstView({
   };
   const withdraw: FirstViewFigure = {
     label: W.withdraw,
-    tip: withheld ?? W.withdrawTip(asset.symbol),
+    tip: withheld ?? (d.maxWithdraw ? W.withdrawTip(asset.symbol) : W.vaultUnread),
     ...(withheld
       ? none("decimals disagree")
       : d.maxWithdraw

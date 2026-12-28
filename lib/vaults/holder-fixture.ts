@@ -60,12 +60,15 @@ async function readVaultHolderFixture(file: string, vault: string, holder: strin
   try {
     const { readFile } = await import("node:fs/promises");
     const f = JSON.parse(await readFile(file, "utf8")) as {
+      /** A made-up name its holder may be typed as. */
+      name?: string;
       facts: VaultHolderFacts;
       timeline: Omit<VaultHolderTimeline, "events">;
       events: PackedEvents;
       daily: [day: number, raw: string, block: number][];
     };
-    if (f.facts.holder !== holder.toLowerCase() || f.facts.vault.address !== vault.toLowerCase()) return null;
+    if (![f.facts.holder, f.name].includes(holder.toLowerCase()) || f.facts.vault.address !== vault.toLowerCase())
+      return null;
     const events = unpackEvents(f.events);
     const daily = f.daily.map(([day, raw, block]) => ({ day, raw, block }));
     return vaultHolderData(f.facts, { ...f.timeline, events }, events, daily);

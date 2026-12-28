@@ -71,8 +71,11 @@ export const HOLDER_WORDS = {
   endorsement: "Yearn's registry",
   endorsementTip:
     "Whether Yearn's registry of V3 vaults endorses this one at the page's block. Anyone can make a vault from Yearn's code, and Yearn can take an endorsement back.",
+  endorsementUnread: "Yearn's registry did not answer for this vault just now.",
+  vaultUnread: "The vault did not answer this just now.",
   since: "First event",
   sinceTip: "The day of this address's first deposit or transfer in this vault.",
+  sinceUnread: "The time of this address's first event did not come back from Ethereum just now.",
   last: "Last event",
   noEvent: "No event is drawn for this address.",
   neverHeld: "This address has never held this vault's shares.",

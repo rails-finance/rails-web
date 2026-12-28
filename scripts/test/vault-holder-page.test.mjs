@@ -137,7 +137,17 @@ test("a history not read is said as that, never as one that differs", () => {
 test("a vault that did not answer leaves its figures unread, and none reads 0", () => {
   assert.match(said.unanswered.overview, /Worth now Worth now\. .*? not read/);
   assert.match(said.unanswered.overview, /Can withdraw now Can withdraw now\. .*? not read/);
+  for (const label of ["Worth now", "Share price", "Can withdraw now"])
+    assert.match(
+      said.unanswered.overview,
+      new RegExp(`${label}\\. The vault did not answer this just now\\. not read`),
+    );
   assert.ok(!/holds no shares/.test(said.unanswered.explanation));
+});
+
+test("a registry and a first event not read say which read is missing", () => {
+  assert.match(said.unanswered.overview, /Yearn's registry did not answer for this vault just now\. not read/);
+  assert.match(said.unread.overview, /First event\. This address's history .*? did not come back .*? not read/);
 });
 
 test("where the asset's decimals disagree no amount in it is stated", () => {
