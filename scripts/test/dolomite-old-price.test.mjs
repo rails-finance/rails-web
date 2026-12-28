@@ -43,6 +43,13 @@ test("Dolomite: a row takes the nearest price within 7 days, and one with none i
   assert.equal(seven.sums["dl-deposited"], 31000);
 });
 
-test("Dolomite: the balance an event moved takes the event's price, over an older close", () => {
-  assert.deepEqual(got.moved, { row: ["nearest", 3000], held: 6000, price: 3000, old: null });
+test("Dolomite: a balance keeps the price its event took, over an older close, dated by its own day", () => {
+  const { later, ...moved } = got.moved;
+  assert.deepEqual(
+    later.map(([price]) => price),
+    [3000, 3000],
+  );
+  assert.equal(later[0][1], null);
+  assert.match(later[1][1], /^No newer price recorded: WETH from \d+ \w+ '24\.$/);
+  assert.deepEqual(moved, { row: ["nearest", 3000], held: 6000, price: 3000, old: null });
 });

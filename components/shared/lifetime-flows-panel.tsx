@@ -115,6 +115,8 @@ export interface LifetimeFlowsPanelProps {
    *  only what nothing else on the page states; and the "?" is the words "Learn
    *  more" beside the copy button. Unset, a family not moved yet (ui-jobs 1245). */
   inText?: "flows" | "all";
+  /** With `inText`: the live read the text closes on is still out. */
+  liveOut?: boolean;
   /** The "?" FAQ at the foot of the Explanation. */
   learnMore?: LearnMoreContent | null;
   /** Section heading. */
@@ -244,6 +246,7 @@ export function LifetimeFlowsPanel({
   standing: standingAsk,
   totals: totalsGiven,
   inText,
+  liveOut = false,
   learnMore,
   title = "Lifetime flows",
   collapseKey: collapseKeyProp,
@@ -337,6 +340,9 @@ export function LifetimeFlowsPanel({
     );
   const totals = totalsGiven ?? flowsKey?.totals;
   const unread = pane && standingAsk && standingAsk.read !== "done" ? standingAsk : null;
+  // Words of the text still to come, or not read.
+  const flowsOut = (scrubber == null || daysOnly) && (read === "reading" || read === "failed") ? read : undefined;
+  const textOut = flowsOut ?? (inText && liveOut ? "reading" : undefined);
   const infoTabs = (
     <ProvenanceInfoTabs
       className={moreAt ? undefined : inText ? "mt-3 leading-relaxed text-ink-body" : "mt-3"}
@@ -366,9 +372,7 @@ export function LifetimeFlowsPanel({
         )
       }
       learnMore={learnAt ? undefined : learnMore}
-      standsShort={
-        inText != null && !standingAsk && ((scrubber == null || daysOnly) && read === "reading" ? "wait" : true)
-      }
+      standsShort={inText != null && !standingAsk && (textOut === "reading" ? "wait" : true)}
       anatomy={FLOWS_ANATOMY}
       label={pane ? "about this position" : `${title} explanation`}
       moreAt={moreAt}
@@ -425,11 +429,7 @@ export function LifetimeFlowsPanel({
             <div
               data-prov-scope="flows"
               // The copy button reads it: words under More still to come, or not read (copy-prose.tsx).
-              data-flows-out={
-                !standingAsk && (scrubber == null || daysOnly) && (read === "reading" || read === "failed")
-                  ? read
-                  : undefined
-              }
+              data-flows-out={standingAsk ? undefined : textOut}
             >
               {infoTabs}
             </div>,

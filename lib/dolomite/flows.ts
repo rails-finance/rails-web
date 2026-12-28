@@ -461,7 +461,7 @@ function pricesFor(rows: DolomiteFlowRow[], o: DolomiteFlowOptions): RowPrice[] 
     return {
       price: read.usd,
       basis: read.from === "live" ? "latest" : read.from === "store" && read.day < day ? "carried" : "nearest",
-      ...(read.from === "store" ? { priceDay: read.day } : {}),
+      priceDay: read.day,
       ...(read.block != null ? { priceBlock: read.block } : {}),
     };
   });
@@ -1028,9 +1028,6 @@ export function dolomiteEventStates(
     const before = new Map<string, number>();
     // The markets it moved whose rows have no price within 7 days.
     const noPrice = new Map<string, AssetBalance["noPrice"]>();
-    // The last row of each it moved whose price is another moment's: the
-    // balance takes the price its event took.
-    const near = new Map<string, DolomiteReplayed>();
     const moved = { collateral: false, debt: false };
     for (let k = i; k <= j; k++) {
       const r = replayed[k];
@@ -1043,10 +1040,14 @@ export function dolomiteEventStates(
       rec.set(r.ev.market, { symbol: r.ev.symbol, bal: r.ev.after, ts: r.ev.ts });
       if (r.basis === "none")
         noPrice.set(r.ev.market, r.farDay != null ? { far: `from ${dayWords(r.farDay)}` } : "unread");
-      if (r.price > 0 && r.basis !== "nearest" && r.basis !== "latest" && r.basis !== "none")
-        lastPrice.set(r.ev.market, { usd: r.price, day: Math.floor(r.ev.ts / DAY_S), r });
-      if (r.price > 0 && (r.basis === "nearest" || r.basis === "latest")) near.set(r.ev.market, r);
-      else near.delete(r.ev.market);
+      // Dated by its own day, so a balance stands on the price its event took
+      // until a newer one is read.
+      if (r.price > 0 && r.basis !== "none")
+        lastPrice.set(r.ev.market, {
+          usd: r.price,
+          day: r.priceDay ?? Math.floor(r.ev.ts / DAY_S),
+          r,
+        });
     }
     const ts = replayed[j].ev.ts;
     const day = Math.floor(ts / DAY_S);
@@ -1054,13 +1055,7 @@ export function dolomiteEventStates(
     const usd: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
     const usdBefore: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
     for (const [m, c] of rec) {
-      const at = replayed[j].ev.block;
-      const own = near.get(m);
-      const pr: ReturnType<typeof priceOf> = noPrice.has(m)
-        ? null
-        : own
-          ? { usd: own.price, block: own.priceBlock ?? null, note: dolomitePriceNote(own, at) }
-          : priceOf(m, ts, c.symbol, at);
+      const pr = noPrice.has(m) ? null : priceOf(m, ts, c.symbol, replayed[j].ev.block);
       const p = pr?.usd ?? null;
       const prior = before.get(m);
       // A market the transaction moved stands as its rows recorded it; one it
