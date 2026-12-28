@@ -124,3 +124,30 @@ test("the text names interest apart from price moves, and joins the two where it
   assert.match(joined, /Price moves and interest added \$99/);
   assert.match(joined, /accrued \$20/);
 });
+
+test("a balance the api closes without an index takes the hub's at that hour", () => {
+  // Closed at noon of day 100: half way from 1.04 at the last close to 1.06.
+  const closed = {
+    ...series,
+    days: [series.days[0], [100, 3, "supply", [], [["collateral", "weth", 0]], [["weth", 2500, 100.5 * 86_400]]]],
+    indexes: {
+      basis: "hub-state",
+      assets: {
+        weth: [
+          [98, 1.02, null],
+          [99, 1.04, null],
+          [100, 1.06, null],
+        ],
+      },
+    },
+  };
+  const usd = (s) => {
+    const gone = row({ symbol: "WETH", supplied: 100, withdrawn: 105 });
+    return of({ reserves: [gone], past: v4PastInterest(s) }).supply;
+  };
+  assert.ok(Math.abs(usd(closed) - 12_500) < 1e-6);
+  // No close on the day: the day before's pace carries on.
+  const open = { ...closed, indexes: { ...closed.indexes, assets: { weth: closed.indexes.assets.weth.slice(0, 2) } } };
+  assert.ok(Math.abs(usd(open) - 12_500) < 1e-6);
+  assert.equal(usd({ ...closed, indexes: undefined }), null);
+});

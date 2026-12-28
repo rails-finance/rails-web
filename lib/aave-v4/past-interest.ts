@@ -7,7 +7,10 @@
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { interestFromSeries, interestKey, valueInterest, type PastInterest } from "@/lib/aave-v3/interest-at-events";
 import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
+import { indexAt, type FlowSide } from "@/lib/shared/flows-timeline";
 import type { AaveV4InterestPnl, ReserveStats } from "@/lib/aave-v4/spoke-cards";
+
+const DAY = 86_400;
 
 type Axis = "supply" | "debt";
 type Prices = Record<string, PriceEntry | number>;
@@ -22,12 +25,49 @@ export interface V4PastInterest {
   last: ReadonlyMap<string, number>;
 }
 
+/** The api states no index for a balance that ended its day at 0. It is worked
+ *  out from the hub's at the closes either side of the day's last price of the
+ *  asset, or carried on at the day before's pace where that day has no close. */
+function withClosingIndexes(series: FlowSeries): FlowSeries {
+  const { indexes } = series;
+  if (!indexes) return series;
+  const indexOn = (side: FlowSide, asset: string, day: number, at: number | undefined) => {
+    const before = indexAt(indexes, asset, side, day - 1);
+    if (!before) return undefined;
+    const close = indexAt(indexes, asset, side, day);
+    const prior = indexAt(indexes, asset, side, before.day - 1);
+    // Closes stand at the end of their day; `at` is in seconds.
+    const pace =
+      close && close.day > before.day
+        ? (close.index - before.index) / (close.day - before.day)
+        : prior
+          ? (before.index - prior.index) / (before.day - prior.day)
+          : 0;
+    return before.index + pace * ((at ?? day * DAY) / DAY - before.day - 1);
+  };
+  return {
+    ...series,
+    days: series.days.map((d) => {
+      if (d[4].every(([, , amount, index]) => amount > 0 || index)) return d;
+      const next: FlowSeries["days"][number] = [...d];
+      next[4] = d[4].map((b) => {
+        const [side, asset, amount, index] = b;
+        if (amount > 0 || index) return b;
+        const at = d[5].find(([a]) => a === asset)?.[2];
+        const found = indexOn(side, asset, d[0], at);
+        return found ? [side, asset, amount, found] : b;
+      });
+      return next;
+    }),
+  };
+}
+
 export function v4PastInterest(series: FlowSeries): V4PastInterest {
   const last = new Map<string, number>();
   for (const d of series.days)
     for (const [side, asset, amount] of d[4])
       last.set(interestKey(side === "collateral" ? "supply" : "debt", asset), amount);
-  return { days: interestFromSeries(series), last };
+  return { days: interestFromSeries(withClosingIndexes(series)), last };
 }
 
 /** One balance's interest in dollars; null where a part of it has no price. */
