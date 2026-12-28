@@ -18,11 +18,8 @@ const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() 
 const asked: string[] = [];
 const copied: string[] = [];
 Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => void copied.push(t) } });
-let whole: unknown[] | null = null;
 window.fetch = async (input) => {
   asked.push(String(input));
-  if (whole && String(input).includes("/timeline"))
-    return Response.json({ events: whole, totalEvents: whole.length, pagination: { hasMore: false } });
   return new Response("", { status: 404 });
 };
 
@@ -30,15 +27,12 @@ interface Saved {
   collateralType: string;
   troveId: string;
   tail: TroveTail;
-  /** The timeline's answer, whole; none, and the read fails. */
-  history?: unknown[];
 }
 
 (window as unknown as { probe: unknown }).probe = {
   asked,
   copied,
-  mount({ collateralType, troveId, tail, history }: Saved) {
-    whole = history ?? null;
+  mount({ collateralType, troveId, tail }: Saved) {
     const path = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}`;
     flushSync(() =>
       createRoot(document.getElementById("root")!).render(

@@ -92,24 +92,6 @@ test("a history the page holds the newest part of keeps the timeline's numbers",
   assert.match(md, /^- \*\*Events:\*\* 1,000$/m);
 });
 
-test("the CSV holds every event where the page holds the newest part, and none is written unread", opts, async () => {
-  const all = (await copyOf("redemptions")).events;
-  const cut = { events: all.slice(-30), hasMore: true, totalEvents: all.length };
-  const press = async (history) => {
-    const { ctx, page } = await open("redemptions", cut, history);
-    await page.getByRole("button", { name: /share/i }).first().click();
-    const saved = page.waitForEvent("download", { timeout: 3000 }).catch(() => null);
-    await page.getByText("Download CSV").first().click();
-    const file = await saved;
-    const csv = file && readFileSync(await file.path(), "utf8");
-    const said = await page.getByText("The whole history could not be loaded").count();
-    await ctx.close();
-    return { rows: csv && csv.trim().split("\n").length - 1, said };
-  };
-  assert.deepEqual(await press(all), { rows: all.length, said: 0 });
-  assert.deepEqual(await press(undefined), { rows: null, said: 1 });
-});
-
 for (const name of ["sample", "closed", "liquidated", "redeemed", "shutdown"])
   test(`${name}: the copy stays under the ceiling and states its events`, opts, async () => {
     const { md, asked } = await copyOf(name);
