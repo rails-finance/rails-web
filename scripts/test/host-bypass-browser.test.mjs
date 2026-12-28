@@ -7,6 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { inspect } from "node:util";
 import { gzipSync } from "node:zlib";
 
 const SECRET = "test-secret-not-real";
@@ -114,4 +115,48 @@ test("a redirect keeps the header between our hosts and drops it at another", as
   await page.evaluate(() => fetch("/out", { method: "POST", mode: "no-cors" }).catch(() => {}));
   assert.ok(other.seen.length >= 2);
   for (const r of other.seen) assert.equal(r.header, null);
+});
+
+test("a request that fails inside a script's route prints no header, and one whose page has closed says nothing", async (t) => {
+  const waiting = [];
+  const ours = await serve((req, res) => {
+    if (req.url === "/") return res.writeHead(200, { "content-type": "text/html" }).end("<title>home</title>");
+    if (req.url === "/cut") return req.socket.destroy();
+    waiting.push(res);
+  });
+  host.treatAsOursForTest(new URL(ours.origin).host);
+  const browser = await chromium.launch();
+  const loose = [];
+  const heard = (e) => loose.push(e);
+  process.on("unhandledRejection", heard);
+  t.after(async () => {
+    process.off("unhandledRejection", heard);
+    await browser.close();
+    for (const res of waiting) res.destroy();
+    ours.server.close();
+  });
+  const ctx = await browser.newContext({ extraHTTPHeaders: { [HEADER]: SECRET } });
+  const page = await ctx.newPage();
+  await page.goto(`${ours.origin}/`);
+
+  let cut;
+  await page.route("**/cut", async (route) => {
+    cut = await route.fetch().catch((e) => e);
+    await route.abort();
+  });
+  await page.evaluate(() => fetch("/cut").catch(() => {}));
+  assert.ok(cut instanceof Error);
+  assert.match(cut.message, /route\.fetch/, "it still says what failed");
+  assert.match(cut.message, /\/cut/);
+  for (const text of [cut.message, cut.stack, `${cut}`, inspect(cut)]) {
+    assert.ok(!text.includes(SECRET), "the secret is not in the error");
+    assert.doesNotMatch(text, /x-vercel-protection-bypass|user-agent/i);
+  }
+
+  await page.route("**/slow", async (route) => route.fulfill({ response: await route.fetch() }));
+  await page.evaluate(() => void fetch("/slow").catch(() => {}));
+  while (waiting.length === 0) await new Promise((r) => setTimeout(r, 20));
+  await ctx.close();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepEqual(loose, []);
 });

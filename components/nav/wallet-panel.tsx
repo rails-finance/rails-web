@@ -39,7 +39,7 @@ import { BrandClose } from "@/components/nav/brand-toggle";
  *  explorer row, else the first row. */
 function chooserFocus(panel: HTMLElement): HTMLElement | null {
   return (
-    panel.querySelector<HTMLElement>('[data-switcher-explorer][aria-current="page"]') ??
+    panel.querySelector<HTMLElement>("[data-switcher-explorer][aria-current]") ??
     panel.querySelector<HTMLElement>("[data-switcher-explorer]")
   );
 }

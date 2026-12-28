@@ -547,7 +547,11 @@ function NoteBodyPanel({ body }: { body: NoteBody }) {
                 {s.sub && (
                   <StatSubline changed={!!s.sub.changed} className="mt-1 flex items-center gap-1">
                     {s.sub.text && <span>{s.sub.text}</span>}
-                    <Figure figure={{ ...s.sub.figure, muted: !s.sub.changed }} className="text-xs font-medium" />
+                    <Figure
+                      inWords
+                      figure={{ ...s.sub.figure, muted: !s.sub.changed }}
+                      className="text-xs font-medium"
+                    />
                     {s.sub.suffix && <span>{s.sub.suffix}</span>}
                   </StatSubline>
                 )}
@@ -628,7 +632,7 @@ function NoteStats({ stats }: { stats: NoteStat[] }) {
               {s.sub && (
                 <span className="inline-flex items-baseline gap-1 whitespace-nowrap text-sm text-rb-500">
                   {s.sub.text && !s.sub.changed && <span>{s.sub.text}</span>}
-                  <Figure figure={{ ...s.sub.figure, muted: !s.sub.changed }} className="" />
+                  <Figure inWords figure={{ ...s.sub.figure, muted: !s.sub.changed }} className="" />
                   {s.sub.suffix && <span>{s.sub.suffix}</span>}
                 </span>
               )}
@@ -809,14 +813,17 @@ function TransitionArrow() {
   );
 }
 
-/** A receipted figure with, where it counts an asset, that asset's mark. */
-function Figure({ figure, className }: { figure: NoteFigure; className: string }) {
+/** A receipted figure with, where it counts an asset, that asset's mark. In a
+ *  line of words ("on 60.78K DAI") its ticker stands alone (`inWords`). */
+function Figure({ figure, className, inWords }: { figure: NoteFigure; className: string; inWords?: boolean }) {
   return (
     <Prov
       info={figure.prov}
       value={figure.exact ?? figure.text}
       symbol={figure.symbol}
-      icon={figure.symbol ? <TokenChipIcon symbol={figure.symbol} size={16} filterable={false} /> : undefined}
+      icon={
+        figure.symbol && !inWords ? <TokenChipIcon symbol={figure.symbol} size={16} filterable={false} /> : undefined
+      }
     >
       <span className={`tabular-nums ${figure.muted ? "text-rb-500" : "text-foreground"} ${className}`}>
         {figure.text}

@@ -558,6 +558,11 @@ const ProtocolActivityChart = dynamic(
   () => import("@/components/shared/protocol-activity-chart").then((m) => m.ProtocolActivityChart),
   { ssr: false },
 );
+/** The same with the rates the redemptions reached (`ProtocolActivity.reach`). */
+const RedemptionReachChart = dynamic(
+  () => import("@/components/protocol/liquity/redemption-reach-chart").then((m) => m.RedemptionReachChart),
+  { ssr: false },
+);
 /** The chart's height while its code loads (its value, tip and price panes and its axis). */
 const LW_LOADING_H = 250;
 
@@ -1081,6 +1086,28 @@ export function CombinedFlows({
   const lineReady = lineScale.points.length > 0;
   const ready = lineReady || showPrice;
   const cx = ready && atStop ? xStop(atStop) : rowW;
+  // The Redemptions chart is read at a day of its own (ui-jobs 1233): a press or a
+  // drag there moves its line and its figures alone, until an event is chosen.
+  const [reachDay, setReachDay] = useState<number | null>(null);
+  const chosenCard = useEventPaneState((s) => s.card);
+  useEffect(() => setReachDay(null), [chosenCard, curDay]);
+  useEffect(() => {
+    if (reachDay == null) return;
+    // The chosen row pressed again changes nothing in the pane.
+    const onRow = (e: globalThis.MouseEvent) => {
+      if ((e.target as Element).closest?.("[data-pane-list] [data-pane-at]")) setReachDay(null);
+    };
+    document.addEventListener("click", onRow);
+    return () => document.removeEventListener("click", onRow);
+  }, [reachDay]);
+  useEffect(() => {
+    if (reachDay != null) lwApi.current?.reveal(reachDay);
+  }, [reachDay]);
+  const reachStop = reachDay == null ? null : stopForDay(stops, reachDay - startDay);
+  const pickReach = (i: number) => {
+    const s = stops[Math.max(0, Math.min(last, i))];
+    if (s) setReachDay(s.live ? today : startDay + s.stop);
+  };
   const dim = ready && atStop != null && !atStop.live;
   const cursorDay = read.live ? today : startDay + read.stop;
   const cursorPrice = priced ? (priceReadout(priced, cursorDay, model.gapDays)?.point[1] ?? null) : null;
@@ -1638,35 +1665,75 @@ export function CombinedFlows({
       docked={over}
     />
   );
-  const activityNode = model.activity && shown && !priceOnly && (
-    <ProtocolActivityChart
+  const reachNode = model.activity?.reach && split && shown && !priceOnly && (
+    <RedemptionReachChart
       activity={model.activity}
       link={lwLink}
       startDay={startDay}
       today={today}
-      cursorDay={cursorDay}
-      dim={dim}
-      isLive={read.live && !closed}
-      alone={split}
-      frame={(plot) => (
+      cursorDay={reachDay ?? curDay}
+      dim={(reachDay ?? curDay) < today}
+      isLive={!closed && (reachDay ?? curDay) >= today}
+      apart={reachDay != null}
+      onEvent={(id) => {
+        setReachDay(null);
+        // Full screen stands over the timeline it lands on.
+        pane.set({ full: false });
+        pane.choose(id);
+      }}
+      frame={(plot, dayAt) => (
         <StripSlider
           stops={stops}
-          at={Math.min(at, last)}
-          valueText={valueText}
-          onPick={over ? readDay : go}
+          at={Math.min(reachStop ?? at, last)}
+          valueText={dayStamp((reachDay ?? curDay) * 86_400)}
+          onPick={pickReach}
           hand={over ? "read" : undefined}
-          freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
-          ariaLabel={sliderLabel}
-          nearestAt={stopAtPx}
+          freeze={null}
+          ariaLabel="Date, by day: moves this chart's line and its figures"
+          nearestAt={(px) => {
+            const day = dayAt(px);
+            return day == null ? null : (stopForDay(stops, Math.max(0, day - startDay)) ?? null);
+          }}
           edge={chartAxis ? chartAxis.plotW : null}
           priceOnly={false}
-          mirror
+          apart
         >
           {plot}
         </StripSlider>
       )}
     />
   );
+  const activityNode =
+    reachNode ||
+    (model.activity && shown && !priceOnly && (
+      <ProtocolActivityChart
+        activity={model.activity}
+        link={lwLink}
+        startDay={startDay}
+        today={today}
+        cursorDay={cursorDay}
+        dim={dim}
+        isLive={read.live && !closed}
+        alone={split}
+        frame={(plot) => (
+          <StripSlider
+            stops={stops}
+            at={Math.min(at, last)}
+            valueText={valueText}
+            onPick={over ? readDay : go}
+            hand={over ? "read" : undefined}
+            freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
+            ariaLabel={sliderLabel}
+            nearestAt={stopAtPx}
+            edge={chartAxis ? chartAxis.plotW : null}
+            priceOnly={false}
+            mirror
+          >
+            {plot}
+          </StripSlider>
+        )}
+      />
+    ));
 
   return (
     <FlowCursorContext.Provider value={cursor}>
@@ -1839,7 +1906,9 @@ export function CombinedFlows({
             paneTab === "activity" &&
             createPortal(
               <div className="text-sm" data-pane-activity="" onMouseDown={holdSelection}>
-                {!over && <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre />}
+                {(!over || model.activity?.reach) && (
+                  <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={reachDay ?? cursorDay} centre />
+                )}
                 {activityNode}
               </div>,
               activitySlot,
@@ -2011,6 +2080,7 @@ function StripSlider({
   edge = null,
   priceOnly,
   mirror = false,
+  apart = false,
   hand,
   onDrop,
   children,
@@ -2033,6 +2103,8 @@ function StripSlider({
   /** A second surface for the same cursor (protocol activity): the press and
    *  the drag, with no slider role, keys or stop of its own in the tab order. */
   mirror?: boolean;
+  /** A chart with a day of its own: a slider, and not the strip's. */
+  apart?: boolean;
   /** Where a drag up or down scrolls the page. `scrub`: a touch moves the
    *  cursor once it goes sideways, or lifts where it landed. `read`: a press
    *  picks a day and a drag nothing. */
@@ -2161,9 +2233,13 @@ function StripSlider({
             "aria-valuemax": Math.max(0, stops.length - 1),
             "aria-valuenow": at,
             "aria-valuetext": valueText,
-            "data-flow-strip": "",
-            "data-flow-strip-view": "chart",
-            "data-anatomy": priceOnly ? "F19" : "F4 F19",
+            ...(apart
+              ? { "data-flow-strip-apart": "" }
+              : {
+                  "data-flow-strip": "",
+                  "data-flow-strip-view": "chart",
+                  "data-anatomy": priceOnly ? "F19" : "F4 F19",
+                }),
           })}
       className={`relative mt-0.5 ${grabbing ? "cursor-grabbing" : "cursor-crosshair"} ${hand ? "touch-pan-y" : "touch-none"} select-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-rb-400`}
       onMouseDown={(e) => {
@@ -3126,7 +3202,12 @@ function useBarsInView(slot: HTMLElement | null | undefined, panes: number): num
       const words = slot.querySelector("[data-flow-bars-gap]")?.getBoundingClientRect().height ?? 0;
       const end = slot.getBoundingClientRect().bottom - words - card.getBoundingClientRect().top + card.scrollTop;
       const room = card.clientHeight - parseFloat(getComputedStyle(card).paddingBottom) - (end - now.current);
-      setHeight(Math.max(panes > 1 ? 88 : VALUE_MIN_H, Math.min(VALUE_MAX_H, Math.floor(room))));
+      setHeight(
+        Math.max(
+          panes > 1 ? 88 : VALUE_MIN_H,
+          Math.min(card.closest("[data-pane-full]") ? Infinity : VALUE_MAX_H, Math.floor(room)),
+        ),
+      );
     };
     const ro = new ResizeObserver(fit);
     ro.observe(card);

@@ -225,7 +225,31 @@ async function walk(route, send, options) {
 /** What Playwright says of a request whose page, context or browser has closed. */
 const PAGE_GONE = /has been (disposed|closed)/;
 
-/** Wrap a Playwright Route prototype's continue and fetch: each asks the
+/** `e` with every header line gone from what it prints: Playwright's call log
+ *  lists the request's, the bypass secret among them. */
+export function withoutHeaders(e) {
+  if (!(e instanceof Error)) return e;
+  const clean = (text) => {
+    const kept = String(text ?? "").replace(/^\s*(\x1b\[\d+m)*\s*-\s+[\w-]+: .*\n?/gm, "");
+    return secret ? kept.replaceAll(secret, "[masked]") : kept;
+  };
+  const [message, stack] = [clean(e.message), clean(e.stack)];
+  Object.defineProperties(e, {
+    message: { value: message, configurable: true, writable: true },
+    stack: { value: stack, configurable: true, writable: true },
+  });
+  return e;
+}
+
+/** Any failure but a closed page's passes on, without its headers. */
+const pageGone = (e) => {
+  if (PAGE_GONE.test(String(e?.message))) return true;
+  throw withoutHeaders(e);
+};
+/** `continue` and `fulfill` on a page that has closed: done, with nothing sent. */
+const quietly = (route, call) => call.catch((e) => void (pageGone(e) && route.abort().catch(() => {})));
+
+/** Wrap a Playwright Route prototype's continue, fetch and fulfill: each asks the
  *  context's gate, and sends the header on a request to our host on a scoped
  *  context. A request `continue` sends with a header keeps it through every
  *  redirect, so one carrying ours is fetched here and its answer handed to the
@@ -235,12 +259,12 @@ const PAGE_GONE = /has been (disposed|closed)/;
  *  `fallback` needs no wrapping: the context's own route runs last. */
 export function scopeRoutePrototype(proto) {
   if (proto.continue.railsBypassScoped) return;
-  const { continue: send, fetch } = proto;
+  const { continue: send, fetch, fulfill } = proto;
   const refused = (route) => gates.has(route._context) && !gates.get(route._context)(route.request());
   proto.continue = async function (options) {
     if (refused(this)) return this.abort();
     const sent = await withRouteBypass(this, options);
-    if (!hasBypass(sent)) return send.call(this, sent);
+    if (!hasBypass(sent)) return quietly(this, send.call(this, sent));
     const method = sent.method ?? this.request().method();
     let got;
     try {
@@ -250,7 +274,7 @@ export function scopeRoutePrototype(proto) {
       return await this.fulfill({ response: got.first });
     } catch (e) {
       // The host did not answer, or the page closed: while it was asked, or before it took the answer.
-      if (got && !PAGE_GONE.test(String(e?.message))) throw e;
+      if (got && !PAGE_GONE.test(String(e?.message))) throw withoutHeaders(e);
       return this.abort().catch(() => {});
     }
   };
@@ -260,7 +284,15 @@ export function scopeRoutePrototype(proto) {
       throw new Error("the page view's limit refused this request");
     }
     const sent = await withRouteBypass(this, options);
-    return hasBypass(sent) ? (await walk(this, fetch, sent)).last : fetch.call(this, sent);
+    try {
+      return hasBypass(sent) ? (await walk(this, fetch, sent)).last : await fetch.call(this, sent);
+    } catch (e) {
+      // On a closed page it never settles, so the script's handler goes no further.
+      return pageGone(e) && new Promise(() => {});
+    }
+  };
+  proto.fulfill = function (options) {
+    return quietly(this, fulfill.call(this, options));
   };
   proto.continue.railsBypassScoped = proto.fetch.railsBypassScoped = true;
 }
