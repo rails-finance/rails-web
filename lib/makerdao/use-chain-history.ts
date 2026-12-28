@@ -27,10 +27,12 @@ import {
 const MAX_BLOCKS = 60;
 
 const ilkAtCache = new Map<string, Promise<MakerIlkAt | null>>();
-/** The blocks of an ilk whose read is in. */
-const ilkAtHeld = new Set<string>();
+/** The reads that are in, by ilk and block. */
+const ilkAtHeld = new Map<string, MakerIlkAt>();
 
 export const isMakerIlkAtHeld = (ilk: string, block: number): boolean => ilkAtHeld.has(`${ilk}:${block}`);
+/** The ilk's state at a block, where a card on the page has read it. */
+export const heldMakerIlkAt = (ilk: string, block: number): MakerIlkAt | undefined => ilkAtHeld.get(`${ilk}:${block}`);
 const auctionCache = new Map<string, Promise<MakerAuctionRead | null>>();
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -68,7 +70,7 @@ function loadIlkAt(ilk: string, blocks: number[]): Map<number, Promise<MakerIlkA
       const p = req.then((d) => d?.reads[String(b)] ?? null);
       p.then((v) => {
         if (v == null) ilkAtCache.delete(key);
-        else ilkAtHeld.add(key);
+        else ilkAtHeld.set(key, v);
       });
       ilkAtCache.set(key, p);
     }
@@ -178,6 +180,9 @@ export function useMakerAuctions(grabs: readonly { txHash: string; urn: string }
 const EMPTY = new Map<string, MakerAuctionRead>();
 
 const txContextCache = new Map<string, Promise<MakerTxContext | null>>();
+const txContextHeld = new Map<string, MakerTxContext>();
+/** A transaction's context, where a card on the page has read it for itself. */
+export const heldMakerTxContext = (tx: string): MakerTxContext | undefined => txContextHeld.get(`${tx}|`);
 const matCache = new Map<string, Promise<MakerMatChangesResponse | null>>();
 const isTxContext = (d: unknown): d is MakerTxContext => d != null && typeof d === "object" && "parties" in d;
 const isTxContexts = (d: unknown): d is { contexts: Record<string, unknown> } =>
@@ -234,6 +239,7 @@ function loadTxContexts(items: readonly [string, string][]) {
       const p = req.then((m) => m.get(k) ?? null);
       p.then((v) => {
         if (v == null) txContextCache.delete(k);
+        else txContextHeld.set(k, v);
       });
       txContextCache.set(k, p);
     }

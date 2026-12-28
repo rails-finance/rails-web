@@ -5,14 +5,18 @@
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import { makerVaultToMarkdown, type MakerVaultMarkdownArgs } from "@/lib/makerdao/position-to-markdown";
 
 export function makerdaoExports({
   csvFilename,
   scopeNote,
   fetchAllEvents,
+  page,
   ...markdownArgs
-}: Omit<MakerVaultMarkdownArgs, "generatedAt"> & {
+}: Omit<MakerVaultMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press. */
+  page: () => ExportPage;
   /** Output file name for the CSV download, including the `.csv` extension. */
   csvFilename: string;
   /** Loads the vault's whole history for the CSV, on a page that drew a
@@ -25,7 +29,8 @@ export function makerdaoExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => makerVaultToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () =>
+      fitExportPage(page(), (held) => makerVaultToMarkdown({ ...markdownArgs, page: held, generatedAt: new Date() })),
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,
