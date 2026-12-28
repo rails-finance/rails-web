@@ -2,8 +2,35 @@
 // receipt once took a whole Aave V3 page down over "1e-8". Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decimalAdd, decimalSub, formatExactDecimal, withoutExponent } from "../../lib/utils/format.ts";
-import { laneBalanceRows } from "../../lib/aave-family/lane-rows.ts";
+import { register } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = pathToFileURL(REPO + "/").href;
+const hook = `
+import { existsSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const ROOT = ${JSON.stringify(ROOT)};
+export async function resolve(spec, ctx, next) {
+  let url = null;
+  if (spec.startsWith("@/")) url = ROOT + spec.slice(2);
+  else if (spec.startsWith("./") || spec.startsWith("../")) url = new URL(spec, ctx.parentURL).href;
+  if (url) {
+    if (!existsSync(fileURLToPath(url)) || statSync(fileURLToPath(url)).isDirectory()) {
+      for (const ext of [".ts", ".tsx", "/index.ts"]) {
+        if (existsSync(fileURLToPath(url + ext))) { url += ext; break; }
+      }
+    }
+    return next(url, ctx);
+  }
+  return next(spec, ctx);
+}
+`;
+register("data:text/javascript," + encodeURIComponent(hook));
+
+const { decimalAdd, decimalSub, formatExactDecimal, withoutExponent } = await import(ROOT + "lib/utils/format.ts");
+const { laneBalanceRows } = await import(ROOT + "lib/aave-family/lane-rows.ts");
 
 test("withoutExponent writes the exponent out, digit for digit", () => {
   assert.equal(withoutExponent("1e-8"), "0.00000001");
