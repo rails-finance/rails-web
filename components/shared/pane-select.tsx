@@ -66,7 +66,8 @@ interface Spot {
   lo: number | null;
   top: number;
 }
-/** The chosen row where it is in the window, else the first one there. */
+/** The chosen row where it is in the window, else the first one there that is
+ *  not mostly under the strip. */
 function spotNow<R>(rows: R[], rowAnchor: (row: R) => RowAnchor): Spot | null {
   // A phone's strip stands at the foot of the screen.
   const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect();
@@ -75,11 +76,15 @@ function spotNow<R>(rows: R[], rowAnchor: (row: R) => RowAnchor): Spot | null {
     const r = el.getBoundingClientRect();
     return r.height > 0 && r.bottom > over && r.top < window.innerHeight;
   };
+  const stands = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return seen(el) && r.bottom - Math.max(r.top, over) >= Math.min(r.height / 2, 40);
+  };
   const chosen = document.querySelector("[data-pane-list] [data-pane-at]");
   const el =
     chosen && seen(chosen)
       ? chosen
-      : [...document.querySelectorAll("[data-pane-list] :is([data-pane-card], [data-group-page])")].find(seen);
+      : [...document.querySelectorAll("[data-pane-list] :is([data-pane-card], [data-group-page])")].find(stands);
   if (!el) return null;
   const member = el.closest<HTMLElement>("[data-group-members] [data-event-id]");
   const a = rows.map(rowAnchor).find((r) => r.find()?.contains(el));

@@ -32,6 +32,7 @@ async function open({
   foot = false,
   loose = false,
   uneven = false,
+  odd = false,
 } = {}) {
   const { ctx, page } = await openPage(browser, {
     html: shell(uneven ? css + UNEVEN : css),
@@ -41,8 +42,8 @@ async function open({
   if (sync)
     await page.evaluate(() => localStorage.setItem("timeline-display-v3", JSON.stringify({ syncTimeline: true })));
   await page.evaluate(
-    ([n, p, k, f, l]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l),
-    [count, paged, at, foot, loose],
+    ([n, p, k, f, l, o]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l, o),
+    [count, paged, at, foot, loose, odd],
   );
   const read = () =>
     page.evaluate(() => {
@@ -724,6 +725,25 @@ test("with the timeline synced, a step up from the history's foot is to the next
   await step(1);
   assert.equal((await until((r) => r.at === 2)).at, 2);
   await ctx.close();
+});
+
+test("a filter that hides a group's newest event breaks the line over the rest", { skip }, async () => {
+  const { ctx, page, step, until } = await open({ count: 6, foot: true, odd: true });
+  try {
+    await page.evaluate(() => window.t.filter("borrow"));
+    await step("oldest");
+    await until((r) => r.asked === 1);
+    await page.waitForFunction(() => document.querySelectorAll('[data-event-id^="transfer_out:0xb397"]').length >= 5);
+    const over = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("[data-event-id], [data-timeline-filter-gap]")];
+      const top = all.findIndex((e) => parseInt(e.dataset.eventId?.split(":")[2] ?? "0", 16) === 5);
+      return { top, mark: all[top - 1]?.hasAttribute("data-timeline-filter-gap") };
+    });
+    assert.ok(over.top > 0);
+    assert.equal(over.mark, true);
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("the line ends once, at the list's last row", { skip }, async () => {

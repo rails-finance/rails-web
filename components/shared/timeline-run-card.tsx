@@ -493,7 +493,10 @@ export function TimelineRunCard({
   const groupPill: SpinePill | undefined =
     !lead && ((adverse && warningLegs?.length) || tokenRows.length > 0)
       ? { words: kindWord, tone: adverse ? (tone === "critical" ? "critical" : "caution") : "owner", adverse }
-      : undefined;
+      : whole && !lead && spineIcon === "rate-change"
+        ? // A run of rate changes draws the setting's mark, as its rows do.
+          { words: kindWord, tone: "owner", mark: "rate" }
+        : undefined;
 
   /** The sums, verb by verb: the summary card's body, and T1's legs where
    *  the spine does not carry them (a pinned page). */
@@ -541,7 +544,9 @@ export function TimelineRunCard({
         )
       );
     });
-  const hasSums = legAggs.length > 0 || !!lead || !!sheetLead || !!extraHeader || !!explain;
+  // A one-row group always has its figures: with no sums they are its events'
+  // sheet, and nothing else opens it.
+  const hasSums = whole || legAggs.length > 0 || !!lead || !!sheetLead || !!extraHeader || !!explain;
 
   // The members the sheet reads: a client-grouped run's cards, or a served
   // folder's once read (the summary's open asks for them).

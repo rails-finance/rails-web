@@ -851,8 +851,8 @@ function ServedFolderRow({
       ? [
           <p key="none" className="px-5 text-[11px] leading-relaxed text-muted-foreground">
             {onlyDates
-              ? "No event in this folder falls within the selected dates."
-              : "No event in this folder passes the filters."}
+              ? "No event in this group falls within the selected dates."
+              : "No event in this group passes the filters."}
           </p>,
         ]
       : shown?.map((m, i) => {
@@ -2823,8 +2823,6 @@ function ChainTruthTimelineBody({
     return () => obs.disconnect();
   }, [hasMore, events]);
 
-  const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
-
   // Each drawn row stamps its moment as `data-row-at`; the hairline between
   // rows hangs on it (the row divider in `app/globals.css`).
 
@@ -2853,21 +2851,30 @@ function ChainTruthTimelineBody({
   /** Whether a drawn row opens a new day, so its newest event carries the
    *  day's mark. A folder spanning days marks its newest day; a row on the
    *  day a folder above it ends does not open that day again. */
+  /** The lowest and highest number a row shows: a group a filter takes part of
+   *  shows its matches, where they are held. */
+  const shownNumbers = (row: (typeof rows)[number]): { lo: number; hi: number } => {
+    if (row.kind !== "folder") return numbersOf(row);
+    if (row.members?.length) return { lo: row.members[0].ordinal, hi: row.members[row.members.length - 1].ordinal };
+    const got = folders.stateOf(row.folder.responseId);
+    if (!paneHere || !splitByFilter(row) || got?.status !== "ready" || !got.events) return numbersOf(row);
+    const ns = got.events.flatMap((e, i) =>
+      tl.memberPasses(e) ? [got.pages?.ordinals[i] ?? row.folder.ordinalFirst + i] : [],
+    );
+    if (ns.length === 0) return numbersOf(row);
+    // An end not read yet keeps the group's.
+    return {
+      lo: got.pages?.older != null ? row.folder.ordinalFirst : Math.min(...ns),
+      hi: got.pages?.newer != null ? row.folder.ordinalLast : Math.max(...ns),
+    };
+  };
   /** Whether a filter hides events between a drawn row and the one above
-   *  it: a served event falls strictly between the two rows' moments. The
-   *  line breaks there (`SpineBreakRow`). */
+   *  it: the two rows' numbers in the history leave some out. A group drawn as
+   *  its matches counts from those, once read. The line breaks there
+   *  (`SpineBreakRow`). */
   const hiddenAbove = (rowIdx: number): boolean => {
-    if (rowIdx === 0) return false;
-    if (placed?.filterKey != null) {
-      const [above, below] = [rows[rowIdx - 1], rows[rowIdx]];
-      const lowest = (above.kind === "folder" && above.members?.[0]?.ordinal) || numbersOf(above).lo;
-      const highest = (below.kind === "folder" && below.members?.at(-1)?.ordinal) || numbersOf(below).hi;
-      return lowest > highest + 1;
-    }
-    if (!tl.isFiltered) return false;
-    const lo = rowSpan(rows[rowIdx]).top;
-    const hi = rowSpan(rows[rowIdx - 1]).bottom;
-    return hi - lo > 1 && anyServedBetween(servedTimes, lo, hi);
+    if (rowIdx === 0 || (placed?.filterKey == null && !tl.isFiltered)) return false;
+    return shownNumbers(rows[rowIdx - 1]).lo > shownNumbers(rows[rowIdx]).hi + 1;
   };
   const opensDay = (rowIdx: number): boolean =>
     dayMarks && (rowIdx === 0 || utcDay(rowSpan(rows[rowIdx - 1]).bottom) !== utcDay(rowSpan(rows[rowIdx]).top));
@@ -3744,16 +3751,4 @@ function SyncChartButton({
       <span className="hidden sm:inline">{on ? "Follows chart" : "Sync to chart"}</span>
     </button>
   );
-}
-
-/** Whether any of `times` (ascending) falls strictly between `lo` and `hi`. */
-function anyServedBetween(times: readonly number[], lo: number, hi: number): boolean {
-  let a = 0;
-  let b = times.length;
-  while (a < b) {
-    const m = (a + b) >> 1;
-    if (times[m] <= lo) a = m + 1;
-    else b = m;
-  }
-  return a < times.length && times[a] < hi;
 }

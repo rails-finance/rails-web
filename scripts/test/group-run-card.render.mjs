@@ -17,7 +17,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 };
 const { EventCard } = await import("../../components/shared/event-card.tsx");
 const { EventCaptionContext } = await import("../../components/shared/mobile-spine.tsx");
-const { GroupTxContext } = await import("../../components/shared/group-frame.tsx");
+const { GroupTxContext, WholeRunContext } = await import("../../components/shared/group-frame.tsx");
 const { TimelineRunCard } = await import("../../components/shared/timeline-run-card.tsx");
 const { SpineViewProvider } = await import("../../components/shared/mobile-spine.tsx");
 const { FlowDayMark } = await import("../../components/shared/flow-day-mark.tsx");
@@ -55,6 +55,18 @@ const runs = {
     aggregates: [{ verb: "Redeemed", value: 1.5, symbol: "WETH", provWhat: "Collateral redeemed" }],
     lead: h("span", null, "Served shape"),
   }),
+  // One row that nothing opens, beside a pane.
+  wholeNothingSummed: renderToString(
+    h(
+      WholeRunContext.Provider,
+      { value: { words: "3 events" } },
+      h(
+        SpineViewProvider,
+        null,
+        h(TimelineRunCard, { ...base, tone: "neutral", memberNoun: "rate change", spineIcon: "rate-change" }),
+      ),
+    ),
+  ),
   sameEnds: onSpine({ memberNoun: "rate change", spineIcon: "rate-change", eventRange: [5, 5] }),
 };
 
