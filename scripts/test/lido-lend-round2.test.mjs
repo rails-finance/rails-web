@@ -25,13 +25,16 @@ const {
   fixtureRail,
 } = await import("../../lib/lido-lend/fixtures.ts");
 const { vaultAssetsOf, vaultTotalAssets } = await import("../../lib/lido-lend/vault.ts");
-const { lidoLendFlowEvents, storedPrice, lidoLendNeedsPrices } = await import("../../lib/lido-lend/flows.ts");
+const { lidoLendFlowEvents, storedPrice, lidoLendNeedsPrices, lidoLendVaultSupply, lidoLendFlowSums } = await import(
+  "../../lib/lido-lend/flows.ts"
+);
 const { lidoLendUnlockWords, LIDO_MATURING_RULE, LIDO_MATURED_LINE } = await import("../../lib/lido-lend/words.ts");
 const { lidoLendAgainstHolding } = await import("../../lib/lido-lend/against-holding.ts");
 const { againstHoldingReceipt } = await import("../../lib/shared/against-holding.ts");
 const { morphoRailAnswer } = await import("../../lib/morpho/rail-map-answer.ts");
 const { buildMorphoRailModel, morphoRailGroups, morphoSlotMarks } = await import("../../lib/morpho/rail-map.ts");
 const { lidoLendSummary } = await import("../../lib/lido-lend/rows.ts");
+const { morphoFlowReplay, morphoFlowTimeline, MO } = await import("../../lib/morpho/flows.ts");
 
 const E18 = BigInt("1000000000000000000");
 const rowsOf = (a) => fixtureTimeline(a).rows;
@@ -52,6 +55,161 @@ test("vault shares convert as LidoLendERC4626 does, rounded down", () => {
   const total = vaultTotalAssets(rate);
   assert.equal(vaultAssetsOf(BigInt(100), rate), (BigInt(100) * (total + BigInt(1))) / BigInt(501));
   assert.equal(vaultAssetsOf(BigInt(1), { ...rate, vaultSupply: null }), null);
+});
+
+test("an account that lends directly and through the vault has one supply", () => {
+  const vault = flowRows(A.holder);
+  const alone = lidoLendFlowEvents(vault, M);
+  const first = vault.find((f) => f.row.side === "vault");
+  const supply = {
+    ...first,
+    id: "direct",
+    block: first.block - 1,
+    tx: "0xdirect",
+    row: {
+      ...first.row,
+      side: "lend",
+      src: "supply",
+      tx: "0xdirect",
+      supply: (E18 * BigInt(3)).toString(),
+      supply_value_before: "0",
+      supply_value_after: (E18 * BigInt(3)).toString(),
+      ssh_after: "3",
+    },
+  };
+  const both = lidoLendFlowEvents([supply, ...vault], M);
+  assert.equal(both.length, alone.length + 1);
+  assert.deepEqual([both[0].supplyBefore, both[0].supplyAfter], [0, 3]);
+  alone.forEach((e, i) => {
+    assert.ok(Math.abs(both[i + 1].supplyBefore - e.supplyBefore - 3) < 1e-9);
+    assert.ok(Math.abs(both[i + 1].supplyAfter - e.supplyAfter - 3) < 1e-9);
+  });
+});
+
+/** A direct supply of `weth` just after row `at` of a vault depositor's history. */
+const lendAfter = (at, weth, before = 0) => ({
+  ...at,
+  id: `direct-${at.block}`,
+  block: at.block + 1,
+  tx: `0xdirect${at.block}`,
+  row: {
+    ...at.row,
+    side: "lend",
+    src: "supply",
+    tx: `0xdirect${at.block}`,
+    block_number: String(at.block + 1),
+    supply: (E18 * BigInt(weth)).toString(),
+    supply_value_before: (E18 * BigInt(before)).toString(),
+    supply_value_after: (E18 * BigInt(before + weth)).toString(),
+    ssh_after: "3",
+  },
+});
+const totalsOf = (events) => {
+  const sum = {};
+  for (const r of morphoFlowReplay(events, REPLAY).replayed)
+    for (const l of r.legs) sum[l.bucket] = (sum[l.bucket] ?? 0) + l.amount;
+  return sum;
+};
+const REPLAY = {
+  loanSymbol: "WETH",
+  collSymbol: "wstETH",
+  loanAddress: null,
+  collAddress: null,
+  lltv: 0.9,
+  now: 2e9,
+  live: null,
+};
+
+test("interest is earned once across both ways of supplying, with one vault row's rate missing or not", () => {
+  const vault = flowRows(A.holder).filter((f) => f.row.side === "vault");
+  const alone = totalsOf(lidoLendFlowEvents(vault, M));
+  const both = totalsOf(lidoLendFlowEvents([...vault, lendAfter(vault[0], 3)], M));
+  assert.ok(Math.abs(both[MO.supplied] - alone[MO.supplied] - 3) < 1e-9, "the direct supply is new money");
+  assert.ok(Math.abs((both[MO.earned] ?? 0) - (alone[MO.earned] ?? 0)) < 1e-9, "a switch of path earns nothing");
+  // No rate on a later row: the chart carries the row before's, marked, and the
+  // text's sums leave the move out.
+  const bare = { tsa_tx_end: null, tss_tx_end: null, vault_supply_tx_end: null, vault_core_shares_tx_end: null };
+  const rows = [
+    vault[0],
+    {
+      ...vault[0],
+      id: "bare",
+      block: vault[0].block + 1,
+      tx: "0xbare",
+      row: {
+        ...vault[0].row,
+        ...bare,
+        tx: "0xbare",
+        vsh_after: (BigInt(vault[0].row.vsh_after) * BigInt(2)).toString(),
+      },
+    },
+  ];
+  const kept = lidoLendFlowEvents([...rows, lendAfter(rows[1], 3)], M);
+  assert.ok(kept.every((e) => e.supplyBefore != null && e.supplyAfter != null));
+  assert.ok(Math.abs(kept.at(-1).supplyAfter - kept.at(-2).supplyAfter - 3) < 1e-9);
+});
+
+test("a vault move with no rate is carried in the chart, marked, and left out of the text's amounts", () => {
+  const vault = flowRows(A.holder).filter((f) => f.row.side === "vault");
+  const [one] = lidoLendFlowEvents([vault[0]], M);
+  const bare = { tsa_tx_end: null, tss_tx_end: null, vault_supply_tx_end: null, vault_core_shares_tx_end: null };
+  const twice = (BigInt(vault[0].row.vsh_after) * BigInt(2)).toString();
+  // The same deposit again with no rate, and later one with the rate up by a tenth.
+  const up = (raw) => ((BigInt(raw) * BigInt(11)) / BigInt(10)).toString();
+  const second = { ...vault[0], id: "b", block: one.block + 1, ts: one.ts + 86400, tx: "0xb" };
+  const third = { ...vault[0], id: "c", block: one.block + 2, ts: one.ts + 2 * 86400, tx: "0xc" };
+  const rows = [
+    vault[0],
+    { ...second, row: { ...vault[0].row, ...bare, tx: "0xb", vsh_after: twice } },
+    {
+      ...third,
+      row: {
+        ...vault[0].row,
+        tx: "0xc",
+        tsa_tx_end: up(vault[0].row.tsa_tx_end),
+        vsh_after: ((BigInt(twice) * BigInt(3)) / BigInt(2)).toString(),
+      },
+    },
+  ];
+  const events = lidoLendFlowEvents(rows, M);
+  assert.deepEqual(
+    events.map((e) => e.carriedRate?.ts ?? null),
+    [null, one.ts, null],
+  );
+  const rp = morphoFlowReplay(events, REPLAY);
+  const { sums, unrated } = lidoLendFlowSums(rp.replayed);
+  const first = one.supplyAfter;
+  assert.ok(Math.abs(sums[MO.supplied] - first * 2.1) < first * 1e-6, "the first and the third deposit alone");
+  assert.ok(Math.abs(sums[MO.earned] - first * 0.2) < first * 1e-6, "a tenth on the two deposits before it");
+  assert.equal(unrated.rows, 1);
+  assert.ok(unrated.into > 0 && unrated.out === 0);
+  const marks = morphoFlowTimeline(events, REPLAY).days.flatMap((d) => d.unsure ?? []);
+  assert.equal(marks.length, 1);
+  assert.match(marks[0].why, /^The vault's rate was not stored for its shares moved on .* valued at the rate of /);
+  // With none at all, shares never pass for WETH.
+  const [none] = lidoLendFlowEvents([rows[1]], M);
+  assert.deepEqual([none.supplyAfter, none.carriedRate.ts], [0, null]);
+  // The direct supply's rows then keep their own balances and interest.
+  const direct = lendAfter(rows[1], 3);
+  const later = lendAfter({ ...rows[1], block: direct.block + 1 }, 1, 4);
+  const alone = morphoFlowReplay(lidoLendFlowEvents([rows[1], direct, later], M), REPLAY);
+  const without = lidoLendFlowSums(alone.replayed);
+  assert.deepEqual([without.sums[MO.supplied], without.sums[MO.earned], without.unrated.noRate], [4, 1, true]);
+  assert.equal(unrated.noRate, false);
+  assert.equal(lidoLendFlowSums(morphoFlowReplay([one], REPLAY).replayed).unrated, null);
+});
+
+test("a vault depositor's supply now is one block's: the index's, with any direct supply", () => {
+  const vault = (raw, value) => ({ shares: { raw, n: 0 }, value });
+  const at = (p) => lidoLendVaultSupply({ lend: null, vault: null, totalsBlock: 100, ...p });
+  assert.equal(at({}), undefined);
+  // A closed vault side leaves the direct supply to the head read.
+  assert.equal(at({ vault: vault("0", null), lend: { supplied: { n: 3 } } }), undefined);
+  assert.deepEqual(at({ vault: vault("5", { n: 2 }), lend: { supplied: { n: 3 } } }), { amount: 5, block: 100 });
+  assert.deepEqual(at({ vault: vault("5", { n: 2 }) }), { amount: 2, block: 100 });
+  assert.equal(at({ vault: vault("5", null) }), null);
+  assert.equal(at({ vault: vault("5", { n: 2 }), lend: { supplied: null } }), null);
+  assert.equal(at({ vault: vault("5", { n: 2 }), totalsBlock: null }), null);
 });
 
 test("the vault position's value is its shares at the vault's rate", () => {
@@ -154,6 +312,7 @@ test("against holding: in WETH at the oracle's price; hidden on a partial histor
     market: M,
     head: { block: 26_562_491, timestamp: 1_796_453_399, price: 1.2234, pos },
     index: { collateralRaw: null, borrowShares: null, supplyShares: s.lend.supplyShares },
+    indexed: s,
   };
   const r = lidoLendAgainstHolding(input);
   assert.ok(r);
@@ -167,16 +326,42 @@ test("against holding: in WETH at the oracle's price; hidden on a partial histor
   assert.equal(lidoLendAgainstHolding({ ...input, head: null }), null);
   assert.equal(lidoLendAgainstHolding({ ...input, index: { ...input.index, supplyShares: "1" } }), null);
   // A holder still in the vault: its deposit in, its shares now in WETH.
-  const held = lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), vaultValue: 20.1 });
+  const inVault = (value, more = {}) => ({
+    borrow: null,
+    lend: null,
+    vault: { shares: { raw: "5", n: 0 }, value },
+    totalsBlock: 26_562_000,
+    ...more,
+  });
+  const held = lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), indexed: inVault({ n: 20.1 }) });
   assert.ok(held);
+  assert.equal(againstHoldingReceipt(held).at, "at today's oracle price, with balances at block 26,562,000");
+  // With a direct supply and a debt too, every balance is the index's: 3 lent and 2 owed there.
+  const mixed = lidoLendAgainstHolding({
+    ...input,
+    rows: [...rowsOf(A.holder), ...rows],
+    indexed: inVault({ n: 20.1 }, { lend: { supplied: { n: 3 } }, borrow: { collateral: { n: 0 }, debt: { n: 2 } } }),
+  });
+  assert.deepEqual([mixed.tokens[0].symbol, mixed.tokens[0].held, mixed.tokens[0].owed], ["WETH", 23.1, 2]);
+  // An event after the balances' block.
+  assert.equal(
+    lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), indexed: inVault({ n: 20.1 }, { totalsBlock: 1 }) }),
+    null,
+  );
+  // A closed vault side leaves the head's balances.
+  const closed = lidoLendAgainstHolding({
+    ...input,
+    indexed: { ...s, vault: { shares: { raw: "0", n: 0 }, value: null } },
+  });
+  assert.equal(againstHoldingReceipt(closed).at, "at today's oracle price");
   assert.ok(Math.abs(againstHoldingReceipt(held).usd - (20.1 - 20.08)) < 1e-9);
   // Shares received from another address: the flows are not the owner's alone.
   const moved = rowsOf(A.holder).map((r) =>
     r.src === "vault_transfer_in" ? { ...r, detail: { ...r.detail, from: A.depositor } } : r,
   );
-  assert.equal(lidoLendAgainstHolding({ ...input, rows: moved, vaultValue: 20.1 }), null);
+  assert.equal(lidoLendAgainstHolding({ ...input, rows: moved, indexed: inVault({ n: 20.1 }) }), null);
   // An unread vault balance.
-  assert.equal(lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), vaultValue: null }), null);
+  assert.equal(lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), indexed: inVault(null) }), null);
 });
 
 test("the wallet card's split words match the position card's, by what holds the lot", async () => {

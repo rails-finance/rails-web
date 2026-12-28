@@ -34,7 +34,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import type { LidoLendPositionPage as LidoLendPageData } from "@/lib/lido-lend/page-data";
 import { useLidoLendFlows } from "@/hooks/useLidoLendFlows";
-import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
+import { lidoLendVaultSupply, type LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import { lidoLendAgainstHolding } from "@/lib/lido-lend/against-holding";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 
@@ -120,11 +120,14 @@ export default function LidoLendPositionView({
           })),
     [events, total, account],
   );
+  const vaultSupply = useMemo(() => (position ? lidoLendVaultSupply(position) : undefined), [position]);
   const flows = useLidoLendFlows({
     wholeRows: flowRows,
     market,
     open,
     live: live?.user === account ? live : null,
+    vaultSupply,
+    liveFailed,
     fixture: fixturePrices,
   });
 
@@ -142,7 +145,7 @@ export default function LidoLendPositionView({
         borrowShares: position?.borrow?.borrowShares ?? null,
         supplyShares: position?.lend?.supplyShares ?? null,
       },
-      ...(position?.vault ? { vaultValue: position.vault.value?.n ?? null } : {}),
+      indexed: position ?? null,
     });
   }, [flowRows, market, live, account, position]);
 
@@ -188,6 +191,7 @@ export default function LidoLendPositionView({
   return (
     <LidoLendPricesContext value={fixturePrices ?? null}>
       <LidoLendPositionPage
+        liveOut={live == null && !liveFailed}
         marketId={market.id}
         account={account}
         open={open}

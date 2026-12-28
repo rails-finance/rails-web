@@ -18,7 +18,7 @@ export const TERM_NOTES = {
   "interest-between-events": {
     title: "Interest between events",
     text: [
-      "Interest builds up all the time, and no event records it. Interest between two events is the balance just before the later one less the balance just after the earlier one. In dollars, it takes the price at the later event.",
+      "Interest builds up all the time, and no event records it. Interest between two events is the balance just before the later one less the balance just after the earlier one. Where it is shown in dollars, it takes the price at the later event.",
     ],
   },
   "prices-between-events": {
@@ -31,6 +31,18 @@ export const TERM_NOTES = {
     title: "Lifetime flows",
     text: [
       "Everything that came into the position and everything that left it, since its first event. In dollars, each amount is valued at the oracle price when it moved, and what is held now at the latest price.",
+    ],
+  },
+  "lifetime-flows-tokens": {
+    title: "Lifetime flows",
+    text: [
+      "Everything that came into the position and everything that left it, since its first event, in the token that moved. The chart shows both sides in the token borrowed, with the collateral converted at the oracle price when it moved.",
+    ],
+  },
+  settlements: {
+    title: "Settlements",
+    text: [
+      "A lender can cancel part of what they supplied against a borrower's debt, and take the same value of the borrower's collateral at the oracle price. No bonus is paid.",
     ],
   },
   "price-moves": {

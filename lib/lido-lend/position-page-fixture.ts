@@ -17,8 +17,15 @@ import type { RawLidoLendTimelineResponse } from "./wire";
  *  opens each): `sample` is an open borrower next in the settlement queue with
  *  collateral activating; `closed` was settled in part, then liquidated;
  *  `vault` holds the lender vault's shares and once sent them to itself;
- *  `unpriced` is the sample opened 20 days sooner, with no oracle price there. */
-export const LIDO_LEND_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed", "vault", "unpriced"]);
+ *  `unpriced` is the sample opened 20 days sooner, with no oracle price there;
+ *  `repaid` is `closed` repaid and withdrawn in place of its settlement and liquidation. */
+export const LIDO_LEND_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "closed",
+  "vault",
+  "unpriced",
+  "repaid",
+]);
 
 /** The fixture file `name` names, or null. */
 export function lidoLendPageFixturePath(
