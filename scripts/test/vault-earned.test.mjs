@@ -63,3 +63,25 @@ test("self-transfers and cooldown rows are not legs", () => {
   );
   assert.equal(e.legs.length, 1);
 });
+
+test("a transfer takes a price read within 7 days, and one with none is left out and counted", () => {
+  const rows = [
+    row(1, "deposit", "3000000", { assets: "3000000" }),
+    row(2, "transfer-in", "1000000", { price: null }),
+    row(3, "transfer-out", "-1000000", { price: null }),
+  ];
+  const near = (e) => (e.id === "r2" ? { raw: BigInt(1050000), day: 9, block: 90 } : null);
+  const e = vaultEarned(rows, { ...opts, near });
+  assert.equal(e.status, "ok");
+  assert.deepEqual([e.inRaw, e.outRaw], ["4050000", "0"]);
+  assert.deepEqual(e.unpriced, [{ kind: "transfer-out", dir: "out", block: 103 }]);
+  assert.deepEqual(
+    e.legs.map((l) => l.basis),
+    ["stated", "near"],
+  );
+});
+
+test("what went in and out stands where the claim did not answer", () => {
+  const e = vaultEarned([row(1, "deposit", "1000000", { assets: "1000000" })], { ...opts, claimRaw: null });
+  assert.deepEqual([e.status, e.inRaw, e.outRaw], ["unread", "1000000", "0"]);
+});

@@ -42,6 +42,7 @@ import { loadAaveEthereumVault, type AaveEthereumVaultResponse } from "@/lib/sou
 import { loadAaveEthereumVaultTimelineWithTail } from "@/lib/sources/chain/aave-ethereum-vault-timeline";
 import { vaultLifeChanges } from "@/lib/sources/chain/block-timestamps";
 import {
+  sharesHeld,
   vaultHolderData,
   vaultHolderUnread,
   type VaultHolderData,
@@ -124,7 +125,7 @@ async function holdingOf(data: AaveEthereumVaultResponse): Promise<VaultHolderDa
   const { vault, holder } = data;
   if (data.chainStale || !holder) return "vault";
   if (vault.shareDecimals == null) return "decimals";
-  const facts: VaultHolderFacts = {
+  const facts: Omit<VaultHolderFacts, "shares"> = {
     family: vault.family,
     holder: holder.address,
     block: data.blockNumber,
@@ -138,7 +139,6 @@ async function holdingOf(data: AaveEthereumVaultResponse): Promise<VaultHolderDa
     },
     asset: vault.asset,
     shareDecimals: vault.shareDecimals,
-    shares: holder.shares,
     claim: holder.claim,
     maxWithdraw: holder.maxWithdraw,
     totalSupply: data.totalSupply,
@@ -150,6 +150,8 @@ async function holdingOf(data: AaveEthereumVaultResponse): Promise<VaultHolderDa
   };
   try {
     const { timeline, allEvents } = await historyOf(data, holder.address, vault.shareDecimals);
+    const shares = sharesHeld(holder.shares, timeline, vault.shareDecimals);
+    if (!shares) return "balance";
     const coords = {
       blockNumber: data.blockNumber,
       vault: vault.address,
@@ -173,10 +175,10 @@ async function holdingOf(data: AaveEthereumVaultResponse): Promise<VaultHolderDa
         return [];
       }),
     ]);
-    return vaultHolderData(facts, timeline, allEvents, daily, changes);
+    return vaultHolderData({ ...facts, shares }, timeline, allEvents, daily, changes);
   } catch (error) {
     console.error("Aave vault holding: its history did not come back —", error);
-    return vaultHolderUnread(facts);
+    return holder.shares ? vaultHolderUnread({ ...facts, shares: holder.shares }) : "balance";
   }
 }
 

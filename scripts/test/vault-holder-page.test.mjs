@@ -13,7 +13,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOT = pathToFileURL(REPO + "/").href;
-const { packEvents, unpackEvents } = await import(ROOT + "lib/vaults/holder-data.ts");
+const { packEvents, sharesHeld, unpackEvents } = await import(ROOT + "lib/vaults/holder-data.ts");
 const { nearSharePrices, vaultFlowTimeline, vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
 const { buildFlowModel, stateAt } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { priceAt } = await import(ROOT + "lib/shared/price-series.ts");
@@ -111,6 +111,57 @@ test("the claim after the newest event is its shares at that block's share price
 test("a closed holding says so with its last day, and states nothing held", () => {
   assert.match(said.closed.overview, /Closed 9 Dec 2025 This address no longer holds shares of BOLD Reactor/);
   assert.ok(!/Worth now Worth/.test(said.closed.overview));
+});
+
+test("a closed holding counts its events where the vault was not asked what 0 shares are worth", () => {
+  const { overview } = said.closedUnasked;
+  assert.match(overview, /Taken out Taken out\..*? 1\.1M(?: [\d,.]+)? GHO short by 1 transfer with no share price/);
+  assert.match(overview, /Put in Put in\..*? 1\.1M(?: [\d,.]+)? GHO/);
+  assert.ok(!/did not answer/.test(overview), overview);
+  // With a transfer's worth missing the profit has no figure, and its reason names the read.
+  assert.match(overview, /Profit or loss\. No share price was read within 7 days of 1 transfer.*? not read/);
+  assert.ok(!/It has made/.test(overview));
+});
+
+test("two transfers left out are counted in words, and a side of nothing else has no figure", () => {
+  const two = said.closedTwoUnpriced.overview;
+  assert.match(two, /It leaves out 2 transfers: no share price was read within 7 days of them\./);
+  assert.match(two, /GHO short by 2 transfers with no share price/);
+  assert.match(two, /within 7 days of 2 transfers, so what they were worth is not known/);
+  const none = said.closedNoneOutPriced.overview;
+  assert.match(none, /Taken out Taken out\..*? It leaves out 1 transfer: .*? of it\. not read/);
+  assert.match(none, /Put in Put in\..*? 1\.1M(?: [\d,.]+)? GHO/);
+  assert.ok(!/Taken out\.[^.]*0 GHO/.test(none));
+});
+
+test("with every price read, a closed holding whose worth was not asked states its profit", () => {
+  const { overview } = said.closedPriced;
+  assert.match(overview, /Profit or loss\. What was taken out, minus what was put in, in GHO\..*? \+4\.2K 4,161\.73/);
+  assert.match(overview, /It has made a profit of/);
+  assert.ok(!/not read|did not answer|short by/.test(overview), overview);
+});
+
+test("where the vault read's balance failed, the one the history read stands", () => {
+  const { overview } = said.balanceFromHistory;
+  assert.match(overview, /This address holds shares of sGho/);
+  assert.match(overview, /Shares held Shares held\..*? 1\.1M(?: [\d,.]+)? sGho/);
+  assert.match(overview, /Worth now Worth now\..*? not read/);
+  assert.ok(!/Closed|no longer holds/.test(overview));
+});
+
+test("a balance no read answered states no outcome and no figure", () => {
+  assert.equal(sharesHeld(null, { reconcile: null }, 18), null);
+  assert.equal(sharesHeld(null, null, 18), null);
+  assert.match(said.unreadBalance, /did not answer how many shares this address holds/);
+  assert.ok(!/Closed|Never held|\b0\b/.test(said.unreadBalance));
+});
+
+test("an open holding whose worth was not read still says what went in and out", () => {
+  const { overview } = said.openUnasked;
+  assert.match(overview, /Worth now Worth now\..*? not read/);
+  assert.match(overview, /Profit or loss\. The vault did not answer how much this balance converts to.*? not read/);
+  assert.match(overview, /Put in Put in\. Every amount.*? 2\.2M(?: [\d,.]+)? GHO/);
+  assert.match(overview, /Taken out Taken out\. Every amount.*? 1\.1M(?: [\d,.]+)? GHO/);
 });
 
 test("an address that never held says so and charts nothing", () => {

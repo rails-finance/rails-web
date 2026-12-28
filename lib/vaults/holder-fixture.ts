@@ -23,7 +23,7 @@ export type VaultHolderRoute = "yearn" | "aave" | "morpho";
  *  (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
 export const VAULT_HOLDER_FIXTURES: Record<VaultHolderRoute, Readonly<Record<string, string>>> = {
   yearn: { sample: "yearn", long: "yearn-long" },
-  aave: { sample: "sgho" },
+  aave: { sample: "sgho", closed: "sgho-closed" },
   morpho: { sample: "morpho", open: "morpho-open", "unread-price": "morpho-unread-price" },
 };
 

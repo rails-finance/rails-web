@@ -190,7 +190,7 @@ const loadHistory = cache(async (data: MorphoBaseVaultResponse, holder: string) 
     : null;
 
   // The panel's day rows over the same whole life, where the gate passed.
-  const sharePriceNow = !data.chainStale && data.sharePrice.value > 0 ? data.sharePrice.value : null;
+  const sharePriceNow = !data.chainStale && data.sharePrice && data.sharePrice.value > 0 ? data.sharePrice.value : null;
   const flowTimeline =
     economics && data.holder
       ? vaultFlowTimeline(allEvents, {
@@ -397,7 +397,7 @@ function HealthSection({
       }
       caught={liquidity?.illiquid ? illiquidSentence(liquidity.illiquid) : null}
       holder={
-        data.holder?.maxWithdraw
+        data.holder?.maxWithdraw && data.holder.claim
           ? { block: data.blockNumber, claim: data.holder.claim.raw, maxWithdraw: data.holder.maxWithdraw.raw }
           : null
       }
@@ -500,12 +500,13 @@ export async function MetaMorphoHolderRoute({ chainId, params }: Props & { chain
   // vault's own asset.
   // Where the chain read failed the row still names the share and shows no
   // figure, because what is held is true whether or not the read landed.
+  const sharePrice = !data.chainStale && !scale && data.sharePrice ? data.sharePrice.value : 0;
   const shareAssets: LatestPriceAsset[] = [
     {
       symbol: data.vault.symbol || shortAddr(data.vault.address),
       address: data.vault.address,
-      price: !data.chainStale && !scale && data.sharePrice.value > 0 ? data.sharePrice.value : undefined,
-      unit: !data.chainStale && !scale && data.sharePrice.value > 0 ? data.vault.asset.symbol : undefined,
+      price: sharePrice > 0 ? sharePrice : undefined,
+      unit: sharePrice > 0 ? data.vault.asset.symbol : undefined,
       label: `One share in ${data.vault.asset.symbol}, the vault's convertToAssets`,
       info: withScaleNote(
         vaultSharePriceProv({

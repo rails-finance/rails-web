@@ -41,7 +41,8 @@ export interface VaultHolderFacts {
   asset: { address: string; symbol: string; decimals: number };
   shareDecimals: number;
   shares: RawAmount;
-  /** The vault's own conversion of `shares`; null where it did not answer. */
+  /** The vault's own conversion of `shares`; null where it did not answer, or
+   *  where the reader does not ask it of 0 shares. */
   claim: RawAmount | null;
   /** `maxWithdraw` of this holder; null where it did not answer. */
   maxWithdraw: RawAmount | null;
@@ -183,6 +184,17 @@ function peakWorth(all: readonly VaultHolderEvent[], shareDecimals: number, clai
   return peak.toString();
 }
 
+/** The shares held: the vault read's balance, or where that call did not answer
+ *  the one the history's check read at the same block. Null where neither did. */
+export function sharesHeld(
+  read: RawAmount | null,
+  timeline: Pick<VaultHolderTimeline, "reconcile"> | null,
+  shareDecimals: number,
+): RawAmount | null {
+  const raw = timeline?.reconcile?.onChain;
+  return read ?? (raw != null ? { raw, value: Number(raw) / 10 ** shareDecimals } : null);
+}
+
 /** The page's data from the family's facts and the reader's answer. `all` is
  *  the whole history: every sum is over it, and the page draws its newest
  *  `VAULT_TIMELINE_DRAW_ROWS` rows. `daily` is the store's share price a day,
@@ -195,7 +207,8 @@ export function vaultHolderData(
   changes: FlowChange[] = [],
 ): VaultHolderData {
   const { vault, asset, shareDecimals, claim, shares, holder, block } = facts;
-  const claimRaw = claim?.raw ?? null;
+  // No shares are worth 0 with no read: Aave's reader does not ask the vault for it.
+  const claimRaw = claim?.raw ?? (BigInt(shares.raw) === BigInt(0) ? "0" : null);
   const economics = computeVaultPositionEconomics({
     timeline: { ...timeline, events: all },
     coords: {
@@ -234,6 +247,18 @@ export function vaultHolderData(
         daily,
       })
     : null;
+  const near = flows
+    ? nearSharePrices(all, {
+        sharesRaw: shares.raw,
+        claimRaw,
+        shareDecimals,
+        assetDecimals: asset.decimals,
+        blockNumber: timeline.blockNumber,
+        blockTimestamp: timeline.blockTimestamp,
+        sharePriceNow,
+        daily,
+      })
+    : {};
   const { events: _, ...rest } = timeline;
   const { events, drawn } = vaultDrawWindow(all);
   return {
@@ -247,21 +272,14 @@ export function vaultHolderData(
       claimRaw,
       blockNumber: block,
       replayed: economics != null && flows != null,
+      near: (e) => {
+        const p = near[e.id];
+        return p ? { raw: BigInt(Math.round(p.price * 10 ** asset.decimals)), day: p.day, block: p.block } : null;
+      },
     }),
     economics,
     flows: withChanges(flows, changes),
-    near: flows
-      ? nearSharePrices(all, {
-          sharesRaw: shares.raw,
-          claimRaw,
-          shareDecimals,
-          assetDecimals: asset.decimals,
-          blockNumber: timeline.blockNumber,
-          blockTimestamp: timeline.blockTimestamp,
-          sharePriceNow,
-          daily,
-        })
-      : {},
+    near,
     peakRaw: peakWorth(all, shareDecimals, claimRaw),
   };
 }

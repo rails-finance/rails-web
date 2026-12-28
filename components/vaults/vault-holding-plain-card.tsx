@@ -139,7 +139,7 @@ function MenuRows({ href, vaultHref, symbol }: { href: string; vaultHref: string
 const NO_SUM: Record<Exclude<VaultEarned["status"], "ok">, string> = {
   carried: "The vault's share price on the day of one of this address's transfers could not be read.",
   unreplayed: "This address's history does not add up to its balance at this read.",
-  unread: "The vault did not answer what this balance is worth.",
+  unread: "The vault did not answer how much this balance converts to.",
 };
 
 // ── the figures over the history ─────────────────────────────────────────────
