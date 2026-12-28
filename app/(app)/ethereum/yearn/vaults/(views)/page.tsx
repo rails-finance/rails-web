@@ -16,6 +16,7 @@
 // one address's holding opens from the vault page's finder (V4). The rows are
 // V1 vault rows (ui-jobs 407).
 import { forReader, readerWait } from "@/lib/api/kept-hourly";
+import { secondWait } from "@/lib/api/within-wait";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
@@ -48,9 +49,10 @@ export async function generateMetadata() {
 export default async function YearnVaultRosterPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const initialSearch = toURLSearchParams(await searchParams).toString();
   const censusRead = forReader(loadYearnCensus(), () => []);
+  const rest = secondWait();
   const data = await yearnEthereumVaultDirectoryForReader();
-  // The yields are asked once the directory names the vaults, and wait from then.
-  const wait = readerWait();
+  // The yields are asked once the directory names the vaults and have what is left of the page's 20 s.
+  const wait = readerWait(rest());
   const [census, yields] = await Promise.all([
     censusRead,
     wait(

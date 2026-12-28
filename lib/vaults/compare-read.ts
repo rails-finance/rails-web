@@ -40,6 +40,7 @@ import { VAULT_SHAPE_FACET_LABEL, isVaultPositionShape } from "@/lib/aave-vaults
 import type { MetaMorphoChainId } from "@/lib/metamorpho/vault-roster";
 import { VAULT_FAMILIES } from "@/lib/vaults/families";
 import { readerWait } from "@/lib/api/kept-hourly";
+import { secondWait } from "@/lib/api/within-wait";
 import { vaultIndexForReader } from "@/lib/vaults/index-read";
 import { chainName, vaultIndexHref, vaultIndexRosterKey, vaultIndexRosterKeyOf } from "@/lib/vaults/index-rosters";
 import { vaultIndexRowReceipts } from "@/lib/vaults/row-receipts";
@@ -443,6 +444,7 @@ async function holdersOf(v: VaultSummary): Promise<CompareHolders> {
 
 export async function readCompare(keys: readonly string[]): Promise<CompareRead> {
   if (keys.length === 0) return { columns: [], notFound: [], unread: [], partly: [] };
+  const rest = secondWait();
   const { vaults, rosters, gaps } = await vaultIndexForReader();
   const readOf = new Map(
     rosters.map((r) => [vaultIndexRosterKey(r), { blockNumber: r.blockNumber || undefined, readBy: r.readBy }]),
@@ -458,8 +460,8 @@ export async function readCompare(keys: readonly string[]): Promise<CompareRead>
   const { unread, notFound } = missingKeys(missing, [...gaps.rosters, ...gaps.held]);
   const late = gaps.late ? { late: true as const } : {};
   if (chosen.length === 0) return { columns: [], notFound, unread, partly: [], ...late };
-  // The columns' reads wait from here, whatever the index took.
-  const wait = readerWait();
+  // The columns' reads have what the index left of the page's 20 s.
+  const wait = readerWait(rest());
   const [series, reads, holders] = await Promise.all([
     wait(loadVaultHealthSeries(chosen), () => new Map()),
     Promise.all(chosen.map((v) => wait(familyRead(v), () => failedRead(v)))),

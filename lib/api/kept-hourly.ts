@@ -26,10 +26,10 @@ export const keptHourly =
   (...args: A): Promise<R> =>
     unstable_cache(read, [name, version, keptHour([name, ...args].join(":"))], { revalidate })(...args);
 
-/** A page's wait: 15 s from here for the reads begun together, each with what stands
+/** A page's wait: `ms` from here for the reads begun together, each with what stands
  *  in for it once that is up. A read goes on after the response, for the next reader. */
-export function readerWait() {
-  const until = Date.now() + READ_WAIT_MS;
+export function readerWait(ms: number = READ_WAIT_MS) {
+  const until = Date.now() + ms;
   return <T>(read: Promise<T>, instead: () => T | Promise<T>): Promise<T> =>
     withinWait(read, instead, Math.max(0, until - Date.now()), (rest) => {
       try {

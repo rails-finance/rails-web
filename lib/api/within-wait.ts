@@ -1,3 +1,13 @@
+/** The longest a page waits for two reads in turn, and the least the second has of it. */
+export const TWO_STEPS_MS = 20_000;
+export const SECOND_STEP_MS = 5_000;
+
+/** Called as the first of two reads starts; gives the second's wait as it starts. */
+export function secondWait(now: () => number = Date.now): () => number {
+  const until = now() + TWO_STEPS_MS;
+  return () => Math.max(SECOND_STEP_MS, until - now());
+}
+
 /** `read`'s answer, or `instead()` once `ms` have passed; `goesOn` is then
  *  given the read, which has not ended and whose failure is caught. */
 export async function withinWait<T>(

@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hourOffset, keptHour } from "../../lib/api/kept-hour.ts";
-import { withinWait } from "../../lib/api/within-wait.ts";
+import { secondWait, withinWait } from "../../lib/api/within-wait.ts";
 
 const T = Date.UTC(2026, 11, 28, 9, 0, 0);
 /** The minute of the clock's hour at which each shown list's hour turns. */
@@ -61,7 +61,7 @@ test("past the limit the stand-in is given, and the read goes on with its failur
   assert.equal(await rest, undefined);
 });
 
-test("a roster's census is asked before its directory, and its other reads wait from the directory's answer", async () => {
+test("a roster's census is asked before its directory, and its other reads have what is left of the page's wait", async () => {
   const { readFile } = await import("node:fs/promises");
   for (const [file, directory] of [
     ["components/vaults/metamorpho-roster-page.tsx", "await metaMorphoVaultDirectoryForReader("],
@@ -71,7 +71,21 @@ test("a roster's census is asked before its directory, and its other reads wait 
   ]) {
     const src = await readFile(new URL(`../../${file}`, import.meta.url), "utf8");
     const read = src.indexOf(directory);
-    assert.ok(read > 0 && src.indexOf("= readerWait()") > read, file);
+    assert.ok(read > 0 && src.indexOf("= readerWait(rest())") > read && src.indexOf("= secondWait()") < read, file);
     if (file.endsWith(".tsx")) assert.ok(src.indexOf("const censusRead = forReader(") < read, file);
+  }
+});
+
+test("two reads in turn end within 20 s, and the second has 5 s at least", () => {
+  let at = 0;
+  const rest = secondWait(() => at);
+  for (const [took, left] of [
+    [0, 20_000],
+    [14_000, 6_000],
+    [15_000, 5_000],
+    [19_000, 5_000],
+  ]) {
+    at = took;
+    assert.equal(rest(), left);
   }
 });

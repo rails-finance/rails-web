@@ -22,6 +22,7 @@
 // figures the census header carries and traces neither.
 
 import { forReader, readerWait } from "@/lib/api/kept-hourly";
+import { secondWait } from "@/lib/api/within-wait";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { AaveVaultDirectoryView } from "@/components/vaults/aave-vault-directory-view";
@@ -68,9 +69,10 @@ export default async function EthereumVaultRosterPage({ searchParams }: { search
   // failed as stale rather than caching the failure; the view states which of
   // those it is holding.
   const censusRead = forReader(loadCensus(), () => []);
+  const rest = secondWait();
   const data = await aaveEthereumVaultDirectoryForReader();
-  // The yields are asked once the directory names the vaults, and wait from then.
-  const wait = readerWait();
+  // The yields are asked once the directory names the vaults and have what is left of the page's 20 s.
+  const wait = readerWait(rest());
   const [census, yields] = await Promise.all([
     censusRead,
     wait(
