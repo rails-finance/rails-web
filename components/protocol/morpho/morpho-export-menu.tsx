@@ -5,14 +5,18 @@
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import { morphoPositionToMarkdown, type MorphoPositionMarkdownArgs } from "@/lib/morpho/position-to-markdown";
 
 export function morphoExports({
   csvFilename,
   scopeNote,
   fetchAllEvents,
+  page,
   ...markdownArgs
-}: Omit<MorphoPositionMarkdownArgs, "generatedAt"> & {
+}: Omit<MorphoPositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press; Base's and Arbitrum's pages give none. */
+  page?: () => ExportPage;
   /** Output file name for the CSV download, including the `.csv` extension. */
   csvFilename: string;
   /** Loads the position's whole history for the CSV, on a page that drew a
@@ -25,7 +29,12 @@ export function morphoExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => morphoPositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const args = { ...markdownArgs, generatedAt: new Date() };
+      return page
+        ? fitExportPage(page(), (held) => morphoPositionToMarkdown({ ...args, page: held }))
+        : morphoPositionToMarkdown(args);
+    },
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,

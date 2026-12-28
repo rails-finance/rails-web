@@ -33,8 +33,59 @@ type Anchor =
   | { row: false; block: number; at: number; kind: MorphoContext["eventType"] | null; count: number };
 const blockOfAnchor = (a: Anchor) => (a.row ? a.ev.blockNumber : a.block);
 
-/** `folders`: the runs the index collapsed. Their members are not rows here,
- *  but each one's last member is a previous event for the row after it. */
+/** Each event's neighbours, by its id. `folders`: the runs the index
+ *  collapsed. Their members are not rows here, but each one's last member is a
+ *  previous event for the row after it. */
+export function morphoNeighbours(
+  events: BaseActivityEvent[],
+  folders?: readonly ServedFolder[] | null,
+): Map<string, MorphoNeighbours> {
+  const rows = inChainOrder(events.filter(isMorphoEvent));
+  const anchors: Anchor[] = [
+    ...rows.map((ev) => ({ row: true as const, ev })),
+    ...(folders ?? []).map((f) => ({
+      row: false as const,
+      block: f.lastBlock,
+      at: f.lastAt,
+      kind: f.kind === "liquidation" ? ("liquidation" as const) : null,
+      count: f.count,
+    })),
+  ].sort((a, b) => blockOfAnchor(a) - blockOfAnchor(b));
+  const out = new Map<string, MorphoNeighbours>();
+  let lastBlock: number | undefined;
+  let blockOf: number | undefined;
+  let prev: Anchor | undefined;
+  for (const a of anchors) {
+    const block = blockOfAnchor(a);
+    if (block !== blockOf) {
+      lastBlock = blockOf;
+      blockOf = block;
+    }
+    if (a.row) {
+      const ev = a.ev;
+      const earlierInTx = rows
+        .filter((r) => txOf(r) === txOf(ev) && logOfId(r.id) < logOfId(ev.id))
+        .map((r) => r.context.data.eventType);
+      // A run ending in this row's block leaves the order within the block
+      // unknown, and the previous event unnamed.
+      const known = prev && (prev.row || prev.block < block) ? prev : undefined;
+      out.set(ev.id, {
+        prevBlock: lastBlock,
+        earlierInTx,
+        ...(known
+          ? known.row
+            ? { prev: { kind: known.ev.context.data.eventType, at: known.ev.timestamp } }
+            : known.kind
+              ? { prev: { kind: known.kind, at: known.at, run: known.count } }
+              : {}
+          : {}),
+      });
+    }
+    prev = a;
+  }
+  return out;
+}
+
 export function MorphoNeighboursProvider({
   events,
   folders,
@@ -44,52 +95,7 @@ export function MorphoNeighboursProvider({
   folders?: readonly ServedFolder[] | null;
   children: ReactNode;
 }) {
-  const map = useMemo(() => {
-    const rows = inChainOrder(events.filter(isMorphoEvent));
-    const anchors: Anchor[] = [
-      ...rows.map((ev) => ({ row: true as const, ev })),
-      ...(folders ?? []).map((f) => ({
-        row: false as const,
-        block: f.lastBlock,
-        at: f.lastAt,
-        kind: f.kind === "liquidation" ? ("liquidation" as const) : null,
-        count: f.count,
-      })),
-    ].sort((a, b) => blockOfAnchor(a) - blockOfAnchor(b));
-    const out = new Map<string, MorphoNeighbours>();
-    let lastBlock: number | undefined;
-    let blockOf: number | undefined;
-    let prev: Anchor | undefined;
-    for (const a of anchors) {
-      const block = blockOfAnchor(a);
-      if (block !== blockOf) {
-        lastBlock = blockOf;
-        blockOf = block;
-      }
-      if (a.row) {
-        const ev = a.ev;
-        const earlierInTx = rows
-          .filter((r) => txOf(r) === txOf(ev) && logOfId(r.id) < logOfId(ev.id))
-          .map((r) => r.context.data.eventType);
-        // A run ending in this row's block leaves the order within the block
-        // unknown, and the previous event unnamed.
-        const known = prev && (prev.row || prev.block < block) ? prev : undefined;
-        out.set(ev.id, {
-          prevBlock: lastBlock,
-          earlierInTx,
-          ...(known
-            ? known.row
-              ? { prev: { kind: known.ev.context.data.eventType, at: known.ev.timestamp } }
-              : known.kind
-                ? { prev: { kind: known.kind, at: known.at, run: known.count } }
-                : {}
-            : {}),
-        });
-      }
-      prev = a;
-    }
-    return out;
-  }, [events, folders]);
+  const map = useMemo(() => morphoNeighbours(events, folders), [events, folders]);
   return <Ctx.Provider value={map}>{children}</Ctx.Provider>;
 }
 
