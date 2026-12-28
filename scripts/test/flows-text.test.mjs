@@ -84,7 +84,7 @@ test("events at another moment's price, and with none", () => {
   assert.equal(say({ nearest: 0, noFigure: 0 }), "");
 });
 
-test("with no live balance an open position says what its interest since the last event rests on", () => {
+test("once the live read has failed an open position says what its interest since the last event rests on", () => {
   const at = (usd) => ({
     days: [],
     live: { collateralUsd: usd, debtUsd: 0, assets: [{ side: "collateral", symbol: "USDC", amount: usd, usd }] },
@@ -98,14 +98,14 @@ test("with no live balance an open position says what its interest since the las
     [AaveV3BaseFlowsNote, "Interest since the last event is not counted: today's balance was not read."],
   ];
   for (const [Note, words] of says) {
-    const say = (live, usd) =>
-      text(h(Note, { facts: { ...facts, live }, timeline: at(usd), baseSymbol: "USDC", asksFor: "" })).replaceAll(
+    const say = (liveFailed, usd) =>
+      text(h(Note, { facts: { ...facts, liveFailed }, timeline: at(usd), baseSymbol: "USDC", asksFor: "" })).replaceAll(
         "&#x27;",
         "'",
       );
-    assert.equal(say(false, 100), words, Note.name);
-    assert.equal(say(true, 100), "", Note.name);
-    assert.equal(say(false, 0), "", Note.name);
+    assert.equal(say(true, 100), words, Note.name);
+    assert.equal(say(false, 100), "", Note.name);
+    assert.equal(say(true, 0), "", Note.name);
   }
 });
 

@@ -605,6 +605,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
     wholeEvents: wholeRows ? aaveEvents : null,
     fetchAll: timelineState === "ready" ? fetchFlatHistory : null,
     chain: data,
+    chainFailed: error != null,
     prices,
     health: SEAMLESS_HEALTH,
     pageEvents: aaveEvents,

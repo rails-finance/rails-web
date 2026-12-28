@@ -362,6 +362,7 @@ function MarketSection({
     market,
     open: view.status === "open",
     live: flowLive,
+    chainFailed: chain?.chainStale === true,
     chain,
     chartsShown: flowChartsShown,
     viewed: eventId && decodeEventId(eventId),

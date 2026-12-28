@@ -546,9 +546,8 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   );
   const focusEvents = useMemo(() => (replay ? ctokenFocusEvents(replay) : []), [replay]);
   const states = useMemo(() => (replay ? ctokenEventStates(replay) : null), [replay]);
-  // An open account whose live read has not landed: its balances are the last
-  // events', grown.
-  const grownToday = p.open === true && live == null && !unread;
+  // A failed read leaves them unread (`missed`).
+  const estimated = live != null && (replayed?.live.assets?.some((a) => a.estimated) ?? false);
   const facts = useMemo<CompoundV2FlowsFacts | null>(() => {
     if (!replay || !rows) return null;
     const pricing = ctokenPricing(replay);
@@ -568,12 +567,12 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       transfersOut: has(CT.sent),
       seizedAsLiquidator: has(CT.seizedIn),
       sums: ctokenSums(replay.replayed),
-      estimated: replayed ? (replayed.live.assets?.some((a) => a.estimated) ?? false) : grownToday,
+      estimated,
       unread,
       fixed: [...fixed],
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, replayed, grownToday, unread, p.fixedPrices, dailyPrices]);
+  }, [replay, rows, estimated, unread, p.fixedPrices, dailyPrices]);
   const history: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
@@ -608,7 +607,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       read: totals.state === "failed" ? "failed" : got && now != null ? "done" : "reading",
       life: got && compoundV2TotalsLife(got),
       endedInLiquidation: counted.endedInLiquidation,
-      facts: got && compoundV2TotalsFacts(got, { borrower, estimated: grownToday, unread, fixed: p.fixedPrices }),
+      facts: got && compoundV2TotalsFacts(got, { borrower, estimated, unread, fixed: p.fixedPrices }),
       totals:
         got &&
         compoundV2TotalsData(got, {

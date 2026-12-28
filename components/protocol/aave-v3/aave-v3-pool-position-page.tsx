@@ -646,6 +646,7 @@ export function AaveV3PoolPositionView({
     wholeEvents: wholeRows ? aaveEvents : null,
     fetchAll: timelineState === "ready" ? fetchFlatHistory : null,
     chain: data,
+    chainFailed: error != null,
     prices,
     pageEvents: aaveEvents,
     liveHf: view?.status === "open" ? (view.healthFactor ?? null) : null,

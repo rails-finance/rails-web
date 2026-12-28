@@ -93,6 +93,8 @@ export interface AaveV3BaseFlowsInput {
   fetchAll: (() => Promise<{ events: BaseActivityEvent[]; missing: number }>) | null;
   /** The Pool read, where it landed. */
   chain: AaveV3PositionChainResponse | null;
+  /** The live read failed: today's balances rest on the last events'. */
+  chainFailed?: boolean;
   /** The oracle's price now by lowercase reserve (the page's read). */
   prices: Record<string, number>;
   /** The price chart's health view (ui-jobs 328, ruling 15): the
@@ -124,8 +126,8 @@ export interface AaveV3BaseFlowsFacts {
   transfersIn: number;
   transfersOut: number;
   interestRows: number;
-  /** Whether the Pool read set today's balances. */
-  live: boolean;
+  /** The live read failed: today's balances are the last events', as they were. */
+  liveFailed: boolean;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each reserve keeps its last event's price. */
   between: "store" | "carried";
@@ -400,7 +402,7 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
       return {
         borrower: route.borrower,
         ...route.facts,
-        live: live != null,
+        liveFailed: live == null && p.chainFailed === true,
         between: dailyPrices ? "store" : "carried",
         writtenOff: aaveBaseWrittenOff(route, opts).map((w) => ({ symbol: w.symbol, amount: w.amount })),
         source: "route",
@@ -426,13 +428,13 @@ export function useAaveV3BaseFlows(p: AaveV3BaseFlowsInput): {
       transfersIn: rows("received"),
       transfersOut: rows("sent"),
       interestRows: replay.replayed.filter((r) => r.legs.some((l) => isAaveBaseInterest(l.bucket))).length,
-      live: live != null,
+      liveFailed: live == null && p.chainFailed === true,
       between: dailyPrices ? "store" : "carried",
       writtenOff: replay.writtenOff.map((w) => ({ symbol: w.symbol, amount: w.amount })),
       source: "page",
       events: replay.replayed.length,
     };
-  }, [replay, live, dailyPrices, route, routeReady, opts]);
+  }, [replay, live, p.chainFailed, dailyPrices, route, routeReady, opts]);
   const state: FlowsRead = p.pending
     ? "reading"
     : unscaled.length > 0

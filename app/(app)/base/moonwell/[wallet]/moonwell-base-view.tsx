@@ -438,6 +438,7 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
     wholeEvents: wholeRows ? moonwellEvents : null,
     fetchAll: timelineState === "ready" ? fetchFlatHistory : null,
     chain: data,
+    chainFailed: error != null,
     mtokenOf,
     wallet,
   });

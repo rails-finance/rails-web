@@ -18,8 +18,8 @@ const DOCS = {
 };
 
 export interface CompoundFlowsNoteProps {
-  /** `live`: the live read set today's balance. */
-  facts: (CompoundFlowFacts & { live?: boolean }) | null;
+  /** `liveFailed`: today's balance is the last event's, grown. */
+  facts: (CompoundFlowFacts & { liveFailed?: boolean }) | null;
   timeline: FlowTimeline | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
@@ -59,7 +59,7 @@ export function CompoundFlowsNote({ facts, timeline, asksFor, baseSymbol }: Comp
   return (
     <ul className="space-y-2" data-compound-flows-note="" data-anatomy="F14">
       <FlowsBullets sums={flowSums(timeline)} phrases={compoundPhrases(baseSymbol)} lifetimeMarked={!carried} />
-      {facts.live === false && baseHeld && TODAY_ESTIMATED}
+      {facts.liveFailed && baseHeld && TODAY_ESTIMATED}
       {facts.unlogged > 0 && (
         <ExplainBullet>
           {nEvents(facts.unlogged)} moved its {baseSymbol} debt with no amount logged, so the amount is the change in

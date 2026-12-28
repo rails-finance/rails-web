@@ -55,7 +55,7 @@ export function AaveV3BaseFlowsNote({
   return (
     <ul className="space-y-2" data-aave-base-flows-note="" data-anatomy="F14">
       <FlowsBullets sums={flowSums(timeline)} phrases={AAVE_V3_BASE_PHRASES} lifetimeMarked={!carried} />
-      {!facts.live && stillOpen(timeline) && TODAY_NOT_COUNTED}
+      {facts.liveFailed && stillOpen(timeline) && TODAY_NOT_COUNTED}
       {facts.writtenOff.length > 0 && (
         <ExplainBullet>
           {listWords(facts.writtenOff.map((w) => `${formatNumber(w.amount)} ${w.symbol}`))} of its debt was written off:

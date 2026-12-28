@@ -73,6 +73,8 @@ export interface CompoundFlowsInput {
   open: boolean;
   /** The page's live read of the position, where it has one. */
   live: CompoundLive | null;
+  /** The live read failed: today's balances rest on the last events'. */
+  chainFailed?: boolean;
   /** The card's Comet read, for the health view's today. */
   chain?: CompoundMarketChainResponse | null;
   /** The Lifetime flows panel's charts are open: the health view's reads wait
@@ -102,7 +104,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   /** What a failed read did not get, where it is not the history. */
   unread?: string;
   focus: FlowFocusValue;
-  facts: (CompoundFlowFacts & { live: boolean }) | null;
+  facts: (CompoundFlowFacts & { liveFailed: boolean }) | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
   replay: CompoundFlowReplay | null;
@@ -379,8 +381,14 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     [replay, unscaled],
   );
   const facts = useMemo(
-    () => (replay ? { ...compoundFlowFacts(replay, dailyPrices ? "store" : "carried"), live: p.live != null } : null),
-    [replay, dailyPrices, p.live],
+    () =>
+      replay
+        ? {
+            ...compoundFlowFacts(replay, dailyPrices ? "store" : "carried"),
+            liveFailed: p.live == null && p.chainFailed === true,
+          }
+        : null,
+    [replay, dailyPrices, p.live, p.chainFailed],
   );
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"

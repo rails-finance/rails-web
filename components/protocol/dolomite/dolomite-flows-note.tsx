@@ -89,7 +89,7 @@ export function DolomiteFlowsNote({
       {/* A row takes its day's closing price, which the notes on "lifetime" and
           on prices between events do not say. */}
       <FlowsBullets sums={flowSums(timeline)} phrases={DOLOMITE_PHRASES} lifetimeMarked={false} />
-      {!facts.live && stillOpen(timeline) && TODAY_ESTIMATED}
+      {facts.liveFailed && stillOpen(timeline) && TODAY_ESTIMATED}
       {facts.transfers > 0 && <ExplainBullet>{transferWords(facts)}</ExplainBullet>}
       {pricingBullets(facts).map((words) => (
         <ExplainBullet key={words}>{words}</ExplainBullet>
