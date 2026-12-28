@@ -83,6 +83,8 @@ import { useEventPane, useEventPaneState, type PanePlace } from "@/components/sh
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import { TodayRow } from "@/components/shared/today-row";
+import { listFault, PartFault } from "@/components/shared/part-fault";
+import { FaultRow } from "@/components/shared/fault-row";
 import { ListPlaceLine } from "@/components/shared/pane-place-line";
 import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
 import { readRoundLanding, useFilterRead, type PlacedLanding, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
@@ -109,6 +111,7 @@ import {
 import { CARD_INSET_START, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
 import {
+  type ComponentProps,
   Fragment,
   useCallback,
   useEffect,
@@ -708,6 +711,15 @@ export interface TimelineSegments {
 // The body reads the display context (for the collapse-runs flag), so it must
 // live INSIDE TimelineDisplayProvider — hence the split.
 export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
+  const { tl, placed } = props;
+  return (
+    <PartFault part="timeline" on={[tl.sortedEvents, tl.filterKey, placed]}>
+      <WholeTimeline {...props} />
+    </PartFault>
+  );
+}
+
+function WholeTimeline(props: ChainTruthTimelineProps) {
   // The members map is dropped whenever the page's own answer changes: a
   // folder id is scoped to the response it came in, and after a backfill or a
   // new event at the head the boundaries those ids name are no longer the
@@ -751,6 +763,25 @@ export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
         </LedgerAssetFilterContext.Provider>
       </TimelineDisplayProvider>
     </SingleWalletProvider>
+  );
+}
+
+/** Calls what draws a part as the part is drawn, so a throw in the call is the
+ *  part's too. */
+function Drawn({ draw }: { draw: () => ReactNode }) {
+  return draw();
+}
+
+/** A row in its boundary: where its card throws, the row keeps its place. */
+function RowFault({
+  on,
+  draw,
+  ...row
+}: ComponentProps<typeof FaultRow> & { on: readonly unknown[]; draw: () => ReactNode }) {
+  return (
+    <PartFault part={`row ${row.id}`} tx={row.tx} on={on} fallback={() => <FaultRow {...row} />}>
+      <Drawn draw={draw} />
+    </PartFault>
   );
 }
 
@@ -3017,11 +3048,22 @@ function ChainTruthTimelineBody({
                 }`}
               >
                 <UnreadTokensProvider tokens={event.decimalsUnread}>
-                  {renderCard(event, {
-                    eventNumber: opts.eventNumber ?? shownNumber(event) ?? 0,
-                    // Line ends only — the dot is the tip's (see `tipEventId`).
-                    isLast: opts.isLast,
-                  })}
+                  <RowFault
+                    on={[event, renderCard]}
+                    // The key its card has, so the row stays chosen where its card fails.
+                    id={persistKeyPrefix ? `${persistKeyPrefix}:${event.id}` : event.id}
+                    word={event.actionLabel}
+                    from={event.timestamp}
+                    tx={event.txHash}
+                    number={opts.eventNumber ?? shownNumber(event)}
+                    draw={() =>
+                      renderCard(event, {
+                        eventNumber: opts.eventNumber ?? shownNumber(event) ?? 0,
+                        // Line ends only — the dot is the tip's (see `tipEventId`).
+                        isLast: opts.isLast,
+                      })
+                    }
+                  />
                 </UnreadTokensProvider>
               </div>
             </SpineTipContext.Provider>
@@ -3085,7 +3127,11 @@ function ChainTruthTimelineBody({
       under:
         rowNotes.length > 0 || (rowIdx === rows.length - 1 && gapsOver.has(rows.length)) ? (
           <>
-            {rowNotes.length > 0 && <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} seat={rowIdx} />}
+            {rowNotes.length > 0 && (
+              <PartFault part="market notes" fallback={listFault} on={[row, showMarketNotes]}>
+                <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} seat={rowIdx} />
+              </PartFault>
+            )}
             {rowIdx === rows.length - 1 && gapRows(gapsOver.get(rows.length))}
           </>
         ) : null,
@@ -3115,49 +3161,58 @@ function ChainTruthTimelineBody({
               data-row-at={row.folder.lastAt}
               data-flow-folder={dayMarks || pane ? row.folder.responseId : undefined}
             >
-              <ServedFolderRow
-                folder={row.folder}
-                register={folderRegister as ServedFolderRegister}
-                aave={tl.protocolKey === "aave-v3" || tl.protocolKey === "spark"}
-                sealed={paneHere && !isLoose(row)}
-                loose={isLoose(row)}
-                loads={awaitsPress(row)}
-                forceOpen={
-                  splitByFilter(row) ||
-                  row.folder.responseId === landedFolderId ||
-                  row.folder.responseId === revealFolderId ||
-                  (cut != null && row.folder.lastAt > cut)
-                }
-                memberPasses={
-                  cut != null
-                    ? (e) => e.timestamp <= cut && (!tl.isFiltered || tl.memberPasses(e))
-                    : tl.isFiltered
-                      ? tl.memberPasses
-                      : null
-                }
-                onlyDates={
-                  tl.dateRange !== null &&
-                  tl.visibleActionKeys.size === tl.eventOptions.length &&
-                  tl.visibleAssetKeys.size === tl.assetOptions.length &&
-                  tl.visibleCounterpartyKeys.size === tl.counterpartyOptions.length &&
-                  tl.visibleVersionKeys.size === tl.versionOptions.length &&
-                  tl.visiblePlaceKeys.size === tl.placeOptions.length
-                }
-                matched={placed?.filterKey != null && splitByFilter(row) ? (row.matched ?? undefined) : undefined}
-                given={row.members}
-                isLast={endsLine(rowIdx)}
-                renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
-                  renderEventRow(event, row.flatIdx, {
-                    inRun: true,
-                    eventNumber,
-                    // Against the member above: `datePrefixAt` indexes
-                    // the flat displayed list, and a folder's members
-                    // are not in it. The first member carries the date.
-                    datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
-                    mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
-                    isLast: isLastMember && endsLine(rowIdx),
-                  })
-                }
+              <RowFault
+                on={[row.folder, row.members, folderRegister, tl.filterKey]}
+                id={`fault-folder-${row.folder.responseId}`}
+                word={`${row.folder.count.toLocaleString("en-US")} events`}
+                from={rowSpan(row).bottom}
+                to={rowSpan(row).top}
+                draw={() => (
+                  <ServedFolderRow
+                    folder={row.folder}
+                    register={folderRegister as ServedFolderRegister}
+                    aave={tl.protocolKey === "aave-v3" || tl.protocolKey === "spark"}
+                    sealed={paneHere && !isLoose(row)}
+                    loose={isLoose(row)}
+                    loads={awaitsPress(row)}
+                    forceOpen={
+                      splitByFilter(row) ||
+                      row.folder.responseId === landedFolderId ||
+                      row.folder.responseId === revealFolderId ||
+                      (cut != null && row.folder.lastAt > cut)
+                    }
+                    memberPasses={
+                      cut != null
+                        ? (e) => e.timestamp <= cut && (!tl.isFiltered || tl.memberPasses(e))
+                        : tl.isFiltered
+                          ? tl.memberPasses
+                          : null
+                    }
+                    onlyDates={
+                      tl.dateRange !== null &&
+                      tl.visibleActionKeys.size === tl.eventOptions.length &&
+                      tl.visibleAssetKeys.size === tl.assetOptions.length &&
+                      tl.visibleCounterpartyKeys.size === tl.counterpartyOptions.length &&
+                      tl.visibleVersionKeys.size === tl.versionOptions.length &&
+                      tl.visiblePlaceKeys.size === tl.placeOptions.length
+                    }
+                    matched={placed?.filterKey != null && splitByFilter(row) ? (row.matched ?? undefined) : undefined}
+                    given={row.members}
+                    isLast={endsLine(rowIdx)}
+                    renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
+                      renderEventRow(event, row.flatIdx, {
+                        inRun: true,
+                        eventNumber,
+                        // Against the member above: `datePrefixAt` indexes
+                        // the flat displayed list, and a folder's members
+                        // are not in it. The first member carries the date.
+                        datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
+                        mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
+                        isLast: isLastMember && endsLine(rowIdx),
+                      })
+                    }
+                  />
+                )}
               />
             </div>
           </SpineTipContext.Provider>
@@ -3171,27 +3226,41 @@ function ChainTruthTimelineBody({
             <UnreadTokensProvider tokens={unreadTokensIn(row.events)}>
               {wrapRunRow(
                 row,
-                row.spec.render(row.events, {
-                  isLast: endsLine(rowIdx),
-                  children: row.events.map((e, k) => (
-                    <MemberRow
-                      key={e.id}
-                      at={e.timestamp}
-                      n={tl.eventNumberOf(e)}
-                      words={memberWords(e)}
-                      draw={() =>
-                        renderEventRow(e, row.flatIdx + k, {
-                          inRun: true,
-                          // Open, the last member ends the line.
-                          isLast: k === row.events.length - 1 && endsLine(rowIdx),
-                          mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
-                        })
-                      }
-                    />
-                  )),
-                  eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
-                  landingId: landingRunMember ?? undefined,
-                }),
+                <RowFault
+                  on={[row]}
+                  id={row.spec.asOneEvent ? row.events[0].id : `fault-run-${row.events[0].id}`}
+                  word={
+                    row.spec.asOneEvent
+                      ? row.events[0].actionLabel
+                      : `${row.events.length.toLocaleString("en-US")} ${row.spec.plural ?? "events"}`
+                  }
+                  from={rowSpan(row).bottom}
+                  to={rowSpan(row).top}
+                  tx={row.spec.asOneEvent ? row.events[0].txHash : null}
+                  draw={() =>
+                    row.spec.render(row.events, {
+                      isLast: endsLine(rowIdx),
+                      children: row.events.map((e, k) => (
+                        <MemberRow
+                          key={e.id}
+                          at={e.timestamp}
+                          n={tl.eventNumberOf(e)}
+                          words={memberWords(e)}
+                          draw={() =>
+                            renderEventRow(e, row.flatIdx + k, {
+                              inRun: true,
+                              // Open, the last member ends the line.
+                              isLast: k === row.events.length - 1 && endsLine(rowIdx),
+                              mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
+                            })
+                          }
+                        />
+                      )),
+                      eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
+                      landingId: landingRunMember ?? undefined,
+                    })
+                  }
+                />,
                 marked,
               )}
             </UnreadTokensProvider>
@@ -3524,7 +3593,11 @@ function ChainTruthTimelineBody({
                 above the live notes and takes the lead-in dot. The notes
                 toggle does not reach it — it is not a note (see `liveWindow`). */}
                   {liveWindowAtTop && liveWindow && (
-                    <SpineTipContext.Provider value={tipSide}>{liveWindow()}</SpineTipContext.Provider>
+                    <PartFault part="live window" fallback={listFault} on={[liveWindow]}>
+                      <SpineTipContext.Provider value={tipSide}>
+                        <Drawn draw={liveWindow} />
+                      </SpineTipContext.Provider>
+                    </PartFault>
                   )}
                   {/* From 640px the head slot reserves one note row's height for
                 the live notes while they load; a phone reserves nothing. */}
@@ -3532,12 +3605,14 @@ function ChainTruthTimelineBody({
                     <div aria-hidden className="hidden sm:block" style={{ height: noteRowHeight(cardPad) }} />
                   )}
                   {liveSlotAtTop && (
-                    <NoteGap
-                      notes={topNotes}
-                      datePrefixFor={headDatePrefix}
-                      head={{ tip: liveWindowAtTop ? null : tipSide }}
-                      seat={-1}
-                    />
+                    <PartFault part="market notes" fallback={listFault} on={[topNotes]}>
+                      <NoteGap
+                        notes={topNotes}
+                        datePrefixFor={headDatePrefix}
+                        head={{ tip: liveWindowAtTop ? null : tipSide }}
+                        seat={-1}
+                      />
+                    </PartFault>
                   )}
                   {/* The cut's moment, where it falls on a day with no events:
                 above the rows, under the withheld tip's glyph. */}
@@ -3554,14 +3629,16 @@ function ChainTruthTimelineBody({
                   {/* A landing inside a group draws the group's members down to
                 its event (`GroupFrame`'s member window). */}
                   <MemberRevealContext.Provider value={pendingLandingId}>
-                    <NearRows
-                      count={rows.length}
-                      row={nearRow}
-                      on={near}
-                      upTo={Math.min(windowSize, rows.length)}
-                      handle={nearHandle}
-                      onCount={markDrawn}
-                    />
+                    <PartFault part="timeline rows" fallback={listFault} on={[rows]}>
+                      <NearRows
+                        count={rows.length}
+                        row={nearRow}
+                        on={near}
+                        upTo={Math.min(windowSize, rows.length)}
+                        handle={nearHandle}
+                        onCount={markDrawn}
+                      />
+                    </PartFault>
                     {near && rows.length > PRINTED && (
                       <p className="relative hidden bg-background text-xs print:block" data-print-note="">
                         The newest {eventsIn(rows.slice(0, PRINTED)).toLocaleString("en-US")} of{" "}
@@ -3658,7 +3735,9 @@ function ChainTruthTimelineBody({
                     {tl.isFiltered && topNotes.length > 0 && (
                       <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                         <SpineLine />
-                        <NoteGap notes={topNotes} datePrefixFor={headDatePrefix} head={{ tip: null }} />
+                        <PartFault part="market notes" fallback={listFault} on={[topNotes]}>
+                          <NoteGap notes={topNotes} datePrefixFor={headDatePrefix} head={{ tip: null }} />
+                        </PartFault>
                       </div>
                     )}
                     {tl.isFiltered && topNotes.length > 0 && marksKey}

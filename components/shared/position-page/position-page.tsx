@@ -13,7 +13,7 @@
 // compiling until it is answered. A tab with no part does not show. Nothing
 // here asks which protocol it is drawing.
 
-import { useContext, useEffect, useRef, type ReactNode } from "react";
+import { Suspense, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   ChainTruthTimeline,
   lifeCountOf,
@@ -23,6 +23,8 @@ import {
   EventPaneRoot,
   PaneSplit,
   PaneStrip,
+  StandingSlot,
+  useEventPane,
   useEventPaneState,
   type PaneActivity,
 } from "@/components/shared/event-pane";
@@ -30,7 +32,8 @@ import { ReadAfterContext, type ReadAfter } from "@/components/shared/chart-afte
 import { EmptyHistory } from "@/components/shared/index-notice";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
-import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
+import { PartFault, PartFaultLine, type PartFaultState } from "@/components/shared/part-fault";
+import { faultParts, LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import { PageCover, PageWaitStatus, usePageWait } from "@/components/shared/position-page/position-wait";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -138,6 +141,8 @@ export function PositionPage({
   still = false,
 }: PositionParts) {
   const flows = featureOn(flowsPart);
+  const mapNode = featureOn(map);
+  const activityPart = featureOn(activity);
 
   const list = <ChainTruthTimeline {...timeline} still={still} />;
   // A position with no event has nothing to filter, scrub or select: the page
@@ -148,8 +153,22 @@ export function PositionPage({
     <FlowFocusContext.Provider value={focus}>
       <EventPaneRoot still={still}>
         <PageBody heading={heading} still={still} bare={empty} count={lifeCountOf(timeline.tl)}>
-          {overview}
-          {notice}
+          <PartFault
+            part="overview"
+            on={[overview]}
+            // The text under it is the flows', and stands without it.
+            fallback={() => (
+              <div>
+                <PartFaultLine />
+                <StandingSlot />
+              </div>
+            )}
+          >
+            {overview}
+          </PartFault>
+          <PartFault part="notice" on={[notice]}>
+            {notice}
+          </PartFault>
           {empty ? (
             <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
               <EmptyHistory retry={timeline.retryHistory} unread={unread} label={timeline.emptyLabel} />
@@ -159,41 +178,60 @@ export function PositionPage({
               <PaneStrip>
                 {flows?.ask && <AskWhenShown ask={flows.ask} />}
                 {flows && (
-                  <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
-                    <LifetimeFlowsPanel
-                      read={flows.read}
-                      again={flows.ask ?? flows.again}
-                      unread={flows.unread}
-                      noReload={flows.noReload}
-                      undrawn={flows.undrawn}
-                      daysOnly={flows.timeline?.daysOnly != null}
-                      building={flows.building}
-                      explanation={flows.explanation}
-                      standing={flows.standing}
-                      totals={flows.totals}
-                      inText={flows.inText}
-                      liveOut={flows.liveOut}
-                      learnMore={flows.learnMore}
-                      outcome={flows.outcome}
-                      againstHolding={flows.againstHolding}
-                      scrubber={
-                        flows.timeline ? (
-                          // A chart in another token is another chart: its days and stops are its own.
-                          <LifetimeFlowsScrubber
-                            key={flows.timeline.unit?.symbol ?? ""}
-                            timeline={flows.timeline}
-                            series={flows.series}
-                          />
-                        ) : null
-                      }
-                    />
-                  </FlowsLevelsAskContext.Provider>
+                  <PartFault part="flows" on={[flows]} fallback={(f) => <NoCharts fault={f} />}>
+                    <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
+                      <LifetimeFlowsPanel
+                        read={flows.read}
+                        again={flows.ask ?? flows.again}
+                        unread={flows.unread}
+                        noReload={flows.noReload}
+                        undrawn={flows.undrawn}
+                        daysOnly={flows.timeline?.daysOnly != null}
+                        building={flows.building}
+                        explanation={flows.explanation}
+                        standing={flows.standing}
+                        totals={flows.totals}
+                        inText={flows.inText}
+                        liveOut={flows.liveOut}
+                        learnMore={flows.learnMore}
+                        outcome={flows.outcome}
+                        againstHolding={flows.againstHolding}
+                        scrubber={
+                          flows.timeline ? (
+                            // A chart in another token is another chart: its days and stops are its own.
+                            <LifetimeFlowsScrubber
+                              key={flows.timeline.unit?.symbol ?? ""}
+                              timeline={flows.timeline}
+                              series={flows.series}
+                            />
+                          ) : null
+                        }
+                      />
+                    </FlowsLevelsAskContext.Provider>
+                  </PartFault>
                 )}
               </PaneStrip>
               <PaneSplit
                 flows={flows ? null : isOff(flowsPart) ? FLOWS_PARTS.none : FLOWS_PARTS.unread}
-                map={featureOn(map)}
-                activity={featureOn(activity)}
+                map={
+                  mapNode && (
+                    <PanePart part="map" data={mapNode}>
+                      {mapNode}
+                    </PanePart>
+                  )
+                }
+                activity={
+                  activityPart?.head
+                    ? {
+                        ...activityPart,
+                        head: (
+                          <PanePart part="activity" data={activityPart.head}>
+                            {activityPart.head}
+                          </PanePart>
+                        ),
+                      }
+                    : activityPart
+                }
                 figureParts={figureTabs}
               >
                 {around ? around(list) : list}
@@ -237,10 +275,33 @@ function PageBody({
       >
         {heading}
         {waiting && <PageCover has={has} count={count} />}
-        <PageWaitingContext.Provider value={waiting}>{children}</PageWaitingContext.Provider>
+        <PageWaitingContext.Provider value={waiting}>
+          {
+            // Where a part throws on the server the browser draws the page, and its
+            // boundary holds the fault there.
+            <Suspense fallback={null}>{children}</Suspense>
+          }
+        </PageWaitingContext.Provider>
       </div>
     </>
   );
+}
+
+/** A part of the pane, drawn again over another event. */
+function PanePart({ part, data, children }: { part: string; data: unknown; children: ReactNode }) {
+  const card = useEventPaneState((s) => s.card);
+  return (
+    <PartFault part={part} on={[data, card]}>
+      {children}
+    </PartFault>
+  );
+}
+
+/** The whole flows panel could not be drawn: the pane's tabs say so. */
+function NoCharts({ fault }: { fault: PartFaultState }) {
+  const pane = useEventPane();
+  useLayoutEffect(() => pane?.set({ parts: faultParts(fault) }));
+  return <PartFaultLine className="py-3" />;
 }
 
 /** Starts the charts' read after the page has shown, where they show. Over the
