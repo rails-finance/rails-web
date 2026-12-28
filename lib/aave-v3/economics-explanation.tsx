@@ -122,6 +122,15 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     data.debt.exited.filter((l) => l.flowLabel === "Repaid by a debt swap"),
     valued,
   );
+  // And what the position's own supply repaid: the supply side's "Used to repay".
+  const debtRepaidFromSupply = sumScalar(
+    data.collateral.exited.filter((l) => l.flowLabel === "Used to repay"),
+    valued,
+  );
+  const repaidBy = [
+    { usd: debtRepaidFromSupply, words: "from its supply" },
+    { usd: debtRepaidBySwap, words: "by debt swaps" },
+  ].filter((p) => p.usd > 0);
   const interest = data.debt.interest && data.debt.interest.amount > 0 ? data.debt.interest : null;
   // Interest over the life: what is still owed on top of the principal, and
   // what the lanes no longer held (or held beside others) accrued and repaid.
@@ -156,6 +165,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   const OUT_WORDS: Record<string, string> = {
     Withdrawn: "withdrawn",
     "Sold to repay": "sold to repay debt",
+    "Used to repay": "used to repay debt",
     "Withdrawn and swapped": "withdrawn and swapped to the wallet",
     "Swapped to another asset": "swapped into another asset",
     "Sent to another account": "sent to another account",
@@ -165,8 +175,10 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   // In tokens because an event has no price near it, a side of several assets
   // has no one figure: their amounts do not add.
   const noNear = !valued && data.noNearPrice?.length ? data.noNearPrice : null;
+  const notRead = !valued && !noNear && data.priceNotRead?.length ? data.priceNotRead : null;
   const adds = (side: TowerSideData) =>
-    noNear == null || (sideSymbol(side) != null && new Set(sideLines(side).map((l) => l.symbol)).size === 1);
+    (noNear == null && notRead == null) ||
+    (sideSymbol(side) != null && new Set(sideLines(side).map((l) => l.symbol)).size === 1);
   const [collAdds, debtAdds] = [adds(data.collateral), adds(data.debt)];
 
   // The price change closes a side's sum in its own sentence, the term marked
@@ -196,21 +208,22 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
 
   const items: ReactNode[] = [];
 
-  if (collSupplied > 0 && collAdds) {
+  const collIn = [
+    { v: collSupplied, verb: "supplied", after: "" },
+    { v: collSwappedIn, verb: "bought", after: " with collateral swaps" },
+    { v: collReceived, verb: "received", after: " by transfer" },
+  ].filter((p) => p.v > 0);
+  if (collIn.length > 0 && collAdds) {
     // Deposited + received + earned − out = held now, as one sum.
     items.push(
       <span key="coll-flow">
-        {lead("Supplied")} <Fig>{fmt(collSupplied, valued, collSym)}</Fig>
-        {collSwappedIn > 0 && (
-          <>
-            , bought <Fig>{fmt(collSwappedIn, valued, collSym)}</Fig> with collateral swaps
-          </>
-        )}
-        {collReceived > 0 && (
-          <>
-            , received <Fig>{fmt(collReceived, valued, collSym)}</Fig> by transfer
-          </>
-        )}
+        {collIn.map((p, i) => (
+          <span key={p.verb}>
+            {i === 0 ? lead(`${p.verb[0].toUpperCase()}${p.verb.slice(1)}`) : `, ${p.verb}`}{" "}
+            <Fig>{fmt(p.v, valued, collSym)}</Fig>
+            {p.after}
+          </span>
+        ))}
         {collEarned > 0 && (
           <>
             {" "}
@@ -219,13 +232,14 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
               <>
                 {" "}
                 (
-                {earnedLines
-                  .map((l) =>
-                    opts.fullUsd && (l.usd ?? 0) < 0.5
+                {listWords(
+                  earnedLines.map((l) =>
+                    // Under half a dollar a figure in dollars would round to $0.
+                    (l.usd ?? 0) < 0.5
                       ? `${formatNumber(l.amount)} ${l.symbol}`
                       : `${usdOnly(l.usd ?? 0)} on ${l.symbol}`,
-                  )
-                  .join(" and ")}
+                  ),
+                )}
                 )
               </>
             ) : null}
@@ -288,15 +302,21 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
         {debtRepaid > 0 && (
           <>
             , then <Fig>{fmt(debtRepaid, valued, debtSym)}</Fig> repaid
-            {debtRepaidBySwap > 0 ? (
-              debtRepaidBySwap >= debtRepaid - 0.005 ? (
-                <> by debt swaps</>
-              ) : (
-                <>
-                  {" "}
-                  (<Fig>{fmt(debtRepaidBySwap, valued, debtSym)}</Fig> of it by debt swaps)
-                </>
-              )
+            {repaidBy.length === 1 && repaidBy[0].usd >= debtRepaid - 0.005 ? (
+              <> {repaidBy[0].words}</>
+            ) : repaidBy.length > 0 ? (
+              <>
+                {" "}
+                (
+                {repaidBy.map((p, i) => (
+                  <span key={p.words}>
+                    {i > 0 && " and "}
+                    <Fig>{fmt(p.usd, valued, debtSym)}</Fig> {i === 0 && "of it "}
+                    {p.words}
+                  </span>
+                ))}
+                )
+              </>
             ) : null}
           </>
         )}
@@ -319,7 +339,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (currentColl > 0 && collSupplied <= 0 && collAdds) {
+  if (currentColl > 0 && collIn.length === 0 && collAdds) {
     items.push(
       <span key="current">
         The position currently holds <Fig>{fmt(currentColl, valued, collSym)}</Fig> supplied.
@@ -345,8 +365,9 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       items.push(
         <span key="liq-net">
           Liquidations took {tokenList(data.collateral.liquidated)} of collateral to clear{" "}
-          {tokenList(data.debt.liquidated.filter((l) => !isWrittenOff(l)))} of debt, a net {signedUsd(net)} to the
-          borrower; the liquidation&apos;s card sets out the bonus and the {treasury} treasury&apos;s fee.
+          {tokenList(data.debt.liquidated.filter((l) => !isWrittenOff(l)))} of debt, a net{" "}
+          <span className="whitespace-nowrap">{signedUsd(net)}</span> to the borrower; the liquidation&apos;s card sets
+          out the bonus and the {treasury} treasury&apos;s fee.
         </span>,
       );
     else
@@ -355,8 +376,8 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
           Liquidations took {taken} of collateral to clear{" "}
           {tokenList(data.debt.liquidated.filter((l) => !isWrittenOff(l)))} of debt:{" "}
           <Fig>{fmt(collLiquidated, valued, collSym)}</Fig> against <Fig>{fmt(debtLiquidated, valued, debtSym)}</Fig>
-          {data.flowsPricedAtEvents ? " at the prices of the day" : ""}, a net {signedUsd(net)} to the borrower: the
-          liquidation bonus
+          {data.flowsPricedAtEvents ? " at the prices of the day" : ""}, a net{" "}
+          <span className="whitespace-nowrap">{signedUsd(net)}</span> to the borrower: the liquidation bonus
           {data.liquidationFeeZero
             ? `, all of it to the liquidator (the ${treasury} protocol fee on the bonus was 0)`
             : split.length > 0
@@ -372,10 +393,18 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (valued && !data.flowsPricedAtEvents && (Math.abs(collPrice) >= 0.5 || Math.abs(debtPrice) >= 0.5)) {
+  for (const why of ["no-near", "not-read"] as const) {
+    const of = (data.interestUnpriced ?? []).filter((i) => i.why === why);
+    if (of.length === 0) continue;
+    const sides = [...new Set(of.filter((i) => i.withheld).map((i) => i.side))];
+    const amounts = listWords(of.map((i) => `${formatNumber(i.amount)} ${i.symbol}`));
     items.push(
-      <span key="price-missing">
-        Some events here have no price at their block, so their amounts are valued at the latest price.
+      <span key={`interest-${why}`}>
+        The dollar figures leave out {amounts} of interest:{" "}
+        {why === "no-near"
+          ? `no price is stored within ${NEAR_DAYS} days of it.`
+          : "the price it built up at was not read."}
+        {sides.length > 0 && ` Without it, no change in price is given for the ${listWords(sides)}.`}
       </span>,
     );
   }
@@ -401,8 +430,10 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     items.push(
       <span key="token-units">
         {noNear
-          ? `Bars are shown in token units rather than USD because ${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it.`
-          : `Bars are shown in token units rather than USD because ${label} has no on-chain price captured for one or more of the assets involved.`}
+          ? `These amounts are in tokens because ${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it.`
+          : notRead
+            ? `These amounts are in tokens because the price at an event of ${listWords(notRead)} was not read.`
+            : `These amounts are in tokens because ${label} has no on-chain price captured for one or more of the assets involved.`}
       </span>,
     );
   }
@@ -430,7 +461,8 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
   const shows = (flag: boolean) => data == null || flag;
   const exitedLabels = new Set((data?.collateral.exited ?? []).map((l) => l.flowLabel ?? "Withdrawn"));
   const hasPriceChange = !!(data?.collateral.priceChange || data?.debt.priceChange);
-  const hasOtherOut = [...exitedLabels].some((l) => l !== "Withdrawn");
+  const hasUsedToRepay = exitedLabels.has("Used to repay");
+  const hasOtherOut = [...exitedLabels].some((l) => l !== "Withdrawn" && l !== "Used to repay");
   const hasSwapIn = (data?.collateral.received ?? []).some((l) => l.flowLabel === "Swapped in");
   const hasSwapRepaid = (data?.debt.exited ?? []).some((l) => l.flowLabel === "Repaid by a debt swap");
   const hasLiquidated = (data?.collateral.liquidated.length ?? 0) > 0 || (data?.debt.liquidated.length ?? 0) > 0;
@@ -465,6 +497,14 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
             {
               bold: "Other ways out",
               text: `${opts.swaps === false ? "collateral" : "collateral swapped into another asset, sold in a repay with collateral, withdrawn and swapped, or"} sent to another account as an ${opts.token ?? "aToken"} transfer has a separate row. A transfer to the WETH gateway counts as withdrawn: the gateway withdraws it as ETH in the same transaction.`,
+            },
+          ]
+        : []),
+      ...(shows(hasUsedToRepay)
+        ? [
+            {
+              bold: "Used to repay",
+              text: `a debt can be repaid with what is supplied of the same asset, with no tokens from the wallet. One repayment then lowers both sides: it is in "Used to repay" on the supply side and in "Repaid" on the debt side.`,
             },
           ]
         : []),

@@ -8,7 +8,7 @@
 // transfers are "Received by transfer" and "Sent to another account", a
 // transfer to the Spark WETH gateway is a withdrawal, and one to the Spark
 // treasury inside a liquidation is that liquidation's fee. Each flow is valued
-// at the oracle price its event carries, else today's; balances and what is
+// at the oracle price its event carries or the nearest within 7 days; balances and what is
 // held now at SparkLend's own oracle (IAaveOracle.getAssetPrice) today.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -141,6 +141,8 @@ export function computeSparkEconomics(
   precomputedLifetime?: ReserveFlows[],
   /** Per lane: the net its events moved beside the chain balance (decision 0033). */
   laneInterest?: readonly AaveLaneInterest[] | null,
+  /** `computeAaveV3Economics`' own. */
+  past?: Parameters<typeof computeAaveV3Economics>[5],
 ): AaveV3TowerData {
   const data = computeAaveV3Economics(
     view,
@@ -148,6 +150,7 @@ export function computeSparkEconomics(
     SPARK_VOCABULARY,
     lifetimeOf(events, precomputedLifetime),
     laneInterest,
+    { rowsWhole: precomputedLifetime == null, ...past },
   );
   return sparkTowerWords(data, view);
 }

@@ -298,7 +298,7 @@ function supplyInterest(captions: AaveV3CardCaptions | null): string[] {
   const lines: string[] = [];
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, counted from when the balance last started from zero`,
+      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, at today's price, counted from when the balance last started from zero`,
     );
   }
   return lines;
@@ -308,7 +308,7 @@ function debtInterest(captions: AaveV3CardCaptions | null): string[] {
   const lines: string[] = [];
   if (captions?.debtInterestUsd != null && captions.debtInterestUsd >= 0.01) {
     lines.push(
-      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, counted from when the debt last started from zero`,
+      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, at today's price, counted from when the debt last started from zero`,
     );
   }
   return lines;
