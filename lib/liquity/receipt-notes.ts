@@ -1,5 +1,8 @@
 // What a Liquity V2 figure is, in words that hold no values, so each is the
-// same on every Trove (scripts/test/receipt-notes.test.mjs). With the inspector
+// same on every Trove (scripts/test/receipt-notes.test.mjs). The overviews of
+// Liquity V1 and the forks share some of these builders
+// (liquity-family-first-view.tsx, and the debt in dollars on the forks' card),
+// so a note used there has to hold for them too. With the inspector
 // on they stand at the head of the figure's receipt, over its real figures
 // (components/shared/prov-inspector.tsx), and a table's column heading opens
 // its words alone, since each row has its own values. `working` is for a
@@ -45,7 +48,7 @@ export const TROVE_NOTES = note({
     says: "What the debt would cost over a year if the rates and the debt stayed as they are. The delegate's fee is on top of the interest.",
   },
   peakDebt: {
-    says: "The most the Trove has owed: the largest debt after any of its events, or just before a repayment, when the interest up to then is in it.",
+    says: "The most the Trove has owed, taken after any event or just before a repayment, with the interest up to then.",
   },
   peakCollateral: {
     says: "The most collateral the Trove has held after any of its events, or just before a repayment.",
@@ -62,10 +65,10 @@ export const TROVE_NOTES = note({
     working: "the debt each redemption cleared, added up",
   },
   interestPaid: {
-    says: "The interest and fees the Trove was charged over its life: what left the debt, less what was borrowed.",
+    says: "The interest and fees the Trove was charged over its life: the debt it repaid, had redeemed or had cleared by a liquidation, less what it borrowed.",
   },
   interestToDate: {
-    says: "The interest and fees the Trove has been charged so far: what has left the debt and what is still owed, less what was borrowed.",
+    says: "The interest and fees the Trove has been charged so far: the debt it has repaid or had redeemed, and what it still owes, less what it borrowed.",
   },
   collateralSeized: {
     says: "The collateral the liquidation took from the Trove. What was left over for the owner to claim is not in it.",
@@ -115,5 +118,5 @@ export const TABLE_NOTES = note({
     says: "Collateral from liquidations that the deposit can claim, and what it is worth at the price in the branch's price feed. For a deposit that has ended, the collateral it was paid.",
     working: "collateral to claim × price",
   },
-  boldYield: { says: "The BOLD this deposit has been paid, at its deposits, withdrawals and claims." },
+  boldYield: { says: "The BOLD this deposit has been paid, as it was added to, drawn from or claimed." },
 });
