@@ -271,13 +271,18 @@ export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
     return (
       <PriceChipShell key={p.symbol} bare title={flipped ? todayChipTitle(p.symbol) : p.title} figure={p.figure}>
         {p.named ? (
-          <span className="inline-flex flex-wrap items-center justify-end gap-x-1 font-normal tabular-nums text-rb-500">
-            <span className="inline-flex items-center gap-1">
+          // The dot hangs past the price into the gap before the note. With
+          // the note on its own line the price ends at the box's right edge,
+          // and the clip, open by a receipt pill's 4px, hides the dot.
+          <span className="inline-flex flex-wrap items-center justify-end gap-x-3 font-normal tabular-nums text-rb-500 [clip-path:inset(-8px_-4px_-8px_-8px)]">
+            <span className="relative inline-flex items-center gap-1">
               {icon}
               {p.symbol} {chip}
-              <span className="text-rb-400">·</span>
+              <span className="absolute left-full pl-1.25" data-price-dot="">
+                ·
+              </span>
             </span>
-            <span className="whitespace-normal text-rb-400">{flipped ? "latest block" : p.named.note}</span>
+            <span className="whitespace-normal">{flipped ? "latest block" : p.named.note}</span>
           </span>
         ) : (
           chip
