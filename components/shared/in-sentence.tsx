@@ -11,13 +11,26 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { shortAddress } from "@/lib/shared/asset-roster";
 
-/** "unit": in a sentence, with the space before the ticker already drawn. */
-const InSentenceContext = createContext<false | "words" | "unit">(false);
+/** "unit": in a sentence, with the space before the ticker already drawn.
+ *  "amounts": only an amount's unit is its ticker; an icon on its own stays. */
+const InSentenceContext = createContext<false | "words" | "unit" | "amounts">(false);
 
-export const useInSentence = (): boolean => useContext(InSentenceContext) !== false;
+export const useInSentence = (): boolean => {
+  const mode = useContext(InSentenceContext);
+  return mode === "words" || mode === "unit";
+};
+
+/** An amount's unit is its ticker here: in a sentence, or in a lower figure. */
+export const useTickerUnit = (): boolean => useContext(InSentenceContext) !== false;
 
 export function InSentence({ children }: { children: ReactNode }) {
   return <InSentenceContext.Provider value="words">{children}</InSentenceContext.Provider>;
+}
+
+/** A figure on its own: its amount's unit is the ticker, and an icon that names
+ *  something else (whose price a figure is) stays an icon. */
+export function TickerUnits({ children }: { children: ReactNode }) {
+  return <InSentenceContext.Provider value="amounts">{children}</InSentenceContext.Provider>;
 }
 
 /** What a press in a sentence opens (the asset panel, a sheet, a modal): its

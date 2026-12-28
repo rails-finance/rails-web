@@ -25,7 +25,7 @@ import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { StandingSlot } from "@/components/shared/event-pane";
-import { InSentence } from "@/components/shared/in-sentence";
+import { InSentence, TickerUnits } from "@/components/shared/in-sentence";
 import { StandingMore } from "@/components/shared/standing-more";
 import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
@@ -465,7 +465,7 @@ export function Figure({ figure: f, topline }: { figure: FirstViewFigure; toplin
         </div>
       ) : (
         <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">
-          <InSentence>{f.value}</InSentence>
+          <TickerUnits>{f.value}</TickerUnits>
         </div>
       )}
       {f.under && !f.pending && (
