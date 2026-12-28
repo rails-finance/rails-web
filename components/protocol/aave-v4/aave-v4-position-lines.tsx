@@ -5,7 +5,7 @@
 // its receipt. Base's Explanation and the Ethereum page say these.
 
 import type { ReactNode } from "react";
-import { Prov } from "@/components/shared/provenance";
+import { Prov, type Provenance } from "@/components/shared/provenance";
 import { V4_WORDS } from "@/lib/aave-v4/event-templates";
 import { fmtUsd } from "@/lib/aave-v4/format";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
@@ -33,19 +33,22 @@ export function joinSymbols(syms: string[]): string {
 /** The interest bullet: the card's two interest aggregates (its stat
  *  footnotes, bold) where each is a cent or more, with the caveat when part
  *  of the position came through a swap aggregator. */
-export function interestBullet(pnl: AaveV4InterestPnl | null | undefined): ReactNode | null {
+export function interestBullet(
+  pnl: AaveV4InterestPnl | null | undefined,
+  receipts: { supply: Provenance; debt: Provenance } = { supply: SUPPLY_INTEREST_PROV, debt: BORROW_INTEREST_PROV },
+): ReactNode | null {
   if (!pnl) return null;
   if (!pnl.hasData) return pnl.unattributed ? positionNodes("interest_unknown") : null;
-  const earned = pnl.assets.reduce((sum, a) => sum + a.supplyInterestUsd, 0);
-  const paid = pnl.assets.reduce((sum, a) => sum + a.borrowInterestUsd, 0);
+  const earned = pnl.assets.reduce((sum, a) => sum + (a.supplyInterestUsd ?? 0), 0);
+  const paid = pnl.assets.reduce((sum, a) => sum + (a.borrowInterestUsd ?? 0), 0);
   const earned_usd = (
     <H>
-      <Prov info={SUPPLY_INTEREST_PROV}>{usd(earned)}</Prov>
+      <Prov info={receipts.supply}>{usd(earned)}</Prov>
     </H>
   );
   const paid_usd = (
     <H>
-      <Prov info={BORROW_INTEREST_PROV}>{usd(paid)}</Prov>
+      <Prov info={receipts.debt}>{usd(paid)}</Prov>
     </H>
   );
   const part = pnl.unattributed;

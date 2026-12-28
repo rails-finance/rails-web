@@ -68,7 +68,12 @@ function rest(
   usd: number | null,
   held: number | null,
   word: string,
-  { idle, grows, withInterest }: { idle?: boolean; grows?: string; withInterest?: "marked" | "plain" } = {},
+  {
+    idle,
+    grows,
+    interest,
+    marked,
+  }: { idle?: boolean; grows?: string; interest?: FlowPhrases["interestInRest"]; marked?: boolean } = {},
 ): ReactNode {
   if (usd == null || held == null || Math.abs(usd) < REST_USD) return null;
   const open = held >= REST_USD;
@@ -82,10 +87,11 @@ function rest(
   return (
     <>
       {" "}
-      {withInterest === "plain" ? (
-        "Price moves and interest"
-      ) : withInterest ? (
-        <Term note="price-moves">Price moves and interest</Term>
+      {interest ? (
+        <>
+          {marked ? <Term note="price-moves">Price moves</Term> : "Price moves"}
+          {interest === "joined" && " and interest"}
+        </>
       ) : grows ? (
         `Later ${grows}`
       ) : (
@@ -132,7 +138,8 @@ export function FlowsBullets({
       ? rest(restOf(sums, into, out, held[side]), held[side], word, {
           ...(side === "debt" ? { grows: phrases.debtGrows } : { idle: phrases.collIdle }),
           // The note opens once, at the first side.
-          withInterest: phrases.interestInRest && (side === "collateral" ? "marked" : "plain"),
+          interest: side === "debt" ? (phrases.debtInterestInRest ?? phrases.interestInRest) : phrases.interestInRest,
+          marked: side === "collateral",
         })
       : null;
   const noColl = held?.collateral === null && collIn.length > 0;

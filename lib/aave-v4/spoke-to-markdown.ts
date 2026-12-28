@@ -302,15 +302,19 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   // ── Economics ──
   const econ: string[] = [];
   const pnl = card.interestPnl;
-  if (pnl?.hasData && sidesDrawn) {
-    const verb = pnl.netUsd >= 0 ? "earned" : "paid";
-    econ.push(`- **Net interest carry:** ${usd(Math.abs(pnl.netUsd))} ${verb} (earned interest − accrued interest)`);
+  if (pnl && pnl.assets.length > 0 && sidesDrawn) {
+    const worth = (v: number | null) => (v == null ? "the price it built up at was not read" : usd(v));
+    econ.push(
+      pnl.netUsd == null
+        ? "- **Interest over its life:**"
+        : `- **Net interest carry:** ${usd(Math.abs(pnl.netUsd))} ${pnl.netUsd >= 0 ? "earned" : "paid"} (earned interest − accrued interest)`,
+    );
     for (const a of pnl.assets) {
       if (a.supplyInterest > 0) {
-        econ.push(`  - ${a.symbol}: +${amt(a.supplyInterest)} earned (${usd(a.supplyInterestUsd)})`);
+        econ.push(`  - ${a.symbol}: +${amt(a.supplyInterest)} earned (${worth(a.supplyInterestUsd)})`);
       }
       if (a.borrowInterest > 0) {
-        econ.push(`  - ${a.symbol}: −${amt(a.borrowInterest)} paid (${usd(a.borrowInterestUsd)})`);
+        econ.push(`  - ${a.symbol}: −${amt(a.borrowInterest)} paid (${worth(a.borrowInterestUsd)})`);
       }
     }
     if (pnl.unattributed) {

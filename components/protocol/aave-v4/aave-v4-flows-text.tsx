@@ -12,22 +12,29 @@ import { flowSums, heldNow, unpricedFlows, type FlowPhrases } from "@/lib/shared
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 
 const PHRASES: FlowPhrases = {
-  collIn: [["deposited", "supplied {}"]],
+  collIn: [
+    ["deposited", "supplied {}"],
+    ["interestEarned", "earned {} of interest"],
+  ],
   collOut: [
     ["withdrawn", "{} withdrawn"],
     ["liquidatedCollateral", "{} seized in liquidations"],
   ],
-  debtIn: [["borrowed", "borrowed {}"]],
+  debtIn: [
+    ["borrowed", "borrowed {}"],
+    ["interestCharged", "accrued {} of interest"],
+  ],
   debtOut: [
     ["repaid", "{} repaid"],
     ["liquidatedDebt", "{} repaid by liquidators"],
   ],
-  interestInRest: true,
+  interestInRest: "joined",
 };
 
 export function AaveV4FlowsText({
   timeline,
   liveRead,
+  interest,
   liqNet,
   gasEth,
   peaks,
@@ -36,19 +43,33 @@ export function AaveV4FlowsText({
   timeline: FlowTimeline | null;
   /** The live balances and the oracle's prices now are both in. */
   liveRead: boolean;
+  /** Each side's over its life, at the prices it built up at; null where it
+   *  cannot be told apart from price moves. */
+  interest: { supply: number | null; debt: number | null };
   liqNet: ReturnType<typeof useAaveV4LifetimeTotals>["liqNet"];
   /** Null where an event has no gas recorded. */
   gasEth: number | null;
   peaks: ReactNode;
 }) {
   const noPrice = timeline ? unpricedFlows(timeline) : 0;
+  const held = timeline && noPrice === 0 ? heldNow(timeline, liveRead) : null;
+  const [earned, charged] = held ? [interest.supply, interest.debt] : [null, null];
+  const phrases: FlowPhrases = {
+    ...PHRASES,
+    interestInRest: earned == null ? "joined" : "named",
+    debtInterestInRest: charged == null ? "joined" : "named",
+  };
   return (
     <ul className="space-y-2" data-aave-v4-flows-text="" data-anatomy="F14">
       {timeline && (
         <FlowsBullets
-          sums={flowSums(timeline)}
-          phrases={PHRASES}
-          held={noPrice > 0 ? null : heldNow(timeline, liveRead)}
+          sums={{
+            ...flowSums(timeline),
+            ...(earned && earned >= 0.01 ? { interestEarned: earned } : {}),
+            ...(charged && charged >= 0.01 ? { interestCharged: charged } : {}),
+          }}
+          phrases={phrases}
+          held={held}
           lifetimeMarked
         />
       )}

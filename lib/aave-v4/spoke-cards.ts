@@ -131,14 +131,15 @@ export interface AaveEconomicsResult {
    *  scarred the life before it (the scar is the triangle, not the ending). */
   lastAction: string;
   /** Largest the spoke's combined collateral ever was at a SINGLE moment, in
-   *  USD at current prices — the running token balances across all reserves,
-   *  summed and priced at every event, maxed over the timeline. This is a real
+   *  USD — the running token balances across all reserves,
+   *  summed at every event with each reserve at the price its last event by
+   *  then carried, maxed over the timeline. This is a real
    *  high-water mark: unlike Σ(per-asset peak) it never exceeds a value the
    *  portfolio actually held, since per-asset peaks can occur at different times
    *  (and would sum to a moment that never existed). Event-derived history —
    *  the chain overlay deliberately doesn't recompute it. */
   peakSupplyUsd: number;
-  /** Peak combined debt at a single moment, in USD at current prices. See
+  /** Peak combined debt at a single moment, in USD. See
    *  `peakSupplyUsd`. */
   peakDebtUsd: number;
   /** Each peak's rows: the amounts held at it and each reserve's price, the
@@ -371,23 +372,27 @@ export interface AaveSpokeCardInfo {
 
 /** Per-asset realized interest for the position, derived as
  *  `chain-state current balance − net principal moved`. Token figures are
- *  exact (no rate needed); USD is the token figure at the current price. */
+ *  exact (no rate needed); USD is the token figure at the current price, which
+ *  the Ethereum page replaces with the prices it built up at
+ *  (lib/aave-v4/past-interest.ts). */
 export interface AaveV4AssetInterest {
   symbol: string;
   /** Supply interest earned, in underlying tokens (≥ 0 in normal operation). */
   supplyInterest: number;
   /** Borrow interest paid, in underlying tokens (≥ 0 in normal operation). */
   borrowInterest: number;
-  supplyInterestUsd: number;
-  borrowInterestUsd: number;
+  /** Null where a part of it has no price (lib/aave-v4/past-interest.ts). */
+  supplyInterestUsd: number | null;
+  borrowInterestUsd: number | null;
 }
 
 export interface AaveV4InterestPnl {
   /** Assets with a non-dust, reliable interest figure on at least one leg. */
   assets: AaveV4AssetInterest[];
   /** Σ supplyInterestUsd − Σ borrowInterestUsd across reliable assets — the
-   *  net carry ("Total Earnings" analogue). Negative = paid more than earned. */
-  netUsd: number;
+   *  net carry ("Total Earnings" analogue). Negative = paid more than earned.
+   *  Null where one has no dollars. */
+  netUsd: number | null;
   /** True when at least one priced asset produced a usable figure. */
   hasData: boolean;
   /** True when the position holds a chain-state balance whose principal isn't in
@@ -684,8 +689,8 @@ export function calculateAaveEconomics(
   // Populated from the historic price plumbed on each event's context
   // (ctx.price / ctx.collateralPrice / ctx.debtPrice, sourced from the MV's
   // at-or-before lookup). The peaks below are valued from this map so a settled
-  // record stays fixed in the money of its era; current prices are only a
-  // fallback for reserves whose events carry no historic price.
+  // record stays fixed in the money of its era; a moment holding a reserve with
+  // no such price yet is passed over.
   const reservePrice = new Map<string, number>();
   // The block each reserve's price was read at: its last priced event's.
   const reservePriceBlock = new Map<string, number>();
