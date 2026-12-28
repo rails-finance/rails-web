@@ -18,9 +18,9 @@
 //
 // A repay made with aTokens (`repayWithATokens`, or Repay with `useATokens`)
 // burns the wallet's aTokens in the debt's asset: the debt side books it as
-// Repaid and the collateral side as "Used to repay". The ledger's classifiers
+// Repaid and the collateral side as "Used to repay". The classifiers
 // (`aaveV3EventLegs`, `sparkEventLegs`) give the debt leg only;
-// `withATokenRepayLeg` adds the collateral one, and the server's port gives
+// `withATokenRepayLeg` adds the collateral one here and in the ledger, and the server's port gives
 // both (`rowLegs`).
 
 import { inChainOrder } from "@/lib/shared/event-order";
@@ -49,6 +49,7 @@ import { AAVE_V3_SERVED_NOTE, aaveV3PriceNote } from "./price-notes";
 import {
   aaveV3EventLegs,
   aaveV3LiquidationTxs,
+  withATokenRepayLeg,
   type AaveV3EventLeg,
   type FlowLeg,
   type ReserveFlows,
@@ -162,11 +163,7 @@ export const AAVE_V3_FLOW_BUCKETS: FlowBucket[] = [
   },
 ];
 
-/** A leg of the scrubber's flows: the ledger's legs, and the collateral a
- *  repay made with aTokens used, which the ledger does not count. */
-export type SeriesFlowLeg = FlowLeg | "usedToRepay";
-export type FlowEventLeg = Omit<AaveV3EventLeg, "leg"> & {
-  leg: SeriesFlowLeg | null;
+export type FlowEventLeg = AaveV3EventLeg & {
   /** Where the leg's price comes from, where it is not the market's oracle
    *  (an Aave V4 Chainlink entry). */
   priceSource?: string;
@@ -176,7 +173,7 @@ export type FlowEventLeg = Omit<AaveV3EventLeg, "leg"> & {
  *  then carry their parts, and a leg with no price at its block is unpriced. */
 export type LegPriceNote = (l: FlowEventLeg, block: number) => string;
 
-const BUCKET_OF: Record<SeriesFlowLeg, string> = {
+const BUCKET_OF: Record<FlowLeg, string> = {
   supplied: "deposited",
   transferredIn: "received",
   swappedIn: "swappedIn",
@@ -204,8 +201,7 @@ const BUCKET_OF: Record<SeriesFlowLeg, string> = {
 export function lifetimeFromSeries(series: FlowSeries): ReserveFlows[] | undefined {
   if (!series.lifetime?.length) return undefined;
   const legOf: Record<string, FlowLeg> = { repaidWithCollateral: "repaid" };
-  // The ledger has no leg for the collateral a repay with aTokens used.
-  for (const [leg, bucket] of Object.entries(BUCKET_OF)) if (leg !== "usedToRepay") legOf[bucket] = leg as FlowLeg;
+  for (const [leg, bucket] of Object.entries(BUCKET_OF)) legOf[bucket] = leg as FlowLeg;
   const out = new Map<string, ReserveFlows>();
   const get = (asset: string): ReserveFlows => {
     const symbol = series.assets[asset]?.symbol ?? asset.slice(0, 8);
@@ -382,17 +378,6 @@ export function aaveV3FlowEvents(
 
 /** An Aave V3 leg's price: the market's oracle at the event's block. */
 const aaveV3LegPriceNote: LegPriceNote = (l, block) => aaveV3PriceNote("the market's AaveOracle", l.symbol, block);
-
-/** The collateral leg of a repay made with aTokens, added to the ledger's
- *  legs for that event: the repaid leg's asset, amount and price, on the
- *  collateral side. A repay-with-collateral swap is a swap event and keeps
- *  its own legs. */
-export function withATokenRepayLeg(ev: BaseActivityEvent, legs: AaveV3EventLeg[]): FlowEventLeg[] {
-  const ctx = ev.context?.data as { eventType?: string; useATokens?: boolean } | undefined;
-  if (ctx?.eventType !== "repay" || ctx.useATokens !== true) return legs;
-  const repaid = legs.find((l) => l.leg === "repaid" && !l.fromCollateral);
-  return repaid ? [...legs, { ...repaid, leg: "usedToRepay" }] : legs;
-}
 
 /** An Aave V3 event's legs for the scrubber (rails-server `rowLegs`). */
 export function aaveV3FlowLegs(ev: BaseActivityEvent, liqTxs: Set<string | undefined>): FlowEventLeg[] {

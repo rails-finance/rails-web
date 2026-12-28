@@ -50,7 +50,7 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
 import { figureTabWords, openFigureTab, openPaneTab, paneBody, paneReadLands, selectRow } from "./lib/event-pane.mjs";
-import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
+import { shownRoute, passExit, pausedReason } from "./lib/shown-chains.mjs";
 
 /** The families whose cards open in place and whose events have a page of
  *  their own (lib/shared/event-landing.ts names the others), each with a
@@ -115,10 +115,12 @@ function check(name, ok, detail = "") {
   return ok;
 }
 
-// A subject on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
+// A subject on a paused chain (PAUSED_CHAINS) serves the paused page, so it is
+// skipped and printed as paused, as across the pass; the run ends PASS or FAIL
+// on the subjects it reads.
 const shown = (s) => shownRoute(s.path);
 for (const s of SUBJECTS.filter((s) => !shown(s)))
-  notChecked(`${s.name}: a card opened in place (a, c, e, f, g) and its event page (d)`);
+  console.log(pausedReason(`skipped ${s.name}: a card opened in place (a, c, e, f, g) and its event page (d)`));
 
 const browser = await chromium.launch();
 

@@ -68,6 +68,8 @@ const beforeNames = (s) =>
     .replace(/(?:<!-- -->)? <svg\b[^>]*data-out-arrow=""[^>]*>.*?<\/svg>/g, " ↗")
     // An asset's popover button names what it opens (28 Dec 2026).
     .replaceAll(' aria-haspopup="dialog"', "")
+    // A cluster of icons names its assets for a position's copy (ui-jobs 1244).
+    .replace(/ data-asset-cluster="[^"]*"/g, "")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter
     // stamp, and an LP share's placeholder draws "LP" where it drew "P".
     // No captured answer draws svpETH from 20px, whose disc the stamp also replaced.

@@ -39,7 +39,6 @@ import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { pwnExports } from "@/components/protocol/pwn/pwn-export-menu";
 import { loanCostProv, viewFromSummary } from "@/components/protocol/pwn/pwn-position-card";
-import { PwnPositionExplanation } from "@/components/protocol/pwn/pwn-position-explanation";
 import { usePwnFlows } from "@/hooks/usePwnFlows";
 import { accrueTo, isAccruing, loanCost, loanDeadlineAt, loanDueAt, pwnLoanState } from "@/lib/pwn/economics";
 import { PwnDeadlinePassedRow } from "@/components/protocol/pwn/pwn-loan-clock";
@@ -565,7 +564,6 @@ export default function PwnLoanView({
           <PositionsLegSlot status={positionsLeg} onRetry={retry} />
         )
       }
-      explanation={view && <PwnPositionExplanation v={view} wallet={wallet} />}
       view={view}
       events={pwnEvents}
       flows={flows}

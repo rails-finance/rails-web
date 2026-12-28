@@ -37,7 +37,7 @@ const read = (over) => {
   const [head, line] = eventsToCsv([event]).split("\r\n");
   return {
     flows: event.flows,
-    csv: line.split(",")[head.split(",").indexOf("Token Flows")],
+    csv: line.split(",")[head.split(",").indexOf("Token Flows (+ into the position)")],
     heading: makerdaoEventHeading(event),
     image: eventCardModel(event, { session: "makerdao", subject: "1" }).flows,
   };

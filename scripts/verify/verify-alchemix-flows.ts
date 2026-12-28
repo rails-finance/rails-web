@@ -37,7 +37,6 @@ import {
   AX,
   ALCHEMIX_MYT_KEY,
   alchemixFlowEvents,
-  alchemixFlowFacts,
   alchemixFlowReplay,
   alchemixFlowTimeline,
   alchemixFocusEvents,
@@ -238,7 +237,7 @@ test("a redemption's legs are the difference of its two readings", () => {
   const drawn = replay(f).replayed.filter((r) => r.ev.kind === "redemption").length;
   assert.equal(all, 76);
   assert.equal(drawn, 28);
-  assert.equal(alchemixFlowFacts(replay(f)).redemptions, 28);
+  assert.equal(replay(f).replayed.filter((r) => r.ev.kind === "redemption" && r.legs.length > 0).length, 28);
 });
 
 test("a close leaves nothing: its shares paid the debt, the rest came back, and the debt it paid is the reading before", () => {
@@ -266,8 +265,10 @@ test("a repay's shares come from the caller's wallet: only its fee is a collater
   for (const name of ["open-repaid", "base-repaid"]) {
     const f = fx(name);
     const rp = replay(f);
-    const facts = alchemixFlowFacts(rp);
-    assert.ok(facts.repays > 0 && facts.repaySharesIn > 0, `${name}: repays`);
+    assert.ok(
+      rp.rows.some((r) => r.kind === "repay" && r.outsideShares > 0),
+      `${name}: repays`,
+    );
     for (const r of rp.replayed) {
       if (r.ev.kind !== "repay") continue;
       repays++;

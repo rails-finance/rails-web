@@ -12,7 +12,7 @@
 // cannot show. The spine carries the figures. The event page's card (mode
 // "title") keeps the signed amounts.
 
-import type { AssetFlow, MoonwellContext } from "@/lib/shared/types/event-shape";
+import type { AssetFlow, BaseActivityEvent, MoonwellContext } from "@/lib/shared/types/event-shape";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import { cTokenT1Caption, cTokenT1Kind } from "@/lib/compound-v2/head-words";
@@ -77,6 +77,21 @@ export function moonwellTransferOutLead(
   if (!ctx.counterparty) return "to";
   if (mtoken != null && ctx.counterparty === mtoken.toLowerCase()) return `to the ${mSym} market`;
   return moonwellToLiquidator(ctx, wallet) ? "to the liquidator" : "to";
+}
+
+/** An event's timeline head as one line, a transfer's other account named.
+ *  `mSym`: its market's mToken label. */
+export function moonwellEventCaption(
+  event: BaseActivityEvent & { context: { data: MoonwellContext } },
+  mtoken: string | undefined,
+  mSym: string,
+): string {
+  const ctx = event.context.data;
+  return moonwellT1Caption(
+    ctx,
+    event.actionLabel,
+    ctx.eventType === "transfer_out" ? moonwellTransferOutLead(ctx, event.wallet, mtoken, mSym) : undefined,
+  );
 }
 
 export function useMoonwellHeadSpec({

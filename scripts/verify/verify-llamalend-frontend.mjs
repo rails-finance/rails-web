@@ -762,15 +762,12 @@ try {
     `hasLoan ${inbandLive.hasLoan}, chainStale ${inbandLive.chainStale}, outcome "${inbandOutcome}"`,
   );
   check("inband: opening row prices its first band at 83,966.3", firstBand.test(openText));
+  // How band prices move and who the interest goes to is in Learn more
+  // (scripts/test/llamalend-position-page.test.mjs).
   check(
-    "inband: the position today in full says band prices rise with interest",
-    /Band prices rise with the market's interest/.test(flowsText),
+    "inband: the text counts what soft liquidation received",
+    /In soft liquidation it received [\d.,]+[KM]? crvUSD for the collateral sold/.test(flowsText),
   );
-  check(
-    "inband: flows put the converted balance on the collateral bar",
-    /from those sales is on the collateral bar: received, spent, put to the debt, withdrawn or seized/.test(flowsText),
-  );
-  check("inband: mint market line in the position today in full", /This is a mint market/.test(flowsText));
   check("inband: opening row reads Opened loan", /Opened loan/.test(openText));
   await p2.close();
 
@@ -807,7 +804,6 @@ try {
     /Closed loan/.test((await rowById(p3, closedFirst).textContent()) ?? "") &&
       /Repaid 18,701\.005 crvUSD of the position’s debt, clearing/.test(body),
   );
-  check("reopen: lend market line in the position today in full", /This is a lend market/.test(await readFlows(p3)));
   await p3.close();
 
   const SPOT = {
@@ -871,10 +867,6 @@ try {
       body,
     ) && /The debt is cleared and the loan closed\./.test(body),
   );
-  check(
-    "spot N11: the position today in full names a mint market",
-    /This is a mint market/.test(await readFlows(page)),
-  );
 
   const CRVSPOT = "/0xeda215b7666936ded834f76f3fbc6f323295110a/0xcbce52b5576771c7c8f5c21e29640d29e9636a8f";
   await page.goto(`${BASE}${EXPLORER}${CRVSPOT}`, { waitUntil: "networkidle", timeout: 180000 });
@@ -895,10 +887,6 @@ try {
       said.shortfall ?? "no shortfall line",
     );
   }
-  check(
-    "spot N11: the position today in full names a lend market",
-    /This is a lend market/.test(await readFlows(page)),
-  );
 
   // ── 8. round 4 ────────────────────────────────────────────────────────────
   const R4 = {

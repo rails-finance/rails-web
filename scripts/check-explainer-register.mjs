@@ -18,6 +18,9 @@
  *     • lib/<proto>/economics.ts        (string literals only — the footnote
  *       strings; identifiers and code stay out of scope)
  *
+ *  1c. The text under a position's summary (*-flows-note.tsx and its kin):
+ *     every sentence read, whether written as markup or as a string.
+ *
  *  2. Intro surfaces (INTRO_SWEPT — grows per sweep wave): listing blurbs,
  *     view-page intros + metadata, view components, and the named card-label
  *     files, discovered roster-first by scripts/lib/register-scan.mjs and
@@ -40,9 +43,13 @@ import {
   GENERIC_ALLOWLIST,
   INTRO_BANNED,
   NO_APP_DIR,
+  TEXT_ALLOWLIST,
+  TEXT_STILL_TO_MOVE,
+  discoverFlowTextFiles,
   discoverGenericCopyFiles,
   discoverIntroSurfaces,
   extractText,
+  generalSentences,
   genericRuleHits,
   scanText,
 } from "./lib/register-scan.mjs";
@@ -204,6 +211,40 @@ for (const proto of CONVERTED) {
       );
     }
   }
+}
+
+// --- Scope 1c: the text under a position's summary --------------------------
+// Every sentence it draws, written as markup or as a string, is about this
+// position; one true of any position is a Learn more's or a note's. The files
+// still to move are listed with what they wait for, and leave the list when
+// their last such sentence does.
+{
+  const files = discoverFlowTextFiles(ROOT);
+  check("found the files that write the text under the summary", files.length > 30, `${files.length} files`);
+  const found = new Map(files.map((f) => [path.relative(ROOT, f), generalSentences(fs.readFileSync(f, "utf8"), f)]));
+  for (const [rel, hits] of found) {
+    if (TEXT_STILL_TO_MOVE[rel]) continue;
+    const allowed = TEXT_ALLOWLIST[rel] ?? [];
+    const fresh = hits.filter((h) => !allowed.includes(h.text));
+    check(
+      `${rel} says nothing true of every position`,
+      fresh.length === 0,
+      fresh.map((h) => `:${h.line} "${h.text.slice(0, 80)}"`).join("; "),
+    );
+  }
+  for (const [rel, waits] of Object.entries(TEXT_STILL_TO_MOVE))
+    check(
+      `${rel} still has general text (${waits})`,
+      (found.get(rel) ?? []).length > 0,
+      "it has none: remove the entry",
+    );
+  for (const [rel, sentences] of Object.entries(TEXT_ALLOWLIST))
+    for (const s of sentences)
+      check(
+        `allowed sentence is still there: "${s.slice(0, 60)}"`,
+        (found.get(rel) ?? []).some((h) => h.text === s),
+        "remove the entry",
+      );
 }
 
 // --- Scope 2: intro surfaces (listing blurbs, view intros, card labels) -----

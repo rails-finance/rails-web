@@ -1,19 +1,19 @@
 "use client";
 
-// The Explanation of a Pendle position: what the market is, what its figures
-// were read from, what went in and out through Pendle's routers by token, and
-// what the chart leaves out.
+// The text of a Pendle position: what went in and out through Pendle's routers,
+// a rate its values lack, and what the chart leaves out. What the market's
+// tokens are is in Learn more.
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { Prov } from "@/components/shared/provenance";
-import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups";
-import { UnderlyingLabel } from "@/components/protocol/pendle/pendle-labels";
+import { ExplainBullet } from "@/components/shared/explain-groups";
 import { legTokenOf, type PendleUndrawn } from "@/lib/pendle/flow-timeline";
-import { amountText, apyText, assetDecimals, assetSymbol, exact, maturityDate, symbolOf } from "@/lib/pendle/format";
+import { amountText, assetDecimals, assetSymbol, exact, symbolOf } from "@/lib/pendle/format";
 import { flowProv } from "@/lib/pendle/provenance";
-import { fixedApyWithheld, ptHolding, syRateZero } from "@/lib/pendle/rules";
+import { ptHolding, syRateZero } from "@/lib/pendle/rules";
 import type { PendlePosition, PendleTokenMeta, PendleTotals } from "@/lib/pendle/types";
-import { PENDLE_WORDS as W, fixedApyReason } from "@/lib/pendle/words";
+import { PENDLE_WORDS as W } from "@/lib/pendle/words";
 
 // check:prov reads this.
 const PROV_EXEMPT = "LifetimeFlowsPanel mounts the receipts scope the Explanation draws in";
@@ -43,105 +43,115 @@ export function movedTokens(p: PendlePosition, meta: Record<string, PendleTokenM
     .map((r) => ({ key: r.key, symbol: symbolOf(r.tok), decimals: r.tok.decimals, v: r.v }));
 }
 
+/** "a, b and c". */
+const listed = (parts: ReactNode[]) =>
+  parts.map((p, i) => (
+    <Fragment key={i}>
+      {i === 0 ? "" : i === parts.length - 1 ? " and " : ", "}
+      {p}
+    </Fragment>
+  ));
+
 export function pendleExplanation(
   p: PendlePosition,
   o: { block: number; meta: Record<string, PendleTokenMeta>; undrawn: readonly PendleUndrawn[] },
 ): ReactNode {
-  const t = p.tokens;
-  const asset = assetSymbol(t);
-  const dec = assetDecimals(t);
-  const expired = p.maturity.expired === true;
-  const zero = syRateZero(p.marks);
+  const asset = assetSymbol(p.tokens);
+  const dec = assetDecimals(p.tokens);
   const f = p.flows;
-  const entry = p.apy.entry;
-  const token = symbolOf(t.yieldToken);
-  const block = o.block.toLocaleString("en-US");
-  const fig = (raw: string, decimals: number | null, what: string) => (
-    <Prov info={flowProv(what, f.events)} value={exact(raw, decimals) ?? raw}>
-      <span className="font-semibold tabular-nums text-foreground">{amountText(raw, decimals)}</span>
-    </Prov>
+  const { entry } = p.apy;
+  const fig = (raw: string, decimals: number | null, what: string, symbol: string) => (
+    <>
+      <Prov info={flowProv(what, f.events)} value={exact(raw, decimals) ?? raw}>
+        <span className="font-semibold tabular-nums text-foreground">{amountText(raw, decimals)}</span>
+      </Prov>{" "}
+      {symbol}
+    </>
   );
   const moved = movedTokens(p, o.meta);
+  const of = (way: "in" | "out", what: string) =>
+    moved.filter((r) => r.v[way] !== "0").map((r) => fig(r.v[way], r.decimals, `${r.symbol} ${what}`, r.symbol));
+  const received = of("in", "received");
+  const paid = of("out", "paid");
   return (
-    <div data-pendle-explanation="">
-      <ExplainGroup title="The market">
-        <ExplainBullet>
-          It splits {token} into a principal token (PT) and a yield token (YT), and pools PT with SY, Pendle&rsquo;s
-          wrapper of {token}, for trading. <UnderlyingLabel p={p} />
+    <ul className="space-y-2" data-pendle-explanation="" data-pendle-flows="">
+      {f.events === 0 && <ExplainBullet>No router event names this wallet in this market.</ExplainBullet>}
+      {f.asset && (
+        <ExplainBullet data-pendle-flows-asset="">
+          Over its lifetime, this position paid in {fig(f.asset.out, dec, `Paid in, in ${asset}`, asset)} through
+          Pendle&rsquo;s routers and took out{" "}
+          {f.asset.in === "0" ? "nothing" : fig(f.asset.in, dec, `Taken out, in ${asset}`, asset)}, each event at the
+          rate in its block.
         </ExplainBullet>
-        {expired ? (
-          <ExplainBullet>
-            It matured on {maturityDate(t.expiry)}: each PT redeems for up to one {asset}, YT is worth nothing and keeps
-            any unclaimed yield, swaps are closed, and LP can still be removed.
-          </ExplainBullet>
-        ) : (
-          <>
-            <ExplainBullet>
-              It matures on {maturityDate(t.expiry)}. Until then PT trades below one {asset}, and the gap is the fixed
-              yield a buyer locks in. YT collects the yield until that day.
-            </ExplainBullet>
-            <ExplainBullet>{W.lpEarns}</ExplainBullet>
-          </>
-        )}
-      </ExplainGroup>
-      <ExplainGroup title="What it is worth">
-        {zero ? (
-          <ExplainBullet data-pendle-sy-zero-note="">
-            The SY&rsquo;s exchangeRate() reads 0 at block {block}, so each token and the unclaimed yield are worth 0{" "}
-            {asset}.
-          </ExplainBullet>
-        ) : (
-          <ExplainBullet>
-            At block {block}, each token is valued at{" "}
-            {p.marks.source === "oracle-twap"
-              ? `Pendle's oracle, a ${p.marks.twapSeconds / 60}-minute average`
-              : p.marks.source === "routerstatic-spot"
-                ? "RouterStatic's spot rate, since Pendle's oracle does not yet hold enough observations on this market"
-                : "no rate, because neither the oracle nor RouterStatic answered"}
-            , in SY, then in {asset} at the SY&rsquo;s exchange rate.
-          </ExplainBullet>
-        )}
-        {entry.buys > 0 && entry.ptWeighted != null && ptHolding(p) === "held" && (
-          <ExplainBullet>
-            This wallet bought {amountText(entry.ptBought, t.pt.decimals)} PT through Pendle&rsquo;s routers for{" "}
-            {amountText(entry.assetPaid, dec)} {asset}
-            {!fixedApyWithheld(entry.ptWeighted)
-              ? `, an Effective Fixed APY of ${apyText(entry.ptWeighted)}`
-              : entry.ptWeighted > 0
-                ? `, an Effective Fixed APY ${fixedApyReason(entry.ptWeighted)}`
-                : ", amounts that give no Effective Fixed APY"}
-            .
-          </ExplainBullet>
-        )}
-      </ExplainGroup>
-      <ExplainGroup title="Through Pendle's routers" data-pendle-flows="">
-        {f.events === 0 ? (
-          <ExplainBullet>No router event names this wallet in this market.</ExplainBullet>
-        ) : (
-          <>
-            {f.asset && (
-              <ExplainBullet data-pendle-flows-asset="">
-                Paid in {fig(f.asset.out, dec, `Paid in, in ${asset}`)} {asset} and took out{" "}
-                {fig(f.asset.in, dec, `Taken out, in ${asset}`)} {asset}, each event at the SY&rsquo;s exchange rate in
-                its block.
-              </ExplainBullet>
-            )}
-            {moved.map((r) => (
-              <ExplainBullet key={r.key} data-pendle-flow-leg={r.key}>
-                {r.symbol}: {fig(r.v.in, r.decimals, `${r.symbol} received`)} received,{" "}
-                {fig(r.v.out, r.decimals, `${r.symbol} paid`)} paid.
-              </ExplainBullet>
-            ))}
-          </>
-        )}
-      </ExplainGroup>
-      {o.undrawn.length > 0 && (
-        <ExplainGroup title="Not on the chart" data-pendle-undrawn={o.undrawn.map((u) => u.leg).join(" ")}>
-          {o.undrawn.map((u) => (
-            <ExplainBullet key={u.leg}>{u.why}</ExplainBullet>
-          ))}
-        </ExplainGroup>
       )}
-    </div>
+      {moved.length > 0 && (
+        <ExplainBullet data-pendle-flow-legs={moved.map((r) => r.key).join(" ")}>
+          In tokens, it {received.length > 0 && <>received {listed(received)}</>}
+          {received.length > 0 && paid.length > 0 && "; it "}
+          {paid.length > 0 && <>paid {listed(paid)}</>}.
+        </ExplainBullet>
+      )}
+      {!f.asset && moved.length > 0 && (
+        <ExplainBullet>What these amounts come to in {asset} was not read.</ExplainBullet>
+      )}
+      {entry.buys > 0 && entry.ptWeighted != null && ptHolding(p) === "held" && (
+        <ExplainBullet>
+          It bought {amountText(entry.ptBought, p.tokens.pt.decimals)} PT for {amountText(entry.assetPaid, dec)} {asset}
+          .
+        </ExplainBullet>
+      )}
+      {syRateZero(p.marks) ? (
+        <ExplainBullet data-pendle-sy-zero-note="">
+          The SY&rsquo;s exchange rate reads 0 at block {o.block.toLocaleString("en-US")}, so each token and the
+          unclaimed yield are worth 0 {asset}.
+        </ExplainBullet>
+      ) : p.marks.source === "routerstatic-spot" ? (
+        <ExplainBullet>
+          Pendle&rsquo;s oracle does not hold enough observations on this market yet, so its tokens are valued at the
+          spot rate.
+        </ExplainBullet>
+      ) : (
+        p.marks.source !== "oracle-twap" && (
+          <ExplainBullet>
+            Neither Pendle&rsquo;s oracle nor its spot rate was read, so its tokens have no value here.
+          </ExplainBullet>
+        )
+      )}
+      {o.undrawn.map((u) => (
+        <ExplainBullet key={u.leg} data-pendle-undrawn={u.leg}>
+          {u.why}
+        </ExplainBullet>
+      ))}
+    </ul>
   );
+}
+
+/** How a market works and how its tokens are counted. */
+export function pendleFlowsContent(p: Pick<PendlePosition, "tokens">): LearnMoreContent {
+  const asset = assetSymbol(p.tokens);
+  const token = symbolOf(p.tokens.yieldToken);
+  return {
+    title: "About the lifetime flows",
+    intro: `This market splits ${token} into a principal token (PT) and a yield token (YT), and pools PT with SY, Pendle's wrapper of ${token}, for trading. The text and the chart add up what Pendle's routers moved for the wallet; a token moved outside them has no event here.`,
+    detailsHeading: "Key concepts:",
+    details: [
+      {
+        bold: "Principal token (PT)",
+        text: `from the market's maturity each PT redeems for up to one ${asset}. Before then it trades below that, and the gap is the fixed yield a buyer locks in.`,
+      },
+      {
+        bold: "Yield token (YT)",
+        text: "it collects the yield until maturity and is worth nothing after. Yield not yet claimed stays claimable.",
+      },
+      {
+        bold: "LP",
+        text: `a share of the pool of PT and SY. ${W.lpEarns} At maturity swaps close, and LP can still be removed.`,
+      },
+      {
+        bold: "What each token is worth",
+        text: `each token is valued in SY by Pendle's oracle, an average over the last minutes, or at the spot rate where the oracle has too few observations. The SY's exchange rate turns that into ${asset}. Each past event takes the exchange rate in its block.`,
+      },
+    ],
+    links: [{ label: "docs.pendle.finance", url: "https://docs.pendle.finance" }],
+  };
 }

@@ -147,7 +147,8 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { BASE as HOST_BASE, hostFetch } from "./lib/host.mjs";
-import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { notChecked, passExit, shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { numberAbsence, rowCensus } from "./lib/row-numbers.mjs";
 import { answerFrom, isBlockRead, keepAnswers } from "./lib/saved-block-reads.mjs";
 import {
   drawsPane,
@@ -2708,11 +2709,20 @@ async function checkChangeRows(page, tag, pg, width) {
       .join(" ")
       .slice(0, 200),
   );
+  // Beside a pane no row draws a number, so "no event number" holds by the
+  // grammar and is stated. Elsewhere (the Base and Arbitrum pages) it is read
+  // where the rows draw theirs, else the run ends INCOMPLETE
+  // (scripts/verify/lib/row-numbers.mjs).
+  const numbers = numberAbsence(await rowCensus(page));
   check(
-    `${tag}: each row's name says governance set it, and it has no event number`,
-    st.rows.every((r) => r.named && !r.numbered),
+    numbers.readable
+      ? `${tag}: each row's name says governance set it, and it has no event number`
+      : `${tag}: each row's name says governance set it`,
+    st.rows.every((r) => r.named && (!numbers.readable || !r.numbered)),
     JSON.stringify(st.rows.slice(0, 2)),
   );
+  if (!numbers.applicable) console.log(`  info  ${tag}: no event number by the grammar — ${numbers.why}`);
+  else if (!numbers.readable) notChecked(`${tag}: the change rows draw no event number`, numbers.why);
   // Open the row holding the fixture's change (else the newest) and read its lines.
   const target = st.rows.find((r) => r.days.includes(pg.changes.day)) ?? st.rows[0];
   if (!target) return;
@@ -5791,4 +5801,4 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
 
 await browser.close();
 console.log(`\n${checked - failures}/${checked} checks pass`);
-process.exit(failures === 0 && checked > 0 ? 0 : 1);
+process.exit(failures === 0 && checked > 0 ? passExit(checked) : 1);

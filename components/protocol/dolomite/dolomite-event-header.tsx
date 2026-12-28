@@ -13,10 +13,11 @@
 // chips after the kind. The spine carries the figures. The event page's card
 // (mode "title") keeps the signed amount.
 
-import type { AssetFlow, DolomiteContext } from "@/lib/shared/types/event-shape";
+import type { AssetFlow, BaseActivityEvent, DolomiteContext } from "@/lib/shared/types/event-shape";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
-import { DOLOMITE_HEAD_WORDS, dolomiteT1Kind } from "@/lib/dolomite/head-words";
+import { externalActor } from "@/lib/shared/external-actor";
+import { DOLOMITE_HEAD_WORDS, dolomiteT1Caption, dolomiteT1Kind } from "@/lib/dolomite/head-words";
 import {
   movedDeltaProv,
   liquidationDebtProv,
@@ -26,6 +27,22 @@ import {
   type DolomiteCoords,
 } from "@/lib/dolomite/event-provenance";
 import { otherAccountName } from "@/lib/dolomite/asset-catalog";
+
+/** An address other than the owner's that made the move; a liquidation's legs name their party. */
+export function dolomiteActedBy({ eventType, txFrom, caller }: DolomiteContext, wallet: string): string | null {
+  return LIQUIDATION_LEGS.has(eventType) ? null : externalActor({ txFrom, poolCaller: caller }, wallet);
+}
+
+/** The row's words, a transfer's other account named as its chip names it. */
+export function dolomiteRowCaption(event: BaseActivityEvent & { context: { data: DolomiteContext } }): string {
+  const ctx = event.context.data;
+  const own = ctx.counterparty != null && ctx.counterparty === event.wallet?.toLowerCase();
+  return dolomiteT1Caption(
+    ctx,
+    event.actionLabel,
+    own && ctx.counterpartyAccountNumber != null ? otherAccountName(ctx.counterpartyAccountNumber) : undefined,
+  );
+}
 
 export interface DolomiteEventHeaderProps {
   actionLabel: string;
@@ -46,6 +63,8 @@ export interface DolomiteEventHeaderProps {
    *  page's card, with the figures. */
   mode?: "row" | "title";
 }
+
+const LIQUIDATION_LEGS: ReadonlySet<string> = new Set(["liquidation", "seize_out", "seize_in", "liquidation_payout"]);
 
 /** A liquidation leg's chip prefix after the kind, which names the act. */
 const ROW_PREFIX: Partial<Record<DolomiteContext["eventType"], string>> = {

@@ -209,19 +209,21 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
               over: flows.over,
               after: LIQUITY_V1_READ_AFTER,
               explanation: (
-                <div className="space-y-2 text-sm text-ink-body">
-                  <LiquityV1FlowsNote
-                    prices={flows.mapped.prices}
-                    daily={flows.hasDaily}
-                    feesUnread={flows.mapped.feesUnread}
-                    notAsked={flows.mapped.notAsked}
-                    redistributions={flows.mapped.redistributions}
-                    life={t.life}
-                    gas={flows.hasReceipts ? flows.mapped.gas : undefined}
-                    surplusOnBlockPrice={flows.mapped.surplusOnBlockPrice}
-                  />
-                </div>
+                <LiquityV1FlowsNote
+                  timeline={flows.timeline}
+                  read={closed || (t.live != null && priceNow != null)}
+                  surplusClaimed={surplus?.claimed != null}
+                  prices={flows.mapped.prices}
+                  daily={!flows.dailyFailed}
+                  feesUnread={flows.mapped.feesUnread}
+                  notAsked={flows.mapped.notAsked}
+                  life={t.life}
+                  gas={flows.hasReceipts ? flows.mapped.gas : undefined}
+                  surplusOnBlockPrice={flows.mapped.surplusOnBlockPrice}
+                />
               ),
+              inText: "all",
+              liveOut: !closed && !t.chainSettled,
               learnMore: liquityV1Modal("flows"),
               outcome: liquityV1RedemptionOutcome(t.redemptions, priceNow),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },

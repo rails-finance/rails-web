@@ -7,11 +7,7 @@
 
 import type { ReactNode } from "react";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import type { PositionFlows } from "@/components/shared/position-page/position-page";
 import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
 import { FxFlowsNote, fxFlowsContent } from "@/components/protocol/fx/fx-flows-note";
@@ -19,7 +15,7 @@ import { useFxReadAfter } from "@/components/protocol/fx/read-after";
 import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
 import type { FxBefore } from "@/lib/fx/event-before";
-import { FX_POOLS, type FxPoolKey } from "@/lib/fx/asset-catalog";
+import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxExplorer } from "@/lib/fx/explorer";
 import { FxSocializedReadsContext, type FxSocializedReads } from "@/lib/fx/socialized-reads";
 import { FX_TICK_REBALANCE_RUNS } from "@/lib/fx/timeline-runs";
@@ -74,16 +70,8 @@ export function FxPositionPage({
           ? {
               ...flows,
               after,
-              explanation: (
-                <FlowsText>
-                  <FxFlowsNote
-                    facts={facts}
-                    pool={pool}
-                    collSymbol={view.normalizedSymbol}
-                    tokenSymbol={FX_POOLS[pool].tokenSymbol}
-                  />
-                </FlowsText>
-              ),
+              explanation: <FxFlowsNote facts={facts} pool={pool} collSymbol={view.normalizedSymbol} />,
+              inText: "all",
               learnMore: fxFlowsContent(terms),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

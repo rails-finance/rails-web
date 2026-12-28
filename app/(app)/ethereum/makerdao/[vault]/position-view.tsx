@@ -659,6 +659,7 @@ export default function MakerVaultDetailView({
   );
   return (
     <MakerdaoPositionPage
+      liveOut={!chainSettled}
       vault={vault}
       ilk={ilk}
       view={cardView}

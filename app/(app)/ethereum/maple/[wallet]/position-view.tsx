@@ -43,7 +43,7 @@ import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { MaplePositionExplanation } from "@/components/protocol/maple/maple-position-explanation";
+import { MaplePositionLines } from "@/components/protocol/maple/maple-position-lines";
 import {
   computeMapleCardCaptions,
   mapleFlowSummaries,
@@ -322,10 +322,7 @@ export default function MaplePositionView({
       }
     : null;
 
-  // The pools the wallet received shares in by transfer: their interest counts
-  // from each batch's worth when it arrived, which the card's Explanation says.
   const poolFlows = view ? mapleFlowSummaries(view, lifetimeEvents, precomputedLifetime) : [];
-  const receivedPools = poolFlows.filter((p) => p.received > 0).map((p) => p.assetSymbol);
 
   // The access band on the pools this wallet touches — the liquid/deployed
   // split IS the position's risk surface, so it belongs on the page.
@@ -638,14 +635,11 @@ export default function MaplePositionView({
       }
       explanation={
         view && (
-          <MaplePositionExplanation
+          <MaplePositionLines
             v={view}
-            captions={captions}
             externalActivity={externalActivity}
             holdings={holdings}
             holdingWaits={holdingWaits}
-            cancelledRequests={cancelledRequests}
-            receivedPools={receivedPools}
           />
         )
       }

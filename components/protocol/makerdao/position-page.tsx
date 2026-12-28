@@ -7,11 +7,7 @@
 
 import type { ReactNode } from "react";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import type { PositionFlows } from "@/components/shared/position-page/position-page";
 import { ActorMark } from "@/components/shared/spine-column";
 import { MakerDAOEventCard } from "@/components/protocol/makerdao/makerdao-event-card";
@@ -26,7 +22,7 @@ import { MAKERDAO_FOLDER_REGISTER, MAKERDAO_LIQUIDATION_RUNS } from "@/lib/maker
 import { MakerVaultHistoryProvider, type MakerVaultHistory } from "@/lib/makerdao/vault-history";
 import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
 
-export interface MakerdaoPositionPageProps extends LendingPageServed {
+export interface MakerdaoPositionPageProps extends TextPageServed {
   /** The route's vault: a cdp id, or a urn's address. */
   vault: string;
   ilk: string | null;
@@ -54,6 +50,7 @@ export function MakerdaoPositionPage({
   facts,
   flows,
   focus,
+  liveOut,
   ...page
 }: MakerdaoPositionPageProps) {
   const around = (list: ReactNode) => (
@@ -73,18 +70,22 @@ export function MakerdaoPositionPage({
               ...flows,
               after,
               explanation: (
-                <FlowsText>
-                  <MakerFlowsNote
-                    facts={facts}
-                    collSymbol={view.collateralSymbol}
-                    debtSymbol={debtSymbol}
-                    ilk={view.ilk}
-                    capped={view.priceCap != null}
-                    again={pricesAgain}
-                  />
-                </FlowsText>
+                <MakerFlowsNote
+                  facts={facts}
+                  timeline={flows.timeline}
+                  collSymbol={view.collateralSymbol}
+                  debtSymbol={debtSymbol}
+                  ilk={view.ilk}
+                  again={pricesAgain}
+                />
               ),
-              learnMore: makerdaoFlowsContent({ debtSym: debtSymbol, ilk: view.ilk }),
+              inText: "all",
+              liveOut,
+              learnMore: makerdaoFlowsContent({
+                debtSym: debtSymbol,
+                ilk: view.ilk,
+                capped: view.priceCap != null,
+              }),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

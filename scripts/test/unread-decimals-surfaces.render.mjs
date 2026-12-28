@@ -103,15 +103,19 @@ const figures = (v, replay) =>
   );
 
 // ── PWN ──
-const { PwnPositionExplanation } = await import("@/components/protocol/pwn/pwn-position-explanation");
+const { PwnFirstView } = await import("@/components/protocol/pwn/pwn-first-view");
 const { viewFromSummary } = await import("@/lib/pwn/economics");
 const loans = json("scripts/verify/fixtures/pwn-flows.json").fixtures;
 const loan = loans.find((x) => x.name === "repaid-fixed-erc20").summary;
 const pwn = (side) =>
   text(
-    h(PwnPositionExplanation, {
+    h(PwnFirstView, {
       v: viewFromSummary(side ? { ...loan, [side]: { ...loan[side], decimalsUnread: true } } : loan),
-      wallet: loan.lender,
+      viewer: loan.lender,
+      closedAt: loan.closedAt,
+      collected: true,
+      priceAssets: [],
+      menu: null,
     }),
   );
 

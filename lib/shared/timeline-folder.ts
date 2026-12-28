@@ -276,6 +276,22 @@ export interface GroupedTimelineFields {
   boundBy: "rows" | "scan" | null;
 }
 
+/** Each event's number in the whole history, counted from `first` and past
+ *  each folder by the folder's own statement of its last. */
+export function numbersOfRows(rows: readonly ServedTimelineRow<{ id: string }>[], first: number): Map<string, number> {
+  const map = new Map<string, number>();
+  let cursor = first;
+  for (const row of rows) {
+    if (row.kind === "folder") {
+      cursor = row.folder.ordinalLast + 1;
+      continue;
+    }
+    map.set(row.event.id, cursor);
+    cursor += 1;
+  }
+  return map;
+}
+
 /**
  * Put a grouped response's flat events back into its rows, in the order the
  * index served them (ascending chain order).

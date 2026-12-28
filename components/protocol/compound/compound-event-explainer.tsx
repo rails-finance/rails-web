@@ -149,18 +149,20 @@ const senders = pageRead<{ smart: boolean }>(
   fetchParsed((d) => ({ smart: !!(d as { userOpSender?: string | null }).userOpSender })),
 );
 
+const senderUrl = (txHash: string, account: string, chainId?: ChainId) =>
+  `/api/chain/compound/tx-sender?deployment=${compoundDeploymentOfChain(chainId)}&tx=${txHash}&account=${account}`;
+
 /** Whether a bundler sent the wallet's signed operation, read from the
  *  transaction's receipt once, only where a third party sent a supply. */
 function useSmartAccount(enabled: boolean, txHash: string | undefined, account: string, chainId?: ChainId): boolean {
   const fixture = usePageFixture() != null;
-  const read = usePageRead(
-    senders,
-    fixture || !enabled || !txHash
-      ? null
-      : `/api/chain/compound/tx-sender?deployment=${compoundDeploymentOfChain(chainId)}&tx=${txHash}&account=${account}`,
-  );
+  const read = usePageRead(senders, fixture || !enabled || !txHash ? null : senderUrl(txHash, account, chainId));
   return read.status === "ok" && read.value.smart;
 }
+
+/** The same, where a card opened on the page has read it; undefined where none has. */
+export const heldSmartAccount = (event: CompoundEvent, chainId?: ChainId): boolean | undefined =>
+  senders.get(senderUrl(event.txHash, event.wallet, chainId))?.smart;
 
 /** The explanation draws its groups' headings. */
 export const isGroupedExplanation = (prose: CompoundEventProse) => prose.L4.some((s) => s.group);

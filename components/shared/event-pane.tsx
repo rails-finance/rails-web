@@ -61,6 +61,7 @@ import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { EventView } from "@/components/shared/event-view";
 import { PaneFullButton, usePaneFull } from "@/components/shared/pane-full";
 import { SwipeCards } from "@/components/shared/swipe-cards";
+import { markPage, usePageMark } from "@/lib/shared/page-marks";
 import { LwNotice } from "@/components/shared/lw-attribution";
 
 const PANE_QUERY = "(min-width: 768px)";
@@ -439,11 +440,11 @@ export function PaneStrip({ children }: { children: ReactNode }) {
     ro.observe(el);
     window.addEventListener("resize", measure);
     // The heading takes no band here (header-band.tsx).
-    root.dataset.panePage = "";
+    const release = markPage("panePage");
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", measure);
-      delete root.dataset.panePage;
+      release();
       root.style.removeProperty("--pane-strip-h");
     };
   }, [docks]);
@@ -827,6 +828,7 @@ function useDockIn(): boolean {
  *  The page keeps its room at the end whether it is in or not. */
 function PaneDock({ pane }: { pane: EventPane }) {
   const shown = useDockIn();
+  usePageMark("dockAt", shown ? "in" : "out");
   const today = useEventPaneState((s) => s.card === TODAY_CARD);
   const none = useEventPaneState((s) => s.card == null || s.before !== false);
   const reading = useEventPaneState((s) => paneWhy("chart", s.parts)?.why === FLOWS_PARTS.reading.chart.why);

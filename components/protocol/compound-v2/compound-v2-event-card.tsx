@@ -23,10 +23,9 @@ import { useContext } from "react";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { COMPOUND_V2_HEAD_WORDS } from "@/lib/compound-v2/event-templates";
 
-import { externalActor } from "@/lib/shared/external-actor";
 import { compoundV2FlowAddress } from "@/lib/compound-v2/flow-address";
 import { compoundV2EventProse, seizeLegs, type CompoundV2Event } from "@/lib/compound-v2/event-prose";
-import { compoundV2HeadSpec, compoundV2T1Caption } from "./compound-v2-event-header";
+import { compoundV2ActedBy, compoundV2HeadSpec, compoundV2T1Caption } from "./compound-v2-event-header";
 import { useCompoundV2Cells } from "./compound-v2-event-detail";
 import { useCompoundV2Sheet } from "./compound-v2-event-sheet";
 import {
@@ -83,10 +82,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
   // Third-party action: the owner neither signed the tx nor was the event's
   // own party. Seize legs and liquidations carry their own critical treatment
   // instead of the external glyph.
-  const extBy =
-    isLiq || isSeizeLoss || ctx.eventType === "seize_in"
-      ? null
-      : externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, event.wallet);
+  const extBy = compoundV2ActedBy(event);
 
   const dir = DIRECTION[ctx.eventType];
   const isTransfer = ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out";

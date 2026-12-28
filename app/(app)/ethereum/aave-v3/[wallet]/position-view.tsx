@@ -23,7 +23,7 @@
 // strip and timeline from the index) never waits on RPC round-trips; the risk surfaces
 // stream in when the read lands, and a chainStale response simply leaves them
 // unrendered (the index-derived surfaces are already on screen).
-import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider, unseenDebtOf } from "@/components/shared/unlisted-debt-context";
 import { aaveFamilyUnlistedDebts } from "@/lib/aave-family/unlisted-debt";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
@@ -88,6 +88,7 @@ import {
   unpricedAaveV3FlowAddresses,
   aaveV3LifetimeWithOpening,
 } from "@/lib/aave-v3/chain-truth-tower";
+import { interestFromSeries } from "@/lib/aave-v3/interest-at-events";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { aaveV3Trail } from "@/components/protocol/aave-v3/aave-v3-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -95,6 +96,10 @@ import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { readExportPage } from "@/lib/shared/export-page";
+import { numbersOfRows } from "@/lib/shared/timeline-folder";
+import { tellAaveV3Event } from "@/lib/aave-v3/export-events";
+import { emodeChangesMissing } from "@/lib/aave-v3/markdown-sections";
 import type { AaveFamilyNoteOptions } from "@/lib/aave-v3/market-notes";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
@@ -231,6 +236,8 @@ export default function AaveV3PositionDetail({
   // the whole history, so a windowed or folder-served page draws it too. A
   // failed read says so in the panel.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
+  const [flowTries, setFlowTries] = useState(0);
+  const readFlowsAgain = useCallback(() => setFlowTries((n) => n + 1), []);
   const [flowSeries, setFlowSeries] = useState<AaveV3FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
     const ctl = new AbortController();
@@ -245,7 +252,7 @@ export default function AaveV3PositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, market, fixture]);
+  }, [wallet, market, fixture, flowTries]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -255,6 +262,16 @@ export default function AaveV3PositionDetail({
   );
   const precomputedLifetime = useMemo(
     () => (flowSeries ? lifetimeFromSeries(flowSeries) : undefined) ?? pageLifetime,
+    [flowSeries, pageLifetime],
+  );
+
+  // The interest up to each balance's last event, at the prices it built up at.
+  const pastInterest = useMemo(
+    () => ({
+      days: flowSeries ? interestFromSeries(flowSeries) : undefined,
+      assets: flowSeries?.assets,
+      rowsWhole: pageLifetime == null,
+    }),
     [flowSeries, pageLifetime],
   );
 
@@ -473,8 +490,10 @@ export default function AaveV3PositionDetail({
   // computed once and shared rather than re-derived for each.
   const towerData = useMemo(
     () =>
-      liveView ? computeAaveV3Economics(liveView, lifetimeEvents, undefined, precomputedLifetime, laneInterest) : null,
-    [liveView, lifetimeEvents, precomputedLifetime, laneInterest],
+      liveView
+        ? computeAaveV3Economics(liveView, lifetimeEvents, undefined, precomputedLifetime, laneInterest, pastInterest)
+        : null,
+    [liveView, lifetimeEvents, precomputedLifetime, laneInterest, pastInterest],
   );
 
   const flowSeriesSource = useMemo(
@@ -581,11 +600,46 @@ export default function AaveV3PositionDetail({
     [market],
   );
 
+  const loadedHistory = { events: aaveEvents, folders: servedFolders };
+  const unlisted =
+    cardView == null
+      ? []
+      : aaveFamilyUnlistedDebts(
+          chain && !chain.chainStale ? chain : null,
+          cardView.borrows,
+          loadedHistory,
+          cardView.priceByAddress,
+        );
+  // The timeline's numbers, whichever stretch of it is drawn.
+  const numbers =
+    list?.placed.numbers ??
+    numbersOfRows(
+      servedRows ?? timelineEvents.map((event) => ({ kind: "event" as const, event })),
+      (opening?.totalEvents ?? 0) + 1,
+    );
   // The export shapes: the card's ⋮.
   // The configurator log the markdown export's "Protocol changes" section reads.
   const configLog = useExportConfigLog(market);
+  const exportScope = markdownHistoryScope(historyWindow, aaveEvents, servedFolders);
+  const exportPage = () =>
+    readExportPage(
+      {
+        sortedEvents: aaveEvents,
+        eventNumberOf: (e) => numbers.get(e.id) ?? 0,
+        drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
+        missing: emodeChangesMissing(read.switchesRead),
+      },
+      tellAaveV3Event({
+        market,
+        neighbours: read.neighbours,
+        sharedBlocks: read.sharedBlocks,
+        readBefore: read.readBefore,
+        unlisted: unseenDebtOf(unlisted),
+      }),
+    );
   const exports = view
     ? aaveV3Exports({
+        page: exportPage,
         configLog,
         wallet,
         marketName: MARKET_NAME[market] ?? "Core",
@@ -605,7 +659,7 @@ export default function AaveV3PositionDetail({
           params: { wallet, market },
           totalEvents: preloadTotal,
         },
-        history: markdownHistoryScope(historyWindow, aaveEvents, servedFolders),
+        history: exportScope,
         scopeNote: exportScopeNote(historyWindow, aaveEvents, "this wallet's whole history", servedFolders),
       })
     : null;
@@ -634,16 +688,6 @@ export default function AaveV3PositionDetail({
       showStamp={false}
     />
   );
-  const loadedHistory = { events: aaveEvents, folders: servedFolders };
-  const unlisted =
-    cardView == null
-      ? []
-      : aaveFamilyUnlistedDebts(
-          chain && !chain.chainStale ? chain : null,
-          cardView.borrows,
-          loadedHistory,
-          cardView.priceByAddress,
-        );
   const overview = cardView && (
     <AaveV3FirstView
       card={{
@@ -741,6 +785,7 @@ export default function AaveV3PositionDetail({
           flowSeries={flowSeriesSource}
           flowFocus={flowFocus}
           flowsRead={peakFlows.read}
+          readFlowsAgain={readFlowsAgain}
           levels={levels}
           tl={tl}
           closed={closed}

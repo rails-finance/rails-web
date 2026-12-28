@@ -853,9 +853,9 @@ export function useAaveV3CardSlots({
       label: side === "supply" ? "Interest earned" : "Interest charged",
       tip:
         side === "supply"
-          ? "The interest inside the supplied balance, in dollars: what the balance holds beyond its deposits and withdrawals since it last started from zero."
-          : "The interest inside the debt, in dollars: what the debt holds beyond its draws and repayments since it last started from zero.",
-      sub: since != null ? `since ${formatDate(since)}` : undefined,
+          ? "The interest inside the supplied balance, at today's price: what the balance holds beyond its deposits and withdrawals since it last started from zero."
+          : "The interest inside the debt, at today's price: what the debt holds beyond its draws and repayments since it last started from zero.",
+      sub: since != null ? `since ${formatDate(since)}, at today's price` : "at today's price",
       value: <Prov info={receipt.prov}>{formatCompactUsd(usd)}</Prov>,
     };
   };

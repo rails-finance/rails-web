@@ -430,7 +430,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
       over,
       read: flowsRead,
       mapped,
-      hasDaily: daily.obs != null,
+      dailyFailed: daily.failed,
       hasReceipts: flowReads != null,
       /** `mapped` once the whole history and its receipts are held. */
       held: lifeRows != null && flowReads != null ? mapped : null,

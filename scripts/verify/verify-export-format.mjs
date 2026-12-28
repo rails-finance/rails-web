@@ -558,7 +558,8 @@ if (process.env.FILE && process.env.FAMILY) {
   const withV4 = eventsToCsv([v4]).split("\r\n")[0];
   check(
     "F6",
-    plain === core && withV4.startsWith(core + ",Spoke,Event Type"),
+    plain === core &&
+      withV4.startsWith(core.replace("Token Flows", "Token Flows (+ to the wallet)") + ",Spoke,Event Type"),
     `no family: "${plain.slice(0, 40)}…"; Aave V4 block kept`,
   );
 }

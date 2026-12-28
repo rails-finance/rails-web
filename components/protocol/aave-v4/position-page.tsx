@@ -11,7 +11,7 @@ import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { AaveV4EventCard } from "@/components/protocol/aave-v4/aave-v4-event-card";
-import { AaveV4FlowsNote } from "@/components/protocol/aave-v4/aave-v4-flows-note";
+import { AaveV4FlowsText } from "@/components/protocol/aave-v4/aave-v4-flows-text";
 import { peaksBullet } from "@/components/protocol/aave-v4/aave-v4-position-lines";
 import type { useAaveV4SpokeFlows } from "@/hooks/useAaveV4SpokeFlows";
 import type { useAaveV4SpokePosition } from "@/hooks/useAaveV4SpokePosition";
@@ -62,7 +62,8 @@ export function AaveV4PositionPage({
       aaveV4FlowMarks(expandAaveV4Swaps(spokeDisplayEvents.filter((e) => only.has(e.id))), wallet, spokeName),
     [spokeDisplayEvents, wallet, spokeName],
   );
-  const { totals, figures, liqNet } = flows;
+  const { totals, liqNet } = flows;
+  const liveRead = p.chainPosition != null && !p.chainPosition.chainStale;
   return (
     <LendingPositionPage
       {...page}
@@ -77,17 +78,18 @@ export function AaveV4PositionPage({
               series: { path: "/api/aave-v4/flows/series", params: { wallet, spoke: spokeName } },
               levels,
               explanation: (
-                <div className="text-sm text-rb-500">
-                  <AaveV4FlowsNote
-                    totals={totals}
-                    figures={figures}
-                    liqNet={liqNet}
-                    gasEth={activeGroup.result.totalGasCostEth}
-                    // A closed position's overview states its peaks.
-                    peaks={activeCard.isClosed || activeCard.openUnknown ? null : peaksBullet(activeCard, true)}
-                  />
-                </div>
+                <AaveV4FlowsText
+                  timeline={flows.timeline}
+                  failed={flows.read === "failed"}
+                  liveRead={liveRead && p.oracleRead != null && !p.oracleRead.failed}
+                  liqNet={liqNet}
+                  gasEth={activeGroup.result.totalGasCostEth}
+                  // A closed position's overview states its peaks.
+                  peaks={activeCard.isClosed || activeCard.openUnknown ? null : peaksBullet(activeCard, true)}
+                />
               ),
+              inText: "all",
+              liveOut: !p.oracleRead || (!liveRead && p.positionsLeg === "pending"),
               learnMore: pageHelp(
                 spokeName,
                 activeCard.wasLiquidated,
