@@ -57,6 +57,7 @@ import {
   tickRebAmountProv,
   transferPartyProv,
   rowStateProv,
+  rowChangeProv,
   wstethRateProv,
   stethEquivalentProv,
   protocolShareProv,
@@ -72,8 +73,8 @@ import { fxRowFees, fxFeePct, fxScheduleFull, fxLiquidationMoved } from "@/lib/f
 import { fxCollMoved, fxFundingText, fxRowFunding } from "@/lib/fx/in-tx-funding";
 import { FX_ADDRESSES, FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxExternalActor } from "@/lib/fx/external-actor";
-import { fxKeptExact, fxRepaidExact, fxUnpaidExact } from "@/lib/fx/exact-figures";
-import { exactAbs, formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { fxKeptExact, fxLess, fxRepaidExact, fxUnpaidExact } from "@/lib/fx/exact-figures";
+import { exactAbs, formatExact, formatExactFromString, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { priceText } from "@/lib/shared/shown-usd";
 
 /** What the row's read (getPosition at block − 1 and at the block) adds to the
@@ -85,6 +86,8 @@ export interface FxRowRead {
   expenseRatio?: number | null;
   /** Rebalance rows of this position sharing the block. */
   blockPeers?: number;
+  /** The row's read is still out: nothing is said to be unread yet. */
+  reading?: boolean;
 }
 
 const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
@@ -435,50 +438,120 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
     );
   };
 
-  // This position's change over the row's block (getPosition at block − 1 and
-  // at the block): a rebalance's or pool-wide liquidation's only per-position
-  // figure.
+  // A row the pool made has two sentences, the position's first
+  // (rails-ops ui-jobs 1243): what this position lost, then what the run did
+  // across the tick or the pool.
   const peers = read.blockPeers && read.blockPeers > 1 ? read.blockPeers : 0;
-  const ownChange = (noun: string): ClauseInput =>
-    before?.debts != null && after?.debts != null && before.colls != null && after.colls != null
-      ? clause(
-          <>
-            {peers ? (
-              <>
-                Over this block, with its {peers} {noun}, this
-              </>
-            ) : (
-              <>This</>
-            )}{" "}
-            position&rsquo;s debt went from{" "}
-            <Fig info={rowStateProv("debt", "before", normSym, coords)} value={before.debtsExact!}>
-              {formatNumber(before.debts)}
-            </Fig>{" "}
-            to{" "}
-            <Fig info={rowStateProv("debt", "after", normSym, coords)} value={after.debtsExact!}>
-              {formatNumber(after.debts)} fxUSD
-            </Fig>{" "}
-            and its collateral from{" "}
-            <Fig info={rowStateProv("coll", "before", normSym, coords)} value={before.collsExact!}>
-              {formatNumber(before.colls)}
-            </Fig>{" "}
-            to{" "}
-            <Fig info={rowStateProv("coll", "after", normSym, coords)} value={after.collsExact!}>
-              {formatNumber(after.colls)} {normSym}
-            </Fig>
-            {before.ratio != null && after.ratio != null && after.colls > 0 ? (
-              pctOf(before.ratio) === pctOf(after.ratio) ? (
-                <>; its LTV stayed at {ratioFig(after, "after")}</>
-              ) : (
+  /** One side's move over the row's block, from the two reads' exact digits;
+   *  null where either was not read. `verb`: how it moved. */
+  const sideMove = (side: "coll" | "debt") => {
+    const [from, to] =
+      side === "coll" ? [before?.collsExact, after?.collsExact] : [before?.debtsExact, after?.debtsExact];
+    const moved = from == null || to == null ? null : fxLess(to, from);
+    if (from == null || to == null || moved == null) return null;
+    const unit = side === "coll" ? normSym : "fxUSD";
+    const size = Number(moved);
+    return {
+      verb: size < 0 ? "fell by" : size > 0 ? "rose by" : "stayed at",
+      by: (
+        <Fig
+          info={rowChangeProv(side, normSym, coords, { before: from, after: to })}
+          value={formatExactFromString(moved, size)}
+        >
+          {formatNumber(Math.abs(size))} {unit}
+        </Fig>
+      ),
+      to: (withUnit: boolean) => (
+        <Fig info={rowStateProv(side, "after", normSym, coords)} value={to}>
+          {formatNumber(Number(to))}
+          {withUnit ? ` ${unit}` : null}
+        </Fig>
+      ),
+    };
+  };
+  const thisPosition = (noun: string): ClauseInput => {
+    if (read.reading) return null;
+    const debtMove = sideMove("debt");
+    const collMove = sideMove("coll");
+    const label = peers ? (
+      <>
+        This position, over this block with its {peers} {noun}:
+      </>
+    ) : (
+      <>This position:</>
+    );
+    const said = (m: NonNullable<ReturnType<typeof sideMove>>, verb: string | null) =>
+      m.verb === "stayed at" ? (
+        <>
+          {verb} {m.to(true)}
+        </>
+      ) : (
+        <>
+          {verb ?? "by"} {m.by} to {m.to(false)}
+        </>
+      );
+    const moves =
+      debtMove && collMove ? (
+        <>
+          its debt {said(debtMove, debtMove.verb)}, and its collateral{" "}
+          {said(collMove, collMove.verb === debtMove.verb && collMove.verb !== "stayed at" ? null : collMove.verb)}.
+        </>
+      ) : debtMove ? (
+        <>its debt {said(debtMove, debtMove.verb)}. Its collateral change was not read.</>
+      ) : collMove ? (
+        <>its collateral {said(collMove, collMove.verb)}. Its debt change was not read.</>
+      ) : (
+        <>its debt and collateral changes were not read.</>
+      );
+    // A run's row can share its block with the owner's close.
+    const open = !empties && !(after?.debts === 0 && after.colls === 0);
+    const ltv =
+      open && before?.ratio != null && after?.ratio != null
+        ? pctOf(before.ratio) === pctOf(after.ratio)
+          ? { node: <>Its LTV stayed at {ratioFig(after, "after")}</> }
+          : {
+              node: (
                 <>
-                  ; its LTV went from {ratioFig(before, "before")} to {ratioFig(after, "after")}
+                  Its LTV went from {ratioFig(before, "before")} to {ratioFig(after, "after")}
                 </>
-              )
-            ) : null}
-            .
-          </>,
-        )
-      : null;
+              ),
+            }
+        : null;
+    return clause(
+      <>
+        {label} {moves}
+        {ltv ? <> {ltv.node}, and it stays open.</> : open ? <> It stays open.</> : null}
+      </>,
+    );
+  };
+  /** What the run did across the whole pool, or the whole tick. `ran`: who did
+   *  what; `repaid` and `took`: the log's two amounts. */
+  const theWhole = (scope: "pool" | "tick", ran: ReactNode, repaid: ReactNode, took: ReactNode, takes: string) => {
+    const wsteth = ctx.tickRebColls;
+    const atBlock = after?.rate ?? null;
+    const steth = sym !== normSym && atBlock != null && wsteth != null ? Number(wsteth) * atBlock : null;
+    return clause(
+      <>
+        The whole {scope}: {ran}, where this position&rsquo;s shares sat. Across every position{" "}
+        {scope === "pool" ? "it reached" : "in the tick"}, that repaid {repaid} of debt and {takes} {took} of collateral
+        {steth != null && wsteth != null && atBlock != null ? (
+          <>
+            {" "}
+            (
+            <Prov
+              echo
+              info={stethEquivalentProv(`The ${scope}'s collateral`, coords, { wsteth, rate: atBlock })}
+              value={formatExact(steth)}
+            >
+              {formatNumber(steth)} {normSym}
+            </Prov>
+            )
+          </>
+        ) : null}
+        .
+      </>,
+    );
+  };
   // Which price the pool judged the row at: the oracle's min leg (BasePool
   // rebalance / liquidate), where the row's ratios are read at the anchor.
   const judgedClause = (what: "rebalance" | "liquidate"): ClauseInput => {
@@ -647,14 +720,14 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
         // debtIndex += unpaid ÷ remaining debt shares).
         const writeOffClause = (): ClauseInput => {
           if (before?.debts == null || after?.debts == null) return null;
-          const fell = before.debts - after.debts;
+          const fell = Number(fxLess(before.debtsExact, after.debtsExact));
           const repaid = Number(ctx.tickRebFxusdDebts ?? "0") || 0;
           if (fell - repaid <= 0.001) return null;
           return clause(
             <>
-              Its keeper repaid {fmtVal(ctx.tickRebFxusdDebts)} fxUSD across the whole pool, and this position&rsquo;s
-              debt fell by {formatNumber(fell)} fxUSD: the collateral in its tick could not cover the tick&rsquo;s debt,
-              so the pool wrote the rest off and added it to every other position&rsquo;s debt through its debt index.
+              This position&rsquo;s debt fell by more than the whole run repaid: the collateral in its tick could not
+              cover the tick&rsquo;s debt, so the pool wrote the rest off and added it to every other position&rsquo;s
+              debt through its debt index.
             </>,
           );
         };
@@ -678,16 +751,20 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
         );
         const keeper = ctx.txFrom ? ` (${shortAddr(ctx.txFrom)})` : "";
         return {
-          happened: [
-            clause(
+          happened: [clause(<>A keeper&rsquo;s liquidation of the {sym} pool reached this position.</>)],
+          changed: [
+            thisPosition("liquidations"),
+            theWhole(
+              "pool",
               <>
-                A keeper{keeper} ran a liquidation of the {sym} pool from its top tick down, including tick {tickFig()}{" "}
-                where this position&rsquo;s shares sat: across the pool it repaid {runFxusdFig()} of debt and took{" "}
-                {runCollsFig()} of collateral. The manager logs one event for the whole run and none for this position.
+                a keeper{keeper} liquidated from the top tick down, including tick {tickFig()}
               </>,
+              runFxusdFig(),
+              runCollsFig(),
+              "took",
             ),
+            clause(<>The manager logs one event for the whole run and none for this position.</>),
           ],
-          changed: [ownChange("liquidations")],
           meansNow: [
             writeOffClause(),
             clause(
@@ -697,10 +774,7 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
                   borrowed; the NFT stays with them and can be funded again.
                 </>
               ) : (
-                <>
-                  The run liquidated part of the tick; the position stays open with what is left, and the owner keeps
-                  the fxUSD they borrowed.
-                </>
+                <>The run liquidated part of the tick, and the owner keeps the fxUSD they borrowed.</>
               ),
             ),
             judgedClause("liquidate"),
@@ -899,44 +973,61 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
       const keeper = ctx.txFrom ? ` (${shortAddr(ctx.txFrom)})` : "";
       if (redeem) {
         return {
-          happened: [
-            clause(
+          happened: [clause(<>A redemption from the {sym} pool reached this position.</>)],
+          changed: [
+            thisPosition("redemptions"),
+            theWhole(
+              "pool",
               <>
-                {ctx.txFrom ? shortAddr(ctx.txFrom) : "Someone"} redeemed {tickFxusdFig()} for {tickCollsFig()} from the{" "}
-                {sym} pool, taking from its highest-ratio ticks first, including tick {tickFig()} where this
-                position&rsquo;s shares sat.
+                {ctx.txFrom ? shortAddr(ctx.txFrom) : "someone"} redeemed fxUSD from the highest-LTV ticks down,
+                including tick {tickFig()}
               </>,
+              tickFxusdFig(),
+              tickCollsFig(),
+              "paid out",
             ),
           ],
-          changed: [ownChange("redemptions")],
           meansNow: [
             clause(
               <>
                 A redemption swaps fxUSD for collateral at the oracle&rsquo;s max price, at most 20% of each
                 position&rsquo;s debt at a time; today the manager opens it only while fxUSD trades below its peg. The
-                position gave up debt and collateral worth the same at that price, and stays open; the owner did not
-                act.
+                position gave up debt and collateral worth the same at that price; the owner did not act.
               </>,
             ),
           ],
         };
       }
-      const happened = pool ? (
-        <>
-          A keeper{keeper} rebalanced the {sym} pool from its top tick down, including tick {tickFig()} where this
-          position&rsquo;s shares sat: across the pool it repaid {tickFxusdFig()} of debt and took {tickCollsFig()} of
-          collateral.
-        </>
-      ) : (
-        <>
-          A keeper{keeper} rebalanced tick {tickFig()}, where this position&rsquo;s shares sat: it repaid{" "}
-          {tickFxusdFig()} of the tick&rsquo;s debt and took {tickCollsFig()} of its collateral.
-        </>
-      );
-      const own = ownChange("rebalances");
       return {
-        happened: [clause(happened)],
-        changed: own ? [own] : [],
+        happened: [
+          clause(
+            pool ? (
+              <>A keeper&rsquo;s rebalance of the {sym} pool reached this position.</>
+            ) : (
+              <>
+                A keeper&rsquo;s rebalance of tick {tickFig()} of the {sym} pool reached this position.
+              </>
+            ),
+          ),
+        ],
+        changed: [
+          thisPosition("rebalances"),
+          theWhole(
+            pool ? "pool" : "tick",
+            pool ? (
+              <>
+                a keeper{keeper} rebalanced from the top tick down, including tick {tickFig()}
+              </>
+            ) : (
+              <>
+                a keeper{keeper} rebalanced tick {tickFig()}
+              </>
+            ),
+            tickFxusdFig(),
+            tickCollsFig(),
+            "took",
+          ),
+        ],
         meansNow: [
           clause(
             <>
@@ -944,7 +1035,7 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
               {read.expenseRatio != null ? (
                 <>, of which the protocol keeps {Math.round(read.expenseRatio * 100)}%</>
               ) : null}
-              . The position stays open.
+              .
             </>,
           ),
           judgedClause("rebalance"),

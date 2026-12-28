@@ -15,7 +15,7 @@ import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereu
 // `convertToAssets(10 ** decimals)` and each family's own mechanic on every
 // address they returned, all at one block the response states.
 //
-// The loader caches its reading for five minutes and refuses to cache a failed
+// The loader caches its reading for ten minutes and refuses to cache a failed
 // one (lib/sources/chain/aave-ethereum-vault-directory.ts), so a drawer opened
 // twice in a minute costs one wave and a bad minute on the RPC is answered as
 // `chainStale: true` with no figures rather than as stale numbers.

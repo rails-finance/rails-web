@@ -10,8 +10,9 @@ import { Prov } from "@/components/shared/provenance";
 import { Segs } from "@/components/protocol/uniswap/uniswap-readout";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { Amounts } from "@/lib/uniswap/position";
-import { uniTotals, type UniEvent } from "@/lib/uniswap/position-events";
+import { TAIL_TOTALS, drawnHistory, uniTotals, type UniEvent, type UniHistory } from "@/lib/uniswap/position-events";
 import { uniTotalProv, type UniReceiptContext } from "@/lib/uniswap/provenance";
+import { v4HistoryState } from "@/lib/uniswap/v4-history";
 import { V4_HISTORY, isClosed, num, rangeBullets, readoutExplainer } from "@/lib/uniswap/words";
 
 // check:prov reads this.
@@ -22,7 +23,7 @@ export const pairWords = (a: Amounts, B: string, Q: string): string =>
   [a.base > 0 && `${num(a.base)} ${B}`, a.quote > 0 && `${num(a.quote)} ${Q}`].filter(Boolean).join(" and ") ||
   "nothing";
 
-export function uniswapExplanation(c: UniReceiptContext, events: readonly UniEvent[]): ReactNode {
+export function uniswapExplanation(c: UniReceiptContext, { events, through }: UniHistory): ReactNode {
   const { p } = c;
   const [B, Q] = [p.base.symbol, p.quote.symbol];
   const t = uniTotals(events);
@@ -38,7 +39,8 @@ export function uniswapExplanation(c: UniReceiptContext, events: readonly UniEve
     </>
   );
   const count = (kind: UniEvent["kind"]) => events.filter((e) => e.kind === kind).length;
-  const v4 = p.v4History?.kind === "read" ? p.v4History : null;
+  const state = v4HistoryState({ ...c.r, history: drawnHistory(c.r) });
+  const v4 = state?.kind === "read" ? state : null;
   const [, position, pool] = readoutExplainer(p);
   return (
     <div data-uniswap-explanation="">
@@ -52,6 +54,11 @@ export function uniswapExplanation(c: UniReceiptContext, events: readonly UniEve
         </ExplainGroup>
       )}
       <ExplainGroup title="In and out" data-uniswap-flows="">
+        {through && (
+          <ExplainBullet data-uniswap-tail-unread="">
+            {through}. {TAIL_TOTALS}
+          </ExplainBullet>
+        )}
         <ExplainBullet data-uniswap-flow="added">Put in {total("Put in", t.added, count("increase"))}.</ExplainBullet>
         {count("decrease") > 0 && (
           <ExplainBullet data-uniswap-flow="removed">

@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { withoutCopy } from "./copy-prose-out.mjs";
 import { pethLineLabel, pethKindLabel } from "../../lib/polaris/peth-ledger.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -35,7 +36,7 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 // loans to the docs' "Earn Pool" and "Floor Loan". A row is compared with the
 // old names put back, so the rename is the only difference allowed.
 const beforeNames = (s) =>
-  s
+  withoutCopy(s)
     .replaceAll("Floor Loan collateral", "Reserve-loan collateral")
     .replaceAll("Earn Pool gain", "Stability Pool gain")
     // 941: the routers wear capitals; 955 renamed the zap router the Swap router
@@ -63,6 +64,8 @@ const beforeNames = (s) =>
     .replaceAll("mb-2 flex items-baseline gap-2 text-ink-body", "mb-2 flex items-baseline gap-2 text-rb-500")
     // The sheet's tokens/USD switch carries its anatomy code.
     .replaceAll(' data-anatomy="T2.4"', "")
+    // A link that leaves Rails draws its arrow as an icon (out-arrow.tsx).
+    .replace(/(?:<!-- -->)? <svg\b[^>]*data-out-arrow=""[^>]*>.*?<\/svg>/g, " ↗")
     // An asset's popover button names what it opens (28 Dec 2026).
     .replaceAll(' aria-haspopup="dialog"', "")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter

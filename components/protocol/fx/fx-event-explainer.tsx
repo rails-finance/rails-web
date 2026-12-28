@@ -19,7 +19,7 @@ import {
 } from "@/lib/shared/learn-more-content";
 import { composeBullets, eventClauses, splitLead, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { fxEventSlots } from "@/lib/fx/explainer-clauses";
-import { fxBeforeAfter, useFxEventState } from "@/lib/fx/use-event-state";
+import { fxBeforeAfter, useFxEventStateRead } from "@/lib/fx/use-event-state";
 
 export interface FxEventExplainerProps {
   ctx: FxContext;
@@ -57,7 +57,7 @@ export function fxLearnMoreContent(ctx: FxContext, expenseRatio?: number | null)
 }
 
 export function FxEventExplainer({ ctx, txHash, blockNumber, blockPeers, skipLead }: FxEventExplainerProps) {
-  const state = useFxEventState(ctx, blockNumber, txHash);
+  const { value: state, settled } = useFxEventStateRead(ctx, blockNumber, txHash);
   const meta = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool] : undefined;
   const coords: FxCoords = {
     txHash,
@@ -72,6 +72,7 @@ export function FxEventExplainer({ ctx, txHash, blockNumber, blockPeers, skipLea
       fees: state?.fees,
       expenseRatio: state?.expenseRatio,
       blockPeers,
+      reading: !settled,
     }),
   );
   const items = composeBullets(skipLead ? splitLead(clauses).rest : clauses);

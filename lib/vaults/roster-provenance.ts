@@ -72,8 +72,8 @@ export const rosterReadProv = (reads: RosterRead[]): Provenance => {
     pclass: "state",
     ...(one ? { source: { block: reads[0].block } } : {}),
     summary: one
-      ? `Every figure on this roster was read at block ${n(reads[0].block)} (${utc(reads[0].at)}). The read is reused for up to five minutes; the stamp's age is that block's.`
-      : `Each roster was read at a block of its chain: ${reads.map((r) => `${r.label} at block ${n(r.block)} (${utc(r.at)})`).join("; ")}. The stamp's age is the oldest of these reads; the index is reused for up to five minutes.`,
+      ? `Every figure on this roster was read at block ${n(reads[0].block)} (${utc(reads[0].at)}). The read is reused between visits; the stamp's age is that block's.`
+      : `Each roster was read at a block of its chain: ${reads.map((r) => `${r.label} at block ${n(r.block)} (${utc(r.at)})`).join("; ")}. The reads are reused between visits; the stamp's age is the oldest of them.`,
     via: one
       ? "roster read · each row's contract calls @ the read block"
       : "vault index · each roster's contract calls @ its read block",

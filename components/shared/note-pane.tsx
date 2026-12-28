@@ -13,6 +13,7 @@ import { EventExplanation } from "@/components/shared/event-explanation";
 import { SheetTopline } from "@/components/shared/event-sheet-topline";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useMomentSheet } from "@/components/shared/flow-moment-card";
+import { momentWords } from "@/lib/shared/format-event";
 import { noteMoment, type NoteWhen } from "@/lib/shared/note-moment";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
 import type { FlowMoment } from "@/lib/shared/flow-moment";
@@ -66,7 +67,13 @@ export function NotePane({
             <NoteStanding when={when} />
           </div>,
         )}
-      {explain && body(slots.explanation, <EventExplanation aside={aside}>{explain}</EventExplanation>)}
+      {explain &&
+        body(
+          slots.explanation,
+          <EventExplanation aside={aside} when={when.live ? null : momentWords(when.from ?? when.ts, when.ts)}>
+            {explain}
+          </EventExplanation>,
+        )}
     </>
   );
 }

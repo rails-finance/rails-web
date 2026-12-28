@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { LwNotice } from "@/components/shared/lw-attribution";
+import { ListLink } from "@/components/shared/list-link";
 
 /** Slim app footer used on protocol pages (/liquity-v2, /trove/*).
  *  Single row: copyright + legal. Feedback is the floating button's (H26,
@@ -23,12 +23,12 @@ export function AppFooter() {
             <div className="flex flex-col md:flex-row items-center gap-4">
               <p className="text-xs text-rb-500">© {new Date().getUTCFullYear()} Rails</p>
               <div className="flex gap-4">
-                <Link href="/privacy" className="text-rb-500 hover:text-foreground text-xs transition-colors">
+                <ListLink href="/privacy" className="text-rb-500 hover:text-foreground text-xs transition-colors">
                   Privacy Policy
-                </Link>
-                <Link href="/terms" className="text-rb-500 hover:text-foreground text-xs transition-colors">
+                </ListLink>
+                <ListLink href="/terms" className="text-rb-500 hover:text-foreground text-xs transition-colors">
                   Terms of Service
-                </Link>
+                </ListLink>
               </div>
             </div>
           </div>

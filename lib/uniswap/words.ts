@@ -203,7 +203,9 @@ export const POSITION_PAGE = {
     `${p.dynamicFee ? "Dynamic fee" : `Fee ${feeText(p.fee)}`} · ${chainName(p)}${p.hooks ? ` · hook ${short(p.hooks)}` : ""}`,
   notFound: (v: UniswapVersion, id: string, protocol: UniProtocol = "uniswap") =>
     `${versionLabel(v, protocol)} has no position ${positionNumber(id)}.`,
-  unanswered: "The read of this position did not answer. Try again in a minute.",
+  /** The page's name where its read did not answer. */
+  unnamed: (id: string) => `Position ${positionNumber(id)}`,
+  unanswered: "This position's figures could not be read.",
 };
 
 /** A position with no liquidity: the card says Closed and the readout drops its rows. */
@@ -546,9 +548,11 @@ export function readoutTable(p: PoolPosition): PoolTable {
                 ? V4_HISTORY.rowFailed(p.v4History.attempts)
                 : p.v4History?.kind === "pending"
                   ? V4_HISTORY.rowPending(p.v4History.events)
-                  : p.version === "v4"
-                    ? "deposits not read for V4"
-                    : "deposits not read on this visit",
+                  : p.tailUnread
+                    ? "not read"
+                    : p.version === "v4"
+                      ? "deposits not read for V4"
+                      : "deposits not read on this visit",
           },
         ]
       : [];
@@ -670,15 +674,20 @@ export function readoutTable(p: PoolPosition): PoolTable {
 
 const events = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}`;
 
+const rawUnits = (n: number) => `${n.toLocaleString("en-US")} raw ${n === 1 ? "unit" : "units"}`;
+
 export const V4_HISTORY = {
   title: "Events",
   explainerLabel: "explanation of these events",
+  unread: "This position's events were not read. Try again in a minute.",
   pending: (n: number) => `These events are being read, with ${n.toLocaleString("en-US")} to go.`,
   failed: (attempts: number) =>
     `The token amounts of these events could not be read, after ${attempts.toLocaleString("en-US")} ${attempts === 1 ? "attempt" : "attempts"}.`,
   hook: "This pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts.",
   feesUnknown: (n: number) =>
     `Collected and the total since first deposit leave out the fees of ${events(n)}, which one reading of their block cannot split from the principal.`,
+  hookTotals:
+    "The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from the amounts of its events.",
   /** The readout's Against deposits row, under its figure. */
   rowShort: (n: number) => `short by the fees of ${events(n)}`,
   rowPending: (n: number) => `${events(n)} still being read`,
@@ -692,7 +701,9 @@ export const V4_HISTORY = {
   noFees: "No fees",
   feesNotKnown: "Fees not known",
   /** The block's total, on the position's last event in the block. */
-  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${n - 1} raw units`,
+  blockTotal: (n: number) => `Fees collected in this block (${events(n)}), to within ${rawUnits(n - 1)}`,
+  /** The same, under the fee figures' label. */
+  blockShort: (n: number) => `for ${events(n)} in this block, to within ${rawUnits(n - 1)}`,
   /** An earlier event of that block, linking to the total. */
   inBlockTotal: (carrier: number) => `Fees counted in event ${carrier.toLocaleString("en-US")}`,
   explainer: [

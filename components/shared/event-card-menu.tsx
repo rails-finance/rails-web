@@ -19,6 +19,7 @@ import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy } from "lucide-react"
 import { LifetimeFlowsIcon } from "@/components/shared/lifetime-flows-icon";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
 import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
+import { writeLater } from "@/lib/shared/clipboard";
 import { timelineHrefOf } from "@/components/shared/event-number-pill";
 
 /** The menu's words. */
@@ -30,20 +31,6 @@ const WORDS = {
   view_page: "Open event page",
   view_page_hint: "Open this event's page",
 };
-
-/** The clipboard write for a text that arrives later (a fetch): a
- *  `ClipboardItem` holding the promise, created inside the click so Safari
- *  keeps the gesture; where the browser has no `ClipboardItem` or refuses it,
- *  the text is written once it lands. */
-function writeLater(value: Promise<string>): Promise<void> {
-  if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
-    const blob = value.then((t) => new Blob([t], { type: "text/plain" }));
-    return navigator.clipboard
-      .write([new ClipboardItem({ "text/plain": blob })])
-      .catch(() => value.then((t) => navigator.clipboard.writeText(t)));
-  }
-  return value.then((t) => navigator.clipboard.writeText(t));
-}
 
 /** A copy row's moment of confirmation, keyed by row. */
 export function useMenuCopied(): [string | null, (key: string, value: string | Promise<string>) => void] {

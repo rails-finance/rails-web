@@ -59,7 +59,9 @@ export const REFUSED: Record<BalIndexRefusal, string> = {
 export const POSITION_PAGE = {
   title: (p: BalPosition) => `${p.symbol} · Balancer V3`,
   sub: (p: BalPosition, chain: string) => [p.name !== p.symbol ? p.name : null, chain].filter(Boolean).join(" · "),
-  unanswered: "The read of this pool did not answer. Try again in a minute.",
+  /** The page's name where its read did not answer. */
+  unnamed: (pool: string) => `Pool ${pool.slice(0, 6)}…${pool.slice(-4)}`,
+  unanswered: "This position's figures could not be read.",
 };
 
 export const CARD_WORDS = {

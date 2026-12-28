@@ -83,4 +83,6 @@ export interface LiveExampleData {
    *  (the replay then keeps each event's price, as the page does). */
   dailyObs: DayObs[] | null;
   totalEvents: number;
+  /** When the oldest of its answers was made, unix seconds; null where one states no time. */
+  readAt: number | null;
 }

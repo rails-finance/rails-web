@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HistoryTag } from "@/components/shared/history-tag";
 import { formatFlowUsd } from "@/lib/shared/flows-timeline";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { readTimeText } from "@/lib/shared/position-read";
 import { figuresExplorerHook, type ValueHeld, type ValueHeldPlace } from "@/lib/home/value-held";
 import { ARBITRUM_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
 import {
@@ -36,9 +37,10 @@ import {
 function CountedText() {
   return (
     <>
-      Positions are the sum of each explorer&rsquo;s own listing total, counted all-time and refreshed hourly. A
-      position is whatever the protocol&rsquo;s listing counts: a trove for Liquity and its forks, a vault for MakerDAO,
-      one entry per wallet and market for Aave V3 and Morpho, one per wallet for Spark, Moonwell, Maple and Compound V2.
+      Positions are the sum of each explorer&rsquo;s own listing total, counted all-time and refreshed at most once an
+      hour. A position is whatever the protocol&rsquo;s listing counts: a trove for Liquity and its forks, a vault for
+      MakerDAO, one entry per wallet and market for Aave V3 and Morpho, one per wallet for Spark, Moonwell, Maple and
+      Compound V2.
       {isShownChain(ARBITRUM_CHAIN_ID)
         ? " On Arbitrum a position is a wallet that has ever supplied or borrowed on the protocol, read from the chain once a day. "
         : " "}
@@ -124,17 +126,30 @@ export function FiguresBody({
   value,
   claim,
   caption,
+  countedAt,
 }: {
   value: ValueHeld | null;
   claim: ReactNode;
   caption: ReactNode;
+  /** When the oldest of the counts was read, unix seconds; null where it is not known. */
+  countedAt: number | null;
 }) {
+  const valueAt = value ? Date.parse(value.computedAt) / 1000 : NaN;
+  const times = [
+    countedAt != null && `The positions were counted on ${readTimeText(countedAt)}.`,
+    Number.isFinite(valueAt) && `The value held was worked out on ${readTimeText(valueAt)}.`,
+  ].filter(Boolean);
   return (
     <div data-anatomy="S3.4">
       <p className="text-lg leading-relaxed text-foreground" data-figures-claim="">
         {claim}
       </p>
       <p className="body-text mt-3">{caption}</p>
+      {times.length > 0 && (
+        <p className="body-text mt-3" data-figures-times="">
+          {times.join(" ")}
+        </p>
+      )}
 
       {value && (
         <>

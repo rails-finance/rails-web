@@ -16,6 +16,8 @@ import { loadVaultIndex } from "@/lib/vaults/index-read";
 import { indexGapLines } from "@/lib/vaults/index-gap-words";
 import { shownOnArrival } from "@/lib/vaults/roster-preset";
 import type { VaultSummary } from "@/lib/vaults/summary";
+import { indexReadAt } from "@/lib/vaults/index-rosters";
+import { ReadTimeLine } from "@/components/shared/read-time-line";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { resultRows, type ResultRow } from "@/lib/start/results";
 import { readAssetDoor, ASSET_DOOR_POOL } from "@/lib/start/asset-door";
@@ -193,14 +195,21 @@ function ResultLine({ row, results }: { row: ResultRow; results: ResultsKey }) {
  *  With a roster or a holders census unread a count would be wrong and an
  *  absent coin may be held: every coin is listed, in the tree's order, with no
  *  count. */
-async function coinCounts(
-  group: GroupKey,
-): Promise<{ gapLines: string[]; coins: { label: string; symbol: string; count: number | null }[] }> {
+async function coinCounts(group: GroupKey): Promise<{
+  gapLines: string[];
+  coins: { label: string; symbol: string; count: number | null }[];
+  /** When the oldest roster counted was read; null where no count is stated. */
+  readAt: number | null;
+}> {
   const g = TREE.groups[group];
-  const { vaults, gaps } = await loadVaultIndex();
+  const { vaults, gaps, rosters } = await loadVaultIndex();
   const gapLines = indexGapLines(gaps, "counts");
   if (gaps.rosters.length > 0 || gaps.holders)
-    return { gapLines, coins: (g.coins?.symbols ?? []).map((s) => ({ label: s, symbol: s, count: null })) };
+    return {
+      gapLines,
+      readAt: null,
+      coins: (g.coins?.symbols ?? []).map((s) => ({ label: s, symbol: s, count: null })),
+    };
   // Counted as the roster counts the rows the link opens on: funded vaults,
   // under its preset unless that leaves none (lib/vaults/roster-preset.ts).
   const bySymbol = new Map<string, VaultSummary[]>();
@@ -220,7 +229,7 @@ async function coinCounts(
       return h ? [{ label: s, ...h }] : [];
     })
     .sort((x, y) => y.count - x.count);
-  return { gapLines, coins };
+  return { gapLines, coins, readAt: indexReadAt(rosters) };
 }
 
 /** A group's coins (G8; ui-jobs 525): "All <group>" first, then a row per
@@ -228,7 +237,7 @@ async function coinCounts(
  *  rows, what the index is missing. */
 async function Coins({ group, base }: { group: GroupKey; base: string }) {
   const g = TREE.groups[group];
-  const { gapLines, coins: rows } = await coinCounts(group);
+  const { gapLines, coins: rows, readAt } = await coinCounts(group);
   return (
     <div data-anatomy="G8" data-start-coins={group}>
       <h2 className={QUESTION}>{g.coins?.question ?? g.label}</h2>
@@ -271,6 +280,7 @@ async function Coins({ group, base }: { group: GroupKey; base: string }) {
           </li>
         ))}
       </ul>
+      <ReadTimeLine at={readAt} verb="Counted" className="mt-4" />
     </div>
   );
 }
@@ -320,6 +330,7 @@ async function AssetStep({ group, symbol, groupBase }: { group: GroupKey; symbol
           partial={door.partial}
           pool={ASSET_DOOR_POOL}
         />
+        {door.cards.length > 0 && <ReadTimeLine at={door.readAt} className="mt-4" />}
       </InFocusSymbol>
     </div>
   );
@@ -395,6 +406,7 @@ async function PairStep({ pair, pairsBase }: { pair: PairKey; pairsBase: string 
       {answer.kind === "ok" ? (
         <InFocusSymbol symbols={[base, quote]} fallback={<StartOutOfFocus what={PAIR_DOOR.chip(base, quote)} />}>
           <PairDoorCards base={base} quote={quote} cards={pairCards(answer.data, pair)} />
+          <ReadTimeLine at={answer.data.reads[0]?.time} className="mt-4" />
         </InFocusSymbol>
       ) : (
         <UnansweredLine ceiling={answer.kind === "ceiling"}>{PAIR_DOOR.unanswered}</UnansweredLine>

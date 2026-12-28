@@ -13,7 +13,7 @@ import { uniExplorer } from "./deployments";
 import { uniEventLabel } from "./event-label";
 import type { PoolPosition } from "./position";
 import type { UniEvent } from "./position-events";
-import { positionNumber, versionLabel } from "./words";
+import { V4_HISTORY, positionNumber, versionLabel } from "./words";
 
 /** An event as the timeline reads it: its place and its kind. The card draws
  *  the event itself. */
@@ -46,16 +46,20 @@ export function uniMoved(e: UniEvent, p: PoolPosition): MovedAmount[] {
   // A collection of fees alone names them as what it paid.
   const fees = e.feesRaw;
   const allFees = e.kind === "collect" && fees?.base === e.raw.base && fees.quote === e.raw.quote;
-  const as = e.kind === "collect" ? "of fees, within the amounts it paid" : "of fees";
+  const block = e.v4?.blockFees;
+  const as = [
+    e.kind === "collect" && !allFees ? "of fees, within the amounts it paid" : "of fees",
+    ...(block?.carries ? [V4_HISTORY.blockShort(block.events)] : []),
+  ].join(", ");
   return [
     ...movedByFlows(uniActivity(e, p).flows),
-    ...(fees
-      ? allFees
-        ? []
-        : (["base", "quote"] as const).flatMap((t) => movedPart(p[t].symbol, fees[t], p[t].decimals, as))
-      : e.kind === "collect"
-        ? []
-        : [{ symbol: "Fees", exact: null }]),
+    ...(block && !block.carries
+      ? [{ symbol: "Fees", exact: null, missing: `counted in event ${block.carrier.toLocaleString("en-US")}` }]
+      : fees
+        ? allFees && !block
+          ? []
+          : (["base", "quote"] as const).flatMap((t) => movedPart(p[t].symbol, fees[t], p[t].decimals, as))
+        : [{ symbol: "Fees", exact: null, missing: "not known" }]),
   ];
 }
 
