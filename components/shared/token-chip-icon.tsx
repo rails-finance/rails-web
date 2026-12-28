@@ -24,6 +24,7 @@
 // optimization isn't load-bearing.
 
 import { createContext, useContext, useState } from "react";
+import { useInSentence } from "@/components/shared/in-sentence";
 import { UnknownTokenSvg } from "@/components/shared/unknown-token-svg";
 import { useChainId } from "@/lib/shared/chain-context";
 import { NATIVE } from "@/lib/shared/asset-roster";
@@ -123,6 +124,8 @@ export function TokenChipIcon({
 }: TokenChipIconProps) {
   const ctxFilter = useTokenFilterCtx();
   const chainId = useChainId();
+  const inSentence = useInSentence();
+  if (inSentence) return <>{symbol}</>;
   const handler = onClick ?? (filterable && ctxFilter ? () => ctxFilter(symbol) : undefined);
   const clickable = !!handler;
   const clickProps = clickable

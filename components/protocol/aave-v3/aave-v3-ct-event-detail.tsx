@@ -44,7 +44,6 @@ import {
 } from "@/components/shared/chain-truth-event";
 import type { EventCells, EventLedgerCellSpec } from "@/components/shared/event-cells";
 import type { EventPriceChip } from "@/components/shared/event-price-row";
-import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import {
   ACCOUNT_CELL_HEADS,
@@ -1039,11 +1038,7 @@ function EventRowLines({ rows, anatomy }: { rows: ChainTruthStat[]; anatomy?: st
       {rows.map((r, i) => (
         <div key={i} className="text-rb-500" data-event-row-line="" {...r.rowData}>
           {r.label}{" "}
-          <Prov
-            info={r.prov}
-            value={r.value}
-            icon={r.symbol ? <TokenChipIcon symbol={r.symbol} address={r.address} size={14} /> : undefined}
-          >
+          <Prov info={r.prov} value={r.value}>
             <span className="font-semibold tabular-nums text-foreground">
               <ExactTip
                 always
@@ -1053,6 +1048,7 @@ function EventRowLines({ rows, anatomy }: { rows: ChainTruthStat[]; anatomy?: st
               />
             </span>
           </Prov>
+          {r.symbol && r.symbol !== "—" && <span aria-hidden="true"> {r.symbol}</span>}
         </div>
       ))}
     </div>

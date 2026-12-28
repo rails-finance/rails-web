@@ -12,7 +12,6 @@
 // points", its title explaining it.
 
 import { Prov } from "@/components/shared/provenance";
-import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ExactTip } from "@/components/shared/amount-text";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { BP_TITLE, COW_FEE_WORDS, cowSurplusWords, feeBpWords, shiftRaw, type CowSwapView } from "@/lib/cow/surplus";
@@ -48,12 +47,11 @@ export function CowSurplusLines({
     const exact = d == null ? raw : shiftRaw(raw, d);
     return { exact, text: d == null ? `${raw} (raw)` : fmtPositionAmount(Number(exact)) };
   };
-  const icon = sym ? <TokenChipIcon symbol={sym} address={view.token.address} size={14} /> : undefined;
   const amount = (raw: string, info: ReturnType<typeof cowFeeProv>, attr: Record<string, string>) => {
     const f = figure(raw);
     return (
       <>
-        <Prov info={info} value={f.exact} icon={icon}>
+        <Prov info={info} value={f.exact}>
           <span className="font-semibold tabular-nums text-foreground" {...attr}>
             <ExactTip always text={f.text} exact={f.exact} symbol={sym} />
           </span>

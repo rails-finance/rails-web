@@ -25,6 +25,7 @@ import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { StandingSlot } from "@/components/shared/event-pane";
+import { InSentence } from "@/components/shared/in-sentence";
 import { StandingMore } from "@/components/shared/standing-more";
 import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
@@ -629,7 +630,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                   </div>
                   {notice && (
                     <div className={FIRST_VIEW.notice} data-first-view-notice="" data-anatomy="Z1.4">
-                      {notice}
+                      <InSentence>{notice}</InSentence>
                     </div>
                   )}
                 </div>
@@ -646,11 +647,13 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     data-anatomy="Z1.5"
                     data-first-view-summary=""
                   >
-                    {history ? (
-                      <FirstViewHistorySummary history={history} />
-                    ) : (
-                      (summary ?? <FirstViewSummary slots={slots} />)
-                    )}
+                    <InSentence>
+                      {history ? (
+                        <FirstViewHistorySummary history={history} />
+                      ) : (
+                        (summary ?? <FirstViewSummary slots={slots} />)
+                      )}
+                    </InSentence>
                     <StandingMore />
                   </p>
                   {note && (

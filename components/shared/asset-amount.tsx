@@ -10,6 +10,7 @@
 
 import { TokenChipIcon } from "./token-chip-icon";
 import { AssetPopover } from "./asset-popover";
+import { useInSentence } from "@/components/shared/in-sentence";
 import { formatExact, groupDigits, withRealMinus } from "@/lib/utils/format";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -58,12 +59,22 @@ export function AssetAmount({
   display,
   exactUnit,
 }: AssetAmountProps) {
+  const inSentence = useInSentence();
   // Full pipeline precision (String(n) round-trip, no 3-dp re-rounding) — the
   // strict-truth figure behind the compact headline, for both the popover and
   // the provenance trace.
   const full = signed ? withRealMinus(exact ?? formatExact(value)) : (exact ?? formatExact(value));
   const shown = display ?? formatCompact(value);
   const compact = signed ? withRealMinus(shown) : shown;
+  if (inSentence)
+    return (
+      <>
+        <span data-prov-exact={full} data-prov-symbol={exactUnit ?? symbol}>
+          {compact}
+        </span>
+        <span data-prov-hidden=""> {symbol}</span>
+      </>
+    );
   const exactLine = groupDigits(`${full} ${exactUnit ?? symbol}`);
   return (
     <span className="relative inline-flex items-center gap-2" data-asset-amount="">

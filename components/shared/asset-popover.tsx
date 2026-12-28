@@ -29,6 +29,7 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { createPortal } from "react-dom";
+import { useInSentence } from "@/components/shared/in-sentence";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { provInspector } from "@/components/shared/provenance";
 import { tipYieldsToTrace } from "@/lib/shared/tip-yields";
@@ -110,7 +111,10 @@ export function AssetPopover({
   // opens nothing: a button may not sit in a button.
   const quiet = useContext(QuietTipsContext);
 
+  const inSentence = useInSentence();
+
   const close = () => setOpen(false);
+  if (inSentence) return <>{children}</>;
   if (quiet) return <span className={`inline-flex items-center ${className ?? ""}`}>{children}</span>;
 
   return (

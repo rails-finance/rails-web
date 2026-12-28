@@ -65,6 +65,7 @@ import { PositionReadStamp, usePositionReadKind } from "@/components/shared/posi
 import { positionBasis } from "@/lib/shared/position-read";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
+import { InSentence } from "@/components/shared/in-sentence";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { AmountUnread } from "@/components/shared/not-loaded";
 import { withoutFirst, type AssetMark } from "@/lib/shared/asset-mark";
@@ -1296,7 +1297,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
         </>
       )}
       <div className={barred ? `relative min-w-0 flex-1 ${POSITION_CARD_FRAME_BOX} ${POSITION_CARD_PAD}` : "contents"}>
-        {slots.notice}
+        <InSentence>{slots.notice}</InSentence>
         {body}
         {detail && (
           <>

@@ -7,6 +7,7 @@
 
 import type { ReactNode } from "react";
 import { AssetPopover } from "@/components/shared/asset-popover";
+import { useInSentence } from "@/components/shared/in-sentence";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 
 export function TokenFigure({
@@ -21,6 +22,12 @@ export function TokenFigure({
   /** The exact amount with its ticker, the asset panel's first line. */
   figure?: string;
 }) {
+  if (useInSentence())
+    return (
+      <>
+        {children} {symbol}
+      </>
+    );
   return (
     <span className="inline-flex items-center gap-1.5" data-panel-figure="">
       {children}
