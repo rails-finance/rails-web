@@ -7,7 +7,7 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { carriedBullet, FlowsBullets, nEvents, PricingBullets, TODAY_ESTIMATED } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { CV3, type CompoundFlowFacts } from "@/lib/compound/flows";
-import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
+import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
@@ -58,7 +58,12 @@ export function CompoundFlowsNote({ facts, timeline, asksFor, baseSymbol }: Comp
   const baseHeld = timeline.live.assets?.some((a) => a.symbol === baseSymbol && (a.usd ?? 0) > 0);
   return (
     <ul className="space-y-2" data-compound-flows-note="" data-anatomy="F14">
-      <FlowsBullets sums={flowSums(timeline)} phrases={compoundPhrases(baseSymbol)} lifetimeMarked={!carried} />
+      <FlowsBullets
+        sums={flowSums(timeline)}
+        phrases={compoundPhrases(baseSymbol)}
+        held={facts.noFigure > 0 ? null : heldNow(timeline)}
+        lifetimeMarked={!carried}
+      />
       {facts.liveFailed && baseHeld && TODAY_ESTIMATED}
       {facts.unlogged > 0 && (
         <ExplainBullet>

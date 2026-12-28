@@ -20,7 +20,12 @@ export function MoonwellFlowsNote({ facts }: { facts: MoonwellFlowsFacts | null 
   const carried = facts.between === "carried";
   return (
     <ul className="space-y-2" data-moonwell-flows-note="" data-anatomy="F14">
-      <FlowsBullets sums={facts.sums} phrases={CTOKEN_PHRASES} lifetimeMarked={!carried} />
+      <FlowsBullets
+        sums={facts.sums}
+        phrases={CTOKEN_PHRASES}
+        held={facts.noFigure > 0 ? null : facts.held}
+        lifetimeMarked={!carried}
+      />
       {facts.estimated && TODAY_ESTIMATED}
       <PricingBullets
         nearest={facts.nearest}

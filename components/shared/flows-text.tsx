@@ -6,7 +6,7 @@ import { Fragment, type ReactNode } from "react";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { Term } from "@/components/shared/term";
 import { CT } from "@/lib/shared/ctoken-flows";
-import type { FlowPhrase, FlowPhrases, FlowSums } from "@/lib/shared/flow-sums";
+import { restOf, type FlowPhrase, type FlowPhrases, type FlowSums, type HeldNow } from "@/lib/shared/flow-sums";
 import { formatFlowUsd, type FlowTimeline } from "@/lib/shared/flows-timeline";
 
 export const nEvents = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
@@ -42,15 +42,41 @@ const said = (words: string, amount: number | null) =>
       </Fragment>
     ));
 
+/** Under this a gap between the flows and what is held is rounding. */
+const REST_USD = 0.5;
+
+/** What closes a side's sum: its flows at their events' prices, against what is
+ *  held at today's. */
+function rest(usd: number | null, held: number | null, word: string): ReactNode {
+  if (usd == null || held == null || Math.abs(usd) < REST_USD) return null;
+  const open = held >= REST_USD;
+  return (
+    <>
+      {" "}
+      Price moves{open ? " and later interest" : ""} {usd > 0 ? "added" : "took away"}{" "}
+      <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
+      {open && (
+        <>
+          , leaving <Fig>{formatFlowUsd(held)}</Fig> {word}
+        </>
+      )}
+      .
+    </>
+  );
+}
+
 /** The two sides' flows, a bullet each. `lifetimeMarked`: "lifetime" opens its
- *  note; a text that marks another term leaves it plain. */
+ *  note; a text that marks another term leaves it plain. `held`: what each side
+ *  is worth now; left out where the sums miss an event. */
 export function FlowsBullets({
   sums,
   phrases,
+  held,
   lifetimeMarked,
 }: {
   sums: FlowSums;
   phrases: FlowPhrases;
+  held?: HeldNow | null;
   lifetimeMarked: boolean;
 }) {
   const parts = (lines: readonly FlowPhrase[]) =>
@@ -59,6 +85,10 @@ export function FlowsBullets({
   const collOut = parts(phrases.collOut);
   const debtIn = parts(phrases.debtIn);
   const debtOut = parts(phrases.debtOut);
+  const named = new Set([...phrases.collIn, ...phrases.collOut, ...phrases.debtIn, ...phrases.debtOut].map(([b]) => b));
+  const whole = Object.keys(sums).every((b) => named.has(b));
+  const closes = (side: keyof HeldNow, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
+    held && whole ? rest(restOf(sums, into, out, held[side]), held[side], word) : null;
   const lead = <>Over its {lifetimeMarked ? <Term note="lifetime-flows">lifetime</Term> : "lifetime"}, this position</>;
   return (
     <>
@@ -66,12 +96,13 @@ export function FlowsBullets({
         <ExplainBullet>
           {lead} {listed(collIn)}
           {collOut.length > 0 && <>; {listed(collOut)}</>}.
+          {closes("collateral", phrases.collIn, phrases.collOut, "supplied")}
         </ExplainBullet>
       )}
       {debtIn.length > 0 && (
         <ExplainBullet>
           {collIn.length > 0 ? "It" : lead} {listed(debtIn)}
-          {debtOut.length > 0 && <>; {listed(debtOut)}</>}.
+          {debtOut.length > 0 && <>; {listed(debtOut)}</>}.{closes("debt", phrases.debtIn, phrases.debtOut, "owed")}
         </ExplainBullet>
       )}
     </>

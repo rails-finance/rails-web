@@ -4641,18 +4641,21 @@ body:has([data-event-dock="in"]):not(:has([data-page-wait])) [data-feedback-butt
   color: var(--color-teal-400);
 }
 
-/* The text under an overview's summary, in view or behind More, reads on from
-   it: the summary's size, line height and ink (first-view.tsx), whatever a
-   family's text sets for the panels it is also drawn in. */
+/* The text under an overview's summary (in view, behind More, or the card's
+   note) reads on from it: the summary's size, line height and ink
+   (first-view.tsx), whatever a family's text sets for the panels it is also
+   drawn in. */
 [data-more-pane],
-[data-more-pane] .text-sm {
+[data-more-pane] .text-sm,
+[data-first-view-note],
+[data-first-view-note] .text-sm {
   font-size: 0.9375rem;
   line-height: 1.75rem;
 }
-[data-more-pane] :is(.leading-relaxed, .leading-snug):not(.text-xs) {
+:is([data-more-pane], [data-first-view-note]) :is(.leading-relaxed, .leading-snug):not(.text-xs) {
   line-height: inherit;
 }
 [data-more-pane],
-[data-more-pane] .text-rb-500 {
+:is([data-more-pane], [data-first-view-note]) .text-rb-500 {
   color: var(--ink-body);
 }

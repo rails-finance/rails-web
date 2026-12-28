@@ -8,7 +8,7 @@ import type { DolomiteFlowsFacts } from "@/hooks/useDolomiteFlows";
 import { carriedBullet, FlowsBullets, stillOpen, TODAY_ESTIMATED } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { DL } from "@/lib/dolomite/flows";
-import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
+import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 
 const DOCS = "https://docs.dolomite.io/";
@@ -88,7 +88,12 @@ export function DolomiteFlowsNote({
     <ul className="space-y-2" data-dolomite-flows-note="" data-anatomy="F14">
       {/* A row takes its day's closing price, which the notes on "lifetime" and
           on prices between events do not say. */}
-      <FlowsBullets sums={flowSums(timeline)} phrases={DOLOMITE_PHRASES} lifetimeMarked={false} />
+      <FlowsBullets
+        sums={flowSums(timeline)}
+        phrases={DOLOMITE_PHRASES}
+        held={facts.pricing.none > 0 ? null : heldNow(timeline)}
+        lifetimeMarked={false}
+      />
       {facts.liveFailed && stillOpen(timeline) && TODAY_ESTIMATED}
       {facts.transfers > 0 && <ExplainBullet>{transferWords(facts)}</ExplainBullet>}
       {pricingBullets(facts).map((words) => (

@@ -36,7 +36,12 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
   const one = facts.fixed.length === 1;
   return (
     <ul className="space-y-2" data-compound-v2-flows-note="" data-anatomy="F14">
-      <FlowsBullets sums={facts.sums} phrases={CTOKEN_PHRASES} lifetimeMarked={!carried} />
+      <FlowsBullets
+        sums={facts.sums}
+        phrases={CTOKEN_PHRASES}
+        held={noFigure > 0 ? null : facts.held}
+        lifetimeMarked={!carried}
+      />
       {facts.unread && (
         <ExplainBullet>
           {facts.unread === "all" ? "Today's balances were not read" : "Not all of today's balances were read"}, so what

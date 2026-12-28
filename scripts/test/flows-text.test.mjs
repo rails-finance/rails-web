@@ -121,3 +121,29 @@ test("a liquidation whose amount has no price is still named", () => {
     /tokens with no price seized in liquidations\.$/,
   );
 });
+
+test("a side closes on what price moves did, and only where the sum is whole", () => {
+  const say = (sums, held) => text(h(FlowsBullets, { sums, phrases: CTOKEN_PHRASES, held, lifetimeMarked: false }));
+  const sums = { [CT.supplied]: 1000, [CT.withdrawn]: 200, [CT.borrowed]: 300 };
+  const open = say(sums, { collateral: 900, debt: 250 });
+  assert.match(open, /\$200 withdrawn\. Price moves and later interest added \$100, leaving \$900 supplied\./);
+  assert.match(open, /borrowed \$300\. Price moves and later interest took away \$50, leaving \$250 owed\./);
+  assert.match(
+    say({ [CT.supplied]: 1000, [CT.withdrawn]: 1100 }, { collateral: 0, debt: 0 }),
+    /withdrawn\. Price moves added \$100\.$/,
+  );
+  for (const [s, held] of [
+    [sums, null],
+    [sums, { collateral: null, debt: null }],
+    [sums, { collateral: 800, debt: 300 }],
+    [
+      { ...sums, [CT.supplied]: null },
+      { collateral: 900, debt: 300 },
+    ],
+    [
+      { ...sums, "no-words": 5 },
+      { collateral: 900, debt: 250 },
+    ],
+  ])
+    assert.doesNotMatch(say(s, held), /Price moves/);
+});

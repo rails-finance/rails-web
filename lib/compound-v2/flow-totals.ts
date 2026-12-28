@@ -9,7 +9,7 @@ import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
 import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
 import type { CTokenLife } from "@/lib/shared/ctoken-life";
 import { CT } from "@/lib/shared/ctoken-flows";
-import type { FlowSums } from "@/lib/shared/flow-sums";
+import type { FlowSums, HeldNow } from "@/lib/shared/flow-sums";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
 import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows-timeline";
@@ -236,7 +236,6 @@ export function compoundV2TotalsBalances(
   );
 }
 
-/** The Explanation's facts. `borrower`: some event of the life moved debt. */
 /** Each line over every market, as the bars add it. */
 function compoundV2Sums(t: CompoundV2Totals): FlowSums {
   const priced = new Map(t.pricedLines?.map(([line, market, usd]) => [`${line}|${market}`, usd]));
@@ -249,11 +248,13 @@ function compoundV2Sums(t: CompoundV2Totals): FlowSums {
   return sums;
 }
 
+/** The Explanation's facts. `borrower`: some event of the life moved debt. */
 export function compoundV2TotalsFacts(
   t: CompoundV2Totals,
   o: {
     borrower: boolean;
     estimated: boolean;
+    held: HeldNow | null;
     unread: CompoundV2FlowsFacts["unread"];
     fixed: Record<string, boolean> | undefined;
   },
@@ -272,10 +273,25 @@ export function compoundV2TotalsFacts(
     seizedAsLiquidator: events("seized-in"),
     sums: compoundV2Sums(t),
     estimated: o.estimated,
+    held: o.held,
     unread: o.unread,
     fixed: [...new Set(t.lines.filter((l) => o.fixed?.[l[1]]).map((l) => symbolOf(l[1])))],
     between: "store",
   };
+}
+
+/** What each side is worth today by the live read; null where a balance or a
+ *  price of it is missing. */
+export function heldOf(
+  live: Record<string, { supply: number | null; debt: number | null; price: number | null }>,
+): HeldNow {
+  const side = (of: "supply" | "debt") =>
+    Object.values(live).reduce<number | null>((sum, m) => {
+      const amount = m[of];
+      if (sum == null || amount == null || (amount > 0 && m.price == null)) return null;
+      return sum + (amount > 0 ? shownUsd(amount, m.price!) : 0);
+    }, 0);
+  return { collateral: side("supply"), debt: side("debt") };
 }
 
 /** What the collateral is worth today, and the markets the account supplies

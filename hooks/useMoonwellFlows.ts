@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
-import { ctokenSums, type FlowSums } from "@/lib/shared/flow-sums";
+import { ctokenSums, heldNow, type FlowSums, type HeldNow } from "@/lib/shared/flow-sums";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
@@ -91,6 +91,8 @@ export interface MoonwellFlowsFacts {
   transfersIn: number;
   transfersOut: number;
   sums: FlowSums;
+  /** What each side is worth now, by the bars. */
+  held: HeldNow | null;
   /** A balance today is the last event's, grown at the market's rate. */
   estimated: boolean;
   /** "store": days between events at the daily store's price; "carried":
@@ -313,6 +315,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       transfersIn: has(CT.received),
       transfersOut: has(CT.sent),
       sums: ctokenSums(replay.replayed),
+      held: timeline && heldNow(timeline),
       estimated: (settled && timeline?.live.assets?.some((a) => a.estimated)) ?? false,
       between: dailyPrices ? "store" : "carried",
     };

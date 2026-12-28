@@ -3,7 +3,7 @@
 // line in a sentence.
 
 import type { CTokenReplayed } from "./ctoken-flows";
-import type { FlowTimeline } from "./flows-timeline";
+import type { FlowSide, FlowTimeline } from "./flows-timeline";
 import { shownPrice, shownUsd } from "./shown-usd";
 
 /** By bucket, each event's dollars as the bars value it, over those with a
@@ -29,6 +29,29 @@ export function ctokenSums(replayed: readonly Pick<CTokenReplayed, "price" | "le
     for (const { bucket, amount } of legs)
       sums[bucket] = price > 0 ? (sums[bucket] ?? 0) + shownUsd(amount, shownPrice(price)) : (sums[bucket] ?? null);
   return sums;
+}
+
+/** What each side is worth now, by the bars; null where a balance or a price of
+ *  it is missing. */
+export type HeldNow = { collateral: number | null; debt: number | null };
+
+export function heldNow({ live }: Pick<FlowTimeline, "live">): HeldNow {
+  const whole = (side: FlowSide, usd: number) =>
+    live.assets?.some((a) => a.side === side && (a.unread || a.unpriced)) ? null : usd;
+  return { collateral: whole("collateral", live.collateralUsd), debt: whole("debt", live.debtUsd) };
+}
+
+/** What a side is worth now over what its flows come to; null where a flow has
+ *  no price or a line has no words. */
+export function restOf(
+  sums: FlowSums,
+  into: readonly FlowPhrase[],
+  out: readonly FlowPhrase[],
+  held: number | null,
+): number | null {
+  if (held == null || [...into, ...out].some(([b]) => sums[b] === null)) return null;
+  const total = (lines: readonly FlowPhrase[]) => lines.reduce((n, [b]) => n + (sums[b] ?? 0), 0);
+  return held - total(into) + total(out);
 }
 
 /** A line's bucket and its words: "{}" is the amount, and words in brackets
