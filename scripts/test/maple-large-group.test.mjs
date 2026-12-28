@@ -76,7 +76,7 @@ test("a lender's figures come from the whole history the flows panel reads, and 
   const text = await p.text();
   assert.match(text, /Since its last event ?\+[\d,.]+ USDC/);
   assert.match(text, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
-  assert.match(text, /rose from 1\.0000 to 1\.1200 today/);
+  assert.match(text, /over [\d,]+ days, the pool’s rate rose 12\.00%: about [\d.]+% a year/);
   assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [0, 0]);
   await p.ctx.close();
 });
@@ -98,7 +98,7 @@ test("where that read failed, they wait for the large group and are stated once 
   assert.match(text, /Since its last event ?\+[\d,.]+ USDC/);
   assert.match(text, /1 Mar 2025 [\d,]+ days in the pool/);
   assert.match(text, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
-  assert.match(text, /rose from 1\.0000 to 1\.1200 today/);
+  assert.match(text, /over [\d,]+ days, the pool’s rate rose 12\.00%: about [\d.]+% a year/);
   await p.ctx.close();
 });
 

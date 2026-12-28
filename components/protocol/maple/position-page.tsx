@@ -86,7 +86,7 @@ export interface MaplePositionPageProps
   heading: ReactNode;
   overview: ReactNode;
   notice: ReactNode;
-  /** The position in words, over the note on its flows. */
+  /** The position's own lines, after its flows'. */
   explanation: ReactNode;
   /** Null where the page has no position to draw a chart for. */
   flows: Flows | null;
@@ -145,12 +145,8 @@ export function MaplePositionPage({
               timeline: flows.timeline,
               over,
               after,
-              explanation: (
-                <div className="space-y-2 text-sm text-rb-500">
-                  {explanation}
-                  <MapleFlowsNote facts={flows.facts} pools={flows.pools.length} />
-                </div>
-              ),
+              explanation: <MapleFlowsNote facts={flows.facts}>{explanation}</MapleFlowsNote>,
+              inText: "all",
               learnMore: mapleFlowsContent(),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

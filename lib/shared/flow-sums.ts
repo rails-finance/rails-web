@@ -117,6 +117,8 @@ export interface TokenSide {
 
 /** Under this share of a side's largest amount, a gap is rounding. */
 const ROUNDING = 5e-4;
+/** And under this one, what is held is dust a close left. */
+const DUST = 1e-6;
 
 /** What the tokens now come to over what moved: later interest where the
  *  balance grows, what takes from it where one thing does, else unexplained. `none` where they agree, and where the side
@@ -129,8 +131,9 @@ export function tokenRest(
   const total = (lines: readonly FlowPhrase[]) => lines.reduce((n, [b]) => n + (sums[b] ?? 0), 0);
   const [i, o] = [total(into), total(out)];
   const amount = now - i + o;
-  const near = Math.max(i, o, now) * ROUNDING;
-  const open = now > near;
+  const most = Math.max(i, o, now);
+  const near = most * ROUNDING;
+  const open = now > most * DUST;
   if (Math.abs(amount) <= near) return { kind: "none", amount: 0, open };
   const kind = !open ? "unexplained" : amount > 0 ? grows && "interest" : falls && "fall";
   return { kind: kind || "unexplained", amount, open };

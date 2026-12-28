@@ -43,6 +43,10 @@ const { dailyPricesFromAnswer } = await get("lib/api/fetch-daily-prices.ts");
 const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
 const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
 const { fluidFlowBuckets } = await get("lib/fluid/flows.ts");
+const { MAPLE_SIDE, MapleFlowsNote } = await get("components/protocol/maple/maple-flows-note.tsx");
+const { mapleFlowBuckets, maplePoolReplays, MP } = await get("lib/maple/flows.ts");
+const { buildMapleTimeline } = await get("lib/sources/api/maple-timeline.ts");
+const { mapleNoteFacts } = await get("hooks/useMapleFlows.ts");
 const { PwnFlowsNote, pwnDebtSide } = await get("components/protocol/pwn/pwn-flows-note.tsx");
 const { PWN, pwnFlowBuckets, pwnFlowEvents, pwnFlowFacts, pwnFlowReplay } = await get("lib/pwn/flows.ts");
 const { pwnFlowLoan } = await get("hooks/usePwnFlows.ts");
@@ -214,6 +218,7 @@ const TOKEN_FAMILIES = {
   "Morpho and Lido Lend": [MORPHO_SIDES, morphoFlowBuckets({ borrower: true, lender: true, settled: true })],
   Fluid: [FLUID_SIDES, fluidFlowBuckets(true)],
   "PWN's debt": [{ debt: pwnDebtSide(true) }, pwnFlowBuckets().filter((b) => b.side === "debt")],
+  Maple: [{ supply: MAPLE_SIDE }, mapleFlowBuckets()],
   Frankencoin: [FRANKENCOIN_SIDES, frankencoinFlowBuckets()],
 };
 for (const [family, [sides, buckets]] of Object.entries(TOKEN_FAMILIES))
@@ -530,4 +535,40 @@ test("in tokens: a balance one thing can lower names it, and any other gap is un
   assert.match(say({ falls: "a fall" }), /Since then a fall took away 10\.0 USDC, leaving 90\.0 USDC in the pool\.$/);
   assert.match(say({}), /These amounts leave 10\.0 USDC unexplained\.$/);
   assert.match(say({ falls: "a fall", now: 0 }), /unexplained\.$/);
+});
+
+/** Each recorded Maple wallet's text, by name; `live` false: no rate was read. */
+function mapleTexts(live = true) {
+  const { fixtures } = JSON.parse(
+    readFileSync(new URL("../verify/fixtures/maple-flows.json", import.meta.url), "utf8"),
+  );
+  return Object.fromEntries(
+    fixtures.map((f) => [
+      f.name,
+      text(
+        h(MapleFlowsNote, {
+          facts: maplePoolReplays(buildMapleTimeline(f.rows, f.wallet).events).map((r) =>
+            mapleNoteFacts(r, live ? f.live[r.pool] : null),
+          ),
+        }),
+      ),
+    ]),
+  );
+}
+
+test("Maple: a pool to a sentence, in its token, closed on what its shares are worth now", () => {
+  const t = mapleTexts();
+  assert.match(
+    t["open-two-pools"],
+    /leaving 40\.3 USDC in the pool\.\nIt deposited 100 USDT and earned 0\.377 USDT of interest; 101 USDT withdrawn through the queue\.$/,
+  );
+  // What is held shows beside flows many times its size.
+  assert.match(t["transfers-router"], /; 284\.1M USDC transferred out, leaving 8\.7K USDC in the pool\.$/);
+  for (const [name, words] of Object.entries(t)) assert.doesNotMatch(words, /unexplained|not read/, name);
+  const unread = mapleTexts(false);
+  assert.match(
+    unread["small-fill-rate"],
+    /The rate now of the syrupUSDC pool was not read, so interest since the last event/,
+  );
+  assert.doesNotMatch(unread["closed-queue"], /not read/);
 });
