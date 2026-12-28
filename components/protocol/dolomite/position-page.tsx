@@ -9,11 +9,7 @@ import { useMemo, type ReactNode } from "react";
 import type { useDolomiteFlows } from "@/hooks/useDolomiteFlows";
 import { CTokenLedgerContext, type CTokenLedgerData } from "@/components/shared/ctoken-event-ledger";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { DolomiteEventCard } from "@/components/protocol/dolomite/dolomite-event-card";
 import { DolomiteFlowsNote, dolomiteFlowsContent } from "@/components/protocol/dolomite/dolomite-flows-note";
 import { dolomiteExplorer } from "@/lib/dolomite/explorer";
@@ -75,11 +71,8 @@ export function DolomitePositionPage({
               ...flows,
               after,
               levels,
-              explanation: (
-                <FlowsText>
-                  <DolomiteFlowsNote facts={flows.facts} />
-                </FlowsText>
-              ),
+              explanation: <DolomiteFlowsNote facts={flows.facts} timeline={flows.timeline} />,
+              inText: "all",
               learnMore: dolomiteFlowsContent(),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
