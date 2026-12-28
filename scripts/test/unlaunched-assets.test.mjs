@@ -46,7 +46,7 @@ globalThis.fetch = async () => {
 
 const { assetChips } = await import(ROOT + "lib/api/asset-explorer-chips.ts");
 const { assetCards, cardLines } = await import(ROOT + "lib/shared/asset-explorer.ts");
-const { canonicalExplorer, protocolAssetLines } = await import(ROOT + "lib/shared/assets-by-protocol.ts");
+const { canonicalExplorer, listsNotRead, protocolAssetLines } = await import(ROOT + "lib/shared/assets-by-protocol.ts");
 const { ASSET_PAGE_EXPLORERS, ASSET_PAGE_ORDER, explorerCards, linkedFromAssetPages } = await import(
   ROOT + "lib/shared/asset-page-explorers.ts"
 );
@@ -157,4 +157,21 @@ test("a token's page is never resolved or made canonical under an unlaunched exp
   const ebusd = data.everyCard.find((c) => c.symbol === "ebUSD");
   assert.ok(ebusd.chips.some((ch) => ch.explorer === "ebisu"));
   assert.equal(canonicalExplorer(ebusd.chips, 1, ASSET_PAGE_ORDER), null);
+});
+
+test("a list that was not read is named, on its page and beside the chain's other explorers", async () => {
+  assert.deepEqual(view.unread, ["llamalend", "pendle", "morpho", "morpho-base"]);
+  assert.deepEqual((await assetChips([], { llama: [], pendle: [], morpho: null })).unread, ["morpho", "morpho-base"]);
+  const said = (id, unread = view.unread) => listsNotRead(unread, entry(id), PROTOCOLS);
+  assert.equal(
+    said("maple"),
+    "LlamaLend and Pendle could not be read just now, so they may be missing from the other explorers.",
+  );
+  assert.equal(
+    said("morpho", ["pendle", "morpho", "morpho-base"]),
+    "Morpho Blue\u2019s asset list could not be read just now, so some of its assets may be missing. Pendle could not be read just now, so it may be missing from the other explorers.",
+  );
+  assert.equal(said("maple", ["morpho", "morpho-base"]), null);
+  assert.equal(said("aave-v3-base"), null, "neither is on Base");
+  assert.equal(said("maple", []), null);
 });

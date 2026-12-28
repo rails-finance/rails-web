@@ -76,6 +76,7 @@ import { ASSET_PAGE_ORDER, explorerCards, linkedFromAssetPages } from "@/lib/sha
 import {
   ASSETS_SEGMENT,
   canonicalExplorer,
+  listsNotRead,
   protocolAssetLines,
   protocolAssetsHref,
   type AssetsExplorer,
@@ -175,6 +176,11 @@ async function ProtocolAssetsList({ id, searchParams }: { id: string; searchPara
   const initialCats = cat.split(",").filter((c) => (ASSET_CATEGORY_ORDER as readonly string[]).includes(c));
   const also = (Array.isArray(sp.also) ? sp.also[0] : sp.also) ?? null;
   const where = CHAINS[e.chainId].name;
+  const lists = data ? listsNotRead(data.listsUnread, e, PROTOCOLS) : null;
+  const notRead = [
+    ...(data?.figuresUnread ? ["Supplies and debts could not be read just now, so they are left out."] : []),
+    ...(lists ? [lists] : []),
+  ];
   return data ? (
     <>
       <p
@@ -186,9 +192,13 @@ async function ProtocolAssetsList({ id, searchParams }: { id: string; searchPara
         , and the other explorers that use it there.
         {data.day != null && <> Prices are at the close of {formatDate(new Date(data.day * DAY_MS))}.</>}
       </p>
-      {data.figuresUnread && (
-        <p className="mb-4 text-sm text-rb-500" data-asset-figures="unread">
-          <TryAgainLine>Supplies and debts could not be read just now, so they are left out.</TryAgainLine>
+      {notRead.length > 0 && (
+        <p
+          className="mb-4 max-w-3xl text-sm text-rb-500"
+          data-asset-figures={data.figuresUnread ? "unread" : undefined}
+          data-asset-lists={lists ? "unread" : undefined}
+        >
+          <TryAgainLine>{notRead.join(" ")}</TryAgainLine>
         </p>
       )}
       <ProtocolAssets
@@ -261,13 +271,23 @@ export async function ProtocolAssetPage({
     return (
       <Frame protocol={e}>
         <p className="text-sm text-rb-500" data-asset-prices="failed">
-          The assets were not read.
+          <TryAgainLine>The assets were not read.</TryAgainLine>
         </p>
       </Frame>
     );
   const line = linesFor(data, e).find((l) => l.line.token === t);
   // A token the explorer does not use on its chain has no page under it.
-  if (!line) notFound();
+  if (!line) {
+    // Unless its list was not read, which is no answer about the token.
+    if (!data.listsUnread.includes(e.id)) notFound();
+    return (
+      <Frame protocol={e}>
+        <p className="text-sm text-rb-500" data-asset-prices="failed">
+          <TryAgainLine>{listsNotRead([e.id], e, PROTOCOLS)}</TryAgainLine>
+        </p>
+      </Frame>
+    );
+  }
   const { card } = line;
 
   const relationsFor = (page: AssetPage | null) => relations(page, card, chain, explorerCards(data, e), e);

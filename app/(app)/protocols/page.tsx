@@ -64,7 +64,7 @@ export default async function ProtocolsPage({
       href: p.href,
       sections: all.filter((x) => x !== assets && x.kind !== "info").map(({ href, name }) => ({ href, name })),
       assetsHref: assets?.href ?? null,
-      assets: read ? (byExplorer.get(p.id) ?? []) : null,
+      assets: read && !read.listsUnread.includes(p.id) ? (byExplorer.get(p.id) ?? []) : null,
       anyToken: ANY_TOKEN_TYPES.includes(p.type),
       aboutHref: p.infoHref,
     };

@@ -65,9 +65,17 @@ async function Compared({ keys, malformed }: { keys: string[]; malformed: string
           {COMPARE_PAGE.notFound(notFound)}
         </p>
       )}
-      {read.unread.length > 0 && (
-        <p className="mb-4 text-sm break-all text-rb-500" data-compare-unread={read.unread.join(",")}>
-          <TryAgainLine>{COMPARE_PAGE.notRead(read.unread)}</TryAgainLine>
+      {(read.unread.length > 0 || read.partly.length > 0) && (
+        <p
+          className="mb-4 text-sm break-words text-rb-500"
+          data-compare-unread={read.unread.join(",") || undefined}
+          data-compare-partly={read.partly.length > 0 ? "" : undefined}
+        >
+          <TryAgainLine>
+            {read.unread.length > 0 && COMPARE_PAGE.notRead(read.unread)}
+            {read.unread.length > 0 && read.partly.length > 0 && " "}
+            {read.partly.length > 0 && COMPARE_PAGE.partly(read.partly)}
+          </TryAgainLine>
         </p>
       )}
       <div className="mb-8">
