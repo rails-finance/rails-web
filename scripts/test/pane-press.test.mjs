@@ -111,6 +111,40 @@ const midScroll = (page, id, then, arg) =>
     },
     [id, then, arg, LINE],
   );
+/** The list draws its later rows while the page is idle, in WebKit after half a
+ *  second, and a press on a row not drawn yet does nothing. */
+const drawn = (page, id) => page.waitForSelector(`[data-event-id="${id}"]`, { state: "attached" });
+/** Presses e20 on the page `make` opens and, once the page is moving, has the
+ *  reader scroll (`act`). Answers the page and where it stood when their first
+ *  `type` event reached it. A scroll by then within `LEFT` of its end cannot
+ *  show who won, so it is tried again on a new page. */
+const LEFT = 1000;
+async function interrupt(make, type, act) {
+  const late = [];
+  while (late.length < 6) {
+    const page = await make();
+    await drawn(page, "e20");
+    await page.evaluate(
+      ([type, line]) => {
+        const met = () => {
+          const { top } = document.querySelector('[data-event-id="e20"]').getBoundingClientRect();
+          window.met = { y: window.scrollY, left: Math.round(top - line) };
+        };
+        window.addEventListener(type, met, { capture: true, once: true, passive: true });
+        window.from = window.scrollY;
+        window.t.press("e20");
+      },
+      [type, LINE],
+    );
+    await page.waitForFunction(() => window.scrollY > window.from);
+    await act(page);
+    const met = await (await page.waitForFunction(() => window.met)).jsonValue();
+    if (met.left >= LEFT) return { page, from: met.y };
+    late.push(met.left);
+    await page.context().close();
+  }
+  throw new Error(`the scroll was over or nearly so at each ${type}: ${late.join(", ")} px left`);
+}
 async function holds(page, id) {
   await rest(page);
   const { at, card, top } = await read(page);
@@ -120,6 +154,9 @@ async function holds(page, id) {
 for (const [name, browser] of Object.entries(first)) {
   const opts = { skip: browser ? false : `${name} did not start` };
   const open = (o) => openIn(live[name], o);
+  // How far the page can go after the reader's scroll has stopped the pane's.
+  // WebKit draws one more frame of the scroll it breaks off, some 300px early on.
+  const slack = name === "webkit" ? 500 : 200;
   const it = (title, o, fn) => test(title, o, held(name, fn));
   describe(`a row at the line, ${name}`, { concurrency: name === "webkit" ? 1 : 4 }, () => {
     for (const anchoring of name === "chromium" ? [true, false] : [false]) {
@@ -242,20 +279,23 @@ for (const [name, browser] of Object.entries(first)) {
     });
 
     it("a wheel during the scroll wins at once, over the list and over the pane", opts, async () => {
-      for (const [x, y] of [
+      for (const at of [
         [100, 400],
         [1200, 300],
       ]) {
-        const page = await open({ anchoring: false });
-        await page.mouse.move(x, y);
-        await press(page, "e20");
-        await page.waitForTimeout(150);
-        const from = await page.evaluate(() => window.scrollY);
-        for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -60);
+        const make = async () => {
+          const page = await open({ anchoring: false });
+          await page.mouse.move(...at);
+          return page;
+        };
+        const { page, from } = await interrupt(make, "wheel", async (page) => {
+          for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -60);
+        });
         await above(page, 560);
         await rest(page);
         const got = await read(page);
-        assert.ok((await page.evaluate(() => window.scrollY)) <= from + 200, `${from}`);
+        const y = await page.evaluate(() => window.scrollY);
+        assert.ok(y <= from + slack, `from ${from} to ${y}`);
         assert.notEqual(got.at, "e20");
         assert.equal(got.card, got.at);
         await page.context().close();
@@ -263,27 +303,27 @@ for (const [name, browser] of Object.entries(first)) {
     });
 
     it("a touch that scrolls during the scroll wins at once", opts, async () => {
-      const page = await open({ anchoring: false, hasTouch: true });
-      await press(page, "e20");
-      await page.waitForTimeout(150);
-      const from = await page.evaluate(() => window.scrollY);
-      if (name === "chromium") {
-        const cdp = await page.context().newCDPSession(page);
-        const touch = (type, y) =>
-          cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y == null ? [] : [{ x: 100, y }] });
-        await touch("touchStart", 300);
-        for (const y of [330, 360, 400, 440]) await touch("touchMove", y);
-        await touch("touchEnd");
-      } else {
-        // Playwright drags no finger in WebKit: the events alone.
-        await page.evaluate(() => {
-          for (const type of ["touchstart", "touchmove", "touchend"])
-            document.querySelector("[data-pane-list]").dispatchEvent(new Event(type, { bubbles: true }));
-        });
-      }
+      const make = () => open({ anchoring: false, hasTouch: true });
+      const { page, from } = await interrupt(make, "touchmove", async (page) => {
+        if (name === "chromium") {
+          const cdp = await page.context().newCDPSession(page);
+          const touch = (type, y) =>
+            cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y == null ? [] : [{ x: 100, y }] });
+          await touch("touchStart", 300);
+          for (const y of [330, 360, 400, 440]) await touch("touchMove", y);
+          await touch("touchEnd");
+        } else {
+          // Playwright drags no finger in WebKit: the events alone.
+          await page.evaluate(() => {
+            for (const type of ["touchstart", "touchmove", "touchend"])
+              document.querySelector("[data-pane-list]").dispatchEvent(new Event(type, { bubbles: true }));
+          });
+        }
+      });
       await above(page, 560);
       await rest(page);
-      assert.ok((await page.evaluate(() => window.scrollY)) <= from + 200, `${from}`);
+      const y = await page.evaluate(() => window.scrollY);
+      assert.ok(y <= from + slack, `from ${from} to ${y}`);
       assert.notEqual((await read(page)).at, "e20");
       await page.context().close();
     });
@@ -321,6 +361,7 @@ for (const [name, browser] of Object.entries(first)) {
     it("a list that goes during the scroll leaves nothing written and no frame waiting", opts, async () => {
       for (const go of ["unmount", "only"]) {
         const page = await open({ anchoring: false });
+        await drawn(page, "e20");
         const waiting = await page.evaluate(async (go) => {
           const frames = new Map();
           let n = 1e6;
