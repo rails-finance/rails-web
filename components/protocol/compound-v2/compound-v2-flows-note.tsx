@@ -4,7 +4,14 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { carriedBullet, CTOKEN_PHRASES, FlowsBullets, PricingBullets, nEvents } from "@/components/shared/flows-text";
+import {
+  carriedBullet,
+  CTOKEN_PHRASES,
+  FlowsBullets,
+  nEvents,
+  PricingBullets,
+  TODAY_ESTIMATED,
+} from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
 import { COMPOUND_V2_PRICE_PAIRS } from "@/lib/compound-v2/flows";

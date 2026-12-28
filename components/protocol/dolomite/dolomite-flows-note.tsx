@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { DolomiteFlowsFacts } from "@/hooks/useDolomiteFlows";
-import { carriedBullet, FlowsBullets } from "@/components/shared/flows-text";
+import { carriedBullet, FlowsBullets, stillOpen, TODAY_ESTIMATED } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { DL } from "@/lib/dolomite/flows";
 import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
@@ -46,11 +46,13 @@ export const DOLOMITE_PHRASES: FlowPhrases = {
   ],
 };
 
-/** The rows whose price is not their day's, by where it came from; at their
- *  block or their day's close is as the "?" says. */
+/** The rows whose price is not their block's, by where it came from. */
 function pricingBullets({ pricing: p }: DolomiteFlowsFacts): string[] {
   return [
-    p.live > 0 && `${n(p.live, "One row takes", "rows take")} the oracle's price at the latest block.`,
+    p.day > 0 &&
+      `${n(p.day, "One row takes", "rows take")} the last price recorded on ${p.day === 1 ? "its" : "their"} day.`,
+    p.live + p.latest > 0 &&
+      `${n(p.live + p.latest, "One row takes", "rows take")} the oracle's price at the latest block.`,
     p.carried > 0 &&
       `${n(p.carried, "One row has", "rows have")} no price recorded on ${p.carried === 1 ? "its day and takes" : "their day and take"} the last one before it.`,
     p.nearest > 0 && `${n(p.nearest, "One row takes", "rows take")} the price of the nearest row that has one.`,
@@ -87,6 +89,7 @@ export function DolomiteFlowsNote({
       {/* A row takes its day's closing price, which the notes on "lifetime" and
           on prices between events do not say. */}
       <FlowsBullets sums={flowSums(timeline)} phrases={DOLOMITE_PHRASES} lifetimeMarked={false} />
+      {!facts.live && stillOpen(timeline) && TODAY_ESTIMATED}
       {facts.transfers > 0 && <ExplainBullet>{transferWords(facts)}</ExplainBullet>}
       {pricingBullets(facts).map((words) => (
         <ExplainBullet key={words}>{words}</ExplainBullet>

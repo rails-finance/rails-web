@@ -13,9 +13,11 @@ const get = async (p) => {
   return { ...(m.default ?? {}), ...m };
 };
 const { CTOKEN_PHRASES, FlowsBullets, PricingBullets } = await get("components/shared/flows-text.tsx");
-const { AAVE_V3_BASE_PHRASES } = await get("components/protocol/aave-v3/aave-v3-base-flows-note.tsx");
-const { compoundPhrases } = await get("components/protocol/compound/compound-flows-note.tsx");
-const { DOLOMITE_PHRASES } = await get("components/protocol/dolomite/dolomite-flows-note.tsx");
+const { AAVE_V3_BASE_PHRASES, AaveV3BaseFlowsNote } = await get(
+  "components/protocol/aave-v3/aave-v3-base-flows-note.tsx",
+);
+const { compoundPhrases, CompoundFlowsNote } = await get("components/protocol/compound/compound-flows-note.tsx");
+const { DOLOMITE_PHRASES, DolomiteFlowsNote } = await get("components/protocol/dolomite/dolomite-flows-note.tsx");
 const { AAVE_V3_BASE_FLOW_BUCKETS } = await get("lib/aave-v3-base/flows.ts");
 const { dolomiteFlowBuckets } = await get("lib/dolomite/flows.ts");
 const { compoundFlowBuckets, CV3 } = await get("lib/compound/flows.ts");
@@ -80,4 +82,42 @@ test("events at another moment's price, and with none", () => {
     "One event with no price recorded at its block takes the nearest price in time on its market.\n2 events have no price within 7 days, so they are left out of these amounts.",
   );
   assert.equal(say({ nearest: 0, noFigure: 0 }), "");
+});
+
+test("with no live balance an open position says what its interest since the last event rests on", () => {
+  const at = (usd) => ({
+    days: [],
+    live: { collateralUsd: usd, debtUsd: 0, assets: [{ side: "collateral", symbol: "USDC", amount: usd, usd }] },
+  });
+  const none = { block: 0, day: 0, nearest: 0, today: 0, live: 0, carried: 0, latest: 0, none: 0 };
+  const facts = { between: "store", priced: none, pricing: none, writtenOff: [], transfers: 0, notAsked: 0 };
+  const estimated = "Interest since the last event is estimated at the market's rate.";
+  const says = [
+    [DolomiteFlowsNote, estimated],
+    [CompoundFlowsNote, estimated],
+    [AaveV3BaseFlowsNote, "Interest since the last event is not counted: today's balance was not read."],
+  ];
+  for (const [Note, words] of says) {
+    const say = (live, usd) =>
+      text(h(Note, { facts: { ...facts, live }, timeline: at(usd), baseSymbol: "USDC", asksFor: "" })).replaceAll(
+        "&#x27;",
+        "'",
+      );
+    assert.equal(say(false, 100), words, Note.name);
+    assert.equal(say(true, 100), "", Note.name);
+    assert.equal(say(false, 0), "", Note.name);
+  }
+});
+
+test("a liquidation whose amount has no price is still named", () => {
+  assert.match(
+    text(
+      h(FlowsBullets, {
+        sums: { [CT.supplied]: 9, [CT.seized]: null },
+        phrases: CTOKEN_PHRASES,
+        lifetimeMarked: false,
+      }),
+    ),
+    /tokens with no price seized in liquidations\.$/,
+  );
 });

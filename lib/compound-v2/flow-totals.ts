@@ -253,6 +253,7 @@ export function compoundV2TotalsFacts(
   t: CompoundV2Totals,
   o: {
     borrower: boolean;
+    estimated: boolean;
     unread: CompoundV2FlowsFacts["unread"];
     fixed: Record<string, boolean> | undefined;
   },
@@ -270,6 +271,7 @@ export function compoundV2TotalsFacts(
     transfersOut: events("sent"),
     seizedAsLiquidator: events("seized-in"),
     sums: compoundV2Sums(t),
+    estimated: o.estimated,
     unread: o.unread,
     fixed: [...new Set(t.lines.filter((l) => o.fixed?.[l[1]]).map((l) => symbolOf(l[1])))],
     between: "store",

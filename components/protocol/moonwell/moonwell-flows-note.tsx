@@ -4,7 +4,13 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { carriedBullet, CTOKEN_PHRASES, FlowsBullets, PricingBullets } from "@/components/shared/flows-text";
+import {
+  carriedBullet,
+  CTOKEN_PHRASES,
+  FlowsBullets,
+  PricingBullets,
+  TODAY_ESTIMATED,
+} from "@/components/shared/flows-text";
 import type { MoonwellFlowsFacts } from "@/hooks/useMoonwellFlows";
 
 const DOCS = "https://docs.moonwell.fi/moonwell";
@@ -15,6 +21,7 @@ export function MoonwellFlowsNote({ facts }: { facts: MoonwellFlowsFacts | null 
   return (
     <ul className="space-y-2" data-moonwell-flows-note="" data-anatomy="F14">
       <FlowsBullets sums={facts.sums} phrases={CTOKEN_PHRASES} lifetimeMarked={!carried} />
+      {facts.estimated && TODAY_ESTIMATED}
       <PricingBullets
         nearest={facts.nearest}
         noFigure={facts.noFigure}

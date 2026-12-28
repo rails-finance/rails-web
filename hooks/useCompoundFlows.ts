@@ -102,7 +102,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   /** What a failed read did not get, where it is not the history. */
   unread?: string;
   focus: FlowFocusValue;
-  facts: CompoundFlowFacts | null;
+  facts: (CompoundFlowFacts & { live: boolean }) | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
   replay: CompoundFlowReplay | null;
@@ -379,8 +379,8 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     [replay, unscaled],
   );
   const facts = useMemo(
-    () => (replay ? compoundFlowFacts(replay, dailyPrices ? "store" : "carried") : null),
-    [replay, dailyPrices],
+    () => (replay ? { ...compoundFlowFacts(replay, dailyPrices ? "store" : "carried"), live: p.live != null } : null),
+    [replay, dailyPrices, p.live],
   );
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"

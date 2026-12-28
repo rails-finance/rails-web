@@ -89,6 +89,8 @@ export interface MoonwellFlowsFacts {
   transfersIn: number;
   transfersOut: number;
   sums: FlowSums;
+  /** A balance today is the last event's, grown at the market's rate. */
+  estimated: boolean;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each market keeps its last event's price. */
   between: "store" | "carried";
@@ -308,9 +310,10 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       transfersIn: has(CT.received),
       transfersOut: has(CT.sent),
       sums: ctokenSums(replay.replayed),
+      estimated: timeline?.live.assets?.some((a) => a.estimated) ?? false,
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, dailyPrices]);
+  }, [replay, rows, timeline, dailyPrices]);
   const state: FlowsRead = p.pending
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"

@@ -7,7 +7,7 @@ import { ExplainBullet } from "@/components/shared/explain-groups";
 import { Term } from "@/components/shared/term";
 import { CT } from "@/lib/shared/ctoken-flows";
 import type { FlowPhrase, FlowPhrases, FlowSums } from "@/lib/shared/flow-sums";
-import { formatFlowUsd } from "@/lib/shared/flows-timeline";
+import { formatFlowUsd, type FlowTimeline } from "@/lib/shared/flows-timeline";
 
 export const nEvents = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
 
@@ -145,3 +145,19 @@ export const carriedBullet = (why: string, of = "market", marked = true) => (
     the price of the {of}&apos;s latest event.
   </ExplainBullet>
 );
+
+/** With no balance from the live read, what the figures since the last event
+ *  rest on: the last recorded balance, grown at the market's rate or as it was. */
+export const TODAY_ESTIMATED = (
+  <ExplainBullet data-today-estimated="">
+    Interest since the last event is estimated at the market&apos;s rate.
+  </ExplainBullet>
+);
+export const TODAY_NOT_COUNTED = (
+  <ExplainBullet data-today-estimated="">
+    Interest since the last event is not counted: today&apos;s balance was not read.
+  </ExplainBullet>
+);
+
+/** Whether the account still holds or owes anything, by the bars. */
+export const stillOpen = ({ live }: Pick<FlowTimeline, "live">) => live.collateralUsd > 0 || live.debtUsd > 0;

@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { carriedBullet, FlowsBullets, nEvents } from "@/components/shared/flows-text";
+import { carriedBullet, FlowsBullets, nEvents, stillOpen, TODAY_NOT_COUNTED } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import type { AaveV3BaseFlowsFacts } from "@/hooks/useAaveV3BaseFlows";
 import { INTEREST_ACCRUED, INTEREST_EARNED } from "@/lib/aave-v3-base/flows";
@@ -55,6 +55,7 @@ export function AaveV3BaseFlowsNote({
   return (
     <ul className="space-y-2" data-aave-base-flows-note="" data-anatomy="F14">
       <FlowsBullets sums={flowSums(timeline)} phrases={AAVE_V3_BASE_PHRASES} lifetimeMarked={!carried} />
+      {!facts.live && stillOpen(timeline) && TODAY_NOT_COUNTED}
       {facts.writtenOff.length > 0 && (
         <ExplainBullet>
           {listWords(facts.writtenOff.map((w) => `${formatNumber(w.amount)} ${w.symbol}`))} of its debt was written off:

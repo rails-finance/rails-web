@@ -4,7 +4,7 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
-import { carriedBullet, FlowsBullets, nEvents, PricingBullets } from "@/components/shared/flows-text";
+import { carriedBullet, FlowsBullets, nEvents, PricingBullets, TODAY_ESTIMATED } from "@/components/shared/flows-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { CV3, type CompoundFlowFacts } from "@/lib/compound/flows";
 import { flowSums, type FlowPhrases } from "@/lib/shared/flow-sums";
@@ -18,7 +18,8 @@ const DOCS = {
 };
 
 export interface CompoundFlowsNoteProps {
-  facts: CompoundFlowFacts | null;
+  /** `live`: the live read set today's balance. */
+  facts: (CompoundFlowFacts & { live?: boolean }) | null;
   timeline: FlowTimeline | null;
   /** The blocks whose prices the page asks for, in words. */
   asksFor: string;
@@ -54,9 +55,11 @@ export const compoundPhrases = (base: string): FlowPhrases => ({
 export function CompoundFlowsNote({ facts, timeline, asksFor, baseSymbol }: CompoundFlowsNoteProps): ReactNode {
   if (!facts || !timeline) return null;
   const carried = facts.between === "carried";
+  const baseHeld = timeline.live.assets?.some((a) => a.symbol === baseSymbol && (a.usd ?? 0) > 0);
   return (
     <ul className="space-y-2" data-compound-flows-note="" data-anatomy="F14">
       <FlowsBullets sums={flowSums(timeline)} phrases={compoundPhrases(baseSymbol)} lifetimeMarked={!carried} />
+      {facts.live === false && baseHeld && TODAY_ESTIMATED}
       {facts.unlogged > 0 && (
         <ExplainBullet>
           {nEvents(facts.unlogged)} moved its {baseSymbol} debt with no amount logged, so the amount is the change in
