@@ -768,7 +768,7 @@ try {
   );
   check(
     "inband: flows put the converted balance on the collateral bar",
-    /from those sales is on the collateral bar: received, spent, withdrawn or seized/.test(flowsText),
+    /from those sales is on the collateral bar: received, spent, put to the debt, withdrawn or seized/.test(flowsText),
   );
   check("inband: mint market line in the position today in full", /This is a mint market/.test(flowsText));
   check("inband: opening row reads Opened loan", /Opened loan/.test(openText));
