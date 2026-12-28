@@ -472,7 +472,8 @@ export function pethAmountText(raw: bigint, decimals = 18): string {
 }
 
 /** The same in a sentence: "under 0.000001" for less than that. */
-export const pethAmountWords = (raw: bigint): string => pethAmountText(raw).replace(TINY_AMOUNT_FLOOR_TEXT, "under 0.000001");
+export const pethAmountWords = (raw: bigint): string =>
+  pethAmountText(raw).replace(TINY_AMOUNT_FLOOR_TEXT, "under 0.000001");
 
 /** The row's Explanation bullets, one fact each. */
 export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[] {
