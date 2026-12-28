@@ -29,14 +29,14 @@ const LOOK_MS = 100;
  *  line of the summary (a family's note whose read failed). */
 interface Lack {
   read: string;
-  of: "more" | "some" | "summary";
+  of: "more" | "some" | "note";
 }
 
 function lacks(prose: HTMLElement): Lack[] {
   return [...prose.querySelectorAll("[data-standing-read],[data-flows-out]")].map((el) => {
     const standing = el.getAttribute("data-standing-read");
     return standing != null
-      ? { read: standing, of: el.closest("[data-more-pane]") ? "more" : "summary" }
+      ? { read: standing, of: el.closest("[data-more-pane]") ? "more" : "note" }
       : { read: el.getAttribute("data-flows-out")!, of: "some" };
   });
 }
@@ -53,7 +53,7 @@ async function readIn(prose: HTMLElement): Promise<void> {
 const PART: Record<Lack["of"], string> = {
   more: "The part under More",
   some: "Some of the text under More",
-  summary: "Part of the summary",
+  note: "Part of the summary",
 };
 
 /** The line a short copy ends in, for each part it lacks. */
