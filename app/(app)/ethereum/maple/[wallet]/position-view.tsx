@@ -78,6 +78,8 @@ import { MapleCustodyCard } from "@/components/protocol/maple/maple-custody-card
 import type { MapleCustody } from "@/lib/sources/chain/maple-custody";
 import { listWords } from "@/lib/shared/flows-sum";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { fitExportPage, heldTimeline, readExportPage } from "@/lib/shared/export-page";
+import { tellMapleEvent } from "@/lib/maple/export-events";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { maplePositionToMarkdown } from "@/lib/maple/position-to-markdown";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -298,16 +300,20 @@ export default function MaplePositionView({
   // rate rides the listing row's per-pool chain read.
   const captions = view ? computeMapleCardCaptions(view, lifetimeEvents, precomputedLifetime) : null;
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
+  const exportScope = markdownHistoryScope(historyWindow, mapleEvents, servedFolders);
   const exports: PositionCardExports | null = view
     ? {
         buildMarkdown: () =>
-          maplePositionToMarkdown({
-            view,
-            events: mapleEvents,
-            captions,
-            history: markdownHistoryScope(historyWindow, mapleEvents, servedFolders),
-            generatedAt: new Date(),
-          }),
+          fitExportPage(readExportPage(heldTimeline(mapleEvents, exportScope), tellMapleEvent), (page) =>
+            maplePositionToMarkdown({
+              view,
+              events: mapleEvents,
+              captions,
+              history: exportScope,
+              page,
+              generatedAt: new Date(),
+            }),
+          ),
         events: mapleEvents,
         csvFilename: `maple-${wallet}-activity.csv`,
         // A folder's members are not in `mapleEvents`, so a grouped page

@@ -103,6 +103,11 @@ function Fig({
 
 // ── the third-party actor clause ─────────────────────────────────────────────
 
+/** An address other than the owner's that made the move. A queue fill is the
+ *  pool's, by a registered redeemer. */
+export const mapleActedBy = (ctx: MapleContext, wallet: string): string | null =>
+  ctx.eventType === "request_fill" ? null : externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, wallet);
+
 /** The prose half of the pink chip the header renders when the account that
  *  holds the position was neither the signer nor the party the event itself
  *  names. Same verdict, same inputs as the card (maple-event-card.tsx), so the
@@ -137,9 +142,7 @@ function Fig({
  *  reverts and `maxWithdraw` returns 0. Only the redeem/queue path works, so
  *  every exit is described as the queue. */
 function permissionedActorMechanic(ctx: MapleContext, coords: MapleCoords): ClauseInput {
-  if (ctx.eventType === "request_fill") return null;
-  if (!coords.account) return null;
-  if (!externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, coords.account)) return null;
+  if (!coords.account || !mapleActedBy(ctx, coords.account)) return null;
   const opened = <>Another address executed this — the account holding the position neither signed the transaction </>;
   if (ctx.eventType === "deposit")
     return clause(
