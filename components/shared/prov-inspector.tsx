@@ -13,9 +13,11 @@
 // - <ProvInspectorLayer> — armed, every scoped <Prov> on the page is a click
 //   target with a light dotted underline (the coverage map). A pick anchors
 //   the figure's WHOLE receipt at the clicked value: name + figure + class
-//   dots (a button that opens the class modal) in the head, then the
-//   summary, via, formula, operand rows, and source coordinates — one card,
-//   no second click, so it renders at its final height and never re-anchors.
+//   dots (a button that opens the class modal) in the head, then what the
+//   figure is in words where it has them (`words`, rails-ops ui-jobs 1242),
+//   the summary, via, formula, operand rows, and source coordinates — one
+//   card, no second click, so it renders at its final height and never
+//   re-anchors. A press reads nothing: the page holds the receipt.
 //   Sticky mode: the popover moves pick to pick; click-away closes the
 //   popover but keeps the tool armed; Escape closes the popover first, then
 //   the mode. Under 640px the same content renders as a bottom sheet instead
@@ -38,6 +40,7 @@ import {
   pinnedTargets,
   provTraced,
   ProvReceipt,
+  ReceiptNoteWords,
   receiptLabel,
   type ProvInspectorPin,
   type ProvReceiptEntry,
@@ -252,6 +255,7 @@ export function ReceiptCard({
 }) {
   // The class modal (LadderModal), opened from the head's class dots.
   const [ladderOpen, setLadderOpen] = useState(false);
+  const { words } = e.info;
   const { vcls, isComputed, leaves } = classifyValue(e.info);
   // The panel rows' bullet grammar: one dot per distinct class involved,
   // nearest the chain first.
@@ -294,11 +298,17 @@ export function ReceiptCard({
           </button>
         )}
       </div>
-      {/* The whole receipt, no second click: summary prose, via, formula,
-          operand rows, coordinates — the embedded receipt (its trim already
-          sheds the head's name clause). One card holds all the information,
-          so the popover renders at its final height and never re-anchors. */}
+      {/* The whole receipt, no second click: the figure's words where it has
+          them, then summary prose, via, formula, operand rows, coordinates —
+          the embedded receipt (its trim already sheds the head's name
+          clause). One card holds all the information, so the popover renders
+          at its final height and never re-anchors. */}
       <div className="prov-inspect-body">
+        {words && (
+          <div data-receipt-words="">
+            <ReceiptNoteWords note={words} />
+          </div>
+        )}
         <ProvReceipt info={e.info} value={e.value} display={e.display} symbol={e.symbol} source={e.source} />
       </div>
       {ladderOpen && <LadderModal onClose={() => setLadderOpen(false)} />}

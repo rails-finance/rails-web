@@ -2190,6 +2190,24 @@ label[for] {
   line-height: 1.55;
   max-width: 64ch;
 }
+/* the figure's words, at the head of its receipt */
+[data-receipt-words] {
+  margin-bottom: 0.6rem;
+}
+[data-receipt-words] .prov-note {
+  font-size: 13px;
+  color: var(--foreground);
+}
+/* a note's working, in words */
+.prov-note-working {
+  margin-top: 0.4rem;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+.prov-note-working::before {
+  content: "= ";
+}
 .prov-scaling {
   overflow-wrap: anywhere;
 }

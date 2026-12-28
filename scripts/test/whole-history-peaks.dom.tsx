@@ -9,7 +9,13 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { lifePending, roomForAllTime, wholeHistoryPeaks } from "@/components/shared/first-view/card-extras";
 import { FirstView } from "@/components/shared/first-view/first-view";
 import type { FirstViewSlots } from "@/components/shared/first-view/slots";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import {
+  Prov,
+  ProvReceiptsScope,
+  provInspector,
+  useReceiptRegistry,
+  type Provenance,
+} from "@/components/shared/provenance";
 
 const info = (summary: string): Provenance => ({ kind: "derived", summary });
 const figure = h(Prov, { info: info("Peak supply. The most it supplied."), value: "5", children: "5" });
@@ -29,6 +35,8 @@ const heads = wholeHistoryPeaks([
   },
   { hook: "peak-debt", label: "Peak debt", value: "—" },
 ]);
+// A figure registers its receipt only while the inspector is armed.
+provInspector.getArmed = () => true;
 let registry: ReturnType<typeof useReceiptRegistry>;
 function Page() {
   registry = useReceiptRegistry();

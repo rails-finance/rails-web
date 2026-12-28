@@ -10,6 +10,7 @@
 // Trove a redemption takes before the list, is added with one place when it has
 // debt. All reads are at the latest block.
 
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import { TROVE_MANAGER } from "@/lib/liquity/event-provenance";
 import { sumRows } from "@/lib/shared/sum-receipt";
@@ -25,6 +26,7 @@ export function troveDebtInFrontProv(collateralType: string, trovesAhead: number
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: TROVE_NOTES.debtInFront,
     summary: `Debt in front — the combined BOLD debt, interest included, of the other ${collateralType} Troves that pay this Trove's interest rate or less, and of the branch's last dormant Trove (lastZombieTroveId) when it has debt. A redemption takes that dormant Trove first, then the lowest-rate Troves, so it works through this debt on its way to this Trove.`,
     formula: "Σ entireDebt of the Troves in front",
     inputs: sumRows({ events: trovesAhead, of: "Troves", within: "one read" }),
@@ -39,6 +41,7 @@ export function troveTrovesAheadProv(collateralType: string, trovesAhead: number
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: TROVE_NOTES.trovesInFront,
     summary: `Troves in front — the number of other ${collateralType} Troves that pay this Trove's interest rate or less, and the branch's last dormant Trove when it has debt. A redemption reaches them first.`,
     formula: "count(Troves in front)",
     inputs: sumRows({ events: trovesAhead, of: "Troves", within: "one read" }),
@@ -53,6 +56,7 @@ export function troveQueueShareProv(collateralType: string, vals: { debtInFront:
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: TROVE_NOTES.shareInFront,
     summary: `Share of the queue in front — the debt in front divided by the ${collateralType} branch's whole debt. The larger the share, the more BOLD must be redeemed before a redemption reaches this Trove.`,
     formula: "debt in front ÷ branch debt",
     contract: { name: "MultiTroveGetter" },

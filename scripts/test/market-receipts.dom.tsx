@@ -10,7 +10,7 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
-import { ReceiptRegistry } from "@/components/shared/provenance";
+import { provInspector, ReceiptRegistry } from "@/components/shared/provenance";
 import { AaveMarketPage } from "@/lib/aave-family/product";
 import { AaveReservePage } from "@/lib/aave-family/reserve";
 import { aaveMarketConfig } from "@/lib/shared/aave-market-configs";
@@ -26,6 +26,8 @@ import { DIFFERENCE_NOTE } from "@/lib/utils/format";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 import type { LidoLendMarketPage } from "@/lib/lido-lend/page-data";
 
+// A figure registers its receipt only while the inspector is armed.
+provInspector.getArmed = () => true;
 /** Every registry a page's sections have put a receipt in. */
 const registries = new Set<ReceiptRegistry>();
 const shared = ReceiptRegistry.prototype as unknown as { emit(): void };
