@@ -6,6 +6,7 @@
 
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
+import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { VaultPositionEconomics } from "@/lib/aave-vaults/position-economics";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -17,12 +18,14 @@ const amountText = (v: number, symbol: string) => `${formatCompact(v)} ${symbol}
 
 /** What was summed: a lead, then bullets built from the feeder's exact sums.
  *  `more`: the family's own bullet, last. `unread`: which events' share price was
- *  not read (`unreadPriceWords`), where nothing else on the page says it. */
+ *  not read (`unreadPriceWords`), where nothing else on the page says it.
+ *  `checked`: the check of the events against the vault's balance, with its receipt. */
 export function vaultFlowsExplanation(
   computed: VaultPositionEconomics,
   input: { assetSymbol: string; shareSymbol: string; blockNumber: number },
   more?: ReactNode,
   unread?: string,
+  checked?: { block: number; info: Provenance } | null,
 ): ReactNode {
   const { flows, data } = computed;
   const total = flows.counts.mints + flows.counts.burns + flows.counts.transfersIn + flows.counts.transfersOut;
@@ -73,8 +76,16 @@ export function vaultFlowsExplanation(
   );
 
   items.push(
-    <span key="shares">
-      The share ledger adds up to the wei: <Fig>{amountText(minted, shareSym)}</Fig> minted
+    <span key="shares" data-figure={checked ? "timeline-reconciled" : undefined}>
+      {checked ? (
+        <>
+          The events add up to the vault&rsquo;s balance at block{" "}
+          <Prov info={checked.info}>{checked.block.toLocaleString("en-US")}</Prov>, to the wei:{" "}
+        </>
+      ) : (
+        <>The share ledger adds up to the wei: </>
+      )}
+      <Fig>{amountText(minted, shareSym)}</Fig> minted
       {inShares > 0 && (
         <>
           {" "}

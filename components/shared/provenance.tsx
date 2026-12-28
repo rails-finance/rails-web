@@ -38,7 +38,7 @@ import { Box, Check, CircleHelp, Copy, ExternalLink, TriangleAlert, X } from "lu
 import { ProvCoverageBounds } from "./prov-coverage-tripwire";
 import { formatExact } from "@/lib/utils/format";
 import { BlockRef } from "@/components/shared/block-ref";
-import { AfterFigure, useInSentence } from "@/components/shared/in-sentence";
+import { AfterFigure, useTickerUnit } from "@/components/shared/in-sentence";
 import { LinkedValue } from "@/components/shared/linked-value";
 import { explorerPageOf } from "@/lib/shared/chains";
 import { DustToggle } from "@/components/shared/dust-reserves";
@@ -1129,7 +1129,7 @@ export function Prov({
   unscoped?: boolean;
   children: ReactNode;
 }) {
-  const inSentence = useInSentence();
+  const inSentence = useTickerUnit();
   const icon = inSentence ? null : towed;
   const note = useContext(ProvNoteCtx);
   const info = useMemo(() => (note ? { ...given, summary: `${given.summary} ${note}` } : given), [given, note]);
@@ -1202,7 +1202,7 @@ export function Prov({
       {icon}
     </span>
   ) : towed ? (
-    // In a sentence the icon draws its ticker.
+    // In a sentence or a lower figure the icon draws its ticker.
     <span data-prov-hidden="">
       <AfterFigure>{towed}</AfterFigure>
     </span>

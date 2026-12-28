@@ -123,7 +123,7 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
       {/* Two to a line; a side whose amount is wider than half takes its own. */}
       <div className="flex flex-wrap items-start gap-x-6 gap-y-6">
         {sides.map((s) => (
-          <div key={s.id ?? s.side} className="grow basis-[calc(50%-0.75rem)]">
+          <div key={s.id ?? s.side} className="max-w-full grow basis-[calc(50%-0.75rem)]">
             <SideHeadline s={s} />
           </div>
         ))}

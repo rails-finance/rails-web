@@ -1,6 +1,6 @@
 "use client";
 
-// Maple — "Since the last event": the interest from the wallet's newest row to
+// Maple — "Since its last event": the interest from the wallet's newest row to
 // now, pinned in the timeline's head slot.
 // ----------------------------------------------------------------------------
 // Every row states the interest since the pool's previous row. The one
@@ -93,11 +93,11 @@ export function MapleSinceLastEventRow({
   return (
     <NoteRowShell
       icon="live-window"
-      label={`Since the last event: interest ${period}, ${live}`}
+      label={`Since its last event: interest ${period}, ${live}`}
       marker={{ attr: "data-live-window", value: "maple-since-last-event" }}
       header={
         <>
-          <span className="text-sm text-foreground">Since the last event</span>
+          <span className="text-sm text-foreground">Since its last event</span>
           {lines.map((s) => (
             <Prov key={s.pool} echo {...interestReceipt(s)}>
               <span className="text-sm">
@@ -167,11 +167,11 @@ function WaitingRow({ waits }: { waits: MapleSinceLastWait[] }) {
   return (
     <NoteRowShell
       icon="live-window"
-      label={`Since the last event: ${since}, not worked out yet`}
+      label={`Since its last event: ${since}, not worked out yet`}
       marker={{ attr: "data-live-window", value: "maple-since-last-event" }}
       header={
         <>
-          <span className="text-sm text-foreground">Since the last event</span>
+          <span className="text-sm text-foreground">Since its last event</span>
           {waits.map((w) => (
             <Waiting key={w.pool} symbol={w.assetSymbol} />
           ))}

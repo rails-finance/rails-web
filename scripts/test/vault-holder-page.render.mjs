@@ -11,7 +11,7 @@ const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
 Module._extensions[".yaml"] = (m, filename) => {
   m.exports = { __esModule: true, default: parseContent(readFileSync(filename, "utf8"), filename) };
 };
-const { VaultHolderFirstView } = await import("@/components/vaults/vault-holder-first-view");
+const { VaultHolderFirstView, checkedOf } = await import("@/components/vaults/vault-holder-first-view");
 const { vaultHolderNotice } = await import("@/components/vaults/vault-holder-notice");
 const { vaultFlowsExplanation } = await import("@/components/vaults/vault-flows-explanation");
 const { vaultAfter } = await import("@/components/vaults/vault-read-after");
@@ -71,6 +71,7 @@ function page(name, change = (f) => f) {
             { assetSymbol: d.asset.symbol, shareSymbol: d.vault.symbol, blockNumber: d.block },
             terms.accrual(coords),
             unreadPriceWords(d.near),
+            checkedOf(d, coords, terms),
           ),
         )
       : null,

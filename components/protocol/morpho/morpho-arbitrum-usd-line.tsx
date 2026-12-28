@@ -18,11 +18,7 @@ import {
   morphoArbitrumUsd,
   type MorphoArbitrumSide,
 } from "@/lib/morpho-arbitrum/usd";
-import { numberText } from "@/lib/utils/format";
-
-function usd(n: number): string {
-  return "$" + numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+import { formatUsdValue } from "@/lib/utils/format";
 
 const SIDES: { side: MorphoArbitrumSide; label: string }[] = [
   { side: "supply", label: "Supplied" },
@@ -40,7 +36,7 @@ function sideFigures(data: MorphoWalletChainResponse, positions: Positions, all:
       <span key={side}>
         {label}{" "}
         <span className="text-foreground tabular-nums">
-          <Prov info={r.prov}>{usd(r.usd)}</Prov>
+          <Prov info={r.prov}>{formatUsdValue(r.usd)}</Prov>
         </span>
       </span>,
     ];

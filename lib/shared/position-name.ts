@@ -152,12 +152,17 @@ const idLead = (explorer: string) => (explorer.startsWith("polaris") ? "ID " : "
  *  the market, the ID without "#" or its noun, and any further term. An ID that
  *  stands alone keeps its noun ("Loan 123"), and so does a deposit, whose IDs are not its explorer's
  *  positions' ("GOLDp", "Deposit 7"). Null where the name is one word no listing
- *  tags: a pool's only account, or a wallet's one Trove. */
+ *  tags: a pool's only account, or a wallet's one Trove. A wallet's stake with
+ *  Lido is tagged, as Liquity V1's "Staking" is. */
 export function headingTags(name: PositionName, wallet: string, explorer?: string): HeadingTag[] | null {
   const market: HeadingTag[] = name.market ? [{ part: "market", text: name.market, full: name.market }] : [];
   const term: HeadingTag[] = name.term ? [{ part: "term", text: name.term, full: name.term }] : [];
   if (name.id.toLowerCase() === shortPositionId(wallet).toLowerCase())
-    return market.length ? [...market, ...term] : null;
+    return market.length
+      ? [...market, ...term]
+      : explorer === "lido"
+        ? [{ part: "term", text: name.noun, full: name.noun }]
+        : null;
   const bare = (s: string) => s.replace(/^#/, "");
   const drawn = (!name.market && !name.term) || name.noun === "Deposit";
   const lead = drawn ? `${name.noun} ` : idLead(explorer ?? "");

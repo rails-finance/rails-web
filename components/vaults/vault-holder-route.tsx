@@ -9,7 +9,7 @@ import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import type { VaultHolderTerms } from "@/components/vaults/holder-terms";
 import { VaultHolderPositionPage } from "@/components/vaults/vault-holder-position-page";
 import { VaultHolderUnread, type HolderLookup, type HoldingUnread } from "@/components/vaults/vault-holder-unread";
-import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { HOLDING_NOUN } from "@/lib/shared/protocols";
 import type { VaultHolderData } from "@/lib/vaults/holder-data";
 import { searchedNameOf } from "@/lib/wallet/searched-name";
 
@@ -55,7 +55,7 @@ export function VaultHolderRoute(p: Props) {
                 wallet: p.lookup.address,
                 searchedName: searchedNameOf(p.lookup.ensName),
                 filterProtocol: null,
-                position: { market: p.vaultSymbol, noun: POSITION_NOUN[p.session] },
+                position: { market: p.vaultSymbol, noun: HOLDING_NOUN },
               }}
               tools={false}
               showPrices={false}

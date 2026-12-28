@@ -19,7 +19,7 @@ import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
-import { POSITION_NOUN, positionNounOne } from "@/lib/shared/protocols";
+import { positionNounOne } from "@/lib/shared/protocols";
 import type { PwnAsset } from "@/lib/sources/api/pwn-positions";
 
 // check:prov reads this.
@@ -64,7 +64,7 @@ export function PwnFirstView({
   const due = loanDeadlineAt(v);
   const slots = firstViewFromCard(card, {
     hook: "pwn-first-view",
-    noun: POSITION_NOUN.pwn,
+    noun: positionNounOne("pwn"),
     heading: {
       protocol: { icon: "pwn", text: "PWN", label: "PWN", tip: W.protocolTip },
       market: null,
@@ -90,7 +90,7 @@ export function PwnFirstView({
     note: card.identity,
     foot: {
       readBlock: null,
-      prices: { assets: priceAssets, reason: ORACLE_USD_REASON.pwn, subject: POSITION_NOUN.pwn },
+      prices: { assets: priceAssets, reason: ORACLE_USD_REASON.pwn, subject: positionNounOne("pwn") },
     },
     map: null,
   });

@@ -9,16 +9,22 @@
 
 import { type ReactNode } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
-import { NOT_READ, firstViewFromCard, type FirstViewGlance } from "@/components/shared/first-view/slots";
+import { FirstViewWithReceipts, NoAmount } from "@/components/shared/first-view/card-extras";
+import {
+  NOT_READ,
+  firstViewFromCard,
+  glanceSharePct,
+  type FirstViewGlance,
+} from "@/components/shared/first-view/slots";
 import { skySavingsCardSlots } from "@/components/protocol/sky-savings/sky-savings-position-card";
 import { Prov } from "@/components/shared/provenance";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { SUSDS } from "@/lib/sky-savings/constants";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import { units } from "@/lib/sky-savings/math";
-import { checkedBlockProv, vaultTotalProv } from "@/lib/sky-savings/provenance";
+import { checkedBlockProv, sharesHeldProv, vaultShareProv, vaultTotalProv } from "@/lib/sky-savings/provenance";
 import type { SkyAsOf, SkyGate, SkyPosition } from "@/lib/sky-savings/types";
 
 // check:prov reads this.
@@ -43,7 +49,7 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
     };
   const share = Math.min(1, Math.max(0, Number(held) / Number(supply)));
   const total = asOf.chi ? Number((supply * BigInt(asOf.chi)) / RAY) / 1e18 : null;
-  const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;
+  const part = glanceSharePct(share);
   const totalInfo = vaultTotalProv(gate, asOf);
   return {
     label: SKY_FIRST_VIEW.glance,
@@ -59,6 +65,7 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
       ? { tipFigures: [{ label: SKY_FIRST_VIEW.glanceTotal, value: `${formatCompact(total)} USDS`, info: totalInfo }] }
       : {}),
     share,
+    figure: { value: glanceSharePct(share), info: vaultShareProv(gate, asOf, p.shares.raw) },
     mark: null,
   };
 }
@@ -71,6 +78,7 @@ export function SkySavingsFirstView({
   position,
   asOf,
   gate,
+  checkedInMore,
   priceAssets,
   priceReason,
   menu,
@@ -78,6 +86,8 @@ export function SkySavingsFirstView({
   position: SkyPosition;
   asOf: SkyAsOf;
   gate: SkyGate;
+  /** The Lifetime flows are drawn, and their More states the gate's check. */
+  checkedInMore: boolean;
   priceAssets: LatestPriceAsset[];
   priceReason?: string;
   /** The position's ⋯ menu (`DetailMenu` with `pill`). */
@@ -107,6 +117,24 @@ export function SkySavingsFirstView({
   const figure = (id: string) =>
     card.heads.find((h) => h.id === id)?.value ?? (card.panel ?? []).flat().find((r) => r.id === id)?.value ?? "—";
   const open = position.status === "open";
+  // The headlines' token is USDS, so the balance names its own.
+  const held = BigInt(position.shares.raw) > BigInt(0);
+  const figures = slots.figures.map((f) =>
+    f.label !== "Balance"
+      ? f
+      : {
+          ...f,
+          value: held ? (
+            <>
+              {f.value} {SUSDS.symbol}
+            </>
+          ) : (
+            <Prov info={sharesHeldProv(position.holder, asOf.block, position.shares.raw)}>
+              <NoAmount />
+            </Prov>
+          ),
+        },
+  );
   const below = position.earned != null && BigInt(position.earned.raw) < BigInt(0);
   const words = below
     ? open
@@ -119,8 +147,9 @@ export function SkySavingsFirstView({
     <FirstViewWithReceipts
       slots={{
         ...slots,
+        figures,
         summary: fillNodes(
-          words,
+          checkedInMore ? words : `${words} ${SKY_FIRST_VIEW.checked}`,
           {
             shares: figure("balance"),
             worth: plain(position.value?.raw),

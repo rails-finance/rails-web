@@ -6,9 +6,12 @@
 // figures are the stake card's (lido-stake-card.tsx), with their receipts.
 
 import type { ReactNode } from "react";
-import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { AssetAmount } from "@/components/shared/asset-amount";
+import { FirstViewWithReceipts, NoAmount } from "@/components/shared/first-view/card-extras";
 import { firstViewFromCard } from "@/components/shared/first-view/slots";
 import { lidoStakeSlots, type LidoEarned } from "@/components/protocol/lido/lido-stake-card";
+import { Prov, type Provenance } from "@/components/shared/provenance";
+import { cardProv } from "@/lib/lido/provenance";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatDate } from "@/lib/date";
 import { lidoStake } from "@/lib/lido/stake";
@@ -61,7 +64,35 @@ export function LidoFirstView({
   // Past the requests the page reads, the queue's two sums can be short.
   const short = s.truncated ? CARD_WORDS.waitingShort(r.requests.rows.length) : null;
   const queued: string[] = [CARD_WORDS.waiting, CARD_WORDS.claimable];
-  const figures = slots.figures.map((f) => (short && queued.includes(f.label) ? { ...f, under: short } : f));
+  const headline = (eth: number, info: Provenance): ReactNode => (
+    <Prov info={info}>
+      <AssetAmount value={eth} symbol="ETH" display={num(eth)} signed={eth < 0} />
+    </Prov>
+  );
+  const inEth: Record<string, ReactNode> = {
+    stake: headline(s.now.eth, cardProv("stake", { s, r })),
+    ...(earned ? { earned: headline(earned.eth, earned.info) } : {}),
+  };
+  const headlines = slots.headlines.map((h) => (inEth[h.hook] ? { ...h, value: inEth[h.hook] } : h));
+  // A token the wallet holds none of.
+  const without = new Map<string, "steth" | "wsteth">([
+    ...(s.now.stethShares > 0 ? [] : [[CARD_WORDS.steth, "steth"] as const]),
+    ...(s.now.wsteth > 0 ? [] : [[CARD_WORDS.wsteth, "wsteth"] as const]),
+  ]);
+  const figures = slots.figures.map((f) => {
+    if (short && queued.includes(f.label)) return { ...f, under: short };
+    const token = without.get(f.label);
+    return token
+      ? {
+          ...f,
+          value: (
+            <Prov info={cardProv(token, { s, r })}>
+              <NoAmount />
+            </Prov>
+          ),
+        }
+      : f;
+  });
   const values = {
     stake: plain(s.now.eth),
     steth: plain(s.now.stethEth),
@@ -101,6 +132,7 @@ export function LidoFirstView({
     <FirstViewWithReceipts
       slots={{
         ...slots,
+        headlines,
         figures,
         summary: fillNodes(words, used as Record<string, ReactNode>, "the Lido overview's summary"),
       }}

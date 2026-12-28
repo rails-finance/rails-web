@@ -29,7 +29,8 @@ test("a vault that does not answer states no figure for the address", () => {
 });
 
 test("a history that fails leaves the vault's answers standing", () => {
-  assert.match(said.history, /186\.3K 186,338\.012925 USDC 0\.75% of the vault/);
+  assert.match(said.history, /186\.3K 186,338\.012925 USDC Profit or loss/);
+  assert.match(said.history, /Share of the vault 0\.75%/);
   for (const label of ["Profit or loss", "Put in", "Taken out", "First event"])
     assert.match(
       said.history,

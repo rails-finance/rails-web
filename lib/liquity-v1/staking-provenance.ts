@@ -69,7 +69,7 @@ export function stShareProv(stake: string, total: string, block: number): Proven
 }
 
 const SUM = {
-  staked: "LQTY staked — the sum of every event's stake increase: its StakeChanged less the stake before it.",
+  staked: "LQTY put in — the sum of every event's stake increase: its StakeChanged less the stake before it.",
   unstaked: "LQTY unstaked — the sum of every event's stake decrease: the stake before it less its StakeChanged.",
   stake:
     "Stake at the last event — the _newStake of the stake's last StakeChanged: LQTYStaking's stakes(staker) since.",

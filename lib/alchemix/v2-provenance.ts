@@ -58,7 +58,7 @@ export function v2FrozenDebtProv(
   return {
     kind: "chain",
     pclass: "state",
-    summary: `Debt in the snapshot. accounts(${coords.account}).debt on the V2 Alchemist at block ${frozenAtBlock}; a negative figure is credit the account never drew`,
+    summary: `Final debt. accounts(${coords.account}).debt on the V2 Alchemist at block ${frozenAtBlock}, the migration's snapshot; a negative figure is credit the account never drew`,
     contract: alchemist(coords),
     via: `accounts(${coords.account}) at block ${frozenAtBlock}`,
     verify: {

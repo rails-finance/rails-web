@@ -133,6 +133,36 @@ export const vaultTotalProv = (
   };
 };
 
+/** The holder's part of the vault: its shares over the vault's. */
+export const vaultShareProv = (
+  gate: { block: number; totalSupply: string },
+  asOf: { block: number },
+  shares: string,
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  summary: `Share of the vault. This address's sUSDS at block ${n(asOf.block)} over every sUSDS share at the latest check, block ${n(gate.block)}.`,
+  contract: SUSDS_CONTRACT,
+  formula: "balance ÷ totalSupply",
+  inputs: [
+    {
+      label: "balance (sUSDS, 18 decimals)",
+      value: shares,
+      note: `sUSDS.balanceOf() @ block ${n(asOf.block)}`,
+      kind: "chain",
+      pclass: "state",
+    },
+    {
+      label: "totalSupply (sUSDS, 18 decimals)",
+      value: gate.totalSupply,
+      note: `sUSDS.totalSupply() @ block ${n(gate.block)}, the latest check`,
+      kind: "chain",
+      pclass: "state",
+    },
+  ],
+  source: { block: gate.block },
+});
+
 /** The share price at the sealed block. With the drip state read there, the
  *  receipt carries every operand of the contract's convertToAssets. */
 export const chiProv = (asOf: SkyAsOf): Provenance => {

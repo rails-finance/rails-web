@@ -461,7 +461,7 @@ export const HISTORY = {
     queued: "Sent to the withdrawal queue",
     received: "Received",
     sent: "Sent",
-    self: "Transfer to self",
+    self: "Transferred to self",
   } as const,
   /** A row's leg in the spine's spoken label: "0.25 wstETH sent". */
   leg: {

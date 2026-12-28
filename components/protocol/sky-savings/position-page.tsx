@@ -27,6 +27,8 @@ export interface SkySavingsPositionPageProps extends Pick<PositionTimeline, "tl"
   overview: ReactNode;
   previousOf: ReadonlyMap<string, SkyPreviousEvent | null | undefined>;
   totals: SkyLifetimeTotals | null;
+  /** The block the gate compared every balance at. */
+  checkedBlock: number;
   /** Null where the day rows or the rates were not read. */
   flowTimeline: FlowTimeline | null;
   flowsRead: boolean;
@@ -39,6 +41,7 @@ export function SkySavingsPositionPage({
   overview,
   previousOf,
   totals,
+  checkedBlock,
   flowTimeline,
   flowsRead,
   over,
@@ -75,7 +78,7 @@ export function SkySavingsPositionPage({
         timeline: flowTimeline,
         over,
         after: SKY_READ_AFTER,
-        explanation: skyFlowsExplanation(position, totals),
+        explanation: skyFlowsExplanation(position, totals, checkedBlock),
         learnMore: skyFlowsContent(),
         againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
       }}

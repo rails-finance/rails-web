@@ -799,7 +799,7 @@ export function aaveFamilySheet({
       change:
         !unseen && hasCollateral && roomPrev != null
           ? {
-              text: changeText(roomUsd - roomPrev, (x) => sheetUsd(x)),
+              text: changeText(centsOf(roomUsd - roomPrev), (x) => sheetUsd(x)),
               value: signedCents(centsOf(roomUsd - roomPrev)),
               info: sinceProv("Still borrowable change"),
             }

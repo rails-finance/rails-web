@@ -13,7 +13,8 @@
 import type { Provenance } from "@/components/shared/provenance";
 import type { MorphoWalletChainResponse } from "@/lib/api/fetch-morpho-wallet";
 import type { UsdLeg } from "@/lib/shared/holder-usd-receipt";
-import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldTotal } from "@/lib/shared/shown-usd";
 import { AAVE_V3_ARBITRUM_ORACLE } from "@/lib/aave-v3-arbitrum/asset-catalog";
 import { morphoCollateralPrice, morphoUsdReceipt } from "@/lib/morpho/usd-receipt";
 import { morphoAaveOraclePriceNote } from "@/lib/morpho/price-notes";
@@ -46,7 +47,6 @@ export interface MorphoArbitrumUsd {
 }
 
 const ORACLE = { name: "Aave V3 IAaveOracle (Arbitrum)", address: AAVE_V3_ARBITRUM_ORACLE };
-const cents = (x: number) => Math.round(x * 100) / 100;
 const pairOf = (p: Position) => `${p.loanSymbol} / ${p.collateralSymbol}`;
 /** A market's name among `all`: its pair, with its LLTV where the pair repeats. */
 export const morphoArbitrumMarketName = (p: Position, all: readonly Position[]): string => {
@@ -79,9 +79,9 @@ const collateralArgs = (p: Position, px: number, block: number | null) => ({
 export function morphoArbitrumUsd(read: Pick<MorphoWalletChainResponse, "positions" | "loanUsd">): MorphoArbitrumUsd {
   const byMarket = new Map<string, MorphoArbitrumMarketUsd>();
   const live = read.positions.filter((p) => !p.chainStale);
-  let supply = 0;
-  let coll = 0;
-  let debt = 0;
+  const supply: number[] = [];
+  const coll: number[] = [];
+  const debt: number[] = [];
   const unpriced: MorphoArbitrumUnpriced[] = [];
   for (const p of live) {
     const id = p.marketId.toLowerCase();
@@ -92,27 +92,27 @@ export function morphoArbitrumUsd(read: Pick<MorphoWalletChainResponse, "positio
       continue;
     }
     const u: MorphoArbitrumMarketUsd = {
-      supplyUsd: shownUsd(p.currentSupply, px),
-      borrowUsd: shownUsd(p.currentDebt, px),
+      supplyUsd: heldUsd(p.currentSupply, px),
+      borrowUsd: heldUsd(p.currentDebt, px),
       collateralUsd:
         p.collateral > 0
           ? p.oraclePrice > 0
-            ? shownUsd(p.collateral, morphoCollateralPrice(collateralArgs(p, px, null)).price)
+            ? heldUsd(p.collateral, morphoCollateralPrice(collateralArgs(p, px, null)).price)
             : null
           : 0,
     };
     byMarket.set(id, u);
-    supply += u.supplyUsd ?? 0;
-    debt += u.borrowUsd ?? 0;
-    coll += u.collateralUsd ?? 0;
+    supply.push(u.supplyUsd ?? 0);
+    debt.push(u.borrowUsd ?? 0);
+    coll.push(u.collateralUsd ?? 0);
   }
   const whole = unpriced.length === 0;
   return {
     byMarket,
     totals: {
-      supplyUsd: whole ? cents(supply) : null,
-      collateralUsd: whole ? cents(coll) : null,
-      debtUsd: whole ? cents(debt) : null,
+      supplyUsd: whole ? heldTotal(supply) : null,
+      collateralUsd: whole ? heldTotal(coll) : null,
+      debtUsd: whole ? heldTotal(debt) : null,
     },
     unpriced,
   };

@@ -29,7 +29,7 @@ export const TRANSMUTER_FIRST_VIEW = {
   indexedTo: "the market is indexed to",
   depositedOn: "Deposited on",
   depositedOnTip: "The day the position was opened.",
-  term: "Held for",
+  term: "Open for",
   termTip: "From the deposit to the claim, and the time the deposit needed to vest in full, estimated from its blocks.",
   termEarly: (held: string, full: string) => `${held} of about ${full} days`,
   termFull: (held: string) => `${held} days`,

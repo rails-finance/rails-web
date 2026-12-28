@@ -10,7 +10,7 @@
 
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import type { CompoundWalletChainResponse } from "@/lib/api/fetch-compound-wallet";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { heldUsd } from "@/lib/shared/shown-usd";
 import { cometUsdPrice } from "@/lib/compound/comet-usd";
 
 export interface CompoundArbitrumCometUsd {
@@ -38,7 +38,7 @@ export function compoundArbitrumUsd(read: CompoundWalletChainResponse): Compound
     const priced = (units: number, price: number): number | null => {
       if (units === 0) return 0;
       const u = cometUsdPrice(p, price, read.ethUsd);
-      return u ? shownUsd(units, u.usd) : null;
+      return u ? heldUsd(units, u.usd) : null;
     };
     const supplyUsd = priced(scaleCompoundChainBalance(p.supplyBalanceRaw, p.baseDecimals), p.basePrice);
     const borrowUsd = priced(scaleCompoundChainBalance(p.borrowBalanceRaw, p.baseDecimals), p.basePrice);

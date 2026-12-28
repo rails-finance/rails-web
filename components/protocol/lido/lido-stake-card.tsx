@@ -111,6 +111,7 @@ export function lidoStakeSlots(
           lastActivityAt: transfers.last,
           eventCount: transfers.count,
           eventCountNoun: "transfer",
+          order: "age-last",
           ...(transfers.capped ? { countTip: HISTORY.truncated(transfers.count) } : {}),
         }
       : null,

@@ -231,7 +231,7 @@ export function liquityV1StakeSlots({
   const movedRows = (l: StakeLifetime): PositionPanelRow[] => [
     {
       id: "staked",
-      label: "Staked",
+      label: "Put in",
       tip: "The LQTY the stake's events put in.",
       asset: { symbol: "LQTY", address: V1_SP_TOKENS.LQTY },
       value: (

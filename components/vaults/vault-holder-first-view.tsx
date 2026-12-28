@@ -9,9 +9,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AssetAmount } from "@/components/shared/asset-amount";
-import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, NoAmount } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
+  glanceSharePct,
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewHeadline,
@@ -25,7 +26,7 @@ import { VaultVenueMark } from "@/components/vaults/vault-venue-mark";
 import { formatDate } from "@/lib/date";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { positionName } from "@/lib/shared/position-name";
-import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { HOLDING_NOUN } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { sharePriceText } from "@/lib/shared/vault-amount-text";
 import type { VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
@@ -69,6 +70,16 @@ const pct = (fraction: number): string => {
   const text = a >= 1 ? a.toFixed(1) : a < 0.0001 ? "under 0.0001" : a.toPrecision(2);
   return `${fraction < 0 ? "−" : ""}${text}%`;
 };
+
+/** The Lifetime flows are drawn, and their More states the check of the events
+ *  against the balance; the summary states it where they are not. */
+const checkedInMore = (d: VaultHolderData): boolean => !d.withheld && d.economics != null && d.flows != null;
+
+/** That check for More: the block it was made at and its receipt. */
+export function checkedOf(d: VaultHolderData, coords: VaultTimelineCoords, terms: VaultHolderTerms) {
+  const r = d.timeline.reconcile;
+  return checkedInMore(d) && r?.reconciled ? { block: r.toBlock, info: terms.gate(coords, r) } : null;
+}
 
 export function VaultHolderFirstView({
   data: d,
@@ -118,6 +129,15 @@ export function VaultHolderFirstView({
       />
     </Prov>
   );
+  /** One of the lower figures: the amount, or None. */
+  const lower = (a: RawAmount, info: Provenance): ReactNode =>
+    BigInt(a.raw) === ZERO ? (
+      <Prov info={info}>
+        <NoAmount />
+      </Prov>
+    ) : (
+      amount(a, info)
+    );
   /** An amount said in the summary, with no receipt of its own there. */
   const plain = (a: RawAmount): ReactNode => (
     <span data-prov-exempt="">
@@ -145,15 +165,6 @@ export function VaultHolderFirstView({
       : claim
         ? { value: amount(claim, holdingClaimProv(c, "Worth now")) }
         : none(NOT_READ)),
-    ...(open && fraction != null
-      ? {
-          below: (
-            <span className="tabular-nums" data-figure="holder-fraction">
-              <Prov info={holdingFractionProv(c)}>{pct(fraction)}</Prov> of the vault
-            </span>
-          ),
-        }
-      : {}),
   };
   const ok = earned.status === "ok" && !withheld ? earned : null;
   // Money that went in and out many times makes a percentage of all of it read
@@ -207,14 +218,18 @@ export function VaultHolderFirstView({
         }
       : noSum("Profit or loss", profitTip)),
   };
-  const side = (dir: "in" | "out"): FirstViewFigure => {
+  const side = (dir: "in" | "out", draw = lower): FirstViewFigure => {
     const label = dir === "in" ? "Put in" : "Taken out";
     const tip =
       dir === "in"
         ? `Every amount of ${asset.symbol} this address put into the vault. Shares received from another address count at their worth when they arrived.`
         : `Every amount of ${asset.symbol} this address took out of the vault. Shares sent to another address count at their worth when they left.`;
     return ok
-      ? { label, tip, value: amount(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)) }
+      ? {
+          label,
+          tip,
+          value: draw(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)),
+        }
       : noSum(label, tip);
   };
   const since: FirstViewFigure = {
@@ -281,7 +296,7 @@ export function VaultHolderFirstView({
     ...(withheld
       ? none("decimals disagree")
       : d.maxWithdraw
-        ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c)) }
+        ? { value: lower(d.maxWithdraw, holdingWithdrawProv(c)) }
         : none(NOT_READ)),
   };
 
@@ -293,6 +308,14 @@ export function VaultHolderFirstView({
       ? { tipFigures: [{ label: W.glance, value: pct(fraction), info: holdingFractionProv(c) }] }
       : { unavailable: NOT_READ }),
     share: fraction == null ? null : Math.min(1, fraction),
+    ...(fraction != null
+      ? {
+          figure: {
+            value: glanceSharePct(fraction),
+            info: holdingFractionProv(c),
+          },
+        }
+      : {}),
     mark: null,
   };
 
@@ -311,7 +334,7 @@ export function VaultHolderFirstView({
       {firstSeen?.at ? <> since {formatDate(firstSeen.at)}</> : null}.
     </>
   );
-  const checked = r?.reconciled && !never && (
+  const checked = r?.reconciled && !never && !checkedInMore(d) && (
     <>
       {" "}
       <span data-figure="timeline-reconciled">
@@ -335,7 +358,7 @@ export function VaultHolderFirstView({
 
   const slots: FirstViewSlots = {
     hook: "vault-holder-first-view",
-    noun: POSITION_NOUN[terms.session],
+    noun: HOLDING_NOUN,
     heading: {
       protocol: family.protocol,
       market: {
@@ -345,7 +368,7 @@ export function VaultHolderFirstView({
       },
       // A holding is its holder's address, which the heading above names.
       id: null,
-      name: positionName({ market: vault.symbol, noun: POSITION_NOUN[terms.session], id: d.holder }),
+      name: positionName({ market: vault.symbol, noun: HOLDING_NOUN, id: d.holder }),
       status: open ? null : { word: never ? W.never : W.closed, tone: "muted" },
       menu,
     },
@@ -359,7 +382,7 @@ export function VaultHolderFirstView({
           date: never || d.lastAt == null ? null : formatDate(d.lastAt),
           tone: "muted",
         },
-    headlines: never ? [worth] : open ? [worth, profit] : [{ hook: "taken-out", ...side("out") }, profit],
+    headlines: never ? [worth] : open ? [worth, profit] : [{ hook: "taken-out", ...side("out", amount) }, profit],
     summary,
     figures: never
       ? [price]
@@ -369,7 +392,7 @@ export function VaultHolderFirstView({
     foot: {
       readBlock: d.block,
       readAt: d.at,
-      prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN[terms.session] },
+      prices: { assets: priceAssets, reason: priceReason, subject: HOLDING_NOUN },
       counters: null,
     },
     map: null,

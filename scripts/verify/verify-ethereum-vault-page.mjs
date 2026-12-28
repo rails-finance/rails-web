@@ -571,7 +571,7 @@ async function readVaultPage(vault, holder) {
     holderClaimRaw: await grab("[data-vault-timeline]", "data-claim-now-raw"),
     holderCooldownState: await grab("[data-holder-cooldown-state]", "data-holder-cooldown-state"),
     holderCooldown: await figure("holder-cooldown"),
-    holderFraction: await figure("holder-fraction"),
+    holderFraction: await grab("[data-first-view-glance-share]"),
     holderClaim: await headline("worth-now"),
     holderEarned: await headline("profit"),
     holderEarnedStatus: await grab("[data-vault-timeline]", "data-earned-status"),
@@ -1153,7 +1153,7 @@ const assetSymOf = (f) => TOKEN.get(OWN.get(f.vault)?.asset)?.symbol ?? null;
 
 // 6d — Worth now is the compact form of this script's own convertToAssets read,
 // with the exact figure and the ticker on the same element; the share of the
-// vault beneath it is this script's balanceOf over totalSupply.
+// vault beside its bar is this script's balanceOf over totalSupply.
 const pctPlain = (fraction) => {
   const pv = fraction * 100;
   const a = Math.abs(pv);
@@ -1167,7 +1167,7 @@ for (const f of HOLDERS) {
   const o = ownOf(f);
   const ad = assetDecOf(f);
   const fraction = Number(o.bal) / Number(o.supply);
-  const wantFraction = `${fraction < 0.000001 ? "under 0.0001%" : pctPlain(fraction)} of the vault`;
+  const wantFraction = fraction > 0 && fraction < 0.001 ? "<0.1%" : pctPlain(fraction);
   const k = short(f.holder);
   if (p.holderFraction !== wantFraction)
     printedBad.push(`${k} Share of the vault "${p.holderFraction}" vs "${wantFraction}"`);

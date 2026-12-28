@@ -1450,6 +1450,9 @@ export const POSITION_NOUN: Record<SessionProtocol, string> = {
   "balancer-v3-arbitrum": "Position",
 };
 
+/** An address's shares of a vault, whatever its explorer's positions are. */
+export const HOLDING_NOUN = "Holding";
+
 /** One position where POSITION_NOUN names a page's list: a PWN page lists a
  *  wallet's "Loans", and one of them is a "Loan" (ui-jobs 703). */
 const POSITION_NOUN_ONE: Partial<Record<SessionProtocol, string>> = { pwn: "Loan" };

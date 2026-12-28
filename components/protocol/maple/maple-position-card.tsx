@@ -281,7 +281,7 @@ export function mapleCardSlots({
     lastActivityAt: v.lastActivityAt,
     eventCount: v.txCount,
     // The foot strip reads transactions, warnings, then the age (ui-jobs 270).
-    ...(detail ? { order: "age-last" as const, countNounVisible: !closed } : {}),
+    ...(detail ? { order: "age-last" as const } : {}),
   };
   // Closed, or some shares wait in the withdrawal queue: the wallet still
   // earns on them until the request fills.
@@ -364,17 +364,18 @@ export function mapleCardSlots({
             </Prov>
           </PanelAmount>
           {p.currentValue != null && v.poolState?.[p.pool] != null && (
-            <>
-              {" "}
+            <span className="block text-xs font-normal text-rb-500">
+              at{" "}
               <Prov
                 info={stampHeadRead(
                   poolExitRateProv(p.assetSymbol, p.symbol, v.poolState[p.pool].blockNumber),
                   poolReadBy(v, p.pool),
                 )}
               >
-                @ <PanelFigure>{v.poolState[p.pool].exitRate.toFixed(4)}</PanelFigure>
-              </Prov>
-            </>
+                {v.poolState[p.pool].exitRate.toFixed(4)}
+              </Prov>{" "}
+              {p.assetSymbol} each
+            </span>
           )}
         </span>
       ),

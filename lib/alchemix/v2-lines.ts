@@ -3,7 +3,7 @@
 // event page's title, the sentence (rails-ops decision 0045).
 
 import type { AlchemixV2Context, BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { formatUnitsExact, groupDigits } from "@/lib/utils/format";
+import { proseAmount } from "@/lib/shared/prose-amount";
 
 export type AlchemixV2Event = BaseActivityEvent & { context: { protocol: "alchemix-v2"; data: AlchemixV2Context } };
 
@@ -68,11 +68,14 @@ export function credit(d: AlchemixV2Context): { raw: string; value: number } | n
   return raw != null && value != null ? { raw, value } : null;
 }
 
+/** The event in one sentence, its amounts as a sentence
+ *  states them: every digit is in the
+ *  receipts of the event's cells. */
 export function v2Sentence(e: AlchemixV2Event, a: Amount | null): string | null {
   const d = e.context.data;
-  const amt = a ? `${groupDigits(formatUnitsExact(a.raw, a.decimals))} ${a.symbol}` : null;
+  const amt = a ? `${proseAmount(BigInt(a.raw.split(".")[0]), a.decimals)} ${a.symbol}` : null;
   const c = credit(d);
-  const cleared = c ? `${groupDigits(formatUnitsExact(c.raw, SYNTHETIC_DECIMALS))} ${d.syntheticSymbol}` : null;
+  const cleared = c ? `${proseAmount(BigInt(c.raw.split(".")[0]), SYNTHETIC_DECIMALS)} ${d.syntheticSymbol}` : null;
   switch (d.eventType) {
     case "deposit":
       return amt ? `${amt} went into the V2 Alchemist as collateral.` : null;
