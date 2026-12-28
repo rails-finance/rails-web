@@ -45,11 +45,15 @@ test("decimalSub: leading zeros in, none out", () => {
 });
 
 test("decimalSub: null on what is no plain decimal", () => {
-  assert.equal(decimalSub("1e-7", "0"), null);
   assert.equal(decimalSub("1,000", "1"), null);
   assert.equal(decimalSub("", "1"), null);
   assert.equal(decimalSub(".5", "0"), null);
   assert.equal(decimalSub("+1", "0"), null);
+});
+
+test("decimalSub: an exponent string counts at its own size", () => {
+  assert.equal(decimalSub("1e-7", "0"), "0.0000001");
+  assert.equal(decimalSub("1e3", "1"), "999");
 });
 
 test("decimalDiv: exact quotients print their digits; the float's noise case", () => {
@@ -93,5 +97,6 @@ test("settledImpact: before − after as a string and its number, undefined on a
   assert.deepEqual(settledImpact("1", "1"), { exact: "0", value: 0 });
   assert.equal(settledImpact(undefined, "1"), undefined);
   assert.equal(settledImpact("1", null), undefined);
-  assert.equal(settledImpact("1e3", "1"), undefined);
+  assert.equal(settledImpact("—", "1"), undefined);
+  assert.deepEqual(settledImpact("1e-8", "0"), { exact: "0.00000001", value: 1e-8 });
 });

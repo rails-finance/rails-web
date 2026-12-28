@@ -29,9 +29,13 @@ const expected = JSON.parse(
 );
 const spoken = (html) => /<span id="row-legs" hidden="">(.*?)<\/span>/.exec(html)?.[1];
 
+/** An asset's popover button names what it opens since the ticker round of
+ *  28 Dec 2026, after the capture. */
+const beforePopup = (html) => html.replaceAll(' aria-haspopup="dialog"', "");
+
 for (const name of Object.keys(expected)) {
   test(`a spine with no flankCaptions renders as before the prop: ${name}`, () => {
-    assert.equal(rendered[name], expected[name]);
+    assert.equal(beforePopup(rendered[name]), expected[name]);
   });
 }
 

@@ -315,8 +315,8 @@ test("an event page's heading names its position from the page's own read, linke
     // the address keeps (position-copy-event-links.test.mjs).
     assert.equal((await heading("event-aave")).out, null);
     assert.equal((await heading("event-loan")).out, null);
+    assert.equal((await heading("event-vault")).out, null);
     assert.deepEqual((await heading("event-one-market")).out, ["Base", `/base/seamless/${W}`]);
-    assert.deepEqual((await heading("event-vault")).out, ["yvUSDC", `/ethereum/yearn/vaults/0x1/${W}`]);
     // While the page reads the market, the line is held for it.
     assert.deepEqual(await heading("event-reading"), { out: null, held: 1 });
   } finally {
