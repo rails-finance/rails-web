@@ -623,6 +623,7 @@ const v4Spoke = (hf, heldReserves) => ({
   supplyBreakdown: { collateralSymbols: ["AAPLc"], collateralUsd: 900 },
   healthFactor: hf,
   healthFactorBasis: "chain",
+  oracleRead: { prices: {}, blockNumber: 1, blockTimestamp: null },
   assetLiqPrices: [{ symbol: "AAPLc", currentPrice: 200, liqPrice: 210 }],
   debtLegs: [{ symbol: "USDC", amount: 1000, price: 1 }],
   supplyLegs: [{ symbol: "AAPLc", amount: 4.5, price: 200, collateralEnabled: true }],
@@ -633,7 +634,10 @@ const v4Spoke = (hf, heldReserves) => ({
   wasLiquidated: false,
   liquidationCount: 0,
   debtReserveHistory: [{ symbol: "USDC", borrowed: 1000, repaid: 0, liquidated: 0 }],
-  interestPnl: { hasData: true, unattributed: false, assets: [{ supplyInterestUsd: 1, borrowInterestUsd: 2 }] },
+  interestPnl: {
+    unattributed: false,
+    assets: [{ symbol: "WETH", supplyInterest: 1, borrowInterest: 2, supplyInterestUsd: 1, borrowInterestUsd: 2 }],
+  },
   peakDebtUsd: 1500,
   heldReserves,
 });

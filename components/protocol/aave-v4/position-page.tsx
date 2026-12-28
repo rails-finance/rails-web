@@ -82,6 +82,7 @@ export function AaveV4PositionPage({
                   timeline={flows.timeline}
                   failed={flows.read === "failed"}
                   liveRead={liveRead && p.oracleRead != null && !p.oracleRead.failed}
+                  interest={flows.interest}
                   liqNet={liqNet}
                   gasEth={activeGroup.result.totalGasCostEth}
                   // A closed position's overview states its peaks.
@@ -95,6 +96,7 @@ export function AaveV4PositionPage({
                 activeCard.wasLiquidated,
                 aaveV4EconomicsContent({
                   supplyInterest: (totals.supplyInterestUsd ?? 0) > 0.01,
+                  interestAtEvents: flows.interest.supply != null || flows.interest.debt != null,
                   liquidations: totals.liquidatedCollUsd > 0.01 || totals.liquidatedDebtUsd > 0.01,
                   bars: flows.timeline != null,
                   priceChart: flows.timeline != null,
