@@ -45,6 +45,12 @@ process.stdout.write(
     closed: draw("closed"),
     closedFailed: draw("closed", { read: "failed" }),
     gaps: draw("gaps", { read: "failed" }),
+    cut: draw("closed", {
+      change: (r) => {
+        r.flows = [];
+        r.transfers.complete = false;
+      },
+    }),
     never: draw("closed", {
       change: (r) => {
         r.flows = [];

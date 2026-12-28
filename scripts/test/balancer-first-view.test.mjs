@@ -60,3 +60,10 @@ test("a wallet with no BPT and no event is said to have held none", () => {
   has("never", "Never held");
   lacks("never", "Taken out");
 });
+
+test("a history cut to its newest moves states no first event, and its sums as the least", () => {
+  assert.match(got.cut.view, /First received.*— older than one read returns/);
+  lacks("cut", "Its first event was on");
+  has("cut", "Its last event was on 7 Sep 2026.");
+  assert.match(got.closed.view, /Its first event was on 25 Mar 2026, and its last on 7 Sep 2026\./);
+});

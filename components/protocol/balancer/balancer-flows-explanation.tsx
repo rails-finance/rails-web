@@ -31,6 +31,8 @@ export function balancerExplanation(
   { values, read }: { values: BalShareValues | null; read: "reading" | "done" | "failed" },
 ): ReactNode {
   const { p } = c;
+  // The oldest moves of a long history are not read, so these are its least.
+  const whole = c.r.transfers?.complete === true;
   const t = balTotals(events, p.tokens.length);
   const holdings = cardExplainer(p).find((g) => g.title === "Holdings");
   const total = (kind: "add" | "remove") => {
@@ -54,7 +56,9 @@ export function balancerExplanation(
     );
     return (
       <ExplainBullet key={kind}>
-        {verb} {num(sum)} {BPT} in {n(of.length)} {of.length === 1 ? "transfer" : "transfers"}.
+        {verb} {whole ? "" : "at least "}
+        {num(sum)} {BPT} in {whole ? "" : "at least "}
+        {n(of.length)} {of.length === 1 ? "transfer" : "transfers"}.
       </ExplainBullet>
     );
   };

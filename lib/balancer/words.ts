@@ -138,6 +138,8 @@ export const OVERVIEW = {
   heldTip: "Balancer Pool Tokens (BPT): the wallet's shares of the pool.",
   stakedTip: "BPT the wallet staked in the pool's gauge, which holds it for the wallet. It counts in the share.",
   receivedTip: "When BPT of this pool first came to this wallet.",
+  /** Under a figure an older move than the ones read would give. */
+  older: "older than one read returns",
   feeTip: "What the pool charges on each swap. The part it keeps raises the BPT rate.",
   statusTip: (p: Pick<BalPosition, "paused" | "recoveryMode">) =>
     p.recoveryMode

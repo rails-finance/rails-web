@@ -66,6 +66,8 @@ export function BalancerFirstView({
   const noun = POSITION_NOUN[session];
   const open = p.now.shares > 0;
   const never = !open && events.length === 0;
+  // The oldest moves of a long history are not read, so its first event is not known.
+  const whole = r.transfers?.complete === true;
   const first = events[0];
   const last = events[events.length - 1];
 
@@ -177,8 +179,12 @@ export function BalancerFirstView({
           {
             label: "First received",
             tip: W.receivedTip,
-            value: <Prov info={balEventProv("bpt", first, c)}>{formatDate(first.time)}</Prov>,
-            under: CARD_WORDS.byTransferSub,
+            ...(whole
+              ? {
+                  value: <Prov info={balEventProv("bpt", first, c)}>{formatDate(first.time)}</Prov>,
+                  under: CARD_WORDS.byTransferSub,
+                }
+              : { value: "—", unavailable: true as const, under: W.older }),
           },
         ]
       : [];
@@ -206,8 +212,10 @@ export function BalancerFirstView({
     <>This wallet has never held BPT, the shares of {where}.</>
   ) : !open ? (
     <>
-      This wallet holds no BPT of {where} now. Its first event was on {formatDate(first.time)}, and its last on{" "}
-      {formatDate(last.time)}.
+      This wallet holds no BPT of {where} now.{" "}
+      {whole
+        ? `Its first event was on ${formatDate(first.time)}, and its last on ${formatDate(last.time)}.`
+        : `Its last event was on ${formatDate(last.time)}.`}
     </>
   ) : (
     <>
