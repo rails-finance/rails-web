@@ -51,6 +51,7 @@ import {
   mapleBoundaryFolders,
   MAPLE_READ_MOST,
   mapleHoldings,
+  mapleLives,
   mapleHoldingWaits,
   mapleRowTimes,
   mapleSinceLastEvent,
@@ -456,12 +457,20 @@ export default function MaplePositionView({
     () => (alone && cutoffBlock == null ? mapleHoldingWaits(rowEvents, servedFolders, readFolders) : undefined),
     [alone, rowEvents, servedFolders, readFolders, cutoffBlock],
   );
-  // When the wallet first held shares, where its stretches are known.
+  // When the wallet first held shares: its first event, wherever the page has
+  // it. Null until a windowed page's opening balance names it.
   const since = useMemo(() => {
+    if (!lifetimeFiguresKnown(historyWindow)) return null;
+    const at = [opening?.firstTimestamp, oldestFolderAt, ...rowEvents.map((e) => e.timestamp)];
+    const first = at.reduce<number>((min, t) => (t != null && t > 0 && t < min ? t : min), Infinity);
+    return Number.isFinite(first) ? first : null;
+  }, [historyWindow, opening, oldestFolderAt, rowEvents]);
+  // Each stretch it held some, where the page holds the rows that say so.
+  const lives = useMemo(() => {
     if (!holdings || holdingWaits?.size) return null;
-    const starts = [...holdings.values()].flatMap((h) => h.stretches.slice(0, 1).map((x) => x.fromAt));
-    return starts.length > 0 ? Math.min(...starts) : null;
-  }, [holdings, holdingWaits]);
+    const pools = new Set(rowEvents.flatMap((e) => (isMapleEvent(e) ? [e.context.data.pool] : [])));
+    return [...pools].every((p) => holdings.has(p)) ? mapleLives(holdings) : null;
+  }, [holdings, holdingWaits, rowEvents]);
   // The stretch from the newest row to now, per live pool: the interest no row
   // states, drawn at the head of the timeline.
   const sinceLast = useMemo(
@@ -560,7 +569,10 @@ export default function MaplePositionView({
           <MapleFirstView
             v={view}
             flows={poolFlows}
+            flowsRead={lifetimeFiguresKnown(historyWindow)}
             since={since}
+            lives={lives}
+            now={mountedNow}
             cancelledRequests={cancelledRequests}
             priceAssets={stripAssets}
             menu={

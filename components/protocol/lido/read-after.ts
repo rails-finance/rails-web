@@ -10,12 +10,11 @@ import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import { eventRowId, weiNumber, type LidoHistoryRow } from "@/lib/lido/history";
 import type { LidoStakes } from "@/lib/lido/stake-after";
 import { stakeAtProv } from "@/lib/lido/stake-provenance";
-import type { LidoStakeRead } from "@/lib/lido/types";
+import { FLOWS } from "@/lib/lido/words";
 
 export function useLidoReadAfter(
   rows: readonly LidoHistoryRow[],
   stakes: LidoStakes | null,
-  r: LidoStakeRead,
   unit: FlowUnit | undefined,
 ): ReadAfter {
   return useMemo(() => {
@@ -30,16 +29,16 @@ export function useLidoReadAfter(
         sides: {
           collateral: {
             usd,
-            prov: stakeAtProv("after", after, row, r),
+            prov: stakeAtProv("after", after, row),
             assets: amount > 0 ? [{ symbol: "stETH", amount, usd }] : [],
           },
         },
       });
     });
-    const none: AfterRead = { status: "none", why: "what the wallet held then is not known" };
+    const none: AfterRead = { status: "none", why: stakes?.accounts ? FLOWS.heldUnrecorded : FLOWS.heldUnread };
     return {
       held: () => true,
       useRead: (event) => (event ? (byId.get(event.id) ?? none) : null),
     };
-  }, [rows, stakes, r, unit]);
+  }, [rows, stakes, unit]);
 }

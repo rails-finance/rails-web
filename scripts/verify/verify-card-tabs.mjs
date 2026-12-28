@@ -7,8 +7,8 @@
 // `data-card-tab-open`. Each card keeps its own tab; the Display preference
 // "Figures first" (`figuresFirst` in localStorage `timeline-display-v3`) is the
 // tab a card opens on. The event page draws no strip: the explanation (T3)
-// stands open above the sheet. This script proves, on a PWN and a Maple card,
-// which open in place:
+// stands open above the sheet. This script proves, on a PWN card,
+// which opens in place:
 //
 //   a. an opened card draws the strip with exactly the two tabs, Explanation
 //      then Figures, open on Explanation (1280; and at 390, opened by a tap);
@@ -60,11 +60,6 @@ const SUBJECTS = [
     name: "PWN loan 20",
     path: "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20",
     id: "paid_back:d9505efcdac9fe2798b1870ca57e03c3cb810c2c9d6b03ea52f5ace086d4cbd8:5",
-  },
-  {
-    name: "Maple 0xd2f8…aa97",
-    path: "/ethereum/maple/0xd2f8d420b06328b50b3593da1a60f362053aaa97",
-    id: "request:83c49c5687101aed6a0a1494933bb2ba8e0c85bc8d5ecabc144491332b6ee471:5",
   },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`

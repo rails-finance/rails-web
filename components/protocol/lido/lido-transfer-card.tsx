@@ -39,7 +39,7 @@ import {
 import { transferProv } from "@/lib/lido/provenance";
 import { lidoTransferBullets } from "@/lib/lido/explainer-clauses";
 import type { RowStake } from "@/lib/lido/stake-after";
-import { STETH, WSTETH, type LidoStakeRead } from "@/lib/lido/types";
+import { STETH, WSTETH } from "@/lib/lido/types";
 import { lidoSheet } from "@/components/protocol/lido/lido-sheet";
 import { HISTORY, num } from "@/lib/lido/words";
 
@@ -59,7 +59,7 @@ export function LidoTransferCard({
   row,
   kind,
   read,
-  held,
+  stake,
   id,
   eventNumber,
   isLast,
@@ -68,8 +68,8 @@ export function LidoTransferCard({
   /** The row's kind among its neighbours (lib/lido/history.ts `transferKinds`). */
   kind: LidoTransferKind;
   read: Pick<LidoHistoryRead, "owner" | "checkpoint">;
-  /** What the wallet held around the transfer, and the read it is worked back from. */
-  held?: { stake: RowStake; r: LidoStakeRead };
+  /** What the wallet held around the transfer. */
+  stake?: RowStake;
   id: string;
   eventNumber?: number;
   isLast?: boolean;
@@ -173,7 +173,7 @@ export function LidoTransferCard({
   const spine: SpineColumnProps =
     tokens.length === 0 ? { icon: "no-change", isLast: !!isLast } : { tokens, isLast: !!isLast };
 
-  const sheet = held && lidoSheet({ row, kind, stake: held.stake, read, r: held.r });
+  const sheet = stake && lidoSheet({ row, kind, stake, read });
   const slots: EventCardSlots = {
     event: {
       id,

@@ -73,10 +73,10 @@ const stake = (shares, past = shares) => ({
     rate: String((118n * E18) / 100n),
   },
 });
-const read = (rows, truncated = false) => ({
+const read = (rows, truncated = false, checkpoint = 1) => ({
   chainId: 1,
   owner: "0x1",
-  checkpoint: { block: 1, updatedAt: "", ageSeconds: 0 },
+  checkpoint: { block: checkpoint, updatedAt: "", ageSeconds: 0 },
   rows: [...rows].reverse(),
   truncated,
 });
@@ -165,4 +165,36 @@ test("the chart is in ETH, and its last stop is the stake now", () => {
   assert.ok(Math.abs(last.collateral.now / 10 ** t.unit.scale - 6) < 1e-6, String(last.collateral.now));
   assert.equal(lidoFlowTimeline({ ...o, stakes: lidoStakes(list, stake(6)) }), null);
   assert.equal(lidoFlowTimeline(o, new Set([o.ids[0]])).days.length, 1);
+});
+
+test("where the index is behind the head, the stakes and the total stand to the newest transfer", () => {
+  // 2 shares came in after the index's block 18,000,000 + 99 days.
+  const list = read(asc, false, 18_000_000 + 99 * 7200);
+  const r = stake(7, 5);
+  const s = lidoStakes(list, r);
+  assert.deepEqual([s.accounts, s.apart], [true, "behind"]);
+  assert.deepEqual(
+    s.rows.map((x) => whole(x.after.shares)),
+    [5, 10, 10, 10],
+  );
+  assert.equal(s.rows[0].after.from.block, r.then.block);
+  const kinds = transferKinds(list.rows);
+  const l = lidoLifetime(list, s, r, (i) => movesStake(kinds[i]));
+  assert.equal(l.asOf, list.rows[0].time);
+  assert.ok(Math.abs(whole(l.earned) - 0.5) < 1e-9); // 5.75 after the last + 5.75 − 11
+  const t = lidoFlowTimeline({ read: list, stakes: s, kinds, ids: list.rows.map(eventRowId), r });
+  assert.equal(t.live.assets[0].amount, null, "today's stake is unread");
+  assert.ok(t.live.assets[0].unreadWhy);
+  const m = buildFlowModel(t);
+  assert.ok(stateAt(m, m.liveStop).collateral.now == null || m.liveHeld[0].unread);
+  // A list that does not meet the read 30 days back states none, behind or not.
+  assert.equal(lidoStakes(list, stake(7, 6)).accounts, false);
+  assert.equal(lidoStakes(read(asc, false, r.head.block), r).accounts, false);
+});
+
+test("a transfer newer than the stake's read leaves the earlier ones known", () => {
+  const late = [...asc, row(101, "steth", "in", "0xabc", 1, 121)];
+  const s = lidoStakes(read(late, false, 18_000_000 + 102 * 7200), stake(5));
+  assert.deepEqual([s.accounts, s.apart], [true, "ahead"]);
+  assert.equal(whole(s.rows[0].after.shares), 6);
 });

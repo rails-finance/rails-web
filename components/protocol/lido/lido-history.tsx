@@ -23,7 +23,6 @@ import {
   type LidoHistoryRow,
 } from "@/lib/lido/history";
 import type { LidoStakes } from "@/lib/lido/stake-after";
-import type { LidoStakeRead } from "@/lib/lido/types";
 import { HISTORY } from "@/lib/lido/words";
 import { lidoEventHref, lidoExplorer } from "@/lib/lido/explorer";
 
@@ -33,7 +32,7 @@ export function useLidoTimeline({
   wallet,
   read,
   fixture,
-  held,
+  stakes,
   older,
 }: {
   wallet: string;
@@ -41,7 +40,7 @@ export function useLidoTimeline({
   read: LidoHistoryRead | null;
   /** The fixture's name, kept on the event pages' links. */
   fixture?: string | null;
-  held?: { stakes: LidoStakes; r: LidoStakeRead } | null;
+  stakes?: LidoStakes | null;
   /** The event the address names, where it is older than a capped list. */
   older?: LidoHistoryRow | null;
 }): Omit<ChainTruthTimelineProps, "toolbarLeading" | "still" | "landAt" | "footerWhileMore"> {
@@ -101,13 +100,12 @@ export function useLidoTimeline({
       ) : undefined,
     renderCard: (event, meta) => {
       const found = byId.get(event.id);
-      const stake = found && held?.stakes.rows[found.i];
       return found && read ? (
         <LidoTransferCard
           row={found.row}
           kind={found.kind}
           read={read}
-          held={stake && held ? { stake, r: held.r } : undefined}
+          stake={stakes?.rows[found.i]}
           id={event.id}
           eventNumber={meta.eventNumber}
           isLast={meta.isLast}

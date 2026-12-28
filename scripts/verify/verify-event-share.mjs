@@ -2428,6 +2428,7 @@ await verifySheet("moonwell");
 await verifyFamily("maple", {
   listingPath: "/ethereum/maple",
   rowHrefRe: /^\/ethereum\/maple\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("maple");
 await verifyFamily("makerdao", {

@@ -8,12 +8,14 @@
 //   rate is known at the wallet's transfers, at the read 30 days back and at
 //   the head; a day between keeps the last one (`seriesCarry`), and the share
 //   rate chart draws those readings alone.
+// - Where the index is behind the head, or the head behind it, the chart keeps
+//   what the transfers state and leaves today's stake unread.
 // - No chart where the transfers do not account for the stake
 //   (lib/lido/stake-after.ts). A stake before stETH's share logs says so.
 //
 // Pure: scripts/test/lido-stake-after.test.mjs reads it.
 
-import { flowLeg, daysFromEvents, unitScaleFor } from "../shared/flows-timeline";
+import { flowLeg, daysFromEvents, unitScaleFor, unreadToday } from "../shared/flows-timeline";
 import type { FlowBucket, FlowEvent, FlowTimeline } from "../shared/flows-timeline";
 import { weiNumber, type LidoHistoryRead, type LidoHistoryRow, type LidoTransferKind } from "./history";
 import { rowEth, type LidoStakes } from "./stake-after";
@@ -141,7 +143,8 @@ export function lidoFlowTimeline(o: LidoFlowInput, only?: ReadonlySet<string>): 
 
   const asc = [...read.rows].reverse();
   const last = asc.at(-1)!;
-  const open = BigInt(r.now.totalEth) > BigInt(0);
+  const { apart } = stakes;
+  const open = apart != null || BigInt(r.now.totalEth) > BigInt(0);
   const today = Math.max(dayOf(r.head.time), dayOf(last.time));
 
   // The share rates read: each day's last transfer, 30 days back, and now.
@@ -170,9 +173,13 @@ export function lidoFlowTimeline(o: LidoFlowInput, only?: ReadonlySet<string>): 
     buckets,
     days,
     live: {
-      collateralUsd: now * grain,
+      collateralUsd: apart ? 0 : now * grain,
       debtUsd: 0,
-      assets: open ? [{ side, symbol: "stETH", asset: STAKE, amount: now, usd: now * grain }] : [],
+      assets: apart
+        ? [{ ...unreadToday(side, "stETH"), asset: STAKE, unreadWhy: FLOWS.todayUnread[apart] }]
+        : open
+          ? [{ side, symbol: "stETH", asset: STAKE, amount: now, usd: now * grain }]
+          : [],
     },
     ...(open && grown.length > 0 ? { todayPrices: { [STAKE]: grown.at(-1)![1] } } : {}),
     todayBlock: r.head.block,

@@ -21,7 +21,7 @@ import {
 import { transferProv } from "@/lib/lido/provenance";
 import type { RowStake, StakeAt } from "@/lib/lido/stake-after";
 import { rewardsProv, rowRateProv, sharesAtProv, stakeAtProv } from "@/lib/lido/stake-provenance";
-import { STETH, WSTETH, type LidoStakeRead } from "@/lib/lido/types";
+import { STETH, WSTETH } from "@/lib/lido/types";
 import { HISTORY, SHEET, num, rateText } from "@/lib/lido/words";
 import type { Provenance } from "@/components/shared/provenance";
 
@@ -33,13 +33,11 @@ export function lidoSheet({
   kind,
   stake,
   read,
-  r,
 }: {
   row: LidoHistoryRow;
   kind: LidoTransferKind;
   stake: RowStake;
   read: Pick<LidoHistoryRead, "owner" | "checkpoint">;
-  r: LidoStakeRead;
 }): EventSheet | undefined {
   const { before, after, previous } = stake;
   if (after?.eth == null) return undefined;
@@ -49,7 +47,7 @@ export function lidoSheet({
     amount: { text: amountOf(wei.toString()), ...ETH, info, value: weiExact(wei.toString()) },
     tip,
   });
-  const at = (when: "before" | "after", s: StakeAt, x: LidoHistoryRow) => stakeAtProv(when, s, x, r);
+  const at = (when: "before" | "after", s: StakeAt, x: LidoHistoryRow) => stakeAtProv(when, s, x);
 
   const carry: SheetRow[] = [];
   if (previous?.after?.eth != null && before?.eth != null && previous.after.eth > BigInt(0)) {
@@ -116,7 +114,7 @@ export function lidoSheet({
       label: SHEET.sharesHeld,
       value: {
         text: amountOf(after.shares.toString()),
-        info: sharesAtProv(after, row, r),
+        info: sharesAtProv(after, row),
         value: weiExact(after.shares.toString()),
       },
       tip: SHEET.tips.sharesHeld,

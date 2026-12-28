@@ -13,7 +13,7 @@ import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatDate } from "@/lib/date";
 import { lidoStake } from "@/lib/lido/stake";
 import type { LidoStakeRead } from "@/lib/lido/types";
-import { FIRST_VIEW, num } from "@/lib/lido/words";
+import { CARD_WORDS, FIRST_VIEW, num } from "@/lib/lido/words";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -50,7 +50,7 @@ export function LidoFirstView({
     },
     glance: null,
     headlines: ["stake", "earned"],
-    figures: ["steth", "wsteth", "rate", "waiting", "claimable"],
+    figures: ["steth", "wsteth", "wsteth-eth", "rate", "waiting", "claimable"],
     foot: {
       readBlock: r.head.block,
       readAt: r.head.time,
@@ -58,12 +58,17 @@ export function LidoFirstView({
     },
     map: null,
   });
+  // Past the requests the page reads, the queue's two sums can be short.
+  const short = s.truncated ? CARD_WORDS.waitingShort(r.requests.rows.length) : null;
+  const queued: string[] = [CARD_WORDS.waiting, CARD_WORDS.claimable];
+  const figures = slots.figures.map((f) => (short && queued.includes(f.label) ? { ...f, under: short } : f));
   const values = {
     stake: plain(s.now.eth),
     steth: plain(s.now.stethEth),
     wsteth: plain(s.now.wsteth),
     earned: earned ? plain(Math.abs(earned.eth)) : null,
     since: earned?.since != null ? formatDate(earned.since) : null,
+    date: earned?.asOf ? formatDate(earned.asOf) : null,
     waiting: plain(s.waitingSteth),
     claimable: plain(s.claimableEth),
   };
@@ -82,16 +87,23 @@ export function LidoFirstView({
       : earned.eth < 0
         ? FIRST_VIEW.lostLife
         : FIRST_VIEW.earnedLife;
-  const queue = `${s.waitingSteth > 0 ? FIRST_VIEW.waiting : ""}${s.claimableEth > 0 ? FIRST_VIEW.claimable : ""}`;
+  const behind = earned?.behind ? FIRST_VIEW.indexBehind : "";
+  const waiting = short ? FIRST_VIEW.waitingShort : FIRST_VIEW.waiting;
+  const claimable = short ? FIRST_VIEW.claimableShort : FIRST_VIEW.claimable;
+  const queue = `${s.waitingSteth > 0 ? waiting : ""}${s.claimableEth > 0 ? claimable : ""}`;
   const words = (s.now.shares > 0 ? FIRST_VIEW.summary : FIRST_VIEW.summaryNone)
     .replace("{legs}", legs)
-    .replace("{earned}", earnedWords)
+    .replace("{earned}", earnedWords + behind)
     .replace("{queue}", queue)
     .trim();
   const used = Object.fromEntries(Object.entries(values).filter(([k]) => words.includes(`{${k}}`)));
   return (
     <FirstViewWithReceipts
-      slots={{ ...slots, summary: fillNodes(words, used as Record<string, ReactNode>, "the Lido overview's summary") }}
+      slots={{
+        ...slots,
+        figures,
+        summary: fillNodes(words, used as Record<string, ReactNode>, "the Lido overview's summary"),
+      }}
     />
   );
 }

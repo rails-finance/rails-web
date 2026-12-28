@@ -24,33 +24,31 @@ const reportInputs = (row: LidoHistoryRow): ProvInput[] =>
     : [];
 
 /** The stake in ETH before or after a transaction. */
-export const stakeAtProv = (
-  when: "before" | "after",
-  at: StakeAt,
-  row: LidoHistoryRow,
-  r: LidoStakeRead,
-): Provenance => ({
+export const stakeAtProv = (when: "before" | "after", at: StakeAt, row: LidoHistoryRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   source: { block: row.block, txHash: row.txHash },
   contract,
   via: VIA,
-  summary: `Stake ${when} this transaction. The wallet's shares at block ${n(row.block)}, worked back from the ${n(r.head.block)} read through each transfer since, at the share rate of the last oracle report by then.`,
+  summary: `Stake ${when} this transaction. The wallet's shares, from their read at block ${n(at.from.block)} and its transfers, at Lido's last oracle report by block ${n(row.block)}.`,
   formula: "shares × postTotalPooledEther ÷ postTotalShares, rounded down",
   inputs: [input(`shares ${when}`, at.shares.toString()), ...reportInputs(row)],
 });
 
-export const sharesAtProv = (at: StakeAt, row: LidoHistoryRow, r: LidoStakeRead): Provenance => ({
+export const sharesAtProv = (at: StakeAt, row: LidoHistoryRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   source: { block: row.block, txHash: row.txHash },
   contract,
   via: VIA,
-  summary: `Shares held after this transaction. The stETH shares and wstETH the wallet holds at block ${n(r.head.block)}, less every transfer since block ${n(row.block)}.`,
-  formula: "(sharesOf + wstETH.balanceOf) at the head − shares in since + shares out since",
+  summary: `Shares held after this transaction. The stETH shares and wstETH read at block ${n(at.from.block)}, and the wallet's transfers between it and block ${n(row.block)}.`,
+  formula:
+    at.from.block >= row.block
+      ? "(sharesOf + wstETH.balanceOf) at the read − shares in since + shares out since"
+      : "(sharesOf + wstETH.balanceOf) at the read + shares in since − shares out since",
   inputs: [
-    input("sharesOf at the head", r.now.stethShares, "chain"),
-    input("wstETH.balanceOf at the head", r.now.wstethBalance, "chain"),
+    input("sharesOf at the read", at.from.stethShares, "chain"),
+    input("wstETH.balanceOf at the read", at.from.wstethBalance, "chain"),
     input("shares after", at.shares.toString()),
   ],
 });
@@ -88,16 +86,22 @@ export const rewardsProv = (
   ],
 });
 
-export const lifetimeEarnedProv = (l: { in: bigint; out: bigint; earned: bigint }, r: LidoStakeRead): Provenance => ({
+export const lifetimeEarnedProv = (
+  l: { in: bigint; out: bigint; earned: bigint; asOf: number | null },
+  r: LidoStakeRead,
+  last: LidoHistoryRow,
+): Provenance => ({
   kind: "derived",
   pclass: "indexed",
-  source: { block: r.head.block },
+  source: { block: l.asOf ? last.block : r.head.block },
   contract,
   via: VIA,
-  summary: `Earned so far. The stake at block ${n(r.head.block)} and every transfer out, less every transfer in, each in ETH at the share rate when it moved. Wrapping and unwrapping move nothing.`,
-  formula: "stake now + ETH out − ETH in",
+  summary: `Earned so far. The stake at block ${n(l.asOf ? last.block : r.head.block)} and every transfer out, less every transfer in, each in ETH at the share rate when it moved.`,
+  formula: `${l.asOf ? "stake after the last transfer" : "stake now"} + ETH out − ETH in`,
   inputs: [
-    input("getPooledEthByShares(total shares)", r.now.totalEth, "chain"),
+    l.asOf
+      ? input("stake after the last transfer, ETH", weiExact((l.earned - l.out + l.in).toString()))
+      : input("getPooledEthByShares(total shares)", r.now.totalEth, "chain"),
     input("ETH out", weiExact(l.out.toString())),
     input("ETH in", weiExact(l.in.toString())),
     input("earned, ETH", weiExact(l.earned.toString()), "derived"),

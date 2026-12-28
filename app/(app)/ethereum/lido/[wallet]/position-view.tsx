@@ -52,10 +52,17 @@ export default function LidoPositionView({
 
   const earned = useMemo<LidoEarned | null>(() => {
     const life = read && stakes && lidoLifetime(read, stakes, r, (i) => movesStake(kinds[i]));
-    if (life) return { eth: weiNumber(life.earned.toString()), since: life.since, info: lifetimeEarnedProv(life, r) };
+    if (life)
+      return {
+        eth: weiNumber(life.earned.toString()),
+        since: life.since,
+        asOf: life.asOf,
+        behind: stakes.apart === "behind",
+        info: lifetimeEarnedProv(life, r, read.rows[0]),
+      };
     const s = lidoStake(r);
     return s.earned != null && s.then.shares > 0
-      ? { eth: s.earned, since: null, info: lineProv("earned", { s, r }) }
+      ? { eth: s.earned, since: null, asOf: null, info: lineProv("earned", { s, r }) }
       : null;
   }, [read, stakes, r, kinds]);
 
@@ -65,10 +72,9 @@ export default function LidoPositionView({
   );
   const flowTimeline = useMemo(() => input && lidoFlowTimeline(input), [input]);
   const over = useCallback((only: ReadonlySet<string>) => input && lidoFlowTimeline(input, only), [input]);
-  const after = useLidoReadAfter(rows, stakes, r, flowTimeline?.unit);
+  const after = useLidoReadAfter(rows, stakes, flowTimeline?.unit);
 
-  const held = useMemo(() => (stakes ? { stakes, r } : null), [stakes, r]);
-  const timeline = useLidoTimeline({ wallet: r.wallet.toLowerCase(), read, fixture, held, older });
+  const timeline = useLidoTimeline({ wallet: r.wallet.toLowerCase(), read, fixture, stakes, older });
 
   const wallet = r.wallet.toLowerCase();
   const noun = POSITION_NOUN.lido;
