@@ -8,6 +8,7 @@ import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { EventPaneRoot, useEventPane, type EventPane } from "@/components/shared/event-pane";
 import { InSentence } from "@/components/shared/in-sentence";
 import { ProvenanceInfoTabs } from "@/components/shared/provenance-info-tabs";
+import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import { LearnMoreModal } from "@/components/shared/learn-more-modal";
 import { EventCaptionContext, SpineViewProvider } from "@/components/shared/mobile-spine";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -120,6 +121,27 @@ const root = createRoot(document.getElementById("root")!);
         "This position holds ",
         weth,
         ". It owes nothing.",
+      ),
+    );
+  },
+  /** The part under More, by where its read stands: `standing` where More is
+   *  read when it is opened, or the flows' read with some of its words drawn. */
+  more(read: string, standing: boolean) {
+    root.render(
+      h(
+        Summary,
+        {
+          more: h(
+            "div",
+            { "data-more-pane": "", ...(standing || read === "done" ? {} : { "data-flows-out": read }) },
+            standing && read !== "done"
+              ? h(StandingWait, { read: read as never, ask: () => ((window as unknown as { asks: number }).asks = 1) })
+              : h("p", null, "It opened in May."),
+          ),
+        },
+        "This position holds ",
+        weth,
+        ".",
       ),
     );
   },

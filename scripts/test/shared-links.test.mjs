@@ -25,6 +25,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { CHAINS } from "./shared-links.cases.mjs";
+import { withoutCopy } from "./copy-prose-out.mjs";
 import { CHAINS as REGISTRY, explorerPageOf, explorerUrl } from "../../lib/shared/chains.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -76,7 +77,7 @@ const text = (html) => html.replace(/<svg[^>]*data-out-arrow=""/g, "↗$&").repl
 
 for (const name of ["plainBlockRef", "plainBlockRefString", "plainProse", "plainBoundary", "plainReceipt"]) {
   test(`an unlinked form renders as before LinkedValue: ${name}`, () => {
-    assert.equal(after[name], before[name]);
+    assert.equal(withoutCopy(after[name]), before[name]);
   });
 }
 

@@ -10,6 +10,8 @@
 //   d. under 1024px there is no button.
 //
 // Saved data alone: a request to /api/ or another origin is stopped, and fails.
+// Two are stopped and pass: the development server's analytics script, and the
+// Map tab's layer, which the tab asks for when it is opened.
 //
 // Run:  BASE=http://localhost:3011 node scripts/verify/verify-pane-full.mjs
 //       PAGES=/ethereum/…?fixture=sample,… for those pages alone; JOBS=4.
@@ -84,7 +86,8 @@ async function readPage(url) {
     const to = new URL(route.request().url());
     const own = to.origin === new URL(BASE).origin || !to.protocol.startsWith("http");
     if (own && !to.pathname.startsWith("/api/")) return route.fallback();
-    live.push(`${to.origin === new URL(BASE).origin ? "" : to.host}${to.pathname}`);
+    if (to.host !== "va.vercel-scripts.com" && !to.pathname.endsWith("/map-layer"))
+      live.push(`${to.origin === new URL(BASE).origin ? "" : to.host}${to.pathname}`);
     return route.abort();
   });
   const page = await ctx.newPage();
@@ -102,14 +105,18 @@ async function readPage(url) {
     await settle(2500);
     const button = page.locator(BUTTON);
     check(`a. ${url}: one button`, (await button.count()) === 1 && (await button.isVisible()));
-    const rows = page.locator("[data-spine-list] [data-pane-card]:visible");
+    // A row's own control, as the Tab key reaches it.
+    const rows = page.locator('[data-spine-list] [data-pane-card]:visible [data-row-control][role="button"]:visible');
     if ((await rows.count()) > 1) {
-      // The row's own control, as the Tab key reaches it.
-      await rows.nth(1).locator("[data-spine-toggle], button").first().focus();
+      await rows.nth(1).focus();
       await page.keyboard.press("Enter");
       await settle(900);
+      check(`a. ${url}: an event is chosen`, (await page.evaluate(read)).card != null);
     }
-    const was = await page.evaluate(read);
+    // The press scrolls to a button below the window, so that comes first.
+    await button.scrollIntoViewIfNeeded();
+    await settle();
+    let was = await page.evaluate(read);
     const same = async (what, focus) => {
       const now = await page.evaluate(read);
       check(
@@ -137,6 +144,8 @@ async function readPage(url) {
     // Back to the tab it opened on.
     await page.evaluate((key) => document.querySelector(`#event-pane-tab-${key}`)?.click(), was.tab);
     await settle(500);
+    // A press on a tab can name it in the address, in full screen or out of it.
+    was = { ...was, url: (await page.evaluate(read)).url };
     await page.keyboard.press("Escape");
     await settle();
     check(`c. ${url}: Escape closes it`, !(await same(`c. ${url}, Escape`, true)));
@@ -149,7 +158,7 @@ async function readPage(url) {
 
     await button.click();
     await settle();
-    const steps = page.locator('[data-pane-full] [data-pane-slot="place"] button:not(:disabled)');
+    const steps = page.locator('[data-pane-full] [data-pane-slot="place"] button:not([aria-disabled="true"])');
     if (await steps.count()) {
       await steps.first().click();
       await settle(900);
@@ -183,7 +192,7 @@ await Promise.all(
 );
 await browser.close();
 check("a sample page drew the panel", drawn.length > 0);
-console.log(`${drawn.length} of ${PAGES.length} sample pages draw the panel`);
-if (process.env.LIST) console.log(drawn.join("\n"));
+console.log(`${drawn.length} of ${PAGES.length} sample pages draw the panel; these do not:`);
+console.log(PAGES.filter((u) => !drawn.includes(u)).join("\n"));
 console.log(failed ? `${failed} CHECK(S) FAILED, ${passed} passed` : `ALL CHECKS PASS (${passed})`);
 process.exit(failed ? 1 : 0);

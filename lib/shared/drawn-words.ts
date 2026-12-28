@@ -46,8 +46,8 @@ const MORE = "[data-more-pane],[data-more-pane] > *";
 const APART = "h2,h3,h4,[data-prose-heading],[data-more-pane]";
 
 const AS_SHOWN: Reading = {
-  // A control is no prose, a marked term (term.tsx) apart; nor is a read not
-  // finished or failed.
+  // A control is not prose, a marked term (term.tsx) apart, and neither is a
+  // read that is unfinished or failed.
   skip: `${NOT_WORDS},button:not([data-term]),[role=tooltip],[data-first-view-pending],[data-standing-read]`,
   closed: MORE,
   between(before, child, parent) {
