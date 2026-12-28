@@ -3,11 +3,12 @@
 // row's fields as rails-ops reference/liquity-v2-stability-pool-deposits.md
 // reads them. One doClaim flag claims both gains or neither: unclaimed yield
 // joins the deposit, unclaimed collateral is stashed, and a claim sends the
-// stash with the new collateral. Pure: no imports, so
+// stash with the new collateral. Pure, so
 // scripts/test/liquity-v2-sp.test.mjs loads it directly.
 
+import { proseAmount } from "../shared/prose-amount";
+
 const ZERO = BigInt(0);
-const E18 = BigInt("1000000000000000000");
 
 /** The row's fields this file reads, raw 1e18 integer strings. */
 export interface SpProseRow {
@@ -27,13 +28,7 @@ export interface SpProseRow {
 
 const big = (raw: string | null | undefined): bigint => (raw == null || raw === "" ? ZERO : BigInt(raw));
 
-const exact = (v: bigint): string => {
-  const a = v < ZERO ? -v : v;
-  const frac = (a % E18).toString().padStart(18, "0").replace(/0+$/, "");
-  return `${(a / E18).toString()}${frac ? `.${frac}` : ""}`;
-};
-
-const amt = (v: bigint, symbol: string) => `${exact(v)} ${symbol}`;
+const amt = (v: bigint, symbol: string) => `${proseAmount(v)} ${symbol}`;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The bullet naming a sender other than the depositor; the card links the

@@ -1,10 +1,11 @@
 // The words of a Liquity V1 LQTY stake's timeline row: the label of one touch
 // and the sentences its Explanation states, from the row's fields. Every touch
 // pays out the LUSD and ETH fees the stake has been paid since the last one.
-// Pure: no imports, so scripts/test/liquity-v1-staking.test.mjs loads it.
+// Pure, so scripts/test/liquity-v1-staking.test.mjs loads it.
+
+import { proseAmount } from "../shared/prose-amount";
 
 const ZERO = BigInt(0);
-const E18 = BigInt("1000000000000000000");
 
 /** The row's fields this file reads, raw 1e18 integer strings. */
 export interface StakeProseRow {
@@ -18,13 +19,7 @@ export interface StakeProseRow {
 
 const big = (raw: string | null | undefined): bigint => (raw == null || raw === "" ? ZERO : BigInt(raw));
 
-const exact = (v: bigint): string => {
-  const a = v < ZERO ? -v : v;
-  const frac = (a % E18).toString().padStart(18, "0").replace(/0+$/, "");
-  return `${(a / E18).toString()}${frac ? `.${frac}` : ""}`;
-};
-
-const amt = (v: bigint, symbol: string) => `${exact(v)} ${symbol}`;
+const amt = (v: bigint, symbol: string) => `${proseAmount(v)} ${symbol}`;
 
 /** The row's label: what the touch did. */
 export function stEventLabel(r: StakeProseRow): string {

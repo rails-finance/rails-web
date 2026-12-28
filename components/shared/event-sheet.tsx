@@ -542,8 +542,9 @@ function SidePanel({
   const totalAmount: SheetRow | undefined = s.totalAmount && { key: "total", label: "", amount: s.totalAmount };
   const noUsd = statesNoUsd(s);
   // In one column the total line follows the column switch as the rows do.
-  // A side that paid out several tokens in full ends at no one figure (Liquity
-  // V1's gains), so it draws no line for one.
+  // A side in several tokens with no dollar total ends at no one figure
+  // (Liquity V1's gains and fees, and what each has gathered since the last
+  // event), so it draws no line for one.
   const endless = touched && !listed && !totalAmount && "none" in s.total && !s.total.none;
   const phoneAmount = totalAmount != null && (col === "tokens" || "none" in s.total);
   return (

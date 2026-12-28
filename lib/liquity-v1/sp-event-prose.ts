@@ -2,11 +2,12 @@
 // of one touch and the sentences its Explanation states, from the row's
 // fields as rails-ops reference/liquity-v1-stability-pool.md reads them. Every
 // touch pays out the ETH and LQTY the deposit has gained: to the depositor, or
-// the ETH to its Trove on withdrawETHGainToTrove. Pure: no imports, so
+// the ETH to its Trove on withdrawETHGainToTrove. Pure, so
 // scripts/test/liquity-v1-sp.test.mjs loads it directly.
 
+import { proseAmount } from "../shared/prose-amount";
+
 const ZERO = BigInt(0);
-const E18 = BigInt("1000000000000000000");
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 /** The row's fields this file reads, raw 1e18 integer strings. */
@@ -23,13 +24,7 @@ export interface SpProseRow {
 
 const big = (raw: string | null | undefined): bigint => (raw == null || raw === "" ? ZERO : BigInt(raw));
 
-const exact = (v: bigint): string => {
-  const a = v < ZERO ? -v : v;
-  const frac = (a % E18).toString().padStart(18, "0").replace(/0+$/, "");
-  return `${(a / E18).toString()}${frac ? `.${frac}` : ""}`;
-};
-
-const amt = (v: bigint, symbol: string) => `${exact(v)} ${symbol}`;
+const amt = (v: bigint, symbol: string) => `${proseAmount(v)} ${symbol}`;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The row's label: what the touch did. */

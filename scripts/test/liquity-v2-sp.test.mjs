@@ -21,8 +21,11 @@ import {
   stashGap,
 } from "../../lib/liquity-v2/sp-math.ts";
 import { spHeadFigures } from "../../lib/liquity-v2/sp-chain-read.ts";
-import { spEventLabel, spEventSentences } from "../../lib/liquity-v2/sp-event-prose.ts";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
 import { liquityV2DepositHref, normalizeDepositor, normalizeSpBranch } from "../../lib/liquity-v2/sp-routes.ts";
+
+registerAppResolver();
+const { spEventLabel, spEventSentences } = await import("../../lib/liquity-v2/sp-event-prose.ts");
 
 const E = (n) => (BigInt(Math.round(n * 1e6)) * BigInt(1e12)).toString();
 const WALLET = "0x0630717c9c6baeabd2b0852e09df08febaccd227";
@@ -217,13 +220,20 @@ test("the sentences read V2's fields: the yield is BOLD, the claim includes the 
   const s3 = spEventSentences(ROWS[2], "WETH");
   assert.ok(s3.includes("The depositor withdrew 200 BOLD."));
   assert.ok(s3.some((l) => l.includes("burned 4 BOLD")));
-  assert.ok(s3.includes("The branch's interest paid 1.5 BOLD of yield, all claimed."));
+  assert.ok(s3.includes("The branch's interest paid 1.50 BOLD of yield, all claimed."));
   assert.ok(s3.includes("Liquidations paid 0.002 WETH in."));
   assert.ok(
     s3.includes("The event sent 0.007 WETH to the depositor, the 0.005 WETH stashed at earlier events included."),
   );
   const other = spEventSentences({ ...ROWS[0], tx_from: "0x1111111111111111111111111111111111111111" }, "WETH");
   assert.ok(other.includes("0x1111…1111 sent the transaction."));
+});
+
+test("a sentence states an amount grouped, at two places from one up and four digits below", () => {
+  const says = (raw) => spEventSentences(row({ operation: 0, top_up_or_withdrawal: raw }), "WETH")[0];
+  assert.equal(says("1240750000000000065536"), "The depositor deposited 1,240.75 BOLD.");
+  assert.equal(says("5000000000000000000000"), "The depositor deposited 5,000 BOLD.");
+  assert.equal(says("83210000000000"), "The depositor deposited 0.00008321 BOLD.");
 });
 
 test("routes: a branch in any case, a depositor lowercased", () => {
