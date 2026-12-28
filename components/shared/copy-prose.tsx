@@ -25,24 +25,40 @@ const SAID_MS = 2000;
 const WAIT_MS = 15_000;
 const LOOK_MS = 100;
 
-/** What the prose still lacks. `whole`: all of the part under More. */
-function lacks(prose: HTMLElement): { read: string; whole: boolean } | null {
-  const standing = prose.querySelector("[data-standing-read]");
-  if (standing) return { read: standing.getAttribute("data-standing-read")!, whole: true };
-  const flows = prose.querySelector("[data-flows-out]");
-  return flows && { read: flows.getAttribute("data-flows-out")!, whole: false };
+/** A part the prose still lacks: all of the text under More, some of it, or a
+ *  line of the summary (a family's note whose read failed). */
+interface Lack {
+  read: string;
+  of: "more" | "some" | "note";
 }
+
+function lacks(prose: HTMLElement): Lack[] {
+  return [...prose.querySelectorAll("[data-standing-read],[data-flows-out]")].map((el) => {
+    const standing = el.getAttribute("data-standing-read");
+    return standing != null
+      ? { read: standing, of: el.closest("[data-more-pane]") ? "more" : "note" }
+      : { read: el.getAttribute("data-flows-out")!, of: "some" };
+  });
+}
+
+const reading = (prose: HTMLElement) => lacks(prose).some((l) => l.read === "reading");
 
 /** Until no read is under way in the prose, or the wait is up. */
 async function readIn(prose: HTMLElement): Promise<void> {
   const until = Date.now() + WAIT_MS;
-  while (prose.isConnected && lacks(prose)?.read === "reading" && Date.now() < until)
+  while (prose.isConnected && reading(prose) && Date.now() < until)
     await new Promise((done) => setTimeout(done, LOOK_MS));
 }
 
-/** The line a short copy ends in. */
-const shortLine = ({ read, whole }: { read: string; whole: boolean }) =>
-  `${whole ? "The part" : "Some of the text"} under More ${read === "failed" ? "couldn't be read" : "wasn't loaded"} when this was copied.`;
+const PART: Record<Lack["of"], string> = {
+  more: "The part under More",
+  some: "Some of the text under More",
+  note: "Part of the summary",
+};
+
+/** The line a short copy ends in, for each part it lacks. */
+const shortLine = ({ read, of }: Lack) =>
+  `${PART[of]} ${read === "failed" ? "couldn't be read" : "wasn't loaded"} when this was copied.`;
 
 /** "wait": words still to come keep the button's room. */
 type Shown = "yes" | "wait" | "no";
@@ -99,18 +115,17 @@ export function CopyProse({
     const el = prose.current;
     if (!el || said === "copying") return;
     const over = head?.().filter(Boolean).join("\n");
-    let short: ReturnType<typeof lacks> = null;
+    let short: Lack[] = [];
     const text = () => {
       short = lacks(el);
-      return [over, proseText(el), short && shortLine(short)].filter(Boolean).join("\n\n");
+      return [over, proseText(el), short.map(shortLine).join("\n")].filter(Boolean).join("\n\n");
     };
     try {
-      if (lacks(el)?.read === "reading") {
+      if (reading(el)) {
         say("copying");
         await writeLater(readIn(el).then(text));
       } else await navigator.clipboard.writeText(text());
-      const left = short as ReturnType<typeof lacks>;
-      say(!left ? "copied" : left.whole ? "short" : "part");
+      say(short.length === 0 ? "copied" : short.every((l) => l.of === "more") ? "short" : "part");
     } catch (err) {
       console.error("Failed to copy:", err);
       say("failed");

@@ -120,6 +120,25 @@ test("a read under way: the button waits for it, then copies all of it", { skip 
   }
 });
 
+test("a line of the summary that failed hides nothing under More", { skip }, async () => {
+  const page = await open("line");
+  const failed = "Part of the summary couldn't be read when this was copied.";
+  await page.evaluate(() => window.t.more("done", true, true));
+  await button(page).click();
+  assert.equal(await said(page, "Copied in part"), [HOLDS, "", "It opened in May.", "", failed].join("\n"));
+  await page.evaluate(() => window.t.more("idle", true, true));
+  await button(page).click();
+  await page.waitForFunction(() => /under More/.test(window.copied));
+  const idle = "The part under More wasn't loaded when this was copied.";
+  assert.equal(await page.evaluate(() => window.copied), [HOLDS, "", failed, idle].join("\n"));
+  // More's read under way is still waited for.
+  await page.evaluate(() => window.t.more("reading", true, true));
+  await button(page).click();
+  await said(page, "Copying…");
+  await page.evaluate(() => window.t.more("done", true, true));
+  assert.equal(await said(page, "Copied in part"), [HOLDS, "", "It opened in May.", "", failed].join("\n"));
+});
+
 test("a refused copy says so, and the button's touch area is 44px", { skip }, async () => {
   const page = await open("panel", { refuses: true });
   await button(page).click();
