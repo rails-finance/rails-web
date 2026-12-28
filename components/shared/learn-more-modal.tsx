@@ -315,6 +315,29 @@ export const LearnMoreAsLinkContext = createContext(false);
 // `inline` drops the bottom-right panel placement (justify-end + mt-3) so the
 // "?" trigger can sit centered next to a heading instead of anchored to the
 // corner of an explainer panel.
+/** "Learn more" in words, at the end of prose: the "?" where there is room for
+ *  the words. */
+export function LearnMoreWords({ content, anatomy }: { content: LearnMoreContent; anatomy?: string }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Learn more: ${content.title}`}
+        aria-haspopup="dialog"
+        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${INLINE_LINK}`}
+        data-anatomy={anatomy}
+        data-learn-more-words=""
+      >
+        Learn more
+      </button>
+      {open && <LearnMoreModal content={content} onClose={close} anatomy={anatomy} />}
+    </>
+  );
+}
+
 export function LearnMore({
   content,
   inline = false,

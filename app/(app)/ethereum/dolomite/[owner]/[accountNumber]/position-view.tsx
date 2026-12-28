@@ -257,6 +257,7 @@ export default function DolomitePositionView({
     wholeEvents: historyWindow.state === "whole" ? dolomiteEvents : null,
     fetchAll: fetchAllHistory,
     chain,
+    chainFailed: live === "failed" || chain?.chainStale === true,
     chartsShown: asking.asked,
     fixturePrices,
   });

@@ -1,0 +1,179 @@
+// The text under a lending position's summary (components/shared/flows-text.tsx):
+// every line a family's bars can hold has words, in the right list, and the
+// sentence says each amount once. Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import "tsx";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement as h, Fragment } from "react";
+import "../verify/lib/server-only-hook.mjs";
+
+const get = async (p) => {
+  const m = await import(`../../${p}`);
+  return { ...(m.default ?? {}), ...m };
+};
+const { CTOKEN_PHRASES, FlowsBullets, PricingBullets } = await get("components/shared/flows-text.tsx");
+const { AAVE_V3_BASE_PHRASES, AaveV3BaseFlowsNote } = await get(
+  "components/protocol/aave-v3/aave-v3-base-flows-note.tsx",
+);
+const { compoundPhrases, CompoundFlowsNote } = await get("components/protocol/compound/compound-flows-note.tsx");
+const { DOLOMITE_PHRASES, DolomiteFlowsNote } = await get("components/protocol/dolomite/dolomite-flows-note.tsx");
+const { AAVE_V3_BASE_FLOW_BUCKETS } = await get("lib/aave-v3-base/flows.ts");
+const { dolomiteFlowBuckets } = await get("lib/dolomite/flows.ts");
+const { compoundFlowBuckets, CV3 } = await get("lib/compound/flows.ts");
+const { ctokenFlowBuckets, CT } = await get("lib/shared/ctoken-flows.ts");
+const { flowSums, heldNow } = await get("lib/shared/flow-sums.ts");
+
+const LISTS = { collateral: { in: "collIn", out: "collOut" }, debt: { in: "debtIn", out: "debtOut" } };
+const FAMILIES = {
+  "Compound V2 and Moonwell": [CTOKEN_PHRASES, ctokenFlowBuckets({ brand: "Compound", receipt: "cToken" })],
+  "Aave V3 on Base": [AAVE_V3_BASE_PHRASES, AAVE_V3_BASE_FLOW_BUCKETS],
+  Dolomite: [DOLOMITE_PHRASES, dolomiteFlowBuckets()],
+  "Compound V3": [
+    compoundPhrases("USDC"),
+    compoundFlowBuckets({ collateral: true, debt: true, supply: true }, new Set(Object.values(CV3))),
+  ],
+};
+for (const [family, [phrases, buckets]] of Object.entries(FAMILIES))
+  test(`${family}: every line of the bars has words, on its side`, () => {
+    for (const { key, side, dir } of buckets) {
+      // Its amount is the text's sentence on the write-off.
+      if (family === "Aave V3 on Base" && key === "writtenOff") continue;
+      const found = Object.entries(phrases).flatMap(([list, lines]) =>
+        lines.filter(([k]) => k === key).map(() => list),
+      );
+      assert.deepEqual(found, [LISTS[side][dir]], key);
+    }
+    for (const [, words] of Object.values(phrases).flat()) assert.equal(words.split("{}").length, 2, words);
+  });
+
+const text = (el) =>
+  renderToStaticMarkup(el)
+    .replace(/<\/li>/g, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/•/g, "")
+    .trim();
+
+test("the sentences: each side's lines in order, and a line with no price", () => {
+  const say = (sums) => text(h(FlowsBullets, { sums, phrases: CTOKEN_PHRASES, lifetimeMarked: true }));
+  assert.equal(
+    say({ [CT.supplied]: 10_000, [CT.earned]: 51, [CT.withdrawn]: 965, [CT.borrowed]: 5_000, [CT.repaid]: 500 }),
+    "Over its lifetime, this position supplied $10K and earned $51 of interest; $965 withdrawn.\nIt borrowed $5.0K; $500 repaid.",
+  );
+  assert.equal(say({ [CT.borrowed]: 5_000 }), "Over its lifetime, this position borrowed $5.0K.");
+  assert.equal(say({ [CT.supplied]: null }), "Over its lifetime, this position supplied tokens with no price.");
+  assert.equal(say({}), "");
+});
+
+test("the bars' last sums: a line whose events all lack a price has none", () => {
+  const leg = (bucket, usd) => ({ bucket, usd });
+  const days = [
+    { cum: { a: 0, b: 0, c: 0 }, legs: [leg("a", null), leg("b", 5)] },
+    { cum: { a: 0, b: 7, c: 0 }, legs: [leg("b", null)] },
+  ];
+  assert.deepEqual(flowSums({ days }), { a: null, b: 7 });
+  assert.deepEqual(flowSums({ days: [] }), {});
+});
+
+test("events at another moment's price, and with none", () => {
+  const say = (p) => text(h(Fragment, null, h(PricingBullets, { carried: null, ...p })));
+  assert.equal(
+    say({ nearest: 1, noFigure: 2 }),
+    "One event with no price recorded at its block takes the nearest price in time on its market.\n2 events have no price within 7 days, so they are left out of these amounts.",
+  );
+  assert.equal(say({ nearest: 0, noFigure: 0 }), "");
+});
+
+test("once the live read has failed an open position says what its interest since the last event rests on", () => {
+  const at = (usd) => ({
+    days: [],
+    live: { collateralUsd: usd, debtUsd: 0, assets: [{ side: "collateral", symbol: "USDC", amount: usd, usd }] },
+  });
+  const none = { block: 0, day: 0, nearest: 0, today: 0, live: 0, carried: 0, latest: 0, none: 0 };
+  const facts = { between: "store", priced: none, pricing: none, writtenOff: [], transfers: 0, notAsked: 0 };
+  const estimated =
+    "Today's balance was not read, so interest since the last event is estimated at the market's rate and these amounts are not compared with what is held.";
+  const says = [
+    [DolomiteFlowsNote, estimated],
+    [CompoundFlowsNote, estimated],
+    [
+      AaveV3BaseFlowsNote,
+      "Today's balance was not read, so interest since the last event is not counted and these amounts are not compared with what is held.",
+    ],
+  ];
+  for (const [Note, words] of says) {
+    const say = (liveFailed, usd) =>
+      text(h(Note, { facts: { ...facts, liveFailed }, timeline: at(usd), baseSymbol: "USDC", asksFor: "" })).replaceAll(
+        "&#x27;",
+        "'",
+      );
+    assert.equal(say(true, 100), words, Note.name);
+    assert.equal(say(false, 100), "", Note.name);
+    assert.equal(say(true, 0), "", Note.name);
+  }
+});
+
+test("a liquidation whose amount has no price is still named", () => {
+  assert.match(
+    text(
+      h(FlowsBullets, {
+        sums: { [CT.supplied]: 9, [CT.seized]: null },
+        phrases: CTOKEN_PHRASES,
+        lifetimeMarked: false,
+      }),
+    ),
+    /tokens with no price seized in liquidations\.$/,
+  );
+});
+
+test("a side closes on what price moves did, and only where the sum is whole", () => {
+  const say = (sums, held) => text(h(FlowsBullets, { sums, phrases: CTOKEN_PHRASES, held, lifetimeMarked: false }));
+  const sums = { [CT.supplied]: 1000, [CT.withdrawn]: 200, [CT.borrowed]: 300 };
+  const open = say(sums, { collateral: 900, debt: 250 });
+  assert.match(open, /\$200 withdrawn\. Price moves and later interest added \$100, leaving \$900 supplied\./);
+  assert.match(open, /borrowed \$300\. Price moves and later interest took away \$50, leaving \$250 owed\./);
+  assert.match(
+    say({ [CT.supplied]: 1000, [CT.withdrawn]: 1100 }, { collateral: 0, debt: 0 }),
+    /withdrawn\. Price moves added \$100\.$/,
+  );
+  for (const [s, held] of [
+    [sums, null],
+    [sums, { collateral: 800, debt: 300 }],
+    [
+      { ...sums, [CT.supplied]: null },
+      { collateral: 900, debt: 300 },
+    ],
+    [
+      { ...sums, "no-words": 5 },
+      { collateral: 900, debt: 250 },
+    ],
+  ])
+    assert.doesNotMatch(say(s, held), /Price moves/);
+});
+
+test("today's worth: none before the live read answers, and a side with a missing figure says so", async () => {
+  const live = (assets, collateralUsd = 100) => ({ live: { collateralUsd, debtUsd: 0, assets } });
+  const usdc = { side: "collateral", symbol: "USDC", amount: 100, usd: 100 };
+  assert.equal(heldNow(live([usdc]), false), null);
+  assert.equal(heldNow(live([{ ...usdc, unread: true }], 0), false), null);
+  assert.deepEqual(heldNow(live([], 0), false), { collateral: 0, debt: 0 });
+  assert.deepEqual(heldNow(live([usdc]), true), { collateral: 100, debt: 0 });
+  for (const gap of ["unread", "unpriced", "estimated"])
+    assert.deepEqual(heldNow(live([{ ...usdc, [gap]: true }]), true), { collateral: null, debt: 0 }, gap);
+  const say = (held, whyGiven) =>
+    text(
+      h(FlowsBullets, {
+        sums: { [CT.supplied]: 1000 },
+        phrases: CTOKEN_PHRASES,
+        held,
+        whyGiven,
+        lifetimeMarked: false,
+      }),
+    );
+  assert.match(
+    say({ collateral: null, debt: 0 }),
+    /What it holds now has no full dollar figure, so these amounts are not compared with it\.$/,
+  );
+  assert.doesNotMatch(say({ collateral: null, debt: 0 }, true), /compared/);
+  assert.doesNotMatch(say(null), /compared|Price moves/);
+});

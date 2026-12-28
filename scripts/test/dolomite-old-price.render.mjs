@@ -25,4 +25,24 @@ const last = (dailyPrices) => {
   return { collateral: oldPriceOf(balances.collateral), debt: oldPriceOf(balances.debt) };
 };
 const day = Math.floor((T0 + 59 * DAY) / DAY);
-console.log(JSON.stringify({ refused: last(null), read: last({ 0: [[day, 2100]] }) }));
+
+// Rows with no price of their own: beside one priced 3 days off, 60 days from any,
+// and 5 days before the latest read.
+const near = [
+  row("c", 0, "deposit", "0", "WETH", 0, 2, 2000),
+  row("d", 3, "deposit", "0", "WETH", 2, 3, null),
+  row("e", 60, "deposit", "0", "WETH", 3, 7, null),
+  row("f", 85, "deposit", "0", "WETH", 7, 12, null),
+];
+const live = { 0: { price: 5000, block: 190, balance: 12, supplyIndex: null, borrowIndex: null } };
+const o = { now: T0 + 90 * DAY, live };
+const rp = D.dolomiteFlowReplay(near, o);
+const seven = {
+  rows: rp.replayed.map((r) => [r.basis, r.price]),
+  legs: D.dolomiteFocusEvents(rp).map((e) => e.legs.map((l) => [l.amount, l.usd, l.leftOut ?? 0])),
+  note: D.dolomiteFocusEvents(rp)[2].legs[0].priceNote,
+  held: D.dolomiteEventStates(rp, o).get("e").held.collateral,
+  why: D.dolomiteEventStates(rp, o).get("e").balances.collateral[0].noPrice,
+  sums: (await import("@/lib/shared/flow-sums")).flowSums(D.dolomiteFlowTimeline(near, o)),
+};
+console.log(JSON.stringify({ refused: last(null), read: last({ 0: [[day, 2100]] }), seven }));

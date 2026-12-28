@@ -339,6 +339,7 @@ export default function CompoundPositionView({
     market: cometMarket,
     open: view?.status === "open",
     live: flowLive,
+    chainFailed: live === "failed" || chain?.chainStale === true,
     chain,
     chartsShown: asking.asked,
     viewed: eventId && decodeEventId(eventId),

@@ -18,6 +18,7 @@
 // marker (/api/chain/dolomite/risk-log).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { heldNow, type HeldNow } from "@/lib/shared/flow-sums";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -69,6 +70,8 @@ export interface DolomiteFlowsInput {
   fetchAll: (() => Promise<{ events: BaseActivityEvent[]; missing: number }>) | null;
   /** The page's live read, where it landed. */
   chain: DolomiteChainResponse | null;
+  /** The live read failed: today's balances rest on the last events'. */
+  chainFailed?: boolean;
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
@@ -95,8 +98,10 @@ export interface DolomiteFlowsFacts {
   trades: number;
   /** Every line a row filled (`DL` keys). */
   used: string[];
-  /** Whether the live read set today's balances. */
-  live: boolean;
+  /** The live read failed: today's balances are the last events', grown. */
+  liveFailed: boolean;
+  /** What each side is worth now, by the bars. */
+  held: HeldNow | null;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each market keeps its last event's price. */
   between: "store" | "carried";
@@ -316,10 +321,11 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
         .length,
       trades: rowsWith((k) => tradeKeys.has(k)),
       used: [...new Set(replay.replayed.flatMap((r) => r.legs.map((l) => l.bucket)))],
-      live: live != null,
+      liveFailed: live == null && p.chainFailed === true,
+      held: timeline && heldNow(timeline, live != null),
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, live, dailyPrices]);
+  }, [replay, live, p.chainFailed, timeline, dailyPrices]);
   const state: FlowsRead = p.pending
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"

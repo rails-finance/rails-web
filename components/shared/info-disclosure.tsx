@@ -1,8 +1,9 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeClose } from "@/components/shared/use-escape-close";
+import { proseText } from "@/lib/shared/drawn-words";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 
 /**
@@ -288,7 +289,12 @@ export interface InfoTabsDisclosureProps {
    *  there as the words "More" and "Less" with the chevron, in place of the
    *  (i) row. */
   moreAt?: HTMLElement | null;
+  /** With `moreAt`: text of `SHORT_WORDS` or fewer stands open, with no "More". */
+  standsShort?: boolean;
 }
+
+/** The most words that stand under a summary with no "More". */
+const SHORT_WORDS = 60;
 
 /** The row's tones: muted at rest, foreground while either half of the
  *  toggle is hovered or the toggle has keyboard focus, so the (i), the words
@@ -319,7 +325,21 @@ export function InfoTabsDisclosure({
   bare,
   rowToggle,
   moreAt,
+  standsShort,
 }: InfoTabsDisclosureProps) {
+  // Counted as the copy button reads them (drawn-words.ts), before paint, and
+  // again as the text changes: a price landing can add a sentence.
+  const moreRef = useRef<HTMLDivElement>(null);
+  const [short, setShort] = useState(false);
+  useLayoutEffect(() => {
+    const el = moreRef.current;
+    if (!standsShort || !moreAt || !el) return setShort(false);
+    const count = () => setShort(proseText(el).split(/\s+/).length <= SHORT_WORDS);
+    count();
+    const changes = new MutationObserver(count);
+    changes.observe(el, { childList: true, characterData: true, subtree: true });
+    return () => changes.disconnect();
+  }, [standsShort, moreAt, tabs.length]);
   const paneId = useId();
   const open = tabs.find((t) => t.key === openTab) ?? null;
   const openIndex = open ? tabs.indexOf(open) : -1;
@@ -346,7 +366,7 @@ export function InfoTabsDisclosure({
 
   return (
     <div className={className}>
-      {moreAt && first ? (
+      {moreAt && first && short ? null : moreAt && first ? (
         createPortal(
           <button
             ref={(el) => {
@@ -477,13 +497,15 @@ export function InfoTabsDisclosure({
         // receipts chrome — never a stat surface the coverage tripwire owns.
         <div
           id={moreAt ? paneId : undefined}
-          data-more-pane={moreAt ? "" : undefined}
-          className={open ? pane : "hidden"}
+          ref={moreRef}
+          // "shown": it stands with no "More", so no copy heads it with the word.
+          data-more-pane={moreAt ? (short ? "shown" : "") : undefined}
+          className={open || short ? pane : "hidden"}
           data-prov-exempt=""
           data-anatomy={anatomy}
         >
           {tabs.map((t) => (
-            <div key={t.key} className={open?.key === t.key ? paneBody : "hidden"}>
+            <div key={t.key} className={short ? "pt-2 text-sm" : open?.key === t.key ? paneBody : "hidden"}>
               {t.content}
             </div>
           ))}

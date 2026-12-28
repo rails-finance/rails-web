@@ -4,103 +4,80 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
+import {
+  carriedBullet,
+  CTOKEN_PHRASES,
+  FlowsBullets,
+  nEvents,
+  PricingBullets,
+  TODAY_ESTIMATED,
+} from "@/components/shared/flows-text";
+import { ExplainBullet } from "@/components/shared/explain-groups";
 import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
 import { COMPOUND_V2_PRICE_PAIRS } from "@/lib/compound-v2/flows";
+import { listWords } from "@/lib/shared/flows-sum";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
 const DOCS = "https://docs.compound.xyz/v2/";
 
-const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
-
-/** "a, b and c". */
-const list = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-
-/** Why the rows at another price are not at their block's: nothing here where
- *  the page asked for none of them, which the count after it says. */
-function since(f: CompoundV2FlowsFacts): string {
+/** What kept the events at another moment's price from their block's: the count
+ *  after it says how many the page did not ask for. */
+function why(f: CompoundV2FlowsFacts): string {
   const left = f.notAsked ?? 0;
-  if (left >= f.nearest + (f.noFigure ?? 0)) return "";
-  const why = f.nearestWhy === "unread" ? "the price at its block was not read" : "no price is stored at its block";
-  return `, since ${why}${left > 0 ? " or the page did not ask for it" : ""}`;
+  if (left >= f.nearest + (f.noFigure ?? 0)) return "not priced at";
+  const asked = left > 0 ? " or asked for" : "";
+  return f.nearestWhy === "unread" ? `whose price was not read${asked} at` : `with no price recorded${asked} at`;
 }
 
 export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | null }): ReactNode {
-  const borrower = facts?.borrower ?? true;
-  const liquidated = (facts?.liquidations ?? 0) > 0;
-  const collIn = [
-    "supplied",
-    ...(facts && facts.transfersIn > 0 ? ["received by transfer"] : []),
-    ...(facts && facts.seizedAsLiquidator > 0 ? ["seized as a liquidator"] : []),
-    "the interest earned",
-  ];
-  const collOut = [
-    "withdrawn",
-    ...(facts && facts.transfersOut > 0 ? ["sent"] : []),
-    ...(liquidated ? ["seized in liquidations"] : []),
-  ];
+  if (!facts) return null;
+  const carried = facts.between === "carried";
+  const noFigure = facts.noFigure ?? 0;
+  const one = facts.fixed.length === 1;
   return (
-    <div className="space-y-2" data-compound-v2-flows-note="" data-anatomy="F14">
-      <p>
-        A Compound V2 account supplies and borrows on any of its markets under one account liquidity, so each bar adds
-        every market in USD, each flow at Compound&apos;s oracle price for its market at its block. The collateral bar
-        adds up to what the account holds: {list(collIn)}, less what was {list(collOut)}.
-        {borrower &&
-          ` The debt bar adds up to what it owes: borrowed and the interest accrued, less what was repaid${liquidated ? " and what liquidators repaid" : ""}.`}
-      </p>
-      <p>
-        Interest is the dashed part. Every row states its market&apos;s balance just before and after it: the supply as
-        the cToken balance × the market&apos;s exchange rate at that block
-        {borrower ? ", the debt as the accountBorrows the market emitted" : ""}. So the interest between two rows on a
-        market is the balance just before the later one less the balance after the earlier one, exact to the base unit.
-        Between events the supply grows with the exchange rate, in a straight line from one row to the next
-        {borrower ? ", and the debt as it grew until the market's next row" : ""}
-        {facts?.unread === "all"
-          ? ". Today's balances were not read, so what is held now shows “—” and its line ends at the last event."
-          : `; after the last row, to ${facts?.live === false ? "an estimate at the market's rate now" : "today's balances from the live read"}.`}{" "}
-        {facts?.unread === "some" &&
-          "Not all of them were read: a side missing one shows “—” now, and its line ends at its last event. "}
-        That growth and the change in prices since each flow are the last line of each bar, Market move and interest
-        since the last event.
-      </p>
-      {facts &&
-        (facts.liquidations > 0 || facts.transfersIn > 0 || facts.transfersOut > 0 || facts.seizedAsLiquidator > 0) && (
-          <p>
-            {facts.liquidations > 0
-              ? `${n(facts.liquidations, "A liquidation", "liquidations")} repaid debt (Repaid by liquidators) and took cTokens from the collateral, with the protocol's share where the market takes one (Seized in liquidations). `
-              : ""}
-            {facts.transfersIn > 0 || facts.transfersOut > 0
-              ? "cTokens can change hands like any token: those another wallet sent in are Received by transfer, those sent out are cTokens sent, at the underlying they stood for at that block. "
-              : ""}
-            {facts.seizedAsLiquidator > 0
-              ? "As a liquidator the account took other borrowers' cTokens: Seized as liquidator."
-              : ""}
-          </p>
-        )}
-      {facts && (
-        <p>
-          {facts.nearest > 0
-            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} ${facts.noFigure == null ? "the nearest priced row's price on its market" : "the nearest price in time on its market, within 7 days: another row's or a day's close"}${since(facts)}. `
-            : facts.noFigure
-              ? ""
-              : "Every row is valued at the oracle price at its block. "}
-          {facts.noFigure
-            ? `${n(facts.noFigure, "One row has", "rows have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals the page works out leave ${facts.noFigure === 1 ? "it" : "them"} out; the server's running totals can still value ${facts.noFigure === 1 ? "it" : "them"} at an older price. `
-            : ""}
-          {facts.notAsked
-            ? `${notAskedWords(facts.notAsked, facts.nearest + (facts.noFigure ?? 0), ["row", "rows"], "the price at the block", `at most ${COMPOUND_V2_PRICE_PAIRS} block prices, spread over each market's history`)} `
-            : ""}
-          {facts.ethEra > 0
-            ? `Before 17 Aug 2020 Compound's oracle priced every market in ETH: ${n(facts.ethEra, "one row", "rows")} from then ${facts.ethEra === 1 ? "is" : "are"} turned into dollars with the same oracle's USDC price at the block. `
-            : ""}
-          {facts.between === "store"
-            ? "Between events each market is valued at Compound's oracle price at the end of each day (in the ETH years with that day's USDC price); the last stop takes the oracle's price at the latest block."
-            : "No daily oracle price is recorded for Compound V2, so between events each market keeps the price of its latest priced row, and a price more than 30 days old is stated as such."}
-          {facts.fixed.length > 0
-            ? ` ${facts.fixed.join(", ")} ${facts.fixed.length === 1 ? "has" : "have"} a fixed price set by governance: the oracle stores a number with no live feed behind it, and Compound values ${facts.fixed.length === 1 ? "it" : "them"} at it.`
-            : ""}
-        </p>
+    <ul className="space-y-2" data-compound-v2-flows-note="" data-anatomy="F14">
+      <FlowsBullets
+        sums={facts.sums}
+        phrases={CTOKEN_PHRASES}
+        held={noFigure > 0 ? null : facts.held}
+        whyGiven={facts.estimated || facts.unread != null}
+        lifetimeMarked={!carried}
+      />
+      {facts.unread && (
+        <ExplainBullet>
+          {facts.unread === "all" ? "Today's balances were not read" : "Not all of today's balances were read"}, so what
+          is held now shows “—” where one is missing, and these amounts are not compared with it.
+        </ExplainBullet>
       )}
-    </div>
+      <PricingBullets
+        nearest={facts.nearest}
+        noFigure={noFigure}
+        why={why(facts)}
+        carried={carried && carriedBullet("No daily oracle price is in hand")}
+      />
+      {facts.notAsked ? (
+        <ExplainBullet>
+          {notAskedWords(
+            facts.notAsked,
+            facts.nearest + noFigure,
+            ["event", "events"],
+            "the price at the block",
+            `at most ${COMPOUND_V2_PRICE_PAIRS} block prices, spread over each market's history`,
+          )}
+        </ExplainBullet>
+      ) : null}
+      {facts.ethEra > 0 && (
+        <ExplainBullet>
+          {nEvents(facts.ethEra)} {facts.ethEra === 1 ? "is" : "are"} from before 17 Aug 2020, when Compound&apos;s
+          oracle priced in ETH, and {facts.ethEra === 1 ? "is" : "are"} turned into dollars at its USDC price then.
+        </ExplainBullet>
+      )}
+      {facts.fixed.length > 0 && (
+        <ExplainBullet>
+          Compound values {listWords(facts.fixed)} at {one ? "a fixed price" : "fixed prices"} set by governance.
+        </ExplainBullet>
+      )}
+    </ul>
   );
 }
 
@@ -120,6 +97,18 @@ export function compoundV2FlowsContent(): LearnMoreContent {
       {
         bold: "Exchange rate",
         text: "cTokens are receipt tokens: the market's exchange rate rises as borrowers pay interest, so a supply grows between its events.",
+      },
+      {
+        bold: "Interest",
+        text: "every event states its market's balance just before and after it, so the interest between two events is the balance before the later one less the balance after the earlier one. After the last event it runs to today's balance.",
+      },
+      {
+        bold: "Prices",
+        text: "an event is valued at Compound's oracle price at its block, and a day between events at the oracle's price at the end of that day.",
+      },
+      {
+        bold: "Fixed prices",
+        text: "for some markets governance set a number in the oracle, with no live feed behind it, and Compound values them at that number.",
       },
       {
         bold: "One account liquidity",

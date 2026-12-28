@@ -54,6 +54,7 @@ import type {
 import { daysFromEvents, flowLeg, livePriced, STALE_DAYS } from "@/lib/shared/flows-timeline";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { externalActor } from "@/lib/shared/external-actor";
+import { nearestRead, type DatedRead } from "@/lib/shared/near-price";
 
 const DAY_S = 86_400;
 /** Dolomite's year for its rates (lib/dolomite/asset-catalog.ts). */
@@ -378,8 +379,8 @@ export interface DolomiteReplayed {
    *  the nearest priced row's block (ui-jobs 743). */
   priceDay?: number;
   priceBlock?: number;
-  /** A nearest read's: the nearest row's basis. */
-  from?: DolomitePriceBasis;
+  /** With no price: the day of the nearest one, more than 7 days away. */
+  farDay?: number;
   legs: { bucket: string; amount: number }[];
   /** The market's supply and debt after the row (magnitudes). */
   supply: number;
@@ -399,19 +400,53 @@ function storeOn(obs: [number, number][] | undefined, day: number): { usd: numbe
   return obs[lo][1] > 0 ? { usd: obs[lo][1], day: obs[lo][0] } : null;
 }
 
-/** The price each row is valued at, and how it was found; a nearest read
- *  carries the nearest row's basis (`from`). */
-type RowPrice = {
-  price: number;
-  basis: DolomitePriceBasis;
-  priceDay?: number;
-  priceBlock?: number;
-  from?: DolomitePriceBasis;
-};
+/** The price each row is valued at, and how it was found. */
+type RowPrice = Pick<DolomiteReplayed, "price" | "basis" | "priceDay" | "priceBlock" | "farDay">;
+
+interface PriceRead extends DatedRead {
+  day: number;
+  usd: number;
+  block: number | null;
+  from: "row" | "store" | "live";
+}
+
+/** The price nearest an event in time on its market, within 7 days
+ *  (near-price.ts): a row's at its block, a day's close in the store, or the
+ *  latest read's. */
+function dolomitePriceAt(rows: readonly DolomiteFlowRow[], o: DolomiteFlowOptions) {
+  const today = Math.floor(o.now / DAY_S);
+  const lists = new Map<string, PriceRead[]>();
+  const listOf = (m: string): PriceRead[] => {
+    let list = lists.get(m);
+    if (!list) {
+      list = [];
+      for (const r of rows)
+        if (r.market === m && r.price != null)
+          list.push({ at: r.ts, day: Math.floor(r.ts / DAY_S), usd: r.price, block: r.block, from: "row" });
+      for (const [day, usd] of o.dailyPrices?.[m] ?? [])
+        if (usd > 0)
+          list.push({
+            at: Math.min((day + 1) * DAY_S, o.now),
+            day,
+            usd,
+            block: o.dailyBlocks?.[m]?.[day] ?? null,
+            from: "store",
+          });
+      const live = o.live?.[m];
+      if (live?.price != null && live.price > 0)
+        list.push({ at: o.now, day: today, usd: live.price, block: live.block ?? null, from: "live" });
+      list.sort((a, b) => a.at - b.at);
+      lists.set(m, list);
+    }
+    return list;
+  };
+  return (m: string, ts: number) => nearestRead(listOf(m), ts);
+}
 
 function pricesFor(rows: DolomiteFlowRow[], o: DolomiteFlowOptions): RowPrice[] {
   const today = Math.floor(o.now / DAY_S);
-  const first = rows.map((r): RowPrice | null => {
+  const near = dolomitePriceAt(rows, o);
+  return rows.map((r): RowPrice => {
     if (r.price != null) return { price: r.price, basis: "block" };
     const day = Math.floor(r.ts / DAY_S);
     const s = storeOn(o.dailyPrices?.[r.market], day);
@@ -419,47 +454,23 @@ function pricesFor(rows: DolomiteFlowRow[], o: DolomiteFlowOptions): RowPrice[] 
     if (s && s.day === day)
       return { price: s.usd, basis: "day", priceDay: s.day, ...(sb != null ? { priceBlock: sb } : {}) };
     const lv = o.live?.[r.market];
-    const live = lv?.price;
-    if (day >= today && live != null && live > 0)
-      return { price: live, basis: "live", ...(lv?.block != null ? { priceBlock: lv.block } : {}) };
-    if (s) return { price: s.usd, basis: "carried", priceDay: s.day, ...(sb != null ? { priceBlock: sb } : {}) };
-    return null;
-  });
-  return rows.map((r, i) => {
-    const p = first[i];
-    if (p) return p;
-    // The nearest priced row: its price's block (the row's own where it was
-    // priced at its block) and its basis.
-    let best: { ts: number; price: number; block: number | undefined; from: DolomitePriceBasis } | null = null;
-    rows.forEach((x, j) => {
-      const q = first[j];
-      if (!q || x.market !== r.market) return;
-      if (!best || Math.abs(x.ts - r.ts) < Math.abs(best.ts - r.ts))
-        best = { ts: x.ts, price: q.price, block: q.basis === "block" ? x.block : q.priceBlock, from: q.basis };
-    });
-    if (best) {
-      const b = best as { price: number; block: number | undefined; from: DolomitePriceBasis };
-      return {
-        price: b.price,
-        basis: "nearest" as const,
-        ...(b.block != null ? { priceBlock: b.block } : {}),
-        from: b.from,
-      };
-    }
-    const lv = o.live?.[r.market];
-    const live = lv?.price;
-    // A past row with no stored price near it: the latest read's price, on
-    // another basis and not complete (ui-jobs 743).
-    return live != null && live > 0
-      ? { price: live, basis: "latest" as const, ...(lv?.block != null ? { priceBlock: lv.block } : {}) }
-      : { price: 0, basis: "none" as const };
+    if (day >= today && lv?.price != null && lv.price > 0)
+      return { price: lv.price, basis: "live", ...(lv.block != null ? { priceBlock: lv.block } : {}) };
+    const { read, far } = near(r.market, r.ts);
+    if (!read) return { price: 0, basis: "none", ...(far ? { farDay: far.day } : {}) };
+    return {
+      price: read.usd,
+      basis: read.from === "live" ? "latest" : read.from === "store" && read.day < day ? "carried" : "nearest",
+      ...(read.from === "store" ? { priceDay: read.day } : {}),
+      ...(read.block != null ? { priceBlock: read.block } : {}),
+    };
   });
 }
 
 /** A row's leg with its parts (ui-jobs 743): Dolomite's oracle price at or
- *  before the row's block; else the day's close in the daily store, the
- *  nearest priced row's or the latest read's, both named; the latest read's
- *  on another basis; no price at all is unpriced. */
+ *  before the row's block; else the day's close in the daily store, or the
+ *  nearest price within 7 days, both named; the latest read's on another
+ *  basis. A row with none is left out of the dollar figures. */
 function dolomiteLeg(r: DolomiteReplayed, l: { bucket: string; amount: number }): FlowLeg {
   return flowLeg({
     bucket: l.bucket,
@@ -468,32 +479,35 @@ function dolomiteLeg(r: DolomiteReplayed, l: { bucket: string; amount: number })
     price: r.basis === "none" ? null : r.price,
     block: r.basis === "block" ? r.ev.block : (r.priceBlock ?? null),
     priceNote: dolomitePriceNote(r, r.ev.block),
-    ...(r.basis === "latest" ||
-    r.basis === "live" ||
-    (r.basis === "nearest" && (r.from === "live" || r.from === "latest"))
-      ? { basis: DOLOMITE_TODAY_BASIS }
-      : {}),
+    ...(r.basis === "latest" || r.basis === "live" ? { basis: DOLOMITE_TODAY_BASIS } : {}),
     ...(ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
+    ...(r.basis === "none" ? { leftOut: 1 } : {}),
   });
 }
+
+/** A UTC day in words. */
+const dayWords = (d: number) =>
+  new Date(d * 86_400_000).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 /** A row's price in words, against the block `at` the figure stands at. */
 function dolomitePriceNote(r: DolomiteReplayed, at: number): string {
   const n = (b: number) => b.toLocaleString("en-US");
   const oracle = `Dolomite's oracle price for ${r.ev.symbol}`;
-  const day = (d: number) =>
-    new Date(d * 86_400_000).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
+  if (r.basis === "none")
+    return r.farDay != null
+      ? `no price: the nearest one read for ${r.ev.symbol} is from ${dayWords(r.farDay)}, more than 7 days from this event`
+      : `no price: none is stored for ${r.ev.symbol} within 7 days of this event`;
   return r.basis === "block" && r.ev.block === at
     ? `${oracle}, the last LogOraclePrice at or before block ${n(r.ev.block)}`
     : r.basis === "block"
       ? `${oracle}, the last LogOraclePrice at or before block ${n(r.ev.block)}; this event is at block ${n(at)}`
       : r.basis === "day" || r.basis === "carried"
-        ? `${oracle}, ${r.priceBlock != null ? `price at block ${n(r.priceBlock)}` : "a block the daily store's route does not name"}, the close of ${day(r.priceDay ?? Math.floor(r.ev.ts / DAY_S))}; this event is at block ${n(at)}`
+        ? `${oracle}, ${r.priceBlock != null ? `price at block ${n(r.priceBlock)}` : "a block the daily store's route does not name"}, the close of ${dayWords(r.priceDay ?? Math.floor(r.ev.ts / DAY_S))}; this event is at block ${n(at)}`
         : r.basis === "nearest"
           ? `${oracle}, ${r.priceBlock != null ? `price at block ${n(r.priceBlock)}` : "at a block this read does not name"}, the nearest read; this event is at block ${n(at)}`
           : r.priceBlock != null
@@ -507,11 +521,11 @@ const DOLOMITE_BLOCK_BASIS = "each row's price";
 
 /** Why a row's figures are not at its block's price, by how its price was found. */
 const UNSURE_WHY: Partial<Record<DolomitePriceBasis, string>> = {
-  carried: "priced at the last stored close before its day: no price is stored for the day.",
+  carried: "priced at the last stored close before its day, within 7 days: no price is stored for the day.",
   live: "priced at the latest read's price: no price is stored for its day yet.",
-  nearest: "priced at the nearest read: no price is stored near its day.",
-  latest: "priced at the latest read's price: no price is stored for its block, its day or any row of its market.",
-  none: "has no price stored: its flows have no figure.",
+  nearest: "priced at the nearest read, within 7 days: no price is stored for its day.",
+  latest: "priced at the latest read's price, a later one within 7 days: none nearer is stored.",
+  none: "left out of the dollar figures: no price is stored within 7 days of it.",
 };
 
 /** The per-row replay. */
@@ -551,7 +565,7 @@ export function replayDolomite(rows: DolomiteFlowRow[], o: DolomiteFlowOptions):
       basis: prices[i].basis,
       ...(prices[i].priceDay != null ? { priceDay: prices[i].priceDay } : {}),
       ...(prices[i].priceBlock != null ? { priceBlock: prices[i].priceBlock } : {}),
-      ...(prices[i].from ? { from: prices[i].from } : {}),
+      ...(prices[i].farDay != null ? { farDay: prices[i].farDay } : {}),
       legs,
       supply: Math.max(a, 0),
       debt: Math.max(-a, 0),
@@ -792,6 +806,8 @@ export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOpt
     const obs = byMarket.get(m) ?? new Map<number, number>();
     byMarket.set(m, obs);
     if (!firstDayOf.has(m)) firstDayOf.set(m, Math.floor(r.ev.ts / DAY_S));
+    // A market that opens with no price has no figure that day.
+    if (r.basis === "none" && !firstPriceOf.has(m)) firstPriceOf.set(m, NaN);
     if (!(r.price > 0)) continue;
     if (!firstPriceOf.has(m)) firstPriceOf.set(m, r.price);
     if (r.basis === "block" || r.basis === "day" || r.basis === "live") obs.set(Math.floor(r.ev.ts / DAY_S), r.price);
@@ -837,7 +853,7 @@ export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOpt
     return obs ? { day: obs[0], series: true, price: obs[1], block: o.dailyBlocks?.[m]?.[obs[0]] ?? null } : undefined;
   };
   for (const h of held) {
-    const p = todayPrice(h.market) ?? dailyPrices[h.market]?.at(-1)?.[1] ?? 0;
+    const p = todayPrice(h.market) ?? (dailyPrices[h.market]?.at(-1)?.[1] || 0);
     const row = p > 0 ? liveRow(h.market) : undefined;
     if (h.supply > DUST) {
       assets.push({
@@ -951,7 +967,7 @@ export interface DolomiteEventState {
 
 export function dolomiteEventStates(
   rp: DolomiteFlowReplay,
-  o: Pick<DolomiteFlowOptions, "live" | "dailyPrices" | "dailyBlocks">,
+  o: Pick<DolomiteFlowOptions, "now" | "live" | "dailyPrices" | "dailyBlocks">,
 ): Map<string, DolomiteEventState> {
   const out = new Map<string, DolomiteEventState>();
   const { replayed, indexes } = rp;
@@ -959,17 +975,21 @@ export function dolomiteEventStates(
   // a row of the market took (and its day).
   const rec = new Map<string, { symbol: string; bal: number; ts: number }>();
   const lastPrice = new Map<string, { usd: number; day: number; r: DolomiteReplayed }>();
-  const firstPrice = new Map<string, DolomiteReplayed>();
-  for (const r of replayed) if (r.price > 0 && !firstPrice.has(r.ev.market)) firstPrice.set(r.ev.market, r);
+  const near = dolomitePriceAt(
+    replayed.map((r) => r.ev),
+    o,
+  );
   // A market the transaction left alone takes the newer of its latest row's
   // price and the daily store's for the event's day, as the bars do that day.
-  // The price, with the words naming it and its block (ui-jobs 743).
+  // With neither, the nearest price within 7 days. The price, with the words
+  // naming it and its block (ui-jobs 743).
   const priceOf = (
     m: string,
-    day: number,
+    ts: number,
     sym: string,
     at: number,
   ): { usd: number; block: number | null; note: string; day?: number } | null => {
+    const day = Math.floor(ts / DAY_S);
     const row = lastPrice.get(m);
     const store = storeOn(o.dailyPrices?.[m], day);
     const n = (b: number) => b.toLocaleString("en-US");
@@ -982,20 +1002,19 @@ export function dolomiteEventStates(
         note: `Dolomite's oracle price for ${sym}, ${b != null ? `price at block ${n(b)}` : "a block the daily store's route does not name"}, the close of the store's day; this event is at block ${n(at)}`,
       };
     }
-    const from = row?.r ?? firstPrice.get(m);
-    if (from)
+    if (row)
       return {
-        usd: from.price,
-        block: from.basis === "block" ? from.ev.block : (from.priceBlock ?? null),
-        ...(row ? { day: row.day } : {}),
-        note: dolomitePriceNote(from, at),
+        usd: row.r.price,
+        block: row.r.basis === "block" ? row.r.ev.block : (row.r.priceBlock ?? null),
+        day: row.day,
+        note: dolomitePriceNote(row.r, at),
       };
-    const live = o.live?.[m]?.price;
-    return live != null
+    const { read } = near(m, ts);
+    return read
       ? {
-          usd: live,
-          block: null,
-          note: `Dolomite's oracle price for ${sym}, price at the latest read, which names no block; this event is at block ${n(at)}`,
+          usd: read.usd,
+          block: read.block,
+          note: `Dolomite's oracle price for ${sym}, ${read.block != null ? `price at block ${n(read.block)}` : "at a block this read does not name"}, the nearest read; this event is at block ${n(at)}`,
         }
       : null;
   };
@@ -1007,6 +1026,8 @@ export function dolomiteEventStates(
     // Before the transaction: each touched market's balance before its first
     // row in it (interest to the block included).
     const before = new Map<string, number>();
+    // The markets it moved whose rows have no price within 7 days.
+    const noPrice = new Map<string, AssetBalance["noPrice"]>();
     const moved = { collateral: false, debt: false };
     for (let k = i; k <= j; k++) {
       const r = replayed[k];
@@ -1017,6 +1038,8 @@ export function dolomiteEventStates(
         else moved.debt = true;
       }
       rec.set(r.ev.market, { symbol: r.ev.symbol, bal: r.ev.after, ts: r.ev.ts });
+      if (r.basis === "none")
+        noPrice.set(r.ev.market, r.farDay != null ? { far: `from ${dayWords(r.farDay)}` } : "unread");
       if (r.price > 0 && r.basis !== "nearest" && r.basis !== "latest" && r.basis !== "none")
         lastPrice.set(r.ev.market, { usd: r.price, day: Math.floor(r.ev.ts / DAY_S), r });
     }
@@ -1026,7 +1049,7 @@ export function dolomiteEventStates(
     const usd: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
     const usdBefore: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
     for (const [m, c] of rec) {
-      const pr = priceOf(m, day, c.symbol, replayed[j].ev.block);
+      const pr = noPrice.has(m) ? null : priceOf(m, ts, c.symbol, replayed[j].ev.block);
       const p = pr?.usd ?? null;
       const prior = before.get(m);
       // A market the transaction moved stands as its rows recorded it; one it
@@ -1044,7 +1067,7 @@ export function dolomiteEventStates(
           amount: 0,
           before: 0,
           price: p,
-          ...(pr ? { block: pr.block, priceNote: pr.note } : {}),
+          ...(pr ? { block: pr.block, priceNote: pr.note } : { noPrice: noPrice.get(m) ?? ("unread" as const) }),
           ...(pr?.day != null && day - pr.day > STALE_DAYS ? { pricedAt: pr.day * DAY_S } : {}),
         };
         if (prior == null && Math.abs(after) > Math.abs(c.bal)) b.grown = true;
@@ -1054,6 +1077,7 @@ export function dolomiteEventStates(
           b.price = pr.usd;
           b.block = pr.block;
           b.priceNote = pr.note;
+          delete b.noPrice;
         }
         bySym[s].set(c.symbol, b);
         const addTo = (into: Record<FlowSide, number | null>, v: number) => {

@@ -206,6 +206,7 @@ export default function MoonwellPositionView({
     wholeEvents: historyWindow.state === "whole" ? moonwellEvents : null,
     fetchAll: fetchAllHistory,
     chain,
+    chainFailed: live === "failed" || chain?.chainStale === true,
     mtokenOf,
     wallet,
     chartsShown: asking.asked,

@@ -11,11 +11,7 @@ import type { useCompoundFlows } from "@/hooks/useCompoundFlows";
 import type { CompoundEvent } from "@/lib/compound/event-prose";
 import { isCompoundEvent } from "@/lib/shared/types/event-shape";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { CompoundEventCard } from "@/components/protocol/compound/compound-event-card";
 import { CompoundFlowsNote, compoundFlowsContent } from "@/components/protocol/compound/compound-flows-note";
 import { CompoundFlowReplayContext } from "@/components/protocol/compound/compound-ledger";
@@ -72,16 +68,15 @@ export function CompoundV3PositionPage({
               after,
               levels,
               explanation: (
-                <FlowsText>
-                  <CompoundFlowsNote
-                    facts={flows.facts}
-                    asksFor={flows.asksFor}
-                    baseSymbol={market.baseSymbol}
-                    ethQuoted={market.quoteUnit === "ETH"}
-                  />
-                </FlowsText>
+                <CompoundFlowsNote
+                  facts={flows.facts}
+                  timeline={flows.timeline}
+                  asksFor={flows.asksFor}
+                  baseSymbol={market.baseSymbol}
+                />
               ),
-              learnMore: compoundFlowsContent(),
+              inText: "all",
+              learnMore: compoundFlowsContent({ ethQuoted: market.quoteUnit === "ETH" }),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

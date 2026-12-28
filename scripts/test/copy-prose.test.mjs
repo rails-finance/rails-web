@@ -21,7 +21,8 @@ async function open(show, { refuses = false } = {}) {
       if (no) throw new Error("refused");
       window.copied = t;
     };
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const write = async ([item]) => writeText(await (await item.getType("text/plain")).text());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText, write } });
   }, refuses);
   await page.evaluate((s) => window.t[s](), show);
   return page;
@@ -84,6 +85,58 @@ test("a summary: the part behind More while it is closed", { skip }, async () =>
     await copied(page),
     ["This position holds 1.2K WETH.", "It owes nothing.", "", "Lifetime", "It opened in May."].join("\n"),
   );
+});
+
+const HOLDS = "This position holds 1.2K WETH.";
+const said = async (page, words) => {
+  await page.locator("[data-copy-prose-said]").getByText(words, { exact: true }).waitFor();
+  return page.evaluate(() => window.copied);
+};
+
+test("the part under More not read, or not to be had: the copy says so, and reads nothing", { skip }, async () => {
+  const page = await open("line");
+  for (const [read, standing, label, line] of [
+    ["idle", true, "Copied without More", "The part under More wasn't loaded when this was copied."],
+    ["failed", true, "Copied without More", "The part under More couldn't be read when this was copied."],
+    ["failed", false, "Copied in part", "Some of the text under More couldn't be read when this was copied."],
+  ]) {
+    await page.evaluate(([r, s]) => window.t.more(r, s), [read, standing]);
+    await button(page).click();
+    const drawn = standing ? [] : ["", "It opened in May."];
+    assert.equal(await said(page, label), [HOLDS, ...drawn, "", line].join("\n"));
+  }
+  assert.equal(await page.evaluate(() => window.asks), undefined);
+});
+
+test("a read under way: the button waits for it, then copies all of it", { skip }, async () => {
+  for (const standing of [true, false]) {
+    const page = await open("line");
+    await page.evaluate((s) => window.t.more("reading", s), standing);
+    await button(page).click();
+    assert.equal(await said(page, "Copying…"), undefined);
+    assert.equal(await button(page).getAttribute("aria-busy"), "true");
+    await page.evaluate((s) => window.t.more("done", s), standing);
+    assert.equal(await said(page, "Copied"), [HOLDS, "", "It opened in May."].join("\n"));
+  }
+});
+
+test("a line of the summary that failed hides nothing under More", { skip }, async () => {
+  const page = await open("line");
+  const failed = "Part of the summary couldn't be read when this was copied.";
+  await page.evaluate(() => window.t.more("done", true, true));
+  await button(page).click();
+  assert.equal(await said(page, "Copied in part"), [HOLDS, "", "It opened in May.", "", failed].join("\n"));
+  await page.evaluate(() => window.t.more("idle", true, true));
+  await button(page).click();
+  await page.waitForFunction(() => /under More/.test(window.copied));
+  const idle = "The part under More wasn't loaded when this was copied.";
+  assert.equal(await page.evaluate(() => window.copied), [HOLDS, "", failed, idle].join("\n"));
+  // More's read under way is still waited for.
+  await page.evaluate(() => window.t.more("reading", true, true));
+  await button(page).click();
+  await said(page, "Copying…");
+  await page.evaluate(() => window.t.more("done", true, true));
+  assert.equal(await said(page, "Copied in part"), [HOLDS, "", "It opened in May.", "", failed].join("\n"));
 });
 
 test("a refused copy says so, and the button's touch area is 44px", { skip }, async () => {

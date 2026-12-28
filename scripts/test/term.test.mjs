@@ -90,12 +90,31 @@ test("Aave V3: each side's sum ends in its price move, and a term is marked once
   const { page } = await open({ width: 390, height: 844 });
   const text = page.locator("#aave");
   assert.deepEqual((await text.innerText()).replace(/•\s*/g, "").split("\n").filter(Boolean), [
-    "These figures total this position's lifetime flows on Aave V3.",
-    "Supplied $10K and earned $300 of interest; $2.0K withdrawn. Price moves added $4.5K, leaving $13K supplied.",
+    "Over its lifetime, this position supplied $10K and earned $300 of interest; $2.0K withdrawn. Price moves added $4.5K, leaving $13K supplied.",
     "Borrowed $5.0K, then $500 repaid. Price moves took away $300, leaving $4.2K owed.",
   ]);
-  assert.deepEqual(await text.locator("[data-term]").allInnerTexts(), ["position's lifetime flows", "Price moves"]);
+  assert.deepEqual(await text.locator("[data-term]").allInnerTexts(), ["lifetime", "Price moves"]);
 });
+
+test(
+  "text of sixty words or fewer stands open with no More; longer text keeps it, as the text changes",
+  { skip },
+  async () => {
+    const { page } = await open({ width: 1280, height: 800 });
+    const pane = page.locator("#standing [data-more-pane]");
+    const more = page.locator("#standing [data-more-toggle]");
+    const words = (n) => page.evaluate((n) => window.words(n), n);
+    await page.locator('#standing [data-more-pane="shown"]').waitFor();
+    assert.equal(await pane.isVisible(), true);
+    assert.equal(await more.count(), 0);
+    await words(61);
+    await more.waitFor();
+    assert.equal(await pane.isVisible(), false);
+    await words(60);
+    await more.waitFor({ state: "detached" });
+    assert.equal(await pane.isVisible(), true);
+  },
+);
 
 // The type refuses a mark with no note; this finds a note nothing marks.
 test("every note in the list is marked somewhere, and holds words", () => {

@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import Module, { createRequire } from "node:module";
 import path from "node:path";
+import { withoutCopy } from "./copy-prose-out.mjs";
 import { fileURLToPath } from "node:url";
 import * as React from "react";
 
@@ -42,7 +43,7 @@ const { PathnameContext, SearchParamsContext } = require("next/dist/shared/lib/h
 const h = React.createElement;
 
 const words = (html) =>
-  html
+  withoutCopy(html)
     .replace(/<(img|svg)\b[^>]*>/g, "[icon]")
     // A token with no mark: its letter.
     .replace(/<span\b[^>]*role="img"[^>]*>/g, "[icon]")

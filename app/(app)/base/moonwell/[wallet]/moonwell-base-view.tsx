@@ -438,6 +438,7 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
     wholeEvents: wholeRows ? moonwellEvents : null,
     fetchAll: timelineState === "ready" ? fetchFlatHistory : null,
     chain: data,
+    chainFailed: error != null,
     mtokenOf,
     wallet,
   });
@@ -563,11 +564,8 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
                       }}
                       scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                       read={flows.read}
-                      explanation={
-                        <div className="space-y-2 text-sm text-rb-500">
-                          <MoonwellFlowsNote facts={flows.facts} />
-                        </div>
-                      }
+                      explanation={<MoonwellFlowsNote facts={flows.facts} />}
+                      inText="all"
                       learnMore={moonwellFlowsContent()}
                     />
                   )}

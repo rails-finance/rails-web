@@ -362,6 +362,7 @@ function MarketSection({
     market,
     open: view.status === "open",
     live: flowLive,
+    chainFailed: chain?.chainStale === true,
     chain,
     chartsShown: flowChartsShown,
     viewed: eventId && decodeEventId(eventId),
@@ -435,16 +436,15 @@ function MarketSection({
                 read={flows.read}
                 unread={flows.unread}
                 explanation={
-                  <div className="space-y-2 text-sm text-rb-500">
-                    <CompoundFlowsNote
-                      facts={flows.facts}
-                      asksFor={flows.asksFor}
-                      baseSymbol={market.baseSymbol}
-                      ethQuoted={market.quoteUnit === "ETH"}
-                    />
-                  </div>
+                  <CompoundFlowsNote
+                    facts={flows.facts}
+                    timeline={flows.timeline}
+                    asksFor={flows.asksFor}
+                    baseSymbol={market.baseSymbol}
+                  />
                 }
-                learnMore={compoundFlowsContent()}
+                inText="all"
+                learnMore={compoundFlowsContent({ ethQuoted: market.quoteUnit === "ETH" })}
                 skeleton={{ sides: compoundFlowsSides(view) }}
               />
             </FlowsChartsShownContext.Provider>

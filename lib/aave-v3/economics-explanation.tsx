@@ -182,13 +182,25 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     );
   };
 
+  // The first sentence of the flows says whose they are, and over what.
+  let led = false;
+  const lead = (verb: string): ReactNode => {
+    if (led) return verb;
+    led = true;
+    return (
+      <>
+        Over its <Term note="lifetime-flows">lifetime</Term>, this position {verb.toLowerCase()}
+      </>
+    );
+  };
+
   const items: ReactNode[] = [];
 
   if (collSupplied > 0 && collAdds) {
     // Deposited + received + earned − out = held now, as one sum.
     items.push(
       <span key="coll-flow">
-        Supplied <Fig>{fmt(collSupplied, valued, collSym)}</Fig>
+        {lead("Supplied")} <Fig>{fmt(collSupplied, valued, collSym)}</Fig>
         {collSwappedIn > 0 && (
           <>
             , bought <Fig>{fmt(collSwappedIn, valued, collSym)}</Fig> with collateral swaps
@@ -255,7 +267,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     const liqFirst = debtRepaid > 0 ? " and " : ", then ";
     items.push(
       <span key="debt-flow">
-        Borrowed <Fig>{fmt(debtBorrowed, valued, debtSym)}</Fig>
+        {lead("Borrowed")} <Fig>{fmt(debtBorrowed, valued, debtSym)}</Fig>
         {debtInterest > 0 && (
           <>
             {" "}
@@ -401,9 +413,6 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
 
   return (
     <div className="space-y-2 text-sm text-rb-500">
-      <p className="leading-relaxed">
-        These figures total this <Term note="lifetime-flows">position&apos;s lifetime flows</Term> on {label}.
-      </p>
       {items.map((item, i) => (
         <div key={i} className="flex items-start gap-2 leading-relaxed">
           <span className="select-none text-rb-500">•</span>

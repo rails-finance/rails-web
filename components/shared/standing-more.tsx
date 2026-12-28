@@ -23,3 +23,14 @@ export function StandingMore() {
     )
   );
 }
+
+/** Beside the copy button under the overview's prose: where the flows panel
+ *  draws "Learn more" for a page whose text stands with the summary (`inText`). */
+export function StandingLearn() {
+  const pane = useEventPane();
+  const ref = useCallback(
+    (el: HTMLSpanElement | null) => pane?.set({ slots: { ...pane.get().slots, learn: el } }),
+    [pane],
+  );
+  return pane && <span ref={ref} className="contents" data-standing-learn="" />;
+}

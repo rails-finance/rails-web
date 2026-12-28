@@ -47,13 +47,22 @@
 
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { POLARIS_MARKET_CONFIG, POLARIS_MARKETS } from "@/lib/polaris/asset-catalog";
-import type { FlowBucket, FlowDayRow, FlowEvent, FlowIndexes, FlowTimeline } from "@/lib/shared/flows-timeline";
+import type {
+  FlowBucket,
+  FlowDayRow,
+  FlowEvent,
+  FlowIndexes,
+  FlowLeg,
+  FlowTimeline,
+} from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import type { PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
-import { levelByDay, type PriceMarks } from "@/lib/shared/price-series";
+import { formatDate } from "@/lib/date";
+import { NEAR_DAYS, nearestRead, type DatedRead } from "@/lib/shared/near-price";
+import { levelByDay, type PriceMarks, type PriceStands } from "@/lib/shared/price-series";
 import { POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
 
 const DAY_S = 86_400;
@@ -342,9 +351,10 @@ export function polarisFlowRows(events: BaseActivityEvent[], holders?: ReadonlyM
   return out.sort((a, b) => a.block - b.block || a.logIndex - b.logIndex);
 }
 
-/** Where a row's collateral price came from: its block's feed, the nearest
- *  priced row, or today's live read. */
-export type PolarisPriceFrom = "row" | "nearest" | "today";
+/** Where a row's collateral price came from: its block's feed; the nearest one
+ *  within 7 days (another row's or a day's close in the daily store); today's
+ *  live read, where that is the nearest; or none. */
+export type PolarisPriceFrom = "row" | "nearest" | "today" | "none";
 
 export interface PolarisReplayed {
   row: PolarisFlowRow;
@@ -354,9 +364,12 @@ export interface PolarisReplayed {
   /** Balances after the row (the row's own `_newColl` / `_newDebt`). */
   coll: number;
   debt: number;
-  /** pETH in the stablecoin, and where it came from. */
-  price: number;
+  /** pETH in the stablecoin, and where it came from; null with none within 7
+   *  days. */
+  price: number | null;
   priceFrom: PolarisPriceFrom;
+  /** The day of a price that is not the block's. */
+  near?: number;
   /** The yearly rate the debt grows at from this row to the next (the next
    *  row's interest over this row's debt and the time between), as a
    *  fraction; after the last row, the live read's. */
@@ -413,9 +426,39 @@ export function polarisFlowLive(chain: PolarisChainResponse | null): PolarisLive
   };
 }
 
-/** The per-row replay. `live` sets the rate after the last row and prices a
- *  row no other row is nearer to. */
-export function replayPolaris(rows: PolarisFlowRow[], live: PolarisLive | null, now: number): PolarisReplay {
+interface FeedRead extends DatedRead {
+  day: number;
+  price: number;
+  from: "nearest" | "today";
+}
+
+/** Each price of the market's feed the page holds, oldest first: the rows' at
+ *  their blocks, the daily store's closes and the live read's. */
+function feedReads(
+  rows: readonly PolarisReplayed[],
+  live: PolarisLive | null,
+  now: number,
+  daily: [number, number][] | null | undefined,
+): FeedRead[] {
+  const out: FeedRead[] = [];
+  const add = (at: number, day: number, price: number | null, from: FeedRead["from"]) => {
+    if (price != null && price > 0) out.push({ at, day, price, from });
+  };
+  for (const r of rows) if (r.priceFrom === "row") add(r.row.ts, Math.floor(r.row.ts / DAY_S), r.price, "nearest");
+  for (const [d, p] of daily ?? []) if ((d + 1) * DAY_S <= now) add((d + 1) * DAY_S - 1, d, p, "nearest");
+  if (live) add(now, Math.floor(now / DAY_S), live.price, "today");
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** The per-row replay. `live` sets the rate after the last row. A row the feed
+ *  lane has not priced takes the nearest price within 7 days, `live`'s and the
+ *  daily store's (`daily`) among them. */
+export function replayPolaris(
+  rows: PolarisFlowRow[],
+  live: PolarisLive | null,
+  now: number,
+  daily?: [number, number][] | null,
+): PolarisReplay {
   const out: PolarisReplayed[] = [];
   const unchained: string[] = [];
   const unbalanced: string[] = [];
@@ -472,8 +515,8 @@ export function replayPolaris(rows: PolarisFlowRow[], live: PolarisLive | null, 
       legs,
       coll: units(r.newColl),
       debt: units(r.newDebt),
-      price: r.price ?? NaN,
-      priceFrom: "row",
+      price: r.price != null && r.price > 0 ? r.price : null,
+      priceFrom: r.price != null && r.price > 0 ? "row" : "none",
       rate: 0,
     });
     prevColl = r.newColl;
@@ -490,21 +533,11 @@ export function replayPolaris(rows: PolarisFlowRow[], live: PolarisLive | null, 
     const base = next ? a.debt : live?.open ? live.recordedDebt : 0;
     a.rate = dt > 0 && base > 0 && accrued > 0 ? (accrued / base) * (ONE_YEAR_S / dt) : 0;
   }
-  // A row the lane has not priced takes the nearest priced moment in time.
-  const priced = out.filter((r) => r.price > 0);
+  const reads = feedReads(out, live, now, daily);
   for (const r of out) {
-    if (r.price > 0) continue;
-    let best: { dt: number; price: number; from: PolarisPriceFrom } | null = null;
-    for (const p of priced) {
-      const dt = Math.abs(p.row.ts - r.row.ts);
-      if (!best || dt < best.dt) best = { dt, price: p.price, from: "nearest" };
-    }
-    if (live?.price != null && live.price > 0) {
-      const dt = Math.abs(now - r.row.ts);
-      if (!best || dt < best.dt) best = { dt, price: live.price, from: "today" };
-    }
-    r.price = best?.price ?? 0;
-    r.priceFrom = best?.from ?? "nearest";
+    if (r.priceFrom === "row") continue;
+    const { read } = nearestRead(reads, r.row.ts);
+    if (read) Object.assign(r, { price: read.price, priceFrom: read.from, near: read.day });
   }
   let peak = 0;
   let inColl = 0;
@@ -512,10 +545,10 @@ export function replayPolaris(rows: PolarisFlowRow[], live: PolarisLive | null, 
   for (const r of out) {
     for (const l of r.legs) {
       if (PL_OUT_KEYS.has(l.bucket)) continue;
-      if (PL_COLL_KEYS.has(l.bucket)) inColl += l.amount * r.price;
+      if (PL_COLL_KEYS.has(l.bucket)) inColl += l.amount * (r.price ?? 0);
       else inDebt += l.amount;
     }
-    peak = Math.max(peak, inColl, inDebt, r.coll * r.price, r.debt);
+    peak = Math.max(peak, inColl, inDebt, r.coll * (r.price ?? 0), r.debt);
   }
   const scale = unitScaleFor(peak);
   return { replayed: out, unchained, unbalanced, grain: 10 ** scale, scale };
@@ -565,13 +598,23 @@ const COLL = "coll";
 const DEBT = "debt";
 export const PETH_SYMBOL = "pETH";
 
+/** Why a row's price is not its block's, or that it has none. */
+const unpricedWhy = (r: PolarisReplayed): string =>
+  r.near != null
+    ? `${PETH_SYMBOL} priced at the feed's price of ${formatDate(r.near * DAY_S)}, the nearest: the one at the event's block is not stored.`
+    : `${PETH_SYMBOL} has no figure at an event whose block has no stored feed price, nor any within ${NEAR_DAYS} days of it.`;
+
+/** A collateral leg at its row's price; with none it has no figure. */
+const collLeg = (r: PolarisReplayed, l: { bucket: string; amount: number }, G: number): FlowLeg =>
+  r.price != null
+    ? { bucket: l.bucket, usd: l.amount * r.price * G, symbol: PETH_SYMBOL }
+    : { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol: PETH_SYMBOL };
+
 /** The CDP's rows as the Lifetime flows panel's timeline, in the market's
- *  stablecoin. Null with no rows, or where nothing prices the collateral. */
+ *  stablecoin. Null with no rows. */
 export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): FlowTimeline | null {
   const { replayed, grain: G, scale } = rp;
   if (replayed.length === 0) return null;
-  if (!replayed.some((r) => r.price > 0)) return null;
-  const cp = (r: PolarisReplayed) => r.price * G;
   const last = replayed[replayed.length - 1];
   const open = o.open && (last.coll > 0 || last.debt > 0);
   const live = open && o.live?.open ? o.live : null;
@@ -588,7 +631,6 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
       if (PL_COLL_KEYS.has(l.bucket)) moved.coll = true;
       else moved.debt = true;
     }
-    // A row the feed lane has not priced takes the nearest priced moment.
     const unpriced = r.priceFrom !== "row" && (r.coll > 0 || r.legs.some((l) => PL_COLL_KEYS.has(l.bucket)));
     return {
       ...(unpriced
@@ -596,7 +638,7 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
             unsure: [
               {
                 side: "collateral" as const,
-                why: `${PETH_SYMBOL} priced at the ${r.priceFrom === "today" ? "feed's price at the latest block" : "nearest read"}: the feed's price at this block is not stored.`,
+                why: unpricedWhy(r),
                 held: true,
               },
             ],
@@ -614,9 +656,7 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
               ? "collateral"
               : "debt",
       legs: r.legs.map((l) =>
-        PL_COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * cp(r), symbol: PETH_SYMBOL }
-          : { bucket: l.bucket, usd: l.amount * G, symbol: o.stable },
+        PL_COLL_KEYS.has(l.bucket) ? collLeg(r, l, G) : { bucket: l.bucket, usd: l.amount * G, symbol: o.stable },
       ),
       tx: r.row.tx,
       // A liquidation is the liquidator's transaction.
@@ -626,10 +666,7 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
         { asset: COLL, symbol: PETH_SYMBOL, side: "collateral", amount: slope.held[i].coll, index: 1 },
         { asset: DEBT, symbol: o.stable, side: "debt", amount: slope.held[i].debt, index: 1 },
       ],
-      prices: [
-        { asset: COLL, usd: cp(r) },
-        { asset: DEBT, usd: G },
-      ],
+      prices: [...(r.price != null ? [{ asset: COLL, usd: r.price * G }] : []), { asset: DEBT, usd: G }],
     };
   });
   const days: FlowDayRow[] = daysFromEvents(
@@ -642,15 +679,27 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
   // Now: the live read's entire figures, else the last row's.
   const nowColl = open ? (live?.entireColl ?? last.coll) : 0;
   const nowDebt = open ? (live ? Math.max(0, live.entireDebt) : last.debt) : 0;
-  const priceNow = (livePrice ?? last.price) * G;
+  // With no live price, the last one there is, named with its day.
+  const lastRead = livePrice == null && open ? (feedReads(replayed, null, o.now, o.daily).at(-1) ?? null) : null;
+  const pricedNow = livePrice ?? lastRead?.price ?? null;
+  const priceNow = (pricedNow ?? 0) * G;
 
   // The collateral's price: the store's on each completed day, each event
-  // day the price its flows took, and today's. Without the store, a day
+  // day the feed's at its block, and today's. An event day with neither takes
+  // the price its flows took, else it is a gap. Without the store, a day
   // between events keeps the last event's price.
   const daily = o.daily && o.daily.length > 0 ? o.daily : null;
   const collObs = new Map<number, number>();
   for (const [d, p] of daily ?? []) if (d < today && p > 0) collObs.set(d, p * G);
-  for (const r of replayed) collObs.set(Math.floor(r.row.ts / DAY_S), cp(r));
+  const stands: PriceStands = [];
+  for (const r of replayed)
+    if (r.priceFrom === "row" && r.price != null) collObs.set(Math.floor(r.row.ts / DAY_S), r.price * G);
+  for (const r of replayed) {
+    const d = Math.floor(r.row.ts / DAY_S);
+    if (collObs.has(d) || (d === today && livePrice != null)) continue;
+    collObs.set(d, r.price != null ? r.price * G : Number.NaN);
+    stands.push([d, r.near ?? null]);
+  }
   if (livePrice != null) collObs.set(today, livePrice * G);
   // Each side's index at each day's close (or now): the straight line from
   // the day's last row to what the next row stated before its act, or after
@@ -673,7 +722,14 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
 
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (open) {
-    if (nowColl > 0) assets.push({ side: "collateral", symbol: PETH_SYMBOL, amount: nowColl, usd: nowColl * priceNow });
+    if (nowColl > 0)
+      assets.push({
+        side: "collateral",
+        symbol: PETH_SYMBOL,
+        amount: nowColl,
+        usd: nowColl * priceNow,
+        ...(pricedNow == null ? { unpriced: true as const } : {}),
+      });
     if (nowDebt > 0) assets.push({ side: "debt", symbol: o.stable, amount: nowDebt, usd: nowDebt * G });
   }
   return {
@@ -684,18 +740,29 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
       collateralUsd: open ? nowColl * priceNow : 0,
       debtUsd: open ? nowDebt * G : 0,
       assets,
+      ...(lastRead && nowColl > 0
+        ? {
+            unsure: [
+              {
+                side: "collateral" as const,
+                why: `${PETH_SYMBOL} is valued at the feed's price of ${formatDate(lastRead.day * DAY_S)}: its current price was not read.`,
+              },
+            ],
+          }
+        : {}),
       ...(pending.length
         ? {
             pending: pending.map((p) =>
               PL_COLL_KEYS.has(p.bucket)
-                ? { bucket: p.bucket, symbol: PETH_SYMBOL, usd: p.amount * priceNow }
+                ? { bucket: p.bucket, symbol: PETH_SYMBOL, usd: pricedNow != null ? p.amount * priceNow : null }
                 : { bucket: p.bucket, symbol: o.stable, usd: p.amount * G },
             ),
           }
         : {}),
     },
-    todayPrices: { [COLL]: priceNow, [DEBT]: G },
+    todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G },
     dailyPrices: { [COLL]: [...collObs].sort((a, b) => a[0] - b[0]), [DEBT]: unitObs },
+    ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     priceMarks: { [COLL]: polarisPriceMarks(rp, o, live) },
     seriesCarry: true,
     ...(daily
@@ -721,10 +788,10 @@ function polarisPriceMarks(rp: PolarisReplay, o: PolarisFlowOptions, live: Polar
   const mcr = POLARIS_MCR_PCT / 100;
   const liq = (debt: number, coll: number) => (debt > 0 && coll > 0 ? (debt * mcr) / coll : null);
   const events: NonNullable<PriceMarks["events"]> = rp.replayed
-    .filter((r) => r.priceFrom === "row" && r.price > 0)
+    .filter((r) => r.priceFrom === "row" && r.price != null)
     .map((r) => ({
       day: Math.floor(r.row.ts / DAY_S),
-      price: r.price,
+      price: r.price as number,
       block: r.row.block,
       tone: r.row.kind === "liquidation" ? "liquidation" : "event",
     }));
@@ -829,7 +896,7 @@ export function polarisFlowWords(stable: string, daily = false): NonNullable<Flo
       debt: `the interest, stability gains and PSM shares built up on the debt since the position's last event, ${built}`,
     },
     basis: {
-      collateral: `Every figure is in ${stable}, the market's stablecoin; each pETH flow is converted at the market's price feed at its block.`,
+      collateral: `Every figure is in ${stable}, the market's stablecoin; each pETH flow is converted at the market's price feed at its block, or where that is not stored at the nearest price within ${NEAR_DAYS} days.`,
       debt: `Every figure is in ${stable}, the market's stablecoin.`,
     },
     heldBasis: {
@@ -858,7 +925,6 @@ export function polarisFlowWords(stable: string, daily = false): NonNullable<Flo
  *  last touch stays in the before: it had built up by the block). */
 export function polarisFocusEvents(rp: PolarisReplay, stable: string): FocusEvent[] {
   const { replayed, grain: G } = rp;
-  const cp = (r: PolarisReplayed) => r.price * G;
   const byTx = new Map<string, PolarisReplayed[]>();
   for (const r of replayed) {
     const k = r.row.tx ?? r.row.id;
@@ -880,7 +946,7 @@ export function polarisFocusEvents(rp: PolarisReplay, stable: string): FocusEven
       }
     const collHeld = Math.max(0, lastOf.coll);
     const debtHeld = Math.max(0, lastOf.debt);
-    const collPrice = cp(lastOf);
+    const collPrice = (lastOf.price ?? Number.NaN) * G;
     return {
       id: r.row.id,
       ts: r.row.ts,
@@ -888,10 +954,8 @@ export function polarisFocusEvents(rp: PolarisReplay, stable: string): FocusEven
       legs: r.legs.map((l) =>
         PL_COLL_KEYS.has(l.bucket)
           ? {
-              bucket: l.bucket,
-              usd: l.amount * cp(r),
+              ...collLeg(r, l, G),
               amount: l.amount,
-              symbol: PETH_SYMBOL,
               ...(PL_ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
             }
           : {
@@ -925,8 +989,8 @@ export function polarisFocusEvents(rp: PolarisReplay, stable: string): FocusEven
 
 /** What the Explanation counts. */
 export interface PolarisFlowFacts {
-  /** Collateral-moving rows priced at their block, at the nearest priced
-   *  row, and at today's read. */
+  /** Collateral-moving rows priced at their block, at the nearest price
+   *  within 7 days, at today's read, and not at all. */
   pricing: Record<PolarisPriceFrom, number>;
   liquidated: boolean;
   /** Rows carrying each protocol leg. */
@@ -946,7 +1010,7 @@ export function polarisFlowFacts(
   live: PolarisLive | null,
   daily: [number, number][] | null = null,
 ): PolarisFlowFacts {
-  const pricing: Record<PolarisPriceFrom, number> = { row: 0, nearest: 0, today: 0 };
+  const pricing: Record<PolarisPriceFrom, number> = { row: 0, nearest: 0, today: 0, none: 0 };
   const has = (r: PolarisReplayed, ...ks: string[]) => r.legs.some((l) => ks.includes(l.bucket));
   for (const r of rp.replayed) if (r.legs.some((l) => PL_COLL_KEYS.has(l.bucket))) pricing[r.priceFrom]++;
   const rs = rp.replayed;

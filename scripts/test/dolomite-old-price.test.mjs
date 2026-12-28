@@ -27,3 +27,18 @@ test("Dolomite: a market priced 60 days before the event is on an old price, unl
   });
   assert.deepEqual(got.read, { collateral: null, debt: null });
 });
+
+test("Dolomite: a row takes the nearest price within 7 days, and one with none is left out", () => {
+  const { seven } = got;
+  assert.deepEqual(seven.rows, [
+    ["block", 2000],
+    ["nearest", 2000],
+    ["none", 0],
+    ["latest", 5000],
+  ]);
+  assert.deepEqual(seven.legs, [[[2, 4000, 0]], [[1, 2000, 0]], [[4, null, 1]], [[5, 25000, 0]]]);
+  assert.match(seven.note, /^no price: the nearest one read for WETH is from \d+ \w+ \d{4}, more than 7 days/);
+  assert.equal(seven.held, null);
+  assert.match(seven.why.far, /^from /);
+  assert.equal(seven.sums["dl-deposited"], 31000);
+});
