@@ -149,6 +149,7 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
             over: () => undefined,
             after,
             explanation: uniswapExplanation(c, history),
+            inText: "all",
             learnMore: uniswapFlowsContent(p),
             againstHolding: { off: "The overview states the position against its deposits.", standard: "S86" },
           }}
