@@ -15,14 +15,19 @@ import {
   GROUP_LIST_EVENT,
   cardInGroup,
   drawMember,
+  edgeOf,
   endsList,
+  firstInGroup,
   groupPart,
   headOf,
   nextInList,
   groupWaits,
   isLost,
+  oldestWay,
+  partName,
   passStop,
   stopAtDay,
+  stopAtEnd,
   stopNext,
 } from "@/components/shared/group-list";
 import { noteCards, samePlace } from "@/components/shared/note-cards";
@@ -54,6 +59,35 @@ interface Card {
 
 const NO_IDS: readonly string[] = [];
 
+/** The row the reader is at: the event or the group it is, and where it stands
+ *  on the screen. */
+interface Spot {
+  id: string | null;
+  lo: number | null;
+  top: number;
+}
+/** The chosen row where it is in the window, else the first one there. */
+function spotNow<R>(rows: R[], rowAnchor: (row: R) => RowAnchor): Spot | null {
+  // A phone's strip stands at the foot of the screen.
+  const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect();
+  const over = strip && strip.top < window.innerHeight / 2 ? strip.bottom : 0;
+  const seen = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && r.bottom > over && r.top < window.innerHeight;
+  };
+  const chosen = document.querySelector("[data-pane-list] [data-pane-at]");
+  const el =
+    chosen && seen(chosen)
+      ? chosen
+      : [...document.querySelectorAll("[data-pane-list] :is([data-pane-card], [data-group-page])")].find(seen);
+  if (!el) return null;
+  const member = el.closest<HTMLElement>("[data-group-members] [data-event-id]");
+  const a = rows.map(rowAnchor).find((r) => r.find()?.contains(el));
+  const box = member ?? a?.find();
+  if (!a || !box) return null;
+  return { id: member?.dataset.eventId ?? a.ids[0] ?? null, lo: a.place.lo, top: box.getBoundingClientRect().top };
+}
+
 /** A filter that hides every event leaves no row to step back to. After the two
  *  hooks that read the rows, which are off on such a list. */
 export function usePaneEmpty(empty: boolean) {
@@ -73,6 +107,7 @@ export function usePaneSelect<R>({
   gapPast,
   filtered = false,
   filterKey = null,
+  grouping = true,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
@@ -89,11 +124,19 @@ export function usePaneSelect<R>({
   filtered?: boolean;
   /** Names the filters in force. */
   filterKey?: string | null;
+  /** "Group like events": switched, the row the reader was at keeps its place
+   *  on the screen. */
+  grouping?: boolean;
 }) {
   const pane = useEventPane();
   const hasToday = useEventPaneState((s) => s.today);
   const shownNotes = useEventPaneState((s) => s.notes);
   const live = useRef({ rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered });
+  // Read before the list draws the new way, from the rows it had.
+  const wasGrouping = useRef(grouping);
+  const spot = useRef<Spot | null>(null);
+  if (pane && rows.length > 0 && wasGrouping.current !== grouping && !spot.current)
+    spot.current = spotNow(live.current.rows, live.current.rowAnchor);
   live.current = { rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered };
   const changed = useRef<() => void>(() => {});
   const drawnNear = useRef<() => void>(() => {});
@@ -118,6 +161,10 @@ export function usePaneSelect<R>({
     // The chosen event; null at today, where the pane shows the row for today,
     // or the newest where the list has none.
     let chosen: string | null = kept.current;
+    // The first number of the group chosen, for its events once they stand as
+    // rows, and the group whose newest event is waited for.
+    let whole: number | null = null;
+    let entering: number | null = null;
     // A moment after the chosen row's and before the next one's.
     let between = false;
     let at: HTMLElement | null = null;
@@ -159,6 +206,7 @@ export function usePaneSelect<R>({
     const waits = groupWaits();
     // The day chosen is in an open group whose events are being read.
     let grouped = false;
+    let awaited: string | null = null;
     // The day chosen is inside a closed group, whose row stands for it.
     let within = false;
     // Each row's oldest day, read once per list.
@@ -172,7 +220,10 @@ export function usePaneSelect<R>({
     const today = () => utcDay(Date.now() / 1000);
     const cardsOf = (a: RowAnchor): Card[] =>
       [...(a.find()?.querySelectorAll<HTMLElement>("[data-pane-card]") ?? [])].map((el, i) => {
-        const id = i > 0 ? el.closest<HTMLElement>("[data-event-id]")?.dataset.eventId : undefined;
+        const id =
+          i > 0 || el.closest("[data-group-members]")
+            ? el.closest<HTMLElement>("[data-event-id]")?.dataset.eventId
+            : undefined;
         const ts = id != null ? a.times?.get(id) : undefined;
         return {
           el,
@@ -248,11 +299,12 @@ export function usePaneSelect<R>({
     /** What is brought into view: the chosen row, or on a day older than the
      *  list its oldest row, with what the page says at its end. */
     const target = (): DOMRect | null => {
-      if (unread)
-        return (
-          (document.querySelector(`[data-timeline-gap="${unread}"]`) ?? groupPart(unread))?.getBoundingClientRect() ??
-          null
-        );
+      const part = unread ?? (grouped ? awaited : null);
+      if (part) {
+        const row = document.querySelector(`[data-timeline-gap="${part}"]`) ?? groupPart(part);
+        const { top, bottom } = view();
+        return row ? edgeOf(row.getBoundingClientRect(), top, bottom) : null;
+      }
       if (before == null) return at?.isConnected ? at.getBoundingClientRect() : null;
       const last = cards().at(-1)?.el.getBoundingClientRect();
       const end = document.querySelector("[data-list-starts]")?.getBoundingClientRect();
@@ -333,7 +385,7 @@ export function usePaneSelect<R>({
       return {
         // Back from today stands a gap that cannot be read.
         oldest: (c.el === todayRow() && shut) || (end && !part && !(older && gapPast?.(last, -1))),
-        opening: end && !older,
+        opening: end && !part && !older,
         stopped: chosen != null && shut && first,
         // The row for today is a step past the first event.
         newest: chosen == null || (!todayRow() && !reads?.gaps.some((g) => g.hi === reads.total) && first),
@@ -350,6 +402,7 @@ export function usePaneSelect<R>({
       }
       ahead = null;
       before = null;
+      entering = null;
       unread = null;
       if (pane.get().before) pane.set({ before: false });
       const moment = day === undefined ? c.day : day;
@@ -378,6 +431,7 @@ export function usePaneSelect<R>({
     const choose = (c: Card | undefined, soon = false) => {
       if (!c) return;
       chosen = c.ids[0] ?? c.el.dataset.paneCard ?? null;
+      whole = c.el.closest('[data-group-frame="whole"]') ? (c.place?.lo ?? null) : null;
       between = false;
       within = false;
       hidden = false;
@@ -431,6 +485,7 @@ export function usePaneSelect<R>({
       landed = false;
       const mine = waits.next();
       grouped = false;
+      entering = null;
       const gap = day != null && day < today() ? gapOf(day) : null;
       if (gap) return readDay(gap, day!, how === "drag" && down);
       const settle = () => {
@@ -493,6 +548,7 @@ export function usePaneSelect<R>({
         pane.set({ before: "reading", card: null, events: [] });
         if (wait) return;
         grouped = true;
+        awaited = partName(next.stop);
         void passStop(next.stop, next.dir, mine).then((name) => {
           if (mine.aborted) return;
           grouped = false;
@@ -503,6 +559,38 @@ export function usePaneSelect<R>({
         });
       };
       whenDrawn((a) => utcDay(a.bottom) <= day, reach);
+    };
+    /** Chooses the newest event of the group whose lowest number is `lo`, once
+     *  it is read. */
+    const enter = (lo: number, show = false) => {
+      const mine = waits.next();
+      const go = () => {
+        const a = live.current.rows.map(live.current.rowAnchor).find((r) => r.place.lo === lo);
+        const lost = unread != null && isLost(unread);
+        const next = a && !lost ? firstInGroup(a.find()) : null;
+        if (!a || !next) return seek(a ? utcDay(a.top) : pane.glide().day, "scroll");
+        if ("card" in next) {
+          grouped = false;
+          choose(cards().find((c) => c.el === next.card));
+          return void (show && reveal());
+        }
+        unread = null;
+        before = utcDay(a.top);
+        entering = lo;
+        grouped = true;
+        awaited = partName(next.stop);
+        goAlone(before, a.place);
+        pane.set({ before: "reading", card: null, events: [] });
+        void passStop(next.stop, 1, mine).then((name) => {
+          if (mine.aborted) return;
+          grouped = false;
+          if (name === null) return go();
+          unread = name || null;
+          pane.set({ before: "failed" });
+          if (show) reveal();
+        });
+      };
+      whenDrawn((a) => a.place.lo === lo, go);
     };
     pane.seek = (day, how, card) => {
       ask();
@@ -541,6 +629,9 @@ export function usePaneSelect<R>({
     };
     const step: typeof pane.step = (dir) => {
       landed = false;
+      // The day chosen waits on a group's events: the step is to them.
+      if (before != null && dir !== "oldest" && (grouped || (unread != null && groupPart(unread))))
+        return entering != null ? enter(entering, true) : seek(before, "scroll");
       const mine = waits.next();
       // A part that failed and cannot be asked for again was shown: the step
       // goes past it.
@@ -548,7 +639,7 @@ export function usePaneSelect<R>({
       /** Draws or reads the members of an open group in the step's way, then
        *  takes the step again. */
       const passGroup = (stop: HTMLElement) =>
-        void passStop(stop, dir === 1 ? 1 : -1, mine).then((name) => {
+        void passStop(stop, dir === -1 ? -1 : 1, mine).then((name) => {
           if (mine.aborted || name === false) return;
           if (name) showGap(name);
           else step(dir);
@@ -585,8 +676,10 @@ export function usePaneSelect<R>({
           () => {
             const list = cards();
             const foot = list.at(-1);
+            const way = oldestWay(at, lost);
+            if (way && "stop" in way) return passGroup(way.stop);
             // Where its group's oldest members are not read, its summary.
-            const head = foot && !endsList(foot.el) ? headOf(foot.el) : null;
+            const head = way?.card ?? (foot && !endsList(foot.el) ? headOf(foot.el) : null);
             choose(head ? list.find((c) => c.el === head) : foot);
             reveal();
           },
@@ -606,6 +699,8 @@ export function usePaneSelect<R>({
         return whenDrawn(
           () => true,
           () => {
+            const stop = stopAtEnd("newest", lost);
+            if (stop) return passGroup(stop);
             choose(cards()[0]);
             reveal();
           },
@@ -694,6 +789,7 @@ export function usePaneSelect<R>({
       waiting = null;
       if (!grouped) return;
       grouped = false;
+      entering = null;
       before = null;
       pane.set({ before: false });
       changed.current();
@@ -705,6 +801,7 @@ export function usePaneSelect<R>({
       const then = waiting;
       waiting = null;
       if (then) return then();
+      if (entering != null) return;
       if (before != null && ahead == null && live.current.placed && !gapOf(before)) return seek(before, "scroll");
       if (ahead != null || before != null) return;
       const list = cards();
@@ -722,7 +819,13 @@ export function usePaneSelect<R>({
         return;
       }
       const { rows, rowAnchor, near } = live.current;
-      const own = rows.findIndex((r) => rowAnchor(r).ids.includes(chosen!));
+      // The group chosen stands as its events: the newest of them, once read.
+      if (whole != null && rows.some((r) => rowAnchor(r).place.lo === whole)) return enter(whole);
+      // Its group went back to one row, which stands for it.
+      const group = rows.findIndex((r) => rowAnchor(r).holds?.has(chosen!));
+      const card = group >= 0 && isDrawn(group) ? cardsOf(rowAnchor(rows[group]))[0] : undefined;
+      if (card) return choose(card);
+      const own = group >= 0 ? group : rows.findIndex((r) => rowAnchor(r).ids.includes(chosen!));
       if (own >= 0) {
         // Its row is in the new list, out of the rows drawn.
         if (near?.current && !isDrawn(own)) {
@@ -872,6 +975,50 @@ export function usePaneSelect<R>({
   useLayoutEffect(() => {
     if (on) changed.current();
   }, [on, rows, drawn, hasToday, shownNotes]);
+  useLayoutEffect(() => {
+    wasGrouping.current = grouping;
+    const was = spot.current;
+    spot.current = null;
+    if (!was || !on) return;
+    const { rows, rowAnchor, near, drawn, draw } = live.current;
+    const of = (a: RowAnchor) => (was.id != null && (a.ids.includes(was.id) || a.holds?.has(was.id))) || false;
+    const found = rows.findIndex((r) => of(rowAnchor(r)));
+    const i = found >= 0 ? found : rows.findIndex((r) => rowAnchor(r).place.lo === was.lo);
+    if (i < 0) return;
+    if (near?.current) {
+      if (!near.current.isDrawn(i)) near.current.draw(i);
+    } else if (i >= drawn) draw(i + 11);
+    let frame = 0;
+    // The row can come a frame or two later, and the rows round it take their heights.
+    const keep = (left: number) => {
+      const row = rowAnchor(rows[i]).find();
+      const el = (was.id && row?.querySelector(`[data-event-id="${CSS.escape(was.id)}"]`)) || row;
+      const by = el ? el.getBoundingClientRect().top - was.top : 0;
+      if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
+      if (left > 0) frame = requestAnimationFrame(() => keep(left - 1));
+    };
+    keep(3);
+    // The settings sheet's close goes back in the browser's history, which puts
+    // the page where it stood as the sheet opened.
+    const back = () => {
+      cancelAnimationFrame(frame);
+      keep(12);
+    };
+    if (document.body.style.overflow === "hidden") window.addEventListener("popstate", back, { once: true });
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", back);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchmove", moved);
+    };
+    // A touch on the sheet moves no page.
+    const moved = () => {
+      if (document.body.style.overflow !== "hidden") stop();
+    };
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchmove", moved, { passive: true });
+    return stop;
+  }, [on, grouping]);
   useEffect(() => {
     const h = on ? near?.current : null;
     if (!h) return;

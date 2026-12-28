@@ -156,12 +156,54 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     }
     return asked;
   },
+  /** Three groups asked for at once, the second left before its turn and asked
+   *  for again: the order they were read in, and the most read at one time. */
+  async turns() {
+    const asked: string[] = [];
+    let out = 0;
+    let most = 0;
+    const answers: (() => void)[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const folders = ["a", "b", "c"].map((id) => ({ ...folderOf([member(1), member(2)]), responseId: id as never }));
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = async ({ folder }: { folder?: string }) => {
+      asked.push(folder!);
+      most = Math.max(most, ++out);
+      await new Promise<void>((go) => answers.push(go));
+      out--;
+      return { events: [], folder: folders[0] } as never;
+    };
+    flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip: "t", children: h(Row) } as never)));
+    const wait = () => new Promise((r) => setTimeout(r, 50));
+    let near = true;
+    folders.forEach((f, i) => api!.open(f, i === 1 ? () => near : () => true));
+    near = false;
+    await wait();
+    answers.shift()?.();
+    await wait();
+    near = true;
+    api!.open(folders[1], () => near);
+    answers.shift()?.();
+    await wait();
+    answers.shift()?.();
+    root.unmount();
+    return { asked, most };
+  },
   /** The page's pane, whose steps and jumps its strip and buttons take. */
   pane: () => above((p) => typeof p.value?.seek === "function", "[data-pane-list]").value,
   sync: (on: boolean) =>
     (above((p) => typeof p.value?.setRowStamp === "function").value!.set as (k: string, v: boolean) => void)(
       "syncTimeline",
       on,
+    ),
+  /** Display's "Group like events". */
+  group: (on: boolean) =>
+    flushSync(() =>
+      (above((p) => typeof p.value?.setRowStamp === "function").value!.set as (k: string, v: boolean) => void)(
+        "groupEvents",
+        on,
+      ),
     ),
   /** Hides or shows one kind of event, as the toolbar's filter does. */
   filter: (action: string) =>

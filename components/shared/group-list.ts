@@ -54,6 +54,51 @@ export function nextInList(at: HTMLElement, dir: -1 | 1, past: string | null): H
   return i < 0 ? null : (all[i - dir] ?? null);
 }
 
+/** The part of a group's place to bring into view, with its words: the end
+ *  nearest the window where it is taller than the window. */
+export function edgeOf(r: DOMRect, top: number, bottom: number): DOMRect {
+  if (r.height <= bottom - top) return r;
+  const y = Math.min(Math.max(r.top, top), r.bottom - EDGE);
+  return new DOMRect(r.x, y, r.width, EDGE);
+}
+const EDGE = 120;
+
+/** What stands at an end of the list before any card: a group's events not
+ *  drawn or read. */
+export function stopAtEnd(end: "newest" | "oldest", past: string | null): HTMLElement | null {
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-pane-list] :is([data-pane-card], ${STOP})`)].filter(
+    (el) =>
+      !el.hasAttribute("data-pane-today") &&
+      el.closest("[data-group-collected]") == null &&
+      !(past && partName(el) === past),
+  );
+  const el = end === "newest" ? all[0] : all.at(-1);
+  return el && isStop(el) ? el : null;
+}
+
+/** What stands first in a group's place: its newest card, or what is to be
+ *  drawn or read for it. */
+export function firstInGroup(group: Element | null): { stop: HTMLElement } | { card: HTMLElement } | null {
+  const el = group?.querySelector<HTMLElement>(`[data-pane-card], ${STOP}`);
+  return el ? (isStop(el) ? { stop: el } : { card: el }) : null;
+}
+
+/** Where a step to the oldest event goes, from `at`: what is to be drawn or read
+ *  for it, or the oldest event the page holds. A group's older events are read
+ *  a page at a press, once the list is at the end of those it holds. Null
+ *  where its last row is the oldest. */
+export function oldestWay(
+  at: Element | null,
+  past: string | null,
+): { stop: HTMLElement } | { card: HTMLElement } | null {
+  const stop = stopAtEnd("oldest", past);
+  if (!stop || stop.dataset.groupPageSide == null) return stop && { stop };
+  const last = nextInList(stop, 1, past);
+  if (!last || last === at) return { stop };
+  if (isStop(last)) return { stop: last };
+  return last.closest("[data-group-members]") ? { card: last } : null;
+}
+
 /** What a step meets before the next card: members not drawn or read. `own`
  *  limits it to the card's own group, whose rest comes before anything that
  *  stands past the group. */
@@ -151,6 +196,8 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal
     return name;
   }
   const now = groupPart(name);
+  // Its read was left before its turn, and is asked for again.
+  if (!button && now?.dataset.groupPage === "idle") return passStop(now, dir, drop);
   return now && (now.dataset.groupPage === "failed" || now.dataset.groupPageLeft === left) ? name : null;
 }
 
@@ -158,9 +205,11 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal
  *  members under that card not drawn or read ends further on. */
 export const endsList = (el: HTMLElement): boolean => stopNext(el, -1, null, true) == null;
 
-/** The summary card of a card's group; the card where it is in none. */
-export const headOf = (el: HTMLElement): HTMLElement =>
-  el.closest("[data-group-frame]")?.querySelector<HTMLElement>("[data-pane-card]") ?? el;
+/** The summary card of a card's group; the card where it has none. */
+export const headOf = (el: HTMLElement): HTMLElement => {
+  const first = el.closest("[data-group-frame]")?.querySelector<HTMLElement>("[data-pane-card]");
+  return first && !first.closest("[data-group-members]") ? first : el;
+};
 
 /** What stands in the way of the last member by the end of `day` in a row's
  *  open group: members not read, or that member not drawn. Null where nothing

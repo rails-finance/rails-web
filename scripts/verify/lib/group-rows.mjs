@@ -79,6 +79,8 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
         of: Number(list?.dataset.groupMembers ?? 0),
         reading: parts.some((p) => p.dataset.groupPage === "reading"),
         failed: parts.some((p) => p.dataset.groupPage === "failed"),
+        // A group that is no row of its own reads its events near the window.
+        first: parts.some((p) => p.dataset.groupPage === "idle" && p.dataset.groupPageLeft == null),
         // Each part names all the members not held.
         left: Math.max(0, ...parts.map((p) => Number(p.dataset.groupPageLeft ?? 0))),
       };
@@ -89,12 +91,16 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
   };
   const end = Date.now() + wait;
   let held = await count();
-  while ((!held.list || held.reading) && Date.now() < end) {
+  while ((!held.list || held.reading || held.first) && Date.now() < end) {
+    if (held.first)
+      await frameHandle.evaluate((el) =>
+        el.querySelector('[data-group-page="idle"]:not([data-group-page-left]) button')?.click(),
+      );
     await page.waitForTimeout(100);
     held = await count();
   }
   if (!held.list) await no("draws no list of members");
-  if (held.reading) await no("is still reading its members");
+  if (held.reading || held.first) await no("is still reading its members");
   if (held.failed) await no("did not load its members");
   if (held.left > 0 && !enough) await no(`has ${held.left} members not read`);
   const whole = ({ drawn, of }) => drawn >= of;
@@ -127,6 +133,8 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
 export async function openGroup(page, frame, { tries = 6, allMembers = true } = {}) {
   const handle = await frame.elementHandle();
   if (!handle) return false;
+  // Beside a pane a group is one row that nothing opens (event-pane.mjs, `ungroupBesidePane`).
+  if ((await handle.getAttribute("data-group-frame")) === "whole") return false;
   if (!allMembers) await restMembers(page);
   const opened = () =>
     page

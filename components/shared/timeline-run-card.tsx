@@ -52,6 +52,7 @@ import {
   groupMenuWords,
   groupRangeText,
   GroupEndNumber,
+  WholeRunContext,
 } from "@/components/shared/group-frame";
 import { fmtHeaderMagnitude, useHeaderValueHideClass } from "@/lib/shared/header-values";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
@@ -319,7 +320,9 @@ export function TimelineRunCard({
   named,
 }: TimelineRunCardProps) {
   const [ownOpen, setOwnOpen] = useState(false);
-  const open = ownOpen || !!forceOpen;
+  // One row that nothing opens (`WholeRunContext`).
+  const whole = useContext(WholeRunContext) != null;
+  const open = !whole && (ownOpen || !!forceOpen);
   const landing = useContext(RunLandingContext);
   useEffect(() => {
     if (landing) setOwnOpen(true);
@@ -388,9 +391,11 @@ export function TimelineRunCard({
           ? `${what} across this folder. The total over the ${summed} it holds.`
           : `${what} across this run. The total over the ${summed} in this row.`
       }${provNote ? ` ${provNote}` : ""} ${
-        folder
-          ? "Opening the folder shows each event with its receipt."
-          : "Expanding the run shows each event with its receipt."
+        whole
+          ? 'With "Group like events" off in the timeline settings, each event is a row with its receipt.'
+          : folder
+            ? "Opening the folder shows each event with its receipt."
+            : "Expanding the run shows each event with its receipt."
       }${sumNotes([a])}`,
       formula: `Σ ${each}`,
       inputs: [
@@ -796,6 +801,10 @@ export function TimelineRunCard({
   // The phone caption and the phone control's name: the word and the range
   // ("Redemptions · 1 Oct '25 – 12 Oct '25"); the count is the pill's.
   const spokenRange = sameDay ? formatDate(fromTs) : `${formatDate(fromTs)} to ${formatDate(toTs)}`;
+  // A row with no pill says how many events it holds, where its name does not.
+  const spokenSize = whole
+    ? `${groupWord || rows !== count ? `, ${rows.toLocaleString("en-US")} events` : ""}${rangeText ? `, ${rangeText}` : ""}`
+    : "";
   const spokenSums = statedSums
     .filter((agg) => !unreadOf(undefined, agg.symbol))
     .map((agg) => `${agg.verb.toLowerCase()} ${spokenAmount(agg.value)} ${agg.symbol}`);
@@ -839,7 +848,7 @@ export function TimelineRunCard({
             </>
           }
           spokenCaption={`${kindWord}, ${spokenRange}`}
-          label={`${nameText}, ${spokenRange}${spokenSums.length ? `: ${spokenSums.join(", ")}` : ""}`}
+          label={`${whole ? (groupWord ?? nameText) : nameText}${spokenSize}, ${spokenRange}${spokenSums.length ? `: ${spokenSums.join(", ")}` : ""}`}
           group="summary"
           nameKey={nameKey}
           muted={muted}
