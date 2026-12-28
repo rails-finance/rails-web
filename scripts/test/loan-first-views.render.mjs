@@ -493,6 +493,32 @@ const states = {
       return [k, fxv("open-funding", { v: fxLatestView(behind, fxEvents("open-funding")), reads })];
     }),
   ),
+  // The info bar's read: the sweep's row, one whose block's time is known, an
+  // event's figures over the sweep's, and a closed position.
+  fxTaken: (() => {
+    const resp = fxFixture("open-funding").resp;
+    const v = toFxSummary({ ...resp.position, chain_refreshed_at: "2026-10-01T22:35:20.713Z" });
+    const bar = (view) =>
+      renderToStaticMarkup(
+        h(FxFirstView, {
+          v: view,
+          events: fxEvents("open-funding"),
+          historyComplete: true,
+          flowRows: null,
+          flowsPending: true,
+          priceAssets: [],
+          menu: null,
+        }),
+      ).match(/data-read-taken="(\d+)"/)?.[1] ?? null;
+    return {
+      sweep: bar(v),
+      timed: bar({ ...v, settled: { ...v.settled, blockTime: 1790894100 } }),
+      event:
+        fxLatestView({ ...v, settled: { ...v.settled, block: 1 } }, fxEvents("open-funding")).settled.takenAt ?? null,
+      closed: bar({ ...v, status: "closed", settled: { ...v.settled, colls: 0, debts: 0, debtRatio: 0 } }),
+      listing: toFxSummary({ ...resp.position, chain_refreshed_at: undefined }).settled.takenAt ?? null,
+    };
+  })(),
   // The sweep still calls it closed; the rows list its next loan.
   fxFundedAgain: draw(
     h(FxFirstView, {
