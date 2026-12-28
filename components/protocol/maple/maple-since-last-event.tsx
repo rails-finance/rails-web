@@ -20,7 +20,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { digitsOf, digitsSum, figureReceipt, negated } from "@/lib/shared/figure-receipt";
 import { priceOperand, unitsHeld } from "@/lib/shared/price-operand";
 import { formatDate, formatDayMonth, formatDuration } from "@/lib/date";
-import { waitedGroups, type MapleSinceLastEvent, type MapleSinceLastWait } from "@/lib/maple/row-times";
+import { LOAD_GROUP_WAY, waitedGroups, type MapleSinceLastEvent, type MapleSinceLastWait } from "@/lib/maple/row-times";
 import { positionCurrentValueProv } from "@/lib/maple/event-provenance";
 
 const thenProv = (s: MapleSinceLastEvent): Provenance => ({
@@ -158,7 +158,7 @@ const Waiting = ({ symbol }: { symbol: string }) => (
 );
 
 const waitText = (w: MapleSinceLastWait) =>
-  `The ${w.assetSymbol} interest is worked out once ${waitedGroups(w.folders)} in the timeline ${w.folders.length === 1 ? "is" : "are"} opened: it needs the claim just after the last event, which is in there.`;
+  `The ${w.assetSymbol} interest is worked out once ${waitedGroups(w.folders)} in the timeline ${w.folders.length === 1 ? "is" : "are"} loaded: it needs the claim just after the last event, which is in there. ${LOAD_GROUP_WAY}`;
 
 /** The row where no pool's figure is known yet. */
 function WaitingRow({ waits }: { waits: MapleSinceLastWait[] }) {
@@ -176,7 +176,7 @@ function WaitingRow({ waits }: { waits: MapleSinceLastWait[] }) {
             <Waiting key={w.pool} symbol={w.assetSymbol} />
           ))}
           <span className="ml-auto text-xs text-rb-500">
-            {since} &middot; worked out once {waitedGroups(folders)} {folders.length === 1 ? "is" : "are"} opened
+            {since} &middot; worked out once {waitedGroups(folders)} {folders.length === 1 ? "is" : "are"} loaded
           </span>
         </>
       }

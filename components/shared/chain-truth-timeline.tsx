@@ -172,6 +172,7 @@ import {
   type ServedFolder,
   type ServedFolderRegister,
   folderNamed,
+  readOnPress,
 } from "@/lib/shared/timeline-folder";
 import { TimelineRunCard } from "@/components/shared/timeline-run-card";
 import { EventDateContext, EventDayMarkContext } from "@/components/shared/event-time";
@@ -777,6 +778,7 @@ function ServedFolderRow({
   forceOpen,
   sealed = false,
   loose = false,
+  loads = false,
   memberPasses,
   onlyDates,
   matched,
@@ -793,6 +795,8 @@ function ServedFolderRow({
   /** Beside a pane: its events stand as the list's rows, read as they come
    *  near the window. */
   loose?: boolean;
+  /** Its events are read on the reader's press, and stand as rows then. */
+  loads?: boolean;
   /** The page's filters as one predicate, or null when nothing is filtered. A
    *  folder stands while ANY member can pass, so an open one holds members
    *  of both kinds and only the first answers the filter. The header above
@@ -1015,6 +1019,23 @@ function ServedFolderRow({
   return sealed ? (
     <WholeRunContext.Provider value={{ words: `${folder.count.toLocaleString("en-US")} events` }}>
       {card}
+      {loads && (
+        <p
+          className="px-5 pb-3 text-center text-sm sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
+          style={{ "--spine-x": SPINE_X } as CSSProperties}
+          data-prov-exempt=""
+          data-anatomy="L6.1"
+          data-group-load=""
+        >
+          <button
+            type="button"
+            onClick={() => folders.open(folder)}
+            className={`${INPLACE_TEXT} relative rounded bg-[var(--spine-ground,var(--background))] px-2 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+          >
+            Load {folder.count.toLocaleString("en-US")} events
+          </button>
+        </p>
+      )}
     </WholeRunContext.Provider>
   ) : (
     card
@@ -3017,7 +3038,17 @@ function ChainTruthTimelineBody({
   const isLoose = (row: TimelineRow) =>
     paneHere &&
     row.kind === "folder" &&
-    (!groupEvents || splitByFilter(row) || row.folder.responseId === landedFolderId);
+    ((!groupEvents && !awaitsPress(row)) || splitByFilter(row) || row.folder.responseId === landedFolderId);
+  /** Grouping off, a large group that comes whole stays one row, with a button
+   *  that loads its events. */
+  const awaitsPress = (row: TimelineRow) =>
+    paneHere &&
+    !groupEvents &&
+    row.kind === "folder" &&
+    !row.members &&
+    !splitByFilter(row) &&
+    readOnPress(row.folder, tl.protocolKey) &&
+    folders.stateOf(row.folder.responseId) == null;
   /** A row for `NearRows`: what stands round it, its words, and how it draws.
    *  It answers for every row of the list, drawn or not. */
   const nearRow = (rowIdx: number): NearRow => {
@@ -3083,6 +3114,7 @@ function ChainTruthTimelineBody({
                 aave={tl.protocolKey === "aave-v3" || tl.protocolKey === "spark"}
                 sealed={paneHere && !isLoose(row)}
                 loose={isLoose(row)}
+                loads={awaitsPress(row)}
                 forceOpen={
                   splitByFilter(row) ||
                   row.folder.responseId === landedFolderId ||

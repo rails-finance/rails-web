@@ -15,7 +15,18 @@ import PwnLoanView from "@/app/(app)/ethereum/pwn/[wallet]/position-view";
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 const unread = { initialEvents: null, initialCutoffBlock: null, initialOpening: null };
 
+type Fiber = { memoizedProps: { value?: Record<string, unknown> } | null; return: Fiber | null };
+
 (window as unknown as { t: unknown }).t = {
+  /** Display's "Group like events", through the context the toolbar sets. */
+  group(on: boolean) {
+    const el = document.querySelector("[data-group-frame]")!;
+    const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"))!;
+    let at = (el as unknown as Record<string, Fiber | null>)[key];
+    while (at && typeof at.memoizedProps?.value?.setRowStamp !== "function") at = at.return;
+    const set = at!.memoizedProps!.value!.set as (k: string, v: boolean) => void;
+    flushSync(() => set("groupEvents", on));
+  },
   mount(family: "maple" | "pwn", wallet: string) {
     const page =
       family === "maple"

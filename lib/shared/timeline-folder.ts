@@ -457,6 +457,15 @@ export function legAsAggregate(
   };
 }
 
+/** The protocols whose index sends a group's members in pages. */
+const PAGED_GROUPS: ReadonlySet<string> = new Set(["aave-v3", "spark", "compound-v2"]);
+/** The most events of a group read whole with no press. */
+const WHOLE_READ_MOST = 500;
+/** Whether a group is read only where the reader presses for it: one that comes
+ *  whole and is large. */
+export const readOnPress = (folder: Pick<ServedFolder, "count">, protocolKey: string): boolean =>
+  folder.count > WHOLE_READ_MOST && !PAGED_GROUPS.has(protocolKey);
+
 /** Every drawable pair on a folder's header, in the order the index sent
  *  them — first-seen (verb, asset) order, which is the order `sumBySymbol`
  *  produces client-side, so a served header and a client-grouped one read the

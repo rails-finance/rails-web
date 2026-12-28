@@ -28,7 +28,7 @@ import { useEnsName } from "@/lib/ens/use-ens-names";
 import { operatorLead, type ExternalActorSummary } from "@/lib/shared/external-actor";
 import { AmountText } from "@/components/shared/amount-text";
 import { formatDate, formatDateRange } from "@/lib/date";
-import { waitedGroups, type MapleHoldingWait, type MaplePoolHolding } from "@/lib/maple/row-times";
+import { LOAD_GROUP_WAY, waitedGroups, type MapleHoldingWait, type MaplePoolHolding } from "@/lib/maple/row-times";
 import { formatCompactTitled as bandCompact } from "@/lib/shared/format-compact";
 
 /** The figure the card's claim line asserts — the current redeemable value
@@ -317,7 +317,7 @@ export function MaplePositionExplanation({
         <span key={`yield-${p.pool}`} data-maple-waits="yield">
           How much {multi ? `the ${p.assetSymbol} pool` : "the pool"}&rsquo;s rate rose while the wallet held shares:
           &mdash;. It is worked out once {waitedGroups(wait.folders)} in the timeline{" "}
-          {wait.folders.length === 1 ? "is" : "are"} opened.
+          {wait.folders.length === 1 ? "is" : "are"} loaded. {LOAD_GROUP_WAY}
         </span>,
       );
     }
