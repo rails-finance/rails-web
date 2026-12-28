@@ -33,8 +33,8 @@ const measure = () => {
 /** The families whose rows count redemptions, and of those the ones with an
  *  interest rate too: they have no room for the transaction count, and the
  *  redemptions wait for 1280. */
-const FULL = new Set(["asymmetry", "ebisu", "liquity-v2"]);
-const REDEEMED = new Set(["asymmetry", "ebisu", "liquity-v1", "liquity-v2"]);
+const FULL = new Set(["asymmetry", "ebisu", "liquity-v2", "liquity-v2, old price"]);
+const REDEEMED = new Set(["asymmetry", "ebisu", "liquity-v1", "liquity-v2", "liquity-v2, old price"]);
 
 test("every positions table fits a phone, with its longest names", async (t) => {
   const browser = await launch();

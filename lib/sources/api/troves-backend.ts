@@ -116,6 +116,7 @@ export async function readTrovesFromBackend(
     const v = searchParams.get(k);
     if (v != null && /^\d+$/.test(v)) backendParams.set(k, v);
   }
+  if (searchParams.get("livePrice") === "1") backendParams.set("livePrice", "1");
   if (sortBy) backendParams.set("sortBy", sortBy);
   if (sortOrder) backendParams.set("sortOrder", sortOrder);
   if (limit) backendParams.set("limit", limit);
