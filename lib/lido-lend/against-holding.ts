@@ -17,7 +17,7 @@
 //
 // No figure where: the history is partial; the head read is missing or its
 // shares and collateral differ from the last event's (the chain ahead of the
-// index); a balance is unread; a vault's shares moved to or from another
+// index), or a vault holder's last event is after the index's block; a balance is unread; a vault's shares moved to or from another
 // address, or the vault settled for the depositor (the flows are then more
 // than the owner's). Relative imports only, so the unit tests read it.
 
@@ -140,6 +140,8 @@ export function lidoLendAgainstHolding(o: LidoLendHoldingInput): AgainstHolding 
   const vault = o.indexed ? lidoLendVaultSupply(o.indexed) : undefined;
   if (vault === null) return null;
   if (vault) {
+    // An event after that block is in the flows and not in its balances.
+    if (rows.some((r) => Number(r.block_number) > vault.block)) return null;
     const b = o.indexed?.borrow;
     if (b && !b.debt) return null;
     if (b && b.collateral.n > 0) now.push({ symbol: S, amount: b.collateral.n, side: "held" });
