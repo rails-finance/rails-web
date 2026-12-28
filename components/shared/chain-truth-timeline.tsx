@@ -859,7 +859,7 @@ function ServedFolderRow({
                 renderMember(
                   m.event,
                   m.eventNumber,
-                  i === shown.length - 1,
+                  i === shown.length - 1 && (given != null || state?.pages?.older == null),
                   i === newest,
                   i > 0 ? shown[i - 1].event : null,
                 )

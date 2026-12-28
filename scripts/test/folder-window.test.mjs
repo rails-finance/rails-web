@@ -718,6 +718,33 @@ test("the line ends once, at the list's last row", { skip }, async () => {
   } finally {
     await foot.ctx.close();
   }
+  // Open, a group ends the line only once its oldest event is in the list.
+  const none = { ends: 0, discs: 0, last: false };
+  const paged = await open({ count: 900, foot: true, paged: true });
+  try {
+    await paged.page.locator("[data-group-pill]").last().click();
+    const older = paged.page.locator('[data-group-page-side="older"] button');
+    await older.waitFor();
+    assert.deepEqual(await ends(paged.page), none, "older events of the group not read");
+    await older.evaluate((b) => b.click());
+    await paged.page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+    assert.equal((await ends(paged.page)).discs, 1, "every event of the group read");
+  } finally {
+    await paged.ctx.close();
+  }
+  const batches = await open({ count: 150, foot: true });
+  try {
+    // A pane that stands still draws a group a batch at a time.
+    await batches.page.evaluate(() => (window.t.pane().still = true));
+    await batches.page.locator("[data-group-pill]").last().click();
+    const more = batches.page.locator("[data-group-more] button");
+    await more.waitFor();
+    assert.deepEqual(await ends(batches.page), none, "events of the group still to show");
+    while (await more.count()) await more.first().evaluate((b) => b.click());
+    assert.deepEqual(await ends(batches.page), once, "every event of the group shown");
+  } finally {
+    await batches.ctx.close();
+  }
   const top = await open({ count: 6, sync: true });
   try {
     await top.page.waitForSelector("[data-spine-end]");

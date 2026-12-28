@@ -123,7 +123,19 @@ function readerAt(box: HTMLElement): ReaderAt | null {
  * near the window alone (near-rows.tsx). Closing the group unmounts
  * this, so a reopen starts at one batch.
  */
-function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNode; lead?: ReactNode }) {
+function WindowedMembers({
+  id,
+  members,
+  lead,
+  foot,
+}: {
+  id?: string;
+  members: ReactNode;
+  lead?: ReactNode;
+  /** What stands under the list. `whole`: the list reaches the group's oldest
+   *  event, with no member still to show or to read. */
+  foot: (whole: boolean) => ReactNode;
+}) {
   const list = useMemo(() => flatMembers(members), [members]);
   const [shown, setShown] = useState(GROUP_MEMBER_BATCH);
   const [near, setNear] = useState(0);
@@ -214,43 +226,46 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
     [list],
   );
   return (
-    <div
-      ref={box}
-      id={id}
-      className="flex flex-col gap-2"
-      data-group-members={list.length}
-      data-group-members-drawn={windowed ? near : drawn}
-    >
-      {lead}
-      {windowed ? (
-        <NearRows
-          count={list.length}
-          row={row}
-          on
-          upTo={Math.min(GROUP_MEMBER_BATCH, list.length)}
-          start={Math.max(0, (reader.current?.first ?? revealAt) - 8)}
-          must={revealAt}
-          handle={handle}
-          onCount={setNear}
-          inGroup
-        />
-      ) : hasMore ? (
-        list.slice(0, drawn)
-      ) : (
-        list
-      )}
-      {hasMore && (
-        <div ref={sentinelRef} data-group-more="" className="flex justify-center pl-5">
-          <button
-            type="button"
-            onClick={() => setShown(drawn + GROUP_MEMBER_BATCH)}
-            className="rounded-md border border-teal-600/40 px-3 py-1.5 text-xs font-medium text-teal-600 hover:bg-teal-600/10 dark:border-teal-400/40 dark:text-teal-400 dark:hover:bg-teal-400/10"
-          >
-            {`Show the next ${next.toLocaleString("en-US")} grouped ${next === 1 ? "event" : "events"}`}
-          </button>
-        </div>
-      )}
-    </div>
+    <>
+      <div
+        ref={box}
+        id={id}
+        className="flex flex-col gap-2"
+        data-group-members={list.length}
+        data-group-members-drawn={windowed ? near : drawn}
+      >
+        {lead}
+        {windowed ? (
+          <NearRows
+            count={list.length}
+            row={row}
+            on
+            upTo={Math.min(GROUP_MEMBER_BATCH, list.length)}
+            start={Math.max(0, (reader.current?.first ?? revealAt) - 8)}
+            must={revealAt}
+            handle={handle}
+            onCount={setNear}
+            inGroup
+          />
+        ) : hasMore ? (
+          list.slice(0, drawn)
+        ) : (
+          list
+        )}
+        {hasMore && (
+          <div ref={sentinelRef} data-group-more="" className="flex justify-center pl-5">
+            <button
+              type="button"
+              onClick={() => setShown(drawn + GROUP_MEMBER_BATCH)}
+              className="rounded-md border border-teal-600/40 px-3 py-1.5 text-xs font-medium text-teal-600 hover:bg-teal-600/10 dark:border-teal-400/40 dark:text-teal-400 dark:hover:bg-teal-400/10"
+            >
+              {`Show the next ${next.toLocaleString("en-US")} grouped ${next === 1 ? "event" : "events"}`}
+            </button>
+          </div>
+        )}
+      </div>
+      {foot(!hasMore && asMember(list[list.length - 1]) != null)}
+    </>
   );
 }
 
@@ -387,7 +402,7 @@ export function GroupFrame({
 }: {
   open: boolean;
   /** The list's last row: on a timeline that ends on the protocol's disc the
-   *  group draws it under its last pill, open or closed. */
+   *  group draws it under its last pill: closed, or open down to its oldest event. */
   isLast?: boolean;
   /** False where the timeline holds the group open (a permalink into it, a
    *  date filter splitting it, newer than the cut): no control closes it. */
@@ -486,14 +501,22 @@ export function GroupFrame({
         <GroupHideContext.Provider value={canClose ? hide : null}>
           {canClose && head(true)}
           <GroupEndsLineContext.Provider value={!!disc}>
-            <WindowedMembers id={membersId} members={members} lead={membersLead} />
+            <WindowedMembers
+              id={membersId}
+              members={members}
+              lead={membersLead}
+              foot={(whole) => (
+                <>
+                  {canClose && (
+                    <div className="group-pill-row relative h-7" data-group-pill-row="foot">
+                      <div className="group-pill-seat">{pill(true)}</div>
+                    </div>
+                  )}
+                  {whole && disc}
+                </>
+              )}
+            />
           </GroupEndsLineContext.Provider>
-          {canClose && (
-            <div className="group-pill-row relative h-7" data-group-pill-row="foot">
-              <div className="group-pill-seat">{pill(true)}</div>
-            </div>
-          )}
-          {disc}
         </GroupHideContext.Provider>
       ) : (
         // The dotted stretch below the group's node runs on through the
