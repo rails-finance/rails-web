@@ -60,6 +60,8 @@ export async function copies(entry, prefix) {
       const pane = await underMore(page);
       const before = await page.evaluate(() => window.probe.asked.length);
       await page.getByRole("button", { name: "Share and export" }).first().click();
+      // The opened menu can still move, and a press that starts on a moving row is no click.
+      await page.waitForTimeout(400);
       await page.getByText("Copy as Markdown for LLMs").first().click();
       await page.waitForFunction(() => window.probe.copied.length > 0);
       const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
