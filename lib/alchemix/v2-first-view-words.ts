@@ -42,6 +42,11 @@ export const ALCHEMIX_V2_FIRST_VIEW = {
   owedOnly: "When Alchemix V2 was migrated to V3 on {closed}, this account held no collateral and owed {debt}.",
   empty: "When Alchemix V2 was migrated to V3 on {closed}, this account held no collateral and owed nothing.",
   debtUnread: "When Alchemix V2 was migrated to V3 on {closed}, this account held {collateral}. Its debt was not read.",
+  heldUnread:
+    "When Alchemix V2 was migrated to V3 on {closed}, this account owed {debt}. What its collateral was worth was not read.",
+  freeUnread:
+    "When Alchemix V2 was migrated to V3 on {closed}, this account owed nothing. What its collateral was worth was not read.",
+  bothUnread: "Alchemix V2 was migrated to V3 on {closed}. What this account held and owed then was not read.",
   borrowed: " It had borrowed {minted} since {since}.",
   /** The note's lines. */
   heldAs: "The collateral was {shares}.",

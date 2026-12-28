@@ -83,20 +83,25 @@ export function AlchemixV2FirstView({
   const unread = held.length === 0 && (short.length > 0 || p.readStale || p.collateral.some((c) => c.readStale));
   const minted = economics?.debt.lifetimeInflow ?? 0;
   const said = !d
-    ? W.debtUnread
-    : held.length > 0 || unread
+    ? unread
+      ? W.bothUnread
+      : W.debtUnread
+    : unread
       ? owes
-        ? W.held
-        : W.heldFree
-      : owes
-        ? W.owedOnly
-        : W.empty;
+        ? W.heldUnread
+        : W.freeUnread
+      : held.length > 0
+        ? owes
+          ? W.held
+          : W.heldFree
+        : owes
+          ? W.owedOnly
+          : W.empty;
   const words = said + (minted > 0 && events.length > 0 ? W.borrowed : "");
   const values: Record<string, ReactNode> = {
     closed: closedOn(p.closedAt),
-    collateral: unread
-      ? NOT_READ
-      : held.length > 0
+    collateral:
+      held.length > 0
         ? plain(
             (short.length > 0 ? W.atLeast : "{collateral}").replace(
               "{collateral}",
