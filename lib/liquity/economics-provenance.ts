@@ -85,7 +85,7 @@ export const troveOpenForProv = (opened: string, closed: string): Provenance => 
   kind: "derived",
   words: TROVE_NOTES.openFor,
   summary:
-    "Open for — the time from the trove's opening to the day it closed or was liquidated, in days up to 90, months up to two years, then years.",
+    "How long it was open — the time from the trove's opening to the day it closed or was liquidated, in days up to 90, months up to two years, then years.",
   via: "the trove's first event and the event that ended it",
   formula: "closing date − opening date",
   inputs: [

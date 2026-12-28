@@ -37,7 +37,6 @@ export interface AaveFamilyFirstViewWords {
     closedUnread?: string;
     liquidatedUnread?: string;
   };
-  openFor: string;
   openForTip: string;
   /** Where only the first and last events' dates are known. */
   firstToLast: string;
@@ -96,13 +95,12 @@ export function aaveFamilyFirstViewWords(
       liquidated: `This account on ${protocol} was liquidated on {ended}. ${peaks}`,
     },
     liquidatedThenClosed: `This account on ${protocol} was liquidated on {liquidated} and closed on {ended}. ${peaks}`,
-    liquidatedUndated: `This account on ${protocol} was closed on {ended} and has been liquidated. ${peaks}`,
+    liquidatedUndated: `This account on ${protocol} has been liquidated, and was closed on {ended}. ${peaks}`,
     sinceReopened: (text) =>
       text.replace(
         peaks,
         "Since it was last opened, on {opened}, it supplied at most {supplied} and owed at most {debt}.",
       ),
-    openFor: "Open for",
     openForTip: "From the account's first event to the event that left it holding nothing.",
     openForLastTip: (n) =>
       `From the event that last opened the account to the event that left it holding nothing. It has been opened ${n} times.`,

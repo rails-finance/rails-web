@@ -54,7 +54,6 @@ export const LIDO_LEND_FIRST_VIEW = {
   },
   sinceReopened: (text: string) => `Since it last opened on {opened}, ${text[0].toLowerCase()}${text.slice(1)}`,
   unstated: "an unstated amount",
-  openFor: "Open for",
   openForTip: "From the position's first event to the event that left it holding nothing.",
   openForLastTip: "From the event that last opened the position to the event that left it holding nothing.",
   paid: "Interest paid",

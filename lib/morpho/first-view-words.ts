@@ -55,7 +55,6 @@ export const MORPHO_FIRST_VIEW = {
     text
       .replace("The most it held", "Since it last opened on {opened}, the most it held")
       .replace("it never borrowed", "it did not borrow"),
-  openFor: "Open for",
   openForTip:
     "From the position's first event to the event that left it holding nothing, over each time it was open. A new deposit by the wallet in this market reopens it.",
   openForLastTip:

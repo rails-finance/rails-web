@@ -35,7 +35,8 @@ import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-his
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import { usdPrice } from "@/lib/makerdao/price-format";
 import { MakerdaoFirstView } from "@/components/protocol/makerdao/makerdao-first-view";
 import { makerVaultNotice } from "@/components/protocol/makerdao/makerdao-vault-lines";
@@ -621,6 +622,7 @@ export default function MakerVaultDetailView({
       auctions={vaultHistory.auctions}
       ilkAt={vaultHistory.ilkAt}
       priceAssets={closed ? (closing?.assets ?? []) : priceAssets}
+      pricesPending={!closed && !chainSettled}
       pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
       readAt={cardView.atBlock === chainState?.atBlock ? blockTimeOf(chainState) : null}
       menu={

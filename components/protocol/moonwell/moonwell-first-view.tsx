@@ -32,12 +32,13 @@ import {
 import {
   ctokenUnpriced,
   ctokenClosedFigures,
+  ctokenClosedOn,
   ctokenLifeRead,
   ctokenOverviewSlots,
   sinceOpened,
   withAgain,
 } from "@/components/shared/first-view/ctoken-overview";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { computeMoonwellCardCaptions, type MoonwellCardCaptions } from "@/lib/moonwell/economics";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
@@ -79,6 +80,8 @@ export interface MoonwellFirstViewProps {
   /** The page's loaded events, which a debt the read finds is looked for in. */
   history?: LoadedHistory;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
@@ -164,6 +167,7 @@ export function MoonwellFirstView({
   flows: loaded,
   history,
   priceAssets,
+  pricesAt,
   menu,
 }: MoonwellFirstViewProps) {
   const { kept, release } = useUnreadAtShow(
@@ -257,10 +261,13 @@ export function MoonwellFirstView({
           said: saidSides(v, card),
           closedHeadlines: PEAKS,
           peakUnpriced: headUnpriced(card, PEAKS),
+          closedOn: ctokenClosedOn(r, W),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Moonwell")),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
           priceAssets,
+          pricesAt,
+          pricesPending: v.status === "open" && live === null,
           menu,
         })
       : null;

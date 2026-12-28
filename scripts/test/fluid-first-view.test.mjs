@@ -112,7 +112,10 @@ test("a position with no debt has no ratio, glance or bar", () => {
 });
 
 test("a closed position states its latest life", () => {
-  has("closed", "was closed on 16 Mar 2024. The most it held was 63.65 ETH and the most it owed was 151.8K USDC.");
+  has(
+    "closed",
+    "was closed on 16 Mar 2024, after 17 days . The most it held was 63.65 ETH and the most it owed was 151.8K USDC.",
+  );
   has("closed", "645.32 USDC");
   lacks("closed", "Collateral seized");
   has("neverBorrowed", "The most it held was 193.96 sUSDe, and it never borrowed.");
@@ -122,8 +125,8 @@ test("a closed position states its latest life", () => {
 });
 
 test("Liquidated where the latest life holds a liquidation, its owner's closing included", () => {
-  has("ownerClosed", "was liquidated and then closed on 31 Jan 2026.");
-  has("laterClosed", "was liquidated on 31 Jan 2026 and closed on 1 Feb 2026.");
+  has("ownerClosed", "was liquidated and then closed on 31 Jan 2026, after 79 days .");
+  has("laterClosed", "was liquidated on 31 Jan 2026 and closed on 1 Feb 2026, after 80 days .");
   lacks("ownerClosed", "For the owner");
   assert.equal(got.lives.ownerClosed.endedBy, "owner");
   assert.equal(got.lives.ownerClosed.liquidations, 10);
@@ -141,7 +144,7 @@ test("Closed where only an earlier life was liquidated, which one line tells", (
 });
 
 test("without the whole history no peak or date is stated", () => {
-  has("closedUnread", "ended on 3 Feb 2025 after a liquidation.");
+  has("closedUnread", "ended on 3 Feb 2025 (opening not read) after a liquidation.");
   lacks("closedUnread", "The most it held");
   lacks("closedUnread", "999");
   has("openUnread", "It has been liquidated 4 times.");
@@ -150,7 +153,7 @@ test("without the whole history no peak or date is stated", () => {
 });
 
 test("the vault's read settles the status unless the index read a later block", () => {
-  has("emptied", "was closed on 16 Mar 2024.");
+  has("emptied", "was closed on 16 Mar 2024, after 17 days .");
   assert.deepEqual(got.liveView, ["closed", "open"]);
 });
 

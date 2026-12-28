@@ -32,13 +32,14 @@ import {
 import {
   ctokenUnpriced,
   ctokenClosedFigures,
+  ctokenClosedOn,
   ctokenLifeRead,
   ctokenOverviewSlots,
   sinceOpened,
   withAgain,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { PositionCardSlots } from "@/components/shared/position-card";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { computeCompoundV2CardCaptions, type CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
@@ -92,6 +93,8 @@ export interface CompoundV2FirstViewProps {
   /** The page's loaded events, which a debt the read finds is looked for in. */
   history?: LoadedHistory;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
@@ -205,6 +208,7 @@ export function CompoundV2FirstView({
   flows: loaded,
   history,
   priceAssets,
+  pricesAt,
   menu,
 }: CompoundV2FirstViewProps) {
   const landed = useMemo<Told>(() => {
@@ -320,10 +324,13 @@ export function CompoundV2FirstView({
           unreadAssets: { collateral: unreadSide(v.supplies), debt: unreadSide(v.borrows) },
           closedHeadlines: PEAKS,
           peakUnpriced: v.peakWithheld || headUnpriced(card, PEAKS),
+          closedOn: ctokenClosedOn(r, W),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Compound")),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
           priceAssets,
+          pricesAt,
+          pricesPending: v.status === "open" && live === null,
           menu,
         })
       : null;

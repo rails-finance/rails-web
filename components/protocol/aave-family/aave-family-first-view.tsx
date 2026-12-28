@@ -13,7 +13,7 @@ import {
   FirstViewWithReceipts,
   firstToLastFigure,
   liquidationNote,
-  openForFigure,
+  endedOn,
   type CardFigure,
   NO_FIGURE_WHY,
 } from "@/components/shared/first-view/card-extras";
@@ -24,7 +24,7 @@ import {
   type FirstViewFigure,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { Provenance } from "@/components/shared/provenance";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
@@ -103,6 +103,8 @@ interface AccountProps {
   /** A line under the summary. */
   note?: ReactNode;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   /** `priceAssets` are still being read. */
   pricesPending?: boolean;
   menu: ReactNode;
@@ -111,8 +113,7 @@ interface AccountProps {
   /** The card's closed heads, where they are not `peak-supplied` and
    *  `peak-debt` (Compound V2's `peak-collateral`). */
   closedHeadlines?: readonly [string, string];
-  /** A closed account's figures, in place of how long it was open and how
-   *  many times (a family whose flows state its lifetime interest). */
+  /** A closed account's figures (a family whose flows state its lifetime interest). */
   closedFigures?: FirstViewFigure[];
   /** Panel rows that open under a headline's press, by the head's id, beside
    *  the supplies that back no borrowing. */
@@ -144,6 +145,8 @@ export interface AaveFamilyFirstViewProps extends AccountProps {
 export interface AaveFamilySlotsProps extends AccountProps {
   words: AaveFamilyFirstViewWords;
   life?: undefined;
+  /** The day the account closed, as its sentence says it (`endedOn`). */
+  closedOn: (day: string) => ReactNode;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -169,19 +172,21 @@ export function aaveFamilyUnpriced(
   };
 }
 
-/** A closed account's figure: how long it was open the last time. */
+/** A closed account's figure where the page does not know its lives: its first
+ *  event to its last. */
 function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
   const { words: w, life, openedAt, lastEventAt: last } = p;
-  return [
-    !life && openedAt != null && last != null && last >= openedAt
-      ? firstToLastFigure({ from: openedAt, to: last }, { label: w.firstToLast, tip: w.firstToLastTip })
-      : openForFigure(life, {
-          label: w.openFor,
-          tip: life && life.opened > 1 ? w.openForLastTip(life.opened) : w.openForTip,
-          unread: w.unread,
-        }),
-  ];
+  return !life && openedAt != null && last != null && last >= openedAt
+    ? [firstToLastFigure({ from: openedAt, to: last }, { label: w.firstToLast, tip: w.firstToLastTip })]
+    : [];
 }
+
+/** The day the account closed, and how long it had been open: the day alone
+ *  where `closedFigures` states the span of its events. */
+const closedOn = (p: AaveFamilyFirstViewProps, day: string): ReactNode =>
+  !p.life && closedFigures(p).length > 0
+    ? day
+    : endedOn(day, p.life, p.life && p.life.opened > 1 ? p.words.openForLastTip(p.life.opened) : p.words.openForTip);
 
 /** How a closed account ended, in words: from its last life, else from the
  *  liquidations and the last event the page knows. */
@@ -298,7 +303,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
                 ? words.ended.closedNoDebt
                 : words.ended.closed),
         {
-          ended: how ? day(how.ended) : (ended ?? "—"),
+          ended: p.life === undefined ? p.closedOn(ended ?? "—") : closedOn(p, day(how?.ended)),
           liquidated: day(how?.liquidated),
           opened: day(p.life?.from),
           supplied: said?.[closedColl] ?? coll,
@@ -310,7 +315,12 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
     foot: {
       readBlock: chain?.blockNumber ?? null,
       readAt: blockTimeOf(chain),
-      prices: { assets: p.priceAssets, pending: p.pricesPending, subject: p.noun },
+      prices: {
+        assets: p.priceAssets,
+        pending: p.pricesPending,
+        subject: p.noun,
+        ...(p.pricesAt ? { at: p.pricesAt } : {}),
+      },
     },
   });
   return slots && said

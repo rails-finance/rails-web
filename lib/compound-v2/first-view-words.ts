@@ -27,20 +27,20 @@ export const COMPOUND_V2_FIRST_VIEW = {
       "This account on Compound V2 was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.",
     /** An account that emptied and filled again: its peaks are the whole
      *  history's, so the sentence names none. */
-    closedLast: "This account on Compound V2 was closed on {ended}, after it last started again from nothing.",
-    liquidatedLast: "This account on Compound V2 was liquidated on {ended}, after it last started again from nothing.",
+    closedLast:
+      "This account on Compound V2 was closed on {ended}, counted from when it last started again from nothing.",
+    liquidatedLast:
+      "This account on Compound V2 was liquidated on {ended}, counted from when it last started again from nothing.",
     /** The history not read: whether the peaks are the last life's is not
      *  known, so the sentence names none. */
     closedUnread: "This account on Compound V2 was closed on {ended}.",
     liquidatedUnread: "This account on Compound V2 was liquidated on {ended}.",
   },
-  openFor: "Open for",
   openForTip: "From the event that last left the account holding something to the event that emptied it.",
   firstToLast: "First to last event",
   firstToLastTip: "From the account's first event to its last. Any time it stood empty in between is included.",
   lives: "Times opened",
   livesTip: "How many times the account was emptied and started again.",
-  dustLeft: "The account's events leave a cent or more in a market, so no event emptied it.",
   unread: "The page has not read the account's whole history, so this figure is not shown.",
   /** The supplied side as the summary names it. */
   suppliedTerm: "supplied assets",

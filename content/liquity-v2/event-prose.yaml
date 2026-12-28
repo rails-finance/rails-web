@@ -1113,10 +1113,6 @@ trove_words:
     Peak debt
   first_view_tip_peak_debt: |-
     The most debt the Trove owed at any point: {debt_peak} {debt_symbol}.
-  first_view_open_for: |-
-    Open for
-  first_view_tip_open_for: |-
-    From its opening on {opened} to its last activity on {closed}.
   first_view_last_rate: |-
     Last rate
   first_view_tip_last_rate: |-
@@ -1140,7 +1136,7 @@ trove_words:
   first_view_tip_unread_history: |-
     The page has not read the Trove's whole history, so this figure is not shown.
   first_view_summary_closed: |-
-    This Trove on Liquity V2 ({coll_symbol} branch) was open from {opened} to {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
+    This Trove on Liquity V2 ({coll_symbol} branch) opened on {opened} and closed on {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
   first_view_summary_liquidated: |-
     This Trove on Liquity V2 ({coll_symbol} branch) opened on {opened} and was liquidated on {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
   # The summary as the Trove's history (FirstViewSlots.history): each fact a

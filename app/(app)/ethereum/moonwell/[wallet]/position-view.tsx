@@ -60,6 +60,7 @@ import { moonwellExports } from "@/components/protocol/moonwell/moonwell-export-
 import { moonwellExportPage } from "@/lib/moonwell/export-events";
 import { computeMoonwellCardCaptions, moonwellLifetimeWithOpening } from "@/lib/moonwell/economics";
 import { useMoonwellFlows, type MoonwellFixturePrices } from "@/hooks/useMoonwellFlows";
+import { moonwellClosingPrices } from "@/lib/moonwell/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { moonwellPriceProv } from "@/lib/moonwell/position-provenance";
@@ -304,9 +305,10 @@ export default function MoonwellPositionView({
   const identityText = () => positionTitle("Moonwell", named);
   const name = positionName(named).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
+  const closing = closed ? moonwellClosingPrices(moonwellEvents) : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session="moonwell"
       wallet={wallet}
       owner={{ wallet, position: {} }}
@@ -361,7 +363,8 @@ export default function MoonwellPositionView({
               captions={captions ?? undefined}
               flows={flows}
               history={history}
-              priceAssets={stripAssets}
+              priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+              pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
               menu={
                 <DetailMenu
                   pill={{ noun }}

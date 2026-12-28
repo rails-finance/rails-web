@@ -12,7 +12,8 @@ import {
   type LiquityForkTroveSeed,
 } from "@/hooks/useLiquityForkTrove";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
-import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { DetailMenu } from "@/components/shared/position-card";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
@@ -273,7 +274,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
             room={chain ? forkRoomToBorrow(chain) : null}
             surplus={surplus}
             shutdown={shutdown}
-            priceAssets={closing?.assets ?? assets}
+            priceAssets={closed ? (closing?.assets ?? []) : assets}
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
             readBlock={chain?.blockNumber ?? null}
             readAt={blockTimeOf(chain)}

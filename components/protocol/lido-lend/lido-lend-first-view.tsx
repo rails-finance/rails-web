@@ -17,11 +17,11 @@ import { Check, Hash, Landmark } from "lucide-react";
 import { lidoLendCardSlots } from "@/components/protocol/lido-lend/lido-lend-position-card";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import {
+  type CardFigure,
   cardFirstViewSlots,
+  endedOn,
   FirstViewWithReceipts,
   lifeUnread,
-  openForFigure,
-  type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
@@ -32,7 +32,7 @@ import {
   type FirstViewFigure,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -295,11 +295,6 @@ function closedFigures(
   ) => (n == null ? { label, value: "—", tip: missing } : { label, value: amount(n, sym, info, digits), tip });
   const taken = life ? life.liquidations.length + life.settlements.length > 0 : status !== "closed";
   return [
-    openForFigure(life, {
-      label: W.openFor,
-      tip: life?.reopened ? W.openForLastTip : W.openForTip,
-      unread: missing,
-    }),
     ...(side === "borrow"
       ? [
           ...(life?.peakDebt === 0
@@ -345,7 +340,12 @@ function endedSummary(
   lastEvent: number | null,
 ): ReactNode {
   const on = (at: number | null | undefined) => (at ? formatDate(at) : "—");
-  if (!life) return fillNodes(W.how.unread[status], { market: m.label, ended: on(lastEvent) }, NAME);
+  if (!life)
+    return fillNodes(
+      W.how.unread[status],
+      { market: m.label, ended: endedOn(on(lastEvent), null, W.openForTip) },
+      NAME,
+    );
   const lastLiquidation = life.liquidations.at(-1)?.at;
   const how =
     life.endedBy === "liquidation"
@@ -361,7 +361,7 @@ function endedSummary(
     `${how} ${life.reopened ? W.sinceReopened(most) : most}`,
     {
       market: m.label,
-      ended: on(life.to),
+      ended: endedOn(on(life.to), life, life.reopened ? W.openForLastTip : W.openForTip),
       liquidated: on(lastLiquidation),
       opened: formatDate(life.from),
       coll: life.peakCollateral != null ? said(life.peakCollateral, m.collateral.symbol) : W.unstated,
@@ -386,10 +386,19 @@ export interface LidoLendFirstViewProps {
    *  part of it. */
   rows: readonly LidoLendFlowRow[] | null;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
-export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, menu }: LidoLendFirstViewProps) {
+export function LidoLendFirstView({
+  p: served,
+  live: read,
+  rows,
+  priceAssets,
+  pricesAt,
+  menu,
+}: LidoLendFirstViewProps) {
   const { p, live, m, side, open, life, status } = useTold(served, read, rows);
   const L = m.loan.symbol;
   const C = m.collateral.symbol;
@@ -450,7 +459,12 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     foot: {
       readBlock: open ? (live?.market.blockNumber ?? null) : null,
       readAt: blockTimeOf(live?.market),
-      prices: { assets: priceAssets, subject: POSITION_NOUN["lido-lend"] },
+      prices: {
+        assets: priceAssets,
+        pending: open && read === null,
+        subject: POSITION_NOUN["lido-lend"],
+        ...(pricesAt ? { at: pricesAt } : {}),
+      },
     },
   });
   if (!slots) return null;

@@ -806,11 +806,13 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     <CopyProse prose={prose} className="" />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
-                  {figures.map((f) => (
-                    <Figure key={f.label} figure={f} />
-                  ))}
-                </div>
+                {figures.length > 0 && (
+                  <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
+                    {figures.map((f) => (
+                      <Figure key={f.label} figure={f} />
+                    ))}
+                  </div>
+                )}
               </div>
               {outcome && slots.more && <div data-first-view-more-table="">{slots.more}</div>}
               {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
@@ -825,18 +827,21 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                   {foot.readBlock != null && (
                     <FootBlock block={foot.readBlock} at={foot.readAt} takenAt={foot.takenAt} />
                   )}
-                  <span className="flex items-center" data-position-strip="">
-                    <LatestPrices
-                      assets={foot.prices.assets}
-                      reason={foot.prices.reason}
-                      bare
-                      iconOnly
-                      oneLine
-                      pending={foot.prices.pending}
-                      subject={foot.prices.subject}
-                      {...(foot.prices.at ? { at: foot.prices.at } : {})}
-                    />
-                  </span>
+                  {/* A closed position with no price at its closing block draws no control. */}
+                  {!(outcome && foot.prices.assets.length === 0 && foot.prices.reason == null) && (
+                    <span className="flex items-center" data-position-strip="">
+                      <LatestPrices
+                        assets={foot.prices.assets}
+                        reason={foot.prices.reason}
+                        bare
+                        iconOnly
+                        oneLine
+                        pending={foot.prices.pending}
+                        subject={foot.prices.subject}
+                        {...(foot.prices.at ? { at: foot.prices.at } : {})}
+                      />
+                    </span>
+                  )}
                 </span>
                 {foot.counters && <PositionCardMeta {...foot.counters} />}
               </div>

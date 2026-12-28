@@ -56,11 +56,11 @@ test("LlamaLend: a bar while the live read is out, and why where it failed", () 
 });
 
 test("LlamaLend: a closed position states its latest loan", () => {
-  has("llRepaid", "was closed on 15 Jun 2024, its debt repaid. The most it held was 387.41 wstETH");
+  has("llRepaid", "was closed on 15 Jun 2024, after 65 days , its debt repaid. The most it held was 387.41 wstETH");
   has("llRepaid", "7.5K crvUSD");
   lacks("llRepaid", "Collateral seized");
   has("llSeveral", "On its last loan, opened on 1 Apr 2024, the most it held was 141.5K crvUSD");
-  has("llLiquidated", "was liquidated on 6 Dec 2025.");
+  has("llLiquidated", "was liquidated on 6 Dec 2025, after 4 months .");
   has("llLiquidated", "16.32 WETH , 56.5K crvUSD");
   // The partial liquidation's row states no debt after it: the loan owed at
   // least what that liquidation cleared.
@@ -88,7 +88,7 @@ test("LlamaLend: an open loan liquidated in part says so, and says less without 
 });
 
 test("LlamaLend: without the loan's end the overview gives no peak and says why", () => {
-  has("llUnread", "ended on 6 Dec 2025 after a liquidation. Open for");
+  has("llUnread", "ended on 6 Dec 2025 (opening not read) after a liquidation.");
   has("llUnread", "has not read the position's whole history");
   has("llUnended", "No event listed here leaves the loan without debt");
   for (const k of ["llUnread", "llUnended"]) lacks(k, "The most it");
@@ -143,12 +143,12 @@ test("f(x): a closed position states its latest loan", () => {
   has("fxClosed", "On its last loan, opened on 29 Sep 2026, the most it held was 0.04 WBTC");
   has("fxClosed", "0.00000215 WBTC");
   lacks("fxClosed", "Collateral seized");
-  has("fxLiquidated", "was liquidated on 3 Feb 2025. On its last loan, opened on 20 Jan 2025");
+  has("fxLiquidated", "was liquidated on 3 Feb 2025, after 14 days . On its last loan, opened on 20 Jan 2025");
   has("fxLiquidated", "0.15 stETH Debt cleared");
   // 369.81 repaid and 1.23 written off.
   has("fxLiquidated", "371.05 fxUSD");
   has("fxLiquidated", "kept the 803.821 fxUSD borrowed on its last loan and not repaid");
-  has("fxPoolLiquidated", "was liquidated on 19 Mar 2025. The most it held");
+  has("fxPoolLiquidated", "was liquidated on 19 Mar 2025, after 55 days . The most it held");
 });
 
 test("f(x): an earlier loan's liquidations are told in the note", () => {
@@ -166,7 +166,7 @@ test("f(x): an open loan that was liquidated says whether that ended its borrowi
 });
 
 test("f(x): without the loan's rows the overview gives no peak and says why", () => {
-  has("fxUnread", "ended on 9 Apr 2026 after a liquidation.");
+  has("fxUnread", "ended on 9 Apr 2026 (opening not read) after a liquidation.");
   has("fxUnread", "has not read the position's whole history");
   has("fxNoEvents", "This position on f(x) (WBTC) is closed.");
   has("fxNoEvents", "has no recorded events");
@@ -220,7 +220,8 @@ test("Lido Lend: the open borrow overview says what it holds and how far the liq
   lacks("lidoOpen", "settlement queue");
   has("lidoOpen", "Liquidates at");
   has("lidoOpen", "103.90 wstETH");
-  assert.equal(pending("lidoReading"), 4);
+  // Four figures and the price list.
+  assert.equal(pending("lidoReading"), 5);
   assert.equal(pending("lidoFailed"), 0);
   has("lidoFailed", "LTV not read Liquidates at not read Borrow APY not read");
   lacks("lidoFailed", "would have to fall");
@@ -229,7 +230,8 @@ test("Lido Lend: the open borrow overview says what it holds and how far the liq
 test("Lido Lend: a supply and vault shares have their own overview", () => {
   has("lidoLender", "has 145.00 WETH supplied, interest included.");
   has("lidoLender", "1.49%");
-  assert.equal(pending("lidoLenderReading"), 1);
+  // The figure and the price list.
+  assert.equal(pending("lidoLenderReading"), 2);
   has("lidoVault", "has 20.33 WETH in the market's lender vault, interest included.");
   has("lidoVault", "0.25 WETH");
   has("lidoBoth", "The account also has 145.00 WETH supplied to the market.");
@@ -242,18 +244,18 @@ test("Lido Lend: a closed position states its latest life", () => {
   has("lidoSettled", "Settled 4 Dec 2026");
   has(
     "lidoSettled",
-    "was closed by a settlement on 4 Dec 2026. The most it had in the market's lender vault was 32.80 WETH.",
+    "was closed by a settlement on 4 Dec 2026, after 1 day . The most it had in the market's lender vault was 32.80 WETH.",
   );
   has("lidoSettled", "2.00 wstETH");
   has(
     "lidoLiquidated",
-    "was liquidated on 5 Dec 2026. The most it held was 15.00 wstETH and the most it owed was 17.80 WETH.",
+    "was liquidated on 5 Dec 2026, after 2 days . The most it held was 15.00 wstETH and the most it owed was 17.80 WETH.",
   );
   // The settlement's 2 wstETH and 2.439 WETH, and the liquidation's 13 and 15.361.
   has("lidoLiquidated", "15.00 wstETH Debt cleared");
   has("lidoClosed", "The most it held was 0.50 wstETH, and it did not borrow.");
   lacks("lidoClosed", "Peak debt");
-  has("lidoUnread", "ended on 5 Dec 2026 after a liquidation.");
+  has("lidoUnread", "ended on 5 Dec 2026 (opening not read) after a liquidation.");
   lacks("lidoUnread", "The most it");
 });
 

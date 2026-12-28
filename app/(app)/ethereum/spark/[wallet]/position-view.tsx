@@ -89,6 +89,7 @@ import {
   sparkLifetimeWithOpening,
 } from "@/lib/spark/economics";
 import { sparkViewWithLiveRead } from "@/lib/spark/chain-position-view";
+import { sparkClosingPrices } from "@/lib/spark/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { sparkTrail } from "@/components/protocol/spark/spark-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -562,9 +563,10 @@ export default function SparkPositionDetail({
   const identityText = () => positionTitle("SparkLend", { noun, id: wallet });
   const name = positionName({ noun, id: wallet }).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
+  const closing = closed ? sparkClosingPrices(sparkEvents, servedFolders) : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session="spark"
       wallet={wallet}
       owner={{ wallet, trail: sparkTrail(wallet), position: {} }}
@@ -612,7 +614,9 @@ export default function SparkPositionDetail({
               liquidations={liquidations}
               openedAt={openedAt}
               ended={ended}
-              priceAssets={stripAssets}
+              priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+              pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
+              pricesPending={!closed && !chainSettled}
               menu={
                 <DetailMenu
                   pill={{ noun }}

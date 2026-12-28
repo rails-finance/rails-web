@@ -18,6 +18,7 @@ import { AaveV4PositionNotice } from "@/components/protocol/aave-v4/aave-v4-posi
 import { AaveV4PositionPage } from "@/components/protocol/aave-v4/position-page";
 import { aaveV4Exports } from "@/components/protocol/aave-v4/aave-v4-export-menu";
 import { aaveV4Trail } from "@/components/protocol/aave-v4/aave-v4-trail";
+import { aaveV4ClosingPrices } from "@/lib/aave-v4/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { DetailMenu } from "@/components/shared/position-card";
@@ -79,9 +80,10 @@ export default function AaveV4PositionView({
   const levels = usePriceLevels(asking, fixtureSeries != null || levelsRead({ timeline: flows.timeline }));
   const focus = useFlowFocusValue(p.focusRoot, flows.timeline);
 
+  const closing = closed ? aaveV4ClosingPrices(p.positionEvents) : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session={SESSION}
       wallet={wallet}
       // The trail's protocol menu leads with the Aave V4 map and links the
@@ -192,7 +194,8 @@ export default function AaveV4PositionView({
                 txCount={historyComplete ? undefined : (flows.timeline?.totalTxs ?? null)}
                 riskPremium={parseRiskPremiumFraction(chainPosition?.riskPremiumRaw ?? null)}
                 owner={wallet}
-                priceAssets={stripAssets}
+                priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+                pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
                 menu={
                   <DetailMenu
                     pill={{ noun }}

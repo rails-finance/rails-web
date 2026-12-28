@@ -28,9 +28,9 @@ import {
 } from "@/components/protocol/morpho/morpho-position-explanation";
 import {
   cardFirstViewSlots,
+  endedOn,
   FirstViewWithReceipts,
   NO_FIGURE_WHY,
-  openForFigure,
 } from "@/components/shared/first-view/card-extras";
 import {
   GLANCE_NOT_READ,
@@ -394,13 +394,7 @@ export function MorphoFirstView({
             : undefined,
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
-    closedFigures: [
-      openForFigure(life?.to != null ? life : null, {
-        label: W.openFor,
-        tip: reopened ? W.openForLastTip : W.openForTip,
-        unread: W.unread,
-      }),
-    ],
+    closedFigures: [],
     outcomeLabel: W.outcome,
     liquidated: v.status === "liquidated",
     endedAt: seizedAt ?? closedAt ?? undefined,
@@ -419,7 +413,11 @@ export function MorphoFirstView({
         ),
         {
           market: v.marketLabel,
-          ended: closedAt ? formatDate(closedAt) : "—",
+          ended: endedOn(
+            closedAt ? formatDate(closedAt) : "—",
+            life?.to != null ? life : null,
+            reopened ? W.openForLastTip : W.openForTip,
+          ),
           liquidated: seizedAt ? formatDate(seizedAt) : "—",
           coll: peakColl,
           debt: peakDebt,

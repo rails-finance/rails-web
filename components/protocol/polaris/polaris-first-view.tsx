@@ -14,9 +14,9 @@ import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { ReactNode } from "react";
 import {
   cardFirstViewSlots,
+  endedOn,
   FirstViewWithReceipts,
   NO_FIGURE_WHY,
-  openForFigure,
 } from "@/components/shared/first-view/card-extras";
 import {
   glanceShare,
@@ -441,7 +441,6 @@ export function PolarisFirstView({
     );
   const surplus = v.surplus ?? 0;
   const closedFigures = (): FirstViewFigure[] => [
-    openForFigure(span, { label: W.openFor, tip: W.openForTip, unread: W.historyUnread }),
     ...(lifetime && v.status === "liquidated"
       ? [
           {
@@ -546,7 +545,7 @@ export function PolarisFirstView({
         v.status === "liquidated" ? W.ended.liquidated : v.peakDebt > 0 ? W.ended.closed : W.ended.closedNoDebt,
         {
           stable,
-          ended: ended ?? "—",
+          ended: endedOn(ended ?? "—", span, W.openForTip),
           coll: said(v.peakColl, PETH.symbol),
           debt: said(v.peakDebt, stable),
           minimum: whole(POLARIS_LIQUIDATION_RATIO),
@@ -556,7 +555,12 @@ export function PolarisFirstView({
     foot: {
       readBlock: chain?.blockNumber ?? null,
       readAt: blockTimeOf(chain),
-      prices: { assets: priceAssets, subject: noun, ...(pricesAt ? { at: pricesAt } : {}) },
+      prices: {
+        assets: priceAssets,
+        pending: open && !chain && !chainSettled,
+        subject: noun,
+        ...(pricesAt ? { at: pricesAt } : {}),
+      },
     },
   });
   if (!slots) return null;

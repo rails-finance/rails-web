@@ -50,7 +50,8 @@ import { useFxHeldReads, useFxPoolTerms, useFxPositionReads, useFxPricesAtRead }
 import { currentHolder, withHolderSpans } from "@/lib/fx/holders";
 import { fxNoTxParts } from "@/lib/fx/no-tx-parts";
 import { useFxFlows, type FxRisk } from "@/hooks/useFxFlows";
-import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oracleLegAtProv, snapOraclePriceProv } from "@/lib/fx/event-provenance";
 import { DetailMenu, type PositionCardExports } from "@/components/shared/position-card";

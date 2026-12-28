@@ -19,11 +19,11 @@ import {
 import { llamalendHasRisk } from "@/components/protocol/llamalend/llamalend-risk-slot";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import {
+  type CardFigure,
   cardFirstViewSlots,
+  endedOn,
   FirstViewWithReceipts,
   lifeUnread,
-  openForFigure,
-  type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
@@ -34,7 +34,7 @@ import {
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -188,18 +188,13 @@ function closedFigures(
   missing: string,
 ): FirstViewFigure[] {
   const dash = (label: string): FirstViewFigure => ({ label, value: "—", tip: missing });
-  if (!life) return [dash(W.openFor), dash(W.paid), ...(liquidated ? [dash(W.seized), dash(W.cleared)] : [])];
+  if (!life) return [dash(W.paid), ...(liquidated ? [dash(W.seized), dash(W.cleared)] : [])];
   const P = LLAMALEND_LIFE_PROV;
   const taken = [
     { n: life.seized, sym: v.collateralSymbol, digits: life.digits.seized },
     { n: llamalendConverted(life.convertedTaken), sym: v.borrowedSymbol, digits: life.digits.convertedTaken },
   ].filter((t) => t.n > 0);
   return [
-    openForFigure(life, {
-      label: W.openFor,
-      tip: life.reopened ? W.openForLastTip : W.openForTip,
-      unread: W.unread,
-    }),
     life.interest == null
       ? dash(W.paid)
       : {
@@ -279,6 +274,8 @@ export interface LlamalendFirstViewProps {
   /** `events` are the position's whole history. */
   historyComplete: boolean;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
@@ -289,6 +286,7 @@ export function LlamalendFirstView({
   events,
   historyComplete,
   priceAssets,
+  pricesAt,
   menu,
 }: LlamalendFirstViewProps) {
   const chain = read && llamalendHasRisk(read) ? read : null;
@@ -342,7 +340,7 @@ export function LlamalendFirstView({
             : liquidated
               ? W.ended.liquidatedUnread
               : W.ended.closedUnread,
-          { market: v.marketLabel, ended: ended ?? "—" },
+          { market: v.marketLabel, ended: endedOn(ended ?? "—", null, W.openForTip) },
           NAME,
         );
       const text = told.endedByLiquidation
@@ -350,12 +348,14 @@ export function LlamalendFirstView({
         : liquidated
           ? W.ended.liquidatedThenClosed
           : W.ended.repaid;
+      const on = (day: string) => endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip);
+      const liquidatedOn = lastLiquidation != null ? formatDate(lastLiquidation) : "—";
       return fillNodes(
         told.reopened ? W.sinceReopened(text, told.from > 0) : text,
         {
           market: v.marketLabel,
-          ended: told.to ? formatDate(told.to) : "—",
-          liquidated: lastLiquidation != null ? formatDate(lastLiquidation) : "—",
+          ended: on(told.to ? formatDate(told.to) : "—"),
+          liquidated: told.endedByLiquidation ? on(liquidatedOn) : liquidatedOn,
           opened: formatDate(told.from),
           coll: told.peakCollateral != null ? said(told.peakCollateral, v.collateralSymbol) : W.unstated,
           debt: told.peakDebt != null ? said(told.peakDebt, v.borrowedSymbol) : W.unstated,
@@ -366,7 +366,12 @@ export function LlamalendFirstView({
     foot: {
       readBlock: chain?.blockNumber ?? null,
       readAt: blockTimeOf(chain),
-      prices: { assets: priceAssets, pending: open && chainPending, subject: POSITION_NOUN.llamalend },
+      prices: {
+        assets: priceAssets,
+        pending: open && chainPending,
+        subject: POSITION_NOUN.llamalend,
+        ...(pricesAt ? { at: pricesAt } : {}),
+      },
     },
   });
   if (!slots) return null;

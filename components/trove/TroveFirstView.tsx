@@ -18,6 +18,7 @@ import { liquityV2Mcr, fmtMaxLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { spanWords } from "@/components/shared/first-view/card-extras";
 import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
 import { DelegateDeprecationNotice } from "@/components/protocol/liquity-family/delegate-deprecation";
 import { NO_FIGURE_WHY } from "@/components/shared/first-view/card-extras";
@@ -96,16 +97,6 @@ const usd = (v: number) => `$${numberText(v, { maximumFractionDigits: v >= 100 ?
 const usdCents = (v: number) => <>${numberText(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>;
 const pct = (v: number, d = 1) => `${v.toFixed(d)}%`;
 const amount = (v: number) => numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 });
-
-/** How long a Trove was open, on one scale: days to 90, months to two
- *  years, then years. */
-function openFor(from: number, to: number): string {
-  const days = Math.max(0, Math.round((to - from) / 86400));
-  if (days < 90) return `${days} ${days === 1 ? "day" : "days"}`;
-  const months = Math.round(days / 30.44);
-  if (months < 24) return `${months} months`;
-  return `${(days / 365.25).toFixed(1)} years`;
-}
 
 /** The Trove's last event that carried a rate (a close sets it to zero),
  *  with the rate and the event's coordinates for its receipt. */
@@ -772,8 +763,8 @@ function historyFacts(
 }
 
 /** A closed or liquidated Trove's slots (Miles, 17 Dec 2026): its outcome in
- *  the glance's place, its peaks as headlines their labels name, and four lifetime
- *  facts in the open figures' places (Open for for LTV, Last rate for the
+ *  the glance's place, its peaks as headlines their labels name, and three lifetime
+ *  facts in the open figures' places (Last rate for the
  *  rate, Redemptions or Collateral seized for the drop, Interest and fees
  *  paid for the yearly interest); and `ending`, how and when it ended, which
  *  closes its history. Null for an open Trove. */
@@ -819,12 +810,18 @@ function closedSlots({
   const liquidatedDebt = econ?.liquidation?.totalDebtCleared ?? 0;
   const surplus = econ?.liquidation?.totalCollateralSurplus ?? 0;
   const interest = econ ? econ.costs.totalInterestPaid + econ.costs.totalUpfrontFees : null;
-  const closedOn = endCoords ? (
-    <Prov info={troveEndedProv(endCoords.blockNumber, endCoords.txHash)} echo>
-      {formatDate(ended)}
-    </Prov>
-  ) : (
-    formatDate(ended)
+  // The day it ended, and how long it had been open.
+  const closedOn = (
+    <>
+      {endCoords ? (
+        <Prov info={troveEndedProv(endCoords.blockNumber, endCoords.txHash)} echo>
+          {formatDate(ended)}
+        </Prov>
+      ) : (
+        formatDate(ended)
+      )}
+      , after <Prov info={troveOpenForProv(formatDate(opened), formatDate(ended))}>{spanWords(ended - opened)}</Prov>
+    </>
   );
   const liquidation = econ?.liquidation;
   const liqDebt = liquidation && (
@@ -912,11 +909,6 @@ function closedSlots({
     ],
     figures: [
       {
-        label: troveWords("first_view_open_for"),
-        value: <Prov info={troveOpenForProv(formatDate(opened), formatDate(ended))}>{openFor(opened, ended)}</Prov>,
-        tip: troveWords("first_view_tip_open_for", { opened: formatDate(opened), closed: formatDate(ended) }),
-      },
-      {
         label: troveWords("first_view_last_rate"),
         value:
           last == null ? (
@@ -986,23 +978,14 @@ function closedSlots({
           : unread,
       },
     ],
-    summary: liquidated
-      ? troveWords("first_view_summary_liquidated", {
-          coll_symbol: collSymbol,
-          debt_symbol: debtSymbol,
-          coll_peak: amount(collPeak),
-          debt_peak: amount(debtPeak),
-          opened: formatDate(opened),
-          closed: formatDate(ended),
-        })
-      : troveWords("first_view_summary_closed", {
-          coll_symbol: collSymbol,
-          debt_symbol: debtSymbol,
-          coll_peak: amount(collPeak),
-          debt_peak: amount(debtPeak),
-          opened: formatDate(opened),
-          closed: formatDate(ended),
-        }),
+    summary: troveNodes(liquidated ? "first_view_summary_liquidated" : "first_view_summary_closed", {
+      coll_symbol: collSymbol,
+      debt_symbol: debtSymbol,
+      coll_peak: amount(collPeak),
+      debt_peak: amount(debtPeak),
+      opened: formatDate(opened),
+      closed: closedOn,
+    }),
   };
   return { slots, ending };
 }

@@ -51,12 +51,11 @@ export const FX_FIRST_VIEW = {
     /** The history not read, or no listed event empties the loan. */
     closedUnread: "This position on f(x) ({market}) was closed on {ended}.",
     liquidatedUnread: "This position on f(x) ({market}) ended on {ended} after a liquidation.",
-    closedUndated: "This position on f(x) ({market}) is closed.",
+    closedUndated: "This position on f(x) ({market}) is closed. Its opening was not read.",
   },
   /** An ended summary where the NFT carried an earlier loan. */
   sinceReopened: (text: string, dated: boolean) =>
     text.replace("The most it held", `On its last loan,${dated ? " opened on {opened}," : ""} the most it held`),
-  openFor: "Open for",
   openForTip: "From the event that opened the position to the event that emptied it.",
   openForLastTip: "From the event that opened the position's last loan to the event that emptied it.",
   funding: "Funding paid",

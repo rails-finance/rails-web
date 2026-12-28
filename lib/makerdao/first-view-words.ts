@@ -15,7 +15,7 @@ export const MAKER_FIRST_VIEW = {
   ended: {
     closed: "This {ilk} vault was closed on {ended}. At its peak it held {coll} against {debt} of debt.",
     moved:
-      "This {ilk} vault was closed on {ended} by moving its collateral and debt to another vault. At its peak it held {coll} against {debt} of debt.",
+      "This {ilk} vault was closed by moving its collateral and debt to another vault on {ended}. At its peak it held {coll} against {debt} of debt.",
     liquidated:
       "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}. It was open for {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
     liquidatedEmptied:
@@ -36,7 +36,6 @@ export const MAKER_FIRST_VIEW = {
     liquidatedMoved:
       "A liquidation took collateral from this vault, and what remained was moved to another vault. It still belongs to its owner and can take a new deposit.",
   },
-  openFor: "Open for",
   openForTip: "From the row that filled the vault to the row that emptied it.",
   fee: "Stability fee paid",
   feeTip: (sym: string) =>

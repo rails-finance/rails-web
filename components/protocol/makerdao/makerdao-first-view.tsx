@@ -18,7 +18,12 @@ import {
   type MakerVaultView,
 } from "@/components/protocol/makerdao/makerdao-vault-card";
 import { makerVaultNote } from "@/components/protocol/makerdao/makerdao-vault-lines";
-import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
+import {
+  cardFirstViewSlots,
+  endedOn,
+  FirstViewWithReceipts,
+  openSpan,
+} from "@/components/shared/first-view/card-extras";
 import { glanceShare, type FirstViewFigure } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -71,15 +76,9 @@ const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) =
   </Prov>
 );
 const unread = (label: string, tip: string = W.unread): FirstViewFigure => ({ label, value: "—", tip });
-const openFor = (life: MakerLife | null) =>
-  openForFigure(life, {
-    label: W.openFor,
-    tip: W.openForTip,
-    unread: W.unread,
-  });
 
 /** A closed vault's lifetime figures, "—" with why while the history is
- *  not read: how long it was open and its fee, or on a liquidated vault what
+ *  not read: its fee, or on a liquidated vault what
  *  was seized, cleared, returned and left unpaid. The liquidated vault's
  *  summary then says how long it was open, and its Debt cleared the rest. */
 function closedFigures(
@@ -92,7 +91,6 @@ function closedFigures(
   const coll = v.collateralSymbol;
   if (v.status !== "liquidated")
     return [
-      openFor(life),
       life
         ? {
             label: W.fee,
@@ -184,6 +182,8 @@ export interface MakerdaoFirstViewProps {
   priceAssets: LatestPriceAsset[];
   /** A closed vault's closing row, whose prices `priceAssets` then are. */
   pricesAt?: PricesAt;
+  /** `priceAssets` are still being read. */
+  pricesPending?: boolean;
   /** When the vault's `atBlock` was made. */
   readAt?: number | null;
   menu: ReactNode;
@@ -204,6 +204,7 @@ export function MakerdaoFirstView({
   ilkAt,
   priceAssets,
   pricesAt,
+  pricesPending,
   readAt,
   menu,
 }: MakerdaoFirstViewProps) {
@@ -254,12 +255,15 @@ export function MakerdaoFirstView({
         W.ended[endedAs],
         {
           ilk: v.ilk,
-          ended: ending ? formatDate(ending.at) : (ended ?? "—"),
+          // A liquidated vault's sentence says how long it was open in its own words.
+          ended: ((day: string) => (v.status === "liquidated" ? day : endedOn(day, life, W.openForTip)))(
+            ending ? formatDate(ending.at) : (ended ?? "—"),
+          ),
           seized: ended ?? "—",
           coll,
           debt,
           drawn: debtSym,
-          open: openFor(life).value,
+          open: life?.to != null ? openSpan({ from: life.from, to: life.to }, W.openForTip) : "—",
           minimum: W.minimum(minimum != null ? pct(minimum) : null),
         },
         "the Maker overview's summary",
@@ -267,7 +271,7 @@ export function MakerdaoFirstView({
     foot: {
       readBlock: v.atBlock ?? null,
       readAt,
-      prices: { assets: priceAssets, subject: noun, ...(pricesAt ? { at: pricesAt } : {}) },
+      prices: { assets: priceAssets, pending: pricesPending, subject: noun, ...(pricesAt ? { at: pricesAt } : {}) },
     },
   });
   if (!slots) return null;

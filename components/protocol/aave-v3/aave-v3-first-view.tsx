@@ -70,7 +70,10 @@ export function AaveV3FirstView({
   chain: AaveV3PositionChainResponse | null;
   /** The page's loaded events, which a debt the read finds is looked for in. */
   history?: LoadedHistory;
-} & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
+} & Pick<
+  AaveFamilyFirstViewProps,
+  "life" | "openedAt" | "liquidations" | "priceAssets" | "pricesAt" | "menu" | "map"
+>) {
   // A read whose calls failed carries zeros.
   const chain = served && !served.chainStale ? served : null;
   const unlisted = aaveFamilyUnlistedDebts(chain, listed.v.borrows, history, listed.v.priceByAddress);
