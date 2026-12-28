@@ -1,6 +1,7 @@
 {
   "about": "Made up: a holding that does not exist, in the made-up vault of scripts/fixtures/vault-page/morpho.json, with where the vault's asset sat at each of its events.",
   "capturedAt": "2026-12-27T23:38:27.762Z",
+  "name": "made-up.base.eth",
   "facts": {
     "family": "morpho",
     "holder": "0x9632000000000000000000000000000000000001",

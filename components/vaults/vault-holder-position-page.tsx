@@ -46,6 +46,7 @@ import {
 import { vaultFocusEvents } from "@/lib/vaults/vault-flows";
 import { HOLDER_FAMILY, HOLDER_WORDS } from "@/lib/vaults/holder-words";
 import { Users, Vault } from "lucide-react";
+import { searchedNameOf } from "@/lib/wallet/searched-name";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -59,7 +60,15 @@ const TERMS: Record<VaultHolderFamily, (f: VaultHolderFacts) => VaultHolderTerms
   morpho: morphoHolderTerms,
 };
 
-export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) {
+export function VaultHolderPositionPage({
+  data: d,
+  typedName,
+}: {
+  data: VaultHolderData;
+  /** The ENS name or Basename the page's address was typed as; the heading
+   *  shows it where the address's primary name is another or none. */
+  typedName?: string | null;
+}) {
   const { vault, asset, holder, block, timeline: life } = d;
   const terms = useMemo(() => TERMS[d.family](d), [d]);
   const coords = useMemo<VaultTimelineCoords>(
@@ -270,7 +279,12 @@ export function VaultHolderPositionPage({ data: d }: { data: VaultHolderData }) 
             session={terms.session}
             fallbackHref={terms.vaultHref}
             wallet={holder}
-            owner={{ wallet: holder, filterProtocol: null, position: { market: vault.symbol, noun } }}
+            owner={{
+              wallet: holder,
+              searchedName: searchedNameOf(typedName),
+              filterProtocol: null,
+              position: { market: vault.symbol, noun },
+            }}
             assets={priceAssets}
             priceReason={priceReason}
             tools={false}

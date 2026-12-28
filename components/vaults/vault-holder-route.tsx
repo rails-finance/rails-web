@@ -11,6 +11,7 @@ import { VaultHolderPositionPage } from "@/components/vaults/vault-holder-positi
 import { VaultHolderUnread, type HolderLookup, type HoldingUnread } from "@/components/vaults/vault-holder-unread";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { VaultHolderData } from "@/lib/vaults/holder-data";
+import { searchedNameOf } from "@/lib/wallet/searched-name";
 
 interface Props {
   session: VaultHolderTerms["session"];
@@ -27,7 +28,9 @@ interface Props {
 async function Holding(p: Props) {
   const data = await p.holding;
   if (typeof data === "string") return <VaultHolderUnread {...p} why={data} />;
-  return <VaultHolderPositionPage key={`${data.vault.address}:${data.holder}`} data={data} />;
+  return (
+    <VaultHolderPositionPage key={`${data.vault.address}:${data.holder}`} data={data} typedName={p.lookup.ensName} />
+  );
 }
 
 /** Whether the page's reads found the address in the vault, for its name and
@@ -50,6 +53,7 @@ export function VaultHolderRoute(p: Props) {
               wallet={p.lookup.address ?? undefined}
               owner={{
                 wallet: p.lookup.address,
+                searchedName: searchedNameOf(p.lookup.ensName),
                 filterProtocol: null,
                 position: { market: p.vaultSymbol, noun: POSITION_NOUN[p.session] },
               }}
