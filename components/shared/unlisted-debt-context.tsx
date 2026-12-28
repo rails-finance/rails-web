@@ -31,6 +31,23 @@ export const useUnseenDebt = () => useContext(UnseenDebtContext);
 export const unseenDebtWhy = (symbols: readonly string[], noun: "account" | "position"): string =>
   `The latest read finds debt in ${listWords([...new Set(symbols)])} that the ${noun}'s events do not show, and they do not say where it came from or when it began. So the whole debt here is not known.`;
 
+/** The debts as a past event's words take them; null with none. */
+export function unseenDebtOf(
+  debts: readonly { key?: string; symbol: string }[],
+  noun: "account" | "position" = "account",
+): UnseenDebt | null {
+  if (debts.length === 0) return null;
+  const all = debts.map((d) => ({ key: (d.key ?? "").toLowerCase(), symbol: d.symbol }));
+  return {
+    symbols: [...new Set(all.map((d) => d.symbol))],
+    why: unseenDebtWhy(
+      all.map((d) => d.symbol),
+      noun,
+    ),
+    has: ({ key, symbol }) => all.some((d) => (key && d.key ? d.key === key.toLowerCase() : d.symbol === symbol)),
+  };
+}
+
 export function UnseenDebtProvider({
   debts,
   noun = "account",
@@ -42,20 +59,18 @@ export function UnseenDebtProvider({
 }) {
   // The same debts on a later read are the same value.
   const names = debts.map((d) => `${(d.key ?? "").toLowerCase()} ${d.symbol}`).join("\n");
-  const value = useMemo((): UnseenDebt | null => {
-    if (!names) return null;
-    const all = names.split("\n").map((n) => {
-      const at = n.indexOf(" ");
-      return { key: n.slice(0, at), symbol: n.slice(at + 1) };
-    });
-    return {
-      symbols: [...new Set(all.map((d) => d.symbol))],
-      why: unseenDebtWhy(
-        all.map((d) => d.symbol),
+  const value = useMemo(
+    () =>
+      unseenDebtOf(
+        names
+          ? names.split("\n").map((n) => {
+              const at = n.indexOf(" ");
+              return { key: n.slice(0, at), symbol: n.slice(at + 1) };
+            })
+          : [],
         noun,
       ),
-      has: ({ key, symbol }) => all.some((d) => (key && d.key ? d.key === key.toLowerCase() : d.symbol === symbol)),
-    };
-  }, [names, noun]);
+    [names, noun],
+  );
   return <UnseenDebtContext.Provider value={value}>{children}</UnseenDebtContext.Provider>;
 }

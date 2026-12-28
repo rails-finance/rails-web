@@ -21,6 +21,8 @@ import {
   type BaseActivityEvent,
   type CompoundV2Context,
 } from "@/lib/shared/types/event-shape";
+import type { CompoundV2Event } from "@/lib/compound-v2/event-prose";
+import { externalActor } from "@/lib/shared/external-actor";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
@@ -71,6 +73,25 @@ export function compoundV2T1Caption(ctx: CompoundV2Context, actionLabel: string)
     lead: ctx.eventType === "transfer_out" ? COMPOUND_V2_HEAD_WORDS.to : COMPOUND_V2_HEAD_WORDS.from,
     address: ctx.counterparty,
   });
+}
+
+/** The address that acted for the owner; null where the owner did, and on a
+ *  liquidation or a seizure, whose words say it. */
+export function compoundV2ActedBy({ wallet, context: { data } }: CompoundV2Event): string | null {
+  return data.eventType === "liquidation" || data.eventType.startsWith("seize_")
+    ? null
+    : externalActor({ txFrom: data.txFrom, poolCaller: data.caller }, wallet);
+}
+
+/** An event's word with the account its explanation leaves unnamed: a
+ *  transfer's other one, a liquidator, a seizure's other party. */
+export function compoundV2NamedCaption(event: CompoundV2Event): string {
+  const ctx = event.context.data;
+  const caption = compoundV2T1Caption(ctx, event.actionLabel);
+  const { party } = compoundV2HeadSpec({ ...event, ctx, mode: "row" });
+  return party
+    ? cTokenT1Caption(caption, COMPOUND_V2_HEAD_WORDS, { lead: party.prefix, address: party.address })
+    : caption;
 }
 
 /** A row's words as it reads, its word then its amounts. */

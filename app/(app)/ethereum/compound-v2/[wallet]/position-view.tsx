@@ -41,6 +41,8 @@ import {
   WHOLE_HISTORY,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { heldTimeline, readExportPage } from "@/lib/shared/export-page";
+import { tellCompoundV2Event } from "@/lib/compound-v2/export-events";
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -74,7 +76,7 @@ import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
-import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider, unseenDebtOf } from "@/components/shared/unlisted-debt-context";
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { compoundV2PeakLines, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
@@ -444,6 +446,9 @@ export default function CompoundV2PositionView({
     return out;
   }, [view]);
 
+  const history = { events: v2Events, folders: servedFolders };
+  const unlisted = cardView == null ? [] : unlistedOf(cardView, live, history);
+  const exportScope = markdownHistoryScope(exported.window, exported.events, exported.folders);
   const exports = liveView
     ? compoundV2Exports({
         wallet,
@@ -459,8 +464,13 @@ export default function CompoundV2PositionView({
           params: { wallet },
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
-        history: markdownHistoryScope(exported.window, exported.events, exported.folders),
+        history: exportScope,
         scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
+        page: () =>
+          readExportPage(
+            heldTimeline(exported.events, exportScope),
+            tellCompoundV2Event(siblingsByTx, unseenDebtOf(unlisted)),
+          ),
       })
     : null;
 
@@ -511,9 +521,8 @@ export default function CompoundV2PositionView({
         </div>
       ),
     );
-  const history = { events: v2Events, folders: servedFolders };
   return (
-    <UnseenDebtProvider debts={cardView == null ? [] : unlistedOf(cardView, live, history)}>
+    <UnseenDebtProvider debts={unlisted}>
       <CompoundV2PositionPage
         liveOut={!chainSettled}
         wallet={wallet}

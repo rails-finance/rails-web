@@ -20,13 +20,11 @@ import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
 import { ownerPaidGas } from "@/components/shared/event-price-row";
 
-import { externalActor } from "@/lib/shared/external-actor";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { type DolomiteCoords } from "@/lib/dolomite/event-provenance";
 import { dolomiteExplainerTeaser, type DolomiteEvent } from "@/lib/dolomite/explainer-clauses";
-import { dolomiteHeadSpec } from "./dolomite-event-header";
-import { DOLOMITE_HEAD_WORDS, dolomiteT1Caption } from "@/lib/dolomite/head-words";
-import { otherAccountName } from "@/lib/dolomite/asset-catalog";
+import { dolomiteActedBy, dolomiteHeadSpec, dolomiteRowCaption } from "./dolomite-event-header";
+import { DOLOMITE_HEAD_WORDS } from "@/lib/dolomite/head-words";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useContext } from "react";
 import { useDolomiteCells } from "./dolomite-event-detail";
@@ -54,10 +52,7 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
   const mag = Math.abs(d);
   // Third-party action: the owner neither signed the tx nor was the event's
   // own party. Liquidation legs carry their own critical treatment instead.
-  const extBy =
-    isBorrowerLoss || ctx.eventType === "seize_in" || ctx.eventType === "liquidation_payout"
-      ? null
-      : externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, event.wallet);
+  const extBy = dolomiteActedBy(ctx, event.wallet);
 
   // direction "right" = tokens moving toward the protocol (balance up), "left" = toward the wallet.
   const dir = d > 0 ? ("right" as const) : ("left" as const);
@@ -134,13 +129,6 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
   // The timeline's head is words (decision 0045); the event page's card keeps
   // the head its title states.
   const page = useContext(EventPageContext) != null;
-  const ownAccount =
-    ctx.counterparty != null &&
-    event.wallet != null &&
-    ctx.counterparty === event.wallet.toLowerCase() &&
-    ctx.counterpartyAccountNumber != null
-      ? otherAccountName(ctx.counterpartyAccountNumber)
-      : undefined;
 
   const slots: EventCardSlots = {
     event: {
@@ -162,7 +150,7 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
       wallet: event.wallet,
       flows: event.flows,
     }),
-    caption: page ? event.actionLabel : dolomiteT1Caption(ctx, event.actionLabel, ownAccount),
+    caption: page ? event.actionLabel : dolomiteRowCaption(event),
     // A transfer received from another account: the sender acted. One from
     // the owner's other Dolomite account, and any other kind, follows the
     // transaction-sender test (ui-jobs 304).

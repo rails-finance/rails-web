@@ -37,9 +37,15 @@ export function pct(x: number, digits = 2): string {
 /** A share, unsigned: "0.312%". */
 export const share = (x: number, digits = 3): string => pct(x, digits).replace("+", "");
 
-/** A change against holding, stated the docs' way as a loss: a position worth 1.2% less reads "1.20%",
- *  and one the fees carried past holding reads below zero. */
+/** A change against holding, stated the docs' way as a loss: a position worth 1.2% less reads "1.20%". */
 export const loss = (x: number): string => pct(x === 0 ? 0 : -x).replace("+", "");
+
+/** A change against holding that can go either way: "7.84% ahead of holding", "1.20% behind holding". */
+export function againstHoldingWords(x: number): { text: string; tone?: "gain" | "loss" } {
+  const size = share(Math.abs(x), 2);
+  if (size === share(0, 2)) return { text: "level with holding" };
+  return x > 0 ? { text: `${size} ahead of holding`, tone: "gain" } : { text: `${size} behind holding`, tone: "loss" };
+}
 
 /** "9 Nov 2026" from unix seconds. */
 export function day(ts: number): string {
@@ -355,6 +361,8 @@ export interface PoolRow {
   unread?: true;
   /** One line under the label, up to eight words, lower case: why a figure moved or a cell is empty. */
   note?: string;
+  /** Colours the figure now as a gain or a loss. */
+  tone?: "gain" | "loss";
 }
 export interface PoolTable {
   /** The past column's date; null where the pool had no state 30 days back. */
@@ -498,8 +506,9 @@ export function readoutTable(p: PoolPosition): PoolTable {
     single: true,
     ...(p.fees30d === null && why ? { note: why } : {}),
   };
+  const withFees = p.againstHoldingWithFees !== null ? againstHoldingWords(p.againstHoldingWithFees) : null;
   const against: PoolRow[] =
-    p.againstHolding !== null && p.againstHoldingWithFees !== null
+    p.againstHolding !== null && withFees
       ? [
           {
             key: "against",
@@ -514,8 +523,9 @@ export function readoutTable(p: PoolPosition): PoolTable {
             part: "yours",
             label: "With fees",
             then: null,
-            now: loss(p.againstHoldingWithFees),
+            now: withFees.text,
             single: true,
+            ...(withFees.tone ? { tone: withFees.tone } : {}),
           },
         ]
       : [];
@@ -731,7 +741,7 @@ export function readoutExplainer(p: PoolPosition): ExplainGroupWords[] {
           : []),
     [
       "Impermanent loss is how much less the position is worth now than the tokens it held 30 days ago, both at today's price.",
-      " With fees takes the 30-day fees off that loss. Below zero, the fees outweighed it.",
+      " With fees adds the 30-day fees to what it is worth now, and says how far that is ahead of holding those tokens or behind it.",
     ],
     ...(sd
       ? [

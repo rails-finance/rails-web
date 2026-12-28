@@ -320,14 +320,17 @@ function timelineTable(
           ? "Transfer out"
           : d.eventType[0].toUpperCase() + d.eventType.slice(1);
     const isLiq = d.eventType === "liquidation";
-    const asset = (isLiq ? d.collateralSymbol : d.reserveSymbol) ?? d.reserveSymbol;
+    // A liquidation's row names the collateral seized and the debt repaid.
+    const asset = isLiq ? `${d.collateralSymbol ?? "—"} / ${d.reserveSymbol}` : d.reserveSymbol;
     const rawAmount = isLiq ? (d.debtToCover ?? d.debtDelta) : d.assetsDelta;
     // A figure in a token whose decimals did not load reads "not loaded". On a
     // liquidation the supply side is the seized collateral.
     const fig = (v: string | undefined, token: string | undefined, abs = false) =>
       v == null ? "—" : unreadToken(e, token) ? NOT_LOADED_CELL : amt(abs ? Math.abs(parseFloat(v)) : parseFloat(v));
     const supplyToken = isLiq ? (d.collateralAsset ?? d.collateralSymbol) : d.reserveSymbol;
-    const amount = fig(rawAmount, d.reserveSymbol, true);
+    const amount = isLiq
+      ? `${fig(d.liquidatedCollateralAmount ?? d.assetsDelta, supplyToken, true)} seized / ${fig(rawAmount, d.reserveSymbol, true)} repaid`
+      : fig(rawAmount, d.reserveSymbol, true);
     const supplyAfter = fig(d.supplyAfter, supplyToken);
     const debtAfter = fig(d.debtAfter, d.reserveSymbol);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");

@@ -63,7 +63,7 @@ const eventOf = (more = {}) =>
 /** The row's Token Flows cell. */
 const cell = (event) => {
   const [header, row] = eventsToCsv([event]).split("\r\n");
-  return row.split(",")[header.split(",").indexOf("Token Flows")];
+  return row.split(",")[header.split(",").indexOf("Token Flows (+ to the wallet)")];
 };
 /** The share image's amounts, as it spells them. */
 const image = (event) =>

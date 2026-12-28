@@ -17,6 +17,16 @@ import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
 import type { MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  statesAmount,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
 import {
   markdownFirstTimestamp,
@@ -47,6 +57,8 @@ export interface MoonwellPositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy; Base's page gives none. */
+  page?: ExportPage;
 }
 
 /** Oracle USD for one leg; null when this market isn't priced. */
@@ -62,7 +74,11 @@ function tokenWithUsd(view: MoonwellPositionView, address: string, amount: numbe
 }
 
 export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): string {
-  const { wallet, view, chain, events, generatedAt } = args;
+  const { wallet, view, chain, generatedAt, page } = args;
+  const events = page?.rows ?? args.events;
+  // Where the page draws its overview, that states the position.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const swept = args.source === "sweep";
   const live = chain && !chain.chainStale ? chain : null;
   const lines: string[] = [];
@@ -70,7 +86,7 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
   lines.push(`# ${args.deploymentName ?? "Moonwell (Ethereum)"} position`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       (swept
         ? `Balances are the contracts' own live reads${live ? ` at block ${live.blockNumber}` : ""} ` +
           `(supply = mTokens × exchangeRateStored, debt = borrowBalanceStored), the history swept from the ` +
@@ -83,11 +99,16 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
   );
   lines.push("");
   lines.push(`- **Wallet:** ${wallet}`);
-  lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
-  if (view.liquidationCount > 0) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
+  // A drawn overview states the outcome, which is the last life's.
+  const status = drawn && view.status !== "open" ? "closed" : view.status;
+  lines.push(`- **Status:** ${status[0].toUpperCase() + status.slice(1)}`);
+  if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
   lines.push("");
 
-  if (view.status !== "open") {
+  if (drawn) lines.push(...exportPageOverview(drawn));
+  if (drawn && view.status !== "open") {
+    lines.push(...peaksNotDrawn(drawn, view.peakSupplies, view.peakBorrows));
+  } else if (view.status !== "open") {
     // Unwound: the headline is what each market held at its height (chain-state
     // token amounts only — the oracle prices the PRESENT, not history).
     for (const p of view.peakSupplies) {
@@ -98,31 +119,41 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
     }
     lines.push("");
   } else {
-    if (view.supplies.length > 0) {
+    // A balance the overview states, with nothing to add to it, is listed there.
+    const stated = (r: { symbol: string }, amount: number) =>
+      drawn != null && statesAmount(drawn, { symbol: r.symbol, amount });
+    const entered = (r: { market: string }) => live?.markets.find((m) => m.market === r.market)?.entered;
+    const supplies = view.supplies.filter((r) => r.current == null || entered(r) === false || !stated(r, r.current));
+    const borrows = view.borrows.filter((r) => !r.live || !stated(r, r.amount));
+    if (supplies.length > 0) {
       lines.push(`## Supplied`);
       lines.push("");
-      for (const r of view.supplies) {
+      for (const r of supplies) {
         const amount = r.current ?? r.principal;
         const basis =
           r.current != null
-            ? "mTokens × exchangeRateStored, incl. accrued interest"
-            : "replayed deposit principal, ex-interest";
-        const entered = live?.markets.find((m) => m.market === r.market)?.entered;
+            ? // The page's copy says this once, in its head.
+              drawn
+              ? ""
+              : " (mTokens × exchangeRateStored, incl. accrued interest)"
+            : " (replayed deposit principal, ex-interest)";
         lines.push(
-          `- **${r.symbol}:** ${tokenWithUsd(view, r.address, amount, r.symbol)} (${basis})` +
-            (entered === false ? " — NOT entered as collateral: backs no borrowing" : ""),
+          `- **${r.symbol}:** ${tokenWithUsd(view, r.address, amount, r.symbol)}${basis}` +
+            (entered(r) === false ? " — NOT entered as collateral: backs no borrowing" : ""),
         );
       }
       lines.push("");
     }
-    if (view.borrows.length > 0) {
+    if (borrows.length > 0) {
       lines.push(`## Borrowed`);
       lines.push("");
-      for (const r of view.borrows) {
+      for (const r of borrows) {
         const basis = r.live
-          ? "live borrowBalanceStored, interest included"
-          : "emitted accountBorrows at the last borrow/repay event; interest since then not included";
-        lines.push(`- **${r.symbol}:** ${tokenWithUsd(view, r.address, r.amount, r.symbol)} (${basis})`);
+          ? drawn
+            ? ""
+            : " (live borrowBalanceStored, interest included)"
+          : " (emitted accountBorrows at the last borrow/repay event; interest since then not included)";
+        lines.push(`- **${r.symbol}:** ${tokenWithUsd(view, r.address, r.amount, r.symbol)}${basis}`);
       }
       lines.push("");
     }
@@ -138,12 +169,12 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
             : `${usd(live.liquidityUsd)}, what the account can still borrow`),
       );
       const credit = creditRemainingShare(live.collateralCapacityUsd, live.debtValueUsd);
-      if (credit != null && live.debtValueUsd > 0) {
+      if (!drawn && credit != null && live.debtValueUsd > 0) {
         lines.push(
           `- **Credit remaining, as a share of the credit limit:** ${creditRemainingText(credit)} ((credit limit − debt) ÷ credit limit, Moonwell's docs' form; at 0% the account can be liquidated)`,
         );
       }
-      if (live.healthFactor != null) {
+      if (!drawn && live.healthFactor != null) {
         lines.push(
           `- **Collateral (entered):** ${usd(live.collateralValueUsd)} · **credit limit:** ${usd(live.collateralCapacityUsd)} · **debt:** ${usd(live.debtValueUsd)}`,
         );
@@ -174,13 +205,20 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
   lines.push(`- **Transactions:** ${view.txCount}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, args.history));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));
   return lines.join("\n");
 }
 
-function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): string[] {
+function timelineTable(
+  events: BaseActivityEvent[],
+  history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
+): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { suffix: ", all markets" });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, {
+    suffix: ", all markets",
+    most: page?.most,
+  });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -210,7 +248,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const supplied = d.supplyAfter != null ? amt(parseFloat(d.supplyAfter)) : "—";
     const interest = d.interestSincePrevious != null ? amt(parseFloat(d.interestSincePrevious)) : "";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${mAfter} | ${debtAfter} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketSymbol} | ${amount} | ${supplied} | ${interest} | ${mAfter} | ${debtAfter} |${txTail(e)}`,
     );
   });
   out.push("");

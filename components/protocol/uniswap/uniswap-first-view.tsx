@@ -17,7 +17,7 @@ import {
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { ThenNowTable } from "@/components/shared/then-now-table";
+import { ThenNowTable, TONE_CLASS } from "@/components/shared/then-now-table";
 import { pairWords } from "@/components/protocol/uniswap/uniswap-flows-explanation";
 import { uniswapTable } from "@/components/protocol/uniswap/uniswap-readout";
 import { formatDate } from "@/lib/date";
@@ -71,6 +71,7 @@ export function UniswapFirstView({
     </Prov>
   );
   const rows = readoutTable(p).groups.flatMap((g) => g.rows);
+  const withFees = rows.find((x) => x.key === "withEarned");
   /** A table row as a figure of the overview, its reason under a "—". */
   const figure = (key: RowKey, label: string, tip: string, under?: ReactNode): FirstViewFigure[] => {
     const row = rows.find((x) => x.key === key);
@@ -280,11 +281,14 @@ export function UniswapFirstView({
             "against",
             "Impermanent loss, 30 days",
             "How much less the position is worth now than the tokens it held 30 days ago, both at the pool's price now.",
-            rows.some((x) => x.key === "withEarned") ? (
+            withFees && (
               <>
-                with fees <Prov info={lineProv("withEarned", c)!}>{rows.find((x) => x.key === "withEarned")!.now}</Prov>
+                <span className={withFees.tone && TONE_CLASS[withFees.tone]}>
+                  <Prov info={lineProv("withEarned", c)!}>{withFees.now}</Prov>
+                </span>
+                , with fees
               </>
-            ) : undefined,
+            ),
           ),
           ...against,
           ...figure(

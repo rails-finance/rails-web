@@ -289,6 +289,12 @@ const keyOf = ({ wallet, market, block, txHash }: PositionStateAt) =>
 /** The read's answer is kept: asking for it starts nothing. */
 export const isAaveV3PositionStateHeld = (at: PositionStateAt): boolean => settled.has(keyOf(at));
 
+/** The kept answer, asking for nothing; undefined where the page has none. */
+export function heldAaveV3PositionState(at: PositionStateAt): AaveV3PositionState | undefined {
+  const kept = settled.get(keyOf(at));
+  return kept?.status === "ready" ? kept.data : undefined;
+}
+
 /** The price chart's reads several blocks a request, each held where the cards
  *  hold theirs. A group waits for the cards' reads as one background read. An
  *  answer that is not complete counts as missed and is not held. */

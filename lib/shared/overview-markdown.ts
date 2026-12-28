@@ -30,8 +30,10 @@ export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string
 
 /** An asset with no mark draws its initial, which is its icon. */
 const ICON = "svg,img,[role=img]";
+/** Assets drawn as their icons, which it names (inline-asset-cluster.tsx). */
+const CLUSTER = "[data-asset-cluster]";
 /** Not part of what a value says: its icons, its tips, its buttons. */
-const SKIP = `${NOT_WORDS},${ICON},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
+const SKIP = `${NOT_WORDS},${ICON},${CLUSTER},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
 
 /** A ticker standing in text where an icon stands elsewhere (`TickerUnits`). */
 const ticker = (el: Element): string =>
@@ -42,11 +44,13 @@ const ticker = (el: Element): string =>
 const EXACT: Reading = {
   skip: SKIP,
   instead(el) {
+    if (el.matches(CLUSTER)) return el.closest("[data-card-below]") ? ` ${el.getAttribute("data-asset-cluster")}` : "";
     const t = ticker(el);
     return t && ` ${t}`;
   },
   // Two parts on lines or in cells of their own have no words between them.
   between(before, child) {
+    if (child instanceof Element && child.matches(CLUSTER)) return ":";
     const apart = [before, child].some((n) => !/^(inline|contents)/.test(display(n)));
     const figures =
       before instanceof Element &&
@@ -95,7 +99,9 @@ export function overviewMarkdown(root: Element | null): string[] | null {
   for (const el of root.querySelectorAll("[data-first-view-headline],[data-first-view-figure]")) {
     const label = el.children[0] ?? null;
     const [value, ...under] = [...el.children].slice(1).map(saidBy);
-    const said = pending(el) ? NOT_READ : [orNotRead(value ?? ""), ...under.filter(Boolean)].join("; ");
+    // With no figure, the icons are the value.
+    const icons = value ? "" : (el.children[1]?.querySelector(CLUSTER)?.getAttribute("data-asset-cluster") ?? "");
+    const said = pending(el) ? NOT_READ : [orNotRead(value || icons), ...under.filter(Boolean)].join("; ");
     lines.push(line(label, saidBy(label), said));
   }
   for (const el of root.querySelectorAll(
