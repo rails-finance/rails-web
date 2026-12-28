@@ -353,10 +353,6 @@ page_words:
 position_words:
   unread: |-
     The account was not read from the Pool. Reload to try again.
-  # The same where the account has an event after the index's balances
-  # (lib/aave-family/index-lag.ts).
-  unread_later_event: |-
-    The balances here count the account's events up to block {index_block}. It has a later one, at block {later_block}, and the Pool was not read, so what it holds and owes may differ. Reload to try again.
   no_debt: |-
     This account owes nothing, so it cannot be liquidated.
   # How a closed account's balances left, where no withdrawal took them.

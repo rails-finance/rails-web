@@ -1365,6 +1365,15 @@ test("a live read that no longer finds a balance is said under the balances, by 
     assert.equal(line(name), null, name);
 });
 
+test("Aave V3 and SparkLend: an event after the balances is said under them, open and closed (ui-jobs 1286)", () => {
+  for (const name of ["aaveLaterEvent", "aaveLaterEventClosed", "sparkLaterEvent", "sparkLaterEventClosed"])
+    assert.equal(
+      noticeOf(name).replaceAll("&#x27;", "'"),
+      "The balances here count the account's events up to block 25,000,000. It has a later one, at block 25,000,100, and the Pool was not read, so what it holds and owes may differ. Reload to try again.",
+      name,
+    );
+});
+
 test("no live figure stands as a dash alone", () => {
   const told = /data-first-view-notice/;
   for (const [name, state] of Object.entries(got)) {

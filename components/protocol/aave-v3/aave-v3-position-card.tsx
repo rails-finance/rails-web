@@ -73,6 +73,7 @@ import {
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
+import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
 import { noCollateralLeft, noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
   AaveV3CardDeploymentProvider,
@@ -469,13 +470,7 @@ export function useAaveV3CardSlots({
   const isOther = (r: AaveV3ReserveAmount) => notCollateral?.has(r.address.toLowerCase()) === true;
 
   // The Pool read failed while the event tail is ahead of the index row.
-  const trailNotice =
-    detail && v.indexTrails ? (
-      <div className="mb-2 text-xs text-rb-500" data-index-trails={v.indexTrails.indexBlock}>
-        Balances from the index at block {v.indexTrails.indexBlock.toLocaleString("en-US")}. The account has a later
-        event at block {v.indexTrails.tailBlock.toLocaleString("en-US")}; the Pool read did not answer.
-      </div>
-    ) : undefined;
+  const trailNotice = detail ? laterEventNotice(v) : undefined;
 
   // Closed / liquidated: the account holds no open reserves, so the headline is
   // what each asset held at its height — highest recorded per-reserve supply +

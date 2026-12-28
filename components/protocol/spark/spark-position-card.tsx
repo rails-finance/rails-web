@@ -54,6 +54,7 @@ import {
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
+import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
 import { noCollateralLeft, noFigureWords } from "@/lib/aave-family/liquidation-read";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
@@ -667,6 +668,8 @@ export function useSparkCardSlots({
   const detailCommon = {
     ...common,
     surface: "detail" as const,
+    // The Pool read failed, and the account has an event after its balances.
+    notice: laterEventNotice(v),
     // The position heading reads it: no name, no heading and no ⋯.
     name: positionName({ noun: POSITION_NOUN.spark, id: v.wallet }),
     explainer: { body: null },

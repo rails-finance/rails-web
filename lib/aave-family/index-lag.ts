@@ -67,12 +67,16 @@ export function viewWithoutRead<
   return { ...view, indexTrails: { indexBlock, tailBlock, tailAt } };
 }
 
+/** The words for a later event the balances leave out, after the `subject`
+ *  that names them: one sentence for the page and the copy. */
+export function laterEventWords(subject: string, trails: NonNullable<LagStated["indexTrails"]>): string {
+  const [index, later] = [trails.indexBlock, trails.tailBlock].map((b) => b.toLocaleString("en-US"));
+  return `${subject} count the account's events up to block ${index}. It has a later one, at block ${later}, and the Pool was not read, so what it holds and owes may differ.`;
+}
+
 /** The copy's line on a later event the balances leave out; none otherwise. */
 export function laterEventLine({ figuresHeld, indexTrails }: LagStated): string[] {
   if (figuresHeld) return ["- **Balances:** not read yet when this was copied"];
   if (!indexTrails) return [];
-  const [index, later] = [indexTrails.indexBlock, indexTrails.tailBlock].map((b) => b.toLocaleString("en-US"));
-  return [
-    `- **Balances:** they count the account's events up to block ${index}. It has a later one, at block ${later}, and the Pool was not read, so what it holds and owes may differ.`,
-  ];
+  return [`- **Balances:** ${laterEventWords("they", indexTrails)}`];
 }

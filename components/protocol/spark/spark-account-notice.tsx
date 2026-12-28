@@ -1,10 +1,9 @@
 "use client";
 
 // What a SparkLend account's page states above its strip: a Pool read that
-// failed, and with it a later event the balances leave out, that an account with no debt cannot be
-// liquidated, a debt with no collateral left, what happens next past the
-// liquidation line, and the loan-to-value against the Max LTV. The words are
-// content/spark/event-prose.yaml's `position_words`.
+// failed, that an account with no debt cannot be liquidated, a debt with no
+// collateral left, what happens next past the liquidation line, and the
+// loan-to-value against the Max LTV. The words are content/spark/event-prose.yaml's `position_words`.
 
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -33,16 +32,8 @@ export function SparkAccountNotice({
   view: SparkPositionView;
   chain: SparkPositionChainResponse | null;
 }) {
-  const trails = view.indexTrails;
-  if (trails)
-    return (
-      <Line read>
-        {positionNodes("unread_later_event", {
-          index_block: trails.indexBlock.toLocaleString("en-US"),
-          later_block: trails.tailBlock.toLocaleString("en-US"),
-        })}
-      </Line>
-    );
+  // The overview's line says it with the later event (later-event-notice.tsx).
+  if (view.indexTrails) return null;
   if (view.status !== "open") return null;
   if (!chain) return view.hfRead === "unread" ? <Line read>{positionNodes("unread")}</Line> : null;
   const owes = chain.totalDebtUsd > 0;
