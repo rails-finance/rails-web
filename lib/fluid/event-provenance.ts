@@ -543,22 +543,33 @@ const RESOLVER_CONTRACT = {
   address: FLUID_ADDRESSES.VAULT_POSITIONS_RESOLVER,
 };
 
+/** The resolver's first block. A read below it carries the resolver's code in the call. */
+const RESOLVER_LIVE_BLOCK = 24_353_431;
+
 /** Position-card current supply/borrow — the resolver's settled sweep at the
  *  stamped block: liquidations + accrued interest applied by the protocol's
  *  own math. */
-export const settledNowProv = (side: "supply" | "borrow", sym: string, atBlockNum?: number | null): Provenance => ({
+export const settledNowProv = (
+  side: "supply" | "borrow",
+  sym: string,
+  atBlockNum?: number | null,
+  /** The read is the one made at the block of the position's last transaction. */
+  atLastTx = false,
+): Provenance => ({
   kind: "chain",
   pclass: "state",
   verify: {
     kind: "recompute",
     text:
       atBlockNum != null
-        ? `Re-run the VaultPositionsResolver.getAllVaultPositions eth_call at block ${atBlockNum} and pick this NFT id — the resolver reproduces this figure`
+        ? `Re-run the VaultPositionsResolver.${atLastTx ? `getVaultPositionsForNftIds eth_call for this NFT id at block ${atBlockNum}${atBlockNum < RESOLVER_LIVE_BLOCK ? ", with the resolver's runtime code as a state override, because it was deployed later" : ""}` : `getAllVaultPositions eth_call at block ${atBlockNum} and pick this NFT id`} — the resolver reproduces this figure`
         : "Re-run the VaultPositionsResolver.getAllVaultPositions eth_call and pick this NFT id — the resolver reproduces this figure",
   },
-  summary: `${sym} the position's ${side === "supply" ? "collateral" : "debt"} settles to NOW — VaultPositionsResolver.getAllVaultPositions(vault) read at ${atBlockNum != null ? `block ${atBlockNum}` : "the stamped block"}: the protocol's own settlement math with every liquidation sweep AND the interest accrued between events applied. This is the lane the Σ replay deliberately is not.`,
+  summary: atLastTx
+    ? `${sym} ${side === "supply" ? "collateral" : "debt"} at block ${atBlockNum}, the block of the position's last transaction. Liquidations and interest up to that block are in it. Interest since then is left out.`
+    : `${sym} the position's ${side === "supply" ? "collateral" : "debt"} settles to NOW — VaultPositionsResolver.getAllVaultPositions(vault) read at ${atBlockNum != null ? `block ${atBlockNum}` : "the stamped block"}: the protocol's own settlement math with every liquidation sweep AND the interest accrued between events applied. This is the lane the Σ replay deliberately is not.`,
   contract: RESOLVER_CONTRACT,
-  via: `VaultPositionsResolver getAllVaultPositions(vault) (eth_call${atBlockNum != null ? ` at block ${atBlockNum}` : ""})`,
+  via: `VaultPositionsResolver ${atLastTx ? "getVaultPositionsForNftIds([nftId], vault)" : "getAllVaultPositions(vault)"} (eth_call${atBlockNum != null ? ` at block ${atBlockNum}` : ""})`,
   inputs: [
     {
       label: "resolver",
