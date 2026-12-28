@@ -227,7 +227,7 @@ export function LiquityV1FlowsNote({
       {!read && stillOpen(timeline) && NOT_COMPARED}
       {life && life.of > 1 && (
         <ExplainBullet>
-          These amounts cover life {life.n} of {life.of} of this wallet&apos;s Trove; each has its own page.
+          These amounts cover life {life.n} of {life.of} of this wallet&apos;s Trove; each has a page.
         </ExplainBullet>
       )}
       {surplusOnBlockPrice && (
@@ -255,7 +255,7 @@ export function LiquityV1FlowsNote({
           {notAskedOf(notAsked.prices, prices.dayClose + prices.nearest, ["event", "events"]).trim()}
         </ExplainBullet>
       )}
-      {!daily && carriedBullet("ETH's daily prices are not in hand", "Trove", false)}
+      {!daily && carriedBullet("ETH's daily prices did not load", "Trove", false)}
       {gas && gas.txs > 0 && (
         <ExplainBullet data-liquity-v1-flows-gas="">
           {gas.unread === 0

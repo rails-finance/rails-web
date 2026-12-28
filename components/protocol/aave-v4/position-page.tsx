@@ -80,6 +80,7 @@ export function AaveV4PositionPage({
               explanation: (
                 <AaveV4FlowsText
                   timeline={flows.timeline}
+                  failed={flows.read === "failed"}
                   liveRead={liveRead && p.oracleRead != null && !p.oracleRead.failed}
                   liqNet={liqNet}
                   gasEth={activeGroup.result.totalGasCostEth}

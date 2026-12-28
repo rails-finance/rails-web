@@ -138,7 +138,7 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
         flowsRead="done"
         againstHolding={null}
         now={now}
-        daily={dailyObs != null}
+        dailyFailed={dailyObs == null}
       />
     </div>
   );
