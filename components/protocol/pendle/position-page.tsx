@@ -42,7 +42,8 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
   const t = p.tokens;
   const rows = useMemo(() => data.timeline.filter((r) => r.market === market), [data.timeline, market]);
   const byId = useMemo(() => new Map(rows.map((r) => [eventId(r), r])), [rows]);
-  const activity = useMemo(() => rows.map((r) => pendleActivity(r, wallet)).reverse(), [rows, wallet]);
+  // Oldest first: two events of one block keep the order they come in here.
+  const activity = useMemo(() => rows.map((r) => pendleActivity(r, wallet)), [rows, wallet]);
   const tl = useTimelineEvents(activity, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `pendle-${market}-${wallet}`,
