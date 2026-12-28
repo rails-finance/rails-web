@@ -30,29 +30,30 @@ const amountWords = ({ value, format, symbol }: { value: number; format?: string
         ? formatTinyNonZero(value)
         : formatNumber(value);
 
-/** Null where an element draws words this cannot know. `notes` takes the key of
- *  each note a marked word opens (components/shared/term.tsx). */
-function read(node: ReactNode, notes?: Set<string>): string | null {
+/** `unknown` where an element draws words this cannot know: null, or "" for a
+ *  title. `notes` takes the key of each note a marked word opens
+ *  (components/shared/term.tsx). */
+function read(node: ReactNode, notes?: Set<string>, unknown: "" | null = null): string | null {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) {
     let out = "";
     for (const part of node) {
-      const said = read(part, notes);
+      const said = read(part, notes, unknown);
       if (said == null) return null;
       out += said;
     }
     return out;
   }
-  if (!isValidElement<Said>(node)) return null;
+  if (!isValidElement<Said>(node)) return unknown;
   if (node.type === AmountText) return amountWords(node.props as Parameters<typeof amountWords>[0]);
   const { children, address, label, txHash, note } = node.props;
   if (typeof note === "string") notes?.add(note);
-  if (children != null) return read(children, notes);
+  if (children != null) return read(children, notes, unknown);
   if (typeof address === "string")
     return typeof label === "string" && label ? label : `${address.slice(0, 6)}…${address.slice(-4)}`;
   if (typeof txHash === "string") return `${txHash.slice(0, 8)}…${txHash.slice(-4)}`;
-  return typeof node.type === "string" || typeof node.type === "symbol" ? "" : null;
+  return typeof node.type === "string" || typeof node.type === "symbol" ? "" : unknown;
 }
 
 /** The node's words on one line, or null where a part of it draws words of its
@@ -76,4 +77,4 @@ export function clauseWords(clauses: ClauseInput[], notes?: Set<string>): string
 /** The teaser's first sentence, for the event page's browser title (rails-ops
  *  decision 0045, "Ruled since"); null where it has none. */
 export const firstSentenceText = (teaser: ReactNode | null | undefined): string | null =>
-  (teaser != null && sentenceWords(splitFirstSentence(teaser).head)) || null;
+  (teaser != null && tidyLine(read(splitFirstSentence(teaser).head, undefined, "") ?? "")) || null;
