@@ -28,9 +28,28 @@ test(
     const [mid, drawnMid] = await read();
     assert.ok(mid < 100, `${mid}`);
     assert.equal(mid, drawnMid);
-    await page.getByRole("button").click();
+    await page.getByRole("button", { name: "all" }).click();
     await page.waitForTimeout(100);
     assert.deepEqual(await read(), [300, 300]);
     await ctx.close();
   },
 );
+
+test("a list that draws its first rows alone finds the one at the window's top", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  await page.getByRole("button", { name: "fifty" }).click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-event-number]").length === 50);
+  const at = (i) =>
+    page.evaluate((n) => {
+      document.getElementById(`r${n}`).scrollIntoView();
+      const top = [...document.querySelectorAll("[data-event-number]")].findIndex(
+        (e) => e.getBoundingClientRect().bottom > 0,
+      );
+      return [window.first(), top];
+    }, i);
+  for (const i of [0, 12, 30]) {
+    const [first, top] = await at(i);
+    assert.equal(first, top, `row ${i}`);
+  }
+  await ctx.close();
+});

@@ -738,6 +738,27 @@ test("the line ends once, at the list's last row", { skip }, async () => {
   }
 });
 
+test("a history the page opens on whole draws, however many rows it has", { skip }, async () => {
+  // Until the page is hydrated, and with the timeline synced, the list draws its first 50 rows.
+  for (const [width, sync] of [
+    [1440, false],
+    [1440, true],
+    [390, false],
+  ]) {
+    const { ctx, page } = await open({ count: 134, loose: true, width, sync });
+    try {
+      const { drawn, loaded } = await drawnRows(page);
+      const said = JSON.stringify({ width, sync, drawn, loaded });
+      assert.ok(drawn > 0, said);
+      assert.ok(loaded >= 134, said);
+      await exhaustPaging(page);
+      if (sync) assert.equal((await drawnRows(page)).drawn, loaded, said);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
 test("a read given up on fails later: the group still offers it, and asks anew", { skip }, async () => {
   const { ctx, page, fail, hang, hurry, release, step, until } = await open({ paged: true });
   await step(-1);
