@@ -9,6 +9,7 @@ import { isFluidEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
 import { renderRunFolders } from "@/lib/shared/run-folders";
+import { fluidLegAddress } from "@/lib/fluid/asset-catalog";
 import { sumBySymbol } from "@/lib/shared/run-aggregates";
 
 // A tick sweep can touch a position several times in one bot pass —
@@ -38,7 +39,13 @@ export const FLUID_LIQUIDATION_RUNS: TimelineRunSpec[] = [
                       .filter(isFluidEvent)
                       .map((e) => ({ symbol: e.context.data.supplySymbol, amount: e.context.data.colDelta })),
                   ),
-                  ([symbol, sum]): RunAggregate => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral seized" }),
+                  ([symbol, sum]): RunAggregate => ({
+                    verb: "Seized",
+                    ...sum,
+                    symbol,
+                    address: fluidLegAddress(symbol),
+                    provWhat: "Collateral seized",
+                  }),
                 ),
                 ...Array.from(
                   sumBySymbol(
@@ -46,7 +53,13 @@ export const FLUID_LIQUIDATION_RUNS: TimelineRunSpec[] = [
                       .filter(isFluidEvent)
                       .map((e) => ({ symbol: e.context.data.borrowSymbol, amount: e.context.data.debtDelta })),
                   ),
-                  ([symbol, sum]): RunAggregate => ({ verb: "Repaid", ...sum, symbol, provWhat: "Debt repaid" }),
+                  ([symbol, sum]): RunAggregate => ({
+                    verb: "Repaid",
+                    ...sum,
+                    symbol,
+                    address: fluidLegAddress(symbol),
+                    provWhat: "Debt repaid",
+                  }),
                 ),
               ]
             : undefined;

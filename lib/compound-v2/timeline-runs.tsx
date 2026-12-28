@@ -11,6 +11,7 @@ import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline
 import { renderRunFolders } from "@/lib/shared/run-folders";
 import { sumBySymbol } from "@/lib/shared/run-aggregates";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { compoundV2Underlying } from "@/lib/compound-v2/underlying";
 
 // Consecutive liquidation/seize rows collapse into one expandable run — a
 // borrower caught by a keeper sweep collects several liquidations back to
@@ -51,13 +52,31 @@ export const COMPOUND_V2_LIQUIDATION_RUNS: TimelineRunSpec[] = [
               };
             }),
         );
+        // Each sum's underlying, by the symbol it is kept under: markets that share
+        // one (the two WBTC markets) share an underlying.
+        const underlyings = new Map<string, string | undefined>();
+        for (const { context } of events.filter(isCompoundV2Event)) {
+          const { market, marketSymbol } = context.data;
+          underlyings.set(marketSymbol, compoundV2Underlying(market));
+          underlyings.set(
+            COMPOUND_V2_MARKET_BY_KEY[market]?.cSymbol ?? `c${marketSymbol}`,
+            compoundV2Underlying(market),
+          );
+        }
         const aggregates: RunAggregate[] = [
-          ...[...repaid].map(([symbol, sum]) => ({ verb: "Repaid", ...sum, symbol, provWhat: "Debt repaid" })),
+          ...[...repaid].map(([symbol, sum]) => ({
+            verb: "Repaid",
+            ...sum,
+            symbol,
+            address: underlyings.get(symbol),
+            provWhat: "Debt repaid",
+          })),
           ...[...seized].map(([symbol, sum]) => ({
             verb: "Seized",
             ...sum,
             symbol,
             iconSymbol: symbol.slice(1),
+            address: underlyings.get(symbol),
             provWhat: "Collateral seized",
           })),
         ];

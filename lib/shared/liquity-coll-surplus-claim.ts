@@ -34,6 +34,7 @@ export function collSurplusClaimEvent(args: {
   protocolName: string;
   chainId: ChainId;
   symbol: string;
+  address?: string;
   owner: string | null | undefined;
   creditTx: string | null | undefined;
   creditKind: CollSurplusClaimContext["creditKind"];
@@ -50,6 +51,7 @@ export function collSurplusClaimEvent(args: {
     family: args.family,
     protocolName: args.protocolName,
     symbol: args.symbol,
+    ...(args.address ? { address: args.address } : {}),
     decimals,
     pool: source.pool,
     owner: owner.toLowerCase(),

@@ -12,7 +12,7 @@ import { formatDateLong } from "@/lib/date";
 import { amountNumber, shortAddress, tokenText, type CowTokenLabel } from "@/lib/cow/trade";
 import { cowTradeEventPath, cowTradeTimelinePath } from "@/lib/cow/landing";
 import { COW_ETHFLOW_WORDS, COW_EVENT_PAGE_WORDS as W } from "@/lib/cow/terms";
-import { cowRouteKind, type CowTrade } from "@/lib/cow/types";
+import { COW_NATIVE_ETH, cowRouteKind, type CowTrade } from "@/lib/cow/types";
 
 /** The trade's place among the wallet's trades, from the rail route's `?trade=<id>`. */
 export interface CowTradePlace {
@@ -44,7 +44,7 @@ export function cowTradeTitle(trade: CowTrade, sell: CowTokenLabel, buy: CowToke
     kind: "",
     amounts: [
       eth
-        ? { label: W.sold, value: sold, symbol: "ETH" }
+        ? { label: W.sold, value: sold, symbol: "ETH", address: COW_NATIVE_ETH }
         : { label: W.sold, value: sold, symbol: tokenText(sell), address: sell.address },
       { label: W.bought, value: bought, symbol: tokenText(buy), address: buy.address },
     ],

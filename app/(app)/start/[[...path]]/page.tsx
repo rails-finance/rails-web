@@ -18,7 +18,7 @@ import { shownOnArrival } from "@/lib/vaults/roster-preset";
 import type { VaultSummary } from "@/lib/vaults/summary";
 import { indexReadAt } from "@/lib/vaults/index-rosters";
 import { ReadTimeLine } from "@/components/shared/read-time-line";
-import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { StartTokenIcon } from "@/components/start/start-token-icon";
 import { resultRows, type ResultRow } from "@/lib/start/results";
 import { readAssetDoor, ASSET_DOOR_POOL } from "@/lib/start/asset-door";
 import { AssetDoorCards } from "@/components/start/asset-door";
@@ -177,7 +177,7 @@ function ResultLine({ row, results }: { row: ResultRow; results: ResultsKey }) {
       <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-rb-500">
         {row.symbols.map((sym) => (
           <span key={sym} className="inline-flex items-center gap-1">
-            <TokenChipIcon symbol={sym} size={14} filterable={false} untitled />
+            <StartTokenIcon symbol={sym} size={14} />
             {row.only ? `${sym} only` : sym}
           </span>
         ))}
@@ -246,7 +246,7 @@ async function Coins({ group, base }: { group: GroupKey; base: string }) {
         <span className="flex -space-x-1.5" aria-hidden="true">
           {(g.icons ?? []).map((sym) => (
             <span key={sym} className="rounded-full ring-2 ring-[var(--surface-raised)]">
-              <TokenChipIcon symbol={sym} size={24} filterable={false} untitled />
+              <StartTokenIcon symbol={sym} size={24} />
             </span>
           ))}
         </span>
@@ -265,7 +265,7 @@ async function Coins({ group, base }: { group: GroupKey; base: string }) {
         {rows.map((c) => (
           <li key={c.symbol}>
             <Link href={`${base}/${coinSlug(c.label)}`} className={PAGE_ROW} data-start-coin={c.symbol}>
-              <TokenChipIcon symbol={c.label} size={24} filterable={false} untitled />
+              <StartTokenIcon symbol={c.label} size={24} />
               <span className="text-base font-medium text-foreground">{c.label}</span>
               {c.count != null && (
                 <span className="text-sm text-rb-500">
@@ -309,7 +309,7 @@ async function AssetStep({ group, symbol, groupBase }: { group: GroupKey; symbol
                       : "border-rb-200 text-rb-500 hover:border-teal-600 dark:border-rb-600 dark:hover:border-teal-400"
                   }`}
                 >
-                  <TokenChipIcon symbol={c.label} size={16} filterable={false} untitled />
+                  <StartTokenIcon symbol={c.label} size={16} />
                   {c.label}
                 </Link>
               </li>
@@ -350,7 +350,7 @@ function Pairs({ base }: { base: string }) {
                 <span className="flex -space-x-1.5" aria-hidden="true">
                   {[PAIRS[k].base, PAIRS[k].quote].map((sym) => (
                     <span key={sym} className="rounded-full ring-2 ring-[var(--surface-raised)]">
-                      <TokenChipIcon symbol={sym} size={24} filterable={false} untitled />
+                      <StartTokenIcon symbol={sym} size={24} />
                     </span>
                   ))}
                 </span>
