@@ -625,22 +625,22 @@ export function alchemixEventClauses(
       out.push(
         clause(
           <>
-            The market&rsquo;s Transmuter redeemed {shown(raw.amount, sym)} across every open position at once, when a
-            staker claimed a matured deposit; nobody holding this position acted.
+            The market&rsquo;s Transmuter redeemed {sym} when a staker claimed a matured deposit; nobody holding this
+            position acted.
           </>,
         ),
       );
-      // What it did HERE: this position's readings either side of it,
+      // This position's part first, the market's total last, each labelled.
+      // The part is this position's readings either side of the redemption,
       // subtracted (rails-ops decisions/0032). A stated ZERO says so in its own
-      // words; an unavailable figure adds no bullet at all, which is the only
-      // thing that keeps the two apart.
+      // words, and a part that cannot be stated gives its reason and no figure.
       if (cleared?.status === "stated" && cleared.amountRaw != null) {
         if (cleared.amountRaw === "0") {
           out.push(
             clause(
               <>
-                It cleared none of this position&rsquo;s debt and took none of its collateral: the readings either side
-                of it match.
+                This position: the redemption cleared none of its debt and took none of its collateral. The readings
+                either side of it match.
               </>,
             ),
           );
@@ -648,9 +648,8 @@ export function alchemixEventClauses(
           out.push(
             clause(
               <>
-                Here it cleared {shown(cleared.amountRaw, sym)} of earmarked debt and took{" "}
-                {shown(collateralTakenRaw, myt)} of collateral, measured from this position&rsquo;s readings either side
-                of it.
+                This position: the redemption cleared {shown(cleared.amountRaw, sym)} of its earmarked debt and took{" "}
+                {shown(collateralTakenRaw, myt)} of its collateral, measured from its readings either side.
               </>,
             ),
           );
@@ -718,8 +717,8 @@ export function alchemixEventClauses(
           out.push(
             clause(
               <>
-                Here it cleared {shown(cleared.amountRaw, sym)} of earmarked debt, measured from this position&rsquo;s
-                readings either side of it, and took {myt} from the collateral for it
+                This position: the redemption cleared {shown(cleared.amountRaw, sym)} of its earmarked debt, measured
+                from its readings either side, and took {myt} from its collateral for it
                 {protocolFeeBps === 0 ? (
                   <>.</>
                 ) : protocolFeeBps == null ? (
@@ -753,16 +752,31 @@ export function alchemixEventClauses(
           }
         }
       }
-      if (raw.swept !== "true") {
+      if (cleared?.status !== "stated" || cleared.amountRaw == null) {
         out.push(
           clause(
             <>
-              No reading has been taken from the contract past this point yet, so the figures above do not cover this
-              event.
+              This position: how much of its debt and collateral the redemption took{" "}
+              {cleared?.reason === "step-between-readings"
+                ? "is not known, because something else moved it between its readings either side"
+                : cleared?.reason === "no-prior-reading"
+                  ? "is not known, because it has no reading before the redemption"
+                  : raw.swept !== "true"
+                    ? "was not read: no reading has been taken from the contract past this point yet"
+                    : "was not read"}
+              .
             </>,
           ),
         );
       }
+      out.push(
+        clause(
+          <>
+            The whole market: the redemption cleared {shown(raw.amount, sym)} of debt across every open position at
+            once.
+          </>,
+        ),
+      );
       break;
     }
 
