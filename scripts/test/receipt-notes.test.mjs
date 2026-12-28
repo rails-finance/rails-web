@@ -1,8 +1,8 @@
-// The notes a figure opens before its receipt (rails-ops ui-jobs 1242). The
-// words of lib/liquity/receipt-notes.ts, each used and holding no value; then,
-// in a browser (dom-harness.mjs, receipt-notes.dom.tsx), the inspector off
-// registers nothing and marks no heading while an export still reads every
-// digit, and on opens the note, then the figures. Run: npm test
+// The words a figure's receipt opens with (rails-ops ui-jobs 1242): those of
+// lib/liquity/receipt-notes.ts, each used and holding no value; then, in a
+// browser (dom-harness.mjs, receipt-notes.dom.tsx), the inspector off registers
+// nothing and marks no heading while an export still reads every digit, and on
+// opens the words with the figures under them. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
   }
 });
 
-test("a debt that cannot be added up opens its reason, with no note before it", async () => {
+test("a debt that cannot be added up opens on its reason", async () => {
   const source = read("lib/liquity/economics-provenance.ts");
   const unread = source.slice(
     source.indexOf("Debt redeemed — no figure") - 200,
@@ -43,7 +43,7 @@ test("a debt that cannot be added up opens its reason, with no note before it", 
 const POP = "[data-prov-chrome]";
 
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1.
-test("in a browser, the switch decides whether a figure has a note", async (t) => {
+test("in a browser, the switch decides whether a figure opens", async (t) => {
   const { bundle, launch, openPage } = await import("./dom-harness.mjs");
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
@@ -72,19 +72,16 @@ test("in a browser, the switch decides whether a figure has a note", async (t) =
     ]);
     assert.equal(await count("[data-heading-notes]"), 1);
 
-    // The note first, with no figure in it; its button, the receipt.
+    // The words, and the figures under them, at one press.
     await page.click("#noted > span");
-    const note = await page.locator(POP).innerText();
-    assert.ok(note.includes(TROVE_NOTES.debtUsd.says) && note.includes(TROVE_NOTES.debtUsd.working), note);
-    assert.doesNotMatch(note, /\d/);
-    await page.click(`${POP} [data-receipt-figures]`);
-    assert.match(await page.locator(POP).innerText(), /1234\.56789[\s\S]*debt × \$1/);
-    assert.equal(await count("[data-receipt-note]"), 0);
-    assert.equal(await page.evaluate((p) => document.querySelector(p).contains(document.activeElement), POP), true);
+    const receipt = await page.locator(POP).innerText();
+    const says = receipt.indexOf(TROVE_NOTES.debtUsd.says);
+    assert.ok(says > 0 && receipt.indexOf("debt × $1") > says, receipt);
+    assert.match(receipt, /1234\.56789/);
 
-    // A figure without a note opens its receipt.
+    // A figure without words opens its receipt.
     await page.click("#plain > span");
-    assert.equal(await count("[data-receipt-note]"), 0);
+    assert.equal(await count("[data-receipt-words]"), 0);
     assert.match(await page.locator(POP).innerText(), /debt × \$1/);
 
     // The heading's note.

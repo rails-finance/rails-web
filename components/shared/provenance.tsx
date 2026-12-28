@@ -4,9 +4,9 @@
 // ----------------------------------------------------------------------------
 // A surface (event card, position card, economics tower/panel, market row)
 // wraps itself in a <ProvReceiptsScope>; every `<Prov info={…}>` value inside
-// registers into the scope's registry. The page-level inspector
-// (prov-inspector.tsx) is the one reader: armed, every scoped
-// value is a click target, and a pick pins that figure's receipt into a
+// registers into the scope's registry while the page-level inspector is armed.
+// The inspector (prov-inspector.tsx) is the one reader: every scoped value is
+// then a click target, and a pick pins that figure's receipt into a
 // popover at the value. Outside a scope `<Prov>` renders children verbatim
 // (zero DOM). The per-card Provenance heading-button + receipts pane — this
 // file's earlier model — was retired 2026-07-22 in the inspector's favour.
@@ -124,9 +124,7 @@ export interface ReceiptNote {
 export interface Provenance {
   kind: ProvKind;
   summary: string;
-  /** Opens first, with a button that shows the receipt; a figure without one
-   *  opens its receipt. A figure that was not read has none, so its reason
-   *  needs no second press. */
+  /** Stands above the receipt's figures (ui-jobs 1242). */
   words?: ReceiptNote;
   contract?: { name: string; address?: string };
   via?: string;

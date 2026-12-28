@@ -2190,8 +2190,11 @@ label[for] {
   line-height: 1.55;
   max-width: 64ch;
 }
-/* the note a press opens: its words are the content, so they take the text colour */
-[data-receipt-note] .prov-note {
+/* the figure's words, at the head of its receipt */
+[data-receipt-words] {
+  margin-bottom: 0.6rem;
+}
+[data-receipt-words] .prov-note {
   font-size: 13px;
   color: var(--foreground);
 }
@@ -2204,15 +2207,6 @@ label[for] {
 }
 .prov-note-working::before {
   content: "= ";
-}
-.prov-note-figures {
-  margin: 0.25rem 0 -0.4rem;
-  padding: 0.5rem 0;
-  border-radius: 0.25rem;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .prov-scaling {
   overflow-wrap: anywhere;

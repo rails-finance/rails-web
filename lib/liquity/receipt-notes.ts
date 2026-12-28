@@ -1,8 +1,9 @@
-// What a Liquity V2 figure is and how it is worked out, in words. With the
-// inspector on, a press on a figure opens its note and the note's button shows
-// the receipt with the real figures (components/shared/prov-inspector.tsx); a
-// table's column heading opens its own. One entry a figure, and no values: a
-// note is the same on every Trove (scripts/test/receipt-notes.test.mjs).
+// What a Liquity V2 figure is, in words that hold no values, so each is the
+// same on every Trove (scripts/test/receipt-notes.test.mjs). With the inspector
+// on they stand at the head of the figure's receipt, over its real figures
+// (components/shared/prov-inspector.tsx), and a table's column heading opens
+// its words alone, since each row has its own values. `working` is for a
+// figure whose receipt has no formula in plain words, and for a column.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
 
@@ -24,31 +25,24 @@ export const TROVE_NOTES = note({
   },
   collateralUsd: {
     says: "What the collateral is worth at the price Liquity uses for it.",
-    working: "collateral × price",
   },
   debtUsd: {
     says: "The debt with each stablecoin counted at one dollar, the value the protocol redeems it at.",
-    working: "debt × one dollar",
   },
   ltv: {
     says: "How much of the collateral's value the Trove owes. The higher it is, the closer the Trove is to liquidation.",
-    working: "debt ÷ (collateral × price)",
   },
   liquidationPrice: {
     says: "The collateral price at which the Trove can be liquidated. Interest raises it as the debt grows.",
-    working: "debt ÷ (collateral × highest LTV allowed)",
   },
   liquidationDrop: {
     says: "How far the collateral's price can fall before the Trove can be liquidated.",
-    working: "(price now − liquidation price) ÷ price now",
   },
   yearlyInterest: {
     says: "What the debt would cost over a year if the rate and the debt stayed as they are.",
-    working: "debt × yearly rate",
   },
   yearlyInterestDelegated: {
     says: "What the debt would cost over a year if the rates and the debt stayed as they are. The delegate's fee is on top of the interest.",
-    working: "debt × (yearly rate + delegate's fee)",
   },
   peakDebt: {
     says: "The most the Trove has owed: the largest debt after any of its events, or just before a repayment, when the interest up to then is in it.",
@@ -58,23 +52,20 @@ export const TROVE_NOTES = note({
   },
   opened: { says: "The day of the transaction that opened the Trove." },
   ended: { says: "The day the Trove was liquidated, or was left with no debt and no collateral." },
-  openFor: { says: "How long the Trove was open.", working: "day it ended − day it opened" },
+  openFor: { says: "How long the Trove was open." },
   redemptions: {
     says: "How many times someone redeemed against the Trove, and the debt those redemptions cleared.",
-    working: "redemptions counted, and the debt each cleared added up",
   },
-  redemptionCount: { says: "How many times someone redeemed against the Trove.", working: "redemptions counted" },
+  redemptionCount: { says: "How many times someone redeemed against the Trove." },
   redeemedDebt: {
     says: "The debt redemptions have cleared from the Trove.",
     working: "the debt each redemption cleared, added up",
   },
   interestPaid: {
     says: "The interest and fees the Trove was charged over its life: what left the debt, less what was borrowed.",
-    working: "(repaid + redeemed + liquidated) − borrowed",
   },
   interestToDate: {
     says: "The interest and fees the Trove has been charged so far: what has left the debt and what is still owed, less what was borrowed.",
-    working: "(repaid + redeemed + liquidated + debt now) − borrowed",
   },
   collateralSeized: {
     says: "The collateral the liquidation took from the Trove. What was left over for the owner to claim is not in it.",
@@ -84,10 +75,9 @@ export const TROVE_NOTES = note({
     says: "The collateral left over after the liquidation covered the debt. The owner can claim it.",
   },
   debtLiquidated: { says: "The debt cleared when the Trove was liquidated." },
-  rateChanges: { says: "How many times the owner set a new interest rate.", working: "rate changes counted" },
+  rateChanges: { says: "How many times the owner set a new interest rate." },
   delegateJoins: {
     says: "How many times the Trove joined a delegate's batch. Opening inside a batch counts as one.",
-    working: "times joined counted",
   },
   debtInFront: {
     says: "The debt redemptions reach before this Trove: that of every other Trove in the branch at this rate or lower, and of the branch's last dormant Trove.",
@@ -95,11 +85,9 @@ export const TROVE_NOTES = note({
   },
   trovesInFront: {
     says: "How many Troves redemptions reach before this one: every other Trove in the branch at this rate or lower, and the branch's last dormant Trove.",
-    working: "Troves in front counted",
   },
   shareInFront: {
     says: "How much of the branch's debt redemptions reach before this Trove.",
-    working: "debt in front ÷ the branch's whole debt",
   },
 });
 
