@@ -106,11 +106,14 @@ function change(e: Pick<BalEvent, "kind" | "sharesRaw" | "sharesWhy">): bigint |
 
 const n = (v: number) => v.toLocaleString("en-US");
 
-/** A donation: an add that mints no BPT (`BalFlow.liquidityKind`). */
+/** An add of this kind is a donation, which mints no BPT; a remove of it is a
+ *  custom one, which burns some (`BalFlow.liquidityKind`). */
 const DONATION = 3;
 
 function unplacedOf(events: readonly BalEvent[], now: bigint, throughBlock: number): BalUnplaced | null {
-  const recent = events.filter((e) => e.sharesWhy === "above_reach" && e.liquidityKind !== DONATION);
+  const recent = events.filter(
+    (e) => e.sharesWhy === "above_reach" && !(e.kind === "add" && e.liquidityKind === DONATION),
+  );
   // A remove whose BPT is not recorded yet can be where it went.
   if (recent.some((e) => e.kind === "remove")) return null;
   const known = events.reduce((s, e) => s + (change(e) ?? ZERO), ZERO);

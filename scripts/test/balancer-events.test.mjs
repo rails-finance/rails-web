@@ -202,3 +202,19 @@ test("a donation above the index's reach mints no BPT, so none has left", () => 
   r.flows.at(-1).liquidityKind = 1;
   assert.deepEqual(balHistory(r).unplaced, { raw: null, throughBlock: r.transfers.throughBlock });
 });
+
+test("a custom remove above the index's reach is where the BPT went, though its kind is a donation's number", () => {
+  const { position: r } = load("sample");
+  const remove = r.flows.find((f) => f.kind === "remove");
+  r.flows.push({
+    ...remove,
+    block: r.head.block,
+    order: 9,
+    liquidityKind: 3,
+    sharesRaw: null,
+    sharesWhy: "above_reach",
+  });
+  r.balance = "0";
+  r.staked = [];
+  assert.equal(balHistory(r).unplaced, null);
+});
