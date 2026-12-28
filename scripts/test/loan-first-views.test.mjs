@@ -370,3 +370,13 @@ test("a side with nothing in it says so in words, and one not known says that in
   has("lidoOwesOnly", "owes 105.00 WETH, with no collateral.");
   has("lidoEnded", "of collateral and owes nothing.");
 });
+
+test("f(x)'s info bar says when the sweep read its block, and not once the block's time is known", () => {
+  assert.deepEqual(got.fxTaken, {
+    sweep: String(Date.parse("2026-10-01T22:35:20Z") / 1000),
+    timed: null,
+    event: null,
+    closed: null,
+    listing: null,
+  });
+});

@@ -247,6 +247,10 @@ export interface FirstViewFoot {
   /** When that block was made, unix seconds, where the family's answer says so
    *  (`blockTimeOf`); else the page's served read may (`useReadBlockTime`). */
   readAt?: number | null;
+  /** When Rails read that block, unix seconds, where the answer names this and
+   *  not the block's time: "read 14 minutes ago" beside the number. Drawn only
+   *  while the block's time is unknown. */
+  takenAt?: number | null;
   /** `at`: a closed position's prices at its closing row, drawn muted.
    *  `pending`: the page is still reading them, on a family whose prices can
    *  land after the first draw. */
