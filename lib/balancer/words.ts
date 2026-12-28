@@ -129,6 +129,14 @@ export const EVENT_WORDS = {
   valueAbove: "The BPT rate at this event is not in Rails's record yet.",
 };
 
+/** BPT that moved past the index's reach (`BalUnplaced`), said around its amount. */
+export const UNPLACED = {
+  record: (throughBlock: number) =>
+    `Rails's record of this wallet's BPT moves ends at block ${throughBlock.toLocaleString("en-US")}.`,
+  some: "Some of its BPT",
+  left: "left the wallet after that, staked or sent on, and where it went is not read yet.",
+};
+
 /** The shared position page's overview and Explanation. */
 export const OVERVIEW = {
   valueTip: (since: "event" | "window") =>
@@ -159,6 +167,10 @@ export const OVERVIEW = {
   whileHeldTip:
     "How much the BPT rate, the pool's value per BPT, changed from this wallet's first event with a reading to its last. In a weighted pool it leaves out price moves between the tokens.",
   neverWord: "Never held",
+  unreadWord: "Not read",
+  unread: (where: string) => `How much BPT of ${where} this wallet holds is not read yet.`,
+  /** After what a wallet that holds none sent away. */
+  sentOn: "BPT another contract holds for this wallet, such as a staking service, is not counted here.",
   withdraw: "It can be withdrawn for its part of each token the pool holds, and swaps change that mix.",
   paused: "The pool is paused, so nothing can be added or withdrawn until it reopens.",
   recovery: "The pool is in recovery mode, where BPT can still be withdrawn for its part of each token.",
@@ -282,14 +294,15 @@ const rose = (x: number) => {
 
 /** The card's (i): this position's holdings, the pool's value per share
  *  against when the wallet held its shares, and its adds and removes
- *  (rails-ops standards/prose-limits-and-zones.md 3.3: Holdings, Rate, History). */
-export function cardExplainer(p: BalPosition): ExplainGroupWords[] {
+ *  (rails-ops standards/prose-limits-and-zones.md 3.3: Holdings, Rate, History).
+ *  `unplaced`: where some of its BPT went is not read, so holding none is not said. */
+export function cardExplainer(p: BalPosition, unplaced = false): ExplainGroupWords[] {
   const held = p.now.shares > 0;
   const yielding = rateTokens(p);
   const holdings = [
     held
       ? `This wallet holds ${num(p.now.shares)} BPT, ${share(p.now.share)} of the pool.`
-      : "This wallet holds no BPT of this pool now.",
+      : !unplaced && "This wallet holds no BPT of this pool now.",
     held &&
       // A paused pool outside recovery mode pays nothing out until it reopens.
       `${p.paused && !p.recoveryMode ? "Its share comes to" : "It could withdraw"} about ${

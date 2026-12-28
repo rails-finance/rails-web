@@ -38,6 +38,7 @@ import {
   type BalPlacedRead,
   type BalReading,
 } from "@/lib/balancer/position-events";
+import { holdingUnread } from "@/lib/balancer/provenance";
 import type { BalShareValues } from "@/lib/balancer/types";
 import { CARD_WORDS, EVENT_WORDS, LABEL, OVERVIEW, listed } from "@/lib/balancer/words";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
@@ -76,8 +77,8 @@ export function BalancerPosition({
   sample?: BalShareValues | null;
 }) {
   const p = useMemo(() => balPosition(r), [r]);
-  const c = useMemo(() => ({ p, r }), [p, r]);
   const history = useMemo(() => balHistory(r), [r]);
+  const c = useMemo(() => ({ p, r, unplaced: history.unplaced }), [p, r, history]);
   const { events } = history;
   const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   // Oldest first: two events of one block keep the order they come in here.
@@ -91,7 +92,8 @@ export function BalancerPosition({
     storageKey: `${session}-${pool}-${wallet}`,
     protocolKey: session,
   });
-  const closed = p.now.shares === 0;
+  const unread = holdingUnread(c);
+  const closed = p.now.shares === 0 && !unread;
   const values = useShareValues(pool, wallet, { any: events.length > 0, sample });
   const readings = useMemo(() => readingsOf(events, values.values), [events, values.values]);
   const growth = useMemo(
@@ -130,7 +132,9 @@ export function BalancerPosition({
             status={
               closed
                 ? { key: "closed", word: events.length ? CARD_WORDS.closed : OVERVIEW.neverWord, tone: "muted" }
-                : { key: "open", word: "Open", tone: "live" }
+                : unread
+                  ? { key: "unread", word: OVERVIEW.unreadWord, tone: "muted" }
+                  : { key: "open", word: "Open", tone: "live" }
             }
             wallet={wallet}
             id={null}

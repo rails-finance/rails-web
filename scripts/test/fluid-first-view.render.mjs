@@ -163,6 +163,9 @@ process.stdout.write(
     past: draw("open-interest", { c: { price: (liveOf("open-interest").debt / liveOf("open-interest").coll) * 1.05 } }),
     reading: draw("liquidated-open", { live: null, pending: true }),
     failed: draw("liquidated-open", { live: null }),
+    // No read since its last event: the index's row states no amount, a live read does.
+    notRead: draw("liquidated-open", { v: { settled: null, unread: true, colNet: "7", debtNet: "8" }, live: null }),
+    notReadLive: draw("liquidated-open", { v: { settled: null, unread: true, colNet: "7", debtNet: "8" } }),
     // A repayment another address signed and sent.
     paidIn: draw("liquidated-open", {
       events: events("liquidated-open").map((e) =>

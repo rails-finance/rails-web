@@ -94,11 +94,21 @@ function v2DebtHead(p: AlchemixV2PositionSummary, prov?: Provenance): PositionCa
   };
 }
 
-function v2CollateralHead(
+export function v2CollateralHead(
   p: AlchemixV2PositionSummary,
   provFor?: (index: number) => Provenance | undefined,
 ): PositionCardHead {
   const held = p.collateral.filter((c) => c.underlying && !c.readStale);
+  const unread = p.collateral.length - held.length;
+  if (held.length === 0 && (unread > 0 || p.readStale)) {
+    return {
+      id: "collateral-at-close",
+      label: V2_WORDS.collateralSnapshot,
+      value: (
+        <NotLoaded title="The chain didn't answer for this position's collateral in the snapshot. It shows once it does." />
+      ),
+    };
+  }
   if (held.length === 0) {
     return {
       id: "collateral-at-close",
@@ -127,7 +137,7 @@ function v2CollateralHead(
       figure
     ),
     assets: alchemixChip(u.symbol),
-    sub: `in ${lead.yieldToken.symbol}${rest > 0 ? `, and ${rest} more ${rest === 1 ? "token" : "tokens"}` : ""}`,
+    sub: `in ${lead.yieldToken.symbol}${rest > 0 ? `, and ${rest} more ${rest === 1 ? "token" : "tokens"}` : ""}${unread > 0 ? `; ${unread} not loaded` : ""}`,
   };
 }
 

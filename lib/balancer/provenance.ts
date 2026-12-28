@@ -11,7 +11,8 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { BalPosition } from "@/lib/balancer/position";
 import { stakedOf, walletRow } from "@/lib/balancer/position";
-import type { BalEvent, BalReading } from "@/lib/balancer/position-events";
+import type { BalEvent, BalReading, BalSent, BalUnplaced } from "@/lib/balancer/position-events";
+import { heldNowRaw } from "@/lib/balancer/position-events";
 import { balChain } from "@/lib/balancer/chains";
 import {
   BALANCER_VAULT,
@@ -31,7 +32,13 @@ const fig = (x: number) => numberText(x, { maximumSignificantDigits: 8 });
 export interface BalReceiptContext {
   p: BalPosition;
   r: BalPositionRead;
+  /** The history's (`balHistory`). */
+  unplaced?: BalUnplaced | null;
 }
+
+/** The page's block finds no BPT and the wallet's events do not say where it
+ *  went: what it holds is not known, so no figure of it is stated. */
+export const holdingUnread = (c: BalReceiptContext): boolean => c.p.now.shares === 0 && c.unplaced != null;
 
 const vaultC = (r: { vault: string }) => ({ name: "Balancer V3 Vault", address: r.vault });
 const via = (blocks: string) => `rails-server · eth_call @ ${blocks}`;
@@ -357,6 +364,51 @@ export function balEventProv(part: "bpt" | "after" | { token: number }, e: BalEv
     inputs: [
       chain("Transfer · value", e.sharesRaw ?? "not known"),
       ...(e.other ? [chain("the other address", e.other)] : []),
+    ],
+  };
+}
+
+/** The transfers a receipt lists one by one, the newest. */
+const SENT_LISTED = 10;
+
+/** The BPT a wallet sent to addresses that are not the pool's gauges. */
+export function sentProv(s: BalSent, c: BalReceiptContext): Provenance {
+  const last = s.events[s.events.length - 1];
+  const listed = s.events.slice(-SENT_LISTED).reverse();
+  const older = s.events.length - listed.length;
+  return {
+    kind: "derived",
+    pclass: "emitted",
+    source: { block: last.block, txHash: last.txHash },
+    summary: `BPT sent — the BPT this wallet moved to addresses that are not gauges of the pool, added up over ${n(s.events.length)} ${s.events.length === 1 ? "transfer" : "transfers"}${c.r.transfers?.complete ? "" : ", the newest ones only"}.`,
+    contract: vaultC(c.r),
+    via: `rails-server · position index${c.r.transfers ? ` through block ${n(c.r.transfers.throughBlock)}` : ""}`,
+    formula: "Σ Transfer · value ÷ 10^18",
+    inputs: [
+      ...listed.map((e) =>
+        chain(`Transfer to ${e.other} · ${e.txHash} · block ${n(e.block)}`, e.sharesRaw ?? "not known"),
+      ),
+      ...(older > 0 ? [derived("older transfers in the sum", n(older))] : []),
+    ],
+  };
+}
+
+/** BPT that left after the index's last block: the events' sum less the head's read. */
+export function unplacedProv(u: BalUnplaced & { raw: string }, c: BalReceiptContext): Provenance {
+  const { r } = c;
+  const now = heldNowRaw(r);
+  return {
+    kind: "derived",
+    pclass: "state",
+    source: { block: r.head.block },
+    summary: `BPT that moved after block ${n(u.throughBlock)} — what this wallet's events to that block add up to, less its BPT in the wallet and its gauges at ${at(r.head)}.`,
+    contract: vaultC(r),
+    via: `rails-server · position index through block ${n(u.throughBlock)}, then eth_call @ block ${n(r.head.block)}`,
+    formula: `Σ BPT added and received − Σ BPT removed and sent − ${sharesTerm(r.staked)}`,
+    inputs: [
+      derived("the events' sum, raw", (BigInt(u.raw) + now).toString()),
+      chain(`balanceOf(${r.pool}, ${r.wallet})`, r.balance),
+      ...stakeInputs(r.staked, r.wallet),
     ],
   };
 }

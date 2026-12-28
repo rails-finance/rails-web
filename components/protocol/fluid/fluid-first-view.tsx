@@ -42,13 +42,13 @@ import { pct } from "@/components/shared/ratio-bar";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { formatDate } from "@/lib/date";
 import { actedByOther } from "@/lib/shared/external-actor";
-import { fluidLegAddress, fluidUnread, fluidUnscaled } from "@/lib/fluid/asset-catalog";
+import { fluidHeldNow, fluidLegAddress, fluidUnread, fluidUnscaled } from "@/lib/fluid/asset-catalog";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { FLUID_LIFE_PROV, fluidLifeOf, type FluidLife } from "@/lib/fluid/life";
 import { fluidLiqPriceProv, fluidRoomProv } from "@/lib/fluid/live-provenance";
 import { fluidRoom } from "@/lib/fluid/room";
-import { fluidLiveView } from "@/lib/fluid/live-view";
+import { fluidLiveView, fluidNotReadSince } from "@/lib/fluid/live-view";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
@@ -342,13 +342,17 @@ export function FluidFirstView({
   const market = fluidPairText(v, chain);
   const risk = open ? riskOf(chain) : null;
   const basis = chain || v.settled ? "chain" : "flows";
-  const heldText = chain?.supplyExact ?? v.settled?.supply ?? v.colNet;
-  const owedText = chain?.borrowExact ?? v.settled?.borrow ?? v.debtNet;
+  const heldText = chain?.supplyExact ?? fluidHeldNow(v, "supply");
+  const owedText = chain?.borrowExact ?? fluidHeldNow(v, "borrow");
   const held = Number(heldText);
   const owed = Number(owedText);
   /** A side as the summary says it now. */
   const sideSaid = (text: string, n: number, sym: string): ReactNode =>
-    fluidUnscaled(text) ? <AmountUnread tokens={fluidUnread(sym)} /> : n > 0 ? said(n, sym) : undefined;
+    fluidUnscaled(text) ? (
+      <AmountUnread tokens={fluidUnread(sym)} why={chain ? undefined : fluidNotReadSince(v)} />
+    ) : n > 0 ? (
+      said(n, sym)
+    ) : undefined;
   // An amount that does not parse is not known: it is neither held nor 0.
   const noDebt = Number.isFinite(owed) && !fluidLegHolds(owed, basis);
   const waiting = open && chainPending && !chain;

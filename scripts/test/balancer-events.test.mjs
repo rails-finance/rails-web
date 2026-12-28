@@ -41,6 +41,11 @@ test("an answer without the wallet's other moves keeps the page it had", () => {
   const { position: r } = load("sample");
   delete r.flows[0].sharesRaw;
   assert.equal(historyPlaced(r), false);
+  for (const without of [(x) => delete x.staked, (x) => delete x.flows[0].liquidityKind]) {
+    const { position: old } = load("sample");
+    without(old);
+    assert.equal(historyPlaced(old), false);
+  }
 });
 
 test("the events are one list, and a stake changes nothing that is held", () => {
@@ -163,4 +168,53 @@ test("the tokens put in and taken out are the adds' and the removes'", () => {
   const t = balTotals(balHistory(r).events, 2);
   near(t.added.amounts[0], 21.2);
   near(t.removed.amounts[1], 5.1);
+});
+
+test("BPT not placed is the events' sum less what is held: received counted, stakes in two gauges, sent taken off", () => {
+  const { position: r } = load("sample");
+  assert.equal(balHistory(r).unplaced, null);
+  // 20 BPT of the 30 staked go to a second gauge.
+  const second = `0x${"9b".repeat(20)}`;
+  const last = r.transfers.rows.at(-1);
+  r.gauges.push(second);
+  last.sharesRaw = "10000000000000000000";
+  r.transfers.rows.push({ ...last, to: second, sharesRaw: "20000000000000000000", order: 9, orderInTx: 1 });
+  r.staked = [
+    { ...r.staked[0], balance: "10000000000000000000" },
+    { gauge: second, balance: "20000000000000000000" },
+  ];
+  assert.equal(balHistory(r).events.at(-1).kind, "staked");
+  assert.equal(balHistory(r).unplaced, null);
+  // The second gauge was read and holds none: its 20 left after the record.
+  r.staked.pop();
+  assert.deepEqual(balHistory(r).unplaced, { raw: "20000000000000000000", throughBlock: r.transfers.throughBlock });
+  // The 6.4 received are in the sum.
+  r.staked = [];
+  r.balance = "0";
+  assert.equal(balHistory(r).unplaced.raw, "52400000000000000000");
+});
+
+test("a donation above the index's reach mints no BPT, so none has left", () => {
+  const { position: r } = load("sample");
+  const add = r.flows.at(-1);
+  r.flows.push({ ...add, block: r.head.block, order: 9, liquidityKind: 3, sharesRaw: null, sharesWhy: "above_reach" });
+  assert.equal(balHistory(r).unplaced, null);
+  r.flows.at(-1).liquidityKind = 1;
+  assert.deepEqual(balHistory(r).unplaced, { raw: null, throughBlock: r.transfers.throughBlock });
+});
+
+test("a custom remove above the index's reach is where the BPT went, though its kind is a donation's number", () => {
+  const { position: r } = load("sample");
+  const remove = r.flows.find((f) => f.kind === "remove");
+  r.flows.push({
+    ...remove,
+    block: r.head.block,
+    order: 9,
+    liquidityKind: 3,
+    sharesRaw: null,
+    sharesWhy: "above_reach",
+  });
+  r.balance = "0";
+  r.staked = [];
+  assert.equal(balHistory(r).unplaced, null);
 });

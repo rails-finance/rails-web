@@ -246,7 +246,11 @@ function BranchCard({
         <div>
           <div className="text-[11px] text-rb-500">Troves</div>
           <div className="mt-0.5 text-xs tabular-nums text-foreground">
-            <Prov info={vocab.branchListSizeProv(sym)}>{branch.listedCount}</Prov>
+            {branch.listedCount != null ? (
+              <Prov info={vocab.branchListSizeProv(sym)}>{branch.listedCount}</Prov>
+            ) : (
+              <span className="text-rb-500">— not read</span>
+            )}
             {branch.zombieCount > 0 && (
               <span className="ml-1 text-rb-500">
                 {/* A capped ids enumeration can miss zombies — the count is
@@ -286,7 +290,7 @@ function BranchCard({
               )
             ) : (
               <span className="text-rb-500">
-                {shut ? "none" : branch.queueUnread && branch.listedCount > 0 ? "— not read" : "no queued troves"}
+                {shut ? "none" : branch.queueUnread && branch.listedCount !== 0 ? "— not read" : "no queued troves"}
               </span>
             )}
             {branch.avgRatePct != null && !branch.queueCapped && (
@@ -337,7 +341,9 @@ function BranchCard({
               ? "This branch's remaining Troves are dormant with no debt left, so there is no total collateral ratio to state."
               : "No troves on this branch, so there is no total collateral ratio to state."
             : branch.priceUsd != null
-              ? "No Trove is in this branch's sorted list, and its last dormant Trove (lastZombieTroveId) was not read, so its total collateral ratio is not stated."
+              ? branch.listedCount !== 0
+                ? "This branch's Troves were not read, so its total collateral ratio is not stated."
+                : "No Trove is in this branch's sorted list, and its last dormant Trove (lastZombieTroveId) was not read, so its total collateral ratio is not stated."
               : "This branch's oracle didn't answer on this read, so its total collateral ratio is withheld rather than estimated."}
         </p>
       )}
@@ -500,8 +506,8 @@ export function LiquityForkBranchesView({
   // "cbBTC18 queue →" would open an empty listing. The link excludes zombies,
   // so its availability has to be decided on the same set it will show.
   // A shut-down branch takes no standard redemption, so it has no queue to
-  // link (ui-jobs 612).
-  const queued = shown.filter((b) => b.listedCount > 0 && !b.shutdown);
+  // link (ui-jobs 612). An unread count keeps the link.
+  const queued = shown.filter((b) => b.listedCount !== 0 && !b.shutdown);
   const allShut = allBranchesShutDown(data.branches);
   const someShut = !allShut && data.branches.some((b) => b.shutdown);
 
@@ -615,10 +621,16 @@ export function LiquityForkBranchesStamp({ data }: { data: LiquityForkBranchesRe
     <p className="mt-2 text-[11px] text-rb-500">
       Chain snapshot · <BlockRef block={data.blockNumber} chainId={chainId} />
       {" · "}
-      <AmountText value={data.totalDebt} format="compact" /> {data.debtSymbol} outstanding
-      {data.totalCollUsd != null && ` against ${formatUsdValue(data.totalCollUsd)} of collateral`}
-      {focused && ` across all ${data.branches.length} branches`}
-      {!data.totalCollUsdComplete && data.branches.some((b) => !b.stale) && (
+      {data.totalDebt == null ? (
+        <span className="text-rb-400">the totals are withheld: not every branch answered on this read</span>
+      ) : (
+        <>
+          <AmountText value={data.totalDebt} format="compact" /> {data.debtSymbol} outstanding
+          {data.totalCollUsd != null && ` against ${formatUsdValue(data.totalCollUsd)} of collateral`}
+          {focused && ` across all ${data.branches.length} branches`}
+        </>
+      )}
+      {data.totalDebt != null && !data.totalCollUsdComplete && data.branches.some((b) => !b.stale) && (
         <span className="text-rb-400"> · a collateral total is withheld: not every branch priced on this read</span>
       )}
     </p>

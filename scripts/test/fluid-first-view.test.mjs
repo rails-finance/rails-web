@@ -42,6 +42,13 @@ test("an open position: what it holds, its ratio and how far the threshold is", 
   has("past", "past the line now");
 });
 
+test("a position no read has reached since its last event states no amount until the live read is in", () => {
+  has("notRead", "holds — WBTC of collateral and — USDC of debt");
+  lacks("notRead", "7 WBTC");
+  lacks("notRead", "8 USDC");
+  has("notReadLive", "holds 11.95 WBTC of collateral and 646.3K USDC of debt");
+});
+
 test("the vault's figures and the glance are bars while its read is out, and say so where it failed", () => {
   assert.equal(pending("reading"), 5);
   assert.equal(pending("failed"), 0);
