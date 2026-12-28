@@ -16,10 +16,14 @@
 //       "including one …")
 //   S2  the default page: zero `/timeline/folder` reads through load and
 //       settle, and no folder drawn open
+//       Beside a pane every folder is one row there, with no pill and no event
 //   S3  opening one folder by click makes exactly one folder read and draws
 //       that folder's members: every one up to GROUP_MEMBER_BATCH (50), and of
 //       a larger folder the ones near the window, at most twice as many, with
-//       the frame stating the whole count in `data-group-members`
+//       the frame stating the whole count in `data-group-members`.
+//       Beside a pane nothing opens a folder: with "Group like events" off its
+//       events stand in the list, and the same is held of the folder's first
+//       read as its place nears the window (a long one goes on by cursor)
 // and a list with folders is never empty (rails-ops TO-DO-ui-jobs §13):
 //   E1  SparkLend 0xb137…ece5, every event inside a folder: folder rows drawn,
 //       no empty label
@@ -68,18 +72,20 @@
 //   ONLY=spark,client …   run a subset (fixture ids)
 
 import { chromium } from "./lib/browser.mjs";
-import { drawsPane, standsPane } from "./lib/event-pane.mjs";
+import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import {
   CLOSED_GROUP,
   GROUP_FRAME,
   GROUP_HEADER,
   HEADER_IN_GROUP,
   OPEN_GROUP,
+  WHOLE_GROUP,
   groupCount,
+  groupSize,
   openGroup,
 } from "./lib/group-rows.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 /** An open group's first window (components/shared/group-frame.tsx). */
 const GROUP_MEMBER_BATCH = 50;
@@ -167,8 +173,9 @@ const runs = (f) => (!ONLY || ONLY.has(f.id)) && shownRoute(f.path);
 const browser = await chromium.launch();
 
 /** A page with its folder reads counted from the first request. */
-async function openPage(path) {
+async function openPage(path, { ungroup = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1400 } });
+  if (ungroup) await ungroupBesidePane(ctx);
   const page = await ctx.newPage();
   const reads = [];
   page.on("request", (r) => {
@@ -236,66 +243,17 @@ async function runServed(f) {
       bodyText.includes("including one") ? 'a header still reads "including one …"' : "clean",
     );
 
-    // S3 — one open from the folder's ⋮ (its pill beside a pane), one read, its members drawn.
-    await page.waitForTimeout(SETTLE_MS);
-    const before = reads.length;
-    const frame = page.locator(CLOSED_GROUP).first();
-    const handle = await frame.elementHandle();
-    const label = (await frame.locator(HEADER_IN_GROUP).first().getAttribute("aria-label")) ?? "";
-    const count = groupCount(label);
-    const answered = page.waitForResponse((r) => FOLDER_READ.test(r.url()), { timeout: 240_000 }).catch(() => null);
-    // As it opens: the members arrive after the frame reads open,
-    // so openGroup's draw-all would find no next-batch button yet.
-    const expanded = await openGroup(page, frame, { allMembers: false });
-    const response = expanded ? await answered : null;
-    const members = handle ? () => handle.$$(":scope > [data-group-members] > [data-event-id]") : async () => [];
-    const small = count <= GROUP_MEMBER_BATCH;
-    const grew = response
-      ? await page
-          .waitForFunction(
-            ([el, n]) => el.querySelectorAll(":scope > [data-group-members] > [data-event-id]").length >= n,
-            [handle, small ? count : 1],
-            { timeout: 120_000 },
-          )
-          .then(() => true)
-          .catch(() => false)
-      : false;
-    await page.waitForTimeout(SETTLE_MS);
-    const drawn = (await members()).length;
-    // The members the list stands blanks for, and those of a group read in
-    // pages that are not read yet, a row naming how many.
-    const [blank, left, rows] = handle
-      ? await handle.evaluate((el) => {
-          const sum = (sel, name) =>
-            [...el.querySelectorAll(`:scope > [data-group-members] > [${sel}]`)].map((s) =>
-              Number(s.getAttribute(name)),
-            );
-          const add = (all) => all.reduce((n, k) => n + k, 0);
-          const parts = sum("data-group-page-side", "data-group-page-left");
-          return [add(sum("data-row-stand", "data-row-stand-of")), add(parts), parts.length];
-        })
-      : [NaN, NaN, NaN];
-    const stated = handle
-      ? await handle.evaluate((el) =>
-          Number(el.querySelector("[data-group-members]")?.getAttribute("data-group-members")),
-        )
-      : NaN;
-    const clickReads = reads.length - before;
-    check(
-      id("S3 opening one folder makes exactly one folder read and draws the members near the window"),
-      before === 0 &&
-        expanded &&
-        clickReads === 1 &&
-        grew &&
-        drawn + blank + left === count &&
-        (small ? blank === 0 : drawn > 0 && drawn <= 2 * GROUP_MEMBER_BATCH) &&
-        stated === drawn + blank + rows,
-      `${before} read(s) before the click, ${clickReads} on it; folder of ${count}, ${drawn} card(s) drawn and ${blank} stood in for, ${left} not read, the frame states ${stated}${
-        expanded ? "" : "; the folder never opened"
-      }`,
-    );
-    if (errors.length) console.log(`      page errors: ${errors.slice(0, 2).join(" | ")}`);
-    await ctx.close();
+    if (drawsPane(f.path)) {
+      const row = page.locator(`[data-flow-folder]:has(> ${WHOLE_GROUP})`).first();
+      const folder = await row.getAttribute("data-flow-folder", { timeout: 10_000 }).catch(() => null);
+      const label = await row
+        .locator(HEADER_IN_GROUP)
+        .first()
+        .getAttribute("aria-label", { timeout: 10_000 })
+        .catch(() => null);
+      await ctx.close();
+      await runLoose(f, id, folder, groupSize(label));
+    } else await runOpened(id, { ctx, page, reads, errors });
   }
 
   // ── S2 — the default page opens nothing ───────────────────────────
@@ -310,8 +268,155 @@ async function runServed(f) {
       folders > 0 && reads.length === 0 && open === 0,
       `${folders} folder row(s), ${reads.length} folder read(s), ${open} drawn open`,
     );
+    if (drawsPane(f.path)) {
+      const whole = await page.locator(`[data-flow-folder] > ${WHOLE_GROUP}`).count();
+      const inside = await page
+        .locator("[data-flow-folder] [data-group-pill], [data-flow-folder] [data-event-id]")
+        .count();
+      check(
+        id("S2 beside the pane a folder is one row, with no pill and no event in it"),
+        whole > 0 && inside === 0,
+        `${whole} folder(s) of one row, ${inside} pill(s) or event(s) in a folder`,
+      );
+    }
     await ctx.close();
   }
+}
+
+/** S3 on a page with a pane: grouping off, the folder's place brought to the window. */
+async function runLoose(f, id, folder, count) {
+  const name = id("S3 one folder's place near the window makes one first read and draws the members near it");
+  if (!folder || !(count > 0)) {
+    check(name, false, `no folder's row to go by: "${folder}" of ${count}`);
+    return;
+  }
+  const { ctx, page, reads, errors } = await openPage(f.path, { ungroup: true });
+  await countLine(page);
+  await folderRows(page);
+  const at = `[data-flow-folder="${folder.replace(/"/g, '\\"')}"]`;
+  const frame = page.locator(`${at} > ${OPEN_GROUP}`).first();
+  const attached = (timeout) =>
+    frame.waitFor({ state: "attached", timeout }).then(
+      () => true,
+      () => false,
+    );
+  // The folder can stand past the rows drawn near the window.
+  let stands = await attached(30_000);
+  const synced = stands ? false : (await drawWholeList(page)).synced;
+  stands ||= await attached(30_000);
+  if (stands) await frame.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" })).catch(() => {});
+  const grew =
+    stands &&
+    (await page
+      .waitForFunction((sel) => document.querySelector(`${sel} [data-group-members] > [data-event-id]`) != null, at, {
+        timeout: 120_000,
+      })
+      .then(
+        () => true,
+        () => false,
+      ));
+  // A list drawn whole goes back to the rows near the window, as it opens.
+  await restoreNearRows(page, synced);
+  await frame.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" })).catch(() => {});
+  await page.waitForTimeout(SETTLE_MS);
+  const none = { drawn: 0, blank: 0, left: 0, rows: 0, stated: NaN };
+  const { drawn, blank, left, rows, stated } = await frame
+    .evaluate(
+      (el) => {
+        const list = el.querySelector(":scope > [data-group-members]");
+        const parts = [...list.querySelectorAll(":scope > [data-group-page]")];
+        const add = (els, key) => els.reduce((n, e) => n + Number(e.dataset[key] ?? 0), 0);
+        return {
+          drawn: list.querySelectorAll(":scope > [data-event-id]").length,
+          blank: add([...list.querySelectorAll(":scope > [data-row-stand]")], "rowStandOf"),
+          // Each part names all the members not read.
+          left: Math.max(0, ...parts.map((e) => Number(e.dataset.groupPageLeft ?? 0))),
+          rows: parts.length,
+          stated: Number(list.dataset.groupMembers),
+        };
+      },
+      null,
+      { timeout: 10_000 },
+    )
+    .catch(() => none);
+  const firsts = reads.map((u) => new URL(u).searchParams.get("folder")).filter(Boolean);
+  const mine = firsts.filter((x) => x === folder).length;
+  const small = count <= GROUP_MEMBER_BATCH;
+  check(
+    name,
+    grew &&
+      mine === 1 &&
+      new Set(firsts).size === firsts.length &&
+      drawn + blank + left === count &&
+      (small ? blank === 0 : drawn > 0 && drawn <= 2 * GROUP_MEMBER_BATCH) &&
+      stated === drawn + blank + rows,
+    `${mine} first read(s) of it, ${firsts.length} of ${new Set(firsts).size} folder(s) in all; folder of ${count}, ${drawn} card(s) drawn and ${blank} stood in for, ${left} not read, the frame states ${stated}${
+      stands ? "" : "; its events never stood in the list"
+    }`,
+  );
+  if (errors.length) console.log(`      page errors: ${errors.slice(0, 2).join(" | ")}`);
+  await ctx.close();
+}
+
+/** S3 on a page with no pane: one open from the folder's ⋮, one read, its members drawn. */
+async function runOpened(id, { ctx, page, reads, errors }) {
+  await page.waitForTimeout(SETTLE_MS);
+  const before = reads.length;
+  const frame = page.locator(CLOSED_GROUP).first();
+  const handle = await frame.elementHandle();
+  const label = (await frame.locator(HEADER_IN_GROUP).first().getAttribute("aria-label")) ?? "";
+  const count = groupCount(label);
+  const answered = page.waitForResponse((r) => FOLDER_READ.test(r.url()), { timeout: 240_000 }).catch(() => null);
+  // As it opens: the members arrive after the frame reads open,
+  // so openGroup's draw-all would find no next-batch button yet.
+  const expanded = await openGroup(page, frame, { allMembers: false });
+  const response = expanded ? await answered : null;
+  const members = handle ? () => handle.$$(":scope > [data-group-members] > [data-event-id]") : async () => [];
+  const small = count <= GROUP_MEMBER_BATCH;
+  const grew = response
+    ? await page
+        .waitForFunction(
+          ([el, n]) => el.querySelectorAll(":scope > [data-group-members] > [data-event-id]").length >= n,
+          [handle, small ? count : 1],
+          { timeout: 120_000 },
+        )
+        .then(() => true)
+        .catch(() => false)
+    : false;
+  await page.waitForTimeout(SETTLE_MS);
+  const drawn = (await members()).length;
+  // The members the list stands blanks for, and those of a group read in
+  // pages that are not read yet, a row naming how many.
+  const [blank, left, rows] = handle
+    ? await handle.evaluate((el) => {
+        const sum = (sel, name) =>
+          [...el.querySelectorAll(`:scope > [data-group-members] > [${sel}]`)].map((s) => Number(s.getAttribute(name)));
+        const add = (all) => all.reduce((n, k) => n + k, 0);
+        const parts = sum("data-group-page-side", "data-group-page-left");
+        return [add(sum("data-row-stand", "data-row-stand-of")), add(parts), parts.length];
+      })
+    : [NaN, NaN, NaN];
+  const stated = handle
+    ? await handle.evaluate((el) =>
+        Number(el.querySelector("[data-group-members]")?.getAttribute("data-group-members")),
+      )
+    : NaN;
+  const clickReads = reads.length - before;
+  check(
+    id("S3 opening one folder makes exactly one folder read and draws the members near the window"),
+    before === 0 &&
+      expanded &&
+      clickReads === 1 &&
+      grew &&
+      drawn + blank + left === count &&
+      (small ? blank === 0 : drawn > 0 && drawn <= 2 * GROUP_MEMBER_BATCH) &&
+      stated === drawn + blank + rows,
+    `${before} read(s) before the click, ${clickReads} on it; folder of ${count}, ${drawn} card(s) drawn and ${blank} stood in for, ${left} not read, the frame states ${stated}${
+      expanded ? "" : "; the folder never opened"
+    }`,
+  );
+  if (errors.length) console.log(`      page errors: ${errors.slice(0, 2).join(" | ")}`);
+  await ctx.close();
 }
 
 /** E1–E3: folder rows drawn, and — only once they are — no empty wording. */

@@ -48,7 +48,7 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { askedOf } from "./lib/level-reads.mjs";
 import { figuresText, openPaneTab, selectRow } from "./lib/event-pane.mjs";
-import { GROUP_PILL } from "./lib/group-rows.mjs";
+import { WHOLE_GROUP, chooseGroup } from "./lib/group-rows.mjs";
 import { queueWait, settleRead } from "./lib/queue-wait.mjs";
 import { tally } from "./lib/tally.mjs";
 import { unseenDebts } from "./lib/unseen-debt.mjs";
@@ -377,11 +377,13 @@ if (CASES.has("4")) {
     }
     await quiet(page, w);
     if (!judged) {
-      const pill = page.locator(GROUP_PILL).first();
-      if ((await pill.count()) > 0) {
-        await pill.click().catch(() => {});
+      const group = page.locator(WHOLE_GROUP).first();
+      if ((await group.count()) === 0) note("no folder's row to choose");
+      else if ((await chooseGroup(page, group)) == null) note("the folder's row was never chosen");
+      else {
+        await openPaneTab(page, "figures");
         await quiet(page, w);
-      } else note("no closed folder to open");
+      }
     }
     const receipts = await drawn(page);
     const s = short(receipts);
