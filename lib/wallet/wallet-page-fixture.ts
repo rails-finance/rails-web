@@ -13,8 +13,18 @@ import type { WalletLiquidity, WalletRead } from "./types";
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` holds nine positions over six explorers,
  *  `troves` Liquity V2 Troves of every status with three deposits,
- *  `protocols` made-up positions of each other protocol whose wallet page draws a table. */
-export const WALLET_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "troves", "protocols"]);
+ *  `protocols` made-up positions of each other protocol whose wallet page draws a table, and the
+ *  last four a wallet with no protocol to draw: liquidity, CoW trades, both, and
+ *  both with two reads that failed. */
+export const WALLET_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "troves",
+  "protocols",
+  "liquidity",
+  "trades",
+  "liquidity-and-trades",
+  "read-failed",
+]);
 
 /** The fixture file `name` names, or null. */
 export function walletPageFixturePath(name: string | null, env: RailFixtureEnv, cwd: string): string | null {
@@ -27,6 +37,8 @@ export interface WalletPageFixture {
   ensName: string | null;
   read: WalletRead;
   cow: CowWalletEntry | null;
+  /** The trades did not answer. */
+  cowFailed?: true;
   liquidity: WalletLiquidity | null;
 }
 
@@ -41,7 +53,12 @@ export async function readWalletPageFixture(
     const { readFile } = await import("node:fs/promises");
     const json = JSON.parse(await readFile(file, "utf8")) as WalletPageFixture;
     if (json.address !== address) return null;
-    const elsewhere = walletElsewhere(address, json.liquidity, { entry: json.cow, failed: false }, []);
+    const elsewhere = walletElsewhere(
+      address,
+      json.liquidity,
+      { entry: json.cow, failed: json.cowFailed ?? false },
+      [],
+    );
     const first = asked ? null : firstProtocol(json.read.trail ?? [], address);
     const protocol = asked ?? first?.protocol;
     if (!protocol) return { ...json, elsewhere };
