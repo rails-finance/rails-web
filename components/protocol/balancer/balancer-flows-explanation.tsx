@@ -12,17 +12,16 @@ import { formatDate } from "@/lib/date";
 import { balChain } from "@/lib/balancer/chains";
 import { BPT } from "@/lib/balancer/explorer";
 import { units } from "@/lib/balancer/position";
-import { balTotals, type BalEventKind, type BalGrowth, type BalHistory } from "@/lib/balancer/position-events";
-import { growthProv, totalProv, type BalReceiptContext } from "@/lib/balancer/provenance";
-import type { BalShareValues } from "@/lib/balancer/types";
 import {
-  CARD_WORDS,
-  OVERVIEW as W,
-  cardExplainer,
-  listed,
-  readoutExplainer,
-  unplacedWords,
-} from "@/lib/balancer/words";
+  balTotals,
+  type BalEventKind,
+  type BalGrowth,
+  type BalHistory,
+  type BalUnplaced,
+} from "@/lib/balancer/position-events";
+import { growthProv, totalProv, unplacedProv, type BalReceiptContext } from "@/lib/balancer/provenance";
+import type { BalShareValues } from "@/lib/balancer/types";
+import { CARD_WORDS, OVERVIEW as W, cardExplainer, listed, readoutExplainer, UNPLACED } from "@/lib/balancer/words";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { num, pct } from "@/lib/uniswap/words";
 
@@ -30,6 +29,21 @@ import { num, pct } from "@/lib/uniswap/words";
 const PROV_EXEMPT = "LifetimeFlowsPanel mounts the receipts scope the Explanation draws in";
 
 const n = (v: number) => v.toLocaleString("en-US");
+
+/** Where the record of the wallet's moves ends, and the BPT that left after it. */
+export function Unplaced({ u, c }: { u: BalUnplaced; c: BalReceiptContext }) {
+  return (
+    <span data-balancer-unplaced="">
+      {UNPLACED.record(u.throughBlock)}{" "}
+      {u.raw == null ? (
+        UNPLACED.some
+      ) : (
+        <Prov info={unplacedProv({ ...u, raw: u.raw }, c)}>{`${num(units(u.raw, 18))} ${BPT}`}</Prov>
+      )}{" "}
+      {UNPLACED.left}
+    </span>
+  );
+}
 
 export function balancerExplanation(
   c: BalReceiptContext,
@@ -41,10 +55,7 @@ export function balancerExplanation(
   // The oldest moves of a long history are not read, so these are its least.
   const whole = c.r.transfers?.complete === true;
   const t = balTotals(events, p.tokens.length);
-  const holdings = cardExplainer(
-    p,
-    unplaced ? unplacedWords(unplaced.raw == null ? null : units(unplaced.raw, 18), unplaced.throughBlock) : undefined,
-  ).find((g) => g.title === "Holdings");
+  const holdings = cardExplainer(p, unplaced != null).find((g) => g.title === "Holdings")?.bullets ?? [];
   const total = (kind: "add" | "remove") => {
     const x = kind === "add" ? t.added : t.removed;
     return (
@@ -76,9 +87,14 @@ export function balancerExplanation(
   const left = values?.left.events ?? 0;
   return (
     <div data-balancer-explanation="">
-      {holdings && (
-        <ExplainGroup title={holdings.title}>
-          {holdings.bullets.map((b, i) => (
+      {(holdings.length > 0 || unplaced) && (
+        <ExplainGroup title="Holdings">
+          {unplaced && (
+            <ExplainBullet>
+              <Unplaced u={unplaced} c={c} />
+            </ExplainBullet>
+          )}
+          {holdings.map((b, i) => (
             <ExplainBullet key={i}>{b}</ExplainBullet>
           ))}
         </ExplainGroup>

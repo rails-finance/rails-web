@@ -19,6 +19,7 @@ import {
 } from "@/components/shared/first-view/slots";
 import { Prov } from "@/components/shared/provenance";
 import { ThenNowTable } from "@/components/shared/then-now-table";
+import { Unplaced } from "@/components/protocol/balancer/balancer-flows-explanation";
 import { balancerTable } from "@/components/protocol/balancer/balancer-readout";
 import { formatDate } from "@/lib/date";
 import { balChain } from "@/lib/balancer/chains";
@@ -31,12 +32,13 @@ import {
   growthProv,
   holdingUnread,
   lineProv,
+  sentProv,
   stakedProv,
   totalProv,
   type BalReceiptContext,
 } from "@/lib/balancer/provenance";
-import { CARD_WORDS, LABEL, OVERVIEW as W, listed, rateSub, unplacedWords } from "@/lib/balancer/words";
-import { chainMeta, type ChainId } from "@/lib/shared/chains";
+import { CARD_WORDS, LABEL, OVERVIEW as W, listed, rateSub } from "@/lib/balancer/words";
+import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -220,9 +222,7 @@ export function BalancerFirstView({
 
   const where = `${LABEL}'s ${p.symbol} pool`;
   const { unplaced } = c;
-  const left = unplaced
-    ? unplacedWords(unplaced.raw == null ? null : units(unplaced.raw, 18), unplaced.throughBlock)
-    : null;
+  const left = unplaced && <Unplaced u={unplaced} c={c} />;
   const sent = open ? null : balSent(events);
   const summary = unread ? (
     <>
@@ -240,10 +240,18 @@ export function BalancerFirstView({
         <span data-balancer-sent="">
           {" "}
           It sent {whole ? "" : "at least "}
-          {num(units(sent.raw, 18))} {BPT} to{" "}
+          <Prov info={sentProv(sent, c)}>{`${num(units(sent.raw, 18))} ${BPT}`}</Prov> to{" "}
           {sent.to.length === 1 ? address(sent.to[0]) : `${sent.to.length.toLocaleString("en-US")} other addresses`}
-          {sent.last === events.find((e) => e.kind === "sent") ? " on " : ", last on "}
-          {formatDate(sent.last.time)}. {W.sentOn}
+          {sent.events.length === 1 ? " on " : ", last on "}
+          <a
+            href={explorerUrl(p.chainId as ChainId, "tx", sent.events[sent.events.length - 1].txHash)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={INLINE_LINK}
+          >
+            {formatDate(sent.events[sent.events.length - 1].time)}
+          </a>
+          . {W.sentOn}
         </span>
       )}
     </>
@@ -252,7 +260,7 @@ export function BalancerFirstView({
       This wallet holds {num(p.now.shares)} {BPT}, its shares of {where}.
       {split && ` It has ${num(split.staked.shares)} ${BPT} of that staked in the pool's gauge.`}{" "}
       {p.paused && !p.recoveryMode ? W.paused : p.recoveryMode ? W.recovery : W.withdraw}
-      {left && ` ${left}`}
+      {left && <> {left}</>}
     </>
   );
 

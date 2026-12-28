@@ -57,7 +57,8 @@ export interface BalHistory {
 /** BPT the wallet's events leave with it and the page's block does not find in
  *  the wallet or its gauges: it moved after `throughBlock`, where the index's
  *  transfers end, so where it went is not read. A gauge first staked in after
- *  that block is not known either. */
+ *  that block is not known either. A gauge the server lists with no stake in
+ *  `staked` was read and holds none, so BPT staked there has left it. */
 export interface BalUnplaced {
   /** Null where the event that brought it in is above the index's reach too. */
   raw: string | null;
@@ -66,9 +67,14 @@ export interface BalUnplaced {
 
 export type BalPlacedRead = BalPositionRead & { transfers: NonNullable<BalPositionRead["transfers"]> };
 
-/** Whether the answer holds the wallet's whole history, each entry with its place. */
+/** Whether the answer holds the wallet's stakes and its whole history, each
+ *  entry with its place and its kind. */
 export const historyPlaced = (r: BalPositionRead): r is BalPlacedRead =>
-  r.transfers != null && r.flows.every((f) => f.order != null && f.orderInTx != null && f.sharesRaw !== undefined);
+  r.transfers != null &&
+  r.staked != null &&
+  r.flows.every(
+    (f) => f.order != null && f.orderInTx != null && f.sharesRaw !== undefined && f.liquidityKind !== undefined,
+  );
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -173,14 +179,21 @@ export function balHistory(r: BalPlacedRead): BalHistory {
   };
 }
 
+export interface BalSent {
+  raw: string;
+  to: string[];
+  /** The transfers, oldest first. */
+  events: BalEvent[];
+}
+
 /** The BPT the wallet sent to other addresses, its gauges aside; null where none. */
-export function balSent(events: readonly BalEvent[]): { raw: string; to: string[]; last: BalEvent } | null {
+export function balSent(events: readonly BalEvent[]): BalSent | null {
   const of = events.filter((e) => e.kind === "sent" && e.sharesRaw != null && e.other != null);
   if (of.length === 0) return null;
   return {
     raw: of.reduce((s, e) => s + BigInt(e.sharesRaw!), ZERO).toString(),
     to: [...new Set(of.map((e) => e.other!.toLowerCase()))],
-    last: of[of.length - 1],
+    events: of,
   };
 }
 

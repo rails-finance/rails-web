@@ -129,11 +129,13 @@ export const EVENT_WORDS = {
   valueAbove: "The BPT rate at this event is not in Rails's record yet.",
 };
 
-/** BPT that moved past the index's reach (`BalUnplaced`), as a sentence. */
-export const unplacedWords = (bpt: number | null, throughBlock: number): string =>
-  `Rails's record of this wallet's BPT moves ends at block ${throughBlock.toLocaleString("en-US")}. ${
-    bpt == null ? "Some of its BPT" : `${num(bpt)} BPT`
-  } left the wallet after that, staked or sent on, and where it went is not read yet.`;
+/** BPT that moved past the index's reach (`BalUnplaced`), said around its amount. */
+export const UNPLACED = {
+  record: (throughBlock: number) =>
+    `Rails's record of this wallet's BPT moves ends at block ${throughBlock.toLocaleString("en-US")}.`,
+  some: "Some of its BPT",
+  left: "left the wallet after that, staked or sent on, and where it went is not read yet.",
+};
 
 /** The shared position page's overview and Explanation. */
 export const OVERVIEW = {
@@ -293,15 +295,14 @@ const rose = (x: number) => {
 /** The card's (i): this position's holdings, the pool's value per share
  *  against when the wallet held its shares, and its adds and removes
  *  (rails-ops standards/prose-limits-and-zones.md 3.3: Holdings, Rate, History).
- *  `unplaced` is said of BPT whose move is not read (`unplacedWords`). */
-export function cardExplainer(p: BalPosition, unplaced?: string): ExplainGroupWords[] {
+ *  `unplaced`: where some of its BPT went is not read, so holding none is not said. */
+export function cardExplainer(p: BalPosition, unplaced = false): ExplainGroupWords[] {
   const held = p.now.shares > 0;
   const yielding = rateTokens(p);
   const holdings = [
     held
       ? `This wallet holds ${num(p.now.shares)} BPT, ${share(p.now.share)} of the pool.`
       : !unplaced && "This wallet holds no BPT of this pool now.",
-    unplaced ?? null,
     held &&
       // A paused pool outside recovery mode pays nothing out until it reopens.
       `${p.paused && !p.recoveryMode ? "Its share comes to" : "It could withdraw"} about ${

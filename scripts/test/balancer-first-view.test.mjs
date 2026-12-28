@@ -113,3 +113,31 @@ test("a read that failed: the page says it did not answer and draws no figure", 
   assert.match(page.text, /The read of this pool did not answer\. Try again in a minute\./);
   assert.doesNotMatch(page.text, /BPT|%|(^|\s)0(\s|\.|$)/);
 });
+
+test("the BPT sent and the BPT not placed have receipts, and the last transfer is linked", () => {
+  const [sent] = got.sentTwice.receipts;
+  assert.match(sent.summary, /added up over 2 transfers\./);
+  assert.match(sent.via, /position index through block 26,099,990/);
+  assert.equal(sent.inputs.length, 2);
+  assert.ok(sent.inputs[0].label.includes(got.sentTwice.lastTx));
+  assert.deepEqual(got.sentTwice.links, [got.sentTwice.lastTx]);
+  const [part] = got.unplacedPart.receipts;
+  assert.deepEqual(
+    part.inputs.map((i) => i.value),
+    ["52400000000000000000", "2400000000000000000", "30000000000000000000"],
+  );
+  assert.equal(got.unplacedNew.receipts.length, 0);
+});
+
+test("a cut history never reads as BPT that is not placed", () => {
+  for (const state of ["cutShort", "pastCap", "cut"]) {
+    assert.equal(got[state].unplaced, null, state);
+    has(state, "This wallet holds no BPT");
+    lacks(state, "Rails's record of this wallet's BPT moves");
+  }
+});
+
+test("BPT that left a gauge after the record's last block is not read, and is not a 0", () => {
+  has("leftGauge", "this wallet holds is not read yet.");
+  has("leftGauge", "22.5 BPT left the wallet after that");
+});
