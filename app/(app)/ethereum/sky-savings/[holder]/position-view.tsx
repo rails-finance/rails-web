@@ -29,6 +29,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionExports } from "@/lib/shared/position-exports";
 import { skyExportEvents } from "@/lib/sky-savings/export-events";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { skyAdds } from "@/lib/sky-savings/explorer";
 import { skyPositionHref } from "@/lib/sky-savings/constants";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import type { SkyAsOf, SkyFlowDay, SkyGate, SkyPosition, SkyRateChange, SkyRates } from "@/lib/sky-savings/types";
@@ -222,6 +223,7 @@ export default function SkySavingsPositionView({
           wallet: position.holder,
           tl,
           csvFilename: `sky-savings-${position.holder}.csv`,
+          adds: skyAdds,
           told: (notes) => skyExportEvents(tl.sortedEvents, tl.eventNumberOf, previousOf, notes),
         }),
       }}

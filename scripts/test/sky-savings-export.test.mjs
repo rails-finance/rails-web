@@ -89,6 +89,9 @@ test("a short history: every event carries its sentences, under the overview", o
   assert.ok(told(md).every((e) => /^- \S/m.test(e)));
   assert.ok(section(md, "Overview").length > 80);
   assert.ok(md.indexOf("## What each event did") < md.indexOf("## Events (all"));
+  // A deposit adds on the position's side, and a withdrawal takes away.
+  assert.match(md, /\[Deposit\]\([^)]+\) \| \+30,000,000 USDS; \+28,093,728\.\d+ sUSDS \|/);
+  assert.match(md, /\[Withdrawal\]\([^)]+\) \| −2,716,431\.\d+ sUSDS; −3,000,000 USDS \|/);
   assert.match(md, /This is the address’s first event, so no interest had built up before it\./);
 });
 
