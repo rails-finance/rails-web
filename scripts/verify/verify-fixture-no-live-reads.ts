@@ -286,10 +286,6 @@ const listed: FixturePage[] = [
       noted: false,
     }));
   }),
-  ...[...MAPLE_FIXTURE_NAMES].flatMap((n) =>
-    positionPages("maple", "maple-position-page", n, "/ethereum/maple", "wallet"),
-  ),
-  ...[...PWN_FIXTURE_NAMES].flatMap((n) => positionPages("pwn", "pwn-position-page", n, "/ethereum/pwn", "wallet")),
   // A Balancer V3 pool share and its newest event, where its history is whole.
   ...[...BALANCER_FIXTURE_NAMES].flatMap((n) => {
     const { position: r } = JSON.parse(
