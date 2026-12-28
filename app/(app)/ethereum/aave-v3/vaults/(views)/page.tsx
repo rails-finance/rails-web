@@ -21,7 +21,7 @@
 // toggle has something to open. The listing face has none: it states two
 // figures the census header carries and traces neither.
 
-import { readerWait } from "@/lib/api/kept-hourly";
+import { forReader, readerWait } from "@/lib/api/kept-hourly";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { AaveVaultDirectoryView } from "@/components/vaults/aave-vault-directory-view";
@@ -67,10 +67,12 @@ export default async function EthereumVaultRosterPage({ searchParams }: { search
   // The loader is `unstable_cache`d for ten minutes and returns a read that
   // failed as stale rather than caching the failure; the view states which of
   // those it is holding.
-  const wait = readerWait();
+  const censusRead = forReader(loadCensus(), () => []);
   const data = await aaveEthereumVaultDirectoryForReader();
+  // The yields are asked once the directory names the vaults, and wait from then.
+  const wait = readerWait();
   const [census, yields] = await Promise.all([
-    wait(loadCensus(), () => []),
+    censusRead,
     wait(
       loadVaultYields(
         MAINNET_CHAIN_ID,

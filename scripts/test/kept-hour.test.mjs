@@ -60,3 +60,18 @@ test("past the limit the stand-in is given, and the read goes on with its failur
   fail(new Error("down after the response"));
   assert.equal(await rest, undefined);
 });
+
+test("a roster's census is asked before its directory, and its other reads wait from the directory's answer", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const [file, directory] of [
+    ["components/vaults/metamorpho-roster-page.tsx", "await metaMorphoVaultDirectoryForReader("],
+    ["app/(app)/ethereum/aave-v3/vaults/(views)/page.tsx", "await aaveEthereumVaultDirectoryForReader("],
+    ["app/(app)/ethereum/yearn/vaults/(views)/page.tsx", "await yearnEthereumVaultDirectoryForReader("],
+    ["lib/vaults/compare-read.ts", "await vaultIndexForReader("],
+  ]) {
+    const src = await readFile(new URL(`../../${file}`, import.meta.url), "utf8");
+    const read = src.indexOf(directory);
+    assert.ok(read > 0 && src.indexOf("= readerWait()") > read, file);
+    if (file.endsWith(".tsx")) assert.ok(src.indexOf("const censusRead = forReader(") < read, file);
+  }
+});

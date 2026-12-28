@@ -77,6 +77,7 @@ import {
   ASSETS_SEGMENT,
   canonicalExplorer,
   listsNotRead,
+  tokenNotRead,
   protocolAssetLines,
   protocolAssetsHref,
   type AssetsExplorer,
@@ -282,8 +283,8 @@ export async function ProtocolAssetPage({
     if (!data.listsUnread.includes(e.id)) notFound();
     return (
       <Frame protocol={e}>
-        <p className="text-sm text-rb-500" data-asset-prices="failed">
-          <TryAgainLine>{listsNotRead([e.id], e, PROTOCOLS)}</TryAgainLine>
+        <p className="text-sm text-rb-500" data-asset-token="unread">
+          <TryAgainLine>{tokenNotRead(e.label)}</TryAgainLine>
         </p>
       </Frame>
     );

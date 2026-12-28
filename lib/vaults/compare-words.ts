@@ -24,6 +24,7 @@ export const COMPARE_PAGE = {
   holders: "Who holds it",
   notFound: (keys: readonly string[]) => `Not found in the vault index: ${keys.join(", ")}.`,
   notRead: (keys: readonly string[]) => `Could not be read just now: ${keys.join(", ")}.`,
+  notReadYet: (keys: readonly string[]) => `Still being read: ${keys.join(", ")}.`,
   partly: (names: readonly string[]) => `Some figures could not be read just now: ${names.join(", ")}.`,
   differences: "Differences",
   /** Under Differences where every fact it names is the same. */

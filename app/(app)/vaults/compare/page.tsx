@@ -72,7 +72,7 @@ async function Compared({ keys, malformed }: { keys: string[]; malformed: string
           data-compare-partly={read.partly.length > 0 ? "" : undefined}
         >
           <TryAgainLine>
-            {read.unread.length > 0 && COMPARE_PAGE.notRead(read.unread)}
+            {read.unread.length > 0 && (read.late ? COMPARE_PAGE.notReadYet : COMPARE_PAGE.notRead)(read.unread)}
             {read.unread.length > 0 && read.partly.length > 0 && " "}
             {read.partly.length > 0 && COMPARE_PAGE.partly(read.partly)}
           </TryAgainLine>

@@ -110,6 +110,8 @@ export interface CompareRead {
   unread: string[];
   /** The columns whose family read did not answer, by name: they stand on the index's figures. */
   partly: string[];
+  /** The index's read is still running, so `unread` is not read yet. */
+  late?: true;
 }
 
 const WORDS = {
@@ -440,8 +442,6 @@ async function holdersOf(v: VaultSummary): Promise<CompareHolders> {
 // ── The page's read ────────────────────────────────────────────────────────
 
 export async function readCompare(keys: readonly string[]): Promise<CompareRead> {
-  // One wait for the index and what is read after it.
-  const wait = readerWait();
   if (keys.length === 0) return { columns: [], notFound: [], unread: [], partly: [] };
   const { vaults, rosters, gaps } = await vaultIndexForReader();
   const readOf = new Map(
@@ -456,7 +456,10 @@ export async function readCompare(keys: readonly string[]): Promise<CompareRead>
     else missing.push(k);
   }
   const { unread, notFound } = missingKeys(missing, [...gaps.rosters, ...gaps.held]);
-  if (chosen.length === 0) return { columns: [], notFound, unread, partly: [] };
+  const late = gaps.late ? { late: true as const } : {};
+  if (chosen.length === 0) return { columns: [], notFound, unread, partly: [], ...late };
+  // The columns' reads wait from here, whatever the index took.
+  const wait = readerWait();
   const [series, reads, holders] = await Promise.all([
     wait(loadVaultHealthSeries(chosen), () => new Map()),
     Promise.all(chosen.map((v) => wait(familyRead(v), () => failedRead(v)))),
@@ -519,5 +522,5 @@ export async function readCompare(keys: readonly string[]): Promise<CompareRead>
       lineProvs,
     };
   });
-  return { columns, notFound, unread, partly: columns.filter((_, i) => reads[i].failed).map((c) => c.name) };
+  return { columns, notFound, unread, partly: columns.filter((_, i) => reads[i].failed).map((c) => c.name), ...late };
 }

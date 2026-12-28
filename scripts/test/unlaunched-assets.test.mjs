@@ -165,11 +165,11 @@ test("a list that was not read is named, on its page and beside the chain's othe
   const said = (id, unread = view.unread) => listsNotRead(unread, entry(id), PROTOCOLS);
   assert.equal(
     said("maple"),
-    "LlamaLend and Pendle could not be read just now, so they may be missing from the other explorers.",
+    "LlamaLend\u2019s and Pendle\u2019s assets could not be read just now, so LlamaLend and Pendle may be missing from \u201cAlso used in\u201d.",
   );
   assert.equal(
     said("morpho", ["pendle", "morpho", "morpho-base"]),
-    "Morpho Blue\u2019s asset list could not be read just now, so some of its assets may be missing. Pendle could not be read just now, so it may be missing from the other explorers.",
+    "Morpho Blue\u2019s assets could not be read just now, so some may be missing below. Pendle\u2019s assets could not be read just now, so Pendle may be missing from \u201cAlso used in\u201d.",
   );
   assert.equal(said("maple", ["morpho", "morpho-base"]), null);
   assert.equal(said("aave-v3-base"), null, "neither is on Base");

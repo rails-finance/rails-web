@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { TryAgain } from "@/components/shared/try-again";
 
 /** A line for a read that did not answer, with the button that renders the page again.
- *  A failed read is held for half a minute, so a line that stands after a press says when to ask next. */
+ *  Some failed reads are asked again on each press, others only after half a minute or a minute, so a
+ *  line that stands after a press says when to ask next. */
 export function TryAgainLine({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [reading, start] = useTransition();

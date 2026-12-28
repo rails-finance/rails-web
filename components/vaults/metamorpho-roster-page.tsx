@@ -22,7 +22,7 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
 import { VaultDirectoryView } from "@/components/vaults/vault-directory-view";
-import { readerWait } from "@/lib/api/kept-hourly";
+import { forReader, readerWait } from "@/lib/api/kept-hourly";
 import { metaMorphoVaultDirectoryForReader } from "@/lib/sources/chain/morpho-base-vault-directory";
 import { fetchVaultPositions } from "@/lib/api/fetch-vault-positions";
 import { ssrHop } from "@/lib/shared/listing-ssr";
@@ -63,10 +63,12 @@ export async function MetaMorphoRosterPage({
   initialSearch: string;
 }) {
   const protocol = protocolForPathname(metaMorphoVaultRosterHref(chainId))!;
-  const wait = readerWait();
+  const censusRead = forReader(loadMetaMorphoCensus(chainId), () => []);
   const data = await metaMorphoVaultDirectoryForReader(chainId);
+  // The rows' other reads are asked once the directory names them, and wait from then.
+  const wait = readerWait();
   const [census, yields, scales] = await Promise.all([
-    wait(loadMetaMorphoCensus(chainId), () => []),
+    censusRead,
     wait(
       loadVaultYields(
         chainId,

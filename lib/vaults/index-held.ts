@@ -54,6 +54,8 @@ export interface VaultIndexGaps {
   holders: boolean;
   /** The daily store did not answer. */
   yields: boolean;
+  /** The read is still running: `rosters` are not read yet, and `held` stand in until it ends. */
+  late?: true;
 }
 
 /** rails-server's part of the index did not answer: the index notice says so. */
@@ -203,14 +205,14 @@ export function keptIndex(
       return withHeld(newest, keeper.held, now(), listed());
     }
   };
-  /** Each listed roster from its last good read, or named as unread. */
+  /** Each listed roster from its last good read, or named as not read yet. */
   const unanswered = (): VaultIndexRead =>
     withHeld(
       {
         vaults: [],
         yields: {},
         takenAt: new Date(now()).toISOString(),
-        gaps: { rosters: [], held: [], holders: false, yields: false },
+        gaps: { rosters: [], held: [], holders: false, yields: false, late: true },
         rosters: [],
       },
       keeper.held,
