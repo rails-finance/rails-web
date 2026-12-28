@@ -83,6 +83,12 @@ const [cEth] = compoundV2FlowRows(
   null,
 );
 
+const { CompoundV2EventCard } = await import("@/components/protocol/compound-v2/compound-v2-event-card");
+const compoundRows = JSON.parse(
+  readFileSync(new URL("../fixtures/compound-v2-position-page/sample.json", import.meta.url), "utf8"),
+).timeline.events.filter((e) => e.context.data.marketSymbol === "ETH");
+const cEthCards = compoundRows.map((event) => markup(h(CompoundV2EventCard, { event, siblings: compoundRows })));
+
 process.stdout.write(
   `${JSON.stringify({
     liquityV1: icons(LIQUITY_V1_POSITIONS_TABLE, trove),
@@ -98,6 +104,7 @@ process.stdout.write(
     v1Deposit: sheets(rowsOf("deposit-open"), spDepositSheet),
     v1Stake: sheets(rowsOf("stake-open"), stStakeSheet),
     cEth: chip(cEth.underlying),
+    cEthCards: marks(cEthCards.join("")),
     fluidWeth: icons(FLUID_POSITIONS_TABLE, fluid("WETH")),
   })}\n`,
   () => process.exit(0),

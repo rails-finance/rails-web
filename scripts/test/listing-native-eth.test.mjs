@@ -42,6 +42,7 @@ for (const [what, mark] of [
   ["v1Deposit", "eth"],
   ["v1Stake", "eth"],
   ["cEth", "eth"],
+  ["cEthCards", "eth"],
 ])
   test(`${what}: an event's figures draw ${mark}.png`, () => {
     assert.deepEqual(got[what], [mark]);
