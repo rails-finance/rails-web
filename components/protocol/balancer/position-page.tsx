@@ -7,7 +7,7 @@
 // (`historyPlaced`); any other keeps balancer-position-page.tsx's card and
 // table.
 
-import { useMemo } from "react";
+import { useMemo, type ComponentProps } from "react";
 import { BookOpen } from "lucide-react";
 import { DetailMenu } from "@/components/shared/position-card";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -107,6 +107,12 @@ export function BalancerPosition({
   const identityText = () => positionTitle(LABEL, words);
   const name = positionName(words).text;
   const holderHref = `${home}/${wallet}`;
+  /** The menu's and the exports' status. */
+  const status: ComponentProps<typeof FirstViewMenuRows>["status"] = closed
+    ? { key: "closed", word: events.length ? CARD_WORDS.closed : OVERVIEW.neverWord, tone: "muted" }
+    : unread
+      ? { key: "unread", word: OVERVIEW.unreadWord, tone: "muted" }
+      : { key: "open", word: "Open", tone: "live" };
   const menu = (
     <DetailMenu
       pill={{ noun }}
@@ -114,13 +120,7 @@ export function BalancerPosition({
         leading: () => (
           <FirstViewMenuRows
             noun={noun}
-            status={
-              closed
-                ? { key: "closed", word: events.length ? CARD_WORDS.closed : OVERVIEW.neverWord, tone: "muted" }
-                : unread
-                  ? { key: "unread", word: OVERVIEW.unreadWord, tone: "muted" }
-                  : { key: "open", word: "Open", tone: "live" }
-            }
+            status={status}
             wallet={wallet}
             id={null}
             pagePath={`${home}/position/${pool}/${wallet}`}
@@ -138,7 +138,7 @@ export function BalancerPosition({
         ),
         exports: positionExports({
           title: identityText(),
-          status: !closed ? "Open" : events.length ? CARD_WORDS.closed : OVERVIEW.neverWord,
+          status: status.word,
           wallet,
           tl,
           csvFilename: `${session}-${pool}-${wallet}.csv`,
