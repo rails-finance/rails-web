@@ -1500,6 +1500,7 @@ export type AaveV3LifetimeFlow =
   | "liquidated debt"
   | "written off"
   | "sold to repay"
+  | "used to repay"
   | "withdrawn and swapped"
   | "swapped out"
   | "swapped in"
@@ -1518,6 +1519,7 @@ export const lifetimeFlowVerb = (flow: AaveV3LifetimeFlow): string =>
     "liquidated collateral": "moved in liquidations",
     "liquidated debt": "moved in liquidations",
     "sold to repay": "sold in a repay with collateral, net of what the adapter supplied back unused",
+    "used to repay": "used to repay debt in the same asset, burning its aTokens in place of tokens from the wallet",
     "withdrawn and swapped": "withdrew and swapped to the wallet in a withdraw and swap",
     "swapped out": "swapped into another reserve under an order the owner signed",
     "swapped in":

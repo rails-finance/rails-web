@@ -169,6 +169,84 @@ test("a reserve with no row on the page still states its interest", () => {
   assert.equal(of(undefined).unexplained[0].amount, 10);
 });
 
+/** 100 WETH supplied, 40 of it used to repay a 40 WETH debt, and 60 held at $3,000. */
+const used = (over = {}) => ({
+  ...flows[0],
+  withdrawn: 0,
+  borrowed: 50,
+  repaid: 50,
+  usedToRepay: 40,
+  atEvent: { supplied: at(100), borrowed: at(50), repaid: at(50), usedToRepay: at(40) },
+  ...over,
+});
+const sixty = { ...view, supplies: [{ ...view.supplies[0], amount: 60, amountRaw: `60${E18}` }] };
+
+test("supply used to repay is on both sides: a way out of the supply, and part of what was repaid", () => {
+  const data = computeAaveV3Economics(sixty, [], undefined, [used()], []);
+  const out = data.collateral.exited;
+  assert.deepEqual(
+    out.map((l) => [l.flowLabel, l.amount, l.usd]),
+    [["Used to repay", 40, 80_000]],
+  );
+  assert.match(out[0].prov.summary, /used to repay debt in the same asset/);
+  assert.equal(data.unexplained, undefined);
+  // 200,000 in − 80,000 out = 120,000; 60 WETH now is 180,000.
+  assert.equal(data.collateral.priceChange.usd, 60_000);
+  const said = words(data);
+  assert.match(said, /supplied \$200K; \$80K used to repay debt\. Price moves added \$60K, leaving \$180K supplied\./);
+  assert.match(said, /Borrowed \$100K, then \$100K repaid \(\$80K of it from its own supply\)/);
+});
+
+test("repaid from supply alone, and beside a debt swap", () => {
+  const of = (o) => words(computeAaveV3Economics(sixty, [], undefined, [used(o)], []));
+  const all = { borrowed: 40, repaid: 40 };
+  const legs = { supplied: at(100), borrowed: at(40), repaid: at(40), usedToRepay: at(40) };
+  assert.match(of({ ...all, atEvent: legs }), /then \$80K repaid from its own supply, leaving nothing owed/);
+  const swap = { repaid: 45, repaidBySwap: 5 };
+  const both = { ...used().atEvent, repaid: at(45), repaidBySwap: at(5) };
+  assert.match(of({ ...swap, atEvent: both }), /\(\$80K of it from its own supply and \$10K by debt swaps\)/);
+});
+
+test("the page's rows and the route's sums give the same supply used to repay", async () => {
+  const { reduceAaveFamilyLifetime } = await get("../../lib/aave-v3/chain-truth-tower.ts");
+  const { lifetimeFromSeries } = await get("../../lib/aave-v3/flows-timeline.ts");
+  const repay = {
+    protocol: "aave-v3",
+    timestamp: 1,
+    blockNumber: 1,
+    flows: [{ token: WETH, tokenDecimals: 18 }],
+    context: {
+      protocol: "aave-v3",
+      data: { eventType: "repay", useATokens: true, reserveSymbol: "WETH", amount: "40", price: { usd: 2000 } },
+    },
+  };
+  const [row] = reduceAaveFamilyLifetime([repay]).values();
+  const [route] = lifetimeFromSeries({
+    assets: { [WETH]: { symbol: "WETH", decimals: 18 } },
+    lifetime: [
+      ["repaid", WETH, 40, 80_000],
+      ["usedToRepay", WETH, 40, 80_000],
+    ],
+  });
+  for (const r of [row, route]) {
+    assert.equal(r.usedToRepay, 40);
+    assert.equal(r.repaid, 40);
+    assert.equal(r.atEvent.usedToRepay.usd, 80_000);
+  }
+});
+
+test("a supply that came by transfer alone has its own sentence", () => {
+  const r = { ...flows[0], supplied: 0, withdrawn: 40, transferredIn: 100 };
+  const data = computeAaveV3Economics(
+    sixty,
+    [],
+    undefined,
+    [{ ...r, atEvent: { transferredIn: at(100), withdrawn: at(40) } }],
+    [],
+  );
+  assert.match(words(data), /this position received \$200K by transfer; \$80K withdrawn\. Price moves added \$60K/);
+});
+
 test("a long SparkLend history: each stretch at its own day's price, with the one that has none left out", async () => {
   const { computeSparkEconomics } = await get("../../lib/spark/economics.ts");
   const { sparkEconomicsExplanation } = await get("../../lib/spark/economics-explanation.tsx");

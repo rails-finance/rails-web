@@ -141,6 +141,9 @@ export interface ReserveFlows {
    *  to the wallet, or swapped into another reserve. Summed from the loaded
    *  rows only (the index's summary has no such leg). */
   soldToRepay?: number;
+  /** aTokens a repay burned in place of tokens from the wallet: the same
+   *  amount is in `repaid`. */
+  usedToRepay?: number;
   withdrawnSwapped?: number;
   swappedOut?: number;
   /** aToken transfers: in from another account, out to one. A transfer to a
@@ -177,6 +180,7 @@ export type FlowLeg =
   | "liquidatedDebt"
   | "writtenOff"
   | "soldToRepay"
+  | "usedToRepay"
   | "withdrawnSwapped"
   | "swappedOut"
   | "transferredIn"
@@ -213,6 +217,7 @@ function decimalsOf(events: BaseActivityEvent[] | undefined, address: string): n
 /** The legs only the loaded rows carry (the index's summary sums none). */
 const WINDOW_LEGS = [
   "soldToRepay",
+  "usedToRepay",
   "withdrawnSwapped",
   "swappedOut",
   "transferredIn",
@@ -230,6 +235,7 @@ const supplyOut = (r: ReserveFlows): number =>
   r.withdrawn +
   r.liquidatedCollateral +
   legOf(r, "soldToRepay") +
+  legOf(r, "usedToRepay") +
   legOf(r, "withdrawnSwapped") +
   legOf(r, "swappedOut") +
   legOf(r, "transferredOut");
@@ -430,6 +436,16 @@ export const AAVE_V3_CLASSIFIER: AaveFamilyClassifier = {
   legs: aaveV3EventLegs,
 };
 
+/** The collateral leg of a repay made with aTokens, added to the event's own
+ *  legs: the repaid leg's asset, amount and price, on the collateral side. A
+ *  repay-with-collateral swap is a swap event and keeps its own legs. */
+export function withATokenRepayLeg(ev: BaseActivityEvent, legs: AaveV3EventLeg[]): AaveV3EventLeg[] {
+  const ctx = ev.context?.data as { eventType?: string; useATokens?: boolean } | undefined;
+  if (ctx?.eventType !== "repay" || ctx.useATokens !== true) return legs;
+  const repaid = legs.find((l) => l.leg === "repaid" && !l.fromCollateral);
+  return repaid ? [...legs, { ...repaid, leg: "usedToRepay" }] : legs;
+}
+
 /** Per reserve, the lifetime flows the events' legs add up to. */
 export function reduceAaveFamilyLifetime(
   events: BaseActivityEvent[],
@@ -453,7 +469,7 @@ export function reduceAaveFamilyLifetime(
   };
   const liqTxs = classifier.liquidationTxs(events);
   for (const ev of events)
-    for (const l of classifier.legs(ev, liqTxs)) {
+    for (const l of withATokenRepayLeg(ev, classifier.legs(ev, liqTxs))) {
       const r = get(l.symbol, l.address);
       if (l.leg) addLeg(r, l.leg, l.amount, l.price);
       if (l.treasuryFee) r.treasuryFee = (r.treasuryFee ?? 0) + l.amount;
@@ -1062,6 +1078,7 @@ export function computeAaveV3Economics(
   const collExited = [
     ...flowLines("withdrawn", "withdrawn", "coll-withdrawn"),
     ...labelled(flowLines("soldToRepay", "sold to repay", "coll-sold"), "Sold to repay"),
+    ...labelled(flowLines("usedToRepay", "used to repay", "coll-used"), "Used to repay"),
     ...labelled(
       flowLines("withdrawnSwapped", "withdrawn and swapped", "coll-withdrawn-swapped"),
       "Withdrawn and swapped",
