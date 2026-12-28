@@ -13,7 +13,7 @@
 
 import { loadVaultIndex } from "@/lib/vaults/index-read";
 import { indexGapLines } from "@/lib/vaults/index-gap-words";
-import { chainName, vaultIndexHref } from "@/lib/vaults/index-rosters";
+import { chainName, indexReadAt, vaultIndexHref } from "@/lib/vaults/index-rosters";
 import { VAULT_FAMILIES } from "@/lib/vaults/families";
 import { vaultDisplayName, type VaultSummary } from "@/lib/vaults/summary";
 import { vaultHealth, shareOf } from "@/lib/vaults/health";
@@ -57,6 +57,8 @@ export interface AssetDoorRead {
   gapLines: string[];
   /** A roster is unread: vaults may be missing, so no count is stated. */
   partial: boolean;
+  /** When the oldest roster read was read, unix seconds; null where none was. */
+  readAt: number | null;
 }
 
 const held = (v: VaultSummary) => (v.totalAssets?.value ?? 0) - (v.lostAssets?.value ?? 0);
@@ -124,5 +126,6 @@ export async function readAssetDoor(symbol: string): Promise<AssetDoorRead> {
     hiddenCount: funded.length - shown.length,
     gapLines: indexGapLines(index.gaps, "vaults"),
     partial: index.gaps.rosters.length > 0,
+    readAt: indexReadAt(index.rosters),
   };
 }

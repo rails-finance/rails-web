@@ -6,6 +6,7 @@ import { LIQUITY_V2_POSITIONS_TABLE } from "@/components/protocol/liquity/positi
 import { stateOf } from "@/components/wallet/wallet-position-card";
 import { depositNowFromChain } from "@/lib/liquity-v2/sp-math";
 import type { LiquityV2DepositRow } from "@/lib/sources/api/liquity-v2-sp";
+import { TABLE_NOTES } from "@/lib/liquity/receipt-notes";
 import { LTV_LABEL } from "@/lib/liquity/ltv";
 import { isOff } from "@/lib/shared/feature-off";
 import type { WalletPosition } from "@/lib/wallet/types";
@@ -46,7 +47,7 @@ export const LIQUITY_V2_WALLET_TABLES: readonly WalletTable[] = [
         },
         troveDebt,
       ],
-      risk: risk(LTV_LABEL),
+      risk: { ...risk(LTV_LABEL), note: TABLE_NOTES.ltv },
       // Interest stops when a branch is shut down.
       measure: isOff(troves.measure)
         ? troves.measure
@@ -63,6 +64,7 @@ export const LIQUITY_V2_WALLET_TABLES: readonly WalletTable[] = [
       sides: [
         inside({
           label: "Deposit",
+          note: TABLE_NOTES.deposit,
           word: "deposited",
           symbol: "BOLD",
           now: (p) => {
@@ -80,6 +82,7 @@ export const LIQUITY_V2_WALLET_TABLES: readonly WalletTable[] = [
         }),
         pending({
           label: "Pending collateral",
+          note: TABLE_NOTES.pendingCollateral,
           symbol: (p) => deposit(p).collateral_type,
           now: (p) => {
             const now = headOf(p);
@@ -99,6 +102,7 @@ export const LIQUITY_V2_WALLET_TABLES: readonly WalletTable[] = [
       ],
       measure: {
         label: "BOLD yield",
+        note: TABLE_NOTES.boldYield,
         of: (p) =>
           amountOf("BOLD", deposit(p).yield_gain_raw, "Yield paid at this deposit's deposits, withdrawals and claims."),
       },

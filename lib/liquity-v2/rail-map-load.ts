@@ -39,11 +39,10 @@ async function readRail(
   try {
     const hop = await boxHop();
     if (!hop) return null;
-    const res = await fetch(`${hop.baseUrl}/api/liquity-v2/rail/${address}?${query}`, {
-      ...railFetchCache(use),
-      headers: hop.headers,
-      signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
-    });
+    const res = await fetch(
+      `${hop.baseUrl}/api/liquity-v2/rail/${address}?${query}`,
+      railFetchCache(use, hop.headers, SSR_FETCH_TIMEOUT_MS),
+    );
     if (res.status === 404) return LIQUITY_RAIL_UNSERVED;
     if (!res.ok) return null;
     return liquityRailAnswer(await res.json());

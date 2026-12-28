@@ -10,6 +10,7 @@ import "server-only";
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { keptRead } from "@/lib/api/kept-read";
 import type { MetaMorphoChange, MetaMorphoCoverage, MetaMorphoRoleVault } from "@/lib/vaults/config-changes";
 
 export type MetaMorphoChangesChainId = 1 | 8453;
@@ -44,7 +45,7 @@ async function get<T>(p: string): Promise<MetaMorphoAnswer<T>> {
   const base = process.env.RAILS_API_URL;
   if (!base) return { kind: "error" };
   try {
-    const res = await fetch(`${base}${p}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
+    const res = await fetch(`${base}${p}`, createAuthFetchOptions(keptRead(60)));
     if (res.status === 503) return { kind: "unavailable" };
     if (!res.ok) {
       console.error(`metamorpho changes: ${p} answered ${res.status}`);
