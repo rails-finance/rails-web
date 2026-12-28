@@ -1,6 +1,8 @@
 // The words an element draws, read from the page. The exports read them with
 // each figure exact (overview-markdown.ts); the copy button takes them as shown.
 
+import { tidyProse } from "./prose-lines";
+
 /** Not words on the page: icons, screen-reader text, "More" and "Less". */
 export const NOT_WORDS = "svg,img,script,style,.sr-only,[data-standing-more],[data-more-toggle]";
 
@@ -62,29 +64,8 @@ const AS_SHOWN: Reading = {
   },
 };
 
-/** A sentence's end, before the next one's first letter or figure. */
-const SENTENCE_END = /([.!?][)”’"]?) +(?=[A-Z0-9“‘"(])/g;
-/** What a stop ends that is no sentence: a step's number, a short form. */
-const NOT_ENDED = /(^\d+|\b(No|vs|approx|e\.g|i\.e|U\.S))$/;
-
-const sentences = (line: string): string =>
-  line.replace(SENTENCE_END, (all, end: string, at: number) => (NOT_ENDED.test(line.slice(0, at)) ? all : `${end}\n`));
-
 /** The prose an element draws as plain text, the part behind "More" included:
  *  a sentence to a line, figures as shown, a blank line over a heading. */
 export function proseText(el: Element): string {
-  return readDrawn(el, AS_SHOWN)
-    .split("\n")
-    .map((l) =>
-      sentences(
-        l
-          .replace(/\s+/g, " ")
-          .trim()
-          .replace(/^[•◦›] ?/, "")
-          .replace(/ ([.,;:)])/g, "$1"),
-      ),
-    )
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return tidyProse(readDrawn(el, AS_SHOWN));
 }
