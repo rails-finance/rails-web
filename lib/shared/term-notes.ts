@@ -45,6 +45,12 @@ export const TERM_NOTES = {
       "A lender can cancel part of what they supplied against a borrower's debt, and take the same value of the borrower's collateral at the oracle price. No bonus is paid. The borrower's debt and collateral fall together.",
     ],
   },
+  "stability-fees": {
+    title: "Stability fees",
+    text: [
+      "Maker charges a yearly fee on a vault's debt, at a rate set for its collateral type. It builds up all the time, and no event records it. The fee between two events is the debt just before the later one less the debt just after the earlier one.",
+    ],
+  },
   "price-moves": {
     title: "Price moves",
     text: [

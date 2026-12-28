@@ -58,15 +58,28 @@ function mark(words: string, marked: Set<string>): ReactNode {
 const REST_USD = 0.5;
 
 /** What closes a side's sum: its flows at their events' prices, against what is
- *  held at today's. */
-function rest(usd: number | null, held: number | null, word: string): ReactNode {
+ *  held at today's. `idle`: the side earns nothing. `grows`: the one thing that
+ *  moves it. */
+function rest(
+  usd: number | null,
+  held: number | null,
+  word: string,
+  { idle, grows }: { idle?: boolean; grows?: string } = {},
+): ReactNode {
   if (usd == null || held == null || Math.abs(usd) < REST_USD) return null;
   const open = held >= REST_USD;
+  if (grows && !(open && usd > 0))
+    return (
+      <>
+        {" "}
+        These amounts leave <Fig>{formatFlowUsd(Math.abs(usd))}</Fig> unexplained.
+      </>
+    );
   return (
     <>
       {" "}
-      Price moves{open ? " and later interest" : ""} {usd > 0 ? "added" : "took away"}{" "}
-      <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
+      {grows ? `Later ${grows}` : `Price moves${open && !idle ? " and later interest" : ""}`}{" "}
+      {usd > 0 ? "added" : "took away"} <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
       {open && (
         <>
           , leaving <Fig>{formatFlowUsd(held)}</Fig> {word}
@@ -104,7 +117,12 @@ export function FlowsBullets({
   const whole = Object.keys(sums).every((b) => named.has(b));
   const closes = (side: FlowSide, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
     held && whole && !held.gone?.some((g) => g.side === side)
-      ? rest(restOf(sums, into, out, held[side]), held[side], word)
+      ? rest(
+          restOf(sums, into, out, held[side]),
+          held[side],
+          word,
+          side === "debt" ? { grows: phrases.debtGrows } : { idle: phrases.collIdle },
+        )
       : null;
   const noColl = held?.collateral === null && collIn.length > 0;
   const noDebt = held?.debt === null && debtIn.length > 0;

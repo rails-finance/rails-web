@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "tsx";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement as h, Fragment } from "react";
 import "../verify/lib/server-only-hook.mjs";
@@ -26,6 +27,10 @@ const { compoundFlowBuckets, CV3 } = await get("lib/compound/flows.ts");
 const { ctokenFlowBuckets, CT } = await get("lib/shared/ctoken-flows.ts");
 const { flowSums, heldNow, tokensNow, tokenSums, unpricedFlows } = await get("lib/shared/flow-sums.ts");
 const { MORPHO_SIDES } = await get("components/protocol/morpho/morpho-flows-note.tsx");
+const { MakerFlowsNote, makerPhrases } = await get("components/protocol/makerdao/makerdao-flows-note.tsx");
+const { makerFlowBuckets, makerFlowEvents, makerFlowTimeline, makerPricing, MK, replayMaker } =
+  await get("lib/makerdao/flows.ts");
+const { dailyPricesFromAnswer } = await get("lib/api/fetch-daily-prices.ts");
 const { FLUID_SIDES } = await get("components/protocol/fluid/fluid-flows-note.tsx");
 const { MO, morphoFlowBuckets } = await get("lib/morpho/flows.ts");
 const { fluidFlowBuckets } = await get("lib/fluid/flows.ts");
@@ -34,6 +39,7 @@ const LISTS = { collateral: { in: "collIn", out: "collOut" }, debt: { in: "debtI
 const FAMILIES = {
   "Compound V2 and Moonwell": [CTOKEN_PHRASES, ctokenFlowBuckets({ brand: "Compound", receipt: "cToken" })],
   "Aave V3 on Base": [AAVE_V3_BASE_PHRASES, AAVE_V3_BASE_FLOW_BUCKETS],
+  MakerDAO: [makerPhrases("DAI"), makerFlowBuckets("DAI")],
   Dolomite: [DOLOMITE_PHRASES, dolomiteFlowBuckets()],
   "Compound V3": [
     compoundPhrases("USDC"),
@@ -42,15 +48,16 @@ const FAMILIES = {
 };
 for (const [family, [phrases, buckets]] of Object.entries(FAMILIES))
   test(`${family}: every line of the bars has words, on its side`, () => {
+    const lists = Object.values(LISTS)
+      .flatMap(Object.values)
+      .map((list) => [list, phrases[list]]);
     for (const { key, side, dir } of buckets) {
       // Its amount is the text's sentence on the write-off.
       if (family === "Aave V3 on Base" && key === "writtenOff") continue;
-      const found = Object.entries(phrases).flatMap(([list, lines]) =>
-        lines.filter(([k]) => k === key).map(() => list),
-      );
+      const found = lists.flatMap(([list, lines]) => lines.filter(([k]) => k === key).map(() => list));
       assert.deepEqual(found, [LISTS[side][dir]], key);
     }
-    for (const [, words] of Object.values(phrases).flat()) assert.equal(words.split("{}").length, 2, words);
+    for (const [, words] of lists.flatMap(([, lines]) => lines)) assert.equal(words.split("{}").length, 2, words);
   });
 
 const text = (el) =>
@@ -309,4 +316,70 @@ test("a balance the live read has at zero is a figure, and the change is not cal
     text(h(FlowsBullets, { sums: { [CT.supplied]: 100 }, phrases: CTOKEN_PHRASES, held, lifetimeMarked: false })),
     "Over its lifetime, this position supplied $100.\nAt the latest block it holds no DAI, though the last event here left some, so these amounts are not compared with what it holds now.",
   );
+});
+
+/** A Maker sample's text, its live read answered or failed. */
+function makerText(name, { live = true, daily = true, again } = {}) {
+  const j = JSON.parse(
+    readFileSync(new URL(`../fixtures/makerdao-position-page/${name}.json`, import.meta.url), "utf8"),
+  );
+  const { chain: c } = j;
+  const events = makerFlowEvents(j.timeline.events);
+  const o = {
+    collSymbol: "ETH",
+    debtSymbol: "DAI",
+    now: c.blockTimestamp,
+    live: live ? { price: c.priceUsd, ink: c.ink, debt: c.debtDai, rate: Number(c.rate) / 1e27, feeApr: null } : null,
+    daily: daily ? dailyPricesFromAnswer(j.reads.daily)["maker:ETH-A"] : null,
+    dailyUnread: !daily,
+  };
+  const props = {
+    facts: { pricing: makerPricing(replayMaker(events, o)), live, between: daily ? "store" : "unread" },
+    timeline: makerFlowTimeline(events, o),
+    collSymbol: "ETH",
+    debtSymbol: "DAI",
+    ilk: "ETH-A",
+    again,
+  };
+  return text(h(MakerFlowsNote, props));
+}
+
+test("MakerDAO: price moves close the collateral, stability fees the debt", () => {
+  const open = makerText("sample");
+  assert.match(open, /seized in liquidations\. Price moves took away \$72K, leaving \$167K supplied\./);
+  assert.match(open, /generated \$195K of DAI and accrued \$6\.8K of stability fees; .* cleared in liquidations\./);
+  assert.match(open, /Later stability fees added \$312, leaving \$61K owed\.$/);
+  // Closed, by a liquidation or by its owner: no fee is still to come.
+  for (const name of ["liquidated", "reopened"]) {
+    const closed = makerText(name);
+    assert.match(closed, /Price moves took away/);
+    assert.doesNotMatch(closed, /leaving|Later|unexplained|not read/, name);
+  }
+  const unread = makerText("sample", { live: false });
+  assert.match(unread, /the stability fee since the last event is estimated and these amounts are not compared/);
+  assert.doesNotMatch(unread, /Price moves|leaving/);
+  assert.match(
+    makerText("unpriced"),
+    /One event has no ETH price for its day, so it takes the nearest within 7 days\./,
+  );
+  const noDaily = makerText("sample", { daily: false, again: () => {} });
+  assert.match(noDaily, /daily prices did not load\..*The days between events keep the last price read\./);
+  assert.match(noDaily, /have no price within 7 days, so they are left out of these amounts\./);
+  assert.doesNotMatch(noDaily, /supplied\./);
+});
+
+test("a debt at a fixed price: a gap its fees do not explain is said to be one", () => {
+  const say = (debt) =>
+    text(
+      h(FlowsBullets, {
+        sums: { [MK.generated]: 100 },
+        phrases: makerPhrases("DAI"),
+        held: { collateral: 0, debt },
+        lifetimeMarked: false,
+      }),
+    );
+  assert.match(say(110), /generated \$100 of DAI\. Later stability fees added \$10, leaving \$110 owed\.$/);
+  assert.match(say(90), /These amounts leave \$10 unexplained\.$/);
+  assert.match(say(0), /These amounts leave \$100 unexplained\.$/);
+  assert.doesNotMatch(say(100), /Later|unexplained/);
 });

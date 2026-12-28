@@ -152,4 +152,9 @@ export interface FlowPhrases {
   collOut: readonly FlowPhrase[];
   debtIn: readonly FlowPhrase[];
   debtOut: readonly FlowPhrase[];
+  /** The collateral earns nothing, so a price move alone closes its sum. */
+  collIdle?: true;
+  /** What the debt grows by, for a debt counted at a fixed price, which no
+   *  price move closes: "stability fees". */
+  debtGrows?: string;
 }
