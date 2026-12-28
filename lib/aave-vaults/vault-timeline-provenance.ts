@@ -33,7 +33,6 @@ import {
 } from "@/lib/shared/vault-withheld-words";
 import type {
   AaveVaultNote,
-  VaultHistorySource,
   VaultHolderEvent,
   VaultHolderReconcile,
   VaultTimelineCoords,
@@ -272,30 +271,6 @@ export const vaultTimelineAccrualProv = (
         : `Why accrual is not a row — an Umbrella stake token's total assets are a stored counter, and the token emits no accrual event to draw a row from. Each row's share price is a state read at that row's block, the same read the section above makes at the page's block.`,
   contract: vaultContract(c),
   via: `${LANE} · the family's accrual mechanic · ExchangeRateUpdated (sGHO), not drawn`,
-});
-
-// ── the store: rows read at a finalized block and kept ───────────────────────
-//
-// A row at or below the lane's own `finalized` block never changes, so it may
-// be kept. These two receipts are how a reader sees that: which rows came out
-// of the store, what block the store's cut was, on which lane those rows were
-// read and when, and — on the gate — which half of the replay each figure is.
-
-/** The split under the timeline heading: N rows from the store, M read now. */
-export const vaultStoredRowsProv = (c: VaultTimelineCoords, h: VaultHistorySource, storedAt: string): Provenance => ({
-  kind: "chain",
-  pclass: "emitted",
-  source: { block: c.blockNumber },
-  verify: {
-    kind: "recompute",
-    text: `To check: ask any Ethereum archive node for the vault's Transfer logs that name this address as sender and as receiver, blocks 0 to ${h.cut ?? 0}, and compare them with the kept rows one for one.`,
-  },
-  summary:
-    h.source === "stored+head"
-      ? `Where these rows came from — ${h.tailRows.toLocaleString("en-US")} were read at or below block ${(h.cut ?? 0).toLocaleString("en-US")} and kept; ${h.headRows.toLocaleString("en-US")} above that block were read on this request. Block ${(h.cut ?? 0).toLocaleString("en-US")} was the chain's finalized block when the rows were kept${storedAt ? `, ${storedAt}` : ""}, as the node answered then, never a fixed distance behind the latest block. Each kept row holds what the page draws for it (its transfer, its asset amount where the vault emitted one, the share price read at its block and the block's time) and the signed sum of the transfers; nothing derived from them, such as a claim or a share of the vault, is kept. The check below ran on the kept rows and the newly read ones together, as it does on every request, so a kept share amount that had gone wrong would fail it and no rows would be drawn.`
-      : `Where these rows came from — every row was read on this request, from the chain's first block to block ${(c.blockNumber ?? 0).toLocaleString("en-US")}. Nothing kept was used: either nothing was kept for this address in this vault, or this request did not use what was kept.`,
-  contract: vaultContract(c),
-  via: `${LANE} · Transfer logs, sent and received + the kept rows at their cut`,
 });
 
 // ── the lifetime flows tower ─────────────────────────────────────────────────

@@ -138,18 +138,6 @@ const receipts = () => [
     T.vaultTimelineNoteProv(row, { kind, fields, blockNumber: 22_000_000, txHash: row.txHash }),
   ]),
   ...["sgho", "stata", "umbrella-stake"].map((f) => [`accrual ${f}`, T.vaultTimelineAccrualProv(row, f)]),
-  [
-    "stored rows",
-    T.vaultStoredRowsProv(
-      row,
-      { source: "stored+head", cut: 23_900_000, tailRows: 900, headRows: 12, storedThisRequest: false },
-      "",
-    ),
-  ],
-  [
-    "rows read now",
-    T.vaultStoredRowsProv(row, { source: "chain", cut: null, tailRows: 0, headRows: 0, storedThisRequest: false }, ""),
-  ],
   ...["minted", "burned", "transferred-in", "transferred-out", "deposited", "withdrawn"].map((k) => [
     `flow ${k}`,
     T.vaultFlowProv(row, k, "USDC", 3),
