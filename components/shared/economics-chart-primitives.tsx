@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { isFloorText, numberText } from "@/lib/utils/format";
+import { isFloorText } from "@/lib/utils/format";
 import { ExactTip } from "@/components/shared/amount-text";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -70,12 +70,6 @@ export const MIN_SEGMENT_PX = 2;
 
 // ── Formatting helpers ─────────────────────────────────────────────────────
 
-export function formatPrice(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 10_000) return numberText(n, { maximumFractionDigits: 0 });
-  return numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
 export function formatCompactUsd(value: number): string {
   if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`;
   if (value >= 10_000) return `$${(value / 1_000).toFixed(0)}K`;
@@ -84,7 +78,7 @@ export function formatCompactUsd(value: number): string {
 }
 
 export function formatUsdValue(value: number): string {
-  return `$${numberText(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 // ── Pattern generators ─────────────────────────────────────────────────────

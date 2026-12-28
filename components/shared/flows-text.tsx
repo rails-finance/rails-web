@@ -4,6 +4,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { ExplainBullet } from "@/components/shared/explain-groups";
+import { Prov } from "@/components/shared/provenance";
 import { Term } from "@/components/shared/term";
 import { CT } from "@/lib/shared/ctoken-flows";
 import {
@@ -19,6 +20,9 @@ import { listWords } from "@/lib/shared/flows-sum";
 import { formatFlowToken, formatFlowUsd, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { TermKey } from "@/lib/shared/term-notes";
+
+// check:prov reads this.
+const PROV_EXEMPT = "LifetimeFlowsPanel mounts the receipts scope the text draws in";
 
 export const nEvents = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
 
@@ -57,22 +61,49 @@ function mark(words: string, marked: Set<string>): ReactNode {
 /** Under this a gap between the flows and what is held is rounding. */
 const REST_USD = 0.5;
 
-/** What closes a side's sum: its flows at their events' prices, against what is
- *  held at today's. */
-function rest(usd: number | null, held: number | null, word: string): ReactNode {
-  if (usd == null || held == null || Math.abs(usd) < REST_USD) return null;
+/** What closes a side's sum, from the sentence's full stop on: its flows at their
+ *  events' prices, against what is held at today's. `idle`: the side earns
+ *  nothing. `grows`: the one thing that moves it. `several`: more than one
+ *  amount, so what they come to is said. */
+function rest(
+  usd: number | null,
+  held: number | null,
+  word: string,
+  {
+    idle,
+    grows,
+    withInterest,
+    several,
+  }: { idle?: boolean; grows?: string; withInterest?: "marked" | "plain"; several: boolean },
+): ReactNode {
+  if (usd == null || held == null) return ".";
   const open = held >= REST_USD;
+  const left = open && (
+    <>
+      , leaving <Fig>{formatFlowUsd(held)}</Fig> {word}
+    </>
+  );
+  if (Math.abs(usd) < REST_USD) return <>{several && left}.</>;
+  if (grows && !(open && usd > 0))
+    return (
+      <>
+        . These amounts leave <Fig>{formatFlowUsd(Math.abs(usd))}</Fig> unexplained.
+      </>
+    );
   return (
     <>
-      {" "}
-      Price moves{open ? " and later interest" : ""} {usd > 0 ? "added" : "took away"}{" "}
-      <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
-      {open && (
-        <>
-          , leaving <Fig>{formatFlowUsd(held)}</Fig> {word}
-        </>
-      )}
-      .
+      .{" "}
+      {withInterest === "plain" ? (
+        "Price moves and interest"
+      ) : withInterest ? (
+        <Term note="price-moves">Price moves and interest</Term>
+      ) : grows ? (
+        `Later ${grows}`
+      ) : (
+        `Price moves${open && !idle ? " and later interest" : ""}`
+      )}{" "}
+      {usd > 0 ? "added" : "took away"} <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
+      {left}.
     </>
   );
 }
@@ -102,10 +133,21 @@ export function FlowsBullets({
   const debtOut = parts(phrases.debtOut);
   const named = new Set([...phrases.collIn, ...phrases.collOut, ...phrases.debtIn, ...phrases.debtOut].map(([b]) => b));
   const whole = Object.keys(sums).every((b) => named.has(b));
-  const closes = (side: FlowSide, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
+  const closes = (
+    side: FlowSide,
+    into: readonly FlowPhrase[],
+    out: readonly FlowPhrase[],
+    word: string,
+    said: number,
+  ) =>
     held && whole && !held.gone?.some((g) => g.side === side)
-      ? rest(restOf(sums, into, out, held[side]), held[side], word)
-      : null;
+      ? rest(restOf(sums, into, out, held[side]), held[side], word, {
+          ...(side === "debt" ? { grows: phrases.debtGrows } : { idle: phrases.collIdle }),
+          // The note opens once, at the first side.
+          withInterest: phrases.interestInRest && (side === "collateral" ? "marked" : "plain"),
+          several: said > 1,
+        })
+      : ".";
   const noColl = held?.collateral === null && collIn.length > 0;
   const noDebt = held?.debt === null && debtIn.length > 0;
   const lead = <>Over its {lifetimeMarked ? <Term note="lifetime-flows">lifetime</Term> : "lifetime"}, this position</>;
@@ -114,14 +156,15 @@ export function FlowsBullets({
       {collIn.length > 0 && (
         <ExplainBullet>
           {lead} {listed(collIn)}
-          {collOut.length > 0 && <>; {listed(collOut)}</>}.
-          {closes("collateral", phrases.collIn, phrases.collOut, "supplied")}
+          {collOut.length > 0 && <>; {listed(collOut)}</>}
+          {closes("collateral", phrases.collIn, phrases.collOut, "supplied", collIn.length + collOut.length)}
         </ExplainBullet>
       )}
       {debtIn.length > 0 && (
         <ExplainBullet>
           {collIn.length > 0 ? "It" : lead} {listed(debtIn)}
-          {debtOut.length > 0 && <>; {listed(debtOut)}</>}.{closes("debt", phrases.debtIn, phrases.debtOut, "owed")}
+          {debtOut.length > 0 && <>; {listed(debtOut)}</>}
+          {closes("debt", phrases.debtIn, phrases.debtOut, "owed", debtIn.length + debtOut.length)}
         </ExplainBullet>
       )}
       {(["collateral", "debt"] as const).map((side) => {
@@ -150,32 +193,50 @@ export function TokenFlowsBullets({
   sums,
   sides,
   lifetimeMarked,
+  subject = "this position",
+  lead,
 }: {
   sums: FlowSums;
   sides: readonly TokenSide[];
   lifetimeMarked: boolean;
+  subject?: string;
+  /** Opens the first sentence, for a side told after the others. */
+  lead?: string;
 }) {
   const marked = new Set<string>();
   const drawn = sides.filter((s) => s.into.some(([b]) => sums[b] !== undefined));
   return drawn.map((s, i) => {
     const amount = (v: number) => <Fig>{formatFlowToken(v, { symbol: s.symbol, scale: 0 })}</Fig>;
     const parts = (lines: readonly FlowPhrase[]) =>
-      lines.flatMap(([b, words]) => (sums[b] == null ? [] : [said(words, amount(sums[b]), marked)]));
+      lines.flatMap(([b, words]) => {
+        const v = sums[b];
+        if (v == null) return [];
+        const info = s.receipts?.[b];
+        const drawn = info ? (
+          <Prov info={info} value={String(v)} symbol={s.symbol}>
+            {amount(v)}
+          </Prov>
+        ) : (
+          amount(v)
+        );
+        return [said(words, drawn, marked)];
+      });
     const into = parts(s.into);
     const out = parts(s.out);
     const rest = tokenRest(sums, s);
-    const left = rest?.open && (rest.kind === "interest" || into.length + out.length > 1) && (
-      <>
-        , leaving {amount(s.now!)} {s.word}
-      </>
-    );
+    const left = rest?.open &&
+      (rest.kind === "interest" || rest.kind === "rise" || rest.kind === "fall" || into.length + out.length > 1) && (
+        <>
+          , leaving {amount(s.now!)} {s.word}
+        </>
+      );
     return (
       <ExplainBullet key={s.symbol + s.word}>
-        {i > 0 ? (
-          "It"
+        {i > 0 || lead ? (
+          (i === 0 && lead) || "It"
         ) : (
           <>
-            Over its {lifetimeMarked ? <Term note="lifetime-flows-tokens">lifetime</Term> : "lifetime"}, this position
+            Over its {lifetimeMarked ? <Term note="lifetime-flows-tokens">lifetime</Term> : "lifetime"}, {subject}
           </>
         )}{" "}
         {listed(into)}
@@ -185,6 +246,20 @@ export function TokenFlowsBullets({
           <>
             {" "}
             Later interest added {amount(rest.amount)}
+            {left}.
+          </>
+        )}
+        {rest?.kind === "rise" && (
+          <>
+            {" "}
+            Since then {s.rises} added {amount(rest.amount)}
+            {left}.
+          </>
+        )}
+        {rest?.kind === "fall" && (
+          <>
+            {" "}
+            Since then {s.falls} took away {amount(-rest.amount)}
             {left}.
           </>
         )}
@@ -311,6 +386,12 @@ export const TODAY_ESTIMATED = (
   <ExplainBullet data-today-estimated="">
     Today&apos;s balance was not read, so interest since the last event is estimated at the market&apos;s rate and these
     amounts are not compared with what is held.
+  </ExplainBullet>
+);
+/** The same where no figure of the text or the chart estimates it. */
+export const TODAY_NOT_COMPARED = (
+  <ExplainBullet data-today-unread="">
+    Today&apos;s balances were not read, so these amounts are not compared with what is held.
   </ExplainBullet>
 );
 export const TODAY_NOT_COUNTED = (

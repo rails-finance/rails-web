@@ -19,7 +19,6 @@ import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { useFxPositionReads } from "@/lib/fx/use-event-state";
 import {
-  FXF,
   fxFlowMarks,
   fxFlowReadBlocks,
   fxFlowReplay,
@@ -44,6 +43,7 @@ import { fxMergedReads, fxRatioChangeReads, fxRatioChanges, type FxRatioLog } fr
 import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxRebalanceCost, type FxRebalanceCost } from "@/lib/fx/rebalance-cost";
+import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { changesByDay, withChanges } from "@/lib/shared/flows-changes";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
@@ -86,24 +86,19 @@ export interface FxRisk {
 }
 
 export interface FxFlowsNoteFacts {
+  /** Each line's tokens over the position's life, and what is held now. */
+  sums: FlowSums;
+  now: TokensNow | null;
+  /** The pool's read states no balance. */
+  todayUnread: boolean;
   /** Collateral-moving rows priced at their snapshot, at the block's min
    *  leg, at the nearest priced row's within 7 days, and with no figure. */
   pricing: Record<FxPriceFrom, number>;
-  /** Rows of each kind the pool made. */
-  rebalances: number;
-  redemptions: number;
-  poolLiquidations: number;
-  liquidations: number;
-  /** Rows carrying funding, and bad debt, since the row before. */
-  fundingRows: number;
-  badDebtRows: number;
   /** Debt falls between rows with no row of their own. */
   unrecorded: number;
   /** What rebalances cost the owner; null with none, or a read missing. */
   rebalanceCost: FxRebalanceCost | null;
 }
-
-const leg = (ls: { bucket: string }[], k: string) => ls.some((l) => l.bucket === k);
 
 export function useFxFlows(p: FxFlowsInput): {
   timeline: FlowTimeline | null;
@@ -262,23 +257,20 @@ export function useFxFlows(p: FxFlowsInput): {
     () => withChanges(healthTimeline, changes, ratioLogUnavailable),
     [healthTimeline, changes, ratioLogUnavailable],
   );
+  const [liveColl, liveDebt] = [p.live?.coll, p.live?.debt];
   const facts = useMemo<FxFlowsNoteFacts | null>(() => {
-    if (!replay) return null;
+    if (!replay?.replayed.length) return null;
     const r = replay.replayed;
-    const kind = (k: string) => r.filter((x) => x.row.kind === k).length;
+    const read = liveColl != null && liveDebt != null;
     return {
+      sums: tokenSums(r),
+      now: tokensNow(p.open, read ? { coll: liveColl, debt: liveDebt } : null, r[r.length - 1]),
+      todayUnread: p.open && !read,
       pricing: fxPricing(replay),
-      rebalances: kind("rebalance"),
-      redemptions: kind("redemption"),
-      poolLiquidations: kind("poolLiquidation"),
-      // A keeper's call that found the position already emptied moved nothing.
-      liquidations: r.filter((x) => x.row.kind === "liquidation" && x.legs.length > 0).length,
-      fundingRows: r.filter((x) => leg(x.legs, FXF.funding)).length,
-      badDebtRows: r.filter((x) => leg(x.legs, FXF.badDebt)).length,
       unrecorded: r.filter((x) => x.unrecorded).length,
       rebalanceCost: reads ? fxRebalanceCost(r, reads) : null,
     };
-  }, [replay, reads]);
+  }, [replay, reads, p.open, liveColl, liveDebt]);
   const read: FlowsRead = !p.enabled
     ? "failed"
     : p.wholeEvents == null && fetched.read !== "done"

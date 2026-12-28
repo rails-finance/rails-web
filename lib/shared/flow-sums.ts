@@ -2,6 +2,7 @@
 // that states them (components/shared/flows-text.tsx), and the words of each
 // line in a sentence.
 
+import type { Provenance } from "@/components/shared/provenance";
 import type { CTokenReplayed } from "./ctoken-flows";
 import { legEvents, type FlowSide, type FlowTimeline } from "./flows-timeline";
 import { shownPrice, shownUsd } from "./shown-usd";
@@ -110,26 +111,37 @@ export interface TokenSide {
   word: string;
   /** The balance grows between events. */
   grows: boolean;
+  /** What takes from the balance between events, where one thing does: "a fall
+   *  in the pool's rate". */
+  falls?: string;
+  /** What adds to a balance that earns nothing, where one thing does. */
+  rises?: string;
+  /** A line's amount with something of its own to trace: its receipt. */
+  receipts?: Readonly<Record<string, Provenance>>;
 }
 
 /** Under this share of a side's largest amount, a gap is rounding. */
 const ROUNDING = 5e-4;
+/** And under this one, what is held is dust a close left. */
+const DUST = 1e-6;
 
 /** What the tokens now come to over what moved: later interest where the
- *  balance grows, else unexplained. `none` where they agree, and where the side
+ *  balance grows, what takes from it where one thing does, else unexplained. `none` where they agree, and where the side
  *  is closed. */
 export function tokenRest(
   sums: FlowSums,
-  { into, out, now, grows }: TokenSide,
-): { kind: "none" | "interest" | "unexplained"; amount: number; open: boolean } | null {
+  { into, out, now, grows, falls, rises }: TokenSide,
+): { kind: "none" | "interest" | "rise" | "fall" | "unexplained"; amount: number; open: boolean } | null {
   if (now == null) return null;
   const total = (lines: readonly FlowPhrase[]) => lines.reduce((n, [b]) => n + (sums[b] ?? 0), 0);
   const [i, o] = [total(into), total(out)];
   const amount = now - i + o;
-  const near = Math.max(i, o, now) * ROUNDING;
-  const open = now > near;
+  const most = Math.max(i, o, now);
+  const near = most * ROUNDING;
+  const open = now > most * DUST;
   if (Math.abs(amount) <= near) return { kind: "none", amount: 0, open };
-  return { kind: grows && open && amount > 0 ? "interest" : "unexplained", amount, open };
+  const kind = !open ? "unexplained" : amount > 0 ? (grows ? "interest" : rises && "rise") : falls && "fall";
+  return { kind: kind || "unexplained", amount, open };
 }
 
 /** How many of the lines' amounts have no price, interest aside. */
@@ -152,4 +164,11 @@ export interface FlowPhrases {
   collOut: readonly FlowPhrase[];
   debtIn: readonly FlowPhrase[];
   debtOut: readonly FlowPhrase[];
+  /** The collateral earns nothing, so a price move alone closes its sum. */
+  collIdle?: true;
+  /** No line states the interest, so the price moves close each sum with it. */
+  interestInRest?: true;
+  /** What the debt grows by, for a debt counted at a fixed price, which no
+   *  price move closes: "stability fees". */
+  debtGrows?: string;
 }

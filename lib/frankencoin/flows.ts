@@ -47,6 +47,7 @@
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, FrankencoinContext, FrankencoinEventType } from "@/lib/shared/types/event-shape";
 import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
@@ -754,15 +755,15 @@ export function frankencoinFocusEvents(rp: FrankencoinFlowReplay, collSymbol: st
 /** What the Explanation counts. */
 export interface FrankencoinFlowFacts {
   rows: number;
+  /** Each line's tokens over the life. */
+  sums: FlowSums;
+  /** What the position holds and owes now; null while no live read is in. */
+  now: TokensNow | null;
   /** Mints and repayments split by their receipt, and those left whole. */
   splitMints: number;
   splitRepays: number;
   unsplitMints: number;
   unsplitRepays: number;
-  /** ZCHF over the life, by part. */
-  interest: number;
-  reserve: number;
-  reserveBack: number;
   /** Sale rows by kind. */
   challengeSales: number;
   forcedSales: number;
@@ -782,7 +783,6 @@ export function frankencoinFlowFacts(
 ): FrankencoinFlowFacts {
   const r = rp.replayed;
   const has = (k: string) => r.filter((x) => legOf(x, k) > 0).length;
-  const sum = (k: string) => r.reduce((a, x) => a + legOf(x, k), 0);
   const last = r[r.length - 1];
   let liveGap: FrankencoinFlowFacts["liveGap"] = null;
   if (open && last && live) {
@@ -793,13 +793,17 @@ export function frankencoinFlowFacts(
   }
   return {
     rows: r.length,
+    sums: tokenSums(r),
+    // A position a sale or an expiry ended may still hold something.
+    now: tokensNow(
+      open || (last != null && (last.coll > DUST || last.debt > DUST)),
+      live && { coll: live.coll ?? undefined, debt: live.debt ?? undefined },
+      { coll: last?.coll ?? 0, debt: last?.debt ?? 0 },
+    ),
     splitMints: r.filter((x) => legOf(x, FC.paidOut) + legOf(x, FC.reserve) + legOf(x, FC.interest) > 0).length,
     splitRepays: r.filter((x) => legOf(x, FC.repaid) > 0 || legOf(x, FC.reserveBack) > 0).length,
     unsplitMints: has(FC.minted),
     unsplitRepays: has(FC.repaidWhole),
-    interest: sum(FC.interest),
-    reserve: sum(FC.reserve),
-    reserveBack: sum(FC.reserveBack),
     challengeSales: r.filter((x) => x.ev.sale === "challenge" && x.legs.length > 0).length,
     forcedSales: r.filter((x) => x.ev.sale === "forced" && x.legs.length > 0).length,
     collGaps: r.filter((x) => x.gap.coll !== ZERO).length,

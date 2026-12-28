@@ -137,7 +137,7 @@ test("every note in the list is marked somewhere, and holds words", () => {
         // In a tag, or in a line's words (flows-text.tsx): "[words|note]", or
         // "[words]" for its first note.
         for (const m of readFileSync(new URL(`${dir}/${f}`, root), "utf8").matchAll(
-          /<Term note="([^"]+)"|, note = "([^"]+)"\]|\{\}[^"]*\[[a-z ]+\|([a-z-]+)\]/g,
+          /<Term note="([^"]+)"|, note = "([^"]+)"\]|\{\}[^"]*\[[a-z' ]+\|([a-z-]+)\]/g,
         ))
           marked.add(m[1] ?? m[2] ?? m[3]);
   assert.deepEqual([...marked].sort(), Object.keys(TERM_NOTES).sort());

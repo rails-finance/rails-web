@@ -28,8 +28,6 @@ import { changeLogRead, fetchChangeLog } from "@/lib/shared/change-log-read";
 import { withChanges } from "@/lib/shared/flows-changes";
 import { makerFlowChanges } from "@/lib/makerdao/flows-changes";
 import {
-  MK,
-  makerBorrower,
   makerFeeRates,
   makerFlowEvents,
   makerFlowMarks,
@@ -108,14 +106,8 @@ export interface MakerRisk {
 }
 
 export interface MakerFlowsFacts {
-  borrower: boolean;
   /** Rows that moved the collateral, by where their price came from. */
   pricing: Record<MakerPriceFrom, number>;
-  liquidations: number;
-  forks: number;
-  returned: number;
-  /** Rows with a stability fee since the row before. */
-  feeRows: number;
   /** Whether the live read set today's figures. */
   live: boolean;
   /** "store": days between events at the store's price; "carried": it holds
@@ -344,14 +336,8 @@ export function useMakerFlows(p: MakerFlowsInput): {
   );
   const facts = useMemo<MakerFlowsFacts | null>(() => {
     if (!replayed || !rows) return null;
-    const has = (k: string) => replayed.filter((r) => r.legs.some((l) => l.bucket === k)).length;
     return {
-      borrower: makerBorrower(rows),
       pricing: makerPricing(replayed),
-      liquidations: replayed.filter((r) => r.ev.kind === "grab").length,
-      forks: replayed.filter((r) => r.ev.kind === "fork").length,
-      returned: has(MK.returned),
-      feeRows: has(MK.fee),
       live: p.live != null,
       between: dailyPrices ? "store" : dailyUnread ? "unread" : "carried",
     };

@@ -102,6 +102,8 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
         still
         trove={trove}
         currentPrice={price}
+        heldPrice={price}
+        nowRead={liveState && price ? "known" : "unread"}
         shutdown={null}
         surplusClaimed={false}
         surplusState={null}
@@ -137,7 +139,7 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
         flowsRead="done"
         againstHolding={null}
         now={now}
-        daily={dailyObs != null}
+        dailyFailed={dailyObs == null}
       />
     </div>
   );

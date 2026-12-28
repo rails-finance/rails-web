@@ -7,7 +7,7 @@
 // debt and each leg pending since the last touch), and the market's pETH
 // price on each completed day comes from the shared daily price store
 // (/api/prices/daily, series `polaris:<market>`, chain 11155111); where that
-// read fails, a day between events keeps the last event's price. It also gives the page
+// read fails or holds no price, a day between events keeps the last event's. It also gives the page
 // the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
@@ -64,24 +64,24 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
   const live = useMemo(() => (p.chainSettled ? polarisFlowLive(p.chain) : null), [p.chain, p.chainSettled]);
 
   // The daily store, one read per page from the first row's day. A failed or
-  // empty read leaves `daily` null.
+  // empty read leaves `daily` null; `dailyUnread` is the failed one.
   const deployment = usePolarisDeployment();
   const seriesKey = polarisSeriesKey(deployment, p.stable);
   const fromDay = rows && rows.length > 0 ? Math.floor(rows[0].ts / DAY_S) : null;
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture() != null;
   const wantKey = !fixture && seriesKey && fromDay != null ? `${seriesKey}:${fromDay}` : null;
-  const [store, setStore] = useState<{ key: string; prices: [number, number][] | null } | null>(null);
+  const [store, setStore] = useState<{ key: string; prices: [number, number][] | null; unread: boolean } | null>(null);
   useEffect(() => {
     if (!wantKey || !seriesKey || fromDay == null) return;
     const ac = new AbortController();
     fetchDailyAnswer(SEPOLIA, [seriesKey], { from: fromDay, signal: ac.signal })
       .then((body) => {
         const byKey = body ? dailyPricesFromAnswer(body, (u) => u.startsWith("token:")) : null;
-        setStore({ key: wantKey, prices: byKey?.[seriesKey] ?? null });
+        setStore({ key: wantKey, prices: byKey?.[seriesKey] ?? null, unread: body == null });
       })
       .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setStore({ key: wantKey, prices: null });
+        if ((err as { name?: string })?.name !== "AbortError") setStore({ key: wantKey, prices: null, unread: true });
       });
     return () => ac.abort();
     // `wantKey` stands for `seriesKey` and `fromDay`.
@@ -90,6 +90,7 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
   // No rows: nothing to wait for.
   const storeSettled = wantKey == null || store?.key === wantKey;
   const daily = wantKey != null && store?.key === wantKey ? store.prices : null;
+  const dailyUnread = wantKey != null && store?.key === wantKey && store.unread;
 
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
@@ -112,17 +113,23 @@ export function usePolarisFlows(p: PolarisFlowsInput): {
   const timeline = useMemo(
     () =>
       ok && replay && now != null && storeSettled
-        ? withChanges(polarisFlowTimeline(replay, { stable: p.stable, now, open: p.open, live, daily }), changes)
+        ? withChanges(
+            polarisFlowTimeline(replay, { stable: p.stable, now, open: p.open, live, daily, dailyUnread }),
+            changes,
+          )
         : null,
-    [ok, replay, now, p.stable, p.open, live, storeSettled, daily, changes],
+    [ok, replay, now, p.stable, p.open, live, storeSettled, daily, dailyUnread, changes],
   );
   const focusEvents = useMemo(
     () => (replay && timeline ? polarisFocusEvents(replay, p.stable) : []),
     [replay, timeline, p.stable],
   );
   const facts = useMemo(
-    () => (replay && ok && storeSettled ? polarisFlowFacts(replay, live, daily) : null),
-    [replay, ok, live, storeSettled, daily],
+    () =>
+      replay && ok && storeSettled && now != null
+        ? polarisFlowFacts(replay, live, daily, p.open, { now, dailyUnread })
+        : null,
+    [replay, ok, live, storeSettled, daily, dailyUnread, p.open, now],
   );
   const read: FlowsRead =
     rows == null || now == null || !p.chainSettled || !storeSettled

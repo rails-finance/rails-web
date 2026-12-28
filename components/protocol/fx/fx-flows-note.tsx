@@ -1,13 +1,16 @@
-// The Lifetime flows panel's Explanation lines and "?" for an f(x) position
+// An f(x) position's text under the overview's summary, and the flows' "?"
 // (lib/fx/flows.ts; rails-ops reference/lifetime-flows-scrubber.md, "f(x)").
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { ChartPriceBullets, TODAY_NOT_COMPARED, TokenFlowsBullets } from "@/components/shared/flows-text";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
 import { FxRebalanceCostLine } from "@/components/protocol/fx/fx-rebalance-cost-line";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxScheduleFull } from "@/lib/fx/row-figures";
 import { fxBonusClause } from "@/lib/fx/statement-words";
+import { FXF } from "@/lib/fx/flows";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { FxPoolTerms } from "@/lib/sources/chain/fx-terms";
 
@@ -16,89 +19,69 @@ const DOCS = "https://fxprotocol.gitbook.io/fx-docs";
 export interface FxFlowsNoteProps {
   facts: FxFlowsNoteFacts | null;
   pool: FxPoolKey;
-  /** The normalized unit (stETH, WBTC) and the token deposited (wstETH, WBTC). */
+  /** The normalized unit (stETH, WBTC). */
   collSymbol: string;
-  tokenSymbol: string;
 }
 
-const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
+const COLLATERAL = {
+  into: [[FXF.collIn, "deposited {}"]],
+  out: [
+    [FXF.collOut, "{} withdrawn"],
+    [FXF.funding, "{} taken as [funding|fx-funding]"],
+    [FXF.collRebalanced, "{} taken by rebalances"],
+    [FXF.collRedeemed, "{} taken by redemptions"],
+    [FXF.collSeized, "{} seized in liquidations"],
+    [FXF.collPoolLiq, "{} taken by pool-wide liquidations"],
+  ],
+  word: "as collateral",
+  grows: false,
+  falls: "funding",
+} as const;
 
-export function FxFlowsNote({ facts, pool: poolKey, collSymbol, tokenSymbol }: FxFlowsNoteProps): ReactNode {
-  const p = facts?.pricing;
-  const pool = facts ? facts.rebalances + facts.redemptions + facts.poolLiquidations : 0;
+const DEBT = {
+  symbol: "fxUSD",
+  into: [
+    [FXF.borrowed, "borrowed {}"],
+    [FXF.badDebt, "took on {} of [other positions' bad debt|fx-bad-debt]"],
+  ],
+  out: [
+    [FXF.repaid, "{} repaid"],
+    [FXF.debtRebalanced, "{} cleared by rebalances"],
+    [FXF.debtRedeemed, "{} cleared by redemptions"],
+    [FXF.debtLiquidated, "{} repaid by liquidators"],
+    [FXF.unpaid, "{} left unpaid at liquidation"],
+    [FXF.debtPoolLiq, "{} cleared by pool-wide liquidations"],
+  ],
+  word: "owed",
+  grows: false,
+  rises: "other positions' bad debt",
+} as const;
+
+export function FxFlowsNote({ facts, pool, collSymbol }: FxFlowsNoteProps): ReactNode {
+  if (!facts) return null;
+  const { now, pricing } = facts;
   return (
-    <div className="space-y-2" data-fx-flows-note="" data-anatomy="F14">
-      <p data-about-chart="">
-        Every figure is in fxUSD, the pool&apos;s debt token: fxUSD is not pinned to a dollar, and the pool&apos;s
-        oracle prices {collSymbol} in fxUSD, the price it holds the debt against. Each {collSymbol} flow is converted at
-        the price the pool applied to it, so on the collateral side the last line, Market move and funding since the
-        last event, is the change in that price since each flow with the funding taken since the last event.
-      </p>
-      <p data-about-chart="">
-        The pool is read at every block that moved this position, just before and after it, so each event&apos;s lines
-        are exact to the pool&apos;s rounding.
-        {tokenSymbol !== collSymbol
-          ? ` A deposit or withdrawal of ${tokenSymbol} is converted to ${collSymbol} at the ${tokenSymbol} rate at its block.`
-          : ""}{" "}
-        What the pool moved between two events, with no event of this position&apos;s, has a dashed line: Funding, the
-        collateral the pool takes as its funding charge, and Others&apos; bad debt added, the debt the pool spreads over
-        every position when a liquidation leaves some unpaid. Neither is read between events, so each balance stays as
-        its last event left it until the next one states the change; today&apos;s figures are the pool&apos;s reading.
-      </p>
-      {facts && pool + facts.liquidations > 0 && (
-        <p>
-          {facts.rebalances > 0 &&
-            `${n(facts.rebalances, "A rebalance", "rebalances")} took collateral (Taken by rebalances) and cleared debt (Cleared by rebalances). `}
-          {facts.redemptions > 0 &&
-            `${n(facts.redemptions, "A redemption", "redemptions")} took collateral (Taken by redemptions) and cleared debt (Cleared by redemptions). `}
-          {facts.poolLiquidations > 0 &&
-            `${n(facts.poolLiquidations, "A pool-wide liquidation", "pool-wide liquidations")} took collateral and cleared debt (the pool-wide liquidation lines). `}
-          {facts.liquidations > 0 &&
-            `${n(facts.liquidations, "A liquidation", "liquidations")} of this position seized collateral (Seized in liquidations) and repaid debt (Repaid by liquidators); what a liquidation left of the debt is Left unpaid at liquidation, spread over the other positions. `}
-          {pool > 0 &&
-            "Each rebalance, redemption and pool-wide liquidation is the position's change across its block, read from the pool; where several share a block, the change is on the block's last row."}
-        </p>
+    <ul className="space-y-2" data-fx-flows-note="" data-anatomy="F14">
+      <TokenFlowsBullets
+        sums={facts.sums}
+        sides={[
+          { ...COLLATERAL, symbol: collSymbol, now: now?.collateral },
+          { ...DEBT, now: now?.debt },
+        ]}
+        lifetimeMarked={false}
+      />
+      {facts.todayUnread && TODAY_NOT_COMPARED}
+      {facts.unrecorded > 0 && (
+        <ExplainBullet>
+          {facts.unrecorded === 1 ? "Once" : `${facts.unrecorded.toLocaleString("en-US")} times`}, the debt was lower at
+          an event than the one before left it, with no rebalance listed between them. That fall is counted as cleared
+          by rebalances.
+        </ExplainBullet>
       )}
-      {facts?.rebalanceCost && <FxRebalanceCostLine cost={facts.rebalanceCost} pool={poolKey} />}
-      {facts && facts.unrecorded > 0 && (
-        <p>
-          {facts.unrecorded === 1 ? "Once" : `${facts.unrecorded.toLocaleString("en-US")} times`}, the debt stood lower
-          at an event than the event before left it, with no rebalance on the timeline between them. Only a rebalance, a
-          redemption or a liquidation lowers it, so that fall is counted in Cleared by rebalances.
-        </p>
-      )}
-      {p && (
-        <p data-about-chart="">
-          {pricingSentence(p, collSymbol)} No daily price is recorded for f(x), so between events the collateral keeps
-          the price of its latest event, a price more than {NEAR_DAYS} days old is stated as such, and the last stop
-          takes the oracle&apos;s anchor price at the latest block, the one the position card values it at, or where
-          that was not read the nearest within {NEAR_DAYS} days.
-        </p>
-      )}
-    </div>
+      {facts.rebalanceCost && <FxRebalanceCostLine cost={facts.rebalanceCost} pool={pool} />}
+      <ChartPriceBullets nearest={pricing.nearest} noFigure={pricing.none} unit="fxUSD" at="block" />
+    </ul>
   );
-}
-
-function pricingSentence(p: FxFlowsNoteFacts["pricing"], collSymbol: string): string {
-  const parts: string[] = [];
-  if (p.row > 0)
-    parts.push("Deposits, withdrawals and liquidations are valued at the oracle price the pool recorded with each");
-  if (p.block > 0)
-    parts.push(
-      "rebalances, redemptions and pool-wide liquidations at the oracle's min price at the block before each, the price they were judged at",
-    );
-  const at = (k: number) => (k === 1 ? "its block" : "their blocks");
-  if (p.nearest > 0)
-    parts.push(
-      `${n(p.nearest, "one event takes", "events take")} the nearest price within ${NEAR_DAYS} days, with none read at ${at(p.nearest)}`,
-    );
-  if (p.none > 0)
-    parts.push(
-      `the ${collSymbol} at ${n(p.none, "one event", "events")} has no figure, with no price read at ${at(p.none)} or within ${NEAR_DAYS} days`,
-    );
-  if (parts.length === 0) return "";
-  const s = parts.join("; ");
-  return `${s[0].toUpperCase()}${s.slice(1)}.`;
 }
 
 /** `terms`: the pool's terms where the page has read them (an open position);
@@ -132,12 +115,20 @@ export function fxFlowsContent(terms?: FxPoolTerms | null): LearnMoreContent {
         text: "the pool's oracle prices the collateral in fxUSD, and fxUSD is not pinned to a dollar, so every figure is in fxUSD.",
       },
       {
+        bold: "Prices",
+        text: `a deposit, a withdrawal or a liquidation is valued at the oracle price the pool recorded with it, and a rebalance, a redemption or a pool-wide liquidation at the min price at the block before, the price it was judged at. An event with none takes the nearest within ${NEAR_DAYS} days. Between events the last price stands, marked with its date once it is more than ${NEAR_DAYS} days old, and today takes the anchor price.`,
+      },
+      {
+        bold: "Balances",
+        text: "the pool is read just before and after every block that moved the position, so each event's change is exact to the pool's rounding. A token the pool holds in another unit, such as wstETH in stETH, is converted at its rate at the block. Between events a balance stays as the last event left it.",
+      },
+      {
         bold: "Funding",
         text: "the pool charges the collateral a funding fee through its collateral index, with no event of the position's; the next event's reading states what it took.",
       },
       {
         bold: "Rebalances and redemptions",
-        text: "a keeper repays part of the debt of every position in a tick past the rebalance line and takes collateral plus a bounty; a redemption takes collateral for fxUSD from the riskiest ticks. The position's owner does not act.",
+        text: "a keeper repays part of the debt of every position in a tick past the rebalance line and takes collateral plus a bounty; a redemption takes collateral for fxUSD from the riskiest ticks. The position's owner does not act. Where several share a block, the change is on the block's last event.",
       },
       {
         bold: "Bad debt",
