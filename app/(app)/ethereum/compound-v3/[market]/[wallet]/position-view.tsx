@@ -81,6 +81,8 @@ import type { CompoundLiveRead } from "@/components/protocol/compound/compound-r
 import { useCompoundFlows, type CompoundFixturePrices } from "@/hooks/useCompoundFlows";
 import type { CompoundLive } from "@/lib/compound/flows";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { heldTimeline, readExportPage } from "@/lib/shared/export-page";
+import { tellCompoundEvent } from "@/lib/compound/export-events";
 import { compoundExports } from "@/components/protocol/compound/compound-export-menu";
 import { COMPOUND_V3_TERMS } from "@/lib/compound/product";
 import { compoundV3Trail } from "@/components/protocol/compound/compound-v3-trail";
@@ -305,10 +307,12 @@ export default function CompoundPositionView({
     };
   }, [chain, view]);
   const cometMarket = useMemo(() => marketOf(market), [market]);
-  const exports = view
+  const cardView = useMemo(() => (view ? withLiveBalance(view, chain) : null), [view, chain]);
+  const exportScope = markdownHistoryScope(historyWindow, compoundEvents, servedFolders);
+  const exports = cardView
     ? compoundExports({
         wallet,
-        views: [view],
+        views: [cardView],
         chainByMarket: chain ? { [market]: chain } : {},
         events: compoundEvents,
         csvFilename: `compound-${market}-${wallet.slice(0, 10)}-activity.csv`,
@@ -320,7 +324,8 @@ export default function CompoundPositionView({
           params: { wallet, market },
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
-        history: markdownHistoryScope(historyWindow, compoundEvents, servedFolders),
+        history: exportScope,
+        page: () => readExportPage(heldTimeline(compoundEvents, exportScope), tellCompoundEvent(siblingsByTx)),
         scopeNote: exportScopeNote(
           historyWindow,
           compoundEvents,
@@ -346,7 +351,6 @@ export default function CompoundPositionView({
     fixturePrices,
   });
   const levels = usePriceLevels(asking, levelsRead(flows));
-  const cardView = useMemo(() => (view ? withLiveBalance(view, chain) : null), [view, chain]);
   const neighbours = useMemo(
     () => ({ siblings: siblingsByTx, previous: previousById, previousTx: previousByTx, folders: servedFolders }),
     [siblingsByTx, previousById, previousByTx, servedFolders],

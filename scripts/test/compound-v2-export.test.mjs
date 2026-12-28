@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
-import { copies, longer, section, told } from "./export-page.mjs";
+import { copies, grouped, longer, section, told } from "./export-page.mjs";
 
 registerAppResolver();
 const { readCompoundV2PageFixture, compoundV2OpeningFlows, LONG_OPENS_ON } = await import(
@@ -74,27 +74,9 @@ test("a history opened at its newest part keeps the timeline's numbers", opts, a
   assert.match(md, new RegExp(`^\\| ${n} \\| `, "m"));
 });
 
-const DAY = 86_400;
-/** `events` as the index groups them, its rows from `at` on inside one group of `count`. */
-const grouped = (events, at, count, before) => {
-  const [a, b] = [events[at - 1], events[at]];
-  const folder = {
-    responseId: "0",
-    ...{ kind: "mixed", count, txCount: count, ordinalFirst: before + at + 1, ordinalLast: before + at + count },
-    ...{ firstAt: a.timestamp + 1, lastAt: b ? b.timestamp - 1 : a.timestamp + 2 },
-    ...{ firstBlock: a.blockNumber, lastBlock: b?.blockNumber ?? a.blockNumber + 1 },
-    ...{ legs: [], counts: [{ key: "mint", count }], other: 0, stateBefore: null, stateAfter: null },
-    ...{ flows: [], actors: null, cells: null },
-    byDay: [{ key: String(Math.floor(a.timestamp / DAY) * DAY), count }],
-  };
-  const rowPlan = events.map(() => ({ kind: "event" }));
-  rowPlan.splice(at, 0, { kind: "folder", folder });
-  return { grouped: true, rowPlan, eventsServed: events.length + count, boundBy: null, events, cutoffBlock: null };
-};
-
 test("events inside a group are counted, numbered past and not said to be listed", opts, async () => {
   const events = (t) => longer(t.events, 30);
-  const served = (t, at) => ({ initialEvents: events(t), initialGrouped: grouped(events(t), at, 100, 0) });
+  const served = (t, at) => ({ initialEvents: events(t), initialGrouped: grouped(events(t), at, 100) });
   const older = await copyOf("sample", (t) => served(t, 5), "group-older");
   assert.match(older.md, /The newest 20 events carry their sentences from the page; the table lists 30 of 130\./);
   assert.match(told(older.md).at(-1), /^### 130 · /);

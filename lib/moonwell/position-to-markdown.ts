@@ -24,6 +24,7 @@ import {
   exportPageHead,
   exportPageOverview,
   peaksNotDrawn,
+  statesAmount,
   type ExportPage,
 } from "@/lib/shared/export-page";
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
@@ -118,10 +119,16 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
     }
     lines.push("");
   } else {
-    if (view.supplies.length > 0) {
+    // A balance the overview states, with nothing to add to it, is listed there.
+    const stated = (r: { symbol: string }, amount: number) =>
+      drawn != null && statesAmount(drawn, { symbol: r.symbol, amount });
+    const entered = (r: { market: string }) => live?.markets.find((m) => m.market === r.market)?.entered;
+    const supplies = view.supplies.filter((r) => r.current == null || entered(r) === false || !stated(r, r.current));
+    const borrows = view.borrows.filter((r) => !r.live || !stated(r, r.amount));
+    if (supplies.length > 0) {
       lines.push(`## Supplied`);
       lines.push("");
-      for (const r of view.supplies) {
+      for (const r of supplies) {
         const amount = r.current ?? r.principal;
         const basis =
           r.current != null
@@ -130,18 +137,17 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
               ? ""
               : " (mTokens × exchangeRateStored, incl. accrued interest)"
             : " (replayed deposit principal, ex-interest)";
-        const entered = live?.markets.find((m) => m.market === r.market)?.entered;
         lines.push(
           `- **${r.symbol}:** ${tokenWithUsd(view, r.address, amount, r.symbol)}${basis}` +
-            (entered === false ? " — NOT entered as collateral: backs no borrowing" : ""),
+            (entered(r) === false ? " — NOT entered as collateral: backs no borrowing" : ""),
         );
       }
       lines.push("");
     }
-    if (view.borrows.length > 0) {
+    if (borrows.length > 0) {
       lines.push(`## Borrowed`);
       lines.push("");
-      for (const r of view.borrows) {
+      for (const r of borrows) {
         const basis = r.live
           ? drawn
             ? ""

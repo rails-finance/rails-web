@@ -109,3 +109,21 @@ export function sameWords(got, { least, kinds }) {
   assert.deepEqual(got.empty, []);
   assert.deepEqual(got.differ, []);
 }
+
+const DAY = 86_400;
+/** `events` as the index groups a longer history: `count` more inside one group after the first `at`. */
+export const grouped = (events, at, count) => {
+  const [a, b] = [events[at - 1], events[at]];
+  const folder = {
+    responseId: "0",
+    ...{ kind: "mixed", count, txCount: count, ordinalFirst: at + 1, ordinalLast: at + count },
+    ...{ firstAt: a.timestamp + 1, lastAt: b ? b.timestamp - 1 : a.timestamp + 2 },
+    ...{ firstBlock: a.blockNumber, lastBlock: b?.blockNumber ?? a.blockNumber + 1 },
+    ...{ legs: [], counts: [{ key: "mint", count }], other: 0, stateBefore: null, stateAfter: null },
+    ...{ flows: [], actors: null, cells: null },
+    byDay: [{ key: String(Math.floor(a.timestamp / DAY) * DAY), count }],
+  };
+  const rowPlan = events.map(() => ({ kind: "event" }));
+  rowPlan.splice(at, 0, { kind: "folder", folder });
+  return { grouped: true, rowPlan, eventsServed: events.length + count, boundBy: null, events, cutoffBlock: null };
+};

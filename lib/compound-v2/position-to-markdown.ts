@@ -25,6 +25,7 @@ import {
   exportPageHead,
   exportPageOverview,
   peaksNotDrawn,
+  statesAmount,
   statesDollars,
   type ExportPage,
 } from "@/lib/shared/export-page";
@@ -119,10 +120,19 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
     }
     lines.push("");
   } else {
-    if (view.supplies.length > 0) {
+    // A balance the overview states, with nothing to add to it, is listed there.
+    const stated = (r: { symbol: string; unread?: boolean }, amount: number) =>
+      drawn != null && !r.unread && statesAmount(drawn, { symbol: r.symbol, amount });
+    const marketOf = (r: { market: string }) => live?.markets.find((x) => x.market === r.market);
+    const supplies = view.supplies.filter((r) => {
+      const m = marketOf(r);
+      return r.current == null || m?.entered === false || m?.collateralDisabled === true || !stated(r, r.current);
+    });
+    const borrows = view.borrows.filter((r) => !r.live || !stated(r, r.amount));
+    if (supplies.length > 0) {
       lines.push(`## Supplied`);
       lines.push("");
-      for (const r of view.supplies) {
+      for (const r of supplies) {
         if (r.unread) {
           lines.push(
             `- **${r.symbol} (${r.cSymbol}):** — (exchangeRateStored not read; ${amt(r.cTokens)} ${r.cSymbol} held)`,
@@ -137,7 +147,7 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
               ? ""
               : " (cTokens × exchangeRateStored, incl. accrued interest)"
             : " (replayed deposit principal, ex-interest)";
-        const m = live?.markets.find((x) => x.market === r.market);
+        const m = marketOf(r);
         const entered = m?.entered;
         const disabled = m?.collateralDisabled;
         lines.push(
@@ -151,10 +161,10 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
       }
       lines.push("");
     }
-    if (view.borrows.length > 0) {
+    if (borrows.length > 0) {
       lines.push(`## Borrowed`);
       lines.push("");
-      for (const r of view.borrows) {
+      for (const r of borrows) {
         if (r.unread) {
           lines.push(
             `- **${r.symbol} (${r.cSymbol}):** — (borrowBalanceStored not read; ${amt(r.amount)} ${r.symbol} at the last borrow, repay or liquidation event)`,

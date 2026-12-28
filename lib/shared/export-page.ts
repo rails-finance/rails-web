@@ -12,6 +12,7 @@ import {
 } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTotalEvents, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
 import { amt } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -108,23 +109,25 @@ export const exportPageEvents = (page: ExportPage | undefined): string[] =>
 export interface Peak {
   symbol: string;
   amount: number;
+  /** The token's decimals did not load, so its amount is not known. */
+  decimalsUnread?: boolean;
 }
+
+/** The overview states this amount of the asset. */
+export const statesAmount = (page: ExportPage, { symbol, amount }: Peak): boolean =>
+  page.overview.some((line) =>
+    [...line.matchAll(/([\d,]+(?:\.\d+)?) (\S+?)(?=[\s,;.]|$)/g)].some(
+      ([, n, of]) => of === symbol && Math.abs(Number(n.replace(/,/g, "")) - amount) <= Math.abs(amount) * 1e-6,
+    ),
+  );
 
 /** A closed position's largest balances over its whole history that the
  *  overview, whose peaks are the last life's, does not state. */
 export function peaksNotDrawn(page: ExportPage, supplies: readonly Peak[], borrows: readonly Peak[]): string[] {
-  const stated = page.overview.flatMap((line) =>
-    [...line.matchAll(/([\d,]+(?:\.\d+)?) (\S+?)(?=[\s,;.]|$)/g)].map(([, n, symbol]) => ({
-      symbol,
-      amount: Number(n.replace(/,/g, "")),
-    })),
-  );
   const left = (peaks: readonly Peak[], what: string) =>
     peaks
-      .filter(
-        (p) => !stated.some((s) => s.symbol === p.symbol && Math.abs(s.amount - p.amount) <= Math.abs(p.amount) * 1e-6),
-      )
-      .map((p) => `- **${what} (${p.symbol}):** ${amt(p.amount)} ${p.symbol}`);
+      .filter((p) => p.decimalsUnread || !statesAmount(page, p))
+      .map((p) => `- **${what} (${p.symbol}):** ${p.decimalsUnread ? NOT_LOADED_CELL : amt(p.amount)} ${p.symbol}`);
   const lines = [...left(supplies, "Peak supplied"), ...left(borrows, "Peak debt")];
   return lines.length ? ["## Largest balances over the whole history", "", ...lines, ""] : [];
 }

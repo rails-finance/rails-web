@@ -12,6 +12,16 @@
 
 import { heldUsd } from "@/lib/shared/shown-usd";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  statesAmount,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundEvent } from "@/lib/shared/types/event-shape";
 import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
@@ -38,6 +48,8 @@ export interface CompoundPositionsMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** What the page of one market says and holds at the press of the copy. */
+  page?: ExportPage;
 }
 
 /** Comet-oracle USD for one leg, the card's shown product (ui-jobs 743);
@@ -126,14 +138,76 @@ function marketSection(view: CompoundPositionView, chain: CompoundMarketChainRes
   return lines;
 }
 
+/** What the market holds and says that the overview does not. */
+function besideOverview(
+  view: CompoundPositionView,
+  chain: CompoundMarketChainResponse | null,
+  drawn: ExportPage,
+): string[] {
+  if (view.status !== "open") {
+    const { lentBase, collateral, borrowedBase } = view.peak;
+    const base = (amount: number) => (amount > 0 ? [{ symbol: view.base.symbol, amount }] : []);
+    return peaksNotDrawn(drawn, [...base(lentBase), ...collateral], base(borrowedBase));
+  }
+  const lines: string[] = [];
+  const base = view.current ?? { amount: view.base.amount, side: view.side };
+  const held = [
+    ...(base.side === "flat"
+      ? []
+      : [
+          {
+            ...view.base,
+            label: base.side === "lend" ? "Supplied base" : "Borrow balance",
+            note: view.current ? "" : " (principal from the event replay, ex-interest)",
+            amount: Math.abs(base.amount),
+            decimalsUnread: false,
+          },
+        ]),
+    ...view.collateral.map((c) => ({ ...c, label: "Collateral", note: "" })),
+  ];
+  for (const h of held) {
+    if (h.decimalsUnread)
+      lines.push(
+        `- **${h.label}:** not loaded ${h.symbol} (the chain didn't answer for this token's decimals, ${h.address})`,
+      );
+    else if (h.note || !statesAmount(drawn, h))
+      lines.push(`- **${h.label}:** ${tokenWithUsd(view, h.address, h.amount, h.symbol)}${h.note}`);
+  }
+  if (chain && !chain.chainStale) {
+    if (chain.healthFactor != null)
+      lines.push(
+        `- **Contract's own verdicts:** isBorrowCollateralized ${chain.isBorrowCollateralized ? "true" : "false"}, isLiquidatable ${chain.isLiquidatable ? "true" : "false"}`,
+        `- **Borrowing capacity:** ${num(chain.borrowCapacity, 2)} ${chain.quoteUnit}`,
+        `- **Liquidation point:** ${num(chain.liquidationCapacity, 2)} ${chain.quoteUnit}, ${chain.healthFactor > 0 ? `${num(100 / chain.healthFactor, 1)}%` : "—"} reached (debt ÷ liquidation capacity; liquidatable past 100%; "liquidation point" is Rails's name, Compound's docs name no such level)`,
+      );
+    const rates = [
+      ["Supply APR", chain.supplyApr],
+      ["Borrow APR", chain.borrowApr],
+    ] as const;
+    lines.push(
+      `- **Market rates (at block ${chain.blockNumber}):** ${[
+        ...rates
+          .filter(([label]) => !drawn.overview.some((l) => new RegExp(`^- \\*\\*${label}:\\*\\* \\d`).test(l)))
+          .map(([label, rate]) => `${label} ${num(rate * 100, 2)}%`),
+        `utilization ${num(chain.utilization * 100, 1)}%`,
+      ].join(", ")}`,
+    );
+  }
+  return lines.length ? [`## ${view.marketLabel} market`, "", ...lines, ""] : [];
+}
+
 export function compoundPositionsToMarkdown(args: CompoundPositionsMarkdownArgs): string {
-  const { wallet, views, chainByMarket, events, generatedAt } = args;
+  const { wallet, views, chainByMarket, generatedAt, page } = args;
+  const events = page?.rows ?? args.events;
+  // Where the page draws its overview, that states the position.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const lines: string[] = [];
 
-  lines.push(`# Compound V3 (Comet) accounts`);
+  lines.push(drawn ? `# Compound V3 (Comet) account` : `# Compound V3 (Comet) accounts`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `Balances are the replayed Comet events upgraded to the contract's live balanceOf where read, ` +
       `USD is Comet's price feeds (getPrice), and the account verdicts ` +
       `(isBorrowCollateralized / isLiquidatable) are the contract's own. ` +
@@ -141,13 +215,22 @@ export function compoundPositionsToMarkdown(args: CompoundPositionsMarkdownArgs)
   );
   lines.push("");
   lines.push(`- **Wallet:** ${wallet}`);
-  lines.push(
-    `- **Markets held:** ${views.length} (a wallet holds one single-base / multi-collateral account per Comet market)`,
-  );
-  lines.push("");
-
-  for (const view of views) {
-    lines.push(...marketSection(view, chainByMarket[view.market] ?? null));
+  if (drawn) {
+    const [view] = views;
+    lines.push(`- **Market:** ${view.marketLabel}`);
+    // The overview states the outcome, which is the last life's.
+    lines.push(`- **Status:** ${view.status === "open" ? "Open" : "Closed"}`);
+    if (view.liquidationCount > 1) lines.push(`- **Liquidations (absorbs):** ${view.liquidationCount}`);
+    lines.push("", ...exportPageOverview(drawn));
+    lines.push(...besideOverview(view, chainByMarket[view.market] ?? null, drawn));
+  } else {
+    lines.push(
+      `- **Markets held:** ${views.length} (a wallet holds one single-base / multi-collateral account per Comet market)`,
+    );
+    lines.push("");
+    for (const view of views) {
+      lines.push(...marketSection(view, chainByMarket[view.market] ?? null));
+    }
   }
 
   // ── Lifetime ──
@@ -159,13 +242,17 @@ export function compoundPositionsToMarkdown(args: CompoundPositionsMarkdownArgs)
   lines.push(`- **Transactions:** ${views.reduce((n, v) => n + v.txCount, 0)}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, args.history));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));
   return lines.join("\n");
 }
 
-function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScope | undefined): string[] {
+function timelineTable(
+  events: BaseActivityEvent[],
+  history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
+): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { suffix: ", all markets" });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, page ? {} : { suffix: ", all markets" });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -190,7 +277,7 @@ function timelineTable(events: BaseActivityEvent[], history: MarkdownHistoryScop
     const interest = d.baseInterest != null ? amt(parseFloat(d.baseInterest)) : "—";
     const collAfter = d.collateralAfter != null ? (unread ? NOT_LOADED_CELL : amt(parseFloat(d.collateralAfter))) : "—";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketLabel} | ${d.assetSymbol} | ${amount} | ${baseAfter} | ${interest} | ${collAfter} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${d.marketLabel} | ${d.assetSymbol} | ${amount} | ${baseAfter} | ${interest} | ${collAfter} |${txTail(e)}`,
     );
   });
   out.push("");
