@@ -78,6 +78,14 @@ test("an asset whose events do not reach what is held is named, with no price ch
 
 const words = (data) => renderToStaticMarkup(aaveV3EconomicsExplanation(data)).replace(/<[^>]+>/g, "");
 
+test("interest on several assets is one list, and an amount under half a dollar stands in its token", () => {
+  const data = tower([lane], past({ amount: 10, usd: 20_000 }));
+  const [weth] = data.collateral.earned;
+  const line = (symbol, amount, usd) => ({ ...weth, symbol, amount, usd });
+  data.collateral.earned = [weth, line("USDC", 500, 500), line("USDT", 0.0002, 0.0002)];
+  assert.match(words(data), /of interest \(\$20K on WETH, \$500 on USDC and 0\.0002 USDT\)/);
+});
+
 test("interest with no price near its event is named in tokens, left out of the dollars, and the side states no price change", () => {
   const data = tower([lane], past({ amount: 6, usd: 12_000, unpriced: 4 }));
   assert.equal(data.collateral.earned[0].usd, 12_000);
