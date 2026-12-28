@@ -158,7 +158,6 @@ import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-c
 import { ChangeValues } from "@/components/shared/protocol-change-row";
 import {
   axisEndDay,
-  closeStop,
   combinedAt,
   combinedStops,
   eventStep,
@@ -168,6 +167,7 @@ import {
   nearestStop,
   type CombinedStop,
 } from "@/lib/shared/flows-combined";
+import { endStop, lastPointWords } from "@/lib/shared/flows-last-point";
 
 /** Tick hues: the side an event moved; a liquidation in the critical red; a
  *  redemption or another change the owner did not make in caution orange; a
@@ -695,9 +695,10 @@ export function CombinedFlows({
   // page's model is rebuilt over more of the life (a Liquity fork's whole
   // history landing after its preload).
   const startDay = model.start / DAY_MS;
-  // A closed position's chart ends at its close: the live stop stands there
+  // A closed position's chart ends at its close, and one whose balances of
+  // today were not read at its last event: the live stop stands there
   // (ruling 14, rails-ops reference/lifetime-price-chart.md).
-  const closed = closeStop(model) != null;
+  const closed = endStop(model) != null;
   const closeAbs = startDay + model.lastDay;
   const stops = useMemo(() => combinedStops(model, series, from), [model, series, from]);
   const last = stops.length - 1;
@@ -989,21 +990,17 @@ export function CombinedFlows({
   );
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   const closeDay = dayStamp(dayStart(model, model.lastDay));
-  const atClose = head.isLive && closed;
+  const lastPoint = lastPointWords(model, Date.now() / 1000);
   // The last stop of a closed life, in the family's word where it has one.
-  const closeWord = model.words.close ?? "Close";
-  const dateText = atClose
-    ? `${model.words.close ?? "At close"}, ${closeDay}`
-    : head.isLive
-      ? (model.words.live ?? "At the latest block's price")
-      : dayStamp(dayStart(model, cur.stop));
-  const when = atClose ? `the close on ${closeDay}` : head.isLive ? "now" : `the end of ${dateText}`;
+  const closeWord = lastPoint.word;
+  const dateText = head.isLive ? lastPoint.value : dayStamp(dayStart(model, cur.stop));
+  const when = head.isLive ? lastPoint.when : `the end of ${dateText}`;
   // The readout states the date alone (Miles, 1 Oct 2026).
-  const dateLine = head.isLive && !atClose ? (model.words.live ?? "Today") : dateText;
+  const dateLine = head.isLive ? lastPoint.date : dateText;
   const liveReceipts = head.isLive && !closed;
   // The same two at the stop the chart is read at, for the bars and the scale.
   const readDate = dayStamp(dayStart(model, read.stop));
-  const readWhen = !readHead.isLive ? `the end of ${readDate}` : closed ? `the close on ${closeDay}` : "now";
+  const readWhen = readHead.isLive ? lastPoint.when : `the end of ${readDate}`;
   const readLive = readHead.isLive && !closed;
   const outside = barState == null;
   // What the headline's figure and the bar under it rest on that the page
@@ -1019,11 +1016,7 @@ export function CombinedFlows({
   // steps, so the panel restates its figures as the cursor moves.
   const cursor = useMemo(
     () => ({
-      at: !readHead.isLive
-        ? `at ${readDate}`
-        : closed
-          ? `${model.words.close ? closeWord.toLowerCase() : "at close"}, ${closeDay}`
-          : `today (${dayStamp(Date.now() / 1000)})`,
+      at: readHead.isLive ? lastPoint.at : `at ${readDate}`,
       prev: stepBack,
       next: stepOn,
       canPrev: eventStep(stepStops, at, -1) !== at,
@@ -1032,7 +1025,7 @@ export function CombinedFlows({
     }),
     // `go` closes over `last`, listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [closed, closeDay, readHead.isLive, readDate, at, last, outside, byDays, stops, stepStops],
+    [lastPoint.at, readHead.isLive, readDate, at, last, outside, byDays, stops, stepStops],
   );
 
   const [stripRef, w] = useWidth();
@@ -1226,17 +1219,11 @@ export function CombinedFlows({
   };
 
   const valueText = tickHere?.kinds.length ? `${dateLine}: ${tickHere.kinds.join(", ")}` : dateLine;
-  const cursorWord = cur.live ? (closed ? closeWord : "Today") : dayStamp(dayStart(model, cur.stop));
+  const cursorWord = cur.live ? lastPoint.word : dayStamp(dayStart(model, cur.stop));
   // The day the chart is read at where it is another than the event's, and the
   // slider's stop, from which the keys go on.
   const readWord =
-    read === cur && (noteStop == null || stops[noteStop] === cur)
-      ? null
-      : read.live
-        ? closed
-          ? closeWord
-          : "Today"
-        : readDate;
+    read === cur && (noteStop == null || stops[noteStop] === cur) ? null : read.live ? lastPoint.word : readDate;
   const readStop = readWord != null ? (pressed ?? noteStop ?? Math.min(at, last)) : Math.min(at, last);
   const dateProps: CursorDateProps = {
     word: cursorWord,
@@ -1265,7 +1252,7 @@ export function CombinedFlows({
             today: !closed,
             hides: closeHidden ? "filter" : null,
             day: closeHidden ? dayStamp(dayStart(model, lastMark)) : closeDay,
-            close: closeWord.toLowerCase(),
+            close: lastPoint.kind === "event" ? lastPoint.step : closeWord.toLowerCase(),
           }),
           more: split ? !atNewest && !dayUnread && !stopped : !cur.live || frozen,
           moreEnd: split ? !atNewest : undefined,

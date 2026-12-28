@@ -136,10 +136,10 @@ import {
   windowFromDay,
   type BinInput,
 } from "@/lib/shared/flows-series";
+import { endStop } from "@/lib/shared/flows-last-point";
 import {
   axisEndDay,
   axisSpanDays,
-  closeStop,
   combinedAt,
   combinedStops,
   eventStep,
@@ -2418,7 +2418,7 @@ test("a closed position's chart ends at the close: the axis, the live stop and t
   const m = buildFlowModel(t) as FlowModel;
   const startDay = m.start / DAY_MS;
   const liqDay = Math.floor(evs.find((e) => e.kind === "liquidation")!.ts / D);
-  assert.equal(closeStop(m), m.lastDay);
+  assert.equal(endStop(m), m.lastDay);
   assert.equal(startDay + m.lastDay, liqDay);
   const end = axisEndDay(m, Math.floor(now / D));
   assert.equal(end, liqDay);
@@ -2434,7 +2434,7 @@ test("a closed position's chart ends at the close: the axis, the live stop and t
   const p = pricePieces(s, startDay, end);
   assert.equal(Math.max(...p.observed, ...p.carried), liqDay);
   // An open position's axis runs to today.
-  assert.equal(axisEndDay(model, 30_000), closeStop(model) == null ? 30_000 : model.start / DAY_MS + model.lastDay);
+  assert.equal(axisEndDay(model, 30_000), endStop(model) == null ? 30_000 : model.start / DAY_MS + model.lastDay);
 });
 
 test("Aave V3's health view: the day's prices and the last read's thresholds, the card's figure today, each asset's level (ruling 7)", () => {

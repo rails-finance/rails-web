@@ -36,7 +36,7 @@ const { flowMoment, momentHeldProv } = await import("../../lib/shared/flow-momen
 const { binInputFromTimeline, binInputFromWire, binSeries, flowLinePoints } = await import(
   "../../lib/shared/flows-series.ts"
 );
-const { closeStop } = await import("../../lib/shared/flows-combined.ts");
+const { endStop } = await import("../../lib/shared/flows-last-point.ts");
 const { SMALL_USD, smallWithout } = await import("../../lib/shared/near-price.ts");
 
 const D = 20_000;
@@ -219,13 +219,13 @@ test("a position left with nothing else is still open, at $0", () => {
   s.days.push([D + 12, 2, "collateral", [0, 0], [["collateral", WETH, 0]], [], 2, [[1, "WETH", 2012]], 2012]);
   const m = model(s);
   assert.equal(shownNow(stateAt(m, 13).collateral), 0);
-  assert.equal(closeStop(m), null);
+  assert.equal(endStop(m), null);
   assert.deepEqual(
     assetsAt(m, 13).held.map((h) => h.symbol),
     ["USDG"],
   );
   s.days[1][4].push(["collateral", USDG, 0]);
-  assert.equal(closeStop(model(s)), 12);
+  assert.equal(endStop(model(s)), 12);
 });
 
 // The served answer for 0x1601…347e, 3 to 30 Nov 2026: 0.000001 USDG priced on

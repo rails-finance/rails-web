@@ -591,6 +591,9 @@ export interface FlowTimeline {
   /** Today's UTC day number. With it the slider runs to today while anything
    *  is still held after the last event; without it, one stop past that event. */
   today?: number;
+  /** No balance of today was read: the last point is the last event's
+   *  balances at that day's prices, on that day (lib/shared/flows-last-point.ts). */
+  lastFrom?: "event";
   /** Events in the history (the last day row's count when absent). */
   totalEvents?: number;
   /** Transactions in the history, where the day rows count them. */
@@ -791,6 +794,9 @@ export interface FlowModel {
   lastDay: number;
   /** The final stop: today, at live prices. */
   liveStop: number;
+  /** What the final stop's balances rest on while anything is held
+   *  (lib/shared/flows-last-point.ts). */
+  lastRests: "read" | "estimated" | "event";
   /** Day indexes that carry at least one event, ascending, unique. */
   eventDays: number[];
   /** The tick strip: one entry per active day, with the timeline's names
@@ -1315,7 +1321,8 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const heldEnd = new Map<string, number>();
   for (const d of days) for (const b of d.balances) heldEnd.set(`${b.side}:${b.asset}`, b.unread ? 1 : b.amount);
   const stillHeld = t.daysOnly?.open ?? [...heldEnd.values()].some((v) => v > 0);
-  const liveStop = t.today != null && stillHeld ? Math.max(lastDay + 1, t.today - startDay) : lastDay + 1;
+  const fromEvent = t.lastFrom === "event" && stillHeld;
+  const liveStop = t.today != null && stillHeld && !fromEvent ? Math.max(lastDay + 1, t.today - startDay) : lastDay + 1;
 
   // Each asset's daily observations as stops, ascending.
   const series = new Map<
@@ -1630,7 +1637,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   });
 
   // The live stop in rows: each asset's amount × its live price, shown.
-  const stated = liveFromRows(
+  const read = liveFromRows(
     t.live,
     t.live.assets ??
       liveHeldFromBalances(
@@ -1648,6 +1655,17 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
       return of.length === 1 ? lastPrice(of[0][0].slice("collateral:".length), liveStop) : undefined;
     },
   );
+  const end = heldAt.length - 1;
+  const without = heldWithout.get(end) ?? [];
+  const stated = !fromEvent
+    ? read
+    : {
+        live: { ...t.live, collateralUsd: valued[end].collateral, debtUsd: valued[end].debt },
+        rows: heldAt[end],
+        without,
+        stated: (["collateral", "debt"] as const).filter((x) => [...heldAt[end], ...without].some((h) => h.side === x)),
+        unsure: unsure.get(end) ?? [],
+      };
   const live = stated.live;
   const liveHeld = stated.rows;
   const liveStated = stated.stated;
@@ -1691,6 +1709,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     hasLegs: days.every((d) => Array.isArray(d.legs)),
     lastDay,
     liveStop,
+    lastRests: fromEvent ? "event" : liveHeld.some((r) => r.estimated) ? "estimated" : "read",
     eventDays,
     ticks: days.flatMap((d, i) => {
       if (stepOnly(i)) return [];
