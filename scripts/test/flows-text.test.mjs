@@ -808,9 +808,9 @@ test("Polaris: each side in its token, with what has built up since the last eve
     assert.doesNotMatch(polarisText(n), /unexplained/, n);
 });
 
-test("an amount under 0.000001 is said as that, and its tip has every digit", () => {
+test("an amount under 0.000001 is said as that, and its tip has the figure to four digits", () => {
   const facts = {
-    sums: { [PF.deposited]: 2, [PF.reward]: 2.32e-9, [PF.borrowed]: 100 },
+    sums: { [PF.deposited]: 2, [PF.reward]: 2.320000042e-9, [PF.borrowed]: 100 },
     now: { collateral: 2.00000000232, debt: -4e-8 },
     pricing: { row: 1, nearest: 0, today: 0, none: 0 },
   };

@@ -18,7 +18,7 @@ import {
   type TokenSide,
 } from "@/lib/shared/flow-sums";
 import { listWords } from "@/lib/shared/flows-sum";
-import { formatExact, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
+import { formatExact, numberText, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 import { formatFlowToken, formatFlowUsd, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { TermKey } from "@/lib/shared/term-notes";
@@ -42,11 +42,16 @@ const Fig = ({ children }: { children: ReactNode }) => (
 );
 
 /** A token amount in the text: "under 0.000001 pETH" for less than that, its
- *  full figure in its receipt, or in a tip where it has none. */
+ *  figure in its receipt, or in a tip where it has none. The tip has four
+ *  digits: a sum of floats is not exact past them. */
 export function TokenAmount({ v, symbol, receipted }: { v: number; symbol: string; receipted?: boolean }) {
   if (!(v > 0 && v < TINY_AMOUNT_FLOOR)) return formatFlowToken(v, { symbol, scale: 0 });
   const text = `under 0.000001 ${symbol}`;
-  return receipted ? text : <ExactTip text={text} exact={formatExact(v)} symbol={symbol} always />;
+  return receipted ? (
+    text
+  ) : (
+    <ExactTip text={text} exact={numberText(v, { maximumSignificantDigits: 4 })} symbol={symbol} always />
+  );
 }
 
 const usd = (v: number | null): ReactNode => (v == null ? "tokens with no price" : <Fig>{formatFlowUsd(v)}</Fig>);
