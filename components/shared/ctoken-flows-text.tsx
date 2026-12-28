@@ -8,7 +8,7 @@ import { Term } from "@/components/shared/term";
 import type { CTokenSums } from "@/lib/shared/ctoken-sums";
 import { formatFlowUsd } from "@/lib/shared/flows-timeline";
 
-export const nRows = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
+export const nEvents = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
 
 /** "a, b and c". */
 const listed = (parts: ReactNode[]) =>
@@ -87,13 +87,13 @@ export function CTokenPricingBullets({
     <>
       {nearest > 0 && (
         <ExplainBullet>
-          {nRows(nearest)} {why} {nearest === 1 ? "its block takes" : "their blocks take"} the nearest price in time on{" "}
-          {nearest === 1 ? "its" : "their"} market.
+          {nEvents(nearest)} {why} {nearest === 1 ? "its block takes" : "their blocks take"} the nearest price in time
+          on {nearest === 1 ? "its" : "their"} market.
         </ExplainBullet>
       )}
       {noFigure > 0 && (
         <ExplainBullet>
-          {nRows(noFigure)} {noFigure === 1 ? "has" : "have"} no price within 7 days, so{" "}
+          {nEvents(noFigure)} {noFigure === 1 ? "has" : "have"} no price within 7 days, so{" "}
           {noFigure === 1 ? "it is" : "they are"} left out of these amounts.
         </ExplainBullet>
       )}

@@ -63,6 +63,7 @@ import {
   type CompoundV2Totals,
 } from "@/lib/compound-v2/flow-totals";
 import { ctokenEndedInLiquidation, ctokenLife, type CTokenLife } from "@/lib/shared/ctoken-life";
+import { ctokenSums, type CTokenSums } from "@/lib/shared/ctoken-sums";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
@@ -140,9 +141,8 @@ export interface CompoundV2FlowsFacts {
   transfersIn: number;
   transfersOut: number;
   seizedAsLiquidator: number;
-  /** Whether the live read set today's balances. */
-  live: boolean;
-  /** Whether it ended without some of the balances held, or without any. */
+  sums: CTokenSums;
+  /** Whether the live read ended without some of the balances held, or without any. */
   unread: "some" | "all" | null;
   /** Symbols of markets on a fixed oracle price. */
   fixed: string[];
@@ -562,12 +562,12 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       transfersIn: has(CT.received),
       transfersOut: has(CT.sent),
       seizedAsLiquidator: has(CT.seizedIn),
-      live: live != null,
+      sums: ctokenSums(replay.replayed),
       unread,
       fixed: [...fixed],
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, live, unread, p.fixedPrices, dailyPrices]);
+  }, [replay, rows, unread, p.fixedPrices, dailyPrices]);
   const history: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
@@ -602,7 +602,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       read: totals.state === "failed" ? "failed" : got && now != null ? "done" : "reading",
       life: got && compoundV2TotalsLife(got),
       endedInLiquidation: counted.endedInLiquidation,
-      facts: got && compoundV2TotalsFacts(got, { borrower, live: live != null, unread, fixed: p.fixedPrices }),
+      facts: got && compoundV2TotalsFacts(got, { borrower, unread, fixed: p.fixedPrices }),
       totals:
         got &&
         compoundV2TotalsData(got, {

@@ -8,6 +8,7 @@
 import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
 import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
 import type { CTokenLife } from "@/lib/shared/ctoken-life";
+import type { CTokenSums } from "@/lib/shared/ctoken-sums";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
 import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows-timeline";
@@ -235,11 +236,22 @@ export function compoundV2TotalsBalances(
 }
 
 /** The Explanation's facts. `borrower`: some event of the life moved debt. */
+/** Each line over every market, as the bars add it. */
+function compoundV2Sums(t: CompoundV2Totals): CTokenSums {
+  const priced = new Map(t.pricedLines?.map(([line, market, usd]) => [`${line}|${market}`, usd]));
+  const sums: CTokenSums = {};
+  for (const [line, market, , usd, events, unpriced] of t.lines) {
+    const key = line === "seized-in" ? "seizedIn" : line;
+    const part = usd ?? (unpriced < events ? priced.get(`${line}|${market}`) : undefined);
+    sums[key] = part == null ? (sums[key] ?? null) : (sums[key] ?? 0) + part;
+  }
+  return sums;
+}
+
 export function compoundV2TotalsFacts(
   t: CompoundV2Totals,
   o: {
     borrower: boolean;
-    live: boolean;
     unread: CompoundV2FlowsFacts["unread"];
     fixed: Record<string, boolean> | undefined;
   },
@@ -250,12 +262,13 @@ export function compoundV2TotalsFacts(
     priced: t.priced.own,
     nearest: t.priced.nearest,
     nearestWhy: "stored",
+    ...(t.priced.none > 0 ? { noFigure: t.priced.none } : {}),
     ethEra: t.ethEra,
     liquidations: t.stories.length,
     transfersIn: events("received"),
     transfersOut: events("sent"),
     seizedAsLiquidator: events("seized-in"),
-    live: o.live,
+    sums: compoundV2Sums(t),
     unread: o.unread,
     fixed: [...new Set(t.lines.filter((l) => o.fixed?.[l[1]]).map((l) => symbolOf(l[1])))],
     between: "store",

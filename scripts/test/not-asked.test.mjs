@@ -194,14 +194,11 @@ test("Liquity V1's gas line reads right for one transaction and for several", ()
 });
 
 test("Compound V2 keeps the reason of the rows it did ask about", () => {
-  const facts = { priced: 5, nearest: 10, nearestWhy: "stored", ethEra: 0, liquidations: 0, fixed: [], borrower: true };
+  const facts = { priced: 5, nearest: 10, nearestWhy: "stored", ethEra: 0, sums: {}, fixed: [], between: "store" };
   const say = (notAsked) => text(CompoundV2FlowsNote({ facts: { ...facts, notAsked } }));
-  assert.match(say(0), /, since no price is stored at its block\. /);
-  assert.match(
-    say(3),
-    /, since no price is stored at its block or the page did not ask for it\. .* 3 of those 10 rows/,
-  );
-  assert.doesNotMatch(say(10), /, since /);
+  assert.match(say(0), /^•?\s*10 events with no price recorded at their blocks take the nearest price in time/);
+  assert.match(say(3), /with no price recorded or asked for at their blocks .* 3 of those 10 events/);
+  assert.match(say(10), /10 events not priced at their blocks .* any of those 10 events/);
 });
 
 // Each family at its limit, and one past it.

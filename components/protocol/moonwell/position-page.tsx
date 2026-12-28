@@ -10,11 +10,7 @@ import { useMemo, type ReactNode } from "react";
 import type { useMoonwellFlows } from "@/hooks/useMoonwellFlows";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { MoonwellEventCard } from "@/components/protocol/moonwell/moonwell-event-card";
 import { MoonwellFlowsNote, moonwellFlowsContent } from "@/components/protocol/moonwell/moonwell-flows-note";
