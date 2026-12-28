@@ -21,7 +21,15 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
-import { drawsPane, openFigureTab, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
+import {
+  drawsPane,
+  figureTabKeys,
+  openFigureTab,
+  openPaneTab,
+  paneBody,
+  selectRow,
+  ungroupBesidePane,
+} from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
 const PAGES = [
@@ -52,8 +60,10 @@ for (const [name, path, opts = {}] of PAGES) {
       for (const id of ids) {
         if (!(await selectRow(page, id)) || !(await openPaneTab(page, "figures"))) continue;
         const body = paneBody(page, "figures", id);
-        for (const tab of ["overview", "collateral", "debt"]) {
-          if (!(await openFigureTab(page, tab))) continue;
+        // A Stability Pool deposit's figures stand under one tab, its sides with them.
+        const parts = await figureTabKeys(page);
+        for (const tab of parts.length ? ["overview", "collateral", "debt"] : [null]) {
+          if (tab && !(await openFigureTab(page, tab))) continue;
           if (tab !== "overview") {
             const side = body.locator("[data-sheet-side]");
             await side

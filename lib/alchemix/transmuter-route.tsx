@@ -24,6 +24,12 @@ import { RouteNotFound } from "@/components/shared/route-not-found";
 import { isLineOnChain, transmuterPositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { loadTransmuterClaimValue, loadTransmuterPosition } from "@/lib/alchemix/transmuter-page-data";
+import {
+  readTransmuterPageFixture,
+  transmuterPageFixturePath,
+  type TransmuterPageFixture,
+} from "@/lib/alchemix/transmuter-position-page-fixture";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { ALCHEMIX_TOKEN_ID } from "@/lib/sources/api/alchemix-position-backend";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
@@ -33,11 +39,34 @@ export interface TransmuterPositionParams {
   nftId: string;
 }
 
-export async function transmuterPositionMetadata(
+type FixtureParam = string | string[] | undefined;
+const one = (v: FixtureParam) => (Array.isArray(v) ? v[0] : v);
+
+type TransmuterReads = Awaited<ReturnType<typeof loadTransmuterPosition>> & {
+  fixture: (TransmuterPageFixture & { name: string }) | null;
+};
+
+/** The page's read: the fixture's where `?fixture=` names one, which never
+ *  falls through to a live read (a file for another position is `missing`). */
+async function readTransmuter(
   deployment: AlchemixDeployment,
   { lineKey, nftId }: TransmuterPositionParams,
+  fixture: FixtureParam,
+): Promise<TransmuterReads> {
+  const name = one(fixture);
+  const file = transmuterPageFixturePath(name, process.env, process.cwd());
+  if (!file || !name) return { ...(await loadTransmuterPosition(deployment.chainId, lineKey, nftId)), fixture: null };
+  const f = await readTransmuterPageFixture(file, lineKey, nftId);
+  return { position: f?.position ?? null, missing: f == null, fixture: f && { ...f, name } };
+}
+
+export async function transmuterPositionMetadata(
+  deployment: AlchemixDeployment,
+  params: TransmuterPositionParams,
+  fixture?: FixtureParam,
 ): Promise<Metadata> {
-  const { position } = await loadTransmuterPosition(deployment.chainId, lineKey, nftId);
+  const { lineKey, nftId } = params;
+  const { position } = await readTransmuter(deployment, params, fixture);
   return positionMetadata({
     session: deployment.session,
     subject: nftId,
@@ -52,20 +81,26 @@ export async function transmuterPositionMetadata(
 export async function TransmuterPositionPage({
   deployment,
   params,
+  fixture,
 }: {
   deployment: AlchemixDeployment;
   params: TransmuterPositionParams;
+  /** `?fixture=<name>`: on a preview or in local dev, the page's reads from
+   *  scripts/fixtures/transmuter-position-page. */
+  fixture?: FixtureParam;
 }) {
   const { lineKey, nftId } = params;
   // The index head beside the read: the block the card states (ui-jobs 512).
   // The holder's name and kind, read once the page's read names the holder.
-  const loading = loadTransmuterPosition(deployment.chainId, lineKey, nftId);
-  const facts = startHolderFacts(
-    () => loading.then(({ position: p }) => p?.owner ?? p?.claim?.claimer),
-    deployment.chainId,
-    { explorer: deployment.session, sample: null },
-  );
-  const [read, indexRead] = await Promise.all([loading, indexReadAt(deployment.chainId)]);
+  const sample = transmuterPageFixturePath(one(fixture), process.env, process.cwd()) != null;
+  const loading = readTransmuter(deployment, params, fixture);
+  const facts = sample
+    ? null
+    : startHolderFacts(() => loading.then(({ position: p }) => p?.owner ?? p?.claim?.claimer), deployment.chainId, {
+        explorer: deployment.session,
+        sample: null,
+      });
+  const [read, indexRead] = await Promise.all([loading, sample ? null : indexReadAt(deployment.chainId)]);
   if (read.missing) notFound();
   if (!read.position) {
     // A read that did not land is not an absence, and the page says so.
@@ -80,22 +115,34 @@ export async function TransmuterPositionPage({
       </RouteNotFound>
     );
   }
-  const claimValue = await loadTransmuterClaimValue(deployment.chainId, read.position);
-  return (
-    <HolderFactsGate read={facts} found>
-      <PositionReadProvider
-        focus={{ source: transmuterFocusSource(deployment, read.position) }}
+  const claimValue = read.fixture
+    ? read.fixture.claimValue
+    : await loadTransmuterClaimValue(deployment.chainId, read.position);
+  const page = (
+    <PositionReadProvider
+      focus={{ source: transmuterFocusSource(deployment, read.position) }}
+      key={`${lineKey}:${nftId}`}
+      read={indexRead}
+    >
+      <TransmuterPositionView
         key={`${lineKey}:${nftId}`}
-        read={indexRead}
-      >
-        <TransmuterPositionView
-          key={`${lineKey}:${nftId}`}
-          deployment={deployment}
-          position={read.position}
-          claimValue={claimValue}
-        />
-      </PositionReadProvider>
-    </HolderFactsGate>
+        deployment={deployment}
+        position={read.position}
+        claimValue={claimValue}
+        readAt={read.fixture?.readAt}
+      />
+    </PositionReadProvider>
+  );
+  return (
+    <PageFixtureProvider value={read.fixture ? { name: read.fixture.name } : null}>
+      {facts ? (
+        <HolderFactsGate read={facts} found>
+          {page}
+        </HolderFactsGate>
+      ) : (
+        page
+      )}
+    </PageFixtureProvider>
   );
 }
 
@@ -108,9 +155,10 @@ export interface TransmuterEventParams extends TransmuterPositionParams {
 export async function transmuterEventMetadata(
   deployment: AlchemixDeployment,
   { lineKey, nftId, eventId }: TransmuterEventParams,
+  fixture?: FixtureParam,
 ): Promise<Metadata> {
   const decoded = decodeEventId(eventId);
-  const { position } = await loadTransmuterPosition(deployment.chainId, lineKey, nftId);
+  const { position } = await readTransmuter(deployment, { lineKey, nftId }, fixture);
   const event = position?.events.find((e) => e.id === decoded) ?? null;
   const sym = position?.syntheticSymbol ?? lineKey;
   return eventMetadata({

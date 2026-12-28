@@ -154,10 +154,6 @@ export const ethIsLoggedAmount = (row: Pick<LidoHistoryRow, "token" | "shares">)
 export const hasRowsBeforeShares = (rows: LidoHistoryRow[]): boolean =>
   rows.some((r) => r.token === "steth" && r.block < SHARES_FROM_BLOCK);
 
-/** A row's id on the timeline: its transaction, token and place in the answer
- *  (two rows of one token can share a transaction). */
-export const historyRowId = (row: LidoHistoryRow, i: number): string => `${row.txHash}:${row.token}:${i}`;
-
 /** A row's event id, in its event page's URL: `<token>-<block>-<txIndex>-<logIndex>`, e.g.
  *  `steth-14860300-12-187`. */
 export const eventRowId = (row: Pick<LidoHistoryRow, "token" | "block" | "txIndex" | "logIndex">): string =>
@@ -188,7 +184,7 @@ export function parseEventRowId(id: string): LidoHistoryEventKey | null {
 /** The row as the shared timeline reads it; the card draws from the row by id. */
 export function historyEvent(
   row: LidoHistoryRow,
-  /** The row's id: its place in the list (historyRowId), or its event id on the event page. */
+  /** The row's event id (eventRowId). */
   id: string,
   owner: string,
   kind: LidoTransferKind,

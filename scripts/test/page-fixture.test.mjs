@@ -65,7 +65,7 @@ function pageFiles() {
     }
   };
   walk("app");
-  return [...out, "components/protocol/lido/lido-stake-page.tsx", "components/protocol/lido/lido-event-page.tsx"];
+  return [...out, "components/protocol/lido/lido-stake-page.tsx"];
 }
 
 test("pages: every page that draws a fixture's answer mounts the fixture context", () => {
@@ -74,8 +74,8 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
   assert.ok(drawing.length >= 11, `found ${drawing.length}`);
   for (const p of drawing) {
     const s = src(p);
-    // The Lido event route hands its fixture name to LidoEventPage, which mounts the context.
-    if (/<LidoEventPage\b/.test(s)) continue;
+    // The Lido event route hands its fixture name to LidoStakePage, which mounts the context.
+    if (/<LidoStakePage\b/.test(s)) continue;
     // Morpho's event route draws the position's page, which mounts the context.
     if (/return MorphoPositionPage\(/.test(s)) continue;
     // Maker's event route draws the vault's page, which mounts the context.
@@ -111,6 +111,16 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
     // Alchemix's event route draws the position's page, whose route module mounts the context.
     if (/return EthereumAlchemixPositionPage\(/.test(s)) {
       assert.match(src("lib/alchemix/position-route.tsx"), /<PageFixtureProvider\s+value=\{/, p);
+      continue;
+    }
+    // PWN's event route draws the loan's page, which mounts the context.
+    if (/return PwnLoanPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/pwn/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
+      continue;
+    }
+    // Maple's event route draws the deposit's page, which mounts the context.
+    if (/return MaplePositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/maple/[wallet]/page.tsx"), /<PageFixtureProvider\s+value=\{/, p);
       continue;
     }
     // Moonwell's event route draws the account's page, which mounts the context.
@@ -184,4 +194,18 @@ test("Morpho: the banner reads the context, set only once the file was read", ()
   const view = src("app/(app)/ethereum/morpho/map/[address]/map-view.tsx");
   assert.match(view, /const fixture = usePageFixture\(\) != null;/);
   assert.doesNotMatch(view, /fixture\?: boolean/);
+});
+
+test("Alchemix: each page's route module mounts the context, and its event route draws that page", () => {
+  const routes = [
+    ["v2/[lineKey]/[account]", "V2Position", "v2-route"],
+    ["transmuter/[lineKey]/[nftId]", "TransmuterPosition", "transmuter-route"],
+  ];
+  for (const [dir, page, module] of routes) {
+    const at = `app/(app)/ethereum/alchemix/${dir}`;
+    const drawn = new RegExp(`return Ethereum(Alchemix)?${page}Page\\(\\{ params, searchParams \\}\\)`);
+    assert.match(src(`${at}/event/[eventId]/page.tsx`), drawn, at);
+    assert.match(src(`${at}/page.tsx`), new RegExp(`from "@/lib/alchemix/${module}"`), at);
+    assert.match(src(`lib/alchemix/${module}.tsx`), /<PageFixtureProvider\s+value=\{/, module);
+  }
 });

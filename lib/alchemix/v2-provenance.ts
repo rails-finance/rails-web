@@ -125,6 +125,32 @@ export function v2UnderlyingProv(
   };
 }
 
+/** One underlying token behind the shares of several vaults, added up. */
+export function v2HeldSumProv(
+  symbol: string,
+  raw: string,
+  decimals: number,
+  parts: { of: string; exact: string }[],
+  frozenAtBlock: number,
+  coords: AlchemixV2Coords,
+): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary: `${symbol} behind the account's ${parts.map((x) => x.of).join(" and ")} shares. Each share count in the snapshot taken to the underlying at the Alchemist's rate that block, and added up`,
+    contract: alchemist(coords),
+    formula: parts.map((x) => `${x.exact} (${x.of})`).join(" + "),
+    via: `positions and getUnderlyingTokensPerShare at block ${frozenAtBlock}`,
+    verify: { kind: "recompute", text: "Recompute it from each share count and its rate" },
+    source: { block: frozenAtBlock },
+    inputs: inputs(
+      coords,
+      parts.map((x) => ({ label: x.of, value: `${x.exact} ${symbol}`, kind: "chain" as const })),
+    ),
+    scaling: { raw, from: "call", places: decimals, why: `${symbol} carries ${decimals} decimals` },
+  };
+}
+
 /** A field of one V2 Alchemist log, as emitted, at its token's decimals. */
 export function v2EmittedProv(
   field: string,

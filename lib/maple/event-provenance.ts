@@ -653,28 +653,15 @@ export const positionPrincipalProv = (sym: string): Provenance => ({
   via: `${MAPLE_VIA} · Σ ±assets across Deposit/Withdraw/RequestProcessed logs · deploy → head`,
 });
 
-/** Interest earned — current redeemable value minus the replayed principal. */
-export const interestEarnedProv = (sym: string, readBy?: ServerRead | null): Provenance => ({
+/** Position-card count of the withdrawal requests the wallet made. */
+export const requestCountProv = (): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `Interest earned on the ${sym} position — what the position redeems for now ((shares + escrowed) × the exit rate ${headWords(readBy)}) minus the net principal replayed from the wallet's own events: deposits and shares received, less withdrawals and shares sent, each transfer valued at the pool's rate in its block. Arithmetic over the position's own logs and the pool's own rate: "worth now minus put in". The exit rate leg carries the loan-book caveat: the accrued side is Maple's on-chain bookkeeping of off-chain-collateralized loans.`,
-  contract: { name: "Maple pool (ERC-4626)", address: "" },
-  via: "(shares + escrowed) × exit rate at head − Σ net deposited",
-  formula: "current − net principal",
-  inputs: [
-    {
-      label: "current",
-      kind: "chain-derived",
-      pclass: "state",
-      note: "(shares + escrowed) × convertToExitAssets at head",
-    },
-    {
-      label: "net principal",
-      kind: "chain-derived",
-      pclass: "indexed",
-      note: "Σ deposits + received − withdrawn − sent",
-    },
-  ],
+  verify: { kind: "recompute", text: "Count the wallet's Withdrawal requested rows in the timeline, in every pool" },
+  summary:
+    "Withdrawal requests this wallet made. A count of its RequestCreated logs across the pools, including requests it later cancelled.",
+  contract: { name: "Maple WithdrawalManager (queue)", address: "" },
+  via: `${MAPLE_VIA} · count of RequestCreated logs`,
 });
 
 /** Closed-card peak: the highest share balance the wallet ever held. */

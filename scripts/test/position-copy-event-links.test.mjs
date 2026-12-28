@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
+import { eventLands } from "../../lib/shared/event-landing.ts";
 import { eventPageHref, positionPathOf, subjectQueryOf } from "../../lib/shared/event-page-href.ts";
 
 registerAppResolver();
@@ -26,6 +27,14 @@ test("the event page is found from the position page and from an event page", ()
   assert.equal(positionPathOf("/ethereum/aave-v3/0xabc"), "/ethereum/aave-v3/0xabc");
   assert.equal(subjectQueryOf("?market=prime&order=asc&epoch=2"), "market=prime&epoch=2");
   assert.equal(eventPageHref("/p", "0x1_2", "market=prime"), "/p/event/0x1_2?market=prime");
+});
+
+test("PWN: a loan's events keep the loan their position page was opened on, there and back", () => {
+  const wallet = "/ethereum/pwn/0xabc";
+  assert.equal(eventPageHref(wallet, "a:1", subjectQueryOf("?loan=20&order=asc")), `${wallet}/event/a%3A1?loan=20`);
+  assert.equal(eventLands(`${wallet}/event/a%3A1`), true);
+  assert.equal(positionPathOf(`${wallet}/event/a%3A1`), wallet);
+  assert.equal(subjectQueryOf("?loan=20"), "loan=20");
 });
 
 const fixture = JSON.parse(

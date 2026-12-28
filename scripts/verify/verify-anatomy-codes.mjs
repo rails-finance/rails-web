@@ -166,17 +166,15 @@ const NA = {
   fluid: IN_PANE,
   fx: IN_PANE,
   polaris: IN_PANE,
-  // The pinned positions' first (newest) cards are rows that move no position
-  // flow; the family draws ledgers on its flow rows.
-  pwn: {
-    "T2.1":
-      "the first card is loan #60's Claimed row (to the note holder), which moves no position flow; PwnLedgerProvider gives ledgers to created, repaid and seized rows only",
-  },
+  maple: IN_PANE,
+  // The pinned loan's newest row is its Claimed row (to the note holder), whose
+  // figures are cells and not a sheet.
+  pwn: IN_PANE,
   "alchemix-v3": IN_PANE,
-  "alchemix-v2": { "T2.1": NO_LEDGER },
-  "alchemix-transmuter": { "T2.1": NO_LEDGER },
+  "alchemix-v2": IN_PANE,
+  "alchemix-transmuter": IN_PANE,
   "morpho-base-vaults": { "T2.1": NO_LEDGER },
-  "yearn-vaults": { "T2.1": NO_LEDGER },
+  "yearn-vaults": IN_PANE,
   "aave-vaults": { "T2.1": NO_LEDGER },
 };
 
@@ -205,13 +203,23 @@ const PANE_FAMILIES = new Set([
   "dolomite",
   "fx",
   "alchemix-v3",
+  "alchemix-v2",
+  "alchemix-transmuter",
+  "maple",
+  "pwn",
   "polaris",
+  "yearn-vaults",
 ]);
 /** A pinned position whose first row draws cells and no sheet, and the label
- *  of one: Frankencoin's is a Challenge Started row. */
-const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
+ *  of one: Frankencoin's is a Challenge Started row, PWN's a claim. */
+const FIRST_ROW_CELL = {
+  frankencoin: "Collateral challenged",
+  pwn: "Credit · principal",
+  "alchemix-v2": /^(Deposit|Withdraw) \(shares\)/,
+  "alchemix-transmuter": /^(Paid out|Deposited)/,
+};
 /** Families whose Figures has no second row of tabs (lib/shared/figure-tabs.ts). */
-const ONE_FIGURES_TAB = new Set(["sky-savings"]);
+const ONE_FIGURES_TAB = new Set(["sky-savings", "yearn-vaults", "maple", "pwn", "alchemix-v2", "alchemix-transmuter"]);
 const paneCodes = (width, family) => [
   ...["Z1", "Z2", "Z3.2", "Z3.5", "Z4"],
   ...(width < 768 ? ["Z3.3", "Z3.6", "Z3.6.1", "Z3.6.2"] : ["Z3", "Z3.1"]),

@@ -1,5 +1,6 @@
-// The Alchemist's protocolFee by block, and the Transmuter pane's payout
-// sentence with and without its convertToAssets read (ui-jobs 646).
+// The Alchemist's protocolFee by block, what a Transmuter claim's
+// payout was worth with and without its convertToAssets read (ui-jobs 646), and
+// what has vested before a claim.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +11,8 @@ import {
   protocolFeeAt,
   protocolFeeNow,
 } from "../../lib/alchemix/protocol-fee.ts";
-import { claimPayoutParts } from "../../lib/alchemix/claim-payout.ts";
+import { claimWorth } from "../../lib/alchemix/claim-payout.ts";
+import { transmuterVested } from "../../lib/alchemix/transmuter-vested.ts";
 import { sumRedemptionNets } from "../../lib/alchemix/redemption-net-sum.ts";
 
 // Read 13 Nov 2026: ProtocolFeeUpdated(0) on the Base Alchemist at block 53,552,996.
@@ -33,27 +35,46 @@ test("Ethereum stays 25 bps; an unknown line has no fee", () => {
   assert.equal(protocolFeeAt(8453, "eth-alusd", 1), null);
 });
 
-// eth-alusd 103: 2,229.465925612387298562 mixUSDC paid for 2,261.350288950870438183
-// alUSD vested; convertToAssets at block 25,754,203 = 2,261,350,288 (USDC, 6 dp).
-const CLAIM = {
-  sharesRaw: "2229465925612387298562",
-  mytSymbol: "mixUSDC",
-  vestedRaw: "2261350288950870438183",
-  synthetic: "alUSD",
-};
+// eth-alusd 103: 2,229.465925612387298562 mixUSDC paid; convertToAssets at block
+// 25,754,203 = 2,261,350,288 (USDC, 6 dp).
+const PAID = "2229465925612387298562";
+const USDC = (assetsRaw) => ({ assetsRaw, symbol: "USDC", decimals: 6 });
 
-test("payout sentence: with the read, the value at the claim's block", () => {
-  const p = claimPayoutParts({ ...CLAIM, value: { assetsRaw: "2261350288", symbol: "USDC", decimals: 6 } });
-  assert.equal(p.paid, "The claim paid out 2,229.47 mixUSDC");
-  assert.equal(p.worth, "2,261.35 USDC");
-  assert.equal(p.rest, ", for 2,261.35 alUSD vested.");
+test("a claim's worth: with the read, the value at the claim's block in every digit", () => {
+  assert.deepEqual(claimWorth(PAID, USDC("2261350288")), {
+    unread: false,
+    amount: 2261.350288,
+    exact: "2261.350288",
+    symbol: "USDC",
+  });
+  assert.equal(claimWorth(PAID, USDC("2500000")).exact, "2.5");
+  assert.equal(claimWorth(PAID, USDC("50")).exact, "0.00005");
 });
 
-test("payout sentence: a failed read falls back to the share count, no value, no zero", () => {
-  const p = claimPayoutParts({ ...CLAIM, value: null });
-  assert.equal(p.worth, null);
-  assert.equal(`${p.paid}${p.rest}`, "The claim paid out 2,229.47 mixUSDC for 2,261.35 alUSD vested.");
-  assert.doesNotMatch(`${p.paid}${p.rest}`, /worth|\b0 USDC/);
+test("a claim's worth: a failed read is unread and never a zero; a claim that paid nothing has none", () => {
+  assert.deepEqual(claimWorth(PAID, null), { unread: true });
+  assert.equal(claimWorth("0", null), null);
+  assert.equal(claimWorth(null, null), null);
+});
+
+const deposit = (referenceBlock, status = "outstanding") => ({
+  status,
+  staked: { raw: "36694071707400000003669" },
+  maturity: { startBlock: 25_632_625, maturationBlock: 27_605_425, referenceBlock },
+});
+
+test("vested before a claim: the rule position 103's claim was paid by, at its block", () => {
+  const v = transmuterVested(deposit(25_754_203));
+  assert.equal(v.vestedRaw, "2261350288950870438183");
+  assert.equal(BigInt(v.vestedRaw) + BigInt(v.unvestedRaw), BigInt("36694071707400000003669"));
+});
+
+test("vested before a claim: all of it from maturity on, none before the start, null where not known", () => {
+  assert.equal(transmuterVested(deposit(27_605_425)).unvestedRaw, "0");
+  assert.equal(transmuterVested(deposit(28_000_000)).vestedRaw, "36694071707400000003669");
+  assert.equal(transmuterVested(deposit(25_000_000)).vestedRaw, "0");
+  assert.equal(transmuterVested(deposit(null)), null);
+  assert.equal(transmuterVested(deposit(25_754_203, "claimed")), null);
 });
 
 // Base position 14's redemptions either side of block 53,552,996: one at 10 bps

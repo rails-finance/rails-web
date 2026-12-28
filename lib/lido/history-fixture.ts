@@ -6,6 +6,7 @@ import "server-only";
 // only (`railFixturesAllowed`); any other deployment, or a name not listed,
 // reads the routes. The fixture carries the stake read too, so the page draws
 // whole with no call to the api. Its `address` is the wallet it is made for.
+// `sample` is made up; `position` is one wallet's answers, read at its `capturedAt`.
 // The event page (/ethereum/lido/<wallet>/event/<id>?fixture=<name>) finds its
 // row among the fixture's rows; any other id answers as the route's 404.
 //
@@ -17,7 +18,7 @@ import { eventRowId, type LidoHistoryEventAnswer, type LidoHistoryEventKey, type
 import type { LidoStakeRead } from "./types";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
-export const LIDO_HISTORY_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
+export const LIDO_HISTORY_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "position"]);
 
 /** The fixture file `name` names, or null. */
 export function lidoHistoryFixturePath(

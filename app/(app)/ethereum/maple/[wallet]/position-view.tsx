@@ -1,22 +1,17 @@
 "use client";
 
-// Maple position detail — chain-state-first, the 3-section anatomy (card →
-// economics → timeline). Every value is chain-direct or chain-derived:
-// position state + timeline replayed from the captured pool/queue events; the
-// current redeemable value and the access band ride the per-pool chain read
-// the listing proxy already takes (exit/NAV rates + the liquid/deployed
-// split — one multicall, no per-wallet RPC). A lender has no liquidation
-// surface, so no risk gauges are asserted — the card, the pool band, the
-// Lifetime flows panel and the timeline carry the whole page.
+// A Maple lender's position on the shared position page
+// (components/protocol/maple/position-page.tsx). The position and its timeline
+// are replayed from the captured pool and queue events; what a claim pays out
+// now and the pools' cash and loans ride the per-pool chain read the listing
+// proxy already takes. A lender has no liquidation, so the page states no risk.
+// A bridge escrow, which is no lender, keeps its custody view.
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadAt, stampHeadRead } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
-import { useParams } from "next/navigation";
-import { mapleExplorer } from "@/lib/maple/explorer";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMapleEvent } from "@/lib/shared/types/event-shape";
 import { fetchMaplePositions } from "@/lib/api/fetch-maple-positions";
@@ -33,35 +28,36 @@ import {
   TIMELINE_WINDOW_ROWS,
   type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
-import { MAPLE_FOLDER_REGISTER, MAPLE_QUEUE_FILL_RUNS } from "@/lib/maple/timeline-runs";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { useMountedNow } from "@/hooks/useMountedNow";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
-import { MapleEventCard } from "@/components/protocol/maple/maple-event-card";
 import { MaplePoolStatsBand } from "@/components/protocol/maple/maple-pool-stats-band";
-import {
-  MaplePositionCard,
-  viewFromSummary,
-  type MaplePositionView,
-} from "@/components/protocol/maple/maple-position-card";
+import { viewFromSummary, type MaplePositionView } from "@/components/protocol/maple/maple-position-card";
+import { MaplePositionPage } from "@/components/protocol/maple/position-page";
+import { MapleFirstView } from "@/components/protocol/maple/maple-first-view";
+import { MAPLE_FIRST_VIEW } from "@/lib/maple/first-view-words";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
+import { IndexNotice } from "@/components/shared/index-notice";
+import { DetailMenu } from "@/components/shared/position-card";
+import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { MaplePositionExplanation } from "@/components/protocol/maple/maple-position-explanation";
-import { computeMapleCardCaptions, mapleFlowSummaries, mapleLifetimeWithOpening } from "@/lib/maple/economics";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { MapleFlowsNote, mapleFlowsContent } from "@/components/protocol/maple/maple-flows-note";
-import { MapleFlowsPoolSwitch } from "@/components/protocol/maple/maple-flows-pools";
-import { MapleFlowsPoolContext } from "@/components/protocol/maple/maple-ledger";
+import {
+  computeMapleCardCaptions,
+  mapleFlowSummaries,
+  mapleLifetimeWithOpening,
+  mapleTransfersUnread,
+} from "@/lib/maple/economics";
 import { useMapleFlows } from "@/hooks/useMapleFlows";
 import type { MapleLive } from "@/lib/maple/flows";
 import {
   mapleBoundaryFolders,
   MAPLE_READ_MOST,
   mapleHoldings,
-  mapleHoldingWaits,
   mapleLives,
+  mapleHoldingWaits,
   mapleRowTimes,
   mapleSinceLastEvent,
   mapleSinceLastWaits,
@@ -74,7 +70,6 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { MAPLE_POOLS, maplePoolOf } from "@/lib/maple/asset-catalog";
 import { poolExitRateProv } from "@/lib/maple/event-provenance";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { getCcipEscrow, getProtocolContract, type GrowthepieLabel } from "@/lib/shared/known-infrastructure";
@@ -89,7 +84,7 @@ import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (MapleCustodyCard, DetailTopRow, MaplePositionCard, MaplePoolStatsBand, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "composition only: the overview, the pool band, the custody card, the timeline's cards and the flows panel each hold the receipts scope their figures draw in";
 
 interface MaplePositionViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
@@ -113,6 +108,8 @@ interface MaplePositionViewProps {
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
   initialPositionsFailed?: boolean;
+  /** Unix seconds a fixture's answers were read at: the page's now. */
+  readAt?: number;
 }
 
 export default function MaplePositionView({
@@ -124,12 +121,11 @@ export default function MaplePositionView({
   initialOpening,
   initialGrouped,
   initialPositionsFailed = false,
+  readAt,
 }: MaplePositionViewProps) {
   // The clock arrives after mount, so the server render and a browser at another time draw one text.
-  const mountedNow = useMountedNow();
-  // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; no position card, pool band, flows panel or contract note.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const clock = useMountedNow();
+  const mountedNow = readAt ?? clock;
   const [view, setView] = useState<MaplePositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -328,11 +324,8 @@ export default function MaplePositionView({
 
   // The pools the wallet received shares in by transfer: their interest counts
   // from each batch's worth when it arrived, which the card's Explanation says.
-  const receivedPools = view
-    ? mapleFlowSummaries(view, lifetimeEvents, precomputedLifetime)
-        .filter((p) => p.received > 0)
-        .map((p) => p.assetSymbol)
-    : [];
+  const poolFlows = view ? mapleFlowSummaries(view, lifetimeEvents, precomputedLifetime) : [];
+  const receivedPools = poolFlows.filter((p) => p.received > 0).map((p) => p.assetSymbol);
 
   // The access band on the pools this wallet touches — the liquid/deployed
   // split IS the position's risk surface, so it belongs on the page.
@@ -397,12 +390,13 @@ export default function MaplePositionView({
   }, [view]);
   // A page with no position draws no panel: the whole history is not read for
   // one where it holds a large folder, and its cards state the claim alone.
-  const flowsUnseen = !view && !onEventPage && !!servedFolders?.some((f) => f.count > MAPLE_READ_MOST);
+  const flowsUnseen = !view && !!servedFolders?.some((f) => f.count > MAPLE_READ_MOST);
   const flows = useMapleFlows({
     wholeEvents: flowWhole ? mapleEvents : null,
     fetchAll: flowsUnseen ? null : fetchAllHistory,
     live: flowLive,
     preferred: preferredPool,
+    now: readAt,
   });
   // The rows the dates, the yield window and the since-last-event line are
   // worked out from: the whole history the flows panel reads, or, where that
@@ -456,21 +450,32 @@ export default function MaplePositionView({
     [rowEvents, servedFolders, readFolders],
   );
   // The stretches the wallet held shares in each pool, for the yield window
-  // and the header's time in the pool: stated only on a page that holds the
-  // whole history.
+  // and the overview's first day: stated only on a page that holds the whole
+  // history.
   const holdings = useMemo(
     () => (cutoffBlock == null ? mapleHoldings(rowEvents, servedFolders, readFolders) : undefined),
     [rowEvents, servedFolders, readFolders, cutoffBlock],
   );
   // Without the whole history, the pools whose stretches wait for a large
-  // folder to be opened. Until then the header names no stretch and does not
-  // say the wallet has been in the pool throughout.
+  // folder to be opened. Until then the overview gives no first day.
   const holdingWaits = useMemo(
     () => (alone && cutoffBlock == null ? mapleHoldingWaits(rowEvents, servedFolders, readFolders) : undefined),
     [alone, rowEvents, servedFolders, readFolders, cutoffBlock],
   );
-  const holdingWaited = !!holdingWaits?.size;
-  const lives = useMemo(() => (holdings && !holdingWaited ? mapleLives(holdings) : null), [holdings, holdingWaited]);
+  // When the wallet first held shares: its first event, wherever the page has
+  // it. Null until a windowed page's opening balance names it.
+  const since = useMemo(() => {
+    if (!lifetimeFiguresKnown(historyWindow)) return null;
+    const at = [opening?.firstTimestamp, oldestFolderAt, ...rowEvents.map((e) => e.timestamp)];
+    const first = at.reduce<number>((min, t) => (t != null && t > 0 && t < min ? t : min), Infinity);
+    return Number.isFinite(first) ? first : null;
+  }, [historyWindow, opening, oldestFolderAt, rowEvents]);
+  // Each stretch it held some, where the page holds the rows that say so.
+  const lives = useMemo(() => {
+    if (!holdings || holdingWaits?.size) return null;
+    const pools = new Set(rowEvents.flatMap((e) => (isMapleEvent(e) ? [e.context.data.pool] : [])));
+    return [...pools].every((p) => holdings.has(p)) ? mapleLives(holdings) : null;
+  }, [holdings, holdingWaits, rowEvents]);
   // The stretch from the newest row to now, per live pool: the interest no row
   // states, drawn at the head of the timeline.
   const sinceLast = useMemo(
@@ -488,18 +493,10 @@ export default function MaplePositionView({
     [alone, view, rowEvents, servedFolders, readFolders],
   );
   const flowFocus = flows.read !== "failed" ? flows.focus : null;
-  // The skeleton's shape before the history lands: one side (a deposit holds
-  // no debt), and the pool switch where the wallet has used two pools: the
-  // pools it holds, the pools it closed, and the pools of the rows in hand.
-  const flowsSkeleton = useMemo(() => {
-    const pools = new Set([...(view?.pools ?? []), ...(view?.peakPools ?? [])].map((p) => p.pool));
-    for (const e of mapleEvents) {
-      const pool = (e.context.data as { pool?: string }).pool;
-      if (pool) pools.add(pool);
-    }
-    return { sides: 1 as const, switchRow: pools.size > 1 };
-  }, [view, mapleEvents]);
-
+  const poolOf = useMemo(
+    () => new Map(rowEvents.flatMap((e) => (isMapleEvent(e) ? [[e.id, e.context.data.pool] as const] : []))),
+    [rowEvents],
+  );
   // The custody view — the factual page for a bridge escrow address. The
   // identity card states what the contract is and links the verified source;
   // the custody card beneath it carries what the escrow holds in the pool,
@@ -538,23 +535,89 @@ export default function MaplePositionView({
     );
   }
 
-  return (
-    <FlowFocusContext.Provider value={flowFocus}>
-      <MapleFlowsPoolContext.Provider value={flowFocus ? flows.pool : null}>
-        <div className="py-8 space-y-6">
-          <DetailTopRow
-            closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-            session="maple"
-            wallet={wallet}
-            owner={{ wallet, position: {} }}
-            assets={stripAssets}
-            priceReason={ORACLE_USD_REASON.maple}
-            closed={view != null && view.status !== "open"}
-            // The card's ⋮ carries the menu; an event page draws no Tools.
-            tools={false}
-          />
+  const noun = POSITION_NOUN.maple;
+  const named = { noun, id: wallet };
+  const identityText = () => positionTitle("Maple", named);
+  const name = positionName(named).text;
+  const closed = view ? view.status !== "open" : undefined;
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="maple"
+      wallet={wallet}
+      owner={{ wallet, position: {} }}
+      assets={stripAssets}
+      priceReason={ORACLE_USD_REASON.maple}
+      closed={closed ?? false}
+      tools={false}
+      showPrices={false}
+      showStamp={false}
+    />
+  );
+  // A page with no position to draw: its heading over what the reads said.
+  const bare = (body: ReactNode) => (
+    <div className="space-y-6 py-8">
+      {topRow}
+      {body}
+    </div>
+  );
+  if (loading) return bare(<PositionLoading />);
+  if (!view && !protocolContract && positionsLeg === "ready" && events.length === 0 && tailFailed)
+    return bare(<IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={retryTail} />);
 
-          {!onEventPage && protocolContract && (
+  return (
+    <MaplePositionPage
+      wallet={wallet}
+      heading={topRow}
+      overview={
+        view ? (
+          <MapleFirstView
+            v={view}
+            flows={poolFlows}
+            flowsRead={lifetimeFiguresKnown(historyWindow)}
+            transfersUnread={mapleTransfersUnread(view, lifetimeEvents, precomputedLifetime)}
+            since={since}
+            lives={lives}
+            now={mountedNow}
+            cancelledRequests={cancelledRequests}
+            priceAssets={stripAssets}
+            menu={
+              <DetailMenu
+                pill={{ noun }}
+                menu={{
+                  leading: () => (
+                    <FirstViewMenuRows
+                      noun={noun}
+                      status={
+                        closed
+                          ? { key: "closed", word: MAPLE_FIRST_VIEW.statusClosed, tone: "muted" }
+                          : {
+                              key: view.inQueue ? "queued" : "open",
+                              word: view.inQueue ? MAPLE_FIRST_VIEW.statusQueued : MAPLE_FIRST_VIEW.statusOpen,
+                              tone: "live",
+                            }
+                      }
+                      wallet={wallet}
+                      id={null}
+                      pagePath={`/ethereum/maple/${wallet}`}
+                      identityText={identityText}
+                      name={name}
+                    />
+                  ),
+                  exports: exports ?? undefined,
+                }}
+                identityText={identityText}
+                name={name}
+              />
+            }
+          />
+        ) : (
+          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
+        )
+      }
+      notice={
+        <>
+          {protocolContract && (
             <ContractIdentityCard
               kicker="Protocol contract"
               // The wallet heading above is the page's h1.
@@ -570,126 +633,40 @@ export default function MaplePositionView({
               </p>
             </ContractIdentityCard>
           )}
-
-          {loading ? (
-            <DetailBodySkeleton />
-          ) : (
-            <>
-              {!onEventPage && !view && <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />}
-              {!onEventPage && view && (
-                <MaplePositionCard
-                  v={view}
-                  surface="detail"
-                  exports={exports}
-                  captions={captions ?? undefined}
-                  cancelledRequests={cancelledRequests}
-                  // The Explanation pane: layman narration of the card's own face
-                  // figures (claim, exit rate, escrow, the pool's queue and split).
-                  explanation={
-                    <MaplePositionExplanation
-                      v={view}
-                      captions={captions}
-                      externalActivity={externalActivity}
-                      holdings={holdings}
-                      holdingWaits={holdingWaits}
-                      cancelledRequests={cancelledRequests}
-                      receivedPools={receivedPools}
-                    />
-                  }
-                />
-              )}
-              {!onEventPage && Object.keys(walletPoolState).length > 0 && (
-                <MaplePoolStatsBand poolState={walletPoolState} />
-              )}
-              {/* Lifetime flows: the bars and the line over the pool's replay
-            (lib/maple/flows.ts), in its funds asset, in place of the tower
-            (TO-DO-ui-jobs 206). */}
-              {!onEventPage && view && (
-                <LifetimeFlowsPanel
-                  againstHolding={{
-                    off: "No against-holding line is stated for this position yet.",
-                    standard: "S86",
-                  }}
-                  scrubber={
-                    flows.timeline ? (
-                      <>
-                        <MapleFlowsPoolSwitch pools={flows.pools} pool={flows.pool} onChange={flows.setPool} />
-                        <LifetimeFlowsScrubber key={flows.pool ?? ""} timeline={flows.timeline} />
-                      </>
-                    ) : null
-                  }
-                  read={flows.read}
-                  explanation={
-                    <div className="space-y-2 text-sm text-rb-500">
-                      <MapleFlowsNote facts={flows.facts} pools={flows.pools.length} />
-                    </div>
-                  }
-                  learnMore={mapleFlowsContent()}
-                  skeleton={flowsSkeleton}
-                />
-              )}
-              <ChainTruthTimeline
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                retryHistory={tailFailed ? retryTail : undefined}
-                // The queued export (rails-ops decision 0029) has no row cap: the
-                // card offers the CSV whenever the total is known.
-                csvExportCeiling={null}
-                // Matches `MapleEventCard`'s own `persistKey={`maple:${event.id}`}` —
-                // lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="maple"
-                eventPage={(slot) => mapleExplorer.eventPage({ ...slot, wallet })}
-                closed={view ? view.status !== "open" : undefined}
-                tl={tl}
-                // Tenure-first header: when the account started, how long it has
-                // run, how fresh the latest activity is.
-                toolbarLeading={
-                  view ? (
-                    <TimelineActivityHeader
-                      events={mapleEvents}
-                      folders={servedFolders}
-                      closed={view.status !== "open"}
-                      // When the position actually opened, not when the window
-                      // does — otherwise a wallet with 41,000 events reads as days
-                      // old because its oldest loaded card is.
-                      firstAt={opening?.firstTimestamp ?? oldestFolderAt}
-                      tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                      // "in the pool 315 days" runs to today. A wallet that left
-                      // and came back names each stretch it held shares.
-                      labelTenure={view.status === "open" && !holdingWaited ? "in the pool" : undefined}
-                      lives={lives}
-                    />
-                  ) : undefined
-                }
-                runs={MAPLE_QUEUE_FILL_RUNS}
-                folderRegister={MAPLE_FOLDER_REGISTER}
-                readFolderMembers={readMembers}
-                segments={segments}
-                liveWindow={
-                  sinceLast.length > 0 || sinceLastWaits.length > 0
-                    ? () => <MapleSinceLastEventRow lines={sinceLast} waits={sinceLastWaits} now={mountedNow} />
-                    : undefined
-                }
-                renderCard={(event, meta) =>
-                  isMapleEvent(event) ? (
-                    <MapleEventCard
-                      event={event}
-                      eventNumber={meta.eventNumber}
-                      isLast={meta.isLast}
-                      times={rowTimes.get(event.id)}
-                    />
-                  ) : null
-                }
-              />
-              <ProvInspectorLayer />
-            </>
-          )}
-        </div>
-      </MapleFlowsPoolContext.Provider>
-    </FlowFocusContext.Provider>
+          {Object.keys(walletPoolState).length > 0 && <MaplePoolStatsBand poolState={walletPoolState} />}
+        </>
+      }
+      explanation={
+        view && (
+          <MaplePositionExplanation
+            v={view}
+            captions={captions}
+            externalActivity={externalActivity}
+            holdings={holdings}
+            holdingWaits={holdingWaits}
+            cancelledRequests={cancelledRequests}
+            receivedPools={receivedPools}
+          />
+        )
+      }
+      flows={view ? flows : null}
+      focus={flowFocus}
+      poolOf={poolOf}
+      rowTimes={rowTimes}
+      tl={tl}
+      closed={closed}
+      retryHistory={tailFailed ? retryTail : undefined}
+      // The queued export (rails-ops decision 0029) has no row cap: the CSV is
+      // offered whenever the total is known.
+      csvExportCeiling={null}
+      readFolderMembers={readMembers}
+      segments={segments}
+      liveWindow={
+        sinceLast.length > 0 || sinceLastWaits.length > 0
+          ? () => <MapleSinceLastEventRow lines={sinceLast} waits={sinceLastWaits} now={mountedNow} />
+          : undefined
+      }
+    />
   );
 }
 

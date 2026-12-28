@@ -7,9 +7,13 @@
 // the (i) says what the requests mean for the wallet. Where the api read the
 // index, the requests the wallet owned and no longer holds follow (U9.2):
 // claimed, with the ETH the claim paid; sent, with the holder; or left since the
-// index's checkpoint. None counts in the summary. One receipts scope; the read
+// index's checkpoint, the newest three until "Show all" is pressed. None counts
+// in the summary. One receipts scope; the read
 // stamp's receipt names the ids the queue holds for the wallet.
 
+import { useId, useState } from "react";
+import { disclosureProps } from "@/components/shared/disclosure";
+import { ExpandChevron } from "@/components/shared/expand-chevron";
 import { Prov } from "@/components/shared/provenance";
 import { ProvSection, SectionHeading } from "@/components/shared/section-menu";
 import { SectionReadStamp, readStampProv } from "@/components/shared/read-stamp";
@@ -70,6 +74,37 @@ function RequestRow({ q, r }: { q: LidoRequestRow; r: LidoStakeRead }) {
 const LIST =
   "mt-3 divide-y divide-rb-200 rounded-xl border border-rb-200 px-4 dark:divide-rb-500/30 dark:border-rb-500/30";
 
+/** The past requests shown before "Show all". */
+const FORMER_SHOWN = 3;
+
+function FormerRequests({ rows, r }: { rows: LidoRequestRow[]; r: LidoStakeRead }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const more = rows.length > FORMER_SHOWN;
+  const toggle = () => setOpen((o) => !o);
+  return (
+    <div className="mt-5" data-anatomy="U9.2" data-lido-requests-former="">
+      <p className="text-sm font-semibold text-foreground">{REQUESTS.formerTitle}</p>
+      <ul className={LIST} id={id}>
+        {(open || !more ? rows : rows.slice(0, FORMER_SHOWN)).map((q) => (
+          <RequestRow key={q.id} q={q} r={r} />
+        ))}
+      </ul>
+      {more && (
+        <button
+          {...disclosureProps(open, id, toggle)}
+          onClick={toggle}
+          className="group/requests mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+          data-lido-requests-all=""
+        >
+          {open ? REQUESTS.fewer : REQUESTS.all(rows.length)}
+          <ExpandChevron isOpen={open} group="requests" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function LidoRequests({ r }: { r: LidoStakeRead }) {
   const s = lidoStake(r);
   const finder = requestsFinderProv(r);
@@ -114,16 +149,7 @@ export function LidoRequests({ r }: { r: LidoStakeRead }) {
           </ul>
         </>
       )}
-      {s.formerRequests.length > 0 && (
-        <div className="mt-5" data-anatomy="U9.2" data-lido-requests-former="">
-          <p className="text-sm font-semibold text-foreground">{REQUESTS.formerTitle}</p>
-          <ul className={LIST}>
-            {s.formerRequests.map((q) => (
-              <RequestRow key={q.id} q={q} r={r} />
-            ))}
-          </ul>
-        </div>
-      )}
+      {s.formerRequests.length > 0 && <FormerRequests rows={s.formerRequests} r={r} />}
       {(s.requests.length > 0 || s.formerRequests.length > 0) && (
         <SectionExplainer
           label={REQUESTS.explainerLabel}

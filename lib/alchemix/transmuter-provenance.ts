@@ -9,6 +9,7 @@ import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/prov
 import { explorerUrl } from "@/lib/shared/chains";
 import type { AlchemixCoords } from "@/lib/alchemix/event-provenance";
 import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
+import type { TransmuterVested } from "@/lib/alchemix/transmuter-vested";
 
 const TRANSMUTER_VIA = "captured Transmuter logs (alchemix_v3_transmuter_*)";
 
@@ -199,6 +200,39 @@ export function transmuterEarlyClaimProv(
       { label: "maturity block", value: String(e.maturationBlock), kind: "chain", note: "start + timeToTransmute" },
       { label: "claim block", value: String(e.claimBlock), kind: "chain", note: "PositionClaimed" },
       { label: "amount_unclaimed", value: e.returnedRaw, kind: "chain", note: "PositionClaimed" },
+    ]),
+  };
+}
+
+/** The part of an unclaimed deposit that has vested at the indexed block
+ *  (lib/alchemix/transmuter-vested.ts). */
+export function transmuterVestedProv(
+  symbol: string,
+  stakedRaw: string,
+  term: { startBlock: number; maturationBlock: number },
+  v: TransmuterVested,
+  coords: AlchemixCoords,
+): Provenance {
+  const { startBlock, maturationBlock } = term;
+  return {
+    kind: "chain-derived",
+    pclass: "indexed",
+    source: { block: v.block },
+    summary: `${symbol} vested — the deposit less the share of its term still to run at the block the market is indexed to`,
+    contract: transmuterContract(coords),
+    via: `${TRANSMUTER_VIA} · amount_staked − amount_staked × blocks left ÷ term`,
+    formula: `${stakedRaw} − ${stakedRaw} × ${Math.max(0, maturationBlock - v.block)} ÷ ${maturationBlock - startBlock} = ${v.vestedRaw}`,
+    verify: { kind: "rollup", text: "It rolls up the deposit and its maturity on this page" },
+    inputs: inputs({ ...coords, blockNumber: undefined, txHash: undefined }, [
+      { label: "amount_staked", value: stakedRaw, kind: "chain", note: "PositionCreated" },
+      { label: "start block", value: String(startBlock), kind: "chain", note: "PositionCreated" },
+      { label: "maturity block", value: String(maturationBlock), kind: "chain", note: "start + timeToTransmute" },
+      {
+        label: "indexed block",
+        value: String(v.block),
+        kind: "offchain",
+        note: "how far the indexer has read the market",
+      },
     ]),
   };
 }

@@ -219,8 +219,7 @@ export function mapleHoldings(
   return out;
 }
 
-/** The wallet's stretches across its pools: a stretch runs while any pool
- *  holds shares. For the activity header's lives. */
+/** The wallet's stretches across its pools: one runs while any pool holds shares. */
 export function mapleLives(holdings: ReadonlyMap<string, MaplePoolHolding>): { from: number; to: number | null }[] {
   const all = [...holdings.values()]
     .flatMap((h) => h.stretches.map((s) => ({ from: s.fromAt, to: s.toAt })))

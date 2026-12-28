@@ -49,6 +49,8 @@ import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
 import { LIQUITY_V1_POOL_FIXTURE_NAMES } from "../../lib/liquity-v1/pool-page-fixture";
 import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
+import { MAPLE_FIXTURE_NAMES } from "../../lib/maple/position-page-fixture";
+import { PWN_FIXTURE_NAMES } from "../../lib/pwn/position-page-fixture";
 import { VAULT_HOLDER_FIXTURES } from "../../lib/vaults/holder-fixture";
 import { SP_PAGE_FIXTURE_NAMES } from "../../lib/liquity-v2/sp-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
@@ -63,6 +65,8 @@ import { FRANKENCOIN_PAGE_FIXTURE_NAMES } from "../../lib/frankencoin/position-p
 import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
 import { ALCHEMIX_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/position-page-fixture";
+import { ALCHEMIX_V2_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/v2-position-page-fixture";
+import { TRANSMUTER_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/transmuter-position-page-fixture";
 import { WALLET_PAGE_FIXTURE_NAMES } from "../../lib/wallet/wallet-page-fixture";
 import { AAVE_V4_PAGE_FIXTURE_NAMES } from "../../lib/aave-v4/position-page-fixture";
 import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fixture";
@@ -162,14 +166,15 @@ const VAULT_HOLDER_PATHS: Record<string, string> = {
 const byAddress = (family: string, prefix: string, table: Record<string, string>): FixturePage[] =>
   Object.entries(table).map(([k, v]) => ({ family, url: `${prefix}/${(k.startsWith("0x") ? k : v).toLowerCase()}` }));
 
-/** A Lido fixture's wallet page and its first row's event page. */
+/** A Lido fixture's wallet page and its first row's event page; the made-up one says so. */
 function lidoPages(name: string): FixturePage[] {
   const j = JSON.parse(readFileSync(path.join(ROOT, "scripts/fixtures/lido-history", `${name}.json`), "utf8"));
   const wallet = String(j.address).toLowerCase();
   const first = j.history?.rows?.[0];
+  const noted = name === "sample";
   return [
-    { family: "lido", url: `/ethereum/lido/${wallet}?fixture=${name}` },
-    ...(first ? [{ family: "lido", url: lidoEventHref(wallet, eventRowId(first), name) }] : []),
+    { family: "lido", url: `/ethereum/lido/${wallet}?fixture=${name}`, noted },
+    ...(first ? [{ family: "lido", url: lidoEventHref(wallet, eventRowId(first), name), noted }] : []),
   ];
 }
 
@@ -260,6 +265,10 @@ const listed: FixturePage[] = [
       }));
     }),
   ),
+  ...[...MAPLE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("maple", "maple-position-page", n, "/ethereum/maple", "wallet"),
+  ),
+  ...[...PWN_FIXTURE_NAMES].flatMap((n) => positionPages("pwn", "pwn-position-page", n, "/ethereum/pwn", "wallet")),
   ...LIQUITY_V1_POOL_FIXTURE_NAMES.deposit.flatMap((n) =>
     positionPages("liquity-v1", "liquity-v1-pool-pages", n, "/ethereum/liquity-v1/stability-pool", "wallet"),
   ),
@@ -306,6 +315,12 @@ const listed: FixturePage[] = [
   ),
   ...[...ALCHEMIX_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("alchemix", "alchemix-position-page", n, "/ethereum/alchemix", ["lineKey", "tokenId"]),
+  ),
+  ...[...TRANSMUTER_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("alchemix", "transmuter-position-page", n, "/ethereum/alchemix/transmuter", ["lineKey", "nftId"]),
+  ),
+  ...[...ALCHEMIX_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("alchemix", "alchemix-v2-position-page", n, "/ethereum/alchemix/v2", ["lineKey", "account"]),
   ),
   ...[...AAVE_V4_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("aave-v4", "aave-v4-position-page", n, "/ethereum/aave-v4/spoke/main", "wallet"),

@@ -10,6 +10,9 @@ import { getCcipEscrow } from "@/lib/shared/known-infrastructure";
 import { loadMaplePositionTail } from "@/lib/maple/position-page-data";
 import MaplePositionView from "./position-view";
 import { foundPosition } from "@/lib/shared/holder-facts";
+import { chainRead } from "@/lib/shared/position-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { mapleFixturePath, readMapleFixture } from "@/lib/maple/position-page-fixture";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
@@ -51,38 +54,52 @@ export default async function MaplePositionPage({ params, searchParams }: Props)
   // chain read. Asking for a tail they cannot have would spend two reads to
   // learn nothing.
   // Rows by default; `?folders=0` reads the flat window.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
+  const query = await searchParams;
+  const grouped = servedFoldersFromParam(query.folders);
+  const fixtureName = Array.isArray(query.fixture) ? query.fixture[0] : query.fixture;
+  const fixtureFile = mapleFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readMapleFixture(fixtureFile, wallet) : null;
+  // A fixture made for another wallet is a 404: a fixture page never falls
+  // through to live reads.
+  if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "maple", sample: null });
-  const [tail, indexRead] = await Promise.all([
-    getCcipEscrow(wallet) ? null : loadMaplePositionTail(wallet, grouped),
-    indexReadAt(MAINNET_CHAIN_ID),
-  ]);
+  const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "maple", sample: fixture });
+  const [tail, indexRead] = fixture
+    ? [fixture.tail, null]
+    : await Promise.all([
+        getCcipEscrow(wallet) ? null : loadMaplePositionTail(wallet, grouped),
+        indexReadAt(MAINNET_CHAIN_ID),
+      ]);
   // The card states the pools' read where the figures stand on it, else the index head (ui-jobs 512).
-  const poolRead = await timedRead(readOfHeadAnswer(Object.values(tail?.poolState ?? {})[0]), MAINNET_CHAIN_ID);
+  const poolRead = fixture
+    ? chainRead(fixture.block.number, fixture.block.time)
+    : await timedRead(readOfHeadAnswer(Object.values(tail?.poolState ?? {})[0]), MAINNET_CHAIN_ID);
   const read = tail?.position ? (poolRead ?? indexRead) : null;
 
   return (
-    <HolderFactsGate read={holder} found={tail == null || foundPosition(tail)}>
-      <PositionReadProvider
-        focus={{ source: tail?.position }}
-        key={`${wallet}:${grouped ? "rows" : "events"}`}
-        read={read}
-      >
-        <MaplePositionView
-          // Keyed on the wallet so a client-side navigation to another lender
-          // remounts with that lender's server tail as its initial state.
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <HolderFactsGate read={holder} found={tail == null || foundPosition(tail)}>
+        <PositionReadProvider
+          focus={{ source: tail?.position }}
           key={`${wallet}:${grouped ? "rows" : "events"}`}
-          wallet={wallet}
-          initialPosition={tail?.position ?? null}
-          initialPoolState={tail?.poolState ?? null}
-          initialEvents={tail?.events ?? null}
-          initialCutoffBlock={tail?.cutoffBlock ?? null}
-          initialOpening={tail?.opening ?? null}
-          initialGrouped={tail?.grouped ?? null}
-          initialPositionsFailed={tail?.positionsFailed ?? false}
-        />
-      </PositionReadProvider>
-    </HolderFactsGate>
+          read={read}
+        >
+          <MaplePositionView
+            // Keyed on the wallet so a client-side navigation to another lender
+            // remounts with that lender's server tail as its initial state.
+            key={`${wallet}:${grouped ? "rows" : "events"}`}
+            wallet={wallet}
+            initialPosition={tail?.position ?? null}
+            initialPoolState={tail?.poolState ?? null}
+            initialEvents={tail?.events ?? null}
+            initialCutoffBlock={tail?.cutoffBlock ?? null}
+            initialOpening={tail?.opening ?? null}
+            initialGrouped={tail?.grouped ?? null}
+            initialPositionsFailed={tail?.positionsFailed ?? false}
+            readAt={fixture?.now}
+          />
+        </PositionReadProvider>
+      </HolderFactsGate>
+    </PageFixtureProvider>
   );
 }

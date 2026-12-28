@@ -1,6 +1,6 @@
 // One Transmuter position on the shared position card (rails-ops
-// TO-DO-position-card 322, 323): the listing row, and the heads, panel and
-// outcome its page's card reuses.
+// TO-DO-position-card 322, 323): the listing row, and the parts its page's
+// overview draws (transmuter-first-view.tsx).
 //
 // A TRANSMUTER POSITION HAS NO GRADE. Nothing about it is read from the
 // contract at a block: the stake, the maturity block and the claim are the
@@ -27,11 +27,11 @@ import { Clock } from "lucide-react";
 import { useMountedNow } from "@/hooks/useMountedNow";
 import {
   PositionCard,
+  type PositionCardDetailSlots,
   type PositionCardHead,
   type PositionCardListingSlots,
   type PositionCardOutcome,
   type PositionCardStatus,
-  type PositionPanelColumns,
 } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { SessionProtocol } from "@/lib/shared/sessions";
@@ -42,6 +42,13 @@ import type { TransmuterMaturityEstimate } from "@/lib/alchemix/transmuter-prove
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import type { AlchemixAmount, AlchemixTransmuterPositionSummary } from "@/types/api/alchemix";
 import { transmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
+import { TRANSMUTER_FIRST_VIEW as W } from "@/lib/alchemix/transmuter-first-view-words";
+import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
+import { positionName } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import type { PositionPanelRow } from "@/components/shared/position-card-panel";
+import { NOT_READ } from "@/components/shared/first-view/slots";
+import { AssetAmount } from "@/components/shared/asset-amount";
 import { TRANSMUTER_WORDS as TW } from "@/lib/alchemix/transmuter-words";
 import { getKnownInfrastructure } from "@/lib/shared/known-infrastructure";
 import type { ChainId } from "@/lib/shared/chains";
@@ -64,25 +71,16 @@ export function transmuterState(p: AlchemixTransmuterPositionSummary): Transmute
 
 /** The tag: Claimed, the one end state. A maturing or matured position is
  *  live, and the Matures at headline says which. */
-export function transmuterStatus(p: AlchemixTransmuterPositionSummary): PositionCardStatus | null {
+function transmuterStatus(p: AlchemixTransmuterPositionSummary): PositionCardStatus | null {
   return p.status === "claimed" ? { word: TW.claimed, tone: "muted" } : null;
 }
 
-/** An amount from a log: the headline form, the exact figure on hover, inside
- *  its receipt where the surface has one. */
-function amountFigure(a: AlchemixAmount, symbol: string, prov?: Provenance): ReactNode {
-  const exact = formatUnitsExact(a.raw, WAD_DECIMALS);
-  const figure = (
-    <span title={`${exact} ${symbol}`}>
+/** An amount from a log: the headline form, the exact figure on hover. */
+function amountFigure(a: AlchemixAmount, symbol: string): ReactNode {
+  return (
+    <span title={`${formatUnitsExact(a.raw, WAD_DECIMALS)} ${symbol}`}>
       <AmountText value={Number(a.raw.split(".")[0]) / 10 ** WAD_DECIMALS} format="headline" symbol={symbol} />
     </span>
-  );
-  return prov ? (
-    <Prov info={prov} value={exact} symbol={symbol}>
-      {figure}
-    </Prov>
-  ) : (
-    figure
   );
 }
 
@@ -128,21 +126,10 @@ export function transmuterMaturityEstimate(
   };
 }
 
-/** The receipts the position page hands the card; the listing has none. */
-export interface TransmuterCardProvs {
-  staked?: Provenance;
-  maturity?: Provenance;
-  claimed?: Provenance;
-  returned?: Provenance;
-}
-
-/** Deposited (the stake) and Matures at. `listing` stamps the stake with its
- *  block; the position page states that block in the panel. */
-export function transmuterHeads(
+/** Deposited, stamped with its block, and Matures at. */
+function transmuterHeads(
   p: AlchemixTransmuterPositionSummary,
   estimate: TransmuterMaturityEstimate | null,
-  prov: TransmuterCardProvs = {},
-  listing = false,
 ): PositionCardHead[] {
   const m = p.maturity;
   let figure: ReactNode = <BlockRef block={m.maturationBlock} size={20} />;
@@ -176,63 +163,205 @@ export function transmuterHeads(
     {
       id: "deposited",
       label: TW.deposited,
-      value: amountFigure(p.staked, p.staked.symbol, prov.staked),
+      value: amountFigure(p.staked, p.staked.symbol),
       assets: alchemixChip(p.staked.symbol),
-      sub: listing ? <BlockRef block={m.startBlock} size={12} /> : undefined,
+      sub: <BlockRef block={m.startBlock} size={12} />,
     },
     {
       id: "matures-at",
       label: TW.maturesAt,
-      value: <span title={title}>{prov.maturity ? <Prov info={prov.maturity}>{figure}</Prov> : figure}</span>,
+      value: <span title={title}>{figure}</span>,
       sub: note ? <span className="tabular-nums">{note}</span> : undefined,
     },
   ];
 }
 
-/** An outstanding position's panel: the blocks the stake and its maturity
- *  name, and the claim not yet made. */
-export function transmuterPanel(
-  p: AlchemixTransmuterPositionSummary,
-  estimate: TransmuterMaturityEstimate | null,
-): PositionPanelColumns {
-  return [
-    [
-      {
-        id: "staked-at",
-        label: TW.depositedAt,
-        value: <BlockRef block={p.maturity.startBlock} />,
-        tip: "The block the deposit was made at.",
-      },
-      ...(estimate
-        ? [
-            {
-              id: "maturity-block",
-              label: TW.maturityBlock,
-              value: <BlockRef block={p.maturity.maturationBlock} />,
-              tip: "The block the deposit finishes vesting at. The date above estimates it at the chain's block time.",
-            },
-          ]
-        : []),
-    ],
-    [
-      {
-        id: "claimed",
-        label: TW.claimed,
-        value: <span className="text-rb-500">Not yet</span>,
-        tip: "A claim pays out the vested part of the deposit in vault shares and burns the position's NFT. None has been made.",
-      },
-    ],
+/** An amount as the overview draws it: its receipt, and its token as the icon. */
+const Figure = ({ line, iconSize }: { line: TowerLine; iconSize?: number }) => (
+  <Prov info={line.prov} value={line.exact} symbol={line.symbol}>
+    <AssetAmount
+      value={line.amount}
+      symbol={line.symbol}
+      address={line.address}
+      exact={line.exact}
+      iconSize={iconSize}
+    />
+  </Prov>
+);
+
+/** A figure's small line. */
+const Small = ({ children }: { children: ReactNode }) => (
+  <span className="block text-xs font-normal text-rb-500 tabular-nums" data-prov-exempt="">
+    {children}
+  </span>
+);
+
+const NO_FIGURE = "None";
+
+/** The position's parts for its page's overview (transmuter-first-view.tsx).
+ *  An unclaimed one leads with what went in and what has vested; a claimed one
+ *  with what went in and what it paid out. */
+export function transmuterPositionSlots({
+  p,
+  deposit,
+  lines,
+  vested,
+  maturity,
+  worth,
+  term,
+  depositedOn,
+}: {
+  p: AlchemixTransmuterPositionSummary;
+  deposit: TowerLine;
+  lines: ChainTruthTowerData;
+  /** Unclaimed: null where the market's indexed block is not known. */
+  vested: TowerLine | null;
+  maturity: { estimate: TransmuterMaturityEstimate | null; prov: Provenance };
+  /** The payout at the vault's rate; null where nothing was paid out. */
+  worth: { unread: true } | { unread: false; line: TowerLine } | null;
+  /** "17 of about 274 days". */
+  term: string | null;
+  depositedOn: string | null;
+}): PositionCardDetailSlots {
+  const claimed = p.status === "claimed";
+  const myt = p.claim?.claimed?.symbol ?? p.mytSymbol ?? "vault shares";
+  const exited = (key: string) => lines.collateral.exited.find((l) => l.key === key);
+  const payout = lines.debt.current[0];
+  const heads: PositionCardHead[] = [
+    {
+      id: "deposited",
+      label: TW.deposited,
+      labelTip: W.depositedTip,
+      tier: "amount",
+      value: <Figure line={deposit} />,
+    },
+    claimed
+      ? {
+          id: "second",
+          label: TW.paidOut,
+          labelTip: W.paidOutTip(myt),
+          tier: "amount",
+          ...(!p.claim?.claimed
+            ? { value: null, unavailable: NOT_READ }
+            : { value: payout ? <Figure line={payout} /> : NO_FIGURE }),
+        }
+      : {
+          id: "second",
+          label: W.vestedSoFar,
+          labelTip: W.vestedTip(myt),
+          tier: "amount",
+          ...(vested
+            ? {
+                value: (
+                  <>
+                    <Figure line={vested} />
+                    {p.maturity.matured !== true && p.maturity.referenceBlock != null ? (
+                      <Small>
+                        {W.vestedAt} <BlockRef block={p.maturity.referenceBlock} size={12} />
+                      </Small>
+                    ) : null}
+                  </>
+                ),
+              }
+            : { value: null, unavailable: NOT_READ }),
+        },
   ];
+  const part = (id: string, label: string, tip: string, line: TowerLine | undefined): PositionPanelRow[] =>
+    line ? [{ id, label, tip, value: <Figure line={line} iconSize={16} /> }] : [];
+  const under = worth && !worth.unread ? worth.line.symbol : "the token under the vault";
+  const { estimate, prov } = maturity;
+  const past = p.maturity.matured === true;
+  const early = p.claim ? Math.max(0, p.maturity.maturationBlock - p.claim.blockNumber) : 0;
+  const vestsAt = <BlockRef block={p.maturity.maturationBlock} size={16} />;
+  const rows: PositionPanelRow[] = claimed
+    ? [
+        ...(worth
+          ? [
+              {
+                id: "worth",
+                label: W.worth,
+                tip: W.worthTip(myt, under),
+                ...(worth.unread
+                  ? { value: null, unavailable: NOT_READ }
+                  : { value: <Figure line={worth.line} iconSize={16} /> }),
+              },
+            ]
+          : []),
+        ...part("vested", TW.vested, W.vestedClaimTip, exited("stake-converted")),
+        ...part("returned", TW.returned, W.returnedTip, exited("stake-returned")),
+        ...part("fee", TW.earlyExitFee, W.feeTip, exited("stake-exit-fee")),
+        ...(term ? [{ id: "term", label: W.term, tip: W.termTip, value: term }] : []),
+        {
+          id: "matures",
+          label: early ? W.wouldMature : W.matured,
+          tip: early ? W.wouldMatureTip : W.maturedTip,
+          value: (
+            <>
+              <Prov info={prov}>{vestsAt}</Prov>
+              {early ? <Small>{W.blocksEarly(block(early))}</Small> : null}
+            </>
+          ),
+        },
+      ]
+    : [
+        {
+          id: "matures",
+          label: past ? W.matured : W.matures,
+          tip: past ? W.maturedTip : W.maturesTip,
+          value: (
+            <>
+              <Prov info={prov}>{estimate ? `≈ ${formatDate(new Date(estimate.atMs))}` : vestsAt}</Prov>
+              {estimate ? (
+                <Small>
+                  <BlockRef block={p.maturity.maturationBlock} size={12} /> · {aboutDuration(estimate.seconds)}
+                </Small>
+              ) : past && p.maturity.referenceBlock != null ? (
+                <Small>
+                  {W.indexedTo} <BlockRef block={p.maturity.referenceBlock} size={12} />
+                </Small>
+              ) : null}
+            </>
+          ),
+        },
+        {
+          id: "since",
+          label: W.depositedOn,
+          tip: W.depositedOnTip,
+          value: depositedOn ? (
+            <>
+              {depositedOn}
+              <Small>
+                <BlockRef block={p.maturity.startBlock} size={12} />
+              </Small>
+            </>
+          ) : (
+            <BlockRef block={p.maturity.startBlock} size={16} />
+          ),
+        },
+      ];
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    surface: "detail",
+    status: transmuterStatus(p),
+    tag: <AlchemixTag market={alchemixMarketWord(p.syntheticSymbol, "transmuter")} id={p.nftId} />,
+    identity: undefined,
+    name: positionName({
+      market: alchemixMarketWord(p.syntheticSymbol, "transmuter"),
+      noun: POSITION_NOUN.alchemix,
+      id: p.nftId,
+    }),
+    heads,
+    panel: [rows, []],
+    counters: null,
+    explainer: { body: null },
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
+  };
 }
 
 /** A claimed position's outcome: Claimed, the claim's block (and how early it
- *  came), and what it paid out beside it. `at` is the claim's time where the
- *  surface has its log. */
-export function transmuterOutcome(
-  p: AlchemixTransmuterPositionSummary,
-  prov: TransmuterCardProvs = {},
-  at?: number | null,
-): PositionCardOutcome | undefined {
+ *  came), and what it paid out beside it. */
+function transmuterOutcome(p: AlchemixTransmuterPositionSummary): PositionCardOutcome | undefined {
   const c = p.claim;
   if (p.status !== "claimed" || !c) return undefined;
   const mytSymbol = c.claimed?.symbol ?? p.mytSymbol ?? "vault shares";
@@ -242,7 +371,7 @@ export function transmuterOutcome(
       <div className="text-xs mt-0.5 leading-snug text-rb-500">
         and{" "}
         <span className="inline-flex items-center gap-1 tabular-nums">
-          {amountFigure(c.unclaimed, c.unclaimed.symbol, prov.returned)}
+          {amountFigure(c.unclaimed, c.unclaimed.symbol)}
           <TokenChipIcon symbol={c.unclaimed.symbol} size={14} filterable={false} />
         </span>{" "}
         {TW.returnedUnvested}
@@ -250,7 +379,6 @@ export function transmuterOutcome(
     ) : null;
   return {
     word: TW.claimed,
-    dates: at != null ? [{ at }] : undefined,
     footnote: (
       <div className="text-xs mt-0.5 text-rb-500 tabular-nums">
         <BlockRef block={c.blockNumber} size={12} />
@@ -264,7 +392,7 @@ export function transmuterOutcome(
           <span className="inline-flex items-center gap-1.5 text-lg font-bold text-foreground/80">
             {c.claimed ? (
               <>
-                {amountFigure(c.claimed, mytSymbol, prov.claimed)}
+                {amountFigure(c.claimed, mytSymbol)}
                 <TokenChipIcon symbol={mytSymbol} size={20} filterable={false} />
               </>
             ) : (
@@ -303,7 +431,7 @@ export function transmuterListingSlots(
         prefix={p.owner ? undefined : transmuterClaimedByPrefix(p, "claimed by")}
       />
     ),
-    heads: transmuterHeads(p, estimate, {}, true),
+    heads: transmuterHeads(p, estimate),
     outcome: transmuterOutcome(p),
     counters: null,
     menu: null,

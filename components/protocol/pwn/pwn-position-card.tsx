@@ -19,12 +19,15 @@ import { positionName } from "@/lib/shared/position-name";
 import type { ReactNode } from "react";
 import {
   PositionCard,
-  type PositionCardExports,
+  type PositionCardDetailSlots,
   type PositionCardHead,
   type PositionCardSlots,
   type PositionCardStatus,
   type PositionPanelRow,
 } from "@/components/shared/position-card";
+import { FigureSlot } from "@/components/shared/skeleton-card";
+import { daysText } from "@/components/protocol/pwn/pwn-loan-clock";
+import { PWN_FIRST_VIEW as W } from "@/lib/pwn/first-view-words";
 import type { PositionCardMetaProps } from "@/components/shared/position-card-meta";
 import { BookmarkMark } from "@/components/shared/bookmark-toggle";
 import { WalletPill } from "@/components/shared/wallet-pill";
@@ -60,16 +63,17 @@ import {
   pwnLoanState,
   viewFromSummary,
   type PwnLoanCost,
+  type PwnLoanState,
 } from "@/lib/pwn/economics";
 import Link from "next/link";
 import { formatDate } from "@/lib/date";
 import { shortAddress, shortTokenId } from "@/lib/pwn/asset-catalog";
 import { pwnPositionContent } from "@/lib/pwn/position-content";
 import type { PwnAsset } from "@/lib/sources/api/pwn-positions";
-import type { PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
-import { PwnMenuRows } from "./pwn-menu-rows";
-import { PanelFigure } from "@/components/shared/position-card-panel";
 import type { PanelRowBreakdown } from "@/components/shared/stat-breakdown";
+import { NOT_READ } from "@/components/shared/first-view/slots";
+import type { PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
+import { PanelFigure } from "@/components/shared/position-card-panel";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 
 export interface PwnPositionView {
@@ -135,7 +139,7 @@ function FungibleAmount({ asset, value, iconSize }: { asset: PwnAsset; value: nu
 
 /** A panel figure in the loan's credit token: compact, its 16 px icon in
  *  place of the ticker, traced to `prov`. */
-function CreditFigure({ asset, value, prov }: { asset: PwnAsset; value: number; prov: Provenance }) {
+export function CreditFigure({ asset, value, prov }: { asset: PwnAsset; value: number; prov: Provenance }) {
   return (
     <TokenFigure symbol={asset.symbol} address={asset.address} figure={`${formatExact(value)} ${asset.symbol}`}>
       <Prov info={prov}>{formatCompact(value)}</Prov>
@@ -149,7 +153,7 @@ function CreditFigure({ asset, value, prov }: { asset: PwnAsset; value: number; 
  *  styled like a token symbol (the panel's Collateral kind row says what kind
  *  of thing it is). Inline: the headline or the panel row around it sets the
  *  type. Wrapped in its provenance when one is supplied. */
-function AssetValue({ asset, prov, iconSize }: { asset: PwnAsset; prov?: Provenance; iconSize?: number }) {
+export function AssetValue({ asset, prov, iconSize }: { asset: PwnAsset; prov?: Provenance; iconSize?: number }) {
   const isNft = asset.category === "ERC721" || asset.category === "ERC1155";
   const inner =
     isNft && asset.tokenId != null ? (
@@ -174,9 +178,9 @@ function AssetValue({ asset, prov, iconSize }: { asset: PwnAsset; prov?: Provena
 }
 
 /** The bundle's contents grouped by contract, one line each: an ERC20 reads
- *  "1,000 USDT", a single NFT "#3599", several of one contract "4×". They open
- *  from the Collateral stat as its breakdown (C19; TO-DO-position-card 341),
- *  each figure with the Token Bundler read's receipt. */
+ *  "1,000 USDT", a single NFT "PIRATE #3599", several "PIRATE 4×". They open
+ *  from the Collateral headline (C19), each figure with the Token Bundler
+ *  read's receipt. */
 function bundleBreakdown(assets: PwnBundleAsset[], bundleId: string, atBlock?: number | null): PanelRowBreakdown {
   const byContract = new Map<string, PwnBundleAsset[]>();
   for (const a of assets) {
@@ -357,7 +361,7 @@ export function loanCostProv(v: PwnPositionView, cost: PwnLoanCost): Provenance 
 }
 
 /** The cost as a figure, traced by loanCostProv. */
-function CostFigure({ v, cost }: { v: PwnPositionView; cost: PwnLoanCost }) {
+export function CostFigure({ v, cost }: { v: PwnPositionView; cost: PwnLoanCost }) {
   const c = v.credit!;
   return (
     <Prov info={loanCostProv(v, cost)}>
@@ -429,14 +433,13 @@ function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
               <PanelFigure>{formatCompact(cost.interest)}</PanelFigure> {sym}
             </>
           )}
-          {cost.basis === "paid" ? " to the repayment" : " counted to the deadline"}
         </>
       ),
     },
     {
       id: "rate",
-      label: "Accrues",
-      tip: "The yearly rate in the loan's terms, read from the PWN contract at creation.",
+      label: "Rate",
+      tip: W.rateTip,
       value: (
         <Prov info={positionAprProv(v.version)}>
           <RateText text={aprText(a.apr)} />
@@ -446,50 +449,311 @@ function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
   ];
 }
 
-export interface PwnPositionCardProps {
-  v: PwnPositionView;
-  /** `detail` on the loan page (receipts, panel, (i)); `listing` in a row. */
-  surface?: "detail" | "listing";
-  /** The wallet the page is read from (lowercase). The other party's pill
-   *  links to the same loan read from that party's side. */
-  viewer?: string;
-  /** The card's Explanation section (the loan narrated as it stands now) —
-   *  rendered by the shell on the detail surface. */
-  explanation?: ReactNode;
-  /** The ⋮'s export shapes (`pwnExports`). */
-  exports?: PositionCardExports | null;
+/** The interest and its rate where the loan's cost cannot be worked out: what
+ *  is missing, and the rate its terms state. */
+function unreadCostRows(v: PwnPositionView): PositionPanelRow[] {
+  const accruing = isAccruing(v);
+  const missing = !v.credit
+    ? W.unread.credit
+    : v.credit.decimalsUnread
+      ? W.unread.decimals
+      : v.createdAt == null
+        ? W.unread.createdAt
+        : accruing && v.status === "repaid"
+          ? W.unread.repaidAt
+          : accruing
+            ? W.unread.due
+            : W.unread.terms;
+  return [
+    { id: "interest", label: W.interest, tip: missing, value: null, unavailable: NOT_READ },
+    accruing
+      ? {
+          id: "rate",
+          label: W.rate,
+          tip: W.rateTip,
+          value: (
+            <Prov info={positionAprProv(v.version)}>
+              <RateText text={aprText(v.accruingInterestApr!)} />
+            </Prov>
+          ),
+        }
+      : { id: "rate", label: W.rate, tip: missing, value: null, unavailable: NOT_READ },
+  ];
 }
 
-/** PWN's slots for the shared position card: the headlines, the panel, the tag,
- *  the ⋮ and the counters, from the loan's view. */
-export function pwnCardSlots({
-  v,
-  surface = "listing",
-  viewer,
-  explanation,
-  exports,
-}: PwnPositionCardProps): PositionCardSlots {
-  const detail = surface === "detail";
-  // The deadline is a struck term like the other headlines, so it renders in
-  // every mood. Past it, an open loan is defaulted and waits for the lender's
-  // claim (lib/pwn/economics.ts `pwnLoanState`).
-  const struckDueAt = loanDueAt(v);
-  const dueAt = loanDeadlineAt(v);
-  const extended = v.extendedDueAt != null && struckDueAt != null && v.extendedDueAt !== struckDueAt;
-  const unclaimed = pwnLoanState(v) === "unclaimed";
-  const cost = loanCost(v);
-  const accruing = isAccruing(v);
-  // The side the page reads from, and the other one, as a visible switch.
-  const side = viewer == null ? null : viewer === v.lender ? "lender" : viewer === v.borrower ? "borrower" : null;
+/** The deadline in force, and the one the loan's terms struck where an extension moved it. */
+function deadlinesOf(v: PwnPositionView) {
+  const struck = loanDueAt(v);
+  const extended = v.extendedDueAt != null && struck != null && v.extendedDueAt !== struck;
+  return { due: loanDeadlineAt(v), struck, extended };
+}
+
+function dueFigure(v: PwnPositionView): ReactNode {
+  const { due, extended } = deadlinesOf(v);
+  return due != null ? (
+    <RevealTip tip={dueDateTitle(due)}>
+      <Prov info={extended ? extendedDeadlineProv({ loanId: v.loanId, version: v.version }) : bookDueProv(v.dueKind)}>
+        <span className="tabular-nums">{dueDateText(due)}</span>
+      </Prov>
+    </RevealTip>
+  ) : null;
+}
+
+const DUE_TIP = "The deadline for repayment, from the loan's terms as created or as the latest extension moved it.";
+
+// The loan's name (ui-jobs 703), and its number as the tag on both surfaces (ui-jobs 807).
+const namedOf = (v: PwnPositionView, detail: boolean) => ({
+  tag: <ListingTag id={v.loanId} />,
+  counters: loanCounters(v, detail),
+  name: positionName({ noun: positionNounOne("pwn"), id: v.loanId }),
+});
+
+const role = (word: string) => <span className="text-rb-500">{word}</span>;
+
+/** The party the page is not read from, its address opening the same loan from
+ *  its side, with a visible switch beside it. A page read from neither party
+ *  names both, lender to borrower, the way the credit went. */
+function loanParties(v: PwnPositionView, viewer: string): ReactNode {
+  const side = viewer === v.lender ? "lender" : viewer === v.borrower ? "borrower" : null;
   const other = side === "lender" ? v.borrower : side === "borrower" ? v.lender : null;
   const sideHref = (party: string): { href: string; hrefLabel: string } | undefined =>
-    viewer != null && party !== viewer
+    party !== viewer
       ? {
           href: `/ethereum/pwn/${party}?loan=${encodeURIComponent(v.loanId)}`,
           hrefLabel: `Read loan #${v.loanId} from the ${party === v.lender ? "lender" : "borrower"}'s side`,
         }
       : undefined;
-  const role = (word: string) => <span className="text-rb-500">{word}</span>;
+  const showLender = v.lender != null && side !== "lender";
+  const showBorrower = v.borrower != null && side !== "borrower";
+  return v.lender || v.borrower ? (
+    <span className="flex flex-wrap items-center gap-1.5 text-xs text-rb-500">
+      {showLender && v.lender && (
+        <>
+          {role("Lender")}
+          <WalletPill
+            wallet={v.lender}
+            ensName={null}
+            filterProtocol="pwn"
+            bookmark={!(v.borrower || side)}
+            {...sideHref(v.lender)}
+          />
+        </>
+      )}
+      {showLender && showBorrower && (
+        <span aria-hidden className="text-rb-500">
+          →
+        </span>
+      )}
+      {showBorrower && v.borrower && (
+        <>
+          {role("Borrower")}
+          <WalletPill
+            wallet={v.borrower}
+            ensName={null}
+            filterProtocol="pwn"
+            bookmark={!side}
+            {...sideHref(v.borrower)}
+          />
+        </>
+      )}
+      {side && other && (
+        <span className="basis-full text-[11px] sm:basis-auto">
+          read as the {side} ·{" "}
+          <Link href={`/ethereum/pwn/${other}?loan=${encodeURIComponent(v.loanId)}`} className={INLINE_LINK}>
+            Read as the {side === "lender" ? "borrower" : "lender"}
+          </Link>
+        </span>
+      )}
+    </span>
+  ) : undefined;
+}
+
+/** How long the loan ran, or has stood open, as its state has it. */
+function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | null, now: number | null) {
+  const { due } = deadlinesOf(v);
+  const from = v.createdAt;
+  const days = (seconds: number) => `${daysText(seconds)} ${daysText(seconds) === "1" ? "day" : "days"}`;
+  const row = (label: string, tip: string, text: string | null) => ({
+    id: "time",
+    label,
+    tip,
+    value: <span data-prov-exempt="">{text ?? <FigureSlot ch={8} />}</span>,
+  });
+  // A time the row needs and the page did not read: the row says so, and why.
+  const unread = (label: string, missing: string) => ({
+    id: "time",
+    label,
+    tip: missing,
+    value: null,
+    unavailable: NOT_READ,
+  });
+  if (state === "repaid") {
+    if (closedAt == null) return unread(W.ran, W.unread.repaidAt);
+    if (from == null) return unread(W.ran, W.unread.createdAt);
+    return due != null
+      ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`)
+      : row(W.ran, W.unread.ranDue, days(closedAt - from));
+  }
+  if (state === "defaulted") {
+    if (closedAt == null) return unread(W.claimedAfter, W.unread.claimedAt);
+    return due != null
+      ? row(W.claimedAfter, W.claimedAfterTip, days(closedAt - due))
+      : unread(W.claimedAfter, W.unread.claimedDue);
+  }
+  if (from == null) return unread(W.openFor, W.unread.createdAt);
+  return row(W.openFor, W.openForTip, now == null ? null : days(Math.floor((now - from) / 86400) * 86400));
+}
+
+/** The loan's parts for its page's overview (pwn-first-view.tsx): the
+ *  collateral and what the loan costs, named for where the loan stands, then
+ *  its terms. */
+export function pwnLoanSlots({
+  v,
+  state,
+  viewer,
+  closedAt,
+  now,
+}: {
+  v: PwnPositionView;
+  state: PwnLoanState;
+  /** The wallet the page is read from (lowercase). */
+  viewer: string;
+  /** When the loan was repaid, or claimed by the lender; null while it is open. */
+  closedAt: number | null;
+  /** The page's clock, unix seconds; null until it mounts. */
+  now: number | null;
+}): PositionCardDetailSlots {
+  const cost = loanCost(v);
+  const { struck, extended } = deadlinesOf(v);
+  const coll = state === "repaid" ? "returned" : state === "defaulted" ? "claimed" : "held";
+  const debt = state === "repaid" ? "repaid" : state === "running" && !isAccruing(v) ? "owed" : "atDeadline";
+  const contents = collateralNote(v);
+  const time = timeRow(v, state, closedAt, now);
+  const heads: PositionCardHead[] = [
+    {
+      id: "collateral",
+      label: W.collateral[coll],
+      labelTip: W.collateralTip[coll],
+      tier: "amount",
+      value: v.collateral ? (
+        <AssetValue asset={v.collateral} prov={positionCollateralProv(v.collateral.symbol, v.version)} />
+      ) : null,
+      ...(contents ? { below: contents } : {}),
+    },
+    {
+      id: "debt",
+      label: W.debt[debt],
+      labelTip: W.debtTip[debt],
+      tier: "amount",
+      ...(cost && v.credit ? { value: <CostFigure v={v} cost={cost} /> } : { value: null, unavailable: NOT_READ }),
+    },
+    {
+      id: "due",
+      label: "Due",
+      labelTip: DUE_TIP,
+      value:
+        state === "unclaimed" ? (
+          <>
+            {dueFigure(v)}{" "}
+            <span className="block text-xs font-normal text-rb-500">
+              <Prov info={bookPastDueProv()}>{W.pastDue}</Prov>
+            </span>
+          </>
+        ) : (
+          dueFigure(v)
+        ),
+    },
+  ];
+  const { collateral: c, credit } = v;
+  const bundle: PositionPanelRow[] =
+    v.bundleContents && v.bundleContents.length > 0 && c?.tokenId != null
+      ? [
+          {
+            id: "bundle",
+            label: W.bundle,
+            tip: W.bundleTip,
+            value: null,
+            breakdown: bundleBreakdown(v.bundleContents, c.tokenId, v.createdBlock),
+          },
+        ]
+      : [];
+  const principalRead = credit != null && !credit.decimalsUnread;
+  const terms: PositionPanelRow[] = [
+    ...bundle,
+    {
+      id: "principal",
+      label: W.principal,
+      ...(principalRead
+        ? {
+            tip: W.principalTip,
+            value: (
+              <CreditFigure asset={credit} value={credit.amount} prov={positionCreditProv(credit.symbol, v.version)} />
+            ),
+          }
+        : { tip: credit ? W.unread.decimals : W.unread.credit, value: null, unavailable: NOT_READ }),
+    },
+    ...(cost ? costRows(v, cost) : unreadCostRows(v)),
+  ];
+  const moved = v.extensionCount ?? 0;
+  const dates: PositionPanelRow[] = [
+    ...(time ? [time] : []),
+    ...(extended && struck != null
+      ? [
+          {
+            id: "extended-from",
+            label: W.extendedFrom,
+            tip: W.extendedFromTip,
+            value: (
+              <>
+                {dueDateText(struck)}
+                {moved > 0 && (
+                  <span className="block text-xs font-normal text-rb-500" data-pwn-extensions="">
+                    <Prov info={extendedDeadlineProv({ loanId: v.loanId, version: v.version })} value={String(moved)}>
+                      {W.extensions(countOf(moved, "extension"))}
+                    </Prov>
+                  </span>
+                )}
+              </>
+            ),
+          },
+        ]
+      : []),
+  ];
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...namedOf(v, true),
+    identity: loanParties(v, viewer),
+    surface: "detail",
+    status:
+      state === "running"
+        ? null
+        : state === "repaid"
+          ? { word: W.status.repaid, tone: "muted" }
+          : { word: W.status[state], tone: "danger" },
+    heads,
+    panel: [terms, dates],
+    explainer: { body: null },
+    learnMore: pwnPositionContent({
+      status: v.status,
+      unclaimed: state === "unclaimed",
+      struckDueAt: struck,
+      extendedDueAt: v.extendedDueAt,
+      extensionCount: v.extensionCount ?? 0,
+      version: v.version,
+      accruing: isAccruing(v),
+    }),
+    menu: { exports: undefined },
+  };
+}
+
+/** PWN's slots for a loan's row in a listing: the headlines, the tag and the
+ *  counters, from the loan's view. */
+export function pwnCardSlots(v: PwnPositionView): PositionCardSlots {
+  // Past the deadline, an open loan is defaulted and waits for the lender's
+  // claim (lib/pwn/economics.ts `pwnLoanState`).
+  const unclaimed = pwnLoanState(v) === "unclaimed";
+  const cost = loanCost(v);
+  const accruing = isAccruing(v);
   const parties =
     v.lender && v.borrower ? (
       <>
@@ -507,68 +771,11 @@ export function pwnCardSlots({
       "—"
     );
   // Bookmarks key off a wallet; a loan has two parties, so bookmark the
-  // borrower (the collateral owner) — the same wallet hrefFor deep-links to —
-  // falling back to the lender when there's no borrower.
+  // borrower (the collateral owner), the wallet hrefFor deep-links to, falling
+  // back to the lender when there's no borrower. The whole row is a <Link>, so
+  // the parties are text with the star after them.
   const favWallet = v.borrower ?? v.lender;
-
-  // The two parties, each named by its role (lender → borrower, the way the
-  // credit went). On the detail page each party is a WalletPill whose address
-  // opens the same loan from that party's side, with a visible "Read as the
-  // lender" switch beside the side the page reads from; the bookmark star rides
-  // the borrower pill. The party the page is read from is on the wallet row
-  // above the card (ui-jobs 228), so the card names the other party. On the
-  // listing the whole card is already a <Link>, so it keeps compact text (a
-  // nested anchor is invalid HTML) with the standalone star, after the loan's
-  // tag.
-  // The loan's name (ui-jobs 703).
-  const name = positionName({ noun: positionNounOne("pwn"), id: v.loanId });
-  // The loan's number as the tag on both surfaces (ui-jobs 807).
-  const tag = <ListingTag id={v.loanId} />;
-  const showLender = v.lender != null && !(side === "lender");
-  const showBorrower = v.borrower != null && !(side === "borrower");
-  const identity = detail ? (
-    v.lender || v.borrower ? (
-      <span className="flex flex-wrap items-center gap-1.5 text-xs text-rb-500">
-        {showLender && v.lender && (
-          <>
-            {role("Lender")}
-            <WalletPill
-              wallet={v.lender}
-              ensName={null}
-              filterProtocol="pwn"
-              bookmark={!(v.borrower || side)}
-              {...sideHref(v.lender)}
-            />
-          </>
-        )}
-        {showLender && showBorrower && (
-          <span aria-hidden className="text-rb-500">
-            →
-          </span>
-        )}
-        {showBorrower && v.borrower && (
-          <>
-            {role("Borrower")}
-            <WalletPill
-              wallet={v.borrower}
-              ensName={null}
-              filterProtocol="pwn"
-              bookmark={!side}
-              {...sideHref(v.borrower)}
-            />
-          </>
-        )}
-        {side && other && (
-          <span className="basis-full text-[11px] sm:basis-auto">
-            read as the {side} ·{" "}
-            <Link href={`/ethereum/pwn/${other}?loan=${encodeURIComponent(v.loanId)}`} className={INLINE_LINK}>
-              Read as the {side === "lender" ? "borrower" : "lender"}
-            </Link>
-          </span>
-        )}
-      </span>
-    ) : undefined
-  ) : (
+  const identity = (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-rb-500 tabular-nums">
       <span className="text-foreground/80">{parties}</span>
       {favWallet && <BookmarkMark wallet={favWallet} />}
@@ -587,25 +794,7 @@ export function pwnCardSlots({
     <AssetValue asset={v.collateral} prov={positionCollateralProv(v.collateral.symbol, v.version)} />
   ) : null;
 
-  const common = { identity, tag, counters: loanCounters(v, detail), name };
-  const menu = {
-    leading: () => (
-      <PwnMenuRows
-        loanId={v.loanId}
-        pagePath={`/ethereum/pwn/${viewer ?? v.borrower ?? v.lender ?? ""}?loan=${encodeURIComponent(v.loanId)}`}
-      />
-    ),
-    exports: exports ?? undefined,
-  };
-  const learnMore = pwnPositionContent({
-    status: v.status,
-    unclaimed,
-    struckDueAt,
-    extendedDueAt: v.extendedDueAt,
-    extensionCount: v.extensionCount ?? 0,
-    version: v.version,
-    accruing,
-  });
+  const common = { ...namedOf(v, false), identity, surface: "listing" as const, menu: null };
 
   // REPAID / DEFAULTED: the loan is over, so it draws the closed card —
   // collateral and principal as struck, and in the fourth column what the
@@ -653,18 +842,7 @@ export function pwnCardSlots({
       dates: v.lastActivityAt != null ? [{ at: v.lastActivityAt }] : undefined,
       extra,
     };
-    if (!detail) return { ...common, surface: "listing", status, menu: null, heads, outcome };
-    return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
-      ...common,
-      surface: "detail",
-      status,
-      heads,
-      outcome,
-      explainer: { body: explanation ?? null },
-      learnMore,
-      menu,
-    };
+    return { ...common, status, heads, outcome };
   }
 
   // Past the deadline an open loan is defaulted until the lender claims; a
@@ -695,70 +873,18 @@ export function pwnCardSlots({
     {
       id: "due",
       label: "Due",
-      labelTip: "The deadline for repayment, from the loan's terms as created or as the latest extension moved it.",
-      value:
-        dueAt != null ? (
-          <RevealTip tip={dueDateTitle(dueAt)}>
-            <Prov
-              info={extended ? extendedDeadlineProv({ loanId: v.loanId, version: v.version }) : bookDueProv(v.dueKind)}
-            >
-              <span className="tabular-nums">{dueDateText(dueAt)}</span>
-            </Prov>
-          </RevealTip>
-        ) : null,
+      labelTip: DUE_TIP,
+      value: dueFigure(v),
       sub: unclaimed ? <Prov info={bookPastDueProv()}>defaulted then, not yet claimed by the lender</Prov> : undefined,
     },
   ];
 
-  if (!detail) return { ...common, surface: "listing", status, menu: null, heads };
-
-  const left: PositionPanelRow[] = [];
-  if (v.collateral && collateralFigure) {
-    const c = v.collateral;
-    // A bundle's contents open from the Collateral stat (TO-DO-position-card 341).
-    const bundled = v.bundleContents && v.bundleContents.length > 0 && c.tokenId != null;
-    left.push({
-      id: "collateral",
-      label: CARD_VOCAB.collateral,
-      tip: "What the borrower locked for this loan, from the loan's terms as created. The protocol holds it until the loan ends.",
-      value: <AssetValue asset={c} prov={positionCollateralProv(c.symbol, v.version)} iconSize={16} />,
-      breakdown: bundled ? bundleBreakdown(v.bundleContents!, c.tokenId!, v.createdBlock) : undefined,
-    });
-    if (!bundled && (c.category === "ERC721" || c.category === "ERC1155") && !c.named) {
-      left.push({
-        id: "collateral-kind",
-        label: "Collateral kind",
-        tip: "The kind of token locked, read from the loan's terms. This contract reports no name on chain, so the card shows its address.",
-        value: `${c.category === "ERC721" ? "ERC-721" : "ERC-1155"} · unnamed contract`,
-      });
-    }
-  }
-  const right: PositionPanelRow[] = cost ? costRows(v, cost) : [];
-  if (extended && struckDueAt != null) {
-    right.push({
-      id: "extended-from",
-      label: "Extended from",
-      tip: "The deadline the loan's terms struck. An extension moved it later; the principal and the repay total did not change.",
-      value: dueDateText(struckDueAt),
-    });
-  }
-
-  return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
-    ...common,
-    surface: "detail",
-    status,
-    heads,
-    panel: [left, right],
-    explainer: { body: explanation ?? null },
-    learnMore,
-    menu,
-  };
+  return { ...common, status, heads };
 }
 
-/** The PWN loan card: its slots, drawn by the shared card. */
-export function PwnPositionCard(props: PwnPositionCardProps) {
-  return <PositionCard slots={pwnCardSlots(props)} />;
+/** The PWN loan card in a listing: its slots, drawn by the shared card. */
+export function PwnPositionCard({ v }: { v: PwnPositionView }) {
+  return <PositionCard slots={pwnCardSlots(v)} />;
 }
 
 export { viewFromSummary };

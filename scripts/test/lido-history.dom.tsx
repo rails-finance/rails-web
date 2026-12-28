@@ -13,7 +13,8 @@ import {
   PathParamsContext,
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { LidoHistoryRows } from "@/components/protocol/lido/lido-history";
+import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
+import { useLidoTimeline } from "@/components/protocol/lido/lido-history";
 import { provInspector, receiptLabel } from "@/components/shared/provenance";
 import type { LidoHistoryRead } from "@/lib/lido/history";
 import sample from "../fixtures/lido-history/sample.json";
@@ -22,6 +23,8 @@ const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() 
 
 const wallet = sample.address;
 const read = sample.history as unknown as LidoHistoryRead;
+
+const Rows = () => h(ChainTruthTimeline, useLidoTimeline({ wallet, read }));
 
 const root = createRoot(document.getElementById("root")!);
 flushSync(() =>
@@ -35,7 +38,7 @@ flushSync(() =>
         h(
           SearchParamsContext.Provider,
           { value: new URLSearchParams() as never },
-          h(PathParamsContext.Provider, { value: { wallet } }, h(LidoHistoryRows, { wallet, read })),
+          h(PathParamsContext.Provider, { value: { wallet } }, h(Rows)),
         ),
       ),
     ),

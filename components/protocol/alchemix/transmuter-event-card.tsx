@@ -32,15 +32,10 @@ import type { AlchemixV3Context, BaseActivityEvent } from "@/lib/shared/types/ev
 import type { AlchemixCoords } from "@/lib/alchemix/event-provenance";
 import { transmuterEarlyClaimProv, transmuterEmittedProv } from "@/lib/alchemix/transmuter-provenance";
 import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
-import {
-  claimShareSymbol,
-  earlyClaimSentence,
-  transmuterExplainerLines,
-  type TransmuterEvent,
-} from "@/lib/alchemix/transmuter-lines";
+import { claimShareSymbol, transmuterExplainerLines, type TransmuterEvent } from "@/lib/alchemix/transmuter-lines";
 import { ALCHEMIX_HEAD_WORDS, alchemixLegKind } from "@/lib/alchemix/head-words";
 
-export { earlyClaimSentence, type TransmuterEvent };
+export type { TransmuterEvent };
 
 const scaled = (raw: string | null | undefined): number => {
   if (raw == null) return 0;

@@ -26,7 +26,7 @@ const pct = (share: number) => `${numberText(share * 100, { maximumFractionDigit
  *  was returned, what the fee took, and why only part vested (TR "Each deposit
  *  vests linearly"; RT "the unvested share is returned as alAssets minus the
  *  early exit fee"). */
-export function earlyClaimSentence(
+function earlyClaimSentence(
   e: TransmuterEarlyClaim,
   syn: string,
   share: string,

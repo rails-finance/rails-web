@@ -23,7 +23,7 @@ export function MapleFlowsNote({ facts, pools }: MapleFlowsNoteProps): ReactNode
       <p>
         Every figure is in {a}, the {s} pool&apos;s funds asset: Maple prices nothing in USD.
         {pools > 1 &&
-          " This wallet has used both pools, and USDC and USDT are never added together, so the panel shows one pool at a time."}
+          " This wallet has used both pools, and USDC and USDT are never added together, so the chart shows one pool at a time: the chosen event's."}
       </p>
       <p>
         The bar adds up to the wallet&apos;s claim on the pool: what it deposited and received, plus the interest

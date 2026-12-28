@@ -1,0 +1,734 @@
+{
+  "lineKey": "eth-aleth-v2",
+  "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+  "capturedAt": "2026-12-28T01:18:39.804Z",
+  "position": {
+    "version": "v2",
+    "lineKey": "eth-aleth-v2",
+    "chainId": 1,
+    "chainName": "Ethereum",
+    "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+    "syntheticSymbol": "alETH",
+    "status": "closed",
+    "closedAt": "2026-04-02",
+    "frozenAtBlock": 24794239,
+    "readStale": false,
+    "frozenDebt": {
+      "raw": "-100815292253",
+      "formatted": 0,
+      "sign": "credit",
+      "asOfBlock": 24794239
+    },
+    "collateral": [
+      {
+        "yieldToken": {
+          "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+          "symbol": "wstETH",
+          "decimals": 18
+        },
+        "shares": {
+          "raw": "2",
+          "formatted": 0,
+          "asOfBlock": 24794239
+        },
+        "underlying": {
+          "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "symbol": "WETH",
+          "decimals": 18,
+          "raw": "2",
+          "formatted": 0,
+          "perShareRaw": "1061488150058444094"
+        },
+        "readStale": false
+      },
+      {
+        "yieldToken": {
+          "address": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+          "symbol": "yvWETH",
+          "decimals": 18
+        },
+        "shares": {
+          "raw": "1",
+          "formatted": 0,
+          "asOfBlock": 24794239
+        },
+        "underlying": {
+          "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "symbol": "WETH",
+          "decimals": 18,
+          "raw": "1",
+          "formatted": 0,
+          "perShareRaw": "1003053030885345330"
+        },
+        "readStale": false
+      }
+    ],
+    "activity": {
+      "firstEventBlock": 14413399,
+      "lastEventBlock": 24793115,
+      "eventCount": 14
+    },
+    "v3Successors": [],
+    "closure": {
+      "closedAt": "2026-04-02",
+      "frozenAtBlock": 24794239,
+      "sweptTo": "0xf56d660138815fc5d7a06cd0e1630225e788293d",
+      "sweepTxHash": "0x57ceebeb82a4a4cc519c71fb87c35b670d821571ce3d489b6821771d2e25f0f2",
+      "sweepBlock": 24794392
+    },
+    "accountUrl": "https://etherscan.io/address/0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+    "events": [
+      {
+        "id": "0xf1169f15ebc5cc0699aa665f34b4555ef2dd846c99f3096c4190d07387a43436:132",
+        "txHash": "0xf1169f15ebc5cc0699aa665f34b4555ef2dd846c99f3096c4190d07387a43436",
+        "blockNumber": 24793115,
+        "timestamp": 1775147219,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw Collateral",
+        "flows": [],
+        "gas": {
+          "gasUsed": 480531,
+          "gasCostEth": 0.000114577002906327,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xf1169f15ebc5cc0699aa665f34b4555ef2dd846c99f3096c4190d07387a43436",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "withdraw",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": {
+              "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "symbol": "wstETH",
+              "decimals": 18
+            },
+            "underlyingToken": null,
+            "raw": {
+              "shares": "6957968896016199",
+              "recipient": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+              "yield_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xf43423df4598ee8f585268955db0ca67bfd427ffd086203a74d380a70845b3f8:146",
+        "txHash": "0xf43423df4598ee8f585268955db0ca67bfd427ffd086203a74d380a70845b3f8",
+        "blockNumber": 24793112,
+        "timestamp": 1775147183,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "liquidate",
+        "actionLabel": "Liquidate",
+        "flows": [],
+        "gas": {
+          "gasUsed": 614213,
+          "gasCostEth": 0.000147443338542915,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xf43423df4598ee8f585268955db0ca67bfd427ffd086203a74d380a70845b3f8",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "liquidate",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": "post",
+            "yieldToken": {
+              "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "symbol": "wstETH",
+              "decimals": 18
+            },
+            "underlyingToken": {
+              "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "symbol": "WETH",
+              "decimals": 18
+            },
+            "raw": {
+              "credit": "3120197892556203",
+              "shares": "2939361195028092",
+              "yield_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "underlying_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x27ab807628139eaea000a680db911df1719a59cdc023e2871e1f15b97a989618:379",
+        "txHash": "0x27ab807628139eaea000a680db911df1719a59cdc023e2871e1f15b97a989618",
+        "blockNumber": 24793107,
+        "timestamp": 1775147123,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "liquidate",
+        "actionLabel": "Liquidate",
+        "flows": [],
+        "gas": {
+          "gasUsed": 756518,
+          "gasCostEth": 0.000190246099385496,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x27ab807628139eaea000a680db911df1719a59cdc023e2871e1f15b97a989618",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "liquidate",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": "post",
+            "yieldToken": {
+              "address": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+              "symbol": "yvWETH",
+              "decimals": 18
+            },
+            "underlyingToken": {
+              "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "symbol": "WETH",
+              "decimals": 18
+            },
+            "raw": {
+              "credit": "1064542081865329",
+              "shares": "1061301894403042",
+              "yield_token": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+              "underlying_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x11aa61c9d7af115d2e9f61c1e53bbf44b15ba570e5a27beb8b3251f6286925a8:466",
+        "txHash": "0x11aa61c9d7af115d2e9f61c1e53bbf44b15ba570e5a27beb8b3251f6286925a8",
+        "blockNumber": 16699847,
+        "timestamp": 1677261803,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw Collateral",
+        "flows": [],
+        "gas": {
+          "gasUsed": 581981,
+          "gasCostEth": 0.01959660118493288,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x11aa61c9d7af115d2e9f61c1e53bbf44b15ba570e5a27beb8b3251f6286925a8",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "withdraw",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": {
+              "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "symbol": "wstETH",
+              "decimals": 18
+            },
+            "underlyingToken": null,
+            "raw": {
+              "shares": "4663337467406196455",
+              "recipient": "0xa22a7ec2d82a471b1dacc4b37345cf428e76d67a",
+              "yield_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xb0481570f4f7441769d1e4001d250e4b4c74130cf39df1aad52e2eb3efa4c846:364",
+        "txHash": "0xb0481570f4f7441769d1e4001d250e4b4c74130cf39df1aad52e2eb3efa4c846",
+        "blockNumber": 16699835,
+        "timestamp": 1677261659,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "liquidate",
+        "actionLabel": "Liquidate",
+        "flows": [],
+        "gas": {
+          "gasUsed": 690275,
+          "gasCostEth": 0.019825588467865224,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xb0481570f4f7441769d1e4001d250e4b4c74130cf39df1aad52e2eb3efa4c846",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "liquidate",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": "post",
+            "yieldToken": {
+              "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "symbol": "wstETH",
+              "decimals": 18
+            },
+            "underlyingToken": {
+              "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "symbol": "WETH",
+              "decimals": 18
+            },
+            "raw": {
+              "credit": "4818441711649469553",
+              "shares": "4540257003114503032",
+              "yield_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "underlying_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x43acf0204b6bc1ce29ecd09c0d5686404899fbbdae9193d3fa090db21b2d37ae:247",
+        "txHash": "0x43acf0204b6bc1ce29ecd09c0d5686404899fbbdae9193d3fa090db21b2d37ae",
+        "blockNumber": 16421896,
+        "timestamp": 1673902787,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "mint",
+        "actionLabel": "Mint Debt",
+        "flows": [
+          {
+            "token": "0x0100546f2cd4c9d97f798ffc9755e47865ff7ee6",
+            "tokenSymbol": "alETH",
+            "tokenDecimals": 18,
+            "amount": "2016597823124014479",
+            "amountFormatted": 2.0165978231240147,
+            "direction": "in",
+            "counterparty": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c"
+          }
+        ],
+        "gas": {
+          "gasUsed": 331700,
+          "gasCostEth": 0.0092782983873335,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x43acf0204b6bc1ce29ecd09c0d5686404899fbbdae9193d3fa090db21b2d37ae",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "mint",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": null,
+            "underlyingToken": null,
+            "raw": {
+              "amount": "2016597823124014479",
+              "recipient": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x13cbf0d69c502326b38b5f885b46fbba7e35a9fa7b03d047e9fd469a3e9905d5:279",
+        "txHash": "0x13cbf0d69c502326b38b5f885b46fbba7e35a9fa7b03d047e9fd469a3e9905d5",
+        "blockNumber": 16421891,
+        "timestamp": 1673902727,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "deposit",
+        "actionLabel": "Deposit Collateral",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "3639468028207576001",
+            "amountFormatted": 3.639468028207576,
+            "direction": "out",
+            "counterparty": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c"
+          }
+        ],
+        "gas": {
+          "gasUsed": 274037,
+          "gasCostEth": 0.006875529547419278,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x13cbf0d69c502326b38b5f885b46fbba7e35a9fa7b03d047e9fd469a3e9905d5",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "deposit",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": {
+              "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "symbol": "wstETH",
+              "decimals": 18
+            },
+            "underlyingToken": null,
+            "raw": {
+              "amount": "3639468028207576001",
+              "sender": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+              "yield_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xa3c7a34624c0ff966a1862f8bffcc2070c8d91a54f554b4613542bb1bc23b18c:288",
+        "txHash": "0xa3c7a34624c0ff966a1862f8bffcc2070c8d91a54f554b4613542bb1bc23b18c",
+        "blockNumber": 16397629,
+        "timestamp": 1673609975,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "mint",
+        "actionLabel": "Mint Debt",
+        "flows": [
+          {
+            "token": "0x0100546f2cd4c9d97f798ffc9755e47865ff7ee6",
+            "tokenSymbol": "alETH",
+            "tokenDecimals": 18,
+            "amount": "2896298677458495366",
+            "amountFormatted": 2.8962986774584953,
+            "direction": "in",
+            "counterparty": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c"
+          }
+        ],
+        "gas": {
+          "gasUsed": 349139,
+          "gasCostEth": 0.005057228359988987,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xa3c7a34624c0ff966a1862f8bffcc2070c8d91a54f554b4613542bb1bc23b18c",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "mint",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": null,
+            "underlyingToken": null,
+            "raw": {
+              "amount": "2896298677458495366",
+              "recipient": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xa0c69ad996cf828f556435dac0913b9b6080bd29ff56125b143c7757cc7c1750:212",
+        "txHash": "0xa0c69ad996cf828f556435dac0913b9b6080bd29ff56125b143c7757cc7c1750",
+        "blockNumber": 16397626,
+        "timestamp": 1673609939,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "deposit",
+        "actionLabel": "Deposit Collateral",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "5238581384863225135",
+            "amountFormatted": 5.238581384863225,
+            "direction": "out",
+            "counterparty": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c"
+          }
+        ],
+        "gas": {
+          "gasUsed": 353866,
+          "gasCostEth": 0.005595874054696438,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xa0c69ad996cf828f556435dac0913b9b6080bd29ff56125b143c7757cc7c1750",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "deposit",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": {
+              "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "symbol": "wstETH",
+              "decimals": 18
+            },
+            "underlyingToken": null,
+            "raw": {
+              "amount": "5238581384863225135",
+              "sender": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+              "yield_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xbeb394774363984bdd9d79f9fe39de3b3208f3c2f70c6c55819c6ea35b699ba3:257",
+        "txHash": "0xbeb394774363984bdd9d79f9fe39de3b3208f3c2f70c6c55819c6ea35b699ba3",
+        "blockNumber": 14974647,
+        "timestamp": 1655401589,
+        "wallet": "0x9e2b6378ee8ad2a4a95fe481d63caba8fb0ebbf9",
+        "protocol": "alchemix-v2",
+        "actionType": "deposit",
+        "actionLabel": "Deposit Collateral",
+        "flows": [
+          {
+            "token": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+            "tokenSymbol": "yvWETH",
+            "tokenDecimals": 18,
+            "amount": "1050646751428238",
+            "amountFormatted": 0.001050646751428238,
+            "direction": "out",
+            "counterparty": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c"
+          }
+        ],
+        "gas": {
+          "gasUsed": 9061300,
+          "gasCostEth": 0.4728957727291031,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xbeb394774363984bdd9d79f9fe39de3b3208f3c2f70c6c55819c6ea35b699ba3",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "deposit",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": {
+              "address": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+              "symbol": "yvWETH",
+              "decimals": 18
+            },
+            "underlyingToken": null,
+            "raw": {
+              "amount": "1050646751428238",
+              "sender": "0x9e2b6378ee8ad2a4a95fe481d63caba8fb0ebbf9",
+              "yield_token": "0xa258c4606ca8206d8aa700ce2143d7db854d168c"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xfabfb62232352aed22221cd07b2610ae81d801ab59bc3338522e768bfe37ae48:486",
+        "txHash": "0xfabfb62232352aed22221cd07b2610ae81d801ab59bc3338522e768bfe37ae48",
+        "blockNumber": 14438678,
+        "timestamp": 1647986297,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw Collateral",
+        "flows": [],
+        "gas": {
+          "gasUsed": 255895,
+          "gasCostEth": 0.013063587603827944,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xfabfb62232352aed22221cd07b2610ae81d801ab59bc3338522e768bfe37ae48",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "withdraw",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": {
+              "address": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+              "symbol": "yvWETH",
+              "decimals": 18
+            },
+            "underlyingToken": null,
+            "raw": {
+              "shares": "1991772853681704586",
+              "recipient": "0xa22a7ec2d82a471b1dacc4b37345cf428e76d67a",
+              "yield_token": "0xa258c4606ca8206d8aa700ce2143d7db854d168c"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xc98f1f22ae7f07e49b286a9fbd8a7f4df207e963ab799838a02eeae058dbba55:125",
+        "txHash": "0xc98f1f22ae7f07e49b286a9fbd8a7f4df207e963ab799838a02eeae058dbba55",
+        "blockNumber": 14438669,
+        "timestamp": 1647986161,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "liquidate",
+        "actionLabel": "Liquidate",
+        "flows": [],
+        "gas": {
+          "gasUsed": 319172,
+          "gasCostEth": 0.013784928559914904,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xc98f1f22ae7f07e49b286a9fbd8a7f4df207e963ab799838a02eeae058dbba55",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "liquidate",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": "pre",
+            "yieldToken": {
+              "address": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+              "symbol": "yvWETH",
+              "decimals": 18
+            },
+            "underlyingToken": {
+              "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "symbol": "WETH",
+              "decimals": 18
+            },
+            "raw": {
+              "credit": null,
+              "shares": "1992833581286421474",
+              "yield_token": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+              "underlying_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2db9281391ff07a32f655484e53aa5e504e731232dc73d8b505e7c0b86e0b425:178",
+        "txHash": "0x2db9281391ff07a32f655484e53aa5e504e731232dc73d8b505e7c0b86e0b425",
+        "blockNumber": 14413407,
+        "timestamp": 1647646839,
+        "wallet": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+        "protocol": "alchemix-v2",
+        "actionType": "mint",
+        "actionLabel": "Mint Debt",
+        "flows": [
+          {
+            "token": "0x0100546f2cd4c9d97f798ffc9755e47865ff7ee6",
+            "tokenSymbol": "alETH",
+            "tokenDecimals": 18,
+            "amount": "1999999999999999997",
+            "amountFormatted": 2,
+            "direction": "in",
+            "counterparty": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c"
+          }
+        ],
+        "gas": {
+          "gasUsed": 213251,
+          "gasCostEth": 0.008111729361585832,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x2db9281391ff07a32f655484e53aa5e504e731232dc73d8b505e7c0b86e0b425",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "mint",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": null,
+            "underlyingToken": null,
+            "raw": {
+              "amount": "1999999999999999997",
+              "recipient": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x1b4f65c8179aaf9080a683a175a0e311e6c3fead81138d58f01a5cf89153d499:386",
+        "txHash": "0x1b4f65c8179aaf9080a683a175a0e311e6c3fead81138d58f01a5cf89153d499",
+        "blockNumber": 14413399,
+        "timestamp": 1647646732,
+        "wallet": "0xa22a7ec2d82a471b1dacc4b37345cf428e76d67a",
+        "protocol": "alchemix-v2",
+        "actionType": "deposit",
+        "actionLabel": "Deposit Collateral",
+        "flows": [
+          {
+            "token": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+            "tokenSymbol": "yvWETH",
+            "tokenDecimals": 18,
+            "amount": "3956267212339958784",
+            "amountFormatted": 3.956267212339959,
+            "direction": "out",
+            "counterparty": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c"
+          }
+        ],
+        "gas": {
+          "gasUsed": 368337,
+          "gasCostEth": 0.01481859295402484,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0x1b4f65c8179aaf9080a683a175a0e311e6c3fead81138d58f01a5cf89153d499",
+        "context": {
+          "protocol": "alchemix-v2",
+          "data": {
+            "version": "v2",
+            "eventType": "deposit",
+            "lineKey": "eth-aleth-v2",
+            "chainId": 1,
+            "syntheticSymbol": "alETH",
+            "account": "0xb6af7c04f67b5eb61f0dc7ac4a760888ec3e3887",
+            "emitter": "0x062bf725dc4cdf947aa79ca2aaccd4f385b13b5c",
+            "abiEra": null,
+            "yieldToken": {
+              "address": "0xa258c4606ca8206d8aa700ce2143d7db854d168c",
+              "symbol": "yvWETH",
+              "decimals": 18
+            },
+            "underlyingToken": null,
+            "raw": {
+              "amount": "3956267212339958784",
+              "sender": "0xa22a7ec2d82a471b1dacc4b37345cf428e76d67a",
+              "yield_token": "0xa258c4606ca8206d8aa700ce2143d7db854d168c"
+            }
+          }
+        }
+      }
+    ],
+    "eventCount": 14,
+    "eventsTruncated": false
+  }
+}

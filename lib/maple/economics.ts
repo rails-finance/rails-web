@@ -340,6 +340,18 @@ export function mapleFlowSummaries(
     }));
 }
 
+/** A pool the claim lists, or for a closed position any, has a share transfer
+ *  the page holds no value for, so its flows are left out unread. */
+export function mapleTransfersUnread(
+  view: MaplePositionView,
+  events?: BaseActivityEvent[],
+  precomputedLifetime?: Map<string, PoolFlows>,
+): boolean {
+  const lifetime = precomputedLifetime ?? (events && events.length > 0 ? replayMapleLifetime(events) : null);
+  const live = view.pools.filter((p) => p.shares + p.escrowedShares > 0).map((p) => p.pool);
+  return [...(lifetime?.values() ?? [])].some((f) => f.sharesMoved && (live.length === 0 || live.includes(f.pool)));
+}
+
 export function computeMapleCardCaptions(
   view: MaplePositionView,
   events?: BaseActivityEvent[],
