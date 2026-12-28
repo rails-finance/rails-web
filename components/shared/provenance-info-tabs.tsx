@@ -46,7 +46,7 @@ export interface ProvenanceInfoTabsProps {
    *  (`InfoTabsDisclosure`). */
   moreAt?: HTMLElement | null;
   /** Short, the Explanation stands open with no "More" (`InfoTabsDisclosure`). */
-  standsShort?: boolean;
+  standsShort?: boolean | "wait";
 }
 
 export function ProvenanceInfoTabs({

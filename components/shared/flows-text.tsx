@@ -7,7 +7,8 @@ import { ExplainBullet } from "@/components/shared/explain-groups";
 import { Term } from "@/components/shared/term";
 import { CT } from "@/lib/shared/ctoken-flows";
 import { restOf, type FlowPhrase, type FlowPhrases, type FlowSums, type HeldNow } from "@/lib/shared/flow-sums";
-import { formatFlowUsd, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { listWords } from "@/lib/shared/flows-sum";
+import { formatFlowUsd, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 
 export const nEvents = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
 
@@ -90,8 +91,10 @@ export function FlowsBullets({
   const debtOut = parts(phrases.debtOut);
   const named = new Set([...phrases.collIn, ...phrases.collOut, ...phrases.debtIn, ...phrases.debtOut].map(([b]) => b));
   const whole = Object.keys(sums).every((b) => named.has(b));
-  const closes = (side: keyof HeldNow, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
-    held && whole ? rest(restOf(sums, into, out, held[side]), held[side], word) : null;
+  const closes = (side: FlowSide, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
+    held && whole && !held.gone?.some((g) => g.side === side)
+      ? rest(restOf(sums, into, out, held[side]), held[side], word)
+      : null;
   const noColl = held?.collateral === null && collIn.length > 0;
   const noDebt = held?.debt === null && debtIn.length > 0;
   const lead = <>Over its {lifetimeMarked ? <Term note="lifetime-flows">lifetime</Term> : "lifetime"}, this position</>;
@@ -110,6 +113,16 @@ export function FlowsBullets({
           {debtOut.length > 0 && <>; {listed(debtOut)}</>}.{closes("debt", phrases.debtIn, phrases.debtOut, "owed")}
         </ExplainBullet>
       )}
+      {(["collateral", "debt"] as const).map((side) => {
+        const gone = held?.gone?.filter((g) => g.side === side) ?? [];
+        return gone.length > 0 ? (
+          <ExplainBullet key={side}>
+            At the latest block it {side === "debt" ? "owes" : "holds"} no {listWords(gone.map((g) => g.symbol))},
+            though the last event here left some, so these amounts are not compared with what it{" "}
+            {side === "debt" ? "owes" : "holds"} now.
+          </ExplainBullet>
+        ) : null;
+      })}
       {held && !whyGiven && (noColl || noDebt) && (
         <ExplainBullet>
           What it {noColl && noDebt ? "holds and owes" : noColl ? "holds" : "owes"} now has no full dollar figure, so
@@ -164,8 +177,8 @@ export function PricingBullets({
     <>
       {nearest > 0 && (
         <ExplainBullet>
-          {nEvents(nearest)} {why} {nearest === 1 ? "its block takes" : "their blocks take"} the nearest price in time
-          on {nearest === 1 ? "its" : "their"} {of}.
+          {nEvents(nearest)} {why} {nearest === 1 ? "its block takes" : "their blocks take"} the nearest price on{" "}
+          {nearest === 1 ? "its" : "their"} {of}, within 7 days.
         </ExplainBullet>
       )}
       {noFigure > 0 && (

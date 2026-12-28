@@ -431,6 +431,7 @@ export default function CompoundPositionView({
   return (
     <UnseenDebtProvider debts={cardView == null ? [] : unlistedOf(cardView, live, history, compoundLifeOf(flows))}>
       <CompoundV3PositionPage
+        liveOut={!chainSettled}
         wallet={wallet}
         market={cometMarket}
         heading={topRow}

@@ -18,7 +18,7 @@ export const TERM_NOTES = {
   "interest-between-events": {
     title: "Interest between events",
     text: [
-      "Interest builds up all the time, and no event records it. It is the balance just before an event less the balance just after the one before it. In dollars, it takes the price at the later event.",
+      "Interest builds up all the time, and no event records it. Interest between two events is the balance just before the later one less the balance just after the earlier one. In dollars, it takes the price at the later event.",
     ],
   },
   "prices-between-events": {

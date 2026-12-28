@@ -52,7 +52,7 @@ async function readIn(prose: HTMLElement): Promise<void> {
 
 const PART: Record<Lack["of"], string> = {
   more: "The part under More",
-  some: "Some of the text under More",
+  some: "Some of this text",
   note: "Part of the summary",
 };
 
