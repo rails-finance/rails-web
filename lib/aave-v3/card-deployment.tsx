@@ -93,8 +93,8 @@ const INTEREST_WHAT: Record<Side, string> = {
 /** Where each side's interest starts, and what it leaves to the Lifetime flows panel. */
 const INTEREST_CAVEAT: Record<Side, string> = {
   supply:
-    "Per reserve, the interest since the balance last started from zero; a balance under a cent counts as zero. Interest from before that start left with earlier withdrawals; the Lifetime flows panel counts all of it.",
-  debt: "Per reserve, the interest since the debt last started from zero; a debt under a cent counts as zero. Interest from before that start was repaid; the Lifetime flows panel counts all of it.",
+    "Per reserve, the interest since the balance last started from zero; a balance under a cent counts as zero. Interest from before that start left with earlier withdrawals; the Lifetime flows panel counts all of it, each stretch at its price then.",
+  debt: "Per reserve, the interest since the debt last started from zero; a debt under a cent counts as zero. Interest from before that start was repaid; the Lifetime flows panel counts all of it, each stretch at its price then.",
 };
 
 /** The dollar receipts every deployment shares: what changes is the oracle,

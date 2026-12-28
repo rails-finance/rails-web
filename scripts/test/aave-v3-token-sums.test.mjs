@@ -202,17 +202,17 @@ test("supply used to repay is on both sides: a way out of the supply, and part o
   assert.equal(data.collateral.priceChange.usd, 60_000);
   const said = words(data);
   assert.match(said, /supplied \$200K; \$80K used to repay debt\. Price moves added \$60K, leaving \$180K supplied\./);
-  assert.match(said, /Borrowed \$100K, then \$100K repaid \(\$80K of it from its own supply\)/);
+  assert.match(said, /Borrowed \$100K, then \$100K repaid \(\$80K of it from its supply\)/);
 });
 
 test("repaid from supply alone, and beside a debt swap", () => {
   const of = (o) => words(computeAaveV3Economics(sixty, [], undefined, [used(o)], []));
   const all = { borrowed: 40, repaid: 40 };
   const legs = { supplied: at(100), borrowed: at(40), repaid: at(40), usedToRepay: at(40) };
-  assert.match(of({ ...all, atEvent: legs }), /then \$80K repaid from its own supply, leaving nothing owed/);
+  assert.match(of({ ...all, atEvent: legs }), /then \$80K repaid from its supply, leaving nothing owed/);
   const swap = { repaid: 45, repaidBySwap: 5 };
   const both = { ...used().atEvent, repaid: at(45), repaidBySwap: at(5) };
-  assert.match(of({ ...swap, atEvent: both }), /\(\$80K of it from its own supply and \$10K by debt swaps\)/);
+  assert.match(of({ ...swap, atEvent: both }), /\(\$80K of it from its supply and \$10K by debt swaps\)/);
 });
 
 test("the page's rows and the route's sums give the same supply used to repay", async () => {

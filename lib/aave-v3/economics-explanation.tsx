@@ -128,7 +128,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     valued,
   );
   const repaidBy = [
-    { usd: debtRepaidFromSupply, words: "from its own supply" },
+    { usd: debtRepaidFromSupply, words: "from its supply" },
     { usd: debtRepaidBySwap, words: "by debt swaps" },
   ].filter((p) => p.usd > 0);
   const interest = data.debt.interest && data.debt.interest.amount > 0 ? data.debt.interest : null;
@@ -430,10 +430,10 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     items.push(
       <span key="token-units">
         {noNear
-          ? `Bars are shown in token units rather than USD because ${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it.`
+          ? `These amounts are in tokens because ${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it.`
           : notRead
             ? `These amounts are in tokens because the price at an event of ${listWords(notRead)} was not read.`
-            : `Bars are shown in token units rather than USD because ${label} has no on-chain price captured for one or more of the assets involved.`}
+            : `These amounts are in tokens because ${label} has no on-chain price captured for one or more of the assets involved.`}
       </span>,
     );
   }

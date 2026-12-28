@@ -2,7 +2,7 @@
 // each stretch between two of a balance's events is valued at the oracle price
 // of the day that ended it, or the nearest within 7 days. The day rows of the
 // Lifetime flows read state each balance with its reserve's index, so they
-// cover rows the page does not hold; the page's own rows state it exactly.
+// cover rows the page does not hold; the page's rows state it exactly.
 
 import type { FlowSeries } from "../api/fetch-aave-v3-flow-series";
 import type { AaveLaneInterest } from "./lane-interest";
