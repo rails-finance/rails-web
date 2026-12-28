@@ -671,7 +671,7 @@ test("an event with no feed price takes the nearest within 7 days, else it has n
   assert.ok(gaps.length > 0 && gaps.every(([, p]) => Number.isNaN(p)), "a day with none is a gap");
 });
 
-test("today's price reaches back 7 days, and with no live read the last one is named with its day", () => {
+test("today's price reaches back 7 days, and with no live read today takes one within 7 days or none", () => {
   const f = fx("busiest");
   const live = polarisFlowLive(f.chain)!;
   const rows = polarisFlowRows(events(f));
@@ -681,12 +681,31 @@ test("today's price reaches back 7 days, and with no live read the last one is n
   assert.equal(from(5).priceFrom, "today");
   assert.equal(from(5).price, live.price);
   assert.equal(from(9).priceFrom, "none");
-  // The last row unpriced, no live read: the newest price there is, dated.
+  // No live read: the nearest price within 7 days of now, dated; past that, none
+  // at the live stop or in the bars.
   const one = rows.map((r, k) => ({ ...r, price: k === last ? null : r.price }));
+  const nowIn = (days: number) => {
+    const now = rows[last - 1].ts + days * DAY;
+    const rp = replayPolaris(one, null, now);
+    const t = polarisFlowTimeline(rp, { stable: "USDp", now, open: true, live: null })!;
+    const m = buildFlowModel(t)!;
+    return { rp, t, st: stateAt(m, m.liveStop), today: Math.floor(now / DAY) };
+  };
+  assert.ok(rows[last].ts - rows[last - 1].ts < 5 * DAY, "the last two events are near");
+  const soon = nowIn(6);
+  assert.ok(
+    near(soon.t.live.collateralUsd, soon.rp.replayed[last].coll * one[last - 1].price! * soon.rp.grain, 1e-9),
+    "the last price",
+  );
+  assert.ok(soon.t.live.unsure!.some((u) => u.why.includes("its current price was not read")));
+  for (const days of [9, 60]) {
+    const late = nowIn(days);
+    assert.equal(late.t.todayPrices!.coll, undefined, `${days} days on: no price today`);
+    assert.ok(Number.isNaN(late.t.dailyPrices!.coll.find(([d]) => d === late.today)![1]), "a gap today");
+    assert.ok(late.st.collateral.bar[0]?.unpriced?.length, "the held bar draws no figure");
+    assert.ok(late.st.debt.now > 0, "the debt keeps its own");
+  }
   const o = { stable: "USDp", now: f.now, open: true, live: null };
-  const t = polarisFlowTimeline(replayPolaris(one, null, f.now), o)!;
-  assert.ok(near(t.live.collateralUsd, replay(f).replayed[last].coll * one[last - 1].price! * replay(f).grain, 1e-9));
-  assert.ok(t.live.unsure!.some((u) => u.why.includes("its current price was not read")));
   // No price at all: no figure, never 0 as a price.
   const bare = polarisFlowTimeline(replayPolaris(lone, null, f.now), o)!;
   assert.equal(bare.live.assets!.find((a) => a.side === "collateral")!.unpriced, true);

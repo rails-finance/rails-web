@@ -7,7 +7,8 @@
 // market's stablecoin (USDp or GOLDp, `FlowTimeline.unit`): the debt at its
 // face, and each pETH flow converted at the market's own price feed at the
 // row's block (`priceAtBlock.pethInDebt`, the oracle-at-block lane), the price
-// the protocol holds the debt against.
+// the protocol holds the debt against. A row with none stored takes the nearest
+// within 7 days (lib/shared/near-price.ts), else it has no figure.
 //
 // Legs. Every CDPUpdated states the resulting collateral and debt and every
 // leg that produced them, and the identity is exact (rails-ops
@@ -679,9 +680,10 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
   // Now: the live read's entire figures, else the last row's.
   const nowColl = open ? (live?.entireColl ?? last.coll) : 0;
   const nowDebt = open ? (live ? Math.max(0, live.entireDebt) : last.debt) : 0;
-  // With no live price, the last one there is, named with its day.
-  const lastRead = livePrice == null && open ? (feedReads(replayed, null, o.now, o.daily).at(-1) ?? null) : null;
-  const pricedNow = livePrice ?? lastRead?.price ?? null;
+  // With no live price, the nearest within 7 days of now, named with its day.
+  const nearNow =
+    livePrice == null && open ? (nearestRead(feedReads(replayed, null, o.now, o.daily), o.now).read ?? null) : null;
+  const pricedNow = livePrice ?? nearNow?.price ?? null;
   const priceNow = (pricedNow ?? 0) * G;
 
   // The collateral's price: the store's on each completed day, each event
@@ -701,6 +703,12 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
     stands.push([d, r.near ?? null]);
   }
   if (livePrice != null) collObs.set(today, livePrice * G);
+  // An open position with no price near today has a gap there: the last one
+  // does not carry onto it.
+  else if (open && !collObs.has(today)) {
+    collObs.set(today, nearNow ? nearNow.price * G : Number.NaN);
+    stands.push([today, nearNow?.day ?? null]);
+  }
   // Each side's index at each day's close (or now): the straight line from
   // the day's last row to what the next row stated before its act, or after
   // the last row to the live read. The stablecoin is one grain a token.
@@ -740,12 +748,12 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
       collateralUsd: open ? nowColl * priceNow : 0,
       debtUsd: open ? nowDebt * G : 0,
       assets,
-      ...(lastRead && nowColl > 0
+      ...(nearNow && nowColl > 0
         ? {
             unsure: [
               {
                 side: "collateral" as const,
-                why: `${PETH_SYMBOL} is valued at the feed's price of ${formatDate(lastRead.day * DAY_S)}: its current price was not read.`,
+                why: `${PETH_SYMBOL} is valued at the feed's price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
               },
             ],
           }
