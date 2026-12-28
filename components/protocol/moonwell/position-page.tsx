@@ -49,11 +49,8 @@ export function MoonwellPositionPage({ wallet, read, flows, levels, ...page }: M
               ...flows,
               after,
               levels,
-              explanation: (
-                <FlowsText>
-                  <MoonwellFlowsNote facts={flows.facts} />
-                </FlowsText>
-              ),
+              explanation: <MoonwellFlowsNote facts={flows.facts} />,
+              inText: "all",
               learnMore: moonwellFlowsContent(),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import { ctokenSums, type CTokenSums } from "@/lib/shared/ctoken-sums";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
@@ -87,8 +88,7 @@ export interface MoonwellFlowsFacts {
   liquidations: number;
   transfersIn: number;
   transfersOut: number;
-  /** Whether the live read set today's balances. */
-  live: boolean;
+  sums: CTokenSums;
   /** "store": days between events at the daily store's price; "carried":
    *  the store did not answer, so each market keeps its last event's price. */
   between: "store" | "carried";
@@ -307,10 +307,10 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       liquidations: replay.replayed.filter((r) => r.ev.kind === "liquidation" && r.legs.length > 0).length,
       transfersIn: has(CT.received),
       transfersOut: has(CT.sent),
-      live: live != null,
+      sums: ctokenSums(replay.replayed),
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, live, dailyPrices]);
+  }, [replay, rows, dailyPrices]);
   const state: FlowsRead = p.pending
     ? "reading"
     : p.wholeEvents == null && fetched.read !== "done"

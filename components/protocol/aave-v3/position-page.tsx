@@ -85,7 +85,7 @@ export function AaveV3PositionPage({
               after,
               levels,
               explanation: aaveV3EconomicsExplanation(tower),
-              inText: true,
+              inText: "flows",
               learnMore: aaveV3EconomicsContent({}, tower),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }

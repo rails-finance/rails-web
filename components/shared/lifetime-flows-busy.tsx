@@ -390,10 +390,10 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
 
 /** The Totals bullets: "Deposited $2.5M, borrowed $2.3M, 92 transactions",
  *  "Turned over about 4 times", "over the days with a price" where some have none. */
-export function FlowsTotalsBullets({ t, newOnly = false }: { t: FlowsTotalsData; newOnly?: boolean }) {
-  // `newOnly`: under text that states the flows, on a page whose info bar
-  // counts the events. An inflow that leaves events out still says so.
-  const sums = !newOnly || t.depositedLeft || t.borrowedLeft;
+export function FlowsTotalsBullets({ t, said }: { t: FlowsTotalsData; said?: "flows" | "all" }) {
+  // `said`: under text that states the flows, on a page whose info bar counts
+  // the events. An inflow that leaves events out says so, unless the text does.
+  const sums = !said || (said === "flows" && (t.depositedLeft || t.borrowedLeft));
   const fig = (v: string, what: string, span: SumSpan | undefined) => (
     <Prov info={throughputProv(what, v, t.priced, t.formula, span)}>
       <span className="font-medium tabular-nums">{v}</span>
@@ -412,7 +412,7 @@ export function FlowsTotalsBullets({ t, newOnly = false }: { t: FlowsTotalsData;
             </>
           )}
           {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`}
-          {!newOnly && (
+          {!said && (
             <>
               ,{" "}
               <span className="whitespace-nowrap">

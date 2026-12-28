@@ -15,6 +15,18 @@ export interface TermNote {
 }
 
 export const TERM_NOTES = {
+  "interest-between-events": {
+    title: "Interest between events",
+    text: [
+      "Interest builds up all the time, and no event records it. It is the balance just before an event less the balance just after the one before it. In dollars, it takes the price at the later event.",
+    ],
+  },
+  "prices-between-events": {
+    title: "Prices between events",
+    text: [
+      "An event is valued at the oracle's price at its block. A day with no event takes the oracle's price at the end of that day, and today takes the latest one. Where the daily prices are not in hand, the last event's price stands until the next.",
+    ],
+  },
   "lifetime-flows": {
     title: "Lifetime flows",
     text: [

@@ -69,6 +69,24 @@ test("over every event the strip's marks are the whole history's; over nothing t
   assert.equal(ctokenFlowMarks(replay, opts, new Set()), null);
 });
 
+test("the text's amounts are the bars' lines, line by line", async () => {
+  const { ctokenSums } = await import(ROOT + "lib/shared/ctoken-sums.ts");
+  const { CT } = await import(ROOT + "lib/shared/ctoken-flows.ts");
+  for (const name of ["sample", "closed", "unpriced"]) {
+    const { replay, timeline } = flowsOf(name);
+    const sums = ctokenSums(replay.replayed);
+    const { cum } = buildFlowModel(timeline).rows.at(-1);
+    assert.ok(Object.keys(sums).length > 0, name);
+    for (const [line, bucket] of Object.entries(CT))
+      assert.ok(
+        Math.abs((sums[line] ?? 0) - (cum[bucket] ?? 0)) < 0.01,
+        `${name}: ${line} ${sums[line]} ${cum[bucket]}`,
+      );
+  }
+  // A line with no priced event states no amount.
+  assert.deepEqual(ctokenSums([{ price: 0, legs: [{ bucket: CT.supplied, amount: 5 }] }]), { supplied: null });
+});
+
 test("a fixture answers for its own account alone, and never in production", async () => {
   assert.equal(moonwellPageFixturePath("sample", { NODE_ENV: "production" }, REPO), null);
   assert.equal(moonwellPageFixturePath("other", { NODE_ENV: "development" }, REPO), null);
