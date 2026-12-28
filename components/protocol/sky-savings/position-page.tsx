@@ -79,6 +79,7 @@ export function SkySavingsPositionPage({
         over,
         after: SKY_READ_AFTER,
         explanation: skyFlowsExplanation(position, totals, checkedBlock),
+        inText: "all",
         learnMore: skyFlowsContent(),
         againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
       }}
