@@ -653,6 +653,17 @@ export const positionPrincipalProv = (sym: string): Provenance => ({
   via: `${MAPLE_VIA} · Σ ±assets across Deposit/Withdraw/RequestProcessed logs · deploy → head`,
 });
 
+/** Position-card count of the withdrawal requests the wallet made. */
+export const requestCountProv = (): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: { kind: "recompute", text: "Count the wallet's Withdrawal requested rows in the timeline, in every pool" },
+  summary:
+    "Withdrawal requests this wallet made. A count of its RequestCreated logs across the pools, including requests it later cancelled.",
+  contract: { name: "Maple WithdrawalManager (queue)", address: "" },
+  via: `${MAPLE_VIA} · count of RequestCreated logs`,
+});
+
 /** Closed-card peak: the highest share balance the wallet ever held. */
 export const peakSharesProv = (poolSym: string): Provenance => ({
   kind: "chain-derived",

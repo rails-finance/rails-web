@@ -42,6 +42,7 @@ import {
   poolExitRateProv,
   peakSharesProv,
   peakDepositedProv,
+  requestCountProv,
 } from "@/lib/maple/event-provenance";
 import { mapleExitAssets } from "@/lib/maple/exit-value";
 import { maplePositionContent } from "@/lib/maple/position-content";
@@ -231,10 +232,15 @@ function PeakDepositedLines({ lines }: { lines: MaplePeakAmount[] }) {
 function requestValue(requestCount: number, cancelledRequests?: number): ReactNode {
   const n = requestCount;
   const c = cancelledRequests ?? 0;
-  if (c <= 0 || c > n) return String(n);
+  const count = (
+    <Prov info={requestCountProv()} value={String(n)}>
+      {n}
+    </Prov>
+  );
+  if (c <= 0 || c > n) return count;
   return (
     <>
-      <PanelFigure>{n}</PanelFigure>, {c === n ? (n === 1 ? "cancelled" : "all cancelled") : `${c} cancelled`}
+      <PanelFigure>{count}</PanelFigure>, {c === n ? (n === 1 ? "cancelled" : "all cancelled") : `${c} cancelled`}
     </>
   );
 }

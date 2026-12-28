@@ -1865,6 +1865,15 @@ async function verifyFamilyOnce(
   if (!lands && !(await verifyViewInTimeline(name, link, decodedId, linkFrom))) return null;
 
   // ── Check 5: a fabricated id renders the notice, no card, no error ───
+  // Lido's page reads the event an address names, so an id with no event is
+  // an address with no page.
+  if (name === "lido") {
+    const gone = await hostFetch(`${BASE}${fakeEventPath}`);
+    check(`${name}: a fabricated id's address answers 404`, gone.status === 404, String(gone.status));
+    const words = await gone.text();
+    check(`${name}: and says there is no page at it`, words.includes("There is no page at this address"));
+    return { positionPath, decodedId, link };
+  }
   const { ctx: nfCtx, page: nfPage, errors: nfErrors } = await open(1280, `${BASE}${fakeEventPath}`);
   // The notice is drawn once the history is in and the id is known to be
   // absent, so this waits for the notice rather than for 400 ms — the same

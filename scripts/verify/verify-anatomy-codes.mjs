@@ -211,10 +211,15 @@ const PANE_FAMILIES = new Set([
   "yearn-vaults",
 ]);
 /** A pinned position whose first row draws cells and no sheet, and the label
- *  of one: Frankencoin's is a Challenge Started row. */
-const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
+ *  of one: Frankencoin's is a Challenge Started row, PWN's a claim. */
+const FIRST_ROW_CELL = {
+  frankencoin: "Collateral challenged",
+  pwn: "Credit · principal",
+  "alchemix-v2": /^(Deposit|Withdraw) \(shares\)/,
+  "alchemix-transmuter": /^(Paid out|Deposited)/,
+};
 /** Families whose Figures has no second row of tabs (lib/shared/figure-tabs.ts). */
-const ONE_FIGURES_TAB = new Set(["sky-savings", "yearn-vaults", "maple", "alchemix-v2", "alchemix-transmuter"]);
+const ONE_FIGURES_TAB = new Set(["sky-savings", "yearn-vaults", "maple", "pwn", "alchemix-v2", "alchemix-transmuter"]);
 const paneCodes = (width, family) => [
   ...["Z1", "Z2", "Z3.2", "Z3.5", "Z4"],
   ...(width < 768 ? ["Z3.3", "Z3.6", "Z3.6.1", "Z3.6.2"] : ["Z3", "Z3.1"]),
