@@ -99,7 +99,7 @@ export const ALCHEMIX_FIRST_VIEW = {
   liquidatedOnce: (on: string) => `It was liquidated in part on ${on}.`,
   liquidatedOften: (n: number, on: string) => `It has been liquidated in part ${n} times, last on ${on}.`,
   earlier: (closed: string, from: string) =>
-    `It was emptied on ${closed} and opened again on ${from}. The figures here start from then.`,
+    `It was emptied on ${closed} and opened again on ${from}. The figures in this summary start from then.`,
   earlierLiquidated: (when: string) => `Before that it was liquidated ${when}.`,
   v2: "{account} is this owner's account from before Alchemix V3, moved here in April 2026.",
   /** Over an ended position's timeline. */
