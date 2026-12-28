@@ -139,6 +139,7 @@ import type { PlaceFilter } from "@/lib/api/fetch-timeline-place";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 /** One empty list, so a page with no Size keeps the same dims every render. */
+const NO_KEYS: string[] = [];
 const NO_SIZE_DIMS: readonly TimelineSizeDim[] = [];
 
 /** One row of a SERVED timeline in display order: an event (with its index in
@@ -589,12 +590,23 @@ export function useTimelineEvents(
   const defaultHidden = useMemo(() => DEFAULT_HIDDEN_ACTIONS[protocolKey] ?? [], [protocolKey]);
 
   const [hiddenActions, setHiddenActions] = useState<string[]>(defaultHidden);
-  const [hiddenAssets, setHiddenAssets] = useState<string[]>([]);
+  const [storedAssets, setHiddenAssets] = useState<string[]>([]);
   const [hiddenCounterparties, setHiddenCounterparties] = useState<string[]>([]);
   const [hiddenVersions, setHiddenVersions] = useState<string[]>([]);
   const [hiddenPlaces, setHiddenPlaces] = useState<string[]>([]);
   const [dateRange, setDateRange] = useState<[number, number] | null>(null);
   const [sizeRanges, setSizeRanges] = useState<SizeRanges>(NO_SIZE);
+  // A saved link or entry can hide an asset on a timeline whose rows name none
+  // (`ASSET_MENU`). No menu there shows or clears it, so it hides nothing.
+  const namesNoAsset = useMemo(
+    () =>
+      (events.length > 0 || (servedRows?.length ?? 0) > 0) &&
+      !win.opening?.byAsset?.length &&
+      !events.some((e) => getEventAssetKeys(e).length > 0) &&
+      !servedRows?.some((r) => r.kind === "folder" && r.folder.legs.some((l) => l.symbol)),
+    [events, servedRows, win.opening],
+  );
+  const hiddenAssets = namesNoAsset ? NO_KEYS : storedAssets;
   const sizeDims = useMemo(() => featureOn(size) ?? NO_SIZE_DIMS, [size]);
   // The sides as one string, so the restore below re-runs on a change of the
   // sides offered and never on a new array of the same ones.
@@ -707,12 +719,18 @@ export function useTimelineEvents(
     try {
       localStorage.setItem(
         `rails-ui-${storageKey}`,
-        JSON.stringify({ hiddenActions, hiddenAssets, hiddenCounterparties, hiddenVersions, hiddenPlaces }),
+        JSON.stringify({
+          hiddenActions,
+          hiddenAssets: storedAssets,
+          hiddenCounterparties,
+          hiddenVersions,
+          hiddenPlaces,
+        }),
       );
     } catch {
       /* storage full / unavailable — non-fatal */
     }
-  }, [storageKey, hydrated, hiddenActions, hiddenAssets, hiddenCounterparties, hiddenVersions, hiddenPlaces]);
+  }, [storageKey, hydrated, hiddenActions, storedAssets, hiddenCounterparties, hiddenVersions, hiddenPlaces]);
 
   // Mirror the view into the URL after the visitor's first live toggle. Only ever a
   // non-default value is written, matching the listing driver's

@@ -20,7 +20,8 @@ import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position"
  *  `emptied` is the sample where the Pool finds neither side, `debt-not-listed`
  *  one whose events show no debt and whose Pool read finds one, `no-debt`
  *  one where both show none; `notes-groups` has market notes, two groups and a
- *  day of several events; `price-moves` is the sample with only the assets its
+ *  day of several events; `long-groups` is that account with more groups, some
+ *  one after another and one as its oldest row; `price-moves` is the sample with only the assets its
  *  events moved, each priced at its event, and with its interest. */
 export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
@@ -32,6 +33,7 @@ export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "debt-not-listed",
   "no-debt",
   "notes-groups",
+  "long-groups",
   "price-moves",
 ]);
 

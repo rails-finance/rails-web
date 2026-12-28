@@ -34,6 +34,7 @@ async function open({
   uneven = false,
   /** The list draws no rows ahead of the reader (`useRowsAhead`), which it does on an idle page. */
   busy = false,
+  odd = false,
 } = {}) {
   const { ctx, page } = await openPage(browser, {
     html: shell(uneven ? css + UNEVEN : css),
@@ -44,8 +45,8 @@ async function open({
     await page.evaluate(() => localStorage.setItem("timeline-display-v3", JSON.stringify({ syncTimeline: true })));
   if (busy) await page.evaluate(() => (window.requestIdleCallback = () => 0));
   await page.evaluate(
-    ([n, p, k, f, l]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l),
-    [count, paged, at, foot, loose],
+    ([n, p, k, f, l, o]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l, o),
+    [count, paged, at, foot, loose, odd],
   );
   const read = () =>
     page.evaluate(() => {
@@ -96,9 +97,11 @@ async function open({
         },
         [ms, most],
       ),
-    /** Presses the group's pill and waits for its members. */
+    /** Display's "Group like events". */
+    group: (on) => page.evaluate((g) => window.t.group(g), on),
+    /** Turns the grouping off and waits for the group's events. */
     show: async () => {
-      await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+      await page.evaluate(() => window.t.group(false));
       return until((r) => r.drawn > 0);
     },
     /** Chooses the row under the group. */
@@ -281,17 +284,61 @@ for (const sync of [false, true])
     },
   );
 
+for (const [sync, width] of [
+  [false, 1440],
+  [false, 390],
+  [true, 1440],
+])
+  test(
+    `grouping switched off and on keeps the reader's place, at ${width}${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      const { ctx, page, group, read, step, until } = await open({ paged: true, count: 900, sync, width });
+      await step(-1);
+      await until((r) => r.at === "group" && r.seen);
+      await page.waitForTimeout(600);
+      const top = () =>
+        page.evaluate(() => Math.round(document.querySelector("[data-pane-at]").getBoundingClientRect().top));
+      const was = await top();
+      // The group is one row, which nothing opens, and its name says its size.
+      const row = await page.evaluate(() => {
+        const card = document.querySelector('[data-group-frame="whole"] [data-pane-card]');
+        return {
+          name: [card, ...card.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label")).join(" | "),
+          pills: document.querySelectorAll("[data-group-pill]").length,
+        };
+      });
+      assert.match(row.name, /900 .*#/);
+      assert.equal(row.pills, 0);
+      const { asked } = await read();
+      await group(false);
+      assert.equal((await until((r) => r.at === 900)).at, 900);
+      await page.waitForTimeout(600);
+      assert.ok(Math.abs((await top()) - was) <= 2, `off: ${was} then ${await top()}`);
+      assert.ok((await read()).asked <= asked + 1);
+      await group(true);
+      assert.equal((await until((r) => r.at === "group")).at, "group");
+      await page.waitForTimeout(600);
+      assert.ok(Math.abs((await top()) - was) <= 2, `on: ${was} then ${await top()}`);
+      await ctx.close();
+    },
+  );
+
+test("a group left before its turn is not read, and one read at a time", { skip }, async () => {
+  const { ctx, page } = await open({ count: 300 });
+  assert.deepEqual(await page.evaluate(() => window.t.turns()), { asked: ["a", "c", "b"], most: 1 });
+  await ctx.close();
+});
+
 test("a step into a group whose first read failed asks for it again", { skip }, async () => {
   const { ctx, page, fail, step, until } = await open({ paged: true });
   await fail();
-  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+  await page.evaluate(() => window.t.group(false));
   await until((r) => r.part);
   assert.match(
     await page.evaluate(() => document.querySelector('[data-group-page="failed"]').textContent),
     /Try again/,
   );
-  await step(-1);
-  await until((r) => r.at === "group");
   await step(-1);
   assert.equal((await until((r) => r.at === COUNT)).at, COUNT);
   await ctx.close();
@@ -308,10 +355,10 @@ for (const sync of [false, true])
         sync,
       });
       await show();
-      await under();
-      await until((r) => r.at === "row");
       await hurry(600);
       await hang(true);
+      await under();
+      await until((r) => r.at === "row");
       await step(1);
       const { asked } = await until((r) => r.part);
       // The next step waits for the same read.
@@ -350,7 +397,7 @@ for (const press of [true, false])
       await until((r) => r.at === "group");
       await hurry(600);
       await hang(true);
-      await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+      await page.evaluate(() => window.t.group(false));
       await until((r) => r.asked === 1);
       await step(-1);
       await until((r) => r.part);
@@ -617,34 +664,31 @@ test("a filter taken off brings the chosen day's row into view after the reader 
   await ctx.close();
 });
 
-test("members the reader presses for open where the press was", { skip }, async () => {
-  const { ctx, page, show } = await open({ paged: true, count: 900 });
+test("events read as the reader comes to them leave the rows on screen where they stood", { skip }, async () => {
+  const { ctx, page, show, hang, release, read, until } = await open({ paged: true, count: 900 });
   await show();
   const top = () =>
     page.evaluate(() => {
-      const last = [...document.querySelectorAll("[data-group-members] > [data-event-id]")].find(
-        (e) => parseInt(e.dataset.eventId.split(":")[2], 16) === 401,
-      );
+      const last = document.querySelector(`[data-event-id="${window.t.id(401)}"]`);
       return last && Math.round(last.getBoundingClientRect().top);
     });
-  const button = page.locator('[data-group-page-side="older"] button');
-  for (let i = 0; i < 5; i++) {
-    await button.evaluate((b) => window.scrollBy(0, b.getBoundingClientRect().top - 400));
+  await hang(true);
+  const { asked } = await read();
+  for (let i = 0; i < 6; i++) {
+    await page.evaluate(() => {
+      const part = document.querySelector('[data-group-page-side="older"]');
+      window.scrollBy({ top: part.getBoundingClientRect().top - 400, behavior: "instant" });
+    });
     await page.waitForTimeout(200);
   }
-  // The row under the button is the one chosen, both in view.
-  await page.evaluate(() => {
-    const group = document.querySelector("[data-flow-folder]");
-    [...document.querySelectorAll("[data-pane-card]")]
-      .find((c) => !group.contains(c) && group.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)
-      .setAttribute("data-pane-at", "");
-  });
+  await until((r) => r.asked > asked);
   const was = await top();
   assert.ok(was > 200 && was < 400, `the last member held at ${was}`);
-  await button.click();
+  await release();
   await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
   await page.waitForTimeout(400);
   assert.ok(Math.abs((await top()) - was) <= 2, `${was} then ${await top()}`);
+  assert.equal((await read()).asked, asked + 1);
   await ctx.close();
 });
 
@@ -686,6 +730,25 @@ test("with the timeline synced, a step up from the history's foot is to the next
   await ctx.close();
 });
 
+test("a filter that hides a group's newest event breaks the line over the rest", { skip }, async () => {
+  const { ctx, page, step, until } = await open({ count: 6, foot: true, odd: true });
+  try {
+    await page.evaluate(() => window.t.filter("borrow"));
+    await step("oldest");
+    await until((r) => r.asked === 1);
+    await page.waitForFunction(() => document.querySelectorAll('[data-event-id^="transfer_out:0xb397"]').length >= 5);
+    const over = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("[data-event-id], [data-timeline-filter-gap]")];
+      const top = all.findIndex((e) => parseInt(e.dataset.eventId?.split(":")[2] ?? "0", 16) === 5);
+      return { top, mark: all[top - 1]?.hasAttribute("data-timeline-filter-gap") };
+    });
+    assert.ok(over.top > 0);
+    assert.equal(over.mark, true);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("the line ends once, at the list's last row", { skip }, async () => {
   const ends = (page) =>
     page.evaluate(() => {
@@ -704,16 +767,10 @@ test("the line ends once, at the list's last row", { skip }, async () => {
   try {
     await foot.page.waitForSelector("[data-spine-end]");
     assert.deepEqual(await ends(foot.page), once, "the oldest row a closed group");
-    const group = foot.page.locator("[data-group-frame]").last();
-    assert.ok(await openGroup(foot.page, group));
-    assert.deepEqual(await ends(foot.page), once, "the same group open");
-    assert.ok(
-      await foot.page.evaluate(() => {
-        const at = (sel) => [...document.querySelectorAll(sel)].pop().getBoundingClientRect();
-        return at("[data-spine-end-disc]").top > at("[data-group-pill]").bottom;
-      }),
-      "the disc stands under the open group's last pill",
-    );
+    await foot.group(false);
+    await foot.step("oldest");
+    assert.equal((await foot.until((r) => r.at === 1)).at, 1);
+    assert.deepEqual(await ends(foot.page), once, "the same group as its events");
     await foot.page.evaluate(() => window.t.filter("transfer_out"));
     await foot.page.waitForFunction(() => !document.querySelector("[data-group-frame]"));
     // A filtered list ends on the mark for the events it hides.
@@ -725,12 +782,24 @@ test("the line ends once, at the list's last row", { skip }, async () => {
   const none = { ends: 0, discs: 0, last: false };
   const paged = await open({ count: 900, foot: true, paged: true });
   try {
-    await paged.page.locator("[data-group-pill]").last().click();
-    const older = paged.page.locator('[data-group-page-side="older"] button');
-    await older.waitFor();
+    await paged.hang(true);
+    await paged.group(false);
+    await paged.until((r) => r.asked === 1);
+    assert.deepEqual(await ends(paged.page), none, "events of the group not read");
+    await paged.hang(false);
+    await paged.release();
+    await paged.until((r) => r.drawn > 0);
+    // The first press goes to the oldest event read, the next reads on.
+    await paged.step("oldest");
+    await paged.until((r) => r.at === 401);
     assert.deepEqual(await ends(paged.page), none, "older events of the group not read");
-    await older.evaluate((b) => b.click());
+    assert.match(
+      await paged.page.evaluate(() => document.querySelector('[data-group-page-side="older"]').textContent),
+      /400 older events not loaded/,
+    );
+    await paged.step("oldest");
     await paged.page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+    await paged.until((r) => r.at === 1);
     assert.equal((await ends(paged.page)).discs, 1, "every event of the group read");
   } finally {
     await paged.ctx.close();
@@ -739,7 +808,8 @@ test("the line ends once, at the list's last row", { skip }, async () => {
   try {
     // A pane that stands still draws a group a batch at a time.
     await batches.page.evaluate(() => (window.t.pane().still = true));
-    await batches.page.locator("[data-group-pill]").last().click();
+    await batches.group(false);
+    await batches.page.evaluate(() => document.querySelector("[data-group-page]").scrollIntoView());
     const more = batches.page.locator("[data-group-more] button");
     await more.waitFor();
     assert.deepEqual(await ends(batches.page), none, "events of the group still to show");
@@ -795,7 +865,7 @@ test("a read given up on fails later: the group still offers it, and asks anew",
   await until((r) => r.at === "group");
   await hurry(600);
   await hang(true);
-  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+  await page.evaluate(() => window.t.group(false));
   await until((r) => r.asked === 1);
   await step(-1);
   await until((r) => r.part);
@@ -810,21 +880,21 @@ test("a read given up on fails later: the group still offers it, and asks anew",
 });
 
 test("a verifier's group is drawn whole, or refused", { skip }, async () => {
+  // Beside a pane a group is one row, and its events are rows with the grouping off.
   const group = async (o) => {
-    const { page } = o;
-    const frame = page.locator('[data-group-frame="closed"]').first();
-    return { page, frame, el: await frame.elementHandle() };
+    assert.equal(await openGroup(o.page, o.page.locator("[data-group-frame]").first(), { tries: 1 }), false);
+    await o.group(false);
+    return o.page.locator('[data-group-frame="open"]').first().elementHandle();
   };
   // Read whole, and waited for.
   const all = await open({ count: 300 });
   await all.hang(true);
-  const one = await group(all);
-  const opening = openGroup(one.page, one.frame);
+  const opening = drawAllMembers(all.page, await group(all));
   await all.until((r) => r.asked === 1);
   await all.release();
-  assert.equal(await opening, true);
+  await opening;
   assert.equal((await all.read()).drawn, 300);
-  await restMembers(one.page);
+  await restMembers(all.page);
   await all.ctx.close();
   // A read that failed, one still out, and one with members left to read.
   for (const [how, why, of] of [
@@ -833,15 +903,14 @@ test("a verifier's group is drawn whole, or refused", { skip }, async () => {
     ["show", /400 members not read/, { paged: true, count: 900 }],
   ]) {
     const o = await open(of);
-    const { page, frame, el } = await group(o);
     if (how === "fail") await o.fail();
     if (how === "hang") await o.hang(true);
-    if (how === "show") await o.show();
-    else await openGroup(page, frame, { allMembers: false });
-    await assert.rejects(drawAllMembers(page, el, { wait: 1500 }), why);
+    const el = await group(o);
+    if (how === "show") await o.until((r) => r.drawn > 0);
+    await assert.rejects(drawAllMembers(o.page, el, { wait: 1500 }), why);
     if (of.paged) {
-      await drawAllMembers(page, el, { held: true });
-      assert.equal((await o.read()).drawn, 400);
+      await drawAllMembers(o.page, el, { held: true });
+      assert.ok((await o.read()).drawn >= 400);
     }
     await o.ctx.close();
   }
@@ -852,7 +921,7 @@ test("a read with no answer in a minute is given up, and Try again then asks ane
   const again = () => page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
   await hurry(500, 2500);
   await hang(true);
-  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+  await page.evaluate(() => window.t.group(false));
   assert.equal((await until((r) => r.part)).asked, 1);
   await hang(false);
   await again();
@@ -868,7 +937,7 @@ test("Try again on a read still out says again that it did not load", { skip }, 
   await until((r) => r.at === "group");
   await hurry(600);
   await hang(true);
-  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+  await page.evaluate(() => window.t.group(false));
   await until((r) => r.asked === 1);
   await step(-1);
   await until((r) => r.part);

@@ -5,6 +5,9 @@
 // events stand in one closed group whose pill states its members' numbers
 // (`data-group-lo`, `data-group-hi`). `reachRow` reads on from the gap that
 // holds the number until it holds it no more, then opens the group that does.
+// Beside a pane nothing opens a group: the caller turns grouping off first
+// (`ungroupBesidePane`), and the group's events are read where they stand, their
+// place naming their numbers ("Events 12 to 40 not loaded").
 //
 //   import { reachRow } from "./lib/reach-row.mjs";
 //   if (await reachRow(page, id, num)) await selectRow(page, id);
@@ -13,7 +16,7 @@
 // budget counts them; `reads` caps them.
 
 import { drawWholeList, restoreNearRows } from "../../lib/timeline-draw.mjs";
-import { CLOSED_GROUP, openGroup } from "./group-rows.mjs";
+import { CLOSED_GROUP, WAITING_GROUP, drawAllMembers, openGroup } from "./group-rows.mjs";
 
 /** The gap that holds number `n`: "reading", "failed", "idle", "too long"
  *  where nothing reads it, or null where no gap holds it. */
@@ -65,6 +68,16 @@ export async function reachRow(page, id, n, { reads = 12, timeout = 30_000 } = {
       n,
     );
     if (at >= 0) await openGroup(page, groups.nth(at), { allMembers: "held" }).catch(() => {});
+    for (const frame of await page.$$(WAITING_GROUP)) {
+      const holds = await frame.evaluate((el, n) => {
+        const said = /events? ([\d,]+)(?: to ([\d,]+))?/i.exec(
+          el.querySelector("[data-group-wait]")?.textContent ?? "",
+        );
+        const [lo, hi] = [said?.[1], said?.[2] ?? said?.[1]].map((v) => Number((v ?? "NaN").replace(/,/g, "")));
+        return lo <= n && n <= hi;
+      }, n);
+      if (holds) await drawAllMembers(page, frame, { held: true }).catch(() => {});
+    }
     return await row
       .waitFor({ state: "attached", timeout: 5000 })
       .then(() => true)
