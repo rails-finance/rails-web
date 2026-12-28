@@ -7,6 +7,7 @@ import { carriedBullet, FlowsBullets, stillOpen } from "@/components/shared/flow
 import { LIQUITY_V1_RECEIPT_READS } from "@/lib/liquity-v1/receipt-reads";
 import { flowSums, heldNow, type FlowPhrases, type FlowSums } from "@/lib/shared/flow-sums";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import { formatNum } from "@/lib/shared/format-event";
 import { LQ } from "@/lib/shared/liquity-flows";
 import { notAskedWords } from "@/lib/shared/not-asked";
 
@@ -88,6 +89,7 @@ export function LiquityFlowsNote({
         held={heldNow(timeline, now === "known")}
         lifetimeMarked
       />
+      {leftOverLine(timeline)}
       {now === "unread" && stillOpen(timeline) && NOT_COMPARED}
       {lives > 1 && <ExplainBullet>These amounts cover all {lives} lives of this Trove.</ExplainBullet>}
       {unpriced > 0 && (
@@ -101,6 +103,18 @@ export function LiquityFlowsNote({
       {gasEth > 0 && <ExplainBullet>The owner&apos;s transactions paid {fmtGasEth(gasEth)} ETH in gas.</ExplainBullet>}
     </ul>
   );
+}
+
+/** What was left over for the owner, in the collateral: the sum's dollars are the
+ *  event's, and the notice over the timeline has the amount only while its read answers. */
+function leftOverLine({ days }: Pick<FlowTimeline, "days">): ReactNode {
+  const legs = days.flatMap((d) => (d.legs ?? []).filter((l) => l.bucket === LQ.surplus && (l.amount ?? 0) > 0));
+  const amount = legs.reduce((n, l) => n + (l.amount ?? 0), 0);
+  return amount > 0 ? (
+    <ExplainBullet data-liquity-left-over="">
+      The collateral left over for the owner was {formatNum(amount, 4)} {legs[0].symbol}.
+    </ExplainBullet>
+  ) : null;
 }
 
 const NOT_COMPARED = (
@@ -209,6 +223,7 @@ export function LiquityV1FlowsNote({
         held={heldNow(timeline, read)}
         lifetimeMarked
       />
+      {leftOverLine(timeline)}
       {!read && stillOpen(timeline) && NOT_COMPARED}
       {life && life.of > 1 && (
         <ExplainBullet>
