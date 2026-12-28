@@ -87,6 +87,8 @@ export interface LidoLendFlowsNoteFacts {
 
 export function useLidoLendFlows(p: LidoLendFlowsInput): {
   timeline: FlowTimeline | null;
+  /** Why nothing is drawn, with the history read. */
+  undrawn: string | undefined;
   /** The flow history over these events alone, for the strip's marks. */
   over: (only: ReadonlySet<string>) => FlowTimeline | null;
   read: FlowsRead;
@@ -244,7 +246,7 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
       ...stated,
       // With a move left out, the supply now is not what the sums come to.
       now: held && stated.unrated ? { ...held, supply: null } : held,
-      ...(p.open && held?.supply && vaultSupply ? { supplyBlock: vaultSupply.block } : {}),
+      ...(p.open && held?.supply && vaultSupply && !stated.unrated ? { supplyBlock: vaultSupply.block } : {}),
       todayUnread: held ? Object.values(held).includes(null) : p.liveFailed === true,
       roles: replay.roles,
       priced: collFlows.length - near - none,
@@ -258,5 +260,6 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
       vault: (wholeRows ?? []).some((f) => f.row.side === "vault"),
     };
   }, [replay, prices, missed, wholeRows, p.open, p.liveFailed, h, flowLive, vaultSupply]);
-  return { timeline, read, focus, facts, over };
+  const undrawn = facts?.unrated?.noRate ? "The vault's rate was not stored for any of its events." : undefined;
+  return { timeline: undrawn ? null : timeline, undrawn, read, focus, facts, over };
 }

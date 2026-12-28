@@ -58,14 +58,15 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
 }
 
 /** What the amounts leave out where the vault's rate was not stored. */
-function UnratedShares({ rows, into, out }: { rows: number; into: number; out: number }) {
+function UnratedShares({ rows, into, out, noRate }: NonNullable<LidoLendFlowsNoteFacts["unrated"]>) {
   const shares = (v: number, way: string) =>
     v > 0 && `${formatFlowToken(v, { symbol: "vault shares", scale: 0 })} ${way}`;
   return (
     <ExplainBullet data-vault-unrated="">
       The amounts leave out {[shares(into, "received"), shares(out, "given up")].filter(Boolean).join(" and ")}: the
-      vault&apos;s rate was not stored for {rows === 1 ? "that event" : `those ${rows} events`}, so{" "}
-      {rows === 1 ? "it has" : "they have"} no WETH value. Interest around {rows === 1 ? "it" : "them"} is estimated.
+      vault&apos;s rate was not stored for{" "}
+      {noRate ? "any of its events" : rows === 1 ? "that event" : `those ${rows} events`}.
+      {noRate ? " Its chart is not drawn." : " The chart values them at another event's rate, marked with its date."}
     </ExplainBullet>
   );
 }
