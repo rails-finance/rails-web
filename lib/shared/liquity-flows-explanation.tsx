@@ -145,7 +145,7 @@ export interface LiquityV1FlowsNoteProps {
   surplusClaimed: boolean;
   /** How the events' ETH prices were found (lib/liquity-v1/flows.ts). */
   prices: { block: number; dayClose: number; nearest: number };
-  /** ETH's daily closing price was read. */
+  /** False only where the read of ETH's daily closing prices failed: true while it runs, and on a fixture. */
   daily: boolean;
   /** Draws whose fee was not read. */
   feesUnread: number;

@@ -122,7 +122,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     data.debt.exited.filter((l) => l.flowLabel === "Repaid by a debt swap"),
     valued,
   );
-  // And what the position's own supply repaid: the supply side's "Used to repay".
+  // And what the position's supply repaid: the supply side's "Used to repay".
   const debtRepaidFromSupply = sumScalar(
     data.collateral.exited.filter((l) => l.flowLabel === "Used to repay"),
     valued,
