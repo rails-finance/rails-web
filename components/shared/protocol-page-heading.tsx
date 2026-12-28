@@ -124,12 +124,16 @@ export function ProtocolPageHeading({
   session,
   venue,
   title,
-  stamp = true,
+  item = false,
+  stamp = !item,
 }: {
   session: SessionProtocol;
   venue: RailVenue;
   /** The page's name where no section of the protocol is open. */
   title: string;
+  /** The page is one vault, market or asset of the section and draws its
+   *  title, the h1, below. */
+  item?: boolean;
   /** The read time, as `RailHeader`'s. */
   stamp?: boolean | ReactNode;
 }) {
@@ -160,6 +164,7 @@ export function ProtocolPageHeading({
           ),
           title: {
             kind: "page",
+            over: item,
             text: sections.find((s) => s.current)?.name ?? title,
             menu: stamp === true ? <RecencyStamp className={STAMP} /> : stamp || null,
           },

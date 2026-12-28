@@ -393,7 +393,7 @@ export function NewPositionHeading({
   // the protocol line where the page has no position name.
   const protocolIsH1 = page !== "event" && !title && hasProtocol;
   const ProtocolTag = protocolIsH1 ? "h1" : "div";
-  const PositionTag = title && title.kind !== "event" ? "h1" : "div";
+  const PositionTag = title && title.kind !== "event" && !(title.kind === "page" && title.over) ? "h1" : "div";
   return (
     <StackedHeading stays={stays}>
       {address && (
