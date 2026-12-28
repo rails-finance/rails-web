@@ -488,7 +488,8 @@ export function ProfileMenu() {
 
   const close = useCallback((refocus = true) => {
     setOpen(false);
-    if (refocus) requestAnimationFrame(() => trigger.current?.focus());
+    // The page can have scrolled the control out of view while the menu stood open.
+    if (refocus) requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }, []);
   const done = useCallback(() => close(false), [close]);
 
