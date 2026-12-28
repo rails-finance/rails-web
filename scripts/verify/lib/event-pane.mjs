@@ -79,9 +79,11 @@ export async function closeEventView(page) {
   return viewIs(page, "shut");
 }
 /** Whether an address opens on the shared page with a pane: a Liquity V2,
- *  Ebisu or Asymmetry Trove, a Liquity V1, Aave V3, SparkLend, Compound V2,
+ *  Ebisu or Asymmetry Trove or Stability Pool deposit, a Liquity V1 deposit or
+ *  LQTY stake, a Yearn vault holder, a Liquity V1, Aave V3, SparkLend, Compound V2,
  *  Moonwell or Dolomite account, an Aave V4 account on one spoke, a Compound V3
- *  account in one market, a LlamaLend, Alchemix V3 or Frankencoin position, a
+ *  account in one market, a Lido, Maple or PWN wallet, an Alchemix V2 account, a
+ *  LlamaLend, Alchemix V3, Transmuter or Frankencoin position, a
  *  Sky Savings holder, a Lido Lend or Morpho market position, a Maker vault, or
  *  a Fluid or f(x) position, a Pendle wallet in one market, or an Aave, Yearn
  *  or Morpho vault holding, on Ethereum.
@@ -89,7 +91,7 @@ export async function closeEventView(page) {
  *  chosen (lib/shared/event-landing.ts). */
 export const drawsPane = (path) => {
   const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
-  return /^(\/sepolia\/polaris\/(usdp|goldp)\/\d+|\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(liquity-v1|aave-v3|spark|compound-v2|moonwell|sky-savings|frankencoin)\/0x[0-9a-f]{40}|pendle\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|compound-v3\/[^/]+\/0x[0-9a-f]{40}|aave-v4\/spoke\/[^/]+\/0x[0-9a-f]{40}|dolomite\/0x[0-9a-f]{40}\/\d+|alchemix\/eth-[a-z]+\/\d+|llamalend\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|(morpho|lido-lend)\/(0x)?[0-9a-f]{64}-0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40})|fluid\/\d+|fx\/(wsteth|wbtc)-\d+|(aave-v3|yearn|morpho)\/vaults\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}))(\/event\/[^/]+)?$/i.test(
+  return /^(\/sepolia\/polaris\/(usdp|goldp)\/\d+|\/ethereum\/((liquity-v2\/trove|ebisu|asymmetry)\/[^/]+\/\d+|(liquity-v1|aave-v3|spark|compound-v2|moonwell|sky-savings|frankencoin|lido|maple|pwn)\/0x[0-9a-f]{40}|pendle\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|compound-v3\/[^/]+\/0x[0-9a-f]{40}|(liquity-v2|ebisu|asymmetry)\/stability-pool\/[^/]+\/0x[0-9a-f]{40}|liquity-v1\/(stability-pool|staking)\/0x[0-9a-f]{40}|(aave-v3|yearn|morpho)\/vaults\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|aave-v4\/spoke\/[^/]+\/0x[0-9a-f]{40}|dolomite\/0x[0-9a-f]{40}\/\d+|alchemix\/(transmuter\/)?eth-[a-z]+\/\d+|alchemix\/v2\/[^/]+\/0x[0-9a-f]{40}|llamalend\/0x[0-9a-f]{40}\/0x[0-9a-f]{40}|(morpho|lido-lend)\/(0x)?[0-9a-f]{64}-0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40})|fluid\/\d+|fx\/(wsteth|wbtc)-\d+))(\/event\/[^/]+)?$/i.test(
     at,
   );
 };

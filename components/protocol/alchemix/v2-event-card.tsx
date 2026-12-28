@@ -35,7 +35,6 @@ import { v2EmittedProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenan
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { ALCHEMIX_V2 } from "@/lib/alchemix/learn-more";
-import { formatCompactTitled } from "@/lib/shared/format-compact";
 import {
   credit,
   movedAmount,
@@ -82,7 +81,8 @@ function spine(d: AlchemixV2Context, a: Amount | null): SpineTokenRow[] {
       symbol: a.symbol,
       address: a.address,
       direction: toward,
-      value: a.shares ? `${formatCompactTitled(a.value).display} shares` : a.value,
+      value: a.value,
+      ...(a.shares ? { unit: "shares" } : {}),
       ...(d.eventType === "deposit" || d.eventType === "withdraw"
         ? { side: "collateral" as const }
         : d.eventType === "mint" || d.eventType === "burn" || d.eventType === "repay"

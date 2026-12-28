@@ -30,7 +30,7 @@ import {
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { WalletPill } from "@/components/shared/wallet-pill";
-import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { Prov } from "@/components/shared/provenance";
@@ -39,18 +39,16 @@ import {
   positionPrincipalProv,
   positionSharesProv,
   positionEscrowProv,
-  interestEarnedProv,
-  interestEarnedLifetimeProv,
   poolExitRateProv,
   peakSharesProv,
   peakDepositedProv,
+  requestCountProv,
 } from "@/lib/maple/event-provenance";
-import type { MapleCardCaptions } from "@/lib/maple/economics";
 import { mapleExitAssets } from "@/lib/maple/exit-value";
 import { maplePositionContent } from "@/lib/maple/position-content";
 import type { MaplePositionSummary, MaplePoolAmount, MaplePeakAmount } from "@/lib/sources/api/maple-positions";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
-import { serverReadAt, stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { serverReadAt, stampHeadRead } from "@/lib/shared/server-head-read";
 import { AmountText, ExactSpan } from "@/components/shared/amount-text";
 import { MAPLE_POOLS } from "@/lib/maple/asset-catalog";
 import { MapleMenuRows } from "./maple-menu-rows";
@@ -230,77 +228,19 @@ function PeakDepositedLines({ lines }: { lines: MaplePeakAmount[] }) {
   );
 }
 
-/** The panel rows for the interest the claim holds: "all withdrawn" where the
- *  claim holds none of it, the amount otherwise, and one row per pool the
- *  wallet has left. */
-function interestRows(captions?: MapleCardCaptions, readBy?: ServerRead): PositionPanelRow[] {
-  // The claim holds none of what the position earned: the figure lives in
-  // Lifetime flows, and the card points there.
-  if (captions?.interestWithdrawn)
-    return [
-      {
-        id: "interest-earned",
-        label: "Interest earned",
-        value: (
-          <>
-            <PanelFigure>All withdrawn</PanelFigure>, total in Lifetime flows
-          </>
-        ),
-        tip: "The claim holds none of the interest the position earned; the total is in the Lifetime flows panel.",
-      },
-    ];
-  const it = captions?.interestEarned;
-  if (!it || it.amount < 0.01) return [];
-  return [
-    {
-      id: "interest-earned",
-      label: "Interest earned",
-      value: (
-        <Prov
-          {...figureReceipt(
-            stampHeadRead(interestEarnedProv(it.symbol, readBy), readBy),
-            it.amount,
-            undefined,
-            it.decimals,
-          )}
-        >
-          <span>
-            <AmountText value={it.amount} format="compact" />
-          </span>
-        </Prov>
-      ),
-      asset: { symbol: it.symbol, figure: `${formatExact(it.amount, it.decimals)} ${it.symbol}` },
-      tip: "What the claim holds beyond the principal the wallet put in, replayed from the wallet's events and the pool's exit rate now.",
-    },
-    // A pool the wallet has left: its interest is not in the claim.
-    ...(captions?.earnedElsewhere ?? []).map((e) => ({
-      id: `interest-${e.symbol}`,
-      label: `Interest earned, ${e.symbol} pool`,
-      value: (
-        <>
-          <PanelAmount symbol={e.symbol} exact={formatExact(e.amount, e.decimals)}>
-            <Prov {...figureReceipt(interestEarnedLifetimeProv(e.symbol), e.amount, undefined, e.decimals)}>
-              <span>
-                <AmountText value={e.amount} format="compact" />
-              </span>
-            </Prov>
-          </PanelAmount>
-          , all withdrawn
-        </>
-      ),
-      tip: `Interest the wallet earned in the ${e.symbol} pool, which it has left; none of it is in the claim.`,
-    })),
-  ];
-}
-
 /** How many withdrawal requests the wallet made, and what became of them. */
 function requestValue(requestCount: number, cancelledRequests?: number): ReactNode {
   const n = requestCount;
   const c = cancelledRequests ?? 0;
-  if (c <= 0 || c > n) return String(n);
+  const count = (
+    <Prov info={requestCountProv()} value={String(n)}>
+      {n}
+    </Prov>
+  );
+  if (c <= 0 || c > n) return count;
   return (
     <>
-      <PanelFigure>{n}</PanelFigure>, {c === n ? (n === 1 ? "cancelled" : "all cancelled") : `${c} cancelled`}
+      <PanelFigure>{count}</PanelFigure>, {c === n ? (n === 1 ? "cancelled" : "all cancelled") : `${c} cancelled`}
     </>
   );
 }
@@ -312,9 +252,6 @@ interface MaplePositionCardBase {
   cancelledRequests?: number;
   /** The card's Explanation section (narration describing the position NOW). */
   explanation?: ReactNode;
-  /** Detail-page stat captions (earned interest), computed from the event
-   *  stream and the pool chain read (computeMapleCardCaptions). */
-  captions?: MapleCardCaptions;
 }
 
 /** The position page's card or a listing row. The page's card names its ⋮
@@ -332,7 +269,6 @@ export function mapleCardSlots({
   surface,
   cancelledRequests,
   explanation,
-  captions,
   exports,
 }: MaplePositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
@@ -476,8 +412,6 @@ export function mapleCardSlots({
       })),
   ];
 
-  const it0 = captions?.interestEarned?.pool;
-
   // No health factor or liquidation row: a lender has no liquidation surface;
   // default risk socializes through the pool's exit rate (unrealizedLosses),
   // and the pool band carries that live.
@@ -489,7 +423,7 @@ export function mapleCardSlots({
     explainer: { body: explanation ?? null },
     learnMore: maplePositionContent({ status: "open", inQueue: v.inQueue }),
     menu: { leading: menuLeading, exports: exports ?? undefined },
-    panel: [[...shareRows, ...interestRows(captions, it0 ? poolReadBy(v, it0) : undefined)], queueRows],
+    panel: [shareRows, queueRows],
   };
 }
 

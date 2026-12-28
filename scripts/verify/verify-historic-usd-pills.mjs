@@ -13,12 +13,17 @@
 // plus the type and symbol that pick one row out of it) and the number is
 // counted off the API.
 //
+// AN OLDER ROW IS READ IN FIRST (lib/reach-row.mjs): up to 12 more page reads
+// an event, so up to 48 for two events on each of the two protocols.
+//
 // claude-in-chrome cannot reach localhost — this script is the check.
 // Run against a dev server:  BASE=http://localhost:3021 node scripts/verify/verify-historic-usd-pills.mjs
 
 import { chromium } from "./lib/browser.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+
+import { reachRow } from "./lib/reach-row.mjs";
 
 import { BASE, hostFetch } from "./lib/host.mjs";
 
@@ -179,10 +184,11 @@ async function showAll(page) {
 }
 
 /** The event's figures: its body in the pane's Figures tab once its row is
- *  selected, the pane stating its number. Null
+ *  brought into the list (its group opened, the older rows read) and selected, the pane stating its number. Null
  *  where the pane never drew it. */
 async function openEvent(proto, page, { num, id }) {
-  const drawn = !!id && (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
+  const drawn =
+    !!id && (await reachRow(page, id, num)) && (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
   const body = drawn ? paneBody(page, "figures", id) : null;
   const there =
     body != null &&
@@ -323,10 +329,11 @@ async function runProtocol(proto, wallet, cases) {
       const total = card.locator('[data-sheet-side="collateral"] [data-sheet-row="total"]').first();
       const panelText = text ? await openReceiptFor(proto, wallet, total, text) : null;
       check(
-        `${proto}: USD chip receipt states the collateral's total after the transaction, at the oracle's prices at this block`,
+        `${proto}: USD chip receipt states the collateral's total after the transaction, at the price at this block`,
         !!panelText &&
-          panelText.includes("The collateral's total in dollars after this transaction") &&
-          panelText.includes("at the oracle's prices at this block"),
+          panelText.includes("Total collateral after this transaction") &&
+          panelText.includes("price at this block"),
+        panelText?.replace(/\s+/g, " ").slice(0, 200) ?? "no receipt",
       );
       const words = await wordsUnderTabs(card);
       check(`${proto}: card has no "Untraced input" caution`, words !== "" && !words.includes("Untraced input"));

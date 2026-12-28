@@ -88,6 +88,7 @@ import { hostFetch } from "./lib/host.mjs";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import {
+  drawsPane,
   figureTabWords,
   firstPaneRow,
   isSelected,
@@ -137,9 +138,15 @@ const FAKE_ID = "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
  *  out by name. */
 const SAMPLES = process.env.SAMPLES === "1";
 /** A route's family by its path under the chain: a vault holding's is its
- *  protocol's with "-vaults" after it, "aave-vaults" on Aave V3. */
-const familyOf = (route) =>
-  /^[^/]+\/vaults\//.test(route) ? `${route.split("/")[0].replace(/-v3$/, "")}-vaults` : route.split("/")[0];
+ *  protocol's with "-vaults" after it, "aave-vaults" on Aave V3; a family's
+ *  pools, stakes and other markets are pages of their own, named beside it
+ *  ("liquity-v2 stability-pool", "alchemix v2"). */
+const familyOf = (route) => {
+  const [name, ...rest] = route.split("/");
+  if (rest[0] === "vaults") return `${name.replace(/-v3$/, "")}-vaults`;
+  const pool = `/${rest.join("/")}`.match(/^\/(stability-pool|staking|transmuter|v2)\//)?.[1];
+  return pool ? `${name} ${pool}` : name;
+};
 const SAMPLE_OF = new Map(
   [
     ...(await readFile(path.join(REPO, "scripts/check-shared-pages.mjs"), "utf8"))
@@ -149,7 +156,10 @@ const SAMPLE_OF = new Map(
 );
 const SAMPLE_FAMILIES = [...SAMPLE_OF.keys()].join(",");
 /** The families this file names in no block below. */
-const SAMPLE_ONLY = ["alchemix", "lido-lend", "sky-savings"];
+const SAMPLE_ONLY = [
+  ...["alchemix", "lido", "lido-lend", "sky-savings"],
+  ...[...SAMPLE_OF.keys()].filter((name) => / (stability-pool|staking|transmuter|v2)$/.test(name)),
+];
 
 // A comma-separated allowlist for a development run over a subset of the
 // families below (e.g. `FAMILIES=ebisu,seamless node scripts/verify/…`) — the
@@ -408,8 +418,11 @@ async function verifyPinnedPage(label, url, expectedId, positionPath, width) {
  *  chosen (lib/shared/event-landing.ts, ui-jobs 1204), a second subject of one
  *  (`dolomite-closed`) with it. */
 const { LANDING_ROUTES } = await tsImport("../../lib/shared/event-landing.ts", import.meta.url);
-const LANDING_FAMILIES = new Set(LANDING_ROUTES.map((route) => familyOf(route.split("/").slice(1).join("/"))));
-const familyLands = (name) => LANDING_FAMILIES.has(name.replace(/-closed$/, ""));
+const LANDING_FAMILIES = new Set(
+  LANDING_ROUTES.flatMap((route) => [familyOf(route.split("/").slice(1).join("/")), route.split("/")[1]]),
+);
+const familyLands = (name) =>
+  LANDING_FAMILIES.has(name.replace(/-closed$/, "")) || LANDING_FAMILIES.has(name.replace(/ .*|-closed$|-vaults$/, ""));
 
 /** That page: the event chosen beside the timeline, or over a phone's screen;
  *  its address on the share button; and the position's address once another
@@ -771,6 +784,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0xd2f8…aa97",
       path: "/ethereum/maple/0xd2f8d420b06328b50b3593da1a60f362053aaa97",
+      pane: true,
       // 13 Oct 2026, a withdrawal request (USDC pool).
       event: "request:83c49c5687101aed6a0a1494933bb2ba8e0c85bc8d5ecabc144491332b6ee471:5",
       second: "request_fill:64cf04ea90b65e50d04884ca5d20f2e89a6efe7489687f62700975bde22fab65:0",
@@ -817,6 +831,7 @@ const SHEET_SUBJECTS = {
     {
       label: "loan 20",
       path: "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20",
+      pane: true,
       // 1 Nov 2023, the repayment; Default state is the one swap value.
       event: "paid_back:d9505efcdac9fe2798b1870ca57e03c3cb810c2c9d6b03ea52f5ace086d4cbd8:5",
       second: "created:3325cf7144a87e1a2d9d23e2080800752a39637b813e27678a009a902a1d0dc4:4",
@@ -1841,6 +1856,23 @@ async function verifyFamilyOnce(
   if (!lands && !(await verifyViewInTimeline(name, link, decodedId, linkFrom))) return null;
 
   // ── Check 5: a fabricated id renders the notice, no card, no error ───
+  // Lido's page reads the event an address names, so an id with no event is
+  // an address with no page. The id is in Lido's form, so the history is read.
+  if (name === "lido") {
+    const noEvent = `${BASE}${positionPath}/event/steth-1-0-0${query}`;
+    const gone = await hostFetch(noEvent);
+    check(`${name}: an id with no event answers 404`, gone.status === 404, String(gone.status));
+    const { ctx: goneCtx, page: gonePage, errors: goneErrors } = await open(1280, noEvent);
+    const said = await gonePage
+      .getByRole("heading", { name: "No such Lido transfer" })
+      .waitFor({ state: "visible", timeout: 60000 })
+      .then(() => true)
+      .catch(() => false);
+    check(`${name}: and its page says there is no such transfer`, said);
+    check(`${name}: an id with no event raised no page error`, goneErrors.length === 0, goneErrors.join("; "));
+    await goneCtx.close();
+    return { positionPath, decodedId, link };
+  }
   const { ctx: nfCtx, page: nfPage, errors: nfErrors } = await open(1280, `${BASE}${fakeEventPath}`);
   // The notice is drawn once the history is in and the id is known to be
   // absent, so this waits for the notice rather than for 400 ms — the same
@@ -2411,6 +2443,7 @@ await verifySheet("moonwell");
 await verifyFamily("maple", {
   listingPath: "/ethereum/maple",
   rowHrefRe: /^\/ethereum\/maple\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("maple");
 await verifyFamily("makerdao", {
@@ -2488,6 +2521,7 @@ await verifyFamily("llamalend-closed", {
 await verifyFamily("pwn", {
   listingPath: "/ethereum/pwn",
   rowHrefRe: /^\/ethereum\/pwn\/0x[0-9a-fA-F]{40}\?loan=/,
+  linkFrom: "pane",
 });
 await verifySheet("pwn");
 await verifyFamily("liquity-v1", {
@@ -2813,7 +2847,9 @@ console.log("RESULT " + JSON.stringify({
  *  position page that takes a click; on a pinned page it is already open. */
 const vaultRowFacts = (page, eventId) =>
   page.evaluate((id) => {
-    const el = document.querySelector(`[data-event-id="${id}"] [data-row-kind]`);
+    const el = document.querySelector(
+      `:is([data-event-id="${id}"], [data-event-pane] [data-pane-body][data-prov-scope="${id}"]) [data-row-kind]`,
+    );
     if (!el) return null;
     return {
       kind: el.getAttribute("data-row-kind"),
@@ -2829,6 +2865,16 @@ const vaultRowFacts = (page, eventId) =>
 /** Open one event's card on the position page and read its raw attributes. */
 async function factsOnPositionPage(positionPath, eventId) {
   const { ctx, page } = await open(1280, `${BASE}${positionPath}`);
+  if (drawsPane(positionPath)) {
+    if (await selectRow(page, eventId)) await openPaneTab(page, "figures");
+    await paneBody(page, "figures", eventId)
+      .locator("[data-row-kind]")
+      .waitFor({ state: "attached", timeout: 15000 })
+      .catch(() => {});
+    const facts = await vaultRowFacts(page, eventId);
+    await ctx.close();
+    return facts;
+  }
   await page.waitForSelector(`[data-event-id="${eventId}"]`, { timeout: 60000 }).catch(() => {});
   await page
     .locator(`[data-event-id="${eventId}"] [role="button"]`)
@@ -2913,6 +2959,7 @@ async function verifyVaultPane(name, { positionPath, decodedId, link }) {
 async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
   if (FAMILIES_FILTER && !FAMILIES_FILTER.has(name)) return;
   if (PAUSED_FAMILIES.has(name)) return;
+  if (SAMPLES) return skipLive(`${name}: its own rows, on the live page`);
   if (!subject) {
     check(`${name} · own: the generic block found a subject to go on from`, false);
     return;
@@ -2924,13 +2971,24 @@ async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
   // ── V1: the pinned card IS the timeline's card ───────────────────────
   const onPage = await factsOnPositionPage(positionPath, decodedId);
   const pinnedCtx = await open(1280, link);
-  await pinnedCtx.page
-    .waitForSelector(`[data-event-id="${decodedId}"] [data-card-tab-open]`, { timeout: 15000 })
-    .catch(() => {});
-  await showCardTab(pinnedCtx.page.locator(`[data-event-id="${decodedId}"]`).first(), "figures");
-  await pinnedCtx.page
-    .waitForSelector(`[data-event-id="${decodedId}"] [data-row-kind]`, { timeout: 15000 })
-    .catch(() => {});
+  // A landing family's address opens the position's page with the event chosen.
+  const lands = drawsPane(positionPath);
+  if (lands) {
+    await pinnedCtx.page.waitForSelector("[data-pane-selected]", { timeout: 60000 }).catch(() => {});
+    await openPaneTab(pinnedCtx.page, "figures");
+    await paneBody(pinnedCtx.page, "figures", decodedId)
+      .locator("[data-row-kind]")
+      .waitFor({ state: "attached", timeout: 15000 })
+      .catch(() => {});
+  } else {
+    await pinnedCtx.page
+      .waitForSelector(`[data-event-id="${decodedId}"] [data-card-tab-open]`, { timeout: 15000 })
+      .catch(() => {});
+    await showCardTab(pinnedCtx.page.locator(`[data-event-id="${decodedId}"]`).first(), "figures");
+    await pinnedCtx.page
+      .waitForSelector(`[data-event-id="${decodedId}"] [data-row-kind]`, { timeout: 15000 })
+      .catch(() => {});
+  }
   const onPinned = await vaultRowFacts(pinnedCtx.page, decodedId);
   await pinnedCtx.ctx.close();
   check(`${name} · own: the row's raw figures are readable on the position page`, !!onPage, JSON.stringify(onPage));
@@ -2961,6 +3019,24 @@ async function verifyVaultOwn(name, subject, { runPath = null } = {}) {
     return;
   const runLink = `${BASE}${runFrom}/event/${encodeURIComponent(run.hidden)}`;
   const { ctx: runCtx, page: runPage, errors: runErrors } = await open(1280, runLink);
+  if (lands) {
+    // Its group is opened and its row chosen.
+    await runPage
+      .waitForSelector(`[data-event-id="${run.hidden}"] [data-pane-selected]`, { timeout: 60000 })
+      .catch(() => {});
+    check(
+      `${name} · own: an event inside a collapsed run is the row its address chooses`,
+      await isSelected(runPage, run.hidden).catch(() => false),
+      run.hidden,
+    );
+    await openPaneTab(runPage, "figures");
+    const facts = paneBody(runPage, "figures", run.hidden).locator("[data-row-kind]");
+    await facts.waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+    check(`${name} · own: its figures stand in the pane`, (await facts.count()) > 0);
+    check(`${name} · own: and it raised no page error`, runErrors.length === 0, runErrors.join("; "));
+    await runCtx.close();
+    return;
+  }
   const runIds = await eventIds(runPage);
   check(
     `${name} · own: an event inside a collapsed run pins to exactly one card`,

@@ -120,7 +120,12 @@ function displayAmount(raw: bigint, category: PwnTokenCategory | undefined, meta
  * Transform raw mv_pwn_events rows → { wallet, events, totalEvents }. Each event
  * is discrete (no fold); only chain-direct presentation (symbols, amounts) here.
  */
-export async function buildPwnTimeline(rows: MvRow[], walletRaw: string): Promise<PwnTimelineResult> {
+export async function buildPwnTimeline(
+  rows: MvRow[],
+  walletRaw: string,
+  /** The tokens' names, where the caller holds them (a fixture). */
+  known?: Map<string, Erc20Meta>,
+): Promise<PwnTimelineResult> {
   const wallet = walletRaw.toLowerCase();
 
   // One batched ERC20/721 multicall over every asset referenced (symbol resolves
@@ -131,7 +136,7 @@ export async function buildPwnTimeline(rows: MvRow[], walletRaw: string): Promis
       if (a) addrs.add(a.toLowerCase());
     }
   }
-  const metas = await resolveErc20Meta([...addrs]);
+  const metas = known ?? (await resolveErc20Meta([...addrs]));
   const fallback = (addr: string): Erc20Meta => ({
     address: addr,
     symbol: `${addr.slice(0, 6)}…${addr.slice(-4)}`,

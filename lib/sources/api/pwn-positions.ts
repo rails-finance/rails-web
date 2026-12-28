@@ -129,14 +129,18 @@ function statusOf(raw: string): PwnPositionStatus {
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side, so this only resolves
  *  metadata and shapes the rows — order is preserved. */
-export async function buildPwnPositionRows(raw: RawPwnPositionRow[]): Promise<PwnPositionSummary[]> {
+export async function buildPwnPositionRows(
+  raw: RawPwnPositionRow[],
+  /** The tokens' names, where the caller holds them (a fixture). */
+  known?: Map<string, Erc20Meta>,
+): Promise<PwnPositionSummary[]> {
   // One cached multicall over every referenced asset address.
   const allAddrs = new Set<string>();
   for (const r of raw) {
     if (r.collateralAsset) allAddrs.add(r.collateralAsset.toLowerCase());
     if (r.creditAsset) allAddrs.add(r.creditAsset.toLowerCase());
   }
-  const metas = await resolveErc20Meta([...allAddrs]);
+  const metas = known ?? (await resolveErc20Meta([...allAddrs]));
   const fallback = (addr: string): Erc20Meta => ({
     address: addr,
     symbol: `${addr.slice(0, 6)}…${addr.slice(-4)}`,

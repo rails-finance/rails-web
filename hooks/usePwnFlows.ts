@@ -35,6 +35,8 @@ export interface PwnFlowsInput {
   /** Reads the whole flat history; null where the page has no such read. */
   fetchAll: (() => Promise<{ events: BaseActivityEvent[]; missing: number }>) | null;
   view: PwnPositionView | null;
+  /** Unix seconds the page stands at, where that is not now (a fixture). */
+  now?: number;
 }
 
 /** The loan's terms as the replay reads them; null where a figure it needs
@@ -113,7 +115,8 @@ export function usePwnFlows(p: PwnFlowsInput): {
 
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
-  useEffect(() => setNow(Date.now() / 1000), []);
+  const { now: at } = p;
+  useEffect(() => setNow(at ?? Date.now() / 1000), [at]);
   const replay = useMemo(
     () => (rows && loan && now != null ? pwnFlowReplay(loan, rows, { now }) : null),
     [rows, loan, now],

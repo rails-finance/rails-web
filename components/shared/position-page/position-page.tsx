@@ -170,7 +170,12 @@ export function PositionPage({
                       againstHolding={flows.againstHolding}
                       scrubber={
                         flows.timeline ? (
-                          <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} />
+                          // A chart in another token is another chart: its days and stops are its own.
+                          <LifetimeFlowsScrubber
+                            key={flows.timeline.unit?.symbol ?? ""}
+                            timeline={flows.timeline}
+                            series={flows.series}
+                          />
                         ) : null
                       }
                     />

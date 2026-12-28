@@ -28,8 +28,6 @@ test("every route on the list lands, by the event's address and the position's",
 
 test("a route beside or below one on the list keeps its event page", () => {
   for (const at of [
-    "/ethereum/alchemix/transmuter/eth-alusd/7",
-    "/ethereum/alchemix/v2/eth-alusd/0x11",
     "/ethereum/cow/0x11",
     "/ethereum/pendle/markets/0x11",
     "/ethereum/pendle/assets/0x11",

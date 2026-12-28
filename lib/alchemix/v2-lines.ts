@@ -3,7 +3,7 @@
 // event page's title, the sentence (rails-ops decision 0045).
 
 import type { AlchemixV2Context, BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact, groupDigits } from "@/lib/utils/format";
 
 export type AlchemixV2Event = BaseActivityEvent & { context: { protocol: "alchemix-v2"; data: AlchemixV2Context } };
 
@@ -70,9 +70,9 @@ export function credit(d: AlchemixV2Context): { raw: string; value: number } | n
 
 export function v2Sentence(e: AlchemixV2Event, a: Amount | null): string | null {
   const d = e.context.data;
-  const amt = a ? `${formatUnitsExact(a.raw, a.decimals)} ${a.symbol}` : null;
+  const amt = a ? `${groupDigits(formatUnitsExact(a.raw, a.decimals))} ${a.symbol}` : null;
   const c = credit(d);
-  const cleared = c ? `${formatUnitsExact(c.raw, SYNTHETIC_DECIMALS)} ${d.syntheticSymbol}` : null;
+  const cleared = c ? `${groupDigits(formatUnitsExact(c.raw, SYNTHETIC_DECIMALS))} ${d.syntheticSymbol}` : null;
   switch (d.eventType) {
     case "deposit":
       return amt ? `${amt} went into the V2 Alchemist as collateral.` : null;

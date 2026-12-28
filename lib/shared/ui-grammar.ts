@@ -259,16 +259,6 @@ export const SECTION_HEADING = "text-xs font-semibold";
 export const OVERLAY_SUBHEADING = "text-[10px] uppercase tracking-wider font-bold text-rb-500";
 
 /**
- * Passive metadata pill — a soft, always-on chip that labels (duration, "ago",
- * counts). One height / radius / type size so adjacent pills line up, and never
- * a hover reaction (that's reserved for CTRL_* controls). Add a leading icon as
- * a child; the gap + symmetric padding keep its height matched to text-only
- * pills.
- */
-export const PILL_META =
-  "inline-flex items-center gap-1 rounded-full bg-rb-100 dark:bg-rb-800 px-2 py-0.5 text-xs text-rb-500";
-
-/**
  * Count badge — a solid chip showing a count of active selections (e.g. the
  * number of engaged filter groups). Its job is to pull the eye to "you have N
  * active", so it lifts off the control surface it nests in (CTRL_ON = rb-100

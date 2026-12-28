@@ -1,0 +1,122 @@
+{
+  "lineKey": "eth-alusd",
+  "nftId": "99999902",
+  "madeUp": true,
+  "readAt": 1798420720,
+  "claimValue": null,
+  "position": {
+    "lineKey": "eth-alusd",
+    "chainId": 1,
+    "chainName": "Ethereum",
+    "nftId": "99999902",
+    "positionKind": "transmuter",
+    "syntheticSymbol": "alUSD",
+    "lineDisplayName": "alUSD",
+    "mytSymbol": "mixUSDC",
+    "creator": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+    "owner": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+    "status": "outstanding",
+    "staked": {
+      "raw": "18500000000000000000000",
+      "formatted": 18500,
+      "symbol": "alUSD"
+    },
+    "maturity": {
+      "startBlock": 26016000,
+      "maturationBlock": 27988800,
+      "referenceBlock": 26725475,
+      "matured": false,
+      "blocksRemaining": 1263325
+    },
+    "claim": null,
+    "reducedToBlock": 26725475,
+    "transmuterUrl": "https://etherscan.io/address/0x2584e8b0616b3e750492c9629a3b27679c410cb9",
+    "events": [
+      {
+        "id": "0xe6d2974f5d4e35bb0440b4ba78fc0b62999845d9e5a361458a57cb8925e6f075:411",
+        "txHash": "0xe6d2974f5d4e35bb0440b4ba78fc0b62999845d9e5a361458a57cb8925e6f075",
+        "blockNumber": 26016000,
+        "timestamp": 1789907020,
+        "wallet": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+        "protocol": "alchemix-v3",
+        "actionType": "transmuter_position_created",
+        "actionLabel": "Stake in Transmuter",
+        "flows": [
+          {
+            "token": "0xbc6da0fe9ad5f3b0d58160288917aa56653660e9",
+            "tokenSymbol": "alUSD",
+            "tokenDecimals": 18,
+            "amount": "18500000000000000000000",
+            "amountFormatted": 18500,
+            "direction": "out",
+            "counterparty": "0x2584e8b0616b3e750492c9629a3b27679c410cb9"
+          }
+        ],
+        "gas": {
+          "gasUsed": 689335,
+          "gasCostEth": 0.00206235353249861,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xe6d2974f5d4e35bb0440b4ba78fc0b62999845d9e5a361458a57cb8925e6f075",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "transmuter_position_created",
+            "scope": "position",
+            "positionKind": "transmuter",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999902",
+            "emitter": "0x2584e8b0616b3e750492c9629a3b27679c410cb9",
+            "raw": {
+              "creator": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+              "amount_staked": "18500000000000000000000"
+            }
+          }
+        }
+      },
+      {
+        "id": "0xe6d2974f5d4e35bb0440b4ba78fc0b62999845d9e5a361458a57cb8925e6f075:410",
+        "txHash": "0xe6d2974f5d4e35bb0440b4ba78fc0b62999845d9e5a361458a57cb8925e6f075",
+        "blockNumber": 26016000,
+        "timestamp": 1789907020,
+        "wallet": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+        "protocol": "alchemix-v3",
+        "actionType": "transfer",
+        "actionLabel": "Transfer Position",
+        "flows": [],
+        "gas": {
+          "gasUsed": 689335,
+          "gasCostEth": 0.00206235353249861,
+          "gasCostUsd": 0
+        },
+        "etherscanUrl": "https://etherscan.io/tx/0xe6d2974f5d4e35bb0440b4ba78fc0b62999845d9e5a361458a57cb8925e6f075",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "transfer",
+            "scope": "position",
+            "positionKind": "transmuter",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999902",
+            "emitter": "0x2584e8b0616b3e750492c9629a3b27679c410cb9",
+            "raw": {
+              "to_addr": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+              "from_addr": "0x0000000000000000000000000000000000000000"
+            },
+            "transfer": {
+              "transferType": "mint",
+              "fromAddress": "0x0000000000000000000000000000000000000000",
+              "toAddress": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b"
+            }
+          }
+        }
+      }
+    ],
+    "eventCount": 2,
+    "eventsTruncated": false
+  }
+}

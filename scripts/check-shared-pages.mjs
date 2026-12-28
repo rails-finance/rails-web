@@ -196,6 +196,18 @@ const MOVED = {
     fixture: "/ethereum/alchemix/eth-alusd/99999901?fixture=sample",
     tabs: ["Overview", "Risk and limits"],
   },
+  "ethereum/alchemix/transmuter/[lineKey]/[nftId]": {
+    file: "components/protocol/alchemix/transmuter-position-page.tsx",
+    component: "TransmuterPositionPage",
+    fixture: "/ethereum/alchemix/transmuter/eth-alusd/99999902?fixture=sample",
+    tabs: [],
+  },
+  "ethereum/alchemix/v2/[lineKey]/[account]": {
+    file: "components/protocol/alchemix/v2-position-page.tsx",
+    component: "AlchemixV2PositionPage",
+    fixture: "/ethereum/alchemix/v2/eth-alusd-v2/0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a?fixture=sample",
+    tabs: [],
+  },
   "ethereum/fluid/[nft]": {
     file: "components/protocol/fluid/position-page.tsx",
     component: "FluidPositionPage",
@@ -213,6 +225,24 @@ const MOVED = {
     component: "FrankencoinPositionPage",
     fixture: "/ethereum/frankencoin/0x2f687af797203d8f88f2a3b1a5083c29077eca3e?fixture=sample",
     tabs: ["Overview", "Debt", "Risk and limits"],
+  },
+  "ethereum/maple/[wallet]": {
+    file: "components/protocol/maple/position-page.tsx",
+    component: "MaplePositionPage",
+    fixture: "/ethereum/maple/0xf3047ca30c50406d0ee3aaebc2d0ccc949369148?fixture=position",
+    tabs: [],
+  },
+  "ethereum/pwn/[wallet]": {
+    file: "components/protocol/pwn/position-page.tsx",
+    component: "PwnPositionPage",
+    fixture: "/ethereum/pwn/0x6e54a4f2a9f4d6f43be903e1c0805f0943343784?fixture=position",
+    tabs: ["Overview", "Risk and limits"],
+  },
+  "ethereum/lido/[wallet]": {
+    file: "components/protocol/lido/position-page.tsx",
+    component: "LidoPositionPage",
+    fixture: "/ethereum/lido/0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d?fixture=sample",
+    tabs: [],
   },
   "ethereum/lido-lend/[positionId]": {
     file: "components/protocol/lido-lend/position-page.tsx",
@@ -245,11 +275,6 @@ const MOVED = {
 };
 
 const NOT_YET = [
-  "ethereum/alchemix/transmuter/[lineKey]/[nftId]",
-  "ethereum/alchemix/v2/[lineKey]/[account]",
-  "ethereum/lido/[wallet]",
-  "ethereum/maple/[wallet]",
-  "ethereum/pwn/[wallet]",
   "sepolia/polaris/peth/[address]",
   "sepolia/polaris/reserve-loans/[id]",
   "sepolia/polaris/stability-pool/[market]/[id]",

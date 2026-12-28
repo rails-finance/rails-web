@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
+import { pwnFixturePath } from "@/lib/pwn/position-page-fixture";
 import { loadPwnPositionTail } from "@/lib/pwn/position-page-data";
 import { isPwnEvent } from "@/lib/shared/types/event-shape";
 import { pwnEventHeading, pwnEventPageDescription } from "@/lib/pwn/explorer";
@@ -26,10 +27,13 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 // way the parent's own `generateMetadata` does — not at all: the subject is
 // the wallet, a loan is not named in either title, and every event this
 // wallet is party to (any of its loans) is found by id alone below.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { wallet: raw, eventId } = await params;
   const decoded = decodeEventId(eventId);
-  const tail = ADDRESS.test(raw) ? await loadPwnPositionTail(raw.toLowerCase()) : null;
+  // A fixture page reads nothing live, for its title either.
+  const { fixture } = await searchParams;
+  const file = pwnFixturePath(Array.isArray(fixture) ? fixture[0] : fixture, process.env, process.cwd());
+  const tail = ADDRESS.test(raw) && !file ? await loadPwnPositionTail(raw.toLowerCase()) : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "pwn",
@@ -51,16 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-// THIN: renders the exact same parent loan page, same params — the nested
-// `event/[eventId]` segment sits inside the same `[wallet]` layout, so every
-// provider still wraps it, and `PwnLoanView` (this page's client half) never
-// learns a new prop. It finds out it is on an event route from
-// `useParams().eventId` itself, inside `ChainTruthTimeline` — see that
-// component's pinned-mode branch. `searchParams` (`?loan=`) is passed through
-// unchanged — the parent still reads it and selects the same loan it would on
-// its own path. `params` here carries an extra `eventId` key the parent's own
-// `Props` type doesn't declare; passing the same promise through is still
-// structurally valid (the parent only reads `wallet` off it).
+// The loan page's server half with the event chosen (lib/shared/event-landing.ts).
 export default async function PwnEventPage({ params, searchParams }: Props) {
   return PwnLoanPage({ params, searchParams });
 }

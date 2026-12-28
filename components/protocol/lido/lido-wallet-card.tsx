@@ -23,7 +23,7 @@ export function LidoWalletCard({ read }: { read: LidoStakeRead }) {
         slots={{
           surface: "listing",
           status: closed ? { word: CARD_WORDS.closed, tone: "muted", tip: CARD_WORDS.none } : null,
-          heads: lidoStakeHeads({ s, r: read }).filter((h) => h.id !== "rate"),
+          heads: lidoStakeHeads({ s, r: read }),
           tag: requests ? <ListingTag market={requests} /> : undefined,
           counters: null,
           menu: null,

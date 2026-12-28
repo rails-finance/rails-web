@@ -66,7 +66,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
-import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { drawsPane, openStanding, STANDING, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
@@ -82,8 +82,8 @@ const FIXTURES = [
     listing: "/base/aave-v3",
     path: "/base/aave-v3/0x7ac2887e026e4239416aac6483c15df05a04a92e",
   },
-  // ⚠️ A maple pane renders only while the position is OPEN, and only for a
-  // lender. Re-seeded 2026-09-19: the previous seed, `0x0000…8a90`, is Uniswap
+  // ⚠️ Maple's explanation renders only while the position is OPEN, and only for
+  // a lender; beside its pane it stands under the overview's "More". Re-seeded 2026-09-19: the previous seed, `0x0000…8a90`, is Uniswap
   // V4's PoolManager, which `0767b1d8` (2026-09-14) entered in
   // known-infrastructure — never a roster position, so its page carries no
   // card and `inspect` timed out waiting for one. This seed is an EOA, which
@@ -221,10 +221,30 @@ const actorChips = () =>
   );
 
 /** A page with a pane beside its timeline has no Explanation to open: its
- *  overview states the operators under the summary (`data-morpho-note`), and
- *  an outcome where the position has ended. */
-async function inspectOverview() {
-  if (!(await standsPane(page))) return { kind: "closed-pane", opened: 0, added: 0, chips: 0, terminal: false };
+ *  overview states the operators under the summary (`data-morpho-note`), or on
+ *  Maple in the position today in full, and an outcome where the position has ended. */
+async function inspectOverview(path) {
+  const shut = { kind: "closed-pane", opened: 0, added: 0, chips: 0, terminal: false };
+  if (!(await standsPane(page))) return shut;
+  if (/^\/ethereum\/maple\//.test(path)) {
+    if (!(await openStanding(page))) return shut;
+    // The operators are reduced from the events, which can land after it opens.
+    const read = async () =>
+      (await page.locator(STANDING).first().innerText())
+        .split("\n")
+        .map((t) => t.replace(/\s+/g, " ").trim())
+        .filter((t) => t.length > 20);
+    let bullets = await read();
+    for (let i = 0; i < 25 && !bullets.some((b) => OPERATOR.test(b)); i++) {
+      await page.waitForTimeout(1000);
+      bullets = await read();
+    }
+    const terminal = (await page.locator("[data-first-view-outcome]").count()) > 0;
+    const base = { opened: 1, added: bullets.length, chips: await actorChips(), terminal };
+    if (bullets.length === 0) return { kind: "empty-pane", ...base };
+    const idx = bullets.findIndex((b) => OPERATOR.test(b));
+    return idx === -1 ? { kind: "no-bullet", ...base } : { kind: "bullet", ...base, bullets, idx };
+  }
   await page
     .locator('[data-morpho-note="operators"]')
     .first()
@@ -243,7 +263,7 @@ async function inspectOverview() {
  *  whether an absent bullet is a failure or a cue to keep looking. */
 async function inspect(path) {
   await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 90_000 });
-  if (drawsPane(path)) return inspectOverview();
+  if (drawsPane(path)) return inspectOverview(path);
   await page.locator(SHOW).first().waitFor({ state: "visible", timeout: 60_000 });
   const { opened, added, bullets, idx } = await openAndRead();
   const chips = await actorChips();
