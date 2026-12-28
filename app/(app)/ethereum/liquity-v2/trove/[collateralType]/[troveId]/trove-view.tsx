@@ -86,7 +86,7 @@ import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state";
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import { troveExports } from "@/components/trove/TroveExportMenu";
-import { troveExportEvents } from "@/lib/liquity/trove-export-events";
+import { troveExportEvents, troveExportUnread } from "@/lib/liquity/trove-export-events";
 import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
@@ -925,6 +925,7 @@ export default function TroveView({
                 },
                 surplusState,
               ),
+              unread: troveExportUnread(tl.sortedEvents, surplusState, flowFocus.read === "done"),
             };
           },
         }),

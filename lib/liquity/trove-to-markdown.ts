@@ -55,6 +55,8 @@ export interface TroveExportPage {
   numberOf: (e: BaseActivityEvent) => number;
   /** The newest events in the page's sentences (lib/liquity/trove-export-events.ts). */
   told: ExportedEvent[];
+  /** What those sentences were written without (`troveExportUnread`). */
+  unread: string[];
 }
 
 // ── Local formatters (full precision, no compact notation) ──
@@ -136,6 +138,7 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
       `Not financial advice.`,
   );
   lines.push("");
+  if (page?.unread.length) lines.push(...page.unread.flatMap((s) => [s, ""]));
 
   const owner = trove.status === "open" ? trove.owner : trove.lastOwner;
   lines.push(`- **Status:** ${statusLabel(trove.status)}${trove.isZombie ? " (dormant, debt below the minimum)" : ""}`);
