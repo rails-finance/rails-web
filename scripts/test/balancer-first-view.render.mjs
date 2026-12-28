@@ -45,6 +45,11 @@ process.stdout.write(
     closed: draw("closed"),
     closedFailed: draw("closed", { read: "failed" }),
     gaps: draw("gaps", { read: "failed" }),
+    allStaked: draw("sample", {
+      change: (r) => {
+        r.balance = "0";
+      },
+    }),
     cut: draw("closed", {
       change: (r) => {
         r.flows = [];

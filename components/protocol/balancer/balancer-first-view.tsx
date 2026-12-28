@@ -8,7 +8,7 @@
 
 import type { ReactNode } from "react";
 import { AssetAmount } from "@/components/shared/asset-amount";
-import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, NoAmount } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -145,7 +145,11 @@ export function BalancerFirstView({
         {
           label: "BPT in the wallet",
           tip: W.heldTip,
-          value: <Prov info={lineProv("shares", "yours", c)!}>{`${num(split.held)} ${BPT}`}</Prov>,
+          value: (
+            <Prov info={lineProv("shares", "yours", c)!}>
+              {split.held > 0 ? `${num(split.held)} ${BPT}` : <NoAmount />}
+            </Prov>
+          ),
         },
         {
           label: "BPT staked",
