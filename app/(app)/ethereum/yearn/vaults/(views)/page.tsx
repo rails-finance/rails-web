@@ -9,7 +9,7 @@
 //
 // IT IS A PAGE, not a drawer: a Multicall3 wave over 247 vaults is a reading a
 // reader chooses to open, and a surface a reader chooses is a surface a reader
-// can link to. The loader caches for five minutes and never caches a failure.
+// can link to. The loader caches for ten minutes and never caches a failure.
 //
 // Holders is the position census's (family `yearn-v3`, ui-jobs 585), at the
 // census block. There is no positions listing, so the figure links nowhere;

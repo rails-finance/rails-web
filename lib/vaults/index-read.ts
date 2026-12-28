@@ -12,7 +12,7 @@
 // block. Holders is each roster's census, which every roster but Maple's has;
 // Yield is the daily store's (decision 0047), which serves no Maple series.
 //
-// CACHED FOR FIVE MINUTES, THE ROSTERS' WINDOW (ui-jobs 479). The index is the
+// CACHED FOR FIVE MINUTES (ui-jobs 479). The index is the
 // same read for every reader, so the whole of it goes through Next's data cache
 // like each roster's loader, and each roster still names the block its figures
 // were read at. A read with a part unanswered (`gaps`) stands for a minute and
@@ -125,7 +125,7 @@ async function loadCensus(chainId: number, families?: VaultCensusFamily): Promis
   }
 }
 
-/** Maple's pool read, cached for five minutes like the rosters' loaders. The
+/** Maple's pool read, cached for five minutes. The
  *  pools page reads the same function on a ten-minute ISR. It answers a failed
  *  read with an empty map, which is thrown here so the cache does not keep it. */
 const loadMaplePools = unstable_cache(

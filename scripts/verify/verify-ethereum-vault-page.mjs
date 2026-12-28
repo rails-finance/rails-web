@@ -89,7 +89,7 @@
 // Restored run: 41/41. Seven breaks, applied one at a time and reverted. The
 // vault page itself is uncached (the loader reads the roster and the figures at
 // one block per request), so no cache had to be cleared between them; the
-// directory reading check 1d reads IS cached for five minutes, and B6 left it
+// directory reading check 1d reads IS cached for ten minutes, and B6 left it
 // untouched because that break is in the vault loader, not the directory's.
 //
 //  B1  the vault loader asked `convertToAssets(10^18)` on every vault instead

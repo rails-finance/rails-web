@@ -31,7 +31,7 @@
 // cheap beside `totalAssets()`, so the chunk count stands. A V1.0 vault
 // reverts on it, and a revert or a failure is null on the row, never zero.
 //
-// CACHED FOR FIVE MINUTES, WITH THE BLOCK STATED. The directory is the same
+// CACHED FOR TEN MINUTES, WITH THE BLOCK STATED. The directory is the same
 // question for every reader and it is the section's most expensive read, so it
 // goes through Next's data cache (`unstable_cache`, revalidate 300s) and the
 // page prints the block the cached reading was taken at — a reader who lands on
@@ -100,10 +100,10 @@ const ONE_SHARE = BigInt(10) ** BigInt(18);
  *  the count is a fact about the code. */
 const DIRECTORY_REQUESTS = 10;
 
-/** How long a directory reading is served before it is re-read: five minutes.
+/** How long a directory reading is served before it is re-read: ten minutes.
  *  The page states the block it was read at, so a cached reading is never
  *  passed off as the head. */
-export const DIRECTORY_REVALIDATE_SECONDS = 300;
+export const DIRECTORY_REVALIDATE_SECONDS = 600;
 
 type Call = { status: string; result?: unknown };
 const ok = (r: Call | undefined): unknown => (r?.status === "success" ? r.result : undefined);
@@ -308,7 +308,7 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
 }
 
 /** Is any row's `totalAssets` a real figure? A stale reading must not be
- *  cached for five minutes — the next request should try the chain again. */
+ *  cached for ten minutes — the next request should try the chain again. */
 const isReadable = (d: MorphoBaseVaultDirectoryResponse) =>
   !d.chainStale && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
@@ -325,7 +325,7 @@ const cachedDirectory = unstable_cache(sharedRead, ["morpho-base-vault-directory
 });
 
 /**
- * Every catalogued vault on `chainId` at one pinned block, cached for five
+ * Every catalogued vault on `chainId` at one pinned block, cached for ten
  * minutes. A failed read is returned stale and NOT cached — `unstable_cache`
  * would otherwise serve the failure for the whole window — so a reader after a
  * blip gets a fresh attempt.
