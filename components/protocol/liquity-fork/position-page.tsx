@@ -36,7 +36,6 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { LIQUITY_FORK_CARD_CONFIGS } from "@/lib/shared/liquity-fork-card-config";
 import {
   liquityForkEconomicsContent,
-  liquityForkEconomicsExplanation,
   liquityForkRedemptionOutcome,
   type LiquityForkTowerData,
 } from "@/lib/shared/liquity-fork-economics-explanation";
@@ -300,18 +299,18 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
               over: flows.over,
               after,
               explanation: (
-                <div className="space-y-2 text-sm text-ink-body">
-                  {liquityForkEconomicsExplanation(economics, said)}
-                  <LiquityFlowsNote
-                    collSymbol={symbol}
-                    debtSymbol={debtSymbol}
-                    unpriced={unpricedEvents(flows.events)}
-                    lives={troveLives(flows.events)}
-                    zombie={chain?.status === "zombie"}
-                    shutDown={shutdown != null}
-                  />
-                </div>
+                <LiquityFlowsNote
+                  timeline={flows.timeline}
+                  now={closed || (chain && price) ? "known" : t.chainPending ? "out" : "unread"}
+                  debtSymbol={debtSymbol}
+                  surplusClaimed={surplus?.claimed != null}
+                  unpriced={unpricedEvents(flows.events)}
+                  lives={troveLives(flows.events)}
+                  shutDown={shutdown != null}
+                />
               ),
+              inText: "all",
+              liveOut: t.chainPending,
               learnMore: liquityForkEconomicsContent(said),
               outcome: liquityForkRedemptionOutcome(economics, said),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },

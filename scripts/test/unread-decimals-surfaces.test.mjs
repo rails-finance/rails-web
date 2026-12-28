@@ -37,10 +37,10 @@ test("Compound V3's closed explanation and overview dash the peak and the seized
   swaps(got.seized, "27.50 WETH", "took. — WETH");
   assert.ok(got.seized.unread.includes("40.4K USDC"), "the debt cleared is in the base token, which was read");
 });
-test("PWN's explanation dashes the side with no scale, and no interest is worked out from it", () => {
-  swaps({ read: got.pwn.read, unread: got.pwn.collateral }, "released 2.5 PT", "released — PT");
-  swaps({ read: got.pwn.read, unread: got.pwn.credit }, "advanced 4,700 USDC", "advanced — USDC");
-  for (const figure of ["4,800.438", "100.438", "2.137%"]) assert.ok(!got.pwn.credit.includes(figure), figure);
+test("PWN's overview states no amount for the side with no scale, and no interest is worked out from it", () => {
+  swaps({ read: got.pwn.read, unread: got.pwn.collateral }, "against 2.50 PT", "against PT");
+  swaps({ read: got.pwn.read, unread: got.pwn.credit }, "lent 4.7K USDC", "lent USDC");
+  for (const figure of ["4,800.438", "100.44", "2.137%"]) assert.ok(!got.pwn.credit.includes(figure), figure);
 });
 test("the PWN loan book dashes all three of the token's sums", () => {
   assert.match(got.book.read, /50\.00 .*50\.00 .*50\.21/);

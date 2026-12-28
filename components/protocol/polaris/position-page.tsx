@@ -264,11 +264,10 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
               timeline: flows.timeline,
               over: () => undefined,
               after,
-              explanation: (
-                <div className="space-y-2 text-sm text-ink-body">
-                  <PolarisFlowsNote facts={flows.facts} stable={stable} />
-                </div>
-              ),
+              explanation: <PolarisFlowsNote facts={flows.facts} stable={stable} />,
+              inText: "all",
+              // Its flows wait for the live read.
+              liveOut: false,
               learnMore: polarisFlowsContent(stable),
               outcome: t.lifetime
                 ? polarisPsmOutcome(t.lifetime, stable, chain?.price?.pethInDebt ?? undefined)

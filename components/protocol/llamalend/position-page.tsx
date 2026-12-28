@@ -7,11 +7,7 @@
 import type { ReactNode } from "react";
 import type { useLlamalendFlows } from "@/hooks/useLlamalendFlows";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
-import {
-  FlowsText,
-  type LendingPageServed,
-  LendingPositionPage,
-} from "@/components/shared/position-page/lending-position-page";
+import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { LlamalendEventCard } from "@/components/protocol/llamalend/llamalend-event-card";
 import { LlamalendFlowsNote, llamalendFlowsContent } from "@/components/protocol/llamalend/llamalend-flows-note";
 import { useLlamalendReadAfter } from "@/components/protocol/llamalend/read-after";
@@ -70,16 +66,16 @@ export function LlamalendPositionPage({
               levels,
               after,
               explanation: (
-                <FlowsText>
-                  <LlamalendFlowsNote
-                    facts={flows.facts}
-                    collSymbol={view.collateralSymbol}
-                    debtSymbol={view.borrowedSymbol}
-                    factory={view.factory ?? null}
-                  />
-                </FlowsText>
+                <LlamalendFlowsNote
+                  facts={flows.facts}
+                  collSymbol={view.collateralSymbol}
+                  debtSymbol={view.borrowedSymbol}
+                />
               ),
-              learnMore: llamalendFlowsContent(),
+              inText: "all",
+              // The flows themselves wait for the live read.
+              liveOut: false,
+              learnMore: llamalendFlowsContent(view.factory ?? null),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

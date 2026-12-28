@@ -12,7 +12,7 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = { __esModule: true, default: parseContent(readFileSync(filename, "utf8"), filename) };
 };
 const { fxFlowsContent } = await import("../../components/protocol/fx/fx-flows-note.tsx");
-const { ALCHEMIX_LIFETIME_FLOWS } = await import("../../lib/alchemix/learn-more.ts");
+const { alchemixLifetimeFlows } = await import("../../lib/alchemix/learn-more.ts");
 const { ALCHEMIX_FIRST_VIEW } = await import("../../lib/alchemix/first-view-words.ts");
 const { liquityV1Modal } = await import("../../lib/liquity-v1/event-templates.ts");
 const { liquityV1Panel } = await import("../../components/protocol/liquity-v1/liquity-v1-risk-slot.tsx");
@@ -48,7 +48,7 @@ const liquidatesAt = (over) =>
 process.stdout.write(
   JSON.stringify({
     fx: { read: said(fxFlowsContent(terms)), unread: said(fxFlowsContent(null)) },
-    alchemix: { help: said(ALCHEMIX_LIFETIME_FLOWS), tip: ALCHEMIX_FIRST_VIEW.dropTip },
+    alchemix: { help: said(alchemixLifetimeFlows(1, "eth-alusd")), tip: ALCHEMIX_FIRST_VIEW.dropTip },
     liquityV1: {
       help: said(liquityV1Modal("flows")),
       tip: liquidatesAt({}),

@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 /** Repo root, for the roster reads below. */
 const SCAN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -372,6 +373,86 @@ export function discoverGenericCopyFiles(ROOT) {
   }
   return files.sort();
 }
+
+// ---------------------------------------------------------------------------
+// The text under a position's summary (ui-jobs 1245)
+// ---------------------------------------------------------------------------
+// It says what happened to this position; how things work is in Learn more and
+// the notes behind marked words. The rule above reads clause calls and skips a
+// sentence that holds a value. This one reads every sentence the file draws,
+// written as markup or as a string, values included.
+
+const TEXT_FILE =
+  /-(flows-note|flows-explanation|position-lines|position-explanation)\.tsx$|^(economics-explanation|flows-text|liquity-flows-explanation|liquity-fork-economics-explanation)\.tsx$/;
+
+/** Every file that writes some of that text. */
+export function discoverFlowTextFiles(ROOT) {
+  return ["components/protocol", "components/shared", "lib"]
+    .flatMap((dir) =>
+      fs
+        .readdirSync(path.join(ROOT, dir), { recursive: true })
+        .filter((f) => TEXT_FILE.test(path.basename(f)))
+        .map((f) => path.join(ROOT, dir, f)),
+    )
+    .sort();
+}
+
+/** Opens a sentence about every position. */
+const TEXT_SUBJECT =
+  /^(A|An|Any|Anyone|Each|Every|Some|Most|Both|Redemptions?|Liquidations?|Borrowers|Lenders|Interest|Troves|Positions|Vaults|Loans|Markets|Depositors|Between|Where|Until|The bars?)\b/;
+/** Something that happened, or that the page lacks: about this position. */
+const HAPPENED = /\b(took|cleared|was|were|did not|not read|events here)\b|^No\b/;
+/** The keys a Learn more, a receipt or a chart line writes its words under. */
+const NOT_THE_TEXT = new Set(
+  "intro steps details text bold title links summary formula rule note label detail tip value via".split(" "),
+);
+
+/** The sentences of a text file that would be true of any position, by line.
+ *  A value stands as "◆". */
+export function generalSentences(src, file = "text.tsx") {
+  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const words = (n) => {
+    if (ts.isJsxText(n) || ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return n.text;
+    if (ts.isTemplateExpression(n)) return n.head.text + n.templateSpans.map((t) => `◆${t.literal.text}`).join("");
+    if (ts.isJsxExpression(n)) return n.expression && ts.isStringLiteral(n.expression) ? n.expression.text : "◆";
+    if (ts.isJsxElement(n) || ts.isJsxFragment(n)) return n.children.map(words).join("");
+    return "◆";
+  };
+  const found = new Map();
+  const read = (n) => {
+    const text = normalizeWhitespace(decodeEntities(words(n))).trim();
+    for (const t of text.split(/(?<=[.!?])\s+/)) {
+      if (t.length < 35 || !t.endsWith(".") || INSTANCE_MARKER.test(t) || HAPPENED.test(t)) continue;
+      if ((TEXT_SUBJECT.test(t) || !t.includes("◆")) && !found.has(t))
+        found.set(t, sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1);
+    }
+  };
+  const walk = (n) => {
+    if (ts.isImportDeclaration(n) || ts.isTypeNode(n)) return;
+    if (ts.isPropertyAssignment(n) && NOT_THE_TEXT.has(n.name.getText(sf))) return;
+    if (/LearnMoreContent|Provenance/.test(n.type?.getText(sf) ?? "")) return;
+    if (ts.isJsxElement(n) || ts.isJsxFragment(n) || ts.isStringLiteral(n) || ts.isTemplateLiteral(n)) read(n);
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return [...found].map(([text, line]) => ({ line, text }));
+}
+
+/** General sentences still to move, by file, with what each waits for. The
+ *  list only shrinks: an entry whose file has none left fails the gate. */
+export const TEXT_STILL_TO_MOVE = {
+  "components/protocol/aave-v4/aave-v4-flows-note.tsx": "Aave V4's text",
+  "components/protocol/uniswap/uniswap-flows-explanation.tsx": "Uniswap's text",
+  "components/protocol/liquity-fork/liquity-fork-position-explanation.tsx": "Base Dollar's older card",
+  "lib/liquity/economics-explanation.tsx": "Liquity V2's text",
+  "components/protocol/polaris/polaris-sp-loan-flows-note.tsx": "the reserve loan page, after Polaris's next testnet",
+};
+
+/** Sentences the rule flags that are about this position: what its figures lack. */
+export const TEXT_ALLOWLIST = {
+  // It follows how many times a balance of this position fell.
+  "components/protocol/fluid/fluid-flows-note.tsx": ["That fall is counted with the liquidations."],
+};
 
 // ---------------------------------------------------------------------------
 // Intro-surface discovery — roster-driven, walking rather than hardcoded

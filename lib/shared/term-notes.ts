@@ -18,7 +18,7 @@ export const TERM_NOTES = {
   "interest-between-events": {
     title: "Interest between events",
     text: [
-      "Interest builds up all the time, and no event records it. Interest between two events is the balance just before the later one less the balance just after the earlier one. In dollars, it takes the price at the later event.",
+      "Interest builds up all the time, and no event records it. Interest between two events is the balance just before the later one less the balance just after the earlier one. Where it is shown in dollars, it takes the price at the later event.",
     ],
   },
   "prices-between-events": {
@@ -31,6 +31,54 @@ export const TERM_NOTES = {
     title: "Lifetime flows",
     text: [
       "Everything that came into the position and everything that left it, since its first event. In dollars, each amount is valued at the oracle price when it moved, and what is held now at the latest price.",
+    ],
+  },
+  "lifetime-flows-tokens": {
+    title: "Lifetime flows",
+    text: [
+      "Everything that came into the position and everything that left it, since its first event, in the token that moved. The chart shows both sides in the token borrowed, with the collateral converted at the oracle price when it moved.",
+    ],
+  },
+  "alchemix-redemptions": {
+    title: "Redemptions",
+    text: [
+      "Anyone holding the token borrowed can put it in the Transmuter and be paid in vault shares. Those shares come from every open position on the market, and each one's debt is cleared in return. A redemption takes shares worth the debt it clears, plus the market's redemption fee where it charges one.",
+    ],
+  },
+  "polaris-market-trades": {
+    title: "The market's trades",
+    text: [
+      "Anyone can mint the market's stablecoin with pETH, or redeem it for pETH, at its peg stability module. Every open position takes a share of each trade: a mint adds pETH and debt to it, and a redemption takes pETH and clears debt. The share is written into the position at its next event.",
+    ],
+  },
+  "soft-liquidation": {
+    title: "Soft liquidation",
+    text: [
+      "The collateral is spread over a range of prices. While the market's price is inside that range, the collateral is sold as the price falls and bought back as it rises. Each round trip loses a little, and no event records it: the amounts are the difference between one event's balance and the next.",
+    ],
+  },
+  settlements: {
+    title: "Settlements",
+    text: [
+      "A lender can cancel part of what they supplied against a borrower's debt, and take the same value of the borrower's collateral at the oracle price. No bonus is paid.",
+    ],
+  },
+  "stability-fees": {
+    title: "Stability fees",
+    text: [
+      "Maker charges a yearly fee on a vault's debt, at a rate set for its collateral type. It builds up all the time, and no event records it. The fee between two events is the debt just before the later one less the debt just after the earlier one.",
+    ],
+  },
+  "liquidation-reserve": {
+    title: "Liquidation reserve",
+    text: [
+      "Opening a Trove adds 200 LUSD to its debt and sets it aside. It is cancelled when the owner closes the Trove, or when a redemption clears the rest of the debt. A liquidation pays it to the liquidator instead.",
+    ],
+  },
+  "reserve-share": {
+    title: "Reserve share",
+    text: [
+      "Part of every Frankencoin mint is kept in the system's reserve. It counts as debt, and it is given back as the debt is repaid. If losses have drawn the reserve down, less comes back.",
     ],
   },
   "price-moves": {

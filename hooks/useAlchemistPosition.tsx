@@ -37,6 +37,7 @@ import {
 } from "@/components/protocol/alchemix/alchemix-position-card";
 import { AlchemixMenuRows } from "@/components/protocol/alchemix/alchemix-menu-rows";
 import { useAlchemixFlows } from "@/hooks/useAlchemixFlows";
+import { tokensNow } from "@/lib/shared/flow-sums";
 import { splitRidingTransfers } from "@/lib/alchemix/riding-transfers";
 import { useAlchemixTimelineRuns } from "@/lib/alchemix/timeline-runs";
 import {
@@ -401,6 +402,17 @@ export function useAlchemistPosition({
       live?.health?.collateralizationRaw != null ? Number(live.health.collateralizationRaw) / 1e18 : null,
   });
 
+  // What it holds and owes now, for the text; undefined while the read is out.
+  const open = position.status !== "closed";
+  const last = flows.replay?.replayed.at(-1);
+  const flowsNow =
+    open && livePending
+      ? undefined
+      : tokensNow(open, flowLive && { coll: flowLive.shares, debt: live?.debt ? flowLive.debt : undefined }, {
+          coll: last?.shares ?? 0,
+          debt: last?.debt ?? 0,
+        });
+
   const priceView = live?.collateral ?? position.figures.collateral ?? null;
   const mytAddress = live?.collateral.mytAddress ?? null;
   const priceAssets = useMemo<LatestPriceAsset[]>(
@@ -570,6 +582,7 @@ export function useAlchemistPosition({
     boundary,
     endedWindow,
     flows,
+    flowsNow,
     flowUnder,
     priceAssets,
     priceReason,

@@ -4,11 +4,25 @@
 
 import { Fragment, type ReactNode } from "react";
 import { ExplainBullet } from "@/components/shared/explain-groups";
+import { Prov } from "@/components/shared/provenance";
 import { Term } from "@/components/shared/term";
 import { CT } from "@/lib/shared/ctoken-flows";
-import { restOf, type FlowPhrase, type FlowPhrases, type FlowSums, type HeldNow } from "@/lib/shared/flow-sums";
+import {
+  restOf,
+  tokenRest,
+  type FlowPhrase,
+  type FlowPhrases,
+  type FlowSums,
+  type HeldNow,
+  type TokenSide,
+} from "@/lib/shared/flow-sums";
 import { listWords } from "@/lib/shared/flows-sum";
-import { formatFlowUsd, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { formatFlowToken, formatFlowUsd, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
+import type { TermKey } from "@/lib/shared/term-notes";
+
+// check:prov reads this.
+const PROV_EXEMPT = "LifetimeFlowsPanel mounts the receipts scope the text draws in";
 
 export const nEvents = (k: number) => (k === 1 ? "One event" : `${k.toLocaleString("en-US")} events`);
 
@@ -27,35 +41,49 @@ const Fig = ({ children }: { children: ReactNode }) => (
 
 const usd = (v: number | null): ReactNode => (v == null ? "tokens with no price" : <Fig>{formatFlowUsd(v)}</Fig>);
 
-/** A line's words with its amount in place and its bracketed words marked. */
-const said = (words: string, amount: number | null) =>
+/** A line's words with its amount in place and its bracketed words marked, a
+ *  note the first time only. `marked`: the notes opened so far. */
+const said = (words: string, amount: ReactNode, marked = new Set<string>()) =>
   words
     .split(/(\{\}|\[[^\]]+\])/)
     .map((w, i) => (
-      <Fragment key={i}>
-        {w === "{}" ? (
-          usd(amount)
-        ) : w.startsWith("[") ? (
-          <Term note="interest-between-events">{w.slice(1, -1)}</Term>
-        ) : (
-          w
-        )}
-      </Fragment>
+      <Fragment key={i}>{w === "{}" ? amount : w.startsWith("[") ? mark(w.slice(1, -1), marked) : w}</Fragment>
     ));
+
+/** Marked words, "words" or "words|note", opening each note once. */
+function mark(words: string, marked: Set<string>): ReactNode {
+  const [text, note = "interest-between-events"] = words.split("|");
+  if (marked.has(note)) return text;
+  marked.add(note);
+  return <Term note={note as TermKey}>{text}</Term>;
+}
 
 /** Under this a gap between the flows and what is held is rounding. */
 const REST_USD = 0.5;
 
 /** What closes a side's sum: its flows at their events' prices, against what is
- *  held at today's. */
-function rest(usd: number | null, held: number | null, word: string): ReactNode {
+ *  held at today's. `idle`: the side earns nothing. `grows`: the one thing that
+ *  moves it. */
+function rest(
+  usd: number | null,
+  held: number | null,
+  word: string,
+  { idle, grows }: { idle?: boolean; grows?: string } = {},
+): ReactNode {
   if (usd == null || held == null || Math.abs(usd) < REST_USD) return null;
   const open = held >= REST_USD;
+  if (grows && !(open && usd > 0))
+    return (
+      <>
+        {" "}
+        These amounts leave <Fig>{formatFlowUsd(Math.abs(usd))}</Fig> unexplained.
+      </>
+    );
   return (
     <>
       {" "}
-      Price moves{open ? " and later interest" : ""} {usd > 0 ? "added" : "took away"}{" "}
-      <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
+      {grows ? `Later ${grows}` : `Price moves${open && !idle ? " and later interest" : ""}`}{" "}
+      {usd > 0 ? "added" : "took away"} <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
       {open && (
         <>
           , leaving <Fig>{formatFlowUsd(held)}</Fig> {word}
@@ -84,7 +112,7 @@ export function FlowsBullets({
   lifetimeMarked: boolean;
 }) {
   const parts = (lines: readonly FlowPhrase[]) =>
-    lines.flatMap(([bucket, words]) => (sums[bucket] === undefined ? [] : [said(words, sums[bucket])]));
+    lines.flatMap(([bucket, words]) => (sums[bucket] === undefined ? [] : [said(words, usd(sums[bucket]))]));
   const collIn = parts(phrases.collIn);
   const collOut = parts(phrases.collOut);
   const debtIn = parts(phrases.debtIn);
@@ -93,7 +121,12 @@ export function FlowsBullets({
   const whole = Object.keys(sums).every((b) => named.has(b));
   const closes = (side: FlowSide, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
     held && whole && !held.gone?.some((g) => g.side === side)
-      ? rest(restOf(sums, into, out, held[side]), held[side], word)
+      ? rest(
+          restOf(sums, into, out, held[side]),
+          held[side],
+          word,
+          side === "debt" ? { grows: phrases.debtGrows } : { idle: phrases.collIdle },
+        )
       : null;
   const noColl = held?.collateral === null && collIn.length > 0;
   const noDebt = held?.debt === null && debtIn.length > 0;
@@ -132,6 +165,123 @@ export function FlowsBullets({
     </>
   );
 }
+
+/** The same in the tokens that moved, a bullet each, for a protocol with no
+ *  dollar price. `lifetimeMarked`: "lifetime" opens its note. */
+export function TokenFlowsBullets({
+  sums,
+  sides,
+  lifetimeMarked,
+  subject = "this position",
+  lead,
+}: {
+  sums: FlowSums;
+  sides: readonly TokenSide[];
+  lifetimeMarked: boolean;
+  subject?: string;
+  /** Opens the first sentence, for a side told after the others. */
+  lead?: string;
+}) {
+  const marked = new Set<string>();
+  const drawn = sides.filter((s) => s.into.some(([b]) => sums[b] !== undefined));
+  return drawn.map((s, i) => {
+    const amount = (v: number) => <Fig>{formatFlowToken(v, { symbol: s.symbol, scale: 0 })}</Fig>;
+    const parts = (lines: readonly FlowPhrase[]) =>
+      lines.flatMap(([b, words]) => {
+        const v = sums[b];
+        if (v == null) return [];
+        const info = s.receipts?.[b];
+        const drawn = info ? (
+          <Prov info={info} value={String(v)} symbol={s.symbol}>
+            {amount(v)}
+          </Prov>
+        ) : (
+          amount(v)
+        );
+        return [said(words, drawn, marked)];
+      });
+    const into = parts(s.into);
+    const out = parts(s.out);
+    const rest = tokenRest(sums, s);
+    const left = rest?.open && (rest.kind === "interest" || rest.kind === "fall" || into.length + out.length > 1) && (
+      <>
+        , leaving {amount(s.now!)} {s.word}
+      </>
+    );
+    return (
+      <ExplainBullet key={s.symbol + s.word}>
+        {i > 0 || lead ? (
+          (i === 0 && lead) || "It"
+        ) : (
+          <>
+            Over its {lifetimeMarked ? <Term note="lifetime-flows-tokens">lifetime</Term> : "lifetime"}, {subject}
+          </>
+        )}{" "}
+        {listed(into)}
+        {out.length > 0 && <>; {listed(out)}</>}
+        {rest?.kind === "none" && left}.
+        {rest?.kind === "interest" && (
+          <>
+            {" "}
+            Later interest added {amount(rest.amount)}
+            {left}.
+          </>
+        )}
+        {rest?.kind === "fall" && (
+          <>
+            {" "}
+            Since then {s.falls} took away {amount(-rest.amount)}
+            {left}.
+          </>
+        )}
+        {rest?.kind === "unexplained" && <> These amounts leave {amount(Math.abs(rest.amount))} unexplained.</>}
+      </ExplainBullet>
+    );
+  });
+}
+
+/** What the chart rests on where an event's collateral has no price of its own.
+ *  The text's amounts are in tokens and take none. */
+export function ChartPriceBullets({
+  nearest,
+  noFigure,
+  unit,
+  at,
+}: {
+  nearest: number;
+  noFigure: number;
+  /** The token the chart is drawn in. */
+  unit: string;
+  /** The price the protocol's events take: "on its day", "at its block". */
+  at: "day" | "block";
+}) {
+  const own = (k: number) =>
+    at === "day" ? (k === 1 ? "on its day" : "on their days") : k === 1 ? "at its block" : "at their blocks";
+  return (
+    <>
+      {nearest > 0 && (
+        <ExplainBullet>
+          {nEvents(nearest)} {nearest === 1 ? "has" : "have"} no collateral price {own(nearest)}, so the chart takes the
+          nearest within {NEAR_DAYS} days.
+        </ExplainBullet>
+      )}
+      {noFigure > 0 && (
+        <ExplainBullet>
+          {nEvents(noFigure)} {noFigure === 1 ? "has" : "have"} no collateral price within {NEAR_DAYS} days, so the
+          chart has no {unit} figure for {noFigure === 1 ? "it" : "them"}.
+        </ExplainBullet>
+      )}
+    </>
+  );
+}
+
+/** No balance from the live read: what the chart's last point rests on. */
+export const TOKENS_ESTIMATED = (
+  <ExplainBullet data-today-estimated="">
+    Today&apos;s balances were not read, so the chart&apos;s last point estimates interest since the last event at the
+    market&apos;s rate, and these amounts are not compared with what is held.
+  </ExplainBullet>
+);
 
 /** A cToken or mToken account's lines. */
 export const CTOKEN_PHRASES: FlowPhrases = {

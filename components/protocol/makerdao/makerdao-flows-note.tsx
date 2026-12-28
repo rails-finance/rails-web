@@ -6,7 +6,12 @@ import type { ReactNode } from "react";
 import { TryAgain } from "@/components/shared/try-again";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { ExplainBullet } from "@/components/shared/explain-groups";
+import { FlowsBullets, nEvents, PricingBullets, stillOpen } from "@/components/shared/flows-text";
 import type { MakerFlowsFacts } from "@/hooks/useMakerFlows";
+import { MK } from "@/lib/makerdao/flows";
+import { flowSums, heldNow, type FlowPhrases } from "@/lib/shared/flow-sums";
+import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 
 const MAKER_DOCS = {
   VAT: "https://docs.makerdao.com/smart-contract-modules/core-module/vat-detailed-documentation",
@@ -16,91 +21,96 @@ const MAKER_DOCS = {
 
 export interface MakerFlowsNoteProps {
   facts: MakerFlowsFacts | null;
+  timeline: FlowTimeline | null;
   collSymbol: string;
   debtSymbol: string;
   ilk: string;
-  /** The ilk's price is capped (a LockStake urn): the store holds the capped
-   *  price, the one Maker values the vault at. */
-  capped: boolean;
   /** Reads the daily prices again, where that read failed. */
   again?: () => void;
 }
 
-const count = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
+export const makerPhrases = (debtSymbol: string): FlowPhrases => ({
+  collIn: [
+    [MK.deposited, "deposited {}"],
+    [MK.returned, "put back {} an auction returned"],
+    [MK.collMovedIn, "took in {} from another vault"],
+  ],
+  collOut: [
+    [MK.withdrawn, "{} withdrawn"],
+    [MK.collMovedOut, "{} moved to another vault"],
+    [MK.seized, "{} seized in liquidations"],
+  ],
+  debtIn: [
+    [MK.generated, `generated {} of ${debtSymbol}`],
+    [MK.debtMovedIn, "took on {} of debt from another vault"],
+    [MK.fee, "accrued {} of [stability fees|stability-fees]"],
+  ],
+  debtOut: [
+    [MK.repaid, "{} repaid"],
+    [MK.debtMovedOut, "{} moved to another vault"],
+    [MK.cleared, "{} cleared in liquidations"],
+  ],
+  collIdle: true,
+  debtGrows: "stability fees",
+});
 
-export function MakerFlowsNote({ facts, collSymbol, debtSymbol, ilk, capped, again }: MakerFlowsNoteProps): ReactNode {
-  const p = facts?.pricing;
-  const near = p ? p["store-near"] + p.nearest : 0;
-  const between = facts?.between ?? "store";
+export function MakerFlowsNote({
+  facts,
+  timeline,
+  collSymbol,
+  debtSymbol,
+  ilk,
+  again,
+}: MakerFlowsNoteProps): ReactNode {
+  if (!facts || !timeline) return null;
+  const { pricing: p, between } = facts;
+  const near = p["store-near"] + p.nearest;
   return (
-    <div className="space-y-2" data-makerdao-flows-note="" data-anatomy="F14">
-      <p>
-        Each event records the vault&apos;s collateral and debt after it, and the debt is what the Vat states: the
-        vault&apos;s normalized debt × {ilk}&apos;s rate accumulator at the block. So the stability fee between two
-        events is exact, the debt just before an event less the debt after the one before, and the bar draws it dashed
-        as Stability fee. {debtSymbol} is counted at its $1 face.
-      </p>
-      <p>
-        Between events the debt grows in a straight line from what an event recorded to what the next event&apos;s rate
-        makes of it, and after the last event to the vault&apos;s live read, which is today&apos;s figure. Maker adds
-        the fee to the rate in lumps, when someone calls Jug.drip, so a day between two events is stated to within how
-        the fee was dripped between them.
-      </p>
-      {between === "unread" && again && (
-        <p>
-          <TryAgain ask={again}>{collSymbol}&apos;s daily prices did not load.</TryAgain>
-        </p>
+    <ul className="space-y-2" data-makerdao-flows-note="" data-anatomy="F14">
+      {/* An event takes its day's closing price, which the note on "lifetime" does not say. */}
+      <FlowsBullets
+        sums={flowSums(timeline)}
+        phrases={makerPhrases(debtSymbol)}
+        held={p.none > 0 ? null : heldNow(timeline, facts.live)}
+        lifetimeMarked={false}
+      />
+      {!facts.live && stillOpen(timeline) && (
+        <ExplainBullet data-today-estimated="">
+          Today&apos;s balance was not read, so{" "}
+          {timeline.live.debtUsd > 0 && "the stability fee since the last event is estimated and "}
+          these amounts are not compared with what is held.
+        </ExplainBullet>
       )}
-      {between === "store" ? (
-        <p>
-          The collateral is valued at Maker&apos;s oracle price for {ilk} at the close of each day (Vat spot × Spotter
-          par × mat, the price the liquidation check uses, one hour behind the market), recorded once a day in
-          Rails&apos; daily price store with the block it was read at: each event at its day&apos;s price, its receipt
-          naming that block beside the event&apos;s own
-          {p && p.row > 0
-            ? `, ${count(p.row, "a liquidation", "liquidations")} at the price at ${p.row === 1 ? "its block" : "their blocks"}`
-            : ""}
-          {p && p.today > 0 ? `, ${count(p.today, "an event", "events")} at the latest read's price` : ""}
-          {p && near > 0
-            ? `, and ${count(near, "one event", "events")} with no closing price stored for ${near === 1 ? "its day" : "their days"} at the nearest within ${NEAR_DAYS} days`
-            : ""}
-          {p && p.none > 0
-            ? `, and ${count(p.none, "one event", "events")} with no price within ${NEAR_DAYS} days stated in ${collSymbol} only`
-            : ""}
-          . Market move is the change in that price since each flow.
-          {capped
-            ? ` ${collSymbol}'s price here is the capped one: Maker values this collateral type at the lower of a cap governance sets and its oracle.`
-            : ""}
-        </p>
-      ) : (
-        <p>
-          {between === "carried"
-            ? `Rails' daily price store holds no price for ${ilk}. `
-            : again
-              ? null
-              : `${collSymbol}'s daily prices are being read. `}
-          {p && p.row > 0
-            ? `${count(p.row, "A liquidation takes", "liquidations take")} Maker's oracle price at ${p.row === 1 ? "its block" : "their blocks"}, and an event within ${NEAR_DAYS} days of one takes that price. `
-            : ""}
-          An event today takes the latest read&apos;s price, and any other states its amount with no dollars. Between
-          events the collateral keeps the last price read, and a price more than {NEAR_DAYS} days old is stated as such.
-        </p>
+      {near > 0 && (
+        <ExplainBullet>
+          {nEvents(near)} {near === 1 ? "has" : "have"} no {collSymbol} price for{" "}
+          {near === 1 ? "its day" : "their days"}, so {near === 1 ? "it takes" : "they take"} the nearest within{" "}
+          {NEAR_DAYS} days.
+        </ExplainBullet>
       )}
-      {facts && facts.liquidations + facts.forks + facts.returned > 0 && (
-        <p>
-          {facts.liquidations > 0 &&
-            `${count(facts.liquidations, "A liquidation", "liquidations")} took collateral (Seized in liquidations) and cleared the debt with its fee (Cleared by liquidations); each one's figures are the Vat's balances either side of its block. `}
-          {facts.returned > 0 &&
-            `Collateral an auction handed back and the owner put back into the vault is Returned by auction. `}
-          {facts.forks > 0 &&
-            `${count(facts.forks, "A move", "moves")} between vaults (a Vat fork) shifted collateral and debt with no tokens paid in or out: Moved in from another vault, Moved to another vault.`}
-        </p>
+      <PricingBullets nearest={0} noFigure={p.none} carried={null} />
+      {between === "carried" && (
+        <ExplainBullet>
+          No daily price is stored for {ilk}, so the days between events keep the last price read.
+        </ExplainBullet>
       )}
-    </div>
+      {between === "unread" && (
+        <ExplainBullet>
+          {again ? (
+            <TryAgain ask={again}>{collSymbol}&apos;s daily prices did not load.</TryAgain>
+          ) : (
+            <>{collSymbol}&apos;s daily prices are being read.</>
+          )}{" "}
+          The days between events keep the last price read.
+        </ExplainBullet>
+      )}
+    </ul>
   );
 }
 
-export function makerdaoFlowsContent(opts: { debtSym: string; ilk: string }): LearnMoreContent {
+/** `capped`: the ilk's price is the lower of a cap and the oracle (a LockStake
+ *  urn), the one Maker values the vault at. */
+export function makerdaoFlowsContent(opts: { debtSym: string; ilk: string; capped: boolean }): LearnMoreContent {
   const dsym = opts.debtSym;
   return {
     title: "About the lifetime flows",
@@ -118,7 +128,23 @@ export function makerdaoFlowsContent(opts: { debtSym: string; ilk: string }): Le
       },
       {
         bold: "Stability fee",
-        text: "a yearly rate governance sets per collateral type. The Vat keeps it in a rate accumulator that multiplies every vault's normalized debt, so the fee grows the debt with no event on the vault.",
+        text: "a yearly rate governance sets per collateral type. The Vat keeps it in a rate accumulator that multiplies every vault's normalized debt, so the fee grows the debt with no event on the vault. Maker adds it in lumps, when someone calls Jug.drip, so a day between two events is stated to within how it was added.",
+      },
+      {
+        bold: "Debt",
+        text: `each event records what the vault owes after it, its normalized debt times the rate accumulator. The fee between two events is the debt just before the later one less the debt just after the earlier one. ${dsym} is counted at $1.`,
+      },
+      {
+        bold: "Prices",
+        text: `an event is valued at Maker's oracle price for ${opts.ilk} at the end of its day, the price the liquidation check uses, one hour behind the market. A liquidation takes the price at its block, and an event today the latest one. A day between events takes the price at its end.${opts.capped ? " This collateral type's price is the lower of its oracle and a cap governance sets." : ""}`,
+      },
+      {
+        bold: "Liquidations",
+        text: "a liquidation takes the collateral and clears the debt with its fee, and the collateral is sold at auction. What the auction does not sell goes back to the owner, who can put it back into the vault.",
+      },
+      {
+        bold: "Moves between vaults",
+        text: "an owner can move collateral and debt from one vault to another, with no tokens paid in or out.",
       },
     ],
     links: [

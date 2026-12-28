@@ -31,9 +31,11 @@ import {
   LIDO_LEND_FLOW_PRICE_DAYS,
   lidoLendFlowEvents,
   lidoLendNeedsPrices,
+  lidoLendVaultSupply,
   type LidoLendFlowRow,
 } from "@/lib/lido-lend/flows";
 import { loadLidoLendAtBlock, type LidoLendFixturePrices } from "@/lib/lido-lend/use-at-block";
+import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import type { LidoLendMarket } from "@/lib/lido-lend/deployment";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -47,11 +49,22 @@ export interface LidoLendFlowsInput {
   open: boolean;
   /** The head read, where the page has it for this account. */
   live: LidoLendHeadResponse | null;
+  /** What a vault depositor supplies, at the index's block (`lidoLendVaultSupply`). */
+  vaultSupply?: ReturnType<typeof lidoLendVaultSupply>;
+  /** That read failed. */
+  liveFailed?: boolean;
   /** A page fixture's oracle prices, by block, in place of the at-block reads. */
   fixture?: LidoLendFixturePrices;
 }
 
 export interface LidoLendFlowsNoteFacts {
+  /** Each line's tokens over the position's life, and what is held now. */
+  sums: FlowSums;
+  now: TokensNow | null;
+  /** The block a vault depositor's supply is stated at, where not the head read's. */
+  supplyBlock?: number;
+  /** The live read answered with no balance, or failed. */
+  todayUnread: boolean;
   roles: MorphoRoles;
   /** Collateral flows valued at a stored or a read price, at the nearest one's
    *  within 7 days, and with none that near. */
@@ -132,19 +145,24 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now() / 1000), []);
   const h = p.live;
+  const { vaultSupply } = p;
   const flowLive = useMemo<MorphoLive | null>(
     () =>
       h
         ? {
             price: h.market.oraclePrice > 0 ? h.market.oraclePrice : null,
             ...(h.position
-              ? { coll: h.position.collateral.n, debt: h.position.debt.n, supply: h.position.supplied.n || undefined }
+              ? {
+                  coll: h.position.collateral.n,
+                  debt: h.position.debt.n,
+                  supply: vaultSupply === undefined ? h.position.supplied.n || undefined : vaultSupply?.amount,
+                }
               : {}),
             borrowApr: h.market.borrowApr,
             supplyApr: h.market.supplyApr,
           }
         : null,
-    [h],
+    [h, vaultSupply],
   );
   const opts = useMemo(
     () =>
@@ -216,7 +234,13 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
     );
     const { near, none, notAsked } = morphoUnpriced(replay, missed);
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
+    const last = replay.replayed[replay.replayed.length - 1];
+    const held = tokensNow(p.open, h ? (flowLive ?? {}) : null, last);
     return {
+      sums: tokenSums(replay.replayed),
+      now: held,
+      ...(p.open && held?.supply && vaultSupply ? { supplyBlock: vaultSupply.block } : {}),
+      todayUnread: held ? Object.values(held).includes(null) : p.liveFailed === true,
       roles: replay.roles,
       priced: collFlows.length - near - none,
       nearest: near,
@@ -228,6 +252,6 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
       settlements: replay.replayed.filter((r) => r.ev.settled != null).length,
       vault: (wholeRows ?? []).some((f) => f.row.side === "vault"),
     };
-  }, [replay, prices, missed, wholeRows]);
+  }, [replay, prices, missed, wholeRows, p.open, p.liveFailed, h, flowLive, vaultSupply]);
   return { timeline, read, focus, facts, over };
 }
