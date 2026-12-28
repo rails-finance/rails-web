@@ -105,6 +105,9 @@ export interface LifetimeFlowsPanelProps {
   standing?: StandingAsk;
   /** The Lifetime totals, where the server adds them up; else the scrubber's. */
   totals?: FlowsTotalsData | null;
+  /** The Explanation states what came in, so the totals leave it out. Aave V3
+   *  alone while ui-jobs 1245 is a trial. */
+  inflowsSaid?: boolean;
   /** The "?" FAQ at the foot of the Explanation. */
   learnMore?: LearnMoreContent | null;
   /** Section heading. */
@@ -233,6 +236,7 @@ export function LifetimeFlowsPanel({
   explanation,
   standing: standingAsk,
   totals: totalsGiven,
+  inflowsSaid,
   learnMore,
   title = "Lifetime flows",
   collapseKey: collapseKeyProp,
@@ -335,7 +339,7 @@ export function LifetimeFlowsPanel({
             {explanation}
             {(totals || outcome || (scrubber != null && againstHolding)) && (
               <ExplainGroup title="Lifetime totals" data-flow-totals="">
-                {totals && <FlowsTotalsBullets t={totals} />}
+                {totals && <FlowsTotalsBullets t={totals} inflowsSaid={inflowsSaid} />}
                 {outcome}
                 {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
               </ExplainGroup>

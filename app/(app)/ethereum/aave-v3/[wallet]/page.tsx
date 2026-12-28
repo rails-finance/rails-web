@@ -112,7 +112,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const holder = startHolderFacts(wallet, MAINNET_CHAIN_ID, { explorer: "aave-v3", sample: fixture });
   const [tail, read, boxFilter] = await Promise.all([
     fixture
-      ? { ...fixture, opening: null, ...NO_PLACE, laneInterest: null, positionsFailed: false }
+      ? { ...fixture, opening: null, ...NO_PLACE, positionsFailed: false }
       : eventId
         ? loadAaveV3EventTail(wallet, market, grouped, decodeEventId(eventId))
         : // The first view has no list to grow.

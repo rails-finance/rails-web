@@ -860,6 +860,9 @@ export type AaveV3TowerData = ChainTruthTowerData & {
   liquidationFeeZero?: true;
   /** The assets with an event that no price within 7 days values: the ledger is in tokens. */
   noNearPrice?: string[];
+  /** The tokens whose flows and interest do not reach what is held or owed,
+   *  and by how much. The side then states no price change. */
+  unexplained?: { side: "supply" | "debt"; symbol: string; amount: number }[];
 };
 
 export function computeAaveV3Economics(
@@ -1292,20 +1295,34 @@ export function computeAaveV3Economics(
   // reserve (in + interest − out = held); otherwise the gap would be something
   // other than prices, and the row would hide it.
   const usdSum = (lines: TowerLine[]): number => lines.reduce((s, l) => s + (l.usd ?? 0), 0);
-  const priceChange = (side: "supply" | "debt"): TowerLine | null => {
-    if (!valued || !lifetime) return null;
+  const tokenGaps = (side: "supply" | "debt"): { symbol: string; amount: number; address?: string }[] => {
+    if (!lifetime) return [];
     const heldRows = (side === "supply" ? view.supplies : view.borrows).filter(
       (h) => h.amount > 0 && !leftOut.has(h.symbol),
     );
     const syms = new Set([...lifetime.keys(), ...heldRows.map((h) => h.symbol)]);
-    for (const sym of syms) {
+    return [...syms].flatMap((sym) => {
       const r = lifetime.get(sym);
-      const held = heldRows.find((h) => h.symbol === sym)?.amount ?? 0;
+      const row = heldRows.find((h) => h.symbol === sym);
+      const held = row?.amount ?? 0;
       const inn = r ? (side === "supply" ? supplyIn(r) : r.borrowed) : 0;
       const out = r ? (side === "supply" ? supplyOut(r) : debtOut(r)) : 0;
       const int = (side === "supply" ? supplyInterestBy : debtInterestBy).get(sym) ?? 0;
-      if (Math.abs(inn + int - out - held) > Math.max(1e-6, (inn + held) * 1e-6)) return null;
-    }
+      const gap = Math.abs(inn + int - out - held);
+      return gap > Math.max(1e-6, (inn + held) * 1e-6)
+        ? [{ symbol: sym, amount: gap, address: row?.address ?? r?.address }]
+        : [];
+    });
+  };
+  const gaps = { supply: tokenGaps("supply"), debt: tokenGaps("debt") };
+  // Said in the text from half a dollar up, where the asset has a price.
+  const unexplained = (["supply", "debt"] as const).flatMap((side) =>
+    gaps[side]
+      .filter((g) => (usdOf(g.address, g.amount) ?? 1) >= 0.5)
+      .map(({ symbol, amount }) => ({ side, symbol, amount })),
+  );
+  const priceChange = (side: "supply" | "debt"): TowerLine | null => {
+    if (!valued || !lifetime || gaps[side].length > 0) return null;
     // The debt column reaches its principal lines first, and the interest
     // still owed stacks on them after, so the price change stops at those.
     const heldUsd = side === "supply" ? usdSum(supplyLines) : usdSum(debtLines);
@@ -1379,6 +1396,7 @@ export function computeAaveV3Economics(
     ...(notLoaded.length > 0 ? { notLoaded } : {}),
     flowsPricedAtEvents: valued && flowsAtEventPrices,
     ...(noNearPrice.length > 0 ? { noNearPrice } : {}),
+    ...(unexplained.length > 0 ? { unexplained } : {}),
     ...(liquidationSplit.length > 0 ? { liquidationSplit } : {}),
     ...(liquidationFeeZero ? { liquidationFeeZero: true as const } : {}),
   };

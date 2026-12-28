@@ -20,7 +20,8 @@ import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position"
  *  `emptied` is the sample where the Pool finds neither side, `debt-not-listed`
  *  one whose events show no debt and whose Pool read finds one, `no-debt`
  *  one where both show none; `notes-groups` has market notes, two groups and a
- *  day of several events. */
+ *  day of several events; `price-moves` is the sample with only the assets its
+ *  events moved, each priced at its event, and with its interest. */
 export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "closed",
@@ -31,6 +32,7 @@ export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "debt-not-listed",
   "no-debt",
   "notes-groups",
+  "price-moves",
 ]);
 
 /** The rail-map fixture beside each page fixture: its account's answer
@@ -64,6 +66,7 @@ export interface AaveV3PageFixture {
   position: AaveV3PositionRow | null;
   events: AaveV3TimelineResponse["events"];
   cutoffBlock: number | null;
+  laneInterest: AaveV3TimelineResponse["laneInterest"];
   chain: AaveV3PositionChainResponse | null;
   /** The day rows the strip and charts read; null where the file holds none. */
   flows: AaveV3FlowSeries | null;
@@ -98,6 +101,7 @@ export async function readAaveV3PageFixture(
       position: json.positions?.rows?.[0] ?? null,
       events: json.timeline.events ?? [],
       cutoffBlock: json.timeline.cutoffBlock ?? null,
+      laneInterest: json.timeline.laneInterest ?? null,
       chain: json.chain ?? null,
       flows: json.flows ?? null,
       grouped: "grouped" in json.timeline ? json.timeline : null,

@@ -367,6 +367,16 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
+  if (data.unexplained?.length) {
+    const gaps = data.unexplained.map(
+      (g) => `${formatNumber(g.amount)} ${g.symbol} of ${g.side === "supply" ? "supply" : "debt"}`,
+    );
+    items.push(
+      <span key="unexplained">
+        This position&apos;s events leave {listWords(gaps)} unexplained, so these amounts don&apos;t add up.
+      </span>,
+    );
+  }
   if (debtWrittenOff > 0 && debtAdds) {
     items.push(
       <span key="debt-written-off">
