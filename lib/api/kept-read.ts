@@ -1,5 +1,6 @@
-// The fetch options of a GET of the api kept for `seconds`: no answer older
-// than that is served.
+// The fetch options of a GET of the api kept for `seconds`: the web's copy is
+// never older than that. An answer rails-server itself holds comes on top (an
+// owner's Uniswap or Balancer positions: five minutes).
 //
 // Next's fetch cache serves an answer past its `revalidate` to one more reader,
 // whatever its age, while it asks again, and Vercel keeps it across deployments.

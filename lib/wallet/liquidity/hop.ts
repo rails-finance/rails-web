@@ -3,7 +3,9 @@ import "server-only";
 // The one way the wallet page's Liquidity section (W9) reaches rails-server: each of its eleven
 // owner routes goes through `liquidityHop`, each with a wait, in a slot of the cap every
 // wallet-page request to the api host shares (lib/wallet/api-hop.ts `apiHop`, ui-jobs 814).
-// No chain read stands behind these routes, so a reset connection is tried once more.
+// The routes read the chain, and rails-server holds an owner's answer five minutes, a read still
+// running included (its heldLookups), so a reset connection is tried once more: the second request
+// joins the first one's read.
 //
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
@@ -34,7 +36,7 @@ export async function liquidityHop<T>(
     return await apiHop(async (): Promise<HopAnswer<T>> => {
       const wait = Math.min(opts.waitMs, opts.deadline - Date.now());
       if (wait < 500) return { kind: "failed", error: "no time left in the read's budget" };
-      // Kept a minute, as the explorers' clients keep it.
+      // The web's copy is under a minute old; the server's hold, five minutes, comes on top.
       const signal = AbortSignal.timeout(wait);
       const keep: RequestInit = opts.noStore ? { cache: "no-store", signal } : keptRead(60, { signal });
       const res = await fetch(`${base}${path}`, createAuthFetchOptions(keep, opts.readerIp));
