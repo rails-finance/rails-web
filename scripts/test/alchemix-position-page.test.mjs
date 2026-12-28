@@ -192,7 +192,7 @@ test("a reopened position's overview is its latest life's, the one before in the
   assert.ok(notes(overview.reopened).includes("earlier"));
   assert.match(
     noteText(overview.reopened),
-    /It was emptied on .+ and opened again on .+\. The figures here start from then\./,
+    /It was emptied on .+ and opened again on .+\. The figures in this summary start from then\./,
   );
   assert.ok(!/liquidated/.test(noteText(overview.reopened)));
   if (notes(overview.reopened).includes("redemptions"))

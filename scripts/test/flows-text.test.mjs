@@ -480,7 +480,7 @@ test("Liquity V1: the sums close on price moves, and LUSD's on nothing", () => {
   assert.match(open, /taken by redemptions\. Price moves added \$17K, leaving \$1\.1M supplied\./);
   assert.match(
     open,
-    /was charged \$[\d.K]+ in borrowing fees and set aside \$200 as its liquidation reserve; \$167K redeemed\./,
+    /was charged \$[\d.K]+ in borrowing fees and set aside \$200 as its liquidation reserve; \$167K redeemed, leaving \$166K owed\./,
   );
   assert.doesNotMatch(open, /Later|unexplained|interest/);
   assert.match(liquityV1Text("closed"), /\$200 of reserve cancelled and \$[\d.]+K redeemed\./);

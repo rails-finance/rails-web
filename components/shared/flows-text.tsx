@@ -61,27 +61,38 @@ function mark(words: string, marked: Set<string>): ReactNode {
 /** Under this a gap between the flows and what is held is rounding. */
 const REST_USD = 0.5;
 
-/** What closes a side's sum: its flows at their events' prices, against what is
- *  held at today's. `idle`: the side earns nothing. `grows`: the one thing that
- *  moves it. */
+/** What closes a side's sum, from the sentence's full stop on: its flows at their
+ *  events' prices, against what is held at today's. `idle`: the side earns
+ *  nothing. `grows`: the one thing that moves it. `several`: more than one
+ *  amount, so what they come to is said. */
 function rest(
   usd: number | null,
   held: number | null,
   word: string,
-  { idle, grows, withInterest }: { idle?: boolean; grows?: string; withInterest?: "marked" | "plain" } = {},
+  {
+    idle,
+    grows,
+    withInterest,
+    several,
+  }: { idle?: boolean; grows?: string; withInterest?: "marked" | "plain"; several: boolean },
 ): ReactNode {
-  if (usd == null || held == null || Math.abs(usd) < REST_USD) return null;
+  if (usd == null || held == null) return ".";
   const open = held >= REST_USD;
+  const left = open && (
+    <>
+      , leaving <Fig>{formatFlowUsd(held)}</Fig> {word}
+    </>
+  );
+  if (Math.abs(usd) < REST_USD) return <>{several && left}.</>;
   if (grows && !(open && usd > 0))
     return (
       <>
-        {" "}
-        These amounts leave <Fig>{formatFlowUsd(Math.abs(usd))}</Fig> unexplained.
+        . These amounts leave <Fig>{formatFlowUsd(Math.abs(usd))}</Fig> unexplained.
       </>
     );
   return (
     <>
-      {" "}
+      .{" "}
       {withInterest === "plain" ? (
         "Price moves and interest"
       ) : withInterest ? (
@@ -92,12 +103,7 @@ function rest(
         `Price moves${open && !idle ? " and later interest" : ""}`
       )}{" "}
       {usd > 0 ? "added" : "took away"} <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
-      {open && (
-        <>
-          , leaving <Fig>{formatFlowUsd(held)}</Fig> {word}
-        </>
-      )}
-      .
+      {left}.
     </>
   );
 }
@@ -127,14 +133,21 @@ export function FlowsBullets({
   const debtOut = parts(phrases.debtOut);
   const named = new Set([...phrases.collIn, ...phrases.collOut, ...phrases.debtIn, ...phrases.debtOut].map(([b]) => b));
   const whole = Object.keys(sums).every((b) => named.has(b));
-  const closes = (side: FlowSide, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
+  const closes = (
+    side: FlowSide,
+    into: readonly FlowPhrase[],
+    out: readonly FlowPhrase[],
+    word: string,
+    said: number,
+  ) =>
     held && whole && !held.gone?.some((g) => g.side === side)
       ? rest(restOf(sums, into, out, held[side]), held[side], word, {
           ...(side === "debt" ? { grows: phrases.debtGrows } : { idle: phrases.collIdle }),
           // The note opens once, at the first side.
           withInterest: phrases.interestInRest && (side === "collateral" ? "marked" : "plain"),
+          several: said > 1,
         })
-      : null;
+      : ".";
   const noColl = held?.collateral === null && collIn.length > 0;
   const noDebt = held?.debt === null && debtIn.length > 0;
   const lead = <>Over its {lifetimeMarked ? <Term note="lifetime-flows">lifetime</Term> : "lifetime"}, this position</>;
@@ -143,14 +156,15 @@ export function FlowsBullets({
       {collIn.length > 0 && (
         <ExplainBullet>
           {lead} {listed(collIn)}
-          {collOut.length > 0 && <>; {listed(collOut)}</>}.
-          {closes("collateral", phrases.collIn, phrases.collOut, "supplied")}
+          {collOut.length > 0 && <>; {listed(collOut)}</>}
+          {closes("collateral", phrases.collIn, phrases.collOut, "supplied", collIn.length + collOut.length)}
         </ExplainBullet>
       )}
       {debtIn.length > 0 && (
         <ExplainBullet>
           {collIn.length > 0 ? "It" : lead} {listed(debtIn)}
-          {debtOut.length > 0 && <>; {listed(debtOut)}</>}.{closes("debt", phrases.debtIn, phrases.debtOut, "owed")}
+          {debtOut.length > 0 && <>; {listed(debtOut)}</>}
+          {closes("debt", phrases.debtIn, phrases.debtOut, "owed", debtIn.length + debtOut.length)}
         </ExplainBullet>
       )}
       {(["collateral", "debt"] as const).map((side) => {
