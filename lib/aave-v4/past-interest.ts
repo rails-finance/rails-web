@@ -8,7 +8,7 @@ import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { interestFromSeries, interestKey, valueInterest, type PastInterest } from "@/lib/aave-v3/interest-at-events";
 import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
 import { indexAt, type FlowSide } from "@/lib/shared/flows-timeline";
-import type { AaveV4InterestPnl, ReserveStats } from "@/lib/aave-v4/spoke-cards";
+import type { AaveV4InterestGap, AaveV4InterestPnl, ReserveStats } from "@/lib/aave-v4/spoke-cards";
 
 const DAY = 86_400;
 
@@ -70,9 +70,11 @@ export function v4PastInterest(series: FlowSeries): V4PastInterest {
   return { days: interestFromSeries(withClosingIndexes(series)), last };
 }
 
+type Valued = { usd: number; gap?: undefined } | { usd: null; gap: AaveV4InterestGap };
+
 /** One balance's interest in dollars; null where a part of it has no price. */
-function valued(axis: Axis, symbol: string, amount: number, now: number, past: V4PastInterest, prices: Prices) {
-  if (amount <= 0) return 0;
+function valued(axis: Axis, symbol: string, amount: number, now: number, past: V4PastInterest, prices: Prices): Valued {
+  if (amount <= 0) return { usd: 0 };
   const key = interestKey(axis, symbol);
   const last = past.last.get(key);
   const v = valueInterest({
@@ -83,7 +85,22 @@ function valued(axis: Axis, symbol: string, amount: number, now: number, past: V
     rowsWhole: false,
     now: resolvePrice(symbol, prices),
   });
-  return v.unpriced ? null : v.usd;
+  if (v.unpriced) return { usd: null, gap: v.unpriced.why };
+  return v.usd == null ? { usd: null, gap: "no-price" } : { usd: v.usd };
+}
+
+/** One balance now, what its events put in, and the interest between them;
+ *  null where the balance was not read. */
+function legOf(r: ReserveStats, axis: Axis) {
+  const [now, into, out] =
+    axis === "supply"
+      ? [r.currentSupplied, r.supplied, r.withdrawn + r.liquidatedCollateral]
+      : [r.currentBorrowed, r.borrowed, r.repaid + r.liquidatedDebt];
+  if (now == null) return null;
+  const raw = now - into + out;
+  const amount = Math.abs(raw) <= Math.max(into, now) * ROUNDING ? 0 : raw;
+  // Less than its events left, or more than they ever put in: a move they do not hold.
+  return { now, into, amount, accounted: amount >= 0 && amount <= into };
 }
 
 /** Each side's interest over the position's life, in dollars. Null for a side
@@ -100,16 +117,9 @@ export function v4LifetimeInterest(o: {
   const side = (axis: Axis): number | null => {
     let total = 0;
     for (const r of o.reserves) {
-      const [now, into, out] =
-        axis === "supply"
-          ? [r.currentSupplied, r.supplied, r.withdrawn + r.liquidatedCollateral]
-          : [r.currentBorrowed, r.borrowed, r.repaid + r.liquidatedDebt];
-      if (now == null) return null;
-      const amount = now - into + out;
-      if (Math.abs(amount) <= Math.max(into, now) * ROUNDING) continue;
-      // Less than its events left, or more than they ever put in: a move they do not hold.
-      if (amount < 0 || amount > into) return null;
-      const usd = valued(axis, r.symbol, amount, now, past, o.prices);
+      const leg = legOf(r, axis);
+      if (!leg?.accounted) return null;
+      const { usd } = valued(axis, r.symbol, leg.amount, leg.now, past, o.prices);
       if (usd == null) return null;
       total += usd;
     }
@@ -119,29 +129,52 @@ export function v4LifetimeInterest(o: {
 }
 
 /** The interest a position's card states, at the prices it built up at: an
- *  asset with a part of no price keeps its tokens and has no dollars. `past`
- *  null where the day rows were not read. */
+ *  asset with a part of no price keeps its tokens and has no dollars, and so
+ *  does every asset on a side the events do not account for, where
+ *  `v4LifetimeInterest` states none either. A balance no event put in is the
+ *  part `unattributed` names, and holds nothing else back. `past` null where
+ *  the day rows were not read. */
 export function v4InterestAtEvents(
   pnl: AaveV4InterestPnl,
   reserves: readonly ReserveStats[],
   prices: Prices,
   past: V4PastInterest | null,
+  /** `v4LifetimeInterest`'s. */
+  complete: boolean,
 ): AaveV4InterestPnl {
+  // The live shares never match the events' where a balance came with no event.
+  const whole = complete || pnl.unattributed;
+  const accounted = (axis: Axis) =>
+    whole &&
+    reserves.every((r) => {
+      const leg = legOf(r, axis);
+      return leg == null || leg.accounted || leg.into <= 0;
+    });
+  const sides = { supply: accounted("supply"), debt: accounted("debt") };
   const assets = pnl.assets.map((a) => {
     const r = reserves.find((x) => x.symbol === a.symbol);
-    const of = (axis: Axis, amount: number, now: number | undefined) =>
-      amount <= 0 ? 0 : past && now != null ? valued(axis, a.symbol, amount, now, past, prices) : null;
+    const of = (axis: Axis, amount: number): Valued => {
+      if (amount <= 0) return { usd: 0 };
+      if (!sides[axis]) return { usd: null, gap: "unaccounted" };
+      const now = r && legOf(r, axis)?.now;
+      return past && now != null ? valued(axis, a.symbol, amount, now, past, prices) : { usd: null, gap: "not-read" };
+    };
+    const supply = of("supply", a.supplyInterest);
+    const debt = of("debt", a.borrowInterest);
     return {
       ...a,
-      supplyInterestUsd: of("supply", a.supplyInterest, r?.currentSupplied),
-      borrowInterestUsd: of("debt", a.borrowInterest, r?.currentBorrowed),
+      supplyInterestUsd: supply.usd,
+      supplyGap: supply.gap,
+      borrowInterestUsd: debt.usd,
+      borrowGap: debt.gap,
     };
   });
-  const whole = assets.every((a) => a.supplyInterestUsd != null && a.borrowInterestUsd != null);
-  return {
-    ...pnl,
-    assets,
-    netUsd: whole ? assets.reduce((s, a) => s + (a.supplyInterestUsd ?? 0) - (a.borrowInterestUsd ?? 0), 0) : null,
-    hasData: pnl.hasData && whole,
-  };
+  const netUsd = assets.reduce<number | null>(
+    (s, a) =>
+      s == null || a.supplyInterestUsd == null || a.borrowInterestUsd == null
+        ? null
+        : s + a.supplyInterestUsd - a.borrowInterestUsd,
+    sides.supply && sides.debt ? 0 : null,
+  );
+  return { ...pnl, assets, netUsd };
 }

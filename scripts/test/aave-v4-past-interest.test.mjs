@@ -8,10 +8,13 @@ import "tsx";
 import "../verify/lib/server-only-hook.mjs";
 
 const require = createRequire(import.meta.url);
+require("./yaml-require.cjs");
 globalThis.React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { v4PastInterest, v4LifetimeInterest, v4InterestAtEvents } = require("../../lib/aave-v4/past-interest.ts");
 const { priceKeyFor } = require("../../lib/aave/prices.ts");
+const { computeAaveV4InterestPnl } = require("../../lib/aave-v4/spoke-cards.ts");
+const { interestBullet } = require("../../components/protocol/aave-v4/aave-v4-position-lines.tsx");
 const { AaveV4FlowsText } = require("../../components/protocol/aave-v4/aave-v4-flows-text.tsx");
 
 /** 100 WETH at $2,000 grew to 105, then 50 left at $2,500; 58 held at $3,000.
@@ -93,14 +96,51 @@ test("the card's interest has no dollars where a part has no price", () => {
   const pnl = {
     assets: [{ symbol: "WETH", supplyInterest: 8, borrowInterest: 0, supplyInterestUsd: 24_000, borrowInterestUsd: 0 }],
     netUsd: 24_000,
-    hasData: true,
     unattributed: false,
   };
-  assert.equal(v4InterestAtEvents(pnl, [weth], prices, v4PastInterest(series)).netUsd, 21_500);
-  const unread = v4InterestAtEvents(pnl, [weth], prices, null);
+  assert.equal(v4InterestAtEvents(pnl, [weth], prices, v4PastInterest(series), true).netUsd, 21_500);
+  const unread = v4InterestAtEvents(pnl, [weth], prices, null, true);
   assert.equal(unread.netUsd, null);
-  assert.equal(unread.hasData, false);
+  assert.equal(unread.assets[0].supplyGap, "not-read");
   assert.equal(unread.assets[0].supplyInterest, 8);
+});
+
+const bullet = (pnl) =>
+  renderToStaticMarkup(React.createElement("p", null, interestBullet(pnl))).replace(/<[^>]+>/g, "");
+const past = v4PastInterest(series);
+
+test("the card states dollars only where the text does", () => {
+  const at = (reserves, complete = true, p = prices) =>
+    v4InterestAtEvents(computeAaveV4InterestPnl(reserves, p), reserves, p, past, complete);
+  // More left than its events put in: neither the text nor the card has the side's dollars.
+  const short = row({ symbol: "USDC", supplied: 10, currentSupplied: 4 });
+  const got = at([weth, short, usdc]);
+  assert.equal(of({ reserves: [weth, short, usdc] }).supply, null);
+  assert.equal(got.assets[0].supplyInterestUsd, null);
+  assert.equal(got.assets[0].supplyGap, "unaccounted");
+  assert.equal(got.netUsd, null);
+  assert.ok(Math.abs(got.assets[1].borrowInterestUsd - 20) < 1e-6);
+  assert.equal(at([weth, usdc], false).assets[0].supplyGap, "unaccounted");
+  // No price now.
+  const bare = at([weth], true, {});
+  assert.equal(bare.assets[0].supplyGap, "no-price");
+  assert.equal(bare.assets[0].supplyInterest, 8);
+});
+
+test("a balance with no event of its own is blamed only for its own interest", () => {
+  const came = row({ symbol: "WBTC", currentSupplied: 1 });
+  const reserves = [weth, came];
+  const all = { ...prices, [priceKeyFor("WBTC")]: 60_000 };
+  // The live shares never match where a balance came with no event.
+  const pnl = computeAaveV4InterestPnl(reserves, all);
+  assert.match(
+    bullet(v4InterestAtEvents(pnl, reserves, all, past, false)),
+    /^Leaving out the part opened through a swap aggregator, the supply has earned \$21\.5K of interest\.$/,
+  );
+  const unread = /^Leaving out the part opened through a swap aggregator, the supply has earned 8 WETH of interest\.$/;
+  assert.match(bullet(v4InterestAtEvents(pnl, reserves, all, null, false)), unread);
+  assert.match(bullet(computeAaveV4InterestPnl(reserves, {})), unread);
+  assert.match(bullet(computeAaveV4InterestPnl([came], all)), /cannot be worked out/);
 });
 
 const timeline = {

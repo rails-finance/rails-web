@@ -28,7 +28,12 @@ import { actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdo
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
 import { type PriceEntry, resolvePrice } from "@/lib/aave/prices";
-import { liquidationBuffer, type AaveSpokeCardInfo, type ReserveStats } from "@/lib/aave-v4/spoke-cards";
+import {
+  liquidationBuffer,
+  type AaveSpokeCardInfo,
+  type AaveV4InterestGap,
+  type ReserveStats,
+} from "@/lib/aave-v4/spoke-cards";
 import { v4Apy } from "@/lib/aave-v4/rates";
 import { hubChipParts } from "@/components/protocol/aave-v4/aave-v4-spoke-constants";
 import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helpers";
@@ -84,6 +89,14 @@ function num(n: number, maxDecimals = 2): string {
   // A non-zero amount below the rounding states every digit, never a false 0.
   return n !== 0 && parseFloat(s.replace(/,/g, "")) === 0 ? formatExact(n) : s;
 }
+
+/** What stands in the dollars' place where an asset's interest has none. */
+const INTEREST_GAP: Record<AaveV4InterestGap, string> = {
+  "not-read": "the price it built up at was not read",
+  "no-near": "no price within 7 days of its events",
+  "no-price": "no price now",
+  unaccounted: "no dollar figure: the events do not account for every balance",
+};
 
 /** Token amount — a few more decimals than money. */
 function amt(n: number): string {
@@ -303,7 +316,8 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   const econ: string[] = [];
   const pnl = card.interestPnl;
   if (pnl && pnl.assets.length > 0 && sidesDrawn) {
-    const worth = (v: number | null) => (v == null ? "the price it built up at was not read" : usd(v));
+    const worth = (v: number | null, gap: AaveV4InterestGap | undefined) =>
+      v == null ? INTEREST_GAP[gap ?? "not-read"] : usd(v);
     econ.push(
       pnl.netUsd == null
         ? "- **Interest over its life:**"
@@ -311,10 +325,10 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
     );
     for (const a of pnl.assets) {
       if (a.supplyInterest > 0) {
-        econ.push(`  - ${a.symbol}: +${amt(a.supplyInterest)} earned (${worth(a.supplyInterestUsd)})`);
+        econ.push(`  - ${a.symbol}: +${amt(a.supplyInterest)} earned (${worth(a.supplyInterestUsd, a.supplyGap)})`);
       }
       if (a.borrowInterest > 0) {
-        econ.push(`  - ${a.symbol}: −${amt(a.borrowInterest)} paid (${worth(a.borrowInterestUsd)})`);
+        econ.push(`  - ${a.symbol}: −${amt(a.borrowInterest)} paid (${worth(a.borrowInterestUsd, a.borrowGap)})`);
       }
     }
     if (pnl.unattributed) {

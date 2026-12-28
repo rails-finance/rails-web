@@ -164,11 +164,11 @@ placeholders:
   earned_usd:
     rounding: usd
     means: |-
-      The interest the supply earned: at the prices it built up at on Ethereum, at today's on Base.
+      The interest the supply earned: at the prices it built up at on Ethereum, at today's on Base. In tokens where a part of it has no dollars.
   paid_usd:
     rounding: usd
     means: |-
-      The interest the debt accrued: at the prices it built up at on Ethereum, at today's on Base.
+      The interest the debt accrued: at the prices it built up at on Ethereum, at today's on Base. In tokens where a part of it has no dollars.
   hf:
     rounding: hf
     means: |-

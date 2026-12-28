@@ -381,10 +381,17 @@ export interface AaveV4AssetInterest {
   supplyInterest: number;
   /** Borrow interest paid, in underlying tokens (≥ 0 in normal operation). */
   borrowInterest: number;
-  /** Null where a part of it has no price (lib/aave-v4/past-interest.ts). */
+  /** Null where a part of it has no dollars; the gap says why. */
   supplyInterestUsd: number | null;
   borrowInterestUsd: number | null;
+  supplyGap?: AaveV4InterestGap;
+  borrowGap?: AaveV4InterestGap;
 }
+
+/** Why an asset's interest has no dollars: the prices it built up at were not
+ *  read, or none stands within 7 days of its events, or the asset has no price
+ *  now, or the side's events do not account for its balances. */
+export type AaveV4InterestGap = "not-read" | "no-near" | "no-price" | "unaccounted";
 
 export interface AaveV4InterestPnl {
   /** Assets with a non-dust, reliable interest figure on at least one leg. */
@@ -393,13 +400,11 @@ export interface AaveV4InterestPnl {
    *  net carry ("Total Earnings" analogue). Negative = paid more than earned.
    *  Null where one has no dollars. */
   netUsd: number | null;
-  /** True when at least one priced asset produced a usable figure. */
-  hasData: boolean;
   /** True when the position holds a chain-state balance whose principal isn't in
    *  the event record — a position opened via a swap aggregator / transfer-in
    *  (CowSwap / 1inch / Pendle) that skipped the standard Supply/Borrow event.
    *  Interest can't be computed for that leg; the UI surfaces a one-line reason
-   *  rather than a confusing blank. May be true alongside hasData (a position
+   *  rather than a confusing blank. May be true with `assets` filled (a position
    *  that's partly aggregator-opened, partly indexed). */
   unattributed: boolean;
 }
@@ -448,7 +453,7 @@ function legInterest(current: number | undefined, netPrincipal: number, grossIn:
  * that have been through `patchReservesWithChain` (so `currentSupplied` /
  * `currentBorrowed` are populated); without the chain overlay it returns null.
  *
- * Caveat surfaced to callers via `hasData`: the principal legs are
+ * The principal legs are
  * event-derived, so a leg that comes out implausibly negative (missed
  * deposit/repay events) is dropped rather than shown.
  */
@@ -462,8 +467,7 @@ export function computeAaveV4InterestPnl(
   if (!hasChainTruth) return null;
 
   const assets: AaveV4AssetInterest[] = [];
-  let netUsd = 0;
-  let hasData = false;
+  let netUsd: number | null = 0;
   let unattributed = false;
 
   for (const r of reserves) {
@@ -488,23 +492,33 @@ export function computeAaveV4InterestPnl(
 
     if (supplyInterest === 0 && borrowInterest === 0) continue;
     // No price source, no USD interest leg (RULE: Rails never invents a price —
-    // lib/aave-v4/unpriced.ts). The carry this reserve earned is real but has no
-    // dollar value to state, so it contributes nothing here instead of a figure
-    // priced at a dollar a unit. The `unattributed` flag above is about
-    // principal, not price, so it is raised before this point.
-    if (price == null) continue;
+    // lib/aave-v4/unpriced.ts): the asset keeps its tokens, and the net, which
+    // would leave it out, has no figure.
+    if (price == null) {
+      netUsd = null;
+      const gap = "no-price" as const;
+      assets.push({
+        symbol: r.symbol,
+        supplyInterest,
+        borrowInterest,
+        supplyInterestUsd: supplyInterest > 0 ? null : 0,
+        borrowInterestUsd: borrowInterest > 0 ? null : 0,
+        ...(supplyInterest > 0 && { supplyGap: gap }),
+        ...(borrowInterest > 0 && { borrowGap: gap }),
+      });
+      continue;
+    }
 
     const supplyInterestUsd = supplyInterest * price;
     const borrowInterestUsd = borrowInterest * price;
-    netUsd += supplyInterestUsd - borrowInterestUsd;
-    if (price > 0) hasData = true;
+    if (netUsd != null) netUsd += supplyInterestUsd - borrowInterestUsd;
 
     assets.push({ symbol: r.symbol, supplyInterest, borrowInterest, supplyInterestUsd, borrowInterestUsd });
   }
 
   // Nothing reliable to show and no gap to explain → let callers render nothing.
   if (assets.length === 0 && !unattributed) return null;
-  return { assets, netUsd, hasData, unattributed };
+  return { assets, netUsd, unattributed };
 }
 
 /** Per side, USD of the interest since each balance last started from zero,

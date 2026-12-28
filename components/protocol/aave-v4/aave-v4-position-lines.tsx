@@ -7,10 +7,11 @@
 import type { ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { V4_WORDS } from "@/lib/aave-v4/event-templates";
-import { fmtUsd } from "@/lib/aave-v4/format";
+import { fmtTokenAmount, fmtUsd } from "@/lib/aave-v4/format";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
 import {
   BORROW_INTEREST_PROV,
+  INTEREST_TOKENS_PROVS,
   PEAK_COLL_PROV,
   PEAK_DEBT_PROV,
   SUPPLY_INTEREST_PROV,
@@ -23,39 +24,55 @@ import { H } from "@/lib/shared/explainer-prose";
 
 const usd = (n: number) => fmtUsd(n).display;
 
-/** Asset symbols joined for a sentence ("wstETH, WBTC and USDC"). */
-export function joinSymbols(syms: string[]): string {
-  const names = syms.map(aaveV4DisplaySymbol);
+function joined(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} ${V4_WORDS.and} ${names[names.length - 1]}`;
 }
 
+/** Asset symbols joined for a sentence ("wstETH, WBTC and USDC"). */
+export function joinSymbols(syms: string[]): string {
+  return joined(syms.map(aaveV4DisplaySymbol));
+}
+
 /** The interest bullet: the card's two interest aggregates (its stat
- *  footnotes, bold) where each is a cent or more, with the caveat when part
+ *  footnotes, bold) where each is a cent or more, in tokens on a side with a
+ *  part of no dollars, with the caveat when part
  *  of the position came through a swap aggregator. */
 export function interestBullet(
   pnl: AaveV4InterestPnl | null | undefined,
   receipts: { supply: Provenance; debt: Provenance } = { supply: SUPPLY_INTEREST_PROV, debt: BORROW_INTEREST_PROV },
 ): ReactNode | null {
   if (!pnl) return null;
-  if (!pnl.hasData) return pnl.unattributed ? positionNodes("interest_unknown") : null;
-  const earned = pnl.assets.reduce((sum, a) => sum + (a.supplyInterestUsd ?? 0), 0);
-  const paid = pnl.assets.reduce((sum, a) => sum + (a.borrowInterestUsd ?? 0), 0);
-  const earned_usd = (
-    <H>
-      <Prov info={receipts.supply}>{usd(earned)}</Prov>
-    </H>
-  );
-  const paid_usd = (
-    <H>
-      <Prov info={receipts.debt}>{usd(paid)}</Prov>
-    </H>
-  );
+  if (!pnl.assets.length) return pnl.unattributed ? positionNodes("interest_unknown") : null;
+  const side = (key: "supply" | "debt"): ReactNode | null => {
+    const held = pnl.assets
+      .map((a) => ({
+        symbol: a.symbol,
+        amount: key === "supply" ? a.supplyInterest : a.borrowInterest,
+        usd: key === "supply" ? a.supplyInterestUsd : a.borrowInterestUsd,
+      }))
+      .filter((a) => a.amount > 0);
+    const total = held.reduce<number | null>((sum, a) => (sum == null || a.usd == null ? null : sum + a.usd), 0);
+    if (total != null && total < 0.01) return null;
+    return (
+      <H>
+        {total != null ? (
+          <Prov info={receipts[key]}>{usd(total)}</Prov>
+        ) : (
+          <Prov info={INTEREST_TOKENS_PROVS[key]}>
+            {joined(held.map((a) => `${fmtTokenAmount(a.amount)} ${aaveV4DisplaySymbol(a.symbol)}`))}
+          </Prov>
+        )}
+      </H>
+    );
+  };
+  const earned_usd = side("supply");
+  const paid_usd = side("debt");
   const part = pnl.unattributed;
-  if (earned >= 0.01 && paid >= 0.01)
+  if (earned_usd && paid_usd)
     return positionNodes(part ? "interest_both_part" : "interest_both", { earned_usd, paid_usd });
-  if (paid >= 0.01) return positionNodes(part ? "interest_paid_part" : "interest_paid", { paid_usd });
-  if (earned >= 0.01) return positionNodes(part ? "interest_earned_part" : "interest_earned", { earned_usd });
+  if (paid_usd) return positionNodes(part ? "interest_paid_part" : "interest_paid", { paid_usd });
+  if (earned_usd) return positionNodes(part ? "interest_earned_part" : "interest_earned", { earned_usd });
   return null;
 }
 

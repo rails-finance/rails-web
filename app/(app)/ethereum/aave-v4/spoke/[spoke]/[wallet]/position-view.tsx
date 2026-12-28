@@ -148,12 +148,16 @@ export default function AaveV4PositionView({
         ? null
         : ("failed" as const);
   // The interest at the prices it built up at, for what the page says of it:
-  // the notice waits for the day rows; a copy made before them has its tokens.
+  // the notice waits for the day rows and the prices; a copy made before them
+  // has its tokens.
   const reserves = activeGroup?.result.reserves ?? NO_RESERVES;
   const pnl = activeCard?.interestPnl;
   const card =
     activeCard && pnl
-      ? { ...activeCard, interestPnl: v4InterestAtEvents(pnl, reserves, p.prices, flows.past) }
+      ? {
+          ...activeCard,
+          interestPnl: v4InterestAtEvents(pnl, reserves, p.prices, flows.past, historyComplete && p.sharesMatch),
+        }
       : activeCard;
   const exports = card
     ? aaveV4Exports({
@@ -216,7 +220,7 @@ export default function AaveV4PositionView({
         positionNotice={
           <AaveV4PositionNotice
             spokeName={spokeName}
-            spoke={card && flows.read === "reading" ? { ...card, interestPnl: null } : card}
+            spoke={card && (flows.read === "reading" || !oracleRead) ? { ...card, interestPnl: null } : card}
             live={live}
             externalActivity={p.externalActivity}
           />

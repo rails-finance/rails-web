@@ -907,3 +907,18 @@ export const INTEREST_AT_EVENTS_PROVS = {
   supply: interestAtEventsProv("Earned interest on the supplies"),
   debt: interestAtEventsProv("Accrued interest on the debt"),
 };
+
+/** The same in tokens, where a part of a side's interest has no dollars. */
+const interestTokensProv = (what: string): Provenance => {
+  const at = interestProv(what);
+  return {
+    ...at,
+    summary: `${what} — the balance of each token the spoke reports now less the amounts the position's events put in. It is in tokens because a part of it could not be valued in dollars.`,
+    via: "the spoke's balance − the amounts the position's events put in",
+    inputs: at.inputs?.filter((i) => i.label !== "price"),
+  };
+};
+export const INTEREST_TOKENS_PROVS = {
+  supply: interestTokensProv("Earned interest on the supplies"),
+  debt: interestTokensProv("Accrued interest on the debt"),
+};
