@@ -32,8 +32,8 @@ export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string
 const ICON = "svg,img,[role=img]";
 /** Assets drawn as their icons, which it names (inline-asset-cluster.tsx). */
 const CLUSTER = "[data-asset-cluster]";
-/** Not part of what a value says: its icons, its tips, its buttons. */
-const SKIP = `${NOT_WORDS},${ICON},${CLUSTER},[data-prov-hidden],[data-asset-popover],[data-first-view-pending]`;
+/** Not part of what a value says: its icons, its tips, its buttons, a control among its words. */
+const SKIP = `${NOT_WORDS},${ICON},${CLUSTER},[data-prov-hidden],[data-asset-popover],[data-first-view-pending],[data-overview-control]`;
 
 /** A ticker standing in text where an icon stands elsewhere (`TickerUnits`). */
 const ticker = (el: Element): string =>

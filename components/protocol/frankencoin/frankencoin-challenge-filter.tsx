@@ -97,6 +97,7 @@ export function FrankencoinChallengeFilter({
     <button
       type="button"
       className={`${INLINE_LINK} cursor-pointer rounded-sm focus-ring`}
+      data-overview-control=""
       data-frankencoin-challenge-filter={filter.on ? "on" : "off"}
       onClick={filter.on ? back : narrow}
     >

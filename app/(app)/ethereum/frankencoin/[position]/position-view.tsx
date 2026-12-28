@@ -26,6 +26,8 @@ import { useLivePosition } from "@/hooks/useLivePosition";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
+import { tellFrankencoinEvent } from "@/lib/frankencoin/export-events";
+import { readExportPage } from "@/lib/shared/export-page";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchFrankencoinChainPosition, type FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import type { FrankencoinPositionSummary } from "@/lib/sources/api/frankencoin-positions";
@@ -61,6 +63,7 @@ import {
   applyFrankencoinOpening,
   prefetchFrankencoinEventReads,
   useFrankencoinOpening,
+  heldFrankencoinEventRead,
 } from "@/lib/frankencoin/use-event-read";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
@@ -299,6 +302,14 @@ export default function FrankencoinPositionView({
         view,
         chain,
         events: frankEvents,
+        page: () =>
+          readExportPage(
+            tl,
+            tellFrankencoinEvent({
+              facts: pageFacts,
+              readOf: heldFrankencoinEventRead,
+            }),
+          ),
         csvFilename: `frankencoin-${position.slice(0, 10)}-activity.csv`,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         history: markdownHistoryScope(historyWindow, frankEvents),
