@@ -20,7 +20,7 @@ export type HoldingUnread = "vault" | "decimals" | "roster";
 
 const UNREAD_WHY: Record<HoldingUnread, string> = {
   vault: "Ethereum did not answer for this vault just now, so no figure is stated for this address.",
-  decimals: "The vault did not say how many decimals its shares have, so no figure is stated for this address.",
+  decimals: "The decimals of this vault's shares were not read just now, so no figure is stated for this address.",
   roster: "Rails could not read its list of vaults just now, so no figure is stated for this address.",
 };
 

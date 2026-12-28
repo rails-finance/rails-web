@@ -167,3 +167,25 @@ export function cutUnloadedWords(o: {
   if (o.whole || o.oldest == null) return { text: `No events on or before ${o.word}.` };
   return { text: `This page holds events back to ${o.oldest}.` };
 }
+
+/** Under a list beside a pane that stops at a cut: where it starts, and what
+ *  is before it. `loads`: the page has a way to the earlier events (`loadOlder`
+ *  or its month reads); with none it says how many it leaves out. */
+export function cutFootWords(o: {
+  /** The oldest loaded event's day in words. */
+  from: string;
+  listed: number;
+  /** Null where they are not counted. */
+  earlier: number | null;
+  /** `earlier` is a floor. */
+  atLeast: boolean;
+  filtered: boolean;
+  loads: boolean;
+}): string {
+  if (o.loads)
+    return `${o.filtered ? "The loaded events start" : "The list starts"} on ${o.from}. Earlier events are not loaded yet.`;
+  const n = (v: number) => v.toLocaleString("en-US");
+  const head = `${o.filtered ? "The filters search" : "The list shows"} the newest ${n(o.listed)} events, back to ${o.from}.`;
+  if (o.earlier == null) return `${head} Earlier events are not listed.`;
+  return `${head} ${o.atLeast ? "At least " : ""}${n(o.earlier)} earlier ${o.earlier === 1 ? "event is" : "events are"} not listed.`;
+}

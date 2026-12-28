@@ -108,7 +108,14 @@ async function holdingOf(data: YearnVaultResponse): Promise<VaultHolderData | Ho
       assetDecimals: vault.asset.decimals,
       createdBlock: entry.createdBlock,
     });
-    const daily = await loadHolderDailyPrices(allEvents, { chainId: YEARN_CHAIN_ID, vault: vault.address });
+    // The daily share price is Rails's store, not the history: without it the
+    // chart keeps the price read at each event.
+    const daily = await loadHolderDailyPrices(allEvents, { chainId: YEARN_CHAIN_ID, vault: vault.address }).catch(
+      (error) => {
+        console.error("Yearn vault holding: its daily share prices did not come back —", error);
+        return [];
+      },
+    );
     return vaultHolderData(facts, timeline, allEvents, daily);
   } catch (error) {
     console.error("Yearn vault holding: its history did not come back —", error);

@@ -36,7 +36,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { durationWords } from "@/lib/shared/flows-changes";
 import { vaultEventContent } from "@/lib/shared/learn-more-content";
 import { vaultTermsNotes, type MarketNote } from "@/lib/shared/market-note";
-import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { shareText } from "@/lib/shared/vault-amount-text";
 import {
   tailMaxRows,
@@ -115,7 +115,7 @@ export const aaveHolderTerms = (f: VaultHolderFacts): VaultHolderTerms => {
               <CatalogueMemberLink vault={f.catalogued} coords={c} what="This holder" />, with{" "}
               <Link
                 href={ethereumVaultsListingHref({ vault: f.catalogued.address })}
-                className={FOOT_LINK}
+                className={INLINE_LINK}
                 prefetch={false}
                 data-link="holder-vault-holders"
                 data-holder-vault-holders={f.catalogued.address}

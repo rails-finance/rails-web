@@ -93,7 +93,7 @@ test("a history whose read threw leaves the holding's worth standing", () => {
 test("a page with no holding says which read is missing", () => {
   assert.match(said.unreadVault, /Ethereum did not answer for this vault/);
   assert.match(said.unreadRoster, /could not read its list of vaults/);
-  assert.match(said.unreadDecimals, /did not say how many decimals/);
+  assert.match(said.unreadDecimals, /decimals of this vault's shares were not read/);
 });
 
 test("the claim after the newest event is its shares at that block's share price", () => {

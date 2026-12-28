@@ -656,7 +656,11 @@ const EXPANDED = new Map();
 for (const f of FIXTURES)
   EXPANDED.set(`${f.vault}:${f.holder}`, await readPage(f.vault, f.holder, { expandRows: true }));
 
-const legMismatch = [];
+// A check on rows no one opened is no check: each fixture must open one.
+const opened = FIXTURES.map((f) => EXPANDED.get(`${f.vault}:${f.holder}`).rowFigures.length);
+const unopened = FIXTURES.filter((_, i) => opened[i] === 0).map((f) => `${short(f.holder)}: no row opened`);
+const openedWords = `${opened.reduce((a, b) => a + b, 0)} rows opened (${opened.join(", ")})`;
+const legMismatch = [...unopened];
 for (const f of FIXTURES) {
   const key = `${f.vault}:${f.holder}`;
   const own = new Map(OWN.get(key).rows.map((r) => [r.id, r]));
@@ -678,8 +682,7 @@ for (const f of FIXTURES) {
 check(
   "4a every mint's and burn's asset leg is the `assets` word of the ERC-4626 log in its own transaction, matched by share count",
   legMismatch.length === 0,
-  legMismatch.slice(0, 3).join(" | ") ||
-    `${FIXTURES.reduce((a, f) => a + OWN.get(`${f.vault}:${f.holder}`).rows.filter((r) => r.assets != null).length, 0)} legs matched`,
+  legMismatch.slice(0, 3).join(" | ") || openedWords,
 );
 
 const bad4b = FIXTURES.filter((f) => {
@@ -731,8 +734,8 @@ for (const f of FIXTURES) {
 }
 check(
   "5b every sampled row's share price equals this script's own convertToAssets(10^decimals) AT THAT ROW'S OWN BLOCK, across a 6-decimal and an 18-decimal asset",
-  priceMismatch.length === 0 && pricesChecked > 0,
-  priceMismatch.slice(0, 3).join(" | ") ||
+  priceMismatch.length === 0 && pricesChecked > 0 && unopened.length === 0,
+  [...unopened, ...priceMismatch].slice(0, 3).join(" | ") ||
     `${pricesChecked} prices, ${new Set(FIXTURES.map((f) => OWN.get(`${f.vault}:${f.holder}`).decimals)).size} decimal classes`,
 );
 
@@ -781,7 +784,7 @@ check(
 // DIFFERENT prices; a flat line through one repeated value is not one, and
 // cannot be told apart from an icon. Counting path segments cannot work either
 // — a lucide glyph has more of them than a four-point line would.
-const bad6c = [];
+const bad6c = [...unopened];
 for (const f of FIXTURES) {
   const key = `${f.vault}:${f.holder}`;
   const prices = [
@@ -802,7 +805,7 @@ check(
   "6c and no line across days not read — no SVG geometry in the rows carries two of their share prices",
   bad6c.length === 0,
   bad6c.join(" | ") ||
-    `${FIXTURES.reduce((a, f) => a + PAGES.get(`${f.vault}:${f.holder}`).svgGeometry.length, 0)} SVG geometries examined, none of them a price series`,
+    `${FIXTURES.reduce((a, f) => a + PAGES.get(`${f.vault}:${f.holder}`).svgGeometry.length, 0)} SVG geometries examined, none of them a price series; ${openedWords}`,
 );
 // A COUNTERPARTY IS AN ADDRESS. The timeline may print a short address and a
 // date and nothing that reads as a brand or a curator.
