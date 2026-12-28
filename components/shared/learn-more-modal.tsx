@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useState, useCallback, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useState, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CopyProse } from "@/components/shared/copy-prose";
 import { sentenceCase } from "@/lib/shared/sentence-case";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { OutArrow } from "@/components/shared/out-arrow";
@@ -142,6 +143,7 @@ export function LearnMoreModal({
   /** The app-anatomy code of the "?" that opened it (rails-ops reference/app-anatomy.md). */
   anatomy?: string;
 }) {
+  const prose = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -204,41 +206,50 @@ export function LearnMoreModal({
           <h2 className="text-lg font-bold  mb-4">{content.title}</h2>
 
           <div className="space-y-3 text-sm  leading-relaxed">
-            <p>{content.intro}</p>
+            <div ref={prose} className="space-y-3">
+              <p>{content.intro}</p>
 
-            {content.stepsHeading && content.steps && (
-              <>
-                <p className="font-semibold ">{content.stepsHeading}</p>
-                <ul className="space-y-2 list-none">
-                  {content.steps.map((step, i) => (
-                    <li key={i} className="flex gap-2">
-                      <span className=" shrink-0">{i + 1}.</span>
-                      <span>{step}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+              {content.stepsHeading && content.steps && (
+                <>
+                  <p className="font-semibold " data-prose-heading="">
+                    {content.stepsHeading}
+                  </p>
+                  <ul className="space-y-2 list-none">
+                    {content.steps.map((step, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span className=" shrink-0">{i + 1}.</span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
 
-            {content.extraParagraphs?.map((p, i) => (
-              <p key={i}>{p}</p>
-            ))}
+              {content.extraParagraphs?.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
 
-            {content.detailsHeading && content.details && (
-              <>
-                <p className="font-semibold  mt-4">{content.detailsHeading}</p>
-                <DetailList details={content.details} />
-              </>
-            )}
+              {content.detailsHeading && content.details && (
+                <>
+                  <p className="font-semibold  mt-4" data-prose-heading="">
+                    {content.detailsHeading}
+                  </p>
+                  <DetailList details={content.details} />
+                </>
+              )}
 
-            {content.detailGroups?.map((g) => (
-              <div key={g.heading} data-learn-more-group={g.heading}>
-                <p className="font-semibold  mt-4">{g.heading}</p>
-                <DetailList details={g.details} />
-              </div>
-            ))}
+              {content.detailGroups?.map((g) => (
+                <div key={g.heading} data-learn-more-group={g.heading}>
+                  <p className="font-semibold  mt-4" data-prose-heading="">
+                    {g.heading}
+                  </p>
+                  <DetailList details={g.details} />
+                </div>
+              ))}
 
-            {extra && <div className="mt-4">{extra}</div>}
+              {extra && <div className="mt-4">{extra}</div>}
+            </div>
+            <CopyProse prose={prose} head={() => [content.title]} />
 
             {content.video && (
               <div className="mt-4">
