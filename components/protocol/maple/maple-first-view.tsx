@@ -8,16 +8,17 @@
 
 import type { ReactNode } from "react";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
-import { NOT_READ, firstViewFromCard } from "@/components/shared/first-view/slots";
+import { NOT_READ, firstViewFromCard, type FirstViewFigure } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardHead } from "@/components/shared/position-card";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { Prov } from "@/components/shared/provenance";
 import { mapleCardSlots, type MaplePositionView } from "@/components/protocol/maple/maple-position-card";
-import { formatDate } from "@/lib/date";
+import { FigureSlot } from "@/components/shared/skeleton-card";
+import { formatDate, formatDateRange, formatDuration } from "@/lib/date";
 import { MAPLE_POOL_BY_KEY } from "@/lib/maple/asset-catalog";
 import type { MaplePoolFlowSummary } from "@/lib/maple/economics";
-import { interestEarnedLifetimeProv } from "@/lib/maple/event-provenance";
+import { interestEarnedLifetimeProv, peakDepositedProv } from "@/lib/maple/event-provenance";
 import { MAPLE_FIRST_VIEW as W } from "@/lib/maple/first-view-words";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
@@ -33,23 +34,24 @@ const PROV_EXEMPT = "drawn through FirstViewWithReceipts, which holds the receip
 const plain = (words: string): ReactNode => <span data-prov-exempt="">{words}</span>;
 const said = (n: number, symbol: string) => `${formatCompact(n)} ${symbol}`;
 
-function EarnedLines({ rows }: { rows: MaplePoolFlowSummary[] }) {
+/** `unread`: the pools whose claim now was not read. */
+function EarnedLines({ rows, unread }: { rows: MaplePoolFlowSummary[]; unread: ReadonlySet<string> }) {
   return (
     <div className="flex flex-col gap-1">
       {rows.map((p) => (
         <div key={p.pool}>
-          {p.earned == null ? (
-            "—"
+          {unread.has(p.pool) ? (
+            NOT_READ
           ) : (
             <Prov
               {...figureReceipt(
                 interestEarnedLifetimeProv(p.assetSymbol),
-                p.earned,
+                p.earned ?? 0,
                 undefined,
                 MAPLE_POOL_BY_KEY[p.pool]?.decimals,
               )}
             >
-              <AssetAmount value={p.earned} symbol={p.assetSymbol} address={MAPLE_POOL_BY_KEY[p.pool]?.asset} />
+              <AssetAmount value={p.earned ?? 0} symbol={p.assetSymbol} address={MAPLE_POOL_BY_KEY[p.pool]?.asset} />
             </Prov>
           )}
         </div>
@@ -58,10 +60,59 @@ function EarnedLines({ rows }: { rows: MaplePoolFlowSummary[] }) {
   );
 }
 
+function PeakDeposited({ lines }: { lines: MaplePositionView["peakPools"] }) {
+  return (
+    <>
+      {lines.map((p) => (
+        <div key={p.pool}>
+          <Prov {...figureReceipt(peakDepositedProv(p.assetSymbol), p.peakDeposited, undefined, p.assetDecimals)}>
+            <AssetAmount value={p.peakDeposited} symbol={p.assetSymbol} address={MAPLE_POOL_BY_KEY[p.pool]?.asset} />
+          </Prov>
+        </div>
+      ))}
+    </>
+  );
+}
+
+type Life = { from: number; to: number | null };
+
+/** The first day, and the time in the pool under it. */
+function firstFigure(since: number, lives: Life[] | null, now: number | null): FirstViewFigure {
+  const known = lives && lives.length > 0 ? lives : null;
+  const running = known?.some((l) => l.to == null) ?? false;
+  const held = known?.reduce((sum, l) => sum + (l.to ?? now ?? l.from) - l.from, 0) ?? 0;
+  const time = formatDuration(0, held);
+  const several = known != null && known.length > 1;
+  return {
+    label: W.first,
+    tip: several ? (
+      <>
+        {W.firstTip} {W.firstStretches}{" "}
+        {known.map((l) => (l.to == null ? `since ${formatDate(l.from)}` : formatDateRange(l.from, l.to))).join("; ")}.
+      </>
+    ) : (
+      W.firstTip
+    ),
+    value: formatDate(since),
+    under: !known ? (
+      W.heldUnread
+    ) : running && now == null ? (
+      <FigureSlot ch={12} />
+    ) : several ? (
+      W.heldAcross(time, known.length)
+    ) : (
+      W.heldFor(time)
+    ),
+  };
+}
+
 export function MapleFirstView({
   v,
   flows,
+  flowsRead,
   since,
+  lives,
+  now,
   cancelledRequests,
   priceAssets,
   menu,
@@ -69,8 +120,14 @@ export function MapleFirstView({
   v: MaplePositionView;
   /** Each pool's lifetime amounts; empty where the page does not hold the whole history. */
   flows: MaplePoolFlowSummary[];
+  /** The page holds the whole history, in its rows or its opening balance. */
+  flowsRead: boolean;
   /** When the wallet first held shares, unix seconds, where known. */
   since: number | null;
+  /** Each stretch it held some; null where the page does not hold the rows. */
+  lives: Life[] | null;
+  /** The page's clock; null until it mounts. */
+  now: number | null;
   cancelledRequests?: number;
   priceAssets: LatestPriceAsset[];
   /** The position's ⋯ menu (`DetailMenu` with `pill`). */
@@ -84,11 +141,14 @@ export function MapleFirstView({
   const order = [...live.map((p) => p.pool), ...flows.map((f) => f.pool)];
   const rows = [...flows].sort((a, b) => order.indexOf(a.pool) - order.indexOf(b.pool));
   const missing = live.some((p) => !flows.some((f) => f.pool === p.pool)) || rows.length === 0;
+  const unread = new Set(live.filter((p) => p.currentValue == null).map((p) => p.pool));
   const earned: PositionCardHead = {
     id: "earned",
     label: W.earned,
-    labelTip: W.earnedTip,
-    ...(missing ? { value: null, unavailable: W.earnedUnread } : { value: <EarnedLines rows={rows} /> }),
+    labelTip: missing && flowsRead ? W.earnedUnrecordedTip : W.earnedTip,
+    ...(missing
+      ? { value: null, unavailable: flowsRead ? W.earnedUnrecorded : NOT_READ }
+      : { value: <EarnedLines rows={rows} unread={unread} /> }),
   };
   const pools = (live.length > 0 ? live.map((p) => p.pool) : v.peakPools.map((p) => p.pool)).flatMap(
     (k) => MAPLE_POOL_BY_KEY[k] ?? [],
@@ -131,6 +191,14 @@ export function MapleFirstView({
       map: null,
     },
   );
+  const deposited = open ? [] : v.peakPools.filter((p) => p.peakShares > 0 && p.peakDeposited > 0);
+  const figures: FirstViewFigure[] = [
+    ...slots.figures,
+    ...(deposited.length > 0
+      ? [{ label: W.peakDeposited, tip: W.peakDepositedTip, value: <PeakDeposited lines={deposited} /> }]
+      : []),
+    ...(since != null ? [firstFigure(since, lives, now)] : []),
+  ];
   const earnedSaid = rows.filter((r) => r.earned != null && r.earned >= 0.01);
   const queued = live.filter((p) => p.escrowedShares > 0);
   const earnedWords =
@@ -151,6 +219,7 @@ export function MapleFirstView({
     <FirstViewWithReceipts
       slots={{
         ...slots,
+        figures,
         summary: fillNodes(
           words,
           Object.fromEntries(Object.entries(values).filter(([k]) => words.includes(`{${k}}`))),

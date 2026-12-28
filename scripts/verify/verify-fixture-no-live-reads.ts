@@ -153,14 +153,15 @@ function positionPages(
 const byAddress = (family: string, prefix: string, table: Record<string, string>): FixturePage[] =>
   Object.entries(table).map(([k, v]) => ({ family, url: `${prefix}/${(k.startsWith("0x") ? k : v).toLowerCase()}` }));
 
-/** A Lido fixture's wallet page and its first row's event page. */
+/** A Lido fixture's wallet page and its first row's event page; the made-up one says so. */
 function lidoPages(name: string): FixturePage[] {
   const j = JSON.parse(readFileSync(path.join(ROOT, "scripts/fixtures/lido-history", `${name}.json`), "utf8"));
   const wallet = String(j.address).toLowerCase();
   const first = j.history?.rows?.[0];
+  const noted = name === "sample";
   return [
-    { family: "lido", url: `/ethereum/lido/${wallet}?fixture=${name}` },
-    ...(first ? [{ family: "lido", url: lidoEventHref(wallet, eventRowId(first), name) }] : []),
+    { family: "lido", url: `/ethereum/lido/${wallet}?fixture=${name}`, noted },
+    ...(first ? [{ family: "lido", url: lidoEventHref(wallet, eventRowId(first), name), noted }] : []),
   ];
 }
 

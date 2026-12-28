@@ -88,13 +88,15 @@ test("where that read failed, they wait for the large group and are stated once 
   const before = await p.text();
   assert.match(before, /Since the last event ?— USDC/);
   assert.match(before, /worked out once the group of 501 events is opened/);
-  assert.match(before, /It has earned [\d.]+K USDC\./);
+  assert.match(before, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
+  assert.match(before, /1 Mar 2025 time in the pool not read/);
   await p.openGroup();
   await p.page.locator("[data-event-id]").first().waitFor();
   await p.page.waitForTimeout(300);
   const text = await p.text();
   assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [0, 0]);
   assert.match(text, /Since the last event ?\+[\d,.]+ USDC/);
+  assert.match(text, /1 Mar 2025 [\d,]+ days in the pool/);
   assert.match(text, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
   assert.match(text, /rose from 1\.0000 to 1\.1200 today/);
   await p.ctx.close();

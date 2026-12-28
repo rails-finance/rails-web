@@ -68,6 +68,10 @@ export function lidoStakeHeads(c: LidoReceiptContext): PositionCardHead[] {
 export interface LidoEarned {
   eth: number;
   since: number | null;
+  /** The newest transfer's time, where it runs to that. */
+  asOf: number | null;
+  /** The index has not read the wallet's newest transfer. */
+  behind?: boolean;
   info: Provenance;
 }
 
@@ -86,9 +90,13 @@ export function lidoStakeSlots(
     {
       id: "earned",
       label: earned?.since == null ? CARD_WORDS.earnedMonth : CARD_WORDS.earnedLifeTitle,
-      labelTip: earned?.since == null ? CARD_WORDS.earnedMonthTip : CARD_WORDS.earnedLife(formatDate(earned.since)),
+      labelTip:
+        earned?.since == null
+          ? CARD_WORDS.earnedMonthTip
+          : CARD_WORDS.earnedLife(formatDate(earned.since), earned.asOf ? formatDate(earned.asOf) : null),
       tier: "amount",
       value: earned ? <Prov info={earned.info}>{`${num(earned.eth)} ETH`}</Prov> : "—",
+      ...(earned?.asOf ? { below: CARD_WORDS.asOf(formatDate(earned.asOf)) } : {}),
       ...(earned ? {} : { below: s.windowState === "opened" ? WINDOW_NOTE.opened : WINDOW_NOTE.changed }),
     },
   ];
@@ -129,6 +137,21 @@ export function lidoStakeSlots(
     learnMore: LIDO_LEARN_MORE,
     panel: [
       [
+        // Alone, the wstETH is the stake above.
+        ...(s.now.wsteth > 0 && s.now.stethShares > 0
+          ? [
+              {
+                id: "wsteth-eth",
+                label: CARD_WORDS.wstethEth,
+                tip: CARD_WORDS.wstethEthTip,
+                value: (
+                  <span data-figure="wsteth-eth">
+                    <Prov info={cardProv("wsteth", c)}>{`${num(s.now.wstethEth)} ETH`}</Prov>
+                  </span>
+                ),
+              },
+            ]
+          : []),
         {
           id: "rate",
           label: CARD_WORDS.rate,
