@@ -99,6 +99,7 @@ export default function DepositView({
       words={DEPOSIT_WORDS}
       reads={reads}
       events={events}
+      eventOf={spTimelineEvent}
       moved={spMoved}
       size={size}
       flows={flows}
