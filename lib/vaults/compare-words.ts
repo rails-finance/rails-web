@@ -6,6 +6,7 @@
 //
 // Pure: type imports, the family table and the steward note from health-words.ts.
 
+import { numberText } from "../utils/format.ts";
 import { VAULT_FAMILIES, type VaultFamily } from "./families";
 import { STEWARD_ATTESTATION } from "./health-words";
 
@@ -70,8 +71,7 @@ export interface CompareCell {
   read: boolean;
 }
 
-const pct = (x: number) =>
-  `${(x * 100).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`;
+const pct = (x: number) => `${numberText(x * 100, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%`;
 
 export const FEE_WORDS = {
   metamorpho: (fee: number): CompareCell =>

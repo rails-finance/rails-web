@@ -12,6 +12,8 @@
 // Pure, no `@/` import (scripts/test/vault-config-changes.test.mjs loads it):
 // dates and amounts come in through `ChangeFormat`.
 
+import { numberText } from "../utils/format.ts";
+
 export type MetaMorphoChangeEvent =
   | "SetCap"
   | "SubmitCap"
@@ -165,7 +167,7 @@ export function timelockText(seconds: number): string {
   if (seconds % DAY === 0) return seconds === DAY ? "1 day" : `${(seconds / DAY).toLocaleString("en-US")} days`;
   if (seconds % 3600 === 0) return seconds === 3600 ? "1 hour" : `${(seconds / 3600).toLocaleString("en-US")} hours`;
   const d = seconds / DAY;
-  return `${d.toLocaleString("en-US", { maximumFractionDigits: 1 })} days`;
+  return `${numberText(d, { maximumFractionDigits: 1 })} days`;
 }
 
 /** Before a noun: "3-day", "36-hour", "1.5-day"; null for no wait. */
@@ -173,7 +175,7 @@ export function timelockAdjective(seconds: number): string | null {
   if (seconds <= 0) return null;
   if (seconds % DAY === 0) return `${(seconds / DAY).toLocaleString("en-US")}-day`;
   if (seconds % 3600 === 0) return `${(seconds / 3600).toLocaleString("en-US")}-hour`;
-  return `${(seconds / DAY).toLocaleString("en-US", { maximumFractionDigits: 1 })}-day`;
+  return `${numberText(seconds / DAY, { maximumFractionDigits: 1 })}-day`;
 }
 
 export interface ChangeFormat {

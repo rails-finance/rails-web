@@ -20,6 +20,7 @@
 // governance's reserve withdrawals off the map); decision 0075 for the line
 // patterns and the timelines. Pure, and imports nothing through `@/`.
 
+import { numberText } from "../utils/format.ts";
 import type { Pt, RailFlow, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
 import type {
@@ -939,7 +940,7 @@ export function compoundOneFocus(state: CompoundOneMapState, key: string | null 
  *  "0.5". */
 function plainAmount(raw: bigint, decimals: number): string {
   const v = Number(raw) / 10 ** decimals;
-  return v.toLocaleString("en-US", { maximumFractionDigits: v < 1 ? 6 : 2 });
+  return numberText(v, { maximumFractionDigits: v < 1 ? 6 : 2 });
 }
 
 /** "a", "a and b", "a, b, and c": a sentence's clauses. */

@@ -6,6 +6,7 @@
 //
 // Pure, with type imports only: scripts/test/lido.test.mjs reads it.
 
+import { numberText } from "../utils/format.ts";
 import type { LearnMoreContent } from "../../components/shared/learn-more-modal";
 import type { LidoRequestRow, LidoStake, LidoTotals, ShareCause } from "./stake";
 import { day, num as uniNum, pct } from "../uniswap/words";
@@ -17,7 +18,7 @@ export const LABEL = "Lido";
 
 /** ETH per share, to six places. */
 export const rateText = (x: number): string =>
-  `${x.toLocaleString("en-US", { minimumFractionDigits: 6, maximumFractionDigits: 6 })} ETH`;
+  `${numberText(x, { minimumFractionDigits: 6, maximumFractionDigits: 6 })} ETH`;
 
 /** A signed amount: "+1.5", "−0.25", "0". */
 export const signed = (x: number): string => (x === 0 ? "0" : `${x > 0 ? "+" : "−"}${num(Math.abs(x))}`);

@@ -42,7 +42,7 @@ import {
 } from "@/lib/shared/aave-reserve-reads-provenance";
 import { deficitFigureProv } from "@/lib/aave-family/deficit-sources";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { shiftDecimal } from "@/lib/utils/format";
+import { shiftDecimal, numberText } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { fmtUsd } from "@/lib/aave-v4/format";
 
@@ -69,8 +69,8 @@ const outstandingReceipt = (info: Provenance, n: number, head: DeficitHead, deci
 /** A token amount in words: grouped whole tokens from 100, two places from 1, compact below. */
 export function tokenWords(n: number): string {
   const a = Math.abs(n);
-  if (a >= 100) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  if (a >= 1) return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (a >= 100) return numberText(n, { maximumFractionDigits: 0 });
+  if (a >= 1) return numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return formatCompact(n);
 }
 

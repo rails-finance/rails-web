@@ -7,6 +7,8 @@
 // in the sold token (the slippage allowance the front end sets, which the
 // adapter refunds). Imports nothing through `@/`, so scripts/test reads it directly.
 
+import { numberText } from "../utils/format.ts";
+
 /** The server's `cow` object: null until the settlement is read, or where
  *  settle() did not match its Trade logs. Amounts are base-unit integers. */
 export interface CowSwapFigures {
@@ -100,12 +102,11 @@ export function decimalsOf(raw: string, amount: string | null): number | null {
 }
 
 /** The fee in bp as a figure cell prints it (the settlement table). */
-export const feeBpText = (bp: number) =>
-  `${bp.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} bp`;
+export const feeBpText = (bp: number) => `${numberText(bp, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} bp`;
 
 /** The fee in basis points as the fee sentence writes it, the unit in words (ui-jobs 988). */
 export const feeBpWords = (bp: number) =>
-  `${bp.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} basis points`;
+  `${numberText(bp, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} basis points`;
 
 /** The unit's explanation, the title on every bp figure. */
 export const BP_TITLE = "basis points, hundredths of a percent";

@@ -51,6 +51,13 @@ test("the text is toLocaleString's, for every set of options and value", () => {
         assert.equal(numberText(v, o), v.toLocaleString("en-US", o), `${v} ${JSON.stringify(o)}`);
 });
 
+test("a missing figure is never printed as 0", () => {
+  for (const o of [undefined, { maximumFractionDigits: 2 }]) {
+    for (const v of [null, undefined]) assert.throws(() => numberText(v, o), TypeError);
+    for (const v of ["", "12.5", "—"]) assert.equal(numberText(v, o), v);
+  }
+});
+
 test("options out of range throw, as toLocaleString does", () => {
   for (const o of [
     { maximumFractionDigits: 101 },

@@ -7,6 +7,7 @@
 //
 // Pure, with type imports only: scripts/test/uniswap.test.mjs reads it.
 
+import { numberText } from "../utils/format.ts";
 import { protocolName, uniDeployment, type UniProtocol } from "./deployments";
 import type { HookFlag, PoolPosition, ProtocolCut } from "./position";
 import type { AsideReason, PairOrder, PoolCard } from "./pairs";
@@ -20,15 +21,15 @@ export function num(x: number, sig = 4): string {
   if (!Number.isFinite(x)) return "–";
   if (x === 0) return "0";
   const a = Math.abs(x);
-  if (a >= 1e9) return `${(x / 1e9).toLocaleString("en-US", { maximumFractionDigits: 2 })} bn`;
-  if (a >= 1e6) return `${(x / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 })} M`;
-  if (a >= 1000) return x.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  return x.toLocaleString("en-US", { maximumSignificantDigits: sig });
+  if (a >= 1e9) return `${numberText(x / 1e9, { maximumFractionDigits: 2 })} bn`;
+  if (a >= 1e6) return `${numberText(x / 1e6, { maximumFractionDigits: 2 })} M`;
+  if (a >= 1000) return numberText(x, { maximumFractionDigits: 0 });
+  return numberText(x, { maximumSignificantDigits: sig });
 }
 
 /** "+1.25%", "−3.10%", "0.00%". */
 export function pct(x: number, digits = 2): string {
-  const s = (x * 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const s = numberText(x * 100, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const zero = Number(s.replace(/[^0-9.]/g, "")) === 0;
   return `${zero ? "" : x > 0 ? "+" : "−"}${s.replace("-", "")}%`;
 }
@@ -63,12 +64,12 @@ export const versionLabel = (v: UniswapVersion, protocol: UniProtocol = "uniswap
 /** The chain a position's or a card's pool is on: "Ethereum", "Base". */
 const chainName = (p: { protocol: UniProtocol; chainId: number }) => uniDeployment(p.protocol, p.chainId).chainName;
 
-const feeText = (fee: number) => `${(fee / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+const feeText = (fee: number) => `${numberText(fee / 1e4, { maximumFractionDigits: 4 })}%`;
 
 /** "0.3%", or "set by its hook, 3% now" for a dynamic fee. */
 export function feeLabel(p: Pick<PoolPosition, "fee" | "dynamicFee" | "lpFeePct">): string {
   return p.dynamicFee
-    ? `set by its hook, ${p.lpFeePct.toLocaleString("en-US", { maximumFractionDigits: 4 })}% now`
+    ? `set by its hook, ${numberText(p.lpFeePct, { maximumFractionDigits: 4 })}% now`
     : feeText(p.fee);
 }
 
@@ -127,9 +128,9 @@ export function rangeTrack(s: Pick<ReturnType<typeof shown>, "low" | "high" | "o
 
 // ── The protocol's cut ─────────────────────────────────────────────────────
 
-const pips = (x: number) => `${(x / 1e4).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`;
+const pips = (x: number) => `${numberText(x / 1e4, { maximumFractionDigits: 4 })}%`;
 
-const bps = (x: number) => `${(x / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const bps = (x: number) => `${numberText(x / 100, { maximumFractionDigits: 2 })}%`;
 
 /** The Steward line's sentence on the protocol's cut. */
 export function cutSentence(c: ProtocolCut): string {

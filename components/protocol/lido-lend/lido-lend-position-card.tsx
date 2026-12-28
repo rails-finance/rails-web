@@ -17,6 +17,7 @@
 // (lido-lend-position-notice.tsx). Every figure is in the market's tokens:
 // Lido Lend has no USD oracle, so the card states no dollar value.
 
+import { numberText } from "@/lib/utils/format";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { PositionCard, type PositionCardHead, type PositionCardSlots } from "@/components/shared/position-card";
 import type { PositionPanelRow } from "@/components/shared/position-card-panel";
@@ -45,8 +46,7 @@ import {
 } from "@/lib/lido-lend/provenance";
 
 const toAmount = (h: HeadAmount): Amount => ({ raw: h.raw, n: h.n, text: String(h.n) });
-const wethText = (h: HeadAmount) =>
-  `${h.n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} WETH`;
+const wethText = (h: HeadAmount) => `${numberText(h.n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} WETH`;
 
 const amountNode = (a: Amount, token: { symbol: string; address: string }, info: Provenance) => (
   <Prov info={info}>
@@ -63,7 +63,7 @@ export interface LidoLendPositionCardProps {
 }
 
 const pct = (f: number, places = 1) => `${(f * 100).toFixed(places)}%`;
-const price4 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const price4 = (v: number) => numberText(v, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
 type Head = { block: number; pos: NonNullable<LidoLendHeadResponse["position"]>; mkt: LidoLendHeadResponse["market"] };
 

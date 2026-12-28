@@ -59,7 +59,7 @@ import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { PolarisMapMenuItem } from "./polaris-map-menu-item";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
-import { formatExact, formatUnitsExact, formatUsdValue, withRealMinus } from "@/lib/utils/format";
+import { formatExact, formatUnitsExact, formatUsdValue, withRealMinus, numberText } from "@/lib/utils/format";
 import { Prov } from "@/components/shared/provenance";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { latestStateProv, lifetimeLegProv, peakProv } from "@/lib/polaris/event-provenance";
@@ -220,7 +220,7 @@ export const formatPethPrice = (p: number): string => {
   if (p < 0.01) return "<0.01";
   if (p < 1) return p.toFixed(3);
   if (p < 100) return p.toFixed(2);
-  return p.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return numberText(p, { maximumFractionDigits: 0 });
 };
 
 /** A figure in the card's cost and debt-sum lines, in the compact form

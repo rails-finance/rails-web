@@ -7,6 +7,7 @@
 // the release, the creation block, the role manager and accountant, the
 // factory and the Registry (lib/sources/chain/yearn-ethereum-vault.ts).
 
+import { numberText } from "@/lib/utils/format";
 import { Prov } from "@/components/shared/provenance";
 import type { ReadContract } from "@/components/shared/read-stamp";
 import { networkEntry, type ConfigColumn } from "@/components/vaults/vault-config";
@@ -45,7 +46,7 @@ const n = (v: number) => v.toLocaleString("en-US");
 /** A WAD fraction as a percentage, to two places. */
 function wadPct(raw: string): string {
   const bp = Number((BigInt(raw) * BigInt(1_000_000)) / BigInt(10) ** BigInt(18)) / 10_000;
-  return `${bp.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  return `${numberText(bp, { maximumFractionDigits: 2 })}%`;
 }
 
 /** What a family passes to `VaultConfiguration` besides the chain, vault and block. */

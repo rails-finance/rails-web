@@ -4,6 +4,7 @@
 // Morpho.position(id, vault).supplyShares and Morpho.market(id).totalSupplyShares
 // at the block before the liquidation (lib/vaults/bad-debt-episodes.ts).
 
+import { numberText } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   BASE_CHAIN_ID,
@@ -165,7 +166,7 @@ export const badDebtCountProv = (count: number, vaults: number, markets: number,
 /** LLTV raw at 1e18 as a percentage: "86%", "91.5%". */
 export function lltvText(raw: string): string {
   const bp = Number(BigInt(raw) / BigInt("100000000000000")); // 1e14: hundredths of a percent
-  return `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+  return `${numberText(bp / 100, { maximumFractionDigits: 2 })}%`;
 }
 
 /** The vault's part over its total assets at block − 1. */

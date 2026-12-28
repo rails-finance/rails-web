@@ -4,10 +4,11 @@
 // (lib/vaults/row-receipts.ts, lib/vaults/row-provenance.ts,
 // lib/vaults/health-provenance.ts).
 
+import { numberText } from "../utils/format.ts";
 import type { Provenance } from "@/components/shared/provenance";
 
 const n = (v: number) => v.toLocaleString("en-US");
-const pct = (x: number) => `${(x * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const pct = (x: number) => `${numberText(x * 100, { maximumFractionDigits: 2 })}%`;
 
 interface FeeVault {
   address: string;
