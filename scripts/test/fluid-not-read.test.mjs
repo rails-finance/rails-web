@@ -49,13 +49,13 @@ test("a row an older api serves, and one with a read, print as before", () => {
   assert.equal(got.read.table[0][0].note, undefined);
 });
 
-test("the receipt of a read at the last transaction's block says so, and names the call that made it", () => {
+test("the receipt of a read at the last transaction's block says so", () => {
   assert.equal(got.lastBlock, 2);
   const [at, sweep, early] = got.receipts;
   assert.match(at.summary, /at block 25000000, the block of the position's last transaction/);
   assert.doesNotMatch(at.summary, /NOW|getAllVaultPositions/);
-  assert.match(at.via, /getVaultPositionsForNftIds/);
-  assert.match(at.check, /getVaultPositionsForNftIds eth_call for this NFT id at block 25000000 —/);
+  assert.match(at.via, /getAllVaultPositions\(vault\) \(eth_call at block 25000000\)/);
+  assert.match(at.check, /getAllVaultPositions eth_call at block 25000000 and pick this NFT id —/);
   assert.match(sweep.summary, /settles to NOW/);
   assert.match(sweep.check, /getAllVaultPositions eth_call at block 25000009 and pick this NFT id/);
   // The resolver did not exist yet: the check carries its code.
