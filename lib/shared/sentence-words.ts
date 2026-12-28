@@ -1,0 +1,78 @@
+// A sentence's words from the node a card draws, read without drawing it: the
+// exports word events that are not on screen, and an event page's browser title
+// is made on the server. Server-safe. The words drawn on screen are
+// drawn-words.ts's. (ui-jobs 1244)
+
+import { isValidElement, type ReactNode } from "react";
+import { AmountText } from "@/components/shared/amount-text";
+import { composeBullets, type ClauseInput } from "@/lib/shared/explainer-prose";
+import { formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { formatCompact, formatHeadlineAmount } from "@/lib/shared/format-compact";
+
+/** One line of prose: single spaces, none before a stop, no bullet's mark. */
+export const tidyLine = (line: string): string =>
+  line
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[•◦›] ?/, "")
+    .replace(/ ([.,;:)])/g, "$1");
+
+interface Said {
+  children?: ReactNode;
+  address?: unknown;
+  label?: unknown;
+  txHash?: unknown;
+  note?: unknown;
+}
+
+const amountWords = ({ value, format, symbol }: { value: number; format?: string; symbol?: string }): string =>
+  format === "compact"
+    ? formatCompact(value)
+    : format === "headline"
+      ? formatHeadlineAmount(value, symbol)
+      : format === "tiny"
+        ? formatTinyNonZero(value)
+        : formatNumber(value);
+
+/** Null where an element draws words this cannot know. `notes` takes the key of
+ *  each note a marked word opens (components/shared/term.tsx). */
+function read(node: ReactNode, notes?: Set<string>): string | null {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) {
+    let out = "";
+    for (const part of node) {
+      const said = read(part, notes);
+      if (said == null) return null;
+      out += said;
+    }
+    return out;
+  }
+  if (!isValidElement<Said>(node)) return null;
+  if (node.type === AmountText) return amountWords(node.props as Parameters<typeof amountWords>[0]);
+  const { children, address, label, txHash, note } = node.props;
+  if (typeof note === "string") notes?.add(note);
+  if (children != null) return read(children, notes);
+  if (typeof address === "string")
+    return typeof label === "string" && label ? label : `${address.slice(0, 6)}…${address.slice(-4)}`;
+  if (typeof txHash === "string") return `${txHash.slice(0, 8)}…${txHash.slice(-4)}`;
+  return typeof node.type === "string" || typeof node.type === "symbol" ? "" : null;
+}
+
+/** The node's words on one line, or null where a part of it draws words of its
+ *  own: a sentence is never given with a hole in it. */
+export function sentenceWords(node: ReactNode, notes?: Set<string>): string | null {
+  const said = read(node, notes);
+  return said == null ? null : tidyLine(said);
+}
+
+/** An event's sentences as its card lists them; null where one cannot be read. */
+export function clauseWords(clauses: ClauseInput[], notes?: Set<string>): string[] | null {
+  const out: string[] = [];
+  for (const item of composeBullets(clauses)) {
+    const said = sentenceWords(item, notes);
+    if (said == null) return null;
+    if (said) out.push(said);
+  }
+  return out;
+}
