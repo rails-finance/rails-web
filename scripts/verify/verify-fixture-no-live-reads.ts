@@ -53,6 +53,8 @@ import { MAPLE_FIXTURE_NAMES } from "../../lib/maple/position-page-fixture";
 import { PWN_FIXTURE_NAMES } from "../../lib/pwn/position-page-fixture";
 import { VAULT_HOLDER_FIXTURES } from "../../lib/vaults/holder-fixture";
 import { PENDLE_FIXTURE_NAMES } from "../../lib/pendle/position-page-fixture";
+import { balHistory, historyPlaced } from "../../lib/balancer/position-events";
+import { BALANCER_FIXTURE_NAMES, type BalFixture } from "../../lib/balancer/position-page-fixture";
 import { eventsPlaced, uniHistory } from "../../lib/uniswap/position-events";
 import type { UniPositionRead } from "../../lib/uniswap/types";
 import { UNISWAP_FIXTURE_NAMES } from "../../lib/uniswap/position-page-fixture";
@@ -281,6 +283,22 @@ const listed: FixturePage[] = [
     return ["", `/event/${row.txHash}-${row.logIndex}`].map((p) => ({
       family: "pendle",
       url: `/ethereum/pendle/${data.wallet}/${market}${p}?fixture=${n}`,
+      noted: false,
+    }));
+  }),
+  ...[...MAPLE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("maple", "maple-position-page", n, "/ethereum/maple", "wallet"),
+  ),
+  ...[...PWN_FIXTURE_NAMES].flatMap((n) => positionPages("pwn", "pwn-position-page", n, "/ethereum/pwn", "wallet")),
+  // A Balancer V3 pool share and its newest event, where its history is whole.
+  ...[...BALANCER_FIXTURE_NAMES].flatMap((n) => {
+    const { position: r } = JSON.parse(
+      readFileSync(path.join(ROOT, "scripts/fixtures/balancer-position-page", `${n}.json`), "utf8"),
+    ) as BalFixture;
+    const last = historyPlaced(r) ? balHistory(r).events.at(-1) : undefined;
+    return ["", ...(last ? [`/event/${last.id}`] : [])].map((p) => ({
+      family: "balancer",
+      url: `/ethereum/balancer-v3/position/${r.pool}/${r.wallet}${p}?fixture=${n}`,
       noted: false,
     }));
   }),

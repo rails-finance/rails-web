@@ -34,6 +34,43 @@ export interface BalFlow {
   time: number;
   txHash: string;
   amountsRaw: string[];
+  /** The event's own kind, 0 where every token moved in the pool's proportions.
+   *  An add: 1 unbalanced, 2 single token, 3 donation, 4 custom. A remove: 1
+   *  and 2 single token, 3 custom. */
+  liquidityKind?: number;
+  /** The BPT minted by an add or burned by a remove; null with `sharesWhy`. */
+  sharesRaw?: string | null;
+  /** The event is above the index's reach, older than the moves read, or its
+   *  transaction's events and mints (burns) differ in number. */
+  sharesWhy?: "above_reach" | "past_cap" | "unmatched" | null;
+  /** Sorts `flows` and `transfers` together, in one answer. */
+  order?: number;
+  /** The entry's number among its list's in its transaction, for good. */
+  orderInTx?: number;
+}
+
+/** A move of BPT into or out of the wallet that no add or remove states. */
+export interface BalTransfer {
+  from: string;
+  to: string;
+  sharesRaw: string;
+  block: number;
+  time: number;
+  txHash: string;
+  /** A mint or a burn no add or remove took. */
+  unmatched: boolean;
+  order: number;
+  orderInTx: number;
+}
+
+/** GET /api/at-block/balancer/share-values: the pool's value per BPT after each
+ *  block the wallet's events are in, newest first, at most 40. */
+export interface BalShareValues {
+  throughBlock: number;
+  values: { block: number; bptRate: string | null; why: "refused" | "no_data" | "read_failed" | null }[];
+  /** The older event blocks not read, and the events in them. */
+  left: { blocks: number; events: number };
+  complete: boolean;
 }
 
 /** GET /api/at-block/balancer/position */
@@ -60,6 +97,13 @@ export interface BalPositionRead {
   staked?: BalStaked[];
   /** The wallet's adds and removes in this pool, oldest first: Rails's index, then the chain's logs above it. */
   flows: BalFlow[];
+  /** The wallet's other moves of BPT, oldest first, through the index's reach;
+   *  `complete` false where only the newest were read. Absent from an api that
+   *  does not serve them yet. */
+  transfers?: { throughBlock: number; complete: boolean; rows: BalTransfer[] };
+  /** Every gauge of the pool this wallet has sent BPT to, the ones it has left
+   *  included. */
+  gauges?: string[];
   /** The index's reach from its coverage route, read beside the position by
    *  the web (lib/api/fetch-balancer.ts); null where coverage did not answer. */
   indexThrough?: number | null;

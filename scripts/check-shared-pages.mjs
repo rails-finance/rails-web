@@ -103,6 +103,13 @@ const MOVED = {
     fixture: "/ethereum/uniswap-v4/position/900004?fixture=hook",
     tabs: ["Overview"],
   },
+  "ethereum/balancer-v3/position/[pool]/[wallet]": {
+    file: "components/protocol/balancer/position-page.tsx",
+    component: "BalancerPosition",
+    fixture:
+      "/ethereum/balancer-v3/position/0xba1a0ce3000000000000000000000000000000a1/0xba1a0ce300000000000000000000000000000001?fixture=sample",
+    tabs: ["Overview"],
+  },
   "ethereum/yearn/vaults/[vault]/[holder]": {
     file: "components/vaults/vault-holder-position-page.tsx",
     component: "VaultHolderPositionPage",

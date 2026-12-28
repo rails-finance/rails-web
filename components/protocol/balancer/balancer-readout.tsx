@@ -12,29 +12,39 @@ import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups"
 import { ThenNowTable, thenNowMarkdown, type ThenNowWords } from "@/components/shared/then-now-table";
 import { BalancerReadStamp } from "@/components/protocol/balancer/balancer-position-card";
 import { balPosition } from "@/lib/balancer/position";
-import { lineProv } from "@/lib/balancer/provenance";
+import { lineProv, type BalReceiptContext } from "@/lib/balancer/provenance";
 import type { BalPositionRead } from "@/lib/balancer/types";
 import { READOUT, readoutExplainer, readoutTable } from "@/lib/balancer/words";
 
 const SCOPE = "balancer-readout";
 
+/** The two columns, each figure with its receipt; `skip` leaves rows out by
+ *  their label, and a group left with none. */
+export function balancerTable(c: BalReceiptContext, skip: readonly string[] = []): ThenNowWords {
+  const words = readoutTable(c.p);
+  return {
+    then: words.then,
+    now: READOUT.now,
+    groups: words.groups
+      .map((g) => ({
+        title: g.title,
+        rows: g.rows
+          .filter((row) => !skip.includes(row.label))
+          .map((row) => ({
+            ...row,
+            id: `${row.part}:${row.label}`,
+            info: lineProv(row.key, row.part, c),
+            data: { "data-pool-line": row.key },
+          })),
+      }))
+      .filter((g) => g.rows.length > 0),
+  };
+}
+
 export function BalancerReadout({ r, title }: { r: BalPositionRead; title: string }) {
   const p = balPosition(r);
   const c = { p, r };
-  const words = readoutTable(p);
-  const table: ThenNowWords = {
-    then: words.then,
-    now: READOUT.now,
-    groups: words.groups.map((g) => ({
-      title: g.title,
-      rows: g.rows.map((row) => ({
-        ...row,
-        id: `${row.part}:${row.label}`,
-        info: lineProv(row.key, row.part, c),
-        data: { "data-pool-line": row.key },
-      })),
-    })),
-  };
+  const table = balancerTable(c);
   const heading = READOUT.title(p);
   return (
     <ProvSection scope={SCOPE} data-anatomy="U5" data-pool-readout={`${r.pool}:${r.wallet}`}>

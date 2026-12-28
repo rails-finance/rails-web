@@ -32,6 +32,7 @@ test("a route beside or below one on the list keeps its event page", () => {
     "/ethereum/pendle/markets/0x11",
     "/ethereum/uniswap-v3/pair/11",
     "/base/uniswap-v3/position/11",
+    "/arbitrum/balancer-v3/position/0x11/0x22",
     "/ethereum/pendle/assets/0x11",
     "/sepolia/polaris/peth/0x11",
     "/sepolia/polaris/reserve-loans/7",

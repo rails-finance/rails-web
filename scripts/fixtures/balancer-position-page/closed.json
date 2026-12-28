@@ -1,0 +1,142 @@
+{
+  "position": {
+    "chainId": 1,
+    "vault": "0xbA1333333333a1BA1108E8412f11850A5C319bA9",
+    "pool": "0xba1a0ce3000000000000000000000000000000a1",
+    "wallet": "0xba1a0ce300000000000000000000000000000003",
+    "head": {
+      "block": 26100000,
+      "time": 1798412400
+    },
+    "then": {
+      "block": 25884000,
+      "time": 1795820400
+    },
+    "provider": "fixture",
+    "name": "Balancer 50 wstETH 50 WETH stable",
+    "symbol": "wstETH-WETH",
+    "tokens": [
+      {
+        "address": "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0",
+        "symbol": "wstETH",
+        "decimals": 18,
+        "tokenType": 1,
+        "rateProvider": "0xba1a0ce3000000000000000000000000000000e1"
+      },
+      {
+        "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "symbol": "WETH",
+        "decimals": 18,
+        "tokenType": 0,
+        "rateProvider": "0x0000000000000000000000000000000000000000"
+      }
+    ],
+    "paused": false,
+    "recoveryMode": false,
+    "swapFee": "400000000000000",
+    "balance": "0",
+    "now": {
+      "totalSupply": "1510000000000000000000",
+      "balancesRaw": ["640200000000000000000", "771400000000000000000"],
+      "liveBalancesScaled18": null,
+      "bptRate": "1041200000000000000"
+    },
+    "past": {
+      "balance": "0",
+      "totalSupply": "1444000000000000000000",
+      "balancesRaw": ["610500000000000000000", "742900000000000000000"],
+      "liveBalancesScaled18": null,
+      "bptRate": "1035600000000000000"
+    },
+    "flows": [
+      {
+        "kind": "add",
+        "block": 24100000,
+        "time": 1774412400,
+        "txHash": "0x00000000000000000000000000000000000000000000000000000003016fbca0",
+        "amountsRaw": ["10200000000000000000", "11900000000000000000"],
+        "liquidityKind": 0,
+        "sharesRaw": "22500000000000000000",
+        "sharesWhy": null,
+        "order": 0,
+        "orderInTx": 0
+      },
+      {
+        "kind": "remove",
+        "block": 25300100,
+        "time": 1788813600,
+        "txHash": "0x0000000000000000000000000000000000000000000000000000000301820c84",
+        "amountsRaw": ["9900000000000000000", "12600000000000000000"],
+        "liquidityKind": 0,
+        "sharesRaw": "22500000000000000000",
+        "sharesWhy": null,
+        "order": 3,
+        "orderInTx": 0
+      }
+    ],
+    "staked": [],
+    "indexThrough": 26099990,
+    "transfers": {
+      "throughBlock": 26099990,
+      "complete": true,
+      "rows": [
+        {
+          "from": "0xba1a0ce300000000000000000000000000000003",
+          "to": "0xba1a0ce30000000000000000000000000000009a",
+          "sharesRaw": "22500000000000000000",
+          "block": 24100200,
+          "time": 1774414800,
+          "txHash": "0x00000000000000000000000000000000000000000000000000000003016fbd68",
+          "order": 1,
+          "orderInTx": 0,
+          "unmatched": false
+        },
+        {
+          "from": "0xba1a0ce30000000000000000000000000000009a",
+          "to": "0xba1a0ce300000000000000000000000000000003",
+          "sharesRaw": "22500000000000000000",
+          "block": 25300000,
+          "time": 1788812400,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000301820c20",
+          "order": 2,
+          "orderInTx": 0,
+          "unmatched": false
+        }
+      ]
+    },
+    "gauges": ["0xba1a0ce30000000000000000000000000000009a"]
+  },
+  "values": {
+    "chainId": 1,
+    "pool": "0xba1a0ce3000000000000000000000000000000a1",
+    "wallet": "0xba1a0ce300000000000000000000000000000003",
+    "throughBlock": 26099990,
+    "values": [
+      {
+        "block": 25300100,
+        "bptRate": "1027500000000000000",
+        "why": null
+      },
+      {
+        "block": 25300000,
+        "bptRate": "1027500000000000000",
+        "why": null
+      },
+      {
+        "block": 24100200,
+        "bptRate": "1011900000000000000",
+        "why": null
+      },
+      {
+        "block": 24100000,
+        "bptRate": "1011900000000000000",
+        "why": null
+      }
+    ],
+    "left": {
+      "blocks": 0,
+      "events": 0
+    },
+    "complete": true
+  }
+}

@@ -167,6 +167,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/balancer-v3/[wallet]",
   "/ethereum/balancer-v3/info",
   "/ethereum/balancer-v3/position/[pool]/[wallet]",
+  "/ethereum/balancer-v3/position/[pool]/[wallet]/event/[eventId]",
   "/ethereum/compound-v2/[wallet]",
   "/ethereum/compound-v2/[wallet]/event/[eventId]",
   "/ethereum/compound-v2/assets/[token]",
