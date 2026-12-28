@@ -30,6 +30,7 @@ import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { VaultHolderPositionPage } from "@/components/vaults/vault-holder-position-page";
 import { holdingFound, VaultHolderRoute } from "@/components/vaults/vault-holder-route";
+import type { HoldingUnread } from "@/components/vaults/vault-holder-unread";
 import { VaultRosterUnread } from "@/components/vaults/vault-roster-unread";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { sectionPositionMetadata } from "@/lib/shared/page-metadata";
@@ -38,7 +39,12 @@ import { shortAddress } from "@/lib/shared/vault-amount-text";
 import { loadYearnEthereumVault, type YearnVaultResponse } from "@/lib/sources/chain/yearn-ethereum-vault";
 import { YEARN_CHAIN_ID } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 import { loadYearnEthereumVaultTimeline } from "@/lib/sources/chain/yearn-ethereum-vault-timeline";
-import { vaultHolderData, type VaultHolderData } from "@/lib/vaults/holder-data";
+import {
+  vaultHolderData,
+  vaultHolderUnread,
+  type VaultHolderData,
+  type VaultHolderFacts,
+} from "@/lib/vaults/holder-data";
 import { vaultHolderFixture } from "@/lib/vaults/holder-fixture";
 import { loadHolderDailyPrices } from "@/lib/vaults/holding-worth-read";
 import { yearnVaultHref, yearnVaultRosterHref } from "@/lib/vaults/routes";
@@ -63,47 +69,51 @@ const load = (vault: string, holder: string | undefined) => loadVault(vault.toLo
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
-/** The holding as the page draws it, or null where the vault did not answer.
+/** The holding as the page draws it, or what was not read. A history that
+ *  throws is one that was not read: what the vault answered still stands.
  *
  *  Without the vault's own `decimals()` there is no exponent to ask a share
  *  price with, and inventing one would print a 6-decimal price 1e12 too large. */
-async function holdingOf(data: YearnVaultResponse): Promise<VaultHolderData | null> {
+async function holdingOf(data: YearnVaultResponse): Promise<VaultHolderData | HoldingUnread> {
   const { vault, holder } = data;
   const entry = await yearnRosterEntry(vault.address);
-  if (data.chainStale || !holder || !entry || vault.shareDecimals == null) return null;
-  const { timeline, allEvents } = await loadYearnEthereumVaultTimeline(vault.address, holder.address, {
-    blockNumber: data.blockNumber,
-    shareDecimals: vault.shareDecimals,
-    assetDecimals: vault.asset.decimals,
-    createdBlock: entry.createdBlock,
-  });
-  const daily = await loadHolderDailyPrices(allEvents, { chainId: YEARN_CHAIN_ID, vault: vault.address });
-  return vaultHolderData(
-    {
-      family: "yearn",
-      holder: holder.address,
-      block: data.blockNumber,
-      readBy: serverReadOf(data),
-      vault: {
-        address: vault.address,
-        name: vault.name ?? vault.censusName,
-        symbol: vault.symbol ?? shortAddress(vault.address),
-        release: vault.apiVersion,
-        endorsed: vault.endorsed,
-      },
-      asset: vault.asset,
-      shareDecimals: vault.shareDecimals,
-      shares: holder.shares,
-      claim: holder.claim,
-      maxWithdraw: holder.maxWithdraw,
-      totalSupply: vault.totalSupply,
-      totalAssets: vault.totalAssets,
-      sharePrice: vault.sharePrice,
+  if (data.chainStale || !holder) return "vault";
+  if (!entry) return "roster";
+  if (vault.shareDecimals == null) return "decimals";
+  const facts: VaultHolderFacts = {
+    family: "yearn",
+    holder: holder.address,
+    block: data.blockNumber,
+    readBy: serverReadOf(data),
+    vault: {
+      address: vault.address,
+      name: vault.name ?? vault.censusName,
+      symbol: vault.symbol ?? shortAddress(vault.address),
+      release: vault.apiVersion,
+      endorsed: vault.endorsed,
     },
-    timeline,
-    allEvents,
-    daily,
-  );
+    asset: vault.asset,
+    shareDecimals: vault.shareDecimals,
+    shares: holder.shares,
+    claim: holder.claim,
+    maxWithdraw: holder.maxWithdraw,
+    totalSupply: vault.totalSupply,
+    totalAssets: vault.totalAssets,
+    sharePrice: vault.sharePrice,
+  };
+  try {
+    const { timeline, allEvents } = await loadYearnEthereumVaultTimeline(vault.address, holder.address, {
+      blockNumber: data.blockNumber,
+      shareDecimals: vault.shareDecimals,
+      assetDecimals: vault.asset.decimals,
+      createdBlock: entry.createdBlock,
+    });
+    const daily = await loadHolderDailyPrices(allEvents, { chainId: YEARN_CHAIN_ID, vault: vault.address });
+    return vaultHolderData(facts, timeline, allEvents, daily);
+  } catch (error) {
+    console.error("Yearn vault holding: its history did not come back —", error);
+    return vaultHolderUnread(facts);
+  }
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {

@@ -23,11 +23,10 @@ export function vaultHolderNotice(d: VaultHolderData, coords: VaultTimelineCoord
       {body}
     </p>
   );
-  const above = <>The figures above were read at block {n(d.block)}.</>;
   if (d.timeline.unread)
     return said(
       "timeline-unread",
-      <>This address&rsquo;s history in the vault could not be read just now, so no event is drawn. {above}</>,
+      <>Ethereum did not answer for this address&rsquo;s history in the vault just now, so no event is drawn.</>,
     );
   const withheld = coverage.withheldAbove;
   if (withheld != null) {
@@ -52,7 +51,7 @@ export function vaultHolderNotice(d: VaultHolderData, coords: VaultTimelineCoord
           This address&rsquo;s share transfers add up to {shares(r.replayed)} {d.vault.symbol}, and the vault&rsquo;s
           balance at block {n(r.toBlock)} is {shares(r.onChain)}
         </Prov>
-        . The two differ, so no event is drawn.{r.refetched && ` ${refetchWords(r.refetchDiffered)}`} {above}
+        . The two differ, so no event is drawn.{r.refetched && ` ${refetchWords(r.refetchDiffered)}`}
       </>,
     );
   }
@@ -65,7 +64,7 @@ export function vaultHolderNotice(d: VaultHolderData, coords: VaultTimelineCoord
           This history is still loading: {n(building.keptRows)} of {n(building.totalRows)} events stored, up to block{" "}
           {n(building.keptCut)}
         </Prov>
-        . They are drawn once all of them are stored, on a later visit. {above}
+        . They are drawn once all of them are stored, on a later visit.
       </>,
     );
   return null;

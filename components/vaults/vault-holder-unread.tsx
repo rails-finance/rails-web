@@ -14,16 +14,29 @@ export interface HolderLookup {
   error: string | null;
 }
 
+/** What a holding cannot be stated without: the vault's answer, its share
+ *  token's decimals, or its place in Rails's list of vaults. */
+export type HoldingUnread = "vault" | "decimals" | "roster";
+
+const UNREAD_WHY: Record<HoldingUnread, string> = {
+  vault: "Ethereum did not answer for this vault just now, so no figure is stated for this address.",
+  decimals: "The vault did not say how many decimals its shares have, so no figure is stated for this address.",
+  roster: "Rails could not read its list of vaults just now, so no figure is stated for this address.",
+};
+
 export function VaultHolderUnread({
   session,
   vaultHref,
   vaultName,
   lookup,
+  why = "vault",
 }: {
   session: VaultHolderTerms["session"];
   vaultHref: string;
   vaultName: string;
   lookup: HolderLookup;
+  /** What was not read, where the address was found. */
+  why?: HoldingUnread;
 }) {
   return (
     <div className="space-y-6 py-8">
@@ -45,7 +58,7 @@ export function VaultHolderUnread({
         ) : lookup.error ? (
           <>No address is recorded for {lookup.typed} on Ethereum at the time of this read.</>
         ) : (
-          <>This vault could not be read from chain just now, so no figure is stated for this address in it.</>
+          <>{UNREAD_WHY[why]}</>
         )}
       </p>
       <p className="text-sm">

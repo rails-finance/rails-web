@@ -12,12 +12,7 @@ import { computeVaultPositionEconomics, type VaultPositionEconomics } from "@/li
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { withChanges, type FlowChange } from "@/lib/shared/flows-changes";
-import {
-  VAULT_TIMELINE_HORIZON,
-  vaultDrawWindow,
-  type VaultHolderEvent,
-  type VaultHolderTimeline,
-} from "@/lib/shared/vault-holder-timeline";
+import { vaultDrawWindow, type VaultHolderEvent, type VaultHolderTimeline } from "@/lib/shared/vault-holder-timeline";
 import type { AaveVaultRef } from "@/lib/sources/chain/aave-ethereum-vault";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
 import { vaultHoldingHistory, type VaultHoldingHistory } from "@/lib/vaults/earned";
@@ -167,11 +162,27 @@ export interface VaultHolderData extends VaultHolderFacts {
   /** Null where the replay did not give the balance, or was not read. */
   economics: VaultPositionEconomics | null;
   flows: FlowTimeline | null;
+  /** The most the shares held were worth after an event, or now, raw. */
+  peakRaw: string;
+}
+
+/** The most the shares were worth, at each event's share price and at the page's
+ *  block. An event whose price was not read takes the one before it. */
+function peakWorth(all: readonly VaultHolderEvent[], shareDecimals: number, claimRaw: string | null): string {
+  const one = BigInt(10) ** BigInt(shareDecimals);
+  let peak = BigInt(claimRaw ?? 0);
+  let price = BigInt(0);
+  for (let i = all.length - 1; i >= 0; i--) {
+    if (all[i].sharePriceAtBlock) price = BigInt(all[i].sharePriceAtBlock!);
+    const worth = (BigInt(all[i].balanceAfter) * price) / one;
+    if (worth > peak) peak = worth;
+  }
+  return peak.toString();
 }
 
 /** The page's data from the family's facts and the reader's answer. `all` is
  *  the whole history: every sum is over it, and the page draws its newest
- *  `VAULT_TIMELINE_HORIZON` rows. `daily` is the store's share price a day,
+ *  `VAULT_TIMELINE_DRAW_ROWS` rows. `daily` is the store's share price a day,
  *  `changes` the vault's own changes inside the life. */
 export function vaultHolderData(
   facts: VaultHolderFacts,
@@ -220,7 +231,7 @@ export function vaultHolderData(
       })
     : null;
   const { events: _, ...rest } = timeline;
-  const { events, drawn } = vaultDrawWindow(all, VAULT_TIMELINE_HORIZON);
+  const { events, drawn } = vaultDrawWindow(all);
   return {
     ...facts,
     at: timeline.blockTimestamp > 0 ? timeline.blockTimestamp : null,
@@ -235,5 +246,26 @@ export function vaultHolderData(
     }),
     economics,
     flows: withChanges(flows, changes),
+    peakRaw: peakWorth(all, shareDecimals, claimRaw),
   };
 }
+
+/** The page's data where the history did not come back: what the vault answered,
+ *  with no event and nothing added up. */
+export const vaultHolderUnread = (facts: VaultHolderFacts): VaultHolderData =>
+  vaultHolderData(
+    facts,
+    {
+      vault: facts.vault.address,
+      holder: facts.holder,
+      blockNumber: facts.block,
+      blockTimestamp: 0,
+      unread: "a read on this path did not answer",
+      reconcile: null,
+      events: [],
+      notes: [],
+      coverage: { fromDeployment: true, logCount: 0, withheldAbove: null, logCountIsLowerBound: false },
+    },
+    [],
+    [],
+  );

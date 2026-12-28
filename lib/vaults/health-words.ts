@@ -33,11 +33,31 @@ export const HEALTH_LABELS: Record<HealthKey, string> = {
 /** The readout's explanation bullets, after the disclaimer. */
 export const HEALTH_EXPLAINER = {
   readsTitle: "What it reads",
-  reads: [
-    "Size, yield and losses come from the vault's total assets and share price, read once a day.",
-    "Withdrawals and the steward are read at this page's block.",
-    "A yield is the share price's growth over the window, as a yearly rate.",
-  ],
+  /** Of the lines drawn alone. */
+  reads: (drawn: ReadonlySet<HealthKey>): string[] => {
+    const named = (keys: readonly [HealthKey, string][]) => {
+      const words = keys.filter(([k]) => drawn.has(k)).map(([, w]) => w);
+      const list = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0];
+      return { list: list && `${list[0].toUpperCase()}${list.slice(1)}`, one: words.length === 1 };
+    };
+    const daily = named([
+      ["size", "size"],
+      ["yield", "yield"],
+      ["losses", "losses"],
+    ]);
+    const now = named([
+      ["withdrawals", "withdrawals"],
+      ["steward", "the steward"],
+    ]);
+    const from = drawn.has("size") ? "total assets and share price" : "share price";
+    return [
+      ...(daily.list
+        ? [`${daily.list} ${daily.one ? "comes" : "come"} from the vault's ${from}, read once a day.`]
+        : []),
+      ...(now.list ? [`${now.list} ${now.list === "The steward" ? "is" : "are"} read at this page's block.`] : []),
+      ...(drawn.has("yield") ? ["A yield is the share price's growth over the window, as a yearly rate."] : []),
+    ];
+  },
   greyed: "A grey line is one Rails does not read for this vault yet.",
   label: "explanation of these lines",
 };

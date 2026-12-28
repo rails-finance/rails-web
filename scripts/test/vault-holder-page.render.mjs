@@ -15,10 +15,12 @@ const { VaultHolderFirstView } = await import("@/components/vaults/vault-holder-
 const { vaultHolderNotice } = await import("@/components/vaults/vault-holder-notice");
 const { vaultFlowsExplanation } = await import("@/components/vaults/vault-flows-explanation");
 const { vaultAfter } = await import("@/components/vaults/vault-read-after");
+const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+const { VaultHolderUnread } = await import("@/components/vaults/vault-holder-unread");
 const { yearnHolderTerms } = await import("@/components/vaults/yearn-holder-terms");
 const { aaveHolderTerms } = await import("@/components/vaults/aave-holder-terms");
 const { morphoHolderTerms } = await import("@/components/vaults/morpho-holder-terms");
-const { unpackEvents, vaultHolderData } = await import("@/lib/vaults/holder-data");
+const { unpackEvents, vaultHolderData, vaultHolderUnread } = await import("@/lib/vaults/holder-data");
 
 const TERMS = { yearn: yearnHolderTerms, sgho: aaveHolderTerms, morpho: morphoHolderTerms };
 const h = React.createElement;
@@ -29,13 +31,22 @@ const words = (node) =>
     .replace(/&#x27;|&rsquo;/g, "'")
     .replace(/\s+/g, " ")
     .trim();
+const lookup = { address: "0x9630000000000000000000000000000000000001", typed: "", error: null };
+const unreadPage = (why) =>
+  words(
+    h(
+      AppRouterContext.Provider,
+      { value: {} },
+      h(VaultHolderUnread, { session: "yearn", vaultHref: "/v", vaultName: "yvUSDT-1", lookup, why }),
+    ),
+  );
 const load = (name) => JSON.parse(readFileSync(new URL(`../fixtures/vault-holder/${name}.json`, import.meta.url)));
 
 function page(name, change = (f) => f) {
   const f = change(load(name));
   const events = f.noEvents ? [] : unpackEvents(f.events);
   const daily = f.daily.map(([day, raw, block]) => ({ day, raw, block }));
-  const d = vaultHolderData(f.facts, { ...f.timeline, events }, events, daily);
+  const d = f.threw ? vaultHolderUnread(f.facts) : vaultHolderData(f.facts, { ...f.timeline, events }, events, daily);
   const terms = TERMS[d.family](d);
   const coords = {
     chainId: 1,
@@ -63,6 +74,9 @@ function page(name, change = (f) => f) {
     after: events[0] ? vaultAfter(events[0], unit) : null,
     charted: d.flows != null,
     rows: d.events.rows.length,
+    line: (d.flows?.shareLine?.series.points ?? []).map(([day]) => day),
+    read: [...new Set([...daily.map((x) => x.day), ...events.map((e) => Math.floor(e.timestamp / 86400))])],
+    today: Math.floor(f.timeline.blockTimestamp / 86400),
   };
 }
 
@@ -93,6 +107,10 @@ console.log(
       noEvents: true,
       timeline: { ...f.timeline, reconcile: null, unread: "the read failed" },
     })),
+    threw: page("yearn", (f) => ({ ...f, threw: true })),
+    unreadVault: unreadPage("vault"),
+    unreadRoster: unreadPage("roster"),
+    unreadDecimals: unreadPage("decimals"),
     withheld: page("yearn", edit({ facts: { withheld: "Its decimals disagree." } })),
     unanswered: page("yearn", edit({ facts: { claim: null, sharePrice: null, maxWithdraw: null, totalSupply: null } })),
     cooldown: page("sgho", edit({ facts: { cooldown: { state: "waiting", text: "Ends 1 Jan 2027" } } })),
