@@ -63,9 +63,6 @@ const NO_SUM: Record<Exclude<VaultEarned["status"], "ok">, string> = {
 };
 
 /** One decimal from 1%, two figures under it, a true minus. */
-/** An icon in the lower figures; a headline's is AssetAmount's own size. */
-const FIGURE_ICON = 16;
-
 const pct = (fraction: number): string => {
   const a = Math.abs(fraction * 100);
   if (a === 0) return "0%";
@@ -110,7 +107,7 @@ export function VaultHolderFirstView({
 
   // ── amounts in the asset ───────────────────────────────────────────────────
   const amountOf = (raw: string): RawAmount => ({ raw, value: Number(raw) / 10 ** asset.decimals });
-  const amount = (a: RawAmount, info: Provenance, signed = false, iconSize?: number): ReactNode => (
+  const amount = (a: RawAmount, info: Provenance, signed = false): ReactNode => (
     <Prov info={info}>
       <AssetAmount
         value={a.value}
@@ -119,7 +116,6 @@ export function VaultHolderFirstView({
         exact={formatUnitsExact(a.raw, asset.decimals)}
         display={a.value === 0 ? "0" : signed && a.value > 0 ? `+${formatCompact(a.value)}` : undefined}
         signed={signed}
-        iconSize={iconSize}
       />
     </Prov>
   );
@@ -203,7 +199,7 @@ export function VaultHolderFirstView({
         }
       : noSum("Profit or loss", profitTip)),
   };
-  const side = (dir: "in" | "out", iconSize?: number): FirstViewFigure => {
+  const side = (dir: "in" | "out"): FirstViewFigure => {
     const label = dir === "in" ? "Put in" : "Taken out";
     const tip =
       dir === "in"
@@ -213,12 +209,7 @@ export function VaultHolderFirstView({
       ? {
           label,
           tip,
-          value: amount(
-            amountOf(dir === "in" ? ok.inRaw : ok.outRaw),
-            holdingFlowSideProv(c, ok, dir),
-            false,
-            iconSize,
-          ),
+          value: amount(amountOf(dir === "in" ? ok.inRaw : ok.outRaw), holdingFlowSideProv(c, ok, dir)),
         }
       : noSum(label, tip);
   };
@@ -240,7 +231,6 @@ export function VaultHolderFirstView({
           address={vault.address}
           exact={formatUnitsExact(shares.raw, d.shareDecimals)}
           display={open ? undefined : "0"}
-          iconSize={FIGURE_ICON}
         />
       </Prov>
     ),
@@ -287,7 +277,7 @@ export function VaultHolderFirstView({
     ...(withheld
       ? none("decimals disagree")
       : d.maxWithdraw
-        ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c), false, FIGURE_ICON) }
+        ? { value: amount(d.maxWithdraw, holdingWithdrawProv(c)) }
         : none(NOT_READ)),
   };
 
@@ -378,8 +368,8 @@ export function VaultHolderFirstView({
     figures: never
       ? [price]
       : open
-        ? [side("in", FIGURE_ICON), side("out", FIGURE_ICON), sharesHeld, price, withdraw, since, ...endorsed]
-        : [side("in", FIGURE_ICON), price, since, ...endorsed],
+        ? [side("in"), side("out"), sharesHeld, price, withdraw, since, ...endorsed]
+        : [side("in"), price, since, ...endorsed],
     foot: {
       readBlock: d.block,
       readAt: d.at,

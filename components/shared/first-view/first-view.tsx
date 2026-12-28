@@ -449,7 +449,8 @@ function Headlines({ headlines }: { headlines: FirstViewHeadline[] }) {
   );
 }
 
-/** `topline`: the panel's copy, under a hook of its own. */
+/** One of the lower figures, its unit a ticker in text; a headline's is an icon.
+ *  `topline`: the panel's copy, under a hook of its own. */
 export function Figure({ figure: f, topline }: { figure: FirstViewFigure; topline?: boolean }) {
   return (
     <div className="min-w-0" {...{ [topline ? "data-topline-figure" : "data-first-view-figure"]: f.label }}>
@@ -463,7 +464,9 @@ export function Figure({ figure: f, topline }: { figure: FirstViewFigure; toplin
           <SkeletonBar width={64} figure />
         </div>
       ) : (
-        <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+        <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">
+          <InSentence>{f.value}</InSentence>
+        </div>
       )}
       {f.under && !f.pending && (
         <div className={`mt-0.5 text-xs ${INK.secondary}`} data-first-view-under="">
