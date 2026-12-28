@@ -12,10 +12,12 @@
 //
 // - <ProvInspectorLayer> — armed, every scoped <Prov> on the page is a click
 //   target with a light dotted underline (the coverage map). A pick anchors
-//   the figure's WHOLE receipt at the clicked value: name + figure + class
-//   dots (a button that opens the class modal) in the head, then the
-//   summary, via, formula, operand rows, and source coordinates — one card,
-//   no second click, so it renders at its final height and never re-anchors.
+//   the figure's note at the clicked value, where it has one: what it is and
+//   how it is worked out, in words, with a button for the real figures
+//   (rails-ops ui-jobs 1242). The button, or the pick where there is no note,
+//   opens the WHOLE receipt: name + figure + class dots (a button that opens
+//   the class modal) in the head, then the summary, via, formula, operand
+//   rows, and source coordinates.
 //   Sticky mode: the popover moves pick to pick; click-away closes the
 //   popover but keeps the tool armed; Escape closes the popover first, then
 //   the mode. Under 640px the same content renders as a bottom sheet instead
@@ -26,7 +28,7 @@
 // it once sat beside was retired for it in web `161d0cd` (2026-07-22).
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Crosshair, X } from "lucide-react";
 import {
   CLASS_CSS,
@@ -38,6 +40,7 @@ import {
   pinnedTargets,
   provTraced,
   ProvReceipt,
+  ReceiptNoteWords,
   receiptLabel,
   type ProvInspectorPin,
   type ProvReceiptEntry,
@@ -146,6 +149,7 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [sheet, setSheet] = useState(false);
+  const place = useRef(() => {});
 
   // While pinned, the figure holds the locator pill on every rendered
   // instance — the value and its popover read as the two ends of one
@@ -174,10 +178,8 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   }, [pin]);
 
   // Anchor to the clicked value; below it when there's room, above when not,
-  // clamped inside the viewport. The card renders at its one full size, so
-  // the measurement is final on the first pass — nothing later changes the
-  // height and re-anchors it. Re-measured on scroll/resize (tracking the
-  // anchor); an anchor that leaves the DOM (card re-render, route change)
+  // clamped inside the viewport. Measured again on scroll and resize
+  // (tracking the anchor) and when the figures take the note's place; an anchor that leaves the DOM (card re-render, route change)
   // closes the popover. Under 640px the content becomes a bottom sheet and
   // skips anchoring entirely.
   useLayoutEffect(() => {
@@ -199,6 +201,7 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
       const top = below + h > vh - 8 ? Math.max(8, r.top - 8 - h) : below;
       setPos({ top, left });
     };
+    place.current = update;
     update();
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
@@ -233,7 +236,7 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
       aria-label={`Provenance: ${receiptLabel(pin.entry.info)}`}
       data-prov-chrome=""
     >
-      <ReceiptCard entry={pin.entry} onClose={() => provInspector.unpin()} />
+      <ReceiptCard entry={pin.entry} onClose={() => provInspector.unpin()} onResize={() => place.current()} />
     </div>,
     document.body,
   );
@@ -246,12 +249,24 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
 export function ReceiptCard({
   entry: e,
   onClose,
+  onResize,
 }: {
   entry: Pick<ProvReceiptEntry, "info" | "value" | "display" | "symbol" | "source">;
   onClose?: () => void;
+  /** Called once the figures stand in the note's place. */
+  onResize?: () => void;
 }) {
   // The class modal (LadderModal), opened from the head's class dots.
   const [ladderOpen, setLadderOpen] = useState(false);
+  const note = e.info.words;
+  const [figures, setFigures] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const showFigures = () => {
+    flushSync(() => setFigures(true));
+    // The button is gone: the receipt takes the focus it held.
+    body.current?.focus({ preventScroll: true });
+    onResize?.();
+  };
   const { vcls, isComputed, leaves } = classifyValue(e.info);
   // The panel rows' bullet grammar: one dot per distinct class involved,
   // nearest the chain first.
@@ -266,6 +281,27 @@ export function ReceiptCard({
       : isComputed
         ? `Computed · ${CLASS_META[involved[0]]}`
         : CLASS_META[involved[0]];
+
+  const close = onClose && (
+    <button type="button" className="prov-inspect-close" onClick={onClose} aria-label="Close">
+      <X aria-hidden />
+    </button>
+  );
+  if (note && !figures)
+    return (
+      <>
+        <div className="prov-inspect-head">
+          <span className="prov-inspect-label">{receiptLabel(e.info)}</span>
+          {close}
+        </div>
+        <div className="prov-inspect-body" data-receipt-note="">
+          <ReceiptNoteWords note={note} />
+          <button type="button" className="prov-note-figures focus-ring" onClick={showFigures} data-receipt-figures="">
+            Show the real figures
+          </button>
+        </div>
+      </>
+    );
 
   return (
     <>
@@ -288,17 +324,12 @@ export function ReceiptCard({
           {/* a value that renders its own ticker (ExactSpan) already reads "… UNI" */}
           {e.symbol && !e.display.endsWith(` ${e.symbol}`) ? ` ${e.symbol}` : ""}
         </span>
-        {onClose && (
-          <button type="button" className="prov-inspect-close" onClick={onClose} aria-label="Close">
-            <X aria-hidden />
-          </button>
-        )}
+        {close}
       </div>
-      {/* The whole receipt, no second click: summary prose, via, formula,
-          operand rows, coordinates — the embedded receipt (its trim already
-          sheds the head's name clause). One card holds all the information,
-          so the popover renders at its final height and never re-anchors. */}
-      <div className="prov-inspect-body">
+      {/* The whole receipt: summary prose, via, formula, operand rows,
+          coordinates — the embedded receipt (its trim already sheds the
+          head's name clause). */}
+      <div className="prov-inspect-body focus:outline-none" ref={body} tabIndex={-1}>
         <ProvReceipt info={e.info} value={e.value} display={e.display} symbol={e.symbol} source={e.source} />
       </div>
       {ladderOpen && <LadderModal onClose={() => setLadderOpen(false)} />}

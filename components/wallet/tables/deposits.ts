@@ -40,8 +40,10 @@ export const inside = (o: {
   total: (p: WalletPosition) => Raw;
   peak: { label: string; title: string };
   value: Side["value"];
+  note?: Side["note"];
 }): Side => ({
   label: o.label,
+  note: o.note,
   word: o.word,
   empty: `No ${o.label.toLowerCase()}`,
   held: (p) => {
@@ -62,8 +64,10 @@ export const pending = (o: {
   paid: (p: WalletPosition) => Raw;
   peak: { label: string; title: string };
   value: Side["value"];
+  note?: Side["note"];
 }): Side => ({
   label: o.label,
+  note: o.note,
   word: "pending",
   empty: "None pending",
   held: (p) => {
