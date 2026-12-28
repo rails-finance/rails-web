@@ -11,7 +11,10 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
 import type { AaveEthereumVaultResponse } from "@/lib/sources/chain/aave-ethereum-vault";
+import { MORPHO_BLUE } from "@/lib/sources/chain/metamorpho-illiquid";
+import type { MorphoBaseVaultResponse } from "@/lib/sources/chain/morpho-base-vault";
 import type { YearnVaultResponse } from "@/lib/sources/chain/yearn-ethereum-vault";
+import { illiquidSentence } from "@/lib/vaults/illiquid";
 
 /** The lines the vault's page has nowhere else. */
 const VAULT_PAGE: readonly HealthKey[] = ["yield", "withdrawals", "losses"];
@@ -75,6 +78,65 @@ export function AaveVaultHealth({ data, series }: { data: AaveEthereumVaultRespo
           address: vault.address,
           reads: u ? "totalAssets(), getCooldown(), getUnstakeWindow()" : "totalAssets()",
         },
+      ]}
+    />
+  );
+}
+
+export function MetaMorphoVaultHealth({
+  data,
+  withheld,
+  scaleNote,
+  series,
+}: {
+  data: MorphoBaseVaultResponse;
+  withheld?: string;
+  scaleNote?: string;
+  series?: VaultHealthSeries;
+}) {
+  const { vault } = data;
+  const liquidity = data.liquidity;
+  const name = vault.name || shortAddress(vault.address);
+  return (
+    <VaultHealthSection
+      only={VAULT_PAGE}
+      series={series}
+      className=""
+      chainId={data.chainId}
+      family="metamorpho"
+      vault={{ address: vault.address, name, assetSymbol: vault.asset.symbol, decimals: vault.asset.decimals }}
+      totalAssetsRaw={data.totalAssets.raw}
+      amountsWithheld={withheld}
+      scaleNote={scaleNote}
+      block={data.blockNumber}
+      readBy={serverReadOf(data)}
+      exit={
+        liquidity
+          ? {
+              kind: "queue",
+              block: liquidity.block,
+              queueAssets: liquidity.queueAssets,
+              withdrawable: liquidity.withdrawable,
+            }
+          : null
+      }
+      caught={liquidity?.illiquid ? illiquidSentence(liquidity.illiquid) : null}
+      // V1.0 keeps no lost-assets ledger; a V1.1 vault whose call failed is unread.
+      lostAssets={
+        data.lostAssets
+          ? { raw: data.lostAssets.raw, block: data.blockNumber }
+          : vault.factory === "v1.0"
+            ? null
+            : undefined
+      }
+      steward={null}
+      contracts={[
+        {
+          name,
+          address: vault.address,
+          reads: "totalAssets(), lostAssets(), withdrawQueue()",
+        },
+        { name: "Morpho Blue", address: MORPHO_BLUE, reads: "market(), position()" },
       ]}
     />
   );

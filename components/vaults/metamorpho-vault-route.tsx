@@ -34,7 +34,9 @@ import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { MetaMorphoVaultHealth } from "@/components/vaults/vault-health-by-family";
 import { VaultProtectsSection } from "@/components/vaults/vault-protects-section";
 import { VaultBadDebtSection } from "@/components/vaults/vault-bad-debt-section";
 import { MorphoBaseVaultPage as MorphoBaseVaultPageView } from "@/components/vaults/morpho-base-vault-page";
@@ -52,7 +54,9 @@ import { metaMorphoVaultHref, metaMorphoVaultRosterHref } from "@/lib/vaults/rou
 import { loadMorphoBaseVault } from "@/lib/sources/chain/morpho-base-vault";
 import { loadVaultCensusRow } from "@/lib/vaults/census-read";
 import { loadVaultPageSeries } from "@/lib/vaults/yield-read";
-import { loadAssetScales } from "@/lib/vaults/asset-scale";
+import { loadAssetScales, type AssetScale } from "@/lib/vaults/asset-scale";
+import { assetScaleAbsentTip, assetScaleReceiptNote } from "@/lib/vaults/asset-scale-words";
+import { morphoVaultPageFixture } from "@/lib/vaults/page-fixture";
 import { FocusSourceGate } from "@/components/shared/aim-gate";
 import { readVaultConfig } from "@/lib/vaults/config-read";
 import { loadVaultHolders } from "@/lib/vaults/holders-read";
@@ -80,11 +84,14 @@ const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export async function metaMorphoVaultMetadata(
   chainId: MetaMorphoChainId,
-  { params }: Pick<MetaMorphoVaultParams, "params">,
+  { params, searchParams }: Pick<MetaMorphoVaultParams, "params"> & Partial<MetaMorphoVaultParams>,
 ): Promise<Metadata> {
   const { vault } = await params;
   const address = vault.toLowerCase();
   const chain = chainMeta(chainId).name;
+  const fixture =
+    chainId === 1 ? await morphoVaultPageFixture(firstParam((await searchParams)?.fixture), address) : null;
+  if (fixture) return { title: `${fixture.data.vault.name} vault exposure · ${chain}` };
   if (!(await metaMorphoRosterEntry(chainId, address))) return { title: `Vault exposure · ${chain}` };
   // Metadata is about the VAULT, so it is generated without a holder — that also
   // keeps the cache key stable across every `?holder=` on the same vault.
@@ -105,6 +112,34 @@ export async function MetaMorphoVaultRoute({
   const { vault } = await params;
   const address = vault.toLowerCase();
   if (!/^0x[0-9a-f]{40}$/.test(address)) notFound();
+
+  // `?fixture=sample`: a made-up vault, on a preview or in local dev
+  // (lib/vaults/page-fixture.ts).
+  const fixture =
+    chainId === 1 ? await morphoVaultPageFixture(firstParam((await searchParams).fixture), address) : null;
+  if (fixture)
+    return (
+      <PageFixtureProvider value={{ name: "sample" }}>
+        <div className="min-h-screen py-8">
+          <header className="mb-5" data-skel-section="page-header">
+            <RailHeader session="morpho" venue="subPage" />
+          </header>
+          <MorphoBaseVaultPageView
+            data={fixture.data}
+            census={null}
+            strip={null}
+            factory={metaMorphoFactoryAddress(chainId, fixture.data.vault.factory)}
+            config={fixture.config}
+            holders={null}
+            stewardRecord={null}
+            health={<MetaMorphoVaultHealth data={fixture.data} series={fixture.series} />}
+            protects={null}
+          />
+          <ProvInspectorLayer />
+        </div>
+      </PageFixtureProvider>
+    );
+
   if (!(await metaMorphoRosterEntry(chainId, address))) {
     const roster = await loadMetaMorphoVaultRoster(chainId);
     if (roster.source === "served") notFound();
@@ -143,6 +178,8 @@ export async function MetaMorphoVaultRoute({
         readVaultConfig(chainId, address, data.blockNumber, data.vault.createdBlock),
       ]);
 
+  const scale = (assetScales as Record<string, AssetScale>)[data.vault.asset.address.toLowerCase()];
+
   return (
     <FocusSourceGate source={data.vault} chain={chainId} what="This vault">
       <div className="min-h-screen">
@@ -171,6 +208,18 @@ export async function MetaMorphoVaultRoute({
                 <Suspense fallback={null}>
                   <VaultBadDebtSection chainId={chainId} vault={address} />
                 </Suspense>
+              }
+              // Base's holder page draws the section.
+              health={
+                chainId === 1 && (
+                  <Suspense fallback={null}>
+                    <MetaMorphoVaultHealth
+                      data={data}
+                      withheld={scale ? assetScaleAbsentTip(data.vault.asset.symbol, scale) : undefined}
+                      scaleNote={scale ? assetScaleReceiptNote(data.vault.asset.symbol, scale) : undefined}
+                    />
+                  </Suspense>
+                )
               }
               protects={
                 <Suspense fallback={null}>

@@ -14,6 +14,7 @@ registerAppResolver();
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOT = pathToFileURL(REPO + "/").href;
 const { packEvents, unpackEvents } = await import(ROOT + "lib/vaults/holder-data.ts");
+const { vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
 const { VAULT_HOLDER_FIXTURES, vaultHolderFixturePath } = await import(ROOT + "lib/vaults/holder-fixture.ts");
 const load = (name) =>
   JSON.parse(fs.readFileSync(path.join(REPO, "scripts/fixtures/vault-holder", `${name}.json`), "utf8"));
@@ -67,7 +68,7 @@ test("the profit is a share of what was put in, and none is stated on a sum turn
 });
 
 test("the share price line has a point only on a day that was read", () => {
-  for (const k of ["yearn", "long", "sgho", "closed"]) {
+  for (const k of ["yearn", "long", "sgho", "closed", "open"]) {
     const read = new Set([...said[k].read, said[k].today]);
     assert.ok(said[k].line.length > 0, k);
     assert.deepEqual(
@@ -141,4 +142,24 @@ test("where the asset's decimals disagree no amount in it is stated", () => {
 
 test("a stake token's cooldown stands under the overview", () => {
   assert.equal(said.cooldown.notice, "Cooldown Ends 1 Jan 2027");
+});
+
+test("the events the page shares are each act's amount in the vault's asset, oldest first", () => {
+  const f = load("morpho-open");
+  const shared = vaultFocusEvents(unpackEvents(f.events), {
+    assetSymbol: "USDC",
+    shareDecimals: 18,
+    assetDecimals: 6,
+    scale: 0,
+  });
+  assert.deepEqual(
+    shared.map((e) => [e.legs[0].bucket, Math.round(e.legs[0].amount)]),
+    [
+      ["deposited", 120000],
+      ["deposited", 60000],
+      ["withdrawn", 25000],
+      ["sent", 10542],
+      ["deposited", 40000],
+    ],
+  );
 });

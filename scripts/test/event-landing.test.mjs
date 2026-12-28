@@ -34,7 +34,6 @@ test("a route beside or below one on the list keeps its event page", () => {
     "/ethereum/liquity-v1/stability-pool/0x11",
     "/ethereum/liquity-v1/staking/0x11",
     "/ethereum/liquity-v2/stability-pool/WETH/0x11",
-    "/ethereum/morpho/vaults/0x11/0x22",
     "/ethereum/cow/0x11",
     "/sepolia/polaris/peth/0x11",
     "/sepolia/polaris/reserve-loans/7",

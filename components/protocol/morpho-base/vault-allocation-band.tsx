@@ -337,14 +337,18 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
       <div className="text-[11px] uppercase tracking-wider text-rb-500">
         Where this address&rsquo;s claim sat at block {n(event.blockNumber)}
       </div>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-[12px]">
+      <div className="mt-2">
+        <table className="w-full text-[12px]">
           <thead>
             <tr className="border-b border-rb-200 text-left text-[11px] uppercase tracking-wider text-rb-500 dark:border-rb-500/30">
-              <th className="py-1.5 pr-3 font-normal">Market</th>
-              <th className="py-1.5 pr-3 text-right font-normal">Vault supplied · {assetSymbol}</th>
-              <th className="py-1.5 pr-3 text-right font-normal">This address · {assetSymbol}</th>
-              <th className="py-1.5 text-right font-normal">Share of its claim</th>
+              <th className="py-1.5 pr-3 align-top font-normal">Market</th>
+              <th className="py-1.5 pr-3 text-right font-normal">
+                This address · {assetSymbol}
+                <span className="block normal-case tracking-normal">of what the vault supplied</span>
+              </th>
+              <th className="py-1.5 text-right align-top font-normal">
+                Share<span className="sr-only"> of its claim</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -372,28 +376,33 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
                       {legLabel(leg)}
                     </span>
                     {leg.marketId && (
-                      <span className="ml-2 font-mono text-[11px] text-rb-500">{shortId(leg.marketId)}</span>
+                      <span className="block font-mono text-[11px] text-rb-500">{shortId(leg.marketId)}</span>
                     )}
                   </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums text-rb-500" data-cell="leg-supplied">
-                    {leg.vaultSupplied == null ? (
-                      <NotLoaded />
-                    ) : (
-                      <Prov info={withScaleNote(morphoVaultAllocationSuppliedProv(coords, leg), note)}>
-                        {withheld ? "—" : assetText(raw(leg.vaultSupplied), ad)}
-                      </Prov>
-                    )}
+                  <td className="py-1.5 pr-3 text-right align-top tabular-nums">
+                    <span className="text-foreground" data-cell="leg-attributed">
+                      {leg.attributed == null ? (
+                        <NotLoaded />
+                      ) : (
+                        <Prov info={withScaleNote(morphoVaultAllocationLegProv(coords, leg, operands), note)}>
+                          {withheld ? "—" : assetText(raw(leg.attributed), ad)}
+                        </Prov>
+                      )}
+                    </span>
+                    <span className="block text-[11px] text-rb-500">
+                      of{" "}
+                      <span data-cell="leg-supplied">
+                        {leg.vaultSupplied == null ? (
+                          <NotLoaded />
+                        ) : (
+                          <Prov info={withScaleNote(morphoVaultAllocationSuppliedProv(coords, leg), note)}>
+                            {withheld ? "—" : assetText(raw(leg.vaultSupplied), ad)}
+                          </Prov>
+                        )}
+                      </span>
+                    </span>
                   </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums text-foreground" data-cell="leg-attributed">
-                    {leg.attributed == null ? (
-                      <NotLoaded />
-                    ) : (
-                      <Prov info={withScaleNote(morphoVaultAllocationLegProv(coords, leg, operands), note)}>
-                        {withheld ? "—" : assetText(raw(leg.attributed), ad)}
-                      </Prov>
-                    )}
-                  </td>
-                  <td className="py-1.5 text-right tabular-nums text-rb-500" data-cell="leg-share">
+                  <td className="py-1.5 text-right align-top tabular-nums text-rb-500" data-cell="leg-share">
                     {attributed == null ? (
                       <NotLoaded />
                     ) : f == null ? (
@@ -410,12 +419,12 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
       </div>
 
       <p className="mt-2 max-w-3xl text-[12px] leading-relaxed text-rb-500" data-figure="row-allocation-denominator">
-        Every figure in the third column is this address&rsquo;s shares at this block over the vault&rsquo;s whole
-        supply at this block, applied to what the vault supplied in that market.{" "}
+        This address&rsquo;s amount in a market is its shares over the vault&rsquo;s whole supply, both at this block,
+        applied to what the vault supplied there.{" "}
         {operands.totalSupply != null && operands.holderShares != null ? (
           <>
-            The denominator is <code>totalSupply()</code> read at block {n(event.blockNumber)} and nowhere else, and it
-            is a different number on every row.
+            The denominator is <code>totalSupply()</code> read at block {n(event.blockNumber)}, and it is a different
+            number at every event.
           </>
         ) : (
           <>
@@ -423,8 +432,7 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
             it.
           </>
         )}{" "}
-        A market in the queue holding nothing reads as zero and stays in this list: a zero is a reading, and leaving it
-        out would be an omission dressed as one.
+        A market in the queue holding nothing stays in this list and reads as zero.
       </p>
 
       {(entered.length > 0 || left.length > 0) && earlier && (

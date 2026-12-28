@@ -1,37 +1,36 @@
 // ONE EVENT — /ethereum/morpho/vaults/<vault>/<holder>/event/<id>.
 // ----------------------------------------------------------------------------
-// A thin re-render of the position page one segment up, in which
-// `ChainTruthTimeline` finds `eventId` on the route params and draws ONE card
-// with its detail open, plus "View in timeline →" back to
-// `<position>?at=<id>`. See the Ethereum Aave twin of this file
-// (app/(app)/ethereum/aave-v3/vaults/…/event/[eventId]/page.tsx) for the full
-// statement of the shape.
+// The holding's page one segment up, opened on this event
+// (lib/shared/event-landing.ts).
 //
 // THE ID IS A CHAIN COORDINATE — `txHash:logIndex`, percent-encoded into one
 // opaque segment.
 //
-// ⚠️ THE WEI-EXACT GATE IS NOT BYPASSED. This page draws no timeline of its
-// own: the position page states the gate first and renders the shell only
-// where the replayed balance equalled `balanceOf` at the page's block, so a
-// gate that failed draws no card here either.
-//
-// ⚠️ AND THE DRAW WINDOW STILL BINDS: an event older than the newest
-// `VAULT_TIMELINE_DRAW_ROWS` of a long life is not among the served events,
-// and pinned mode states that rather than drawing a card it did not read.
+// The holding's page draws its events only where the replayed balance equalled
+// `balanceOf` at the page's block, so a check that failed draws no event here
+// either. The title and the share image read the stored rows, no chain call.
 
 import { metaMorphoEventMetadata, type MetaMorphoEventParams } from "@/components/vaults/metamorpho-event-metadata";
+import { vaultHolderFixture } from "@/lib/vaults/holder-fixture";
 import EthereumMorphoVaultPositionPage from "../../page";
+
+interface Props extends MetaMorphoEventParams {
+  searchParams: Promise<{ fixture?: string | string[] }>;
+}
 
 // Restated rather than re-exported (Next reads this segment option by static
 // analysis of THIS file): the route renders per request, same as the parent.
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(props: MetaMorphoEventParams) {
+export async function generateMetadata(props: Props) {
+  // A fixture page reads nothing live, for its title either.
+  const { vault, holder } = await props.params;
+  if (await vaultHolderFixture("morpho", props.searchParams, vault.toLowerCase(), decodeURIComponent(holder)))
+    return { title: "Vault event · Ethereum" };
   return metaMorphoEventMetadata(1, props);
 }
 
-// THIN: the same parent page, the same params — see the Ethereum Aave twin's
-// own note on why passing the promise straight through stays valid.
-export default async function EthereumMorphoVaultEventPage({ params }: MetaMorphoEventParams) {
-  return EthereumMorphoVaultPositionPage({ params });
+export default async function EthereumMorphoVaultEventPage({ params, searchParams }: Props) {
+  const { vault, holder } = await params;
+  return EthereumMorphoVaultPositionPage({ params: Promise.resolve({ vault, holder }), searchParams });
 }

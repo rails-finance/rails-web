@@ -91,6 +91,13 @@ const MOVED = {
       "/ethereum/yearn/vaults/0x310b7ea7475a0b449cfd73be81522f1b88efafaa/0xb634316e06cc0b358437cbadd4dc94f1d3a92b3b?fixture=sample",
     tabs: ["Overview"],
   },
+  "ethereum/morpho/vaults/[vault]/[holder]": {
+    file: "components/vaults/vault-holder-position-page.tsx",
+    component: "VaultHolderPositionPage",
+    fixture:
+      "/ethereum/morpho/vaults/0xfbc84dbfaa2196853fdb6cae52ef8f56dd76770a/0xf06016d822943c42e3cb7fc3a6a3b1889c1045f8?fixture=sample",
+    tabs: ["Overview"],
+  },
   "ethereum/sky-savings/[holder]": {
     file: "components/protocol/sky-savings/position-page.tsx",
     component: "SkySavingsPositionPage",
@@ -210,7 +217,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "ethereum/maple/[wallet]",
-  "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "sepolia/polaris/peth/[address]",
   "sepolia/polaris/reserve-loans/[id]",

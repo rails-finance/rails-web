@@ -154,6 +154,7 @@ function InAssetFigure({
 
 export function MorphoBaseVaultPage({
   protects,
+  health,
   assetScales,
   data,
   census,
@@ -168,6 +169,8 @@ export function MorphoBaseVaultPage({
 }: {
   /** "What protects it" and "The protocol underneath" (V9, V10), streamed by the route. */
   protects: ReactNode;
+  /** "How the vault is doing" (V7), streamed by the route on Ethereum. */
+  health?: ReactNode;
   /** The "decimals disagree" reading for the vault's asset, where it disagrees. */
   assetScales?: Record<string, AssetScale>;
   data: MorphoBaseVaultResponse;
@@ -685,6 +688,12 @@ export function MorphoBaseVaultPage({
             listingHref={holdersHref}
           />
         </Tile>
+
+        {health && (
+          <Tile id="health" wide>
+            {health}
+          </Tile>
+        )}
 
         {/* What protects it and The protocol underneath stream in as two
             sections: one wide tile, split in two from lg by a hairline. */}

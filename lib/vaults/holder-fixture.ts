@@ -24,7 +24,7 @@ export type VaultHolderRoute = "yearn" | "aave" | "morpho";
 export const VAULT_HOLDER_FIXTURES: Record<VaultHolderRoute, Readonly<Record<string, string>>> = {
   yearn: { sample: "yearn", long: "yearn-long" },
   aave: { sample: "sgho" },
-  morpho: { sample: "morpho" },
+  morpho: { sample: "morpho", open: "morpho-open" },
 };
 
 /** The fixture file `name` names on this route, or null. */

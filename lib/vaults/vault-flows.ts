@@ -29,6 +29,7 @@
 // dotted. A holding has
 // no liquidation, so the view has no level.
 
+import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowBucket, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
@@ -239,6 +240,35 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
         : `in ${o.assetSymbol}, with the shares at the share price of their latest event`,
     },
   };
+}
+
+/** The holder's events as the page shares them beside the panel's day rows
+ *  (lib/shared/flow-focus.ts), oldest first: what each moved, in the asset, at
+ *  its share price. One whose share price was not read, and that states no
+ *  amount in the asset, carries no leg. */
+export function vaultFocusEvents(
+  events: readonly VaultHolderEvent[],
+  o: { assetSymbol: string; shareDecimals: number; assetDecimals: number; scale: number },
+): FocusEvent[] {
+  return [...events]
+    .sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex)
+    .map((e) => {
+      const bucket = BUCKET_OF[e.kind];
+      const stated = e.assets != null && (bucket === "deposited" || bucket === "withdrawn");
+      const price = e.sharePriceAtBlock == null ? null : toUnits(e.sharePriceAtBlock, o.assetDecimals);
+      const amount = stated
+        ? toUnits(e.assets!, o.assetDecimals)
+        : price && Math.abs(toUnits(e.sharesDelta, o.shareDecimals)) * price;
+      return {
+        id: e.id,
+        ts: e.timestamp,
+        tx: e.txHash,
+        legs:
+          bucket && amount && amount > DUST
+            ? [{ bucket, usd: amount * 10 ** o.scale, symbol: o.assetSymbol, amount }]
+            : [],
+      };
+    });
 }
 
 /** The stored share price on each day the holding has a chart, in the asset. */

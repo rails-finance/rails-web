@@ -87,6 +87,7 @@ console.log(
     long: page("yearn-long"),
     sgho: page("sgho"),
     closed: page("morpho"),
+    open: page("morpho-open"),
     never: page("yearn", (f) => ({
       ...f,
       noEvents: true,
