@@ -5,6 +5,8 @@
 // the doc links differ, threaded through `opts.label`.
 
 import type { ReactNode } from "react";
+import { Term } from "@/components/shared/term";
+import { TERM_NOTES } from "@/lib/shared/term-notes";
 import type { TowerLine, TowerSideData } from "@/lib/shared/chain-truth-economics";
 import type { AaveV3TowerData } from "@/lib/aave-v3/chain-truth-tower";
 import { fmt2 } from "@/lib/aave-v3/liquidation-fee";
@@ -168,27 +170,40 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     noNear == null || (sideSymbol(side) != null && new Set(sideLines(side).map((l) => l.symbol)).size === 1);
   const [collAdds, debtAdds] = [adds(data.collateral), adds(data.debt)];
 
+  // The price change closes a side's sum in its own sentence, the term marked
+  // where it is first said.
+  let marked = false;
+  const priceMoves = (usd: number): ReactNode => {
+    const words = marked ? "Price moves" : <Term note={TERM_NOTES.priceMoves()}>Price moves</Term>;
+    marked = true;
+    return (
+      <>
+        . {words} {usd > 0 ? "added" : "took away"} <Fig>{usdOnly(Math.abs(usd))}</Fig>
+      </>
+    );
+  };
+
   const items: ReactNode[] = [];
 
   if (collSupplied > 0 && collAdds) {
     // Deposited + received + earned − out = held now, as one sum.
     items.push(
       <span key="coll-flow">
-        Supplied <Fig>{fmt(collSupplied, valued, collSym)}</Fig> over the position&apos;s life
+        Supplied <Fig>{fmt(collSupplied, valued, collSym)}</Fig>
         {collSwappedIn > 0 && (
           <>
-            , bought <Fig>{fmt(collSwappedIn, valued, collSym)}</Fig> more with collateral swaps
+            , bought <Fig>{fmt(collSwappedIn, valued, collSym)}</Fig> with collateral swaps
           </>
         )}
         {collReceived > 0 && (
           <>
-            , received <Fig>{fmt(collReceived, valued, collSym)}</Fig> more by transfer
+            , received <Fig>{fmt(collReceived, valued, collSym)}</Fig> by transfer
           </>
         )}
         {collEarned > 0 && (
           <>
             {" "}
-            and earned <Fig>{fmt(collEarned, valued, collSym)}</Fig> of interest on it
+            and earned <Fig>{fmt(collEarned, valued, collSym)}</Fig> of interest
             {valued && earnedLines.length > 1 ? (
               <>
                 {" "}
@@ -207,7 +222,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
         )}
         {outParts.length > 0 && (
           <>
-            ; then{" "}
+            ;{" "}
             {outParts.map(([k, v], i) => (
               <span key={k}>
                 {i > 0 ? (i === outParts.length - 1 ? " and " : ", ") : null}
@@ -219,16 +234,11 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
         )}
         {collLiquidated > 0 && (
           <>
-            {outParts.length > 0 ? ", with " : "; then "}
+            {outParts.length > 0 ? ", with " : "; "}
             <Fig>{fmt(collLiquidated, valued, collSym)}</Fig> taken by liquidation
           </>
         )}
-        {Math.abs(collPrice) >= 0.5 && (
-          <>
-            ; price moves while the tokens were held {collPrice > 0 ? "add" : "take away"}{" "}
-            <Fig>{usdOnly(Math.abs(collPrice))}</Fig>
-          </>
-        )}
+        {Math.abs(collPrice) >= 0.5 && priceMoves(collPrice)}
         {currentColl > 0 ? (
           <>
             , leaving <Fig>{fmt(currentColl, valued, collSym)}</Fig> supplied.
@@ -246,11 +256,11 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     const liqFirst = debtRepaid > 0 ? " and " : ", then ";
     items.push(
       <span key="debt-flow">
-        Borrowed <Fig>{fmt(debtBorrowed, valued, debtSym)}</Fig> over the position&apos;s life
+        Borrowed <Fig>{fmt(debtBorrowed, valued, debtSym)}</Fig>
         {debtInterest > 0 && (
           <>
             {" "}
-            and <Fig>{fmt(debtInterest, valued, debtSym)}</Fig> of interest accrued on it
+            and <Fig>{fmt(debtInterest, valued, debtSym)}</Fig> of interest accrued
             {opts.fullUsd &&
             valued &&
             interest?.symbol &&
@@ -269,12 +279,11 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
             , then <Fig>{fmt(debtRepaid, valued, debtSym)}</Fig> repaid
             {debtRepaidBySwap > 0 ? (
               debtRepaidBySwap >= debtRepaid - 0.005 ? (
-                <> by debt swaps, which borrow one asset to pay off another</>
+                <> by debt swaps</>
               ) : (
                 <>
                   {" "}
-                  (<Fig>{fmt(debtRepaidBySwap, valued, debtSym)}</Fig> of it by debt swaps, which borrow one asset to
-                  pay off another)
+                  (<Fig>{fmt(debtRepaidBySwap, valued, debtSym)}</Fig> of it by debt swaps)
                 </>
               )
             ) : null}
@@ -286,12 +295,7 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
             <Fig>{fmt(debtLiquidated, valued, debtSym)}</Fig> cleared by liquidation
           </>
         )}
-        {Math.abs(debtPrice) >= 0.5 && (
-          <>
-            ; price moves while the debt was owed {debtPrice > 0 ? "add" : "take away"}{" "}
-            <Fig>{usdOnly(Math.abs(debtPrice))}</Fig>
-          </>
-        )}
+        {Math.abs(debtPrice) >= 0.5 && priceMoves(debtPrice)}
         {currentDebt > 0 ? (
           <>
             , leaving <Fig>{fmt(currentDebt, valued, debtSym)}</Fig> owed.
@@ -357,18 +361,6 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
       </span>,
     );
   }
-  if (valued && (Math.abs(collPrice) >= 0.5 || Math.abs(debtPrice) >= 0.5)) {
-    items.push(
-      <span key="price-basis">
-        {data.flowsPricedAtEvents
-          ? "Each flow is valued at the oracle price at its block, interest at the price of the event that closed each stretch it built up over (since the last event at the latest block's), and what is held now at the latest block's price"
-          : "Flows are valued at the oracle price at their block where the event carries one, interest at the price of the event that closed each stretch it built up over, and the rest and what is held now at the latest block's price"}
-        ; the price moves above are the difference, what the tokens gained or lost in value while the position held
-        them, and the bars carry them with the interest in Market move and interest. In tokens, what came in plus
-        interest less what left equals what is held now.
-      </span>,
-    );
-  }
   if (debtWrittenOff > 0 && debtAdds) {
     items.push(
       <span key="debt-written-off">
@@ -394,7 +386,11 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   return (
     <div className="space-y-2 text-sm text-rb-500">
       <p className="leading-relaxed">
-        These figures total this position&apos;s lifetime flows on {label} across every event in its captured history.
+        These figures total this{" "}
+        <Term note={TERM_NOTES.lifetimeFlows({ valued, atEvents: data.flowsPricedAtEvents === true })}>
+          position&apos;s lifetime flows
+        </Term>{" "}
+        on {label}.
       </p>
       {items.map((item, i) => (
         <div key={i} className="flex items-start gap-2 leading-relaxed">
@@ -439,7 +435,7 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
         ? [
             {
               bold: "Market move and interest",
-              text: "in dollars, each flow is valued at the oracle price at its block and what is held at the day's price. Each bar's last line is the difference: the change in price since each flow, with the interest.",
+              text: "in dollars, each flow is valued at the oracle price at its block and what is held at the day's price. Each bar's last line is the difference: the change in price since each flow, with the interest. Interest is valued at the price of the event that ended the stretch it built up over.",
             },
           ]
         : []),

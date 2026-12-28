@@ -1,0 +1,92 @@
+// A marked term's note (components/shared/term.tsx): opened and closed by
+// pointer and keyboard, and left out of the copied text. Run: npm test
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
+
+const [browser, js, css] = await Promise.all([
+  launch(),
+  bundle("term.dom.tsx"),
+  stylesheet(["../components/shared", "../lib/shared"]),
+]);
+after(() => browser?.close());
+const skip = browser ? false : "no Chromium to launch";
+const html = shell(css).replace("<head>", '<head><meta charset="utf-8">');
+
+async function open(size) {
+  const { page } = await openPage(browser, { html, js });
+  if (size) await page.setViewportSize(size);
+  const term = page.getByRole("button", { name: "Price moves" }).first();
+  await term.waitFor();
+  return { page, term, focused: () => term.evaluate((el) => document.activeElement === el) };
+}
+
+test("a press opens the note in a popover; Escape closes it and focus returns", { skip }, async () => {
+  const { page, term, focused } = await open({ width: 1280, height: 800 });
+  assert.equal(await term.getAttribute("aria-expanded"), "false");
+  await term.focus();
+  await page.keyboard.press("Enter");
+  const note = page.locator("[data-term-note=popover]");
+  await note.getByText("What the tokens gained or lost.").waitFor();
+  assert.equal(await term.getAttribute("aria-expanded"), "true");
+  assert.equal(await note.evaluate((el) => document.activeElement === el), true, "the note is read out");
+  await page.keyboard.press("Escape");
+  await note.waitFor({ state: "detached" });
+  assert.equal(await focused(), true);
+});
+
+test("a second press, a press elsewhere and Tab each close it; Tab goes on from the term", { skip }, async () => {
+  const { page, term, focused } = await open({ width: 1280, height: 800 });
+  const note = page.locator("[data-term-note=popover]");
+  await term.click();
+  await note.waitFor();
+  await term.click();
+  await note.waitFor({ state: "detached" });
+  await term.click();
+  await note.waitFor();
+  await page.mouse.click(900, 600);
+  await note.waitFor({ state: "detached" });
+  await term.click();
+  await note.waitFor();
+  await page.keyboard.press("Tab");
+  await note.waitFor({ state: "detached" });
+  assert.equal(await focused(), false);
+  assert.equal(await page.locator("[data-copy-prose]").evaluate((el) => document.activeElement === el), true);
+});
+
+test("on a phone the note is a sheet, and closing it gives the term its focus", { skip }, async () => {
+  const { page, term, focused } = await open({ width: 390, height: 844 });
+  await term.click();
+  const note = page.locator("[data-term-note=sheet]");
+  await note.getByText("What the tokens gained or lost.").waitFor();
+  await page.keyboard.press("Escape");
+  await note.waitFor({ state: "detached" });
+  assert.equal(await focused(), true);
+});
+
+test("the copied text has the term and not its note", { skip }, async () => {
+  const { page } = await open({ width: 1280, height: 800 });
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (t) => void (window.copied = t) },
+    }),
+  );
+  await page.locator("[data-copy-prose]").click();
+  await page.locator("[data-copy-prose-said]", { hasText: "Copied" }).waitFor();
+  assert.equal(
+    await page.evaluate(() => window.copied),
+    "Supplied $10K and earned $300 of interest.\nPrice moves added $500, leaving $10.8K supplied.",
+  );
+});
+
+test("Aave V3: each side's sum ends in its price move, and a term is marked once", { skip }, async () => {
+  const { page } = await open({ width: 390, height: 844 });
+  const text = page.locator("#aave");
+  assert.deepEqual((await text.innerText()).replace(/•\s*/g, "").split("\n"), [
+    "These figures total this position's lifetime flows on Aave V3.",
+    "Supplied $10K and earned $300 of interest; $2.0K withdrawn. Price moves added $4.5K, leaving $12.8K supplied.",
+    "Borrowed $5.0K, then $500 repaid. Price moves took away $300, leaving $4.2K owed.",
+  ]);
+  assert.deepEqual(await text.locator("[data-term]").allInnerTexts(), ["position's lifetime flows", "Price moves"]);
+});
