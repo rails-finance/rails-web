@@ -21,6 +21,7 @@
 // and their net forms) are in cTokens too.
 
 import { COMPOUND_V2_MARKET_BY_KEY, CTOKEN_DECIMALS } from "@/lib/compound-v2/asset-catalog";
+import { compoundV2Underlying } from "@/lib/compound-v2/underlying";
 import { COMPOUND_MARKETS } from "@/lib/compound/asset-catalog";
 import type { Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
@@ -45,9 +46,10 @@ export function compoundV2ServedFolder(folder: UpstreamFolder): ServedFolder {
     legs: served.legs.map((leg) => {
       const m = COMPOUND_V2_MARKET_BY_KEY[leg.asset];
       if (!m) return { ...leg, symbol: null };
+      const address = compoundV2Underlying(leg.asset);
       return V2_CTOKEN_VERBS.has(leg.verb)
-        ? { ...leg, symbol: m.symbol, displaySymbol: m.cSymbol, decimals: CTOKEN_DECIMALS }
-        : { ...leg, symbol: m.symbol, decimals: m.decimals };
+        ? { ...leg, address, symbol: m.symbol, displaySymbol: m.cSymbol, decimals: CTOKEN_DECIMALS }
+        : { ...leg, address, symbol: m.symbol, decimals: m.decimals };
     }),
   };
 }

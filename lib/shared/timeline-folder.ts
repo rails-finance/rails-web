@@ -95,7 +95,15 @@ export interface ServedFolderLeg {
    *  `symbol` null it is drawn and filed nowhere: a Liquity fork Trove's
    *  collateral and debt, which the page offers no asset filter for. */
   displaySymbol?: string;
+  /** The token's address, where `asset` is another kind of key and the family
+   *  knows it (a Compound V2 market's underlying; native ETH's sentinel). */
+  address?: string;
 }
+
+/** A leg's token address, for its icon: its key where that is one, else the
+ *  family's. Undefined where neither says. */
+export const legAddress = (leg: ServedFolderLeg): string | undefined =>
+  leg.assetKeyKind === "tokenAddress" ? leg.asset : leg.address;
 
 /** Members per event KIND, in the index's own vocabulary. A bucket LIST, not a
  *  map — the summary's own histogram grammar. Distinct from `legs` (verb+asset
@@ -441,6 +449,7 @@ export function legAsAggregate(
     digits: shiftDecimal(leg.amount, leg.decimals ?? 0),
     symbol: shown,
     ...(leg.displaySymbol && leg.symbol ? { iconSymbol: leg.symbol } : {}),
+    ...(legAddress(leg) ? { address: legAddress(leg) } : {}),
     provWhat: leg.provWhat,
     ...(note ? { provNote: note } : {}),
     count: leg.count,

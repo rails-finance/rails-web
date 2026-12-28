@@ -24,7 +24,7 @@ import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { COMPOUND_V2_HEAD_WORDS } from "@/lib/compound-v2/event-templates";
 
 import { externalActor } from "@/lib/shared/external-actor";
-import { soleFlowAddress } from "@/lib/shared/format-event";
+import { compoundV2FlowAddress } from "@/lib/compound-v2/flow-address";
 import { compoundV2EventProse, seizeLegs, type CompoundV2Event } from "@/lib/compound-v2/event-prose";
 import { compoundV2HeadSpec, compoundV2T1Caption } from "./compound-v2-event-header";
 import { useCompoundV2Cells } from "./compound-v2-event-detail";
@@ -116,7 +116,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
         ? [
             {
               symbol,
-              address: soleFlowAddress(event.flows, symbol),
+              address: compoundV2FlowAddress(event.flows, symbol),
               badge: "send" as const,
               direction: ctx.eventType === "transfer_out" ? ("left" as const) : ("right" as const),
               value: mag,
@@ -132,7 +132,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
           : [
               {
                 symbol,
-                address: soleFlowAddress(event.flows, symbol),
+                address: compoundV2FlowAddress(event.flows, symbol),
                 direction: dir,
                 value: mag,
                 // A seizure's cTokens, taken as a liquidator, name no side of
@@ -157,7 +157,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
               direction: "left",
               value: mag,
               symbol: cSymbol,
-              address: soleFlowAddress(event.flows, cSymbol),
+              address: compoundV2FlowAddress(event.flows, cSymbol),
             },
           ]
         : undefined;
@@ -172,7 +172,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
         direction: "left",
         value: seized,
         symbol: collCSym,
-        address: soleFlowAddress(event.flows, collCSym),
+        address: compoundV2FlowAddress(event.flows, collCSym),
       });
     }
     const repaid = Math.abs(Number(ctx.assetsDelta ?? "0")) || 0;
@@ -181,7 +181,7 @@ export function CompoundV2EventCard({ event, isLast, eventNumber, siblings }: Co
         label: COMPOUND_V2_HEAD_WORDS.legRepaid,
         value: repaid,
         symbol: ctx.marketSymbol,
-        address: soleFlowAddress(event.flows, ctx.marketSymbol),
+        address: compoundV2FlowAddress(event.flows, ctx.marketSymbol),
       });
     return legs;
   })();

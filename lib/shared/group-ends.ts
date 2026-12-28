@@ -67,7 +67,7 @@ export function folderEnds(folder: ServedFolder, aave: boolean): GroupEnd[] {
     out.push({
       side,
       symbol: (leg.symbol ?? leg.displaySymbol) as string,
-      address: leg.assetKeyKind === "tokenAddress" ? leg.asset : null,
+      address: leg.assetKeyKind === "tokenAddress" ? leg.asset : (leg.address ?? null),
       decimals: leg.decimals as number,
       before: raw(before?.[key]),
       after: raw(after?.[key]),

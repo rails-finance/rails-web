@@ -43,12 +43,16 @@ export interface RunLegInput {
   value: number;
   symbol: string;
   iconSymbol?: string;
+  /** The token's address, for its icon. */
+  address?: string;
   bothWays?: BothWays;
 }
 
 export interface RunLeg {
   symbol: string;
   iconSymbol?: string;
+  /** The token's address, for its icon. */
+  address?: string;
   direction: "left" | "right";
   value: number;
   /** The amount is a net of moves both ways, whose two sums are not held. */
@@ -73,6 +77,7 @@ export function runLegs(sums: readonly RunLegInput[]): RunLeg[] {
       legs.set(key, {
         symbol: s.symbol,
         ...(s.iconSymbol ? { iconSymbol: s.iconSymbol } : {}),
+        ...(s.address ? { address: s.address } : {}),
         direction,
         value,
         ...(net ? { net: true as const } : {}),

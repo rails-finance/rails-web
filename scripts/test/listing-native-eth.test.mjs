@@ -42,7 +42,23 @@ for (const [what, mark] of [
   ["v1Deposit", "eth"],
   ["v1Stake", "eth"],
   ["cEth", "eth"],
+  ["cEthCards", "eth"],
 ])
   test(`${what}: an event's figures draw ${mark}.png`, () => {
+    assert.deepEqual(got[what], [mark]);
+  });
+
+for (const [what, mark] of [
+  ["groupServed", "eth"],
+  ["groupServedCTokens", "eth"],
+  ["groupServedRepaid", "eth"],
+  ["groupServedWeth", "weth"],
+  ["groupUnsaid", "weth"],
+  ["groupRepaid", "eth"],
+  ["groupSeized", "eth"],
+  ["groupFluid", "eth"],
+  ["groupV1", "eth"],
+])
+  test(`${what}: a group's sums draw ${mark}.png`, () => {
     assert.deepEqual(got[what], [mark]);
   });

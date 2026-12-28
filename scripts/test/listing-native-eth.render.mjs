@@ -83,6 +83,54 @@ const [cEth] = compoundV2FlowRows(
   null,
 );
 
+// A group's closed row and opened sums, from the index's sums and from its members' own.
+const { TimelineRunCard } = await import("@/components/shared/timeline-run-card");
+const { folderAggregates } = await import("@/lib/shared/timeline-folder");
+const { compoundV2ServedFolder } = await import("@/lib/sources/api/compound-folder-wire");
+const { COMPOUND_V2_LIQUIDATION_RUNS } = await import("@/lib/compound-v2/timeline-runs");
+const { LIQUITY_V1_REDEMPTION_RUNS } = await import("@/lib/liquity-v1/timeline-runs");
+const { FLUID_LIQUIDATION_RUNS } = await import("@/lib/fluid/timeline-runs");
+const group = (aggregates, tone) =>
+  marks(
+    markup(
+      h(TimelineRunCard, {
+        count: 2,
+        memberNoun: "event",
+        ...(tone ? { tone, spineIcon: "warning" } : {}),
+        aggregates,
+        firstTimestamp: 1,
+        lastTimestamp: 2,
+        summedByIndex: true,
+      }),
+    ),
+  );
+const leg = (verb, asset, assetKeyKind, more) => ({
+  verb,
+  asset,
+  assetKeyKind,
+  amount: "2000000000000000000",
+  count: 2,
+  provWhat: verb,
+  symbol: "ETH",
+  decimals: 18,
+  ...more,
+});
+const folder = (l) => ({ legs: [l], flows: [], counts: [], count: 2 });
+const v2 = (verb) => folderAggregates(compoundV2ServedFolder(folder(leg(verb, "eth", "marketKey"))));
+const run = (protocol, data) =>
+  [1, 2].map((n) => ({ id: `${n}`, txHash: `0x${n}`, timestamp: n, context: { protocol, data } }));
+const drawn = ([spec], events) => marks(markup(spec.render(events, { isLast: true, children: [] })));
+const v2Run = (eventType) =>
+  drawn(
+    COMPOUND_V2_LIQUIDATION_RUNS,
+    run("compound-v2", { eventType, market: "eth", marketSymbol: "ETH", assetsDelta: "-2", cTokensDelta: "-2" }),
+  );
+const { CompoundV2EventCard } = await import("@/components/protocol/compound-v2/compound-v2-event-card");
+const compoundRows = JSON.parse(
+  readFileSync(new URL("../fixtures/compound-v2-position-page/sample.json", import.meta.url), "utf8"),
+).timeline.events.filter((e) => e.context.data.marketSymbol === "ETH");
+const cEthCards = compoundRows.map((event) => markup(h(CompoundV2EventCard, { event, siblings: compoundRows })));
+
 process.stdout.write(
   `${JSON.stringify({
     liquityV1: icons(LIQUITY_V1_POSITIONS_TABLE, trove),
@@ -98,6 +146,31 @@ process.stdout.write(
     v1Deposit: sheets(rowsOf("deposit-open"), spDepositSheet),
     v1Stake: sheets(rowsOf("stake-open"), stStakeSheet),
     cEth: chip(cEth.underlying),
+    groupServed: group(v2("Supplied")),
+    groupServedCTokens: group(v2("Sent")),
+    groupServedRepaid: group(v2("Repaid"), "critical"),
+    groupServedWeth: group(
+      folderAggregates(folder(leg("Supplied", "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2", "tokenAddress"))),
+    ),
+    // A key that names no token leaves the symbol's mark.
+    groupUnsaid: group(folderAggregates(folder(leg("Supplied", "collateral", "position")))),
+    groupRepaid: v2Run("liquidation"),
+    groupSeized: v2Run("seize_out"),
+    groupFluid: drawn(
+      FLUID_LIQUIDATION_RUNS,
+      run("fluid", {
+        eventType: "liquidated",
+        supplySymbol: "ETH",
+        borrowSymbol: "USDC",
+        colDelta: "-2",
+        debtDelta: "-3",
+      }),
+    ),
+    groupV1: drawn(
+      LIQUITY_V1_REDEMPTION_RUNS,
+      run("liquity-v1", { eventType: "redemption", collDelta: "-2", debtDelta: "-3" }),
+    ),
+    cEthCards: marks(cEthCards.join("")),
     fluidWeth: icons(FLUID_POSITIONS_TABLE, fluid("WETH")),
   })}\n`,
   () => process.exit(0),
