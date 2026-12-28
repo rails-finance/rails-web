@@ -68,7 +68,7 @@ function rest(
   usd: number | null,
   held: number | null,
   word: string,
-  { idle, grows }: { idle?: boolean; grows?: string } = {},
+  { idle, grows, withInterest }: { idle?: boolean; grows?: string; withInterest?: "marked" | "plain" } = {},
 ): ReactNode {
   if (usd == null || held == null || Math.abs(usd) < REST_USD) return null;
   const open = held >= REST_USD;
@@ -82,7 +82,15 @@ function rest(
   return (
     <>
       {" "}
-      {grows ? `Later ${grows}` : `Price moves${open && !idle ? " and later interest" : ""}`}{" "}
+      {withInterest === "plain" ? (
+        "Price moves and interest"
+      ) : withInterest ? (
+        <Term note="price-moves">Price moves and interest</Term>
+      ) : grows ? (
+        `Later ${grows}`
+      ) : (
+        `Price moves${open && !idle ? " and later interest" : ""}`
+      )}{" "}
       {usd > 0 ? "added" : "took away"} <Fig>{formatFlowUsd(Math.abs(usd))}</Fig>
       {open && (
         <>
@@ -121,12 +129,11 @@ export function FlowsBullets({
   const whole = Object.keys(sums).every((b) => named.has(b));
   const closes = (side: FlowSide, into: readonly FlowPhrase[], out: readonly FlowPhrase[], word: string) =>
     held && whole && !held.gone?.some((g) => g.side === side)
-      ? rest(
-          restOf(sums, into, out, held[side]),
-          held[side],
-          word,
-          side === "debt" ? { grows: phrases.debtGrows } : { idle: phrases.collIdle },
-        )
+      ? rest(restOf(sums, into, out, held[side]), held[side], word, {
+          ...(side === "debt" ? { grows: phrases.debtGrows } : { idle: phrases.collIdle }),
+          // The note opens once, at the first side.
+          withInterest: phrases.interestInRest && (side === "collateral" ? "marked" : "plain"),
+        })
       : null;
   const noColl = held?.collateral === null && collIn.length > 0;
   const noDebt = held?.debt === null && debtIn.length > 0;
@@ -365,6 +372,12 @@ export const TODAY_ESTIMATED = (
   <ExplainBullet data-today-estimated="">
     Today&apos;s balance was not read, so interest since the last event is estimated at the market&apos;s rate and these
     amounts are not compared with what is held.
+  </ExplainBullet>
+);
+/** The same where no figure of the text or the chart estimates it. */
+export const TODAY_NOT_COMPARED = (
+  <ExplainBullet data-today-unread="">
+    Today&apos;s balances were not read, so these amounts are not compared with what is held.
   </ExplainBullet>
 );
 export const TODAY_NOT_COUNTED = (

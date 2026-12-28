@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ExplainBullet } from "@/components/shared/explain-groups";
-import { ChartPriceBullets, TokenFlowsBullets } from "@/components/shared/flows-text";
+import { ChartPriceBullets, TODAY_NOT_COMPARED, TokenFlowsBullets } from "@/components/shared/flows-text";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
 import { FxRebalanceCostLine } from "@/components/protocol/fx/fx-rebalance-cost-line";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
@@ -70,11 +70,7 @@ export function FxFlowsNote({ facts, pool, collSymbol }: FxFlowsNoteProps): Reac
         ]}
         lifetimeMarked={false}
       />
-      {facts.todayUnread && (
-        <ExplainBullet data-today-unread="">
-          Today&apos;s balances were not read, so these amounts are not compared with what is held.
-        </ExplainBullet>
-      )}
+      {facts.todayUnread && TODAY_NOT_COMPARED}
       {facts.unrecorded > 0 && (
         <ExplainBullet>
           {facts.unrecorded === 1 ? "Once" : `${facts.unrecorded.toLocaleString("en-US")} times`}, the debt was lower at

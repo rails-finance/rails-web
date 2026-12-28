@@ -416,6 +416,10 @@ export function aaveV4EconomicsContent(
   ];
   if (has.bars) {
     details.push({
+      bold: "Prices",
+      text: "what moved is valued at its on-chain price at its event's block, and what is held at the latest block's. The change in price since each event, with the interest, is the difference between the two.",
+    });
+    details.push({
       bold: "Bars",
       text: "the collateral and the debt on one dollar axis at the day the cursor stands on, over the last active days of the position's life.",
     });
