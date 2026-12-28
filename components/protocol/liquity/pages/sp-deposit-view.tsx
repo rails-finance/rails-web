@@ -27,7 +27,7 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { fetchLiquityV2DepositChain, type LiquityV2DepositChain } from "@/lib/api/fetch-liquity-v2-sp-chain";
 import { sboldDepositorVault } from "@/lib/liquity-v2/sbold";
 import { RAIL_BOX_PARAM, RAIL_BY_PARAM } from "@/lib/liquity-v2/rail-map";
-import { spDepositHref, spPoolOf, spWalletHref, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
+import { spDepositHref, spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import { spFirstViewWords } from "@/lib/liquity-v2/sp-first-view-words";
 import { spDepositFlows, spDepositFlowsFromDays } from "@/lib/liquity-v2/sp-flow-timelines";
 import { depositLife } from "@/lib/liquity-v2/sp-life";
@@ -290,7 +290,6 @@ export function SpDepositView({
 
   const owner = {
     wallet: depositor,
-    href: spWalletHref(dep, depositor),
     position: { market: branch, noun: "Deposit", term: w.pool },
     vault: v2 ? sboldDepositorVault(depositor) : undefined,
   };

@@ -153,7 +153,7 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
     <DetailTopRow
       session="liquity-v1"
       wallet={wallet}
-      owner={{ wallet, href: `${listing}?q=${wallet}`, position: { market: w.market, noun } }}
+      owner={{ wallet, position: { market: w.market, noun } }}
       fallbackHref={listing}
       tools={false}
       showPrices={false}

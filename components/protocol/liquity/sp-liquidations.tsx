@@ -402,7 +402,7 @@ export function LiquityV2DepositLiquidationsRow({ note }: { note: SpLiquidations
               <CountChip count={n} />
               {/* The net alone at rest, with its receipt; the opened table
                   holds the rest, its "In all" net an echo of this one. */}
-              <span className="whitespace-nowrap">
+              <span className="sm:whitespace-nowrap">
                 <span className={`tabular-nums ${net < ZERO ? NEG : "text-foreground"}`} data-sp-liquidations-net="">
                   <Prov info={tot.net.prov} value={tot.net.value} symbol={S}>
                     {signedAmt(net)} {S}
