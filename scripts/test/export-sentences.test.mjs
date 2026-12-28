@@ -46,7 +46,7 @@ test("the head says how many events carry sentences and what the table lists", (
 test("an event stands under its number, date and word, and says what is missing", () => {
   const text = got.events.join("\n");
   assert.match(text, /### 1,200 · 2026-01-31 18:38 UTC · Rebalanced\n\n- One\.\n- Two\.\n/);
-  assert.match(text, /### 1,201 · .* · Deposit \(amounts not loaded\)\n\n- Three\./);
+  assert.match(text, /### 1,201 · .* · Deposit \(some details not loaded\)\n\n- Three\./);
   assert.match(text, /· Borrow\n\nThis event's sentences could not be copied\. The page has them\./);
   assert.equal(text.match(/Opening the event on the page loads them/g).length, 1);
 });
