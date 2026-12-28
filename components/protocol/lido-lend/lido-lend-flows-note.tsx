@@ -66,7 +66,9 @@ function UnratedShares({ rows, into, out, noRate }: NonNullable<LidoLendFlowsNot
       The amounts leave out {[shares(into, "received"), shares(out, "given up")].filter(Boolean).join(" and ")}: the
       vault&apos;s rate was not stored for{" "}
       {noRate ? "any of its events" : rows === 1 ? "that event" : `those ${rows} events`}.
-      {noRate ? " Its chart is not drawn." : " The chart values them at another event's rate, marked with its date."}
+      {noRate
+        ? " The position's chart is not drawn."
+        : " The chart values them at another event's rate, marked with its date."}
     </ExplainBullet>
   );
 }

@@ -146,7 +146,7 @@ export function lidoLendFlowEvents(
     return {
       supplyBefore: at(before),
       supplyAfter: at(after),
-      assetsDelta: shares,
+      assetsDelta: last ? shares : 0,
       ...(own ? {} : { carriedRate: { shares, ts: last?.ts ?? null } }),
     };
   };
