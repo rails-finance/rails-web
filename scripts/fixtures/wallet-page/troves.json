@@ -69,7 +69,7 @@
         "kind": "troves",
         "collateralUsd": 6749.512443786,
         "debtUsd": 6190,
-        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdSource": "a price worked out from Chainlink's feeds, debt in BOLD",
         "usdOwnOracle": true,
         "buffer": -0.00881360790271124,
         "riskFigure": {
@@ -144,7 +144,7 @@
         "kind": "troves",
         "collateralUsd": 241506.915217874,
         "debtUsd": 96000,
-        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdSource": "a price worked out from Chainlink's feeds, debt in BOLD",
         "usdOwnOracle": true,
         "buffer": 0.5229950252311698,
         "riskFigure": {
@@ -219,7 +219,7 @@
         "kind": "troves",
         "collateralUsd": 66788.63715624592,
         "debtUsd": 1240,
-        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdSource": "a price worked out from Chainlink's feeds, debt in BOLD",
         "usdOwnOracle": true,
         "buffer": 0.9777207611450589,
         "riskFigure": {
@@ -496,7 +496,7 @@
         "kind": "troves",
         "collateralUsd": 1061087.6372340524,
         "debtUsd": 287963.5,
-        "usdSource": "Liquity V2 price feed, debt in BOLD",
+        "usdSource": "a price worked out from Chainlink's feeds, debt in BOLD",
         "usdOwnOracle": true,
         "buffer": 0.701476259938622,
         "riskFigure": {

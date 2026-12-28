@@ -12,9 +12,10 @@
 //
 // A row states what the index stores: whose position it is, its two sides, its
 // status and when it last moved. Dollars are a stored value marked ≈, never a
-// live read (rails-ops decisions/0041). An ended position shows its peaks,
-// named beside the amount and with no dollars (rails-ops
-// standards/lexicon.md, "Number abbreviations").
+// live read; Liquity V2's listing alone takes a price the api keeps
+// (rails-ops decisions/0041, point 2). An ended position shows its peaks, named
+// beside the amount and with no dollars (rails-ops standards/lexicon.md,
+// "Number abbreviations").
 //
 // Below lg each row is a card of two or three lines, where a long name, tag or
 // amount wraps whole; from lg it gives way. Below xl a value sits under its
