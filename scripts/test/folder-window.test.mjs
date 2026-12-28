@@ -32,6 +32,8 @@ async function open({
   foot = false,
   loose = false,
   uneven = false,
+  /** The list draws no rows ahead of the reader (`useRowsAhead`), which it does on an idle page. */
+  busy = false,
 } = {}) {
   const { ctx, page } = await openPage(browser, {
     html: shell(uneven ? css + UNEVEN : css),
@@ -40,6 +42,7 @@ async function open({
   });
   if (sync)
     await page.evaluate(() => localStorage.setItem("timeline-display-v3", JSON.stringify({ syncTimeline: true })));
+  if (busy) await page.evaluate(() => (window.requestIdleCallback = () => 0));
   await page.evaluate(
     ([n, p, k, f, l]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l),
     [count, paged, at, foot, loose],
@@ -752,7 +755,7 @@ test("the line ends once, at the list's last row", { skip }, async () => {
   } finally {
     await top.ctx.close();
   }
-  const long = await open({ count: 160, foot: true, loose: true, sync: true });
+  const long = await open({ count: 160, foot: true, loose: true, sync: true, busy: true });
   try {
     await long.page.waitForSelector("[data-event-id]");
     const { drawn, loaded } = await drawnRows(long.page);
