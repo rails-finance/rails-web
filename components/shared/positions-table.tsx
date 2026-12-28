@@ -70,6 +70,9 @@ export interface PositionsTableSide<T> {
   /** The phone's words where an open position holds nothing on the side. */
   empty: string;
   held: (row: T) => HeldAsset[];
+  /** What an open position's amounts leave out, where they are not the full
+   *  balance ("interest left out"); null where they are. Drawn by the value. */
+  leavesOut?: (row: T) => string | null;
   /** The side's stored dollar value; null where the holding has no price. */
   value: Feature<{
     of: (row: T) => number | null | undefined;
@@ -243,6 +246,7 @@ function SideCells<T>({
       : undefined;
   const usd = valued?.of(row);
   const old = (!ended && !lone && usd != null && valued?.old?.(row)) || null;
+  const short = (!ended && !lone && held.length > 0 && side.leavesOut?.(row)) || null;
   const oldPrice = old && <OldPriceLabel note={{ word: "Old price", lines: [old] }} />;
 
   let value: ReactNode = null;
@@ -307,6 +311,12 @@ function SideCells<T>({
                     {value ? ` ${side.word}` : side.label}
                   </span>
                 )}
+                {short && (
+                  <span className="max-lg:block">
+                    <span className="max-lg:hidden">, </span>
+                    {short}
+                  </span>
+                )}
               </span>
               {oldPrice}
             </span>
@@ -322,6 +332,7 @@ function SideCells<T>({
         <span className={`max-xl:hidden ${oldPrice ? "flex items-center gap-1.5" : ""}`}>
           {held.length > 0 && value}
           {held.length > 0 && oldPrice}
+          {short && `, ${short}`}
         </span>
       </DataTableCell>
     </>

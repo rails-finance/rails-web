@@ -49,6 +49,7 @@ import {
 } from "@/lib/aave-v4/utils/position-calculation";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { isOnChainPriceSource } from "@/lib/aave-v4/position-provenance";
+import { AAVE_V4_STALE_ROW } from "@/lib/aave-v4/stale-row";
 import { aaveV4UsdReceipt, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4NoPriceLine, type AaveV4PriceSource as AaveV4OnChainSource } from "@/lib/aave-v4/price-notes";
 
@@ -151,6 +152,7 @@ export function AaveV4PositionListingCard({
   // The balances are the chain read's where it answered, else the index's;
   // the prices only on-chain ones (below).
   const chainBalances = !row.chainHfStale;
+  const stale = chainBalances ? null : AAVE_V4_STALE_ROW[session === "aave-v4-base" ? "aave-v4-base" : "aave-v4"];
   const supplyReserves = row.reserves.filter((r) => scaleChainBalance(r.supplyBalanceRaw, r.decimals) > 0);
   const collateralReserves = supplyOnly ? supplyReserves : supplyReserves.filter((r) => r.isCollateral);
   const debtReserves = row.reserves.filter((r) => scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0);
@@ -166,7 +168,7 @@ export function AaveV4PositionListingCard({
         amount: scaleChainBalance(side === "debt" ? r.debtBalanceRaw : r.supplyBalanceRaw, r.decimals),
         amountNote: chainBalances
           ? `the spoke's ${side === "debt" ? "getUserTotalDebt" : "getUserSuppliedAssets"}, read when the row was served`
-          : "the indexed balance, the live read having failed",
+          : stale!.short,
         price:
           isOnChainPriceSource(r.priceSource) && r.usdPrice != null && r.usdPrice > 0
             ? { usd: r.usdPrice, source: r.priceSource as AaveV4OnChainSource }
@@ -186,7 +188,7 @@ export function AaveV4PositionListingCard({
     pclass: chainBalances ? "state" : "indexed",
     summary: chainBalances
       ? `${what}. The spoke's ${getter}, read when the row was served.${stored}`
-      : `${what}. The indexed balance; the read failed when the row was served.${stored}`,
+      : `${what}. ${stale!.long}${stored}`,
     contract: { name: "Aave V4 spoke" },
     via: `Rails' Aave V4 spoke-positions row · spoke ${getter}`,
     ...(storedAtBlock != null ? { source: { block: storedAtBlock } } : {}),
@@ -321,6 +323,7 @@ export function AaveV4PositionListingCard({
             assets: symbols.length > 0 ? <InlineAssetCluster assets={symbols.map(symbolOnly)} /> : undefined,
             value: collateralValue,
           }),
+      sub: stale?.short,
     },
     // Supply-only draws the one head: no Debt or Health factor to assert.
     ...(supplyOnly
@@ -338,6 +341,7 @@ export function AaveV4PositionListingCard({
                     ) : undefined,
                   value: debtValue,
                 }),
+            sub: stale?.short,
           },
           {
             id: "health-factor",
@@ -348,8 +352,8 @@ export function AaveV4PositionListingCard({
             labelIcon: hfStale ? (
               <span
                 className="text-rb-500"
-                title="Approximate: live on-chain source unavailable. Shown value derived from indexed balances × off-chain prices."
-                aria-label="Health factor is approximate; live on-chain source unavailable"
+                title={`Approximate: worked out from the balances beside it, ${stale?.short}.`}
+                aria-label={`Health factor is approximate: ${stale?.short}`}
               >
                 <Icon name="calculator" size={11} />
               </span>
@@ -364,7 +368,11 @@ export function AaveV4PositionListingCard({
             ),
             // The hard on-chain fact the detail card's panel states; a listing
             // row's pill is the lifecycle one.
-            sub: isLiquidatable ? "liquidatable at this block" : undefined,
+            sub: !isLiquidatable
+              ? undefined
+              : hfStale
+                ? "liquidatable at these balances"
+                : "liquidatable at this block",
           },
         ]),
   ];

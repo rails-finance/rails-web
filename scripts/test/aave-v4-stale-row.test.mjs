@@ -1,0 +1,29 @@
+// A listed Aave V4 balance that leaves interest out says so beside the debt,
+// on the card and in the table (ui-jobs 1269). Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+
+const root = join(import.meta.dirname, "..", "..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    ["node_modules/tsx/dist/cli.mjs", "--tsconfig", "tsconfig.json", "scripts/test/aave-v4-stale-row.render.mjs"],
+    { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 },
+  ),
+);
+const times = (s) => s.split("interest left out").length - 1;
+
+test("the card marks both balances and the health factor", () => {
+  assert.equal(times(got.card.stale), 2, got.card.stale);
+  assert.match(got.card.stale, /~ ?1\.60/);
+  assert.equal(times(got.card.read), 0);
+});
+
+test("the table marks both sides of an open row alone", () => {
+  // Each side twice: under the amount below xl, by the value from xl.
+  assert.equal(times(got.table.stale), 4, got.table.stale);
+  assert.equal(times(got.table.read), 0);
+  assert.equal(times(got.table.ended), 0);
+});
