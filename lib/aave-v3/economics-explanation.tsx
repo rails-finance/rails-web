@@ -377,14 +377,15 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
   for (const why of ["no-near", "not-read"] as const) {
     const of = (data.interestUnpriced ?? []).filter((i) => i.why === why);
     if (of.length === 0) continue;
+    const sides = [...new Set(of.filter((i) => i.withheld).map((i) => i.side))];
     const amounts = listWords(of.map((i) => `${formatNumber(i.amount)} ${i.symbol}`));
     items.push(
       <span key={`interest-${why}`}>
         The dollar figures leave out {amounts} of interest:{" "}
         {why === "no-near"
           ? `no price is stored within ${NEAR_DAYS} days of it.`
-          : "the price it built up at was not read."}{" "}
-        Without it, no change in price is given for the {listWords([...new Set(of.map((i) => i.side))])}.
+          : "the price it built up at was not read."}
+        {sides.length > 0 && ` Without it, no change in price is given for the ${listWords(sides)}.`}
       </span>,
     );
   }

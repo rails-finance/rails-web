@@ -864,13 +864,14 @@ export type AaveV3TowerData = ChainTruthTowerData & {
   noNearPrice?: string[];
   /** The assets with an event whose price was not read: the ledger is in tokens. */
   priceNotRead?: string[];
-  /** Interest the dollar figures leave out, in tokens. The side then states no
-   *  price change. */
+  /** Interest the dollar figures leave out, in tokens. `withheld`: it would
+   *  move the side's price change, which is then not stated. */
   interestUnpriced?: {
     side: "supply" | "debt";
     symbol: string;
     amount: number;
     why: "no-near" | "not-read";
+    withheld?: true;
   }[];
   /** The tokens whose flows and interest do not reach what is held or owed,
    *  and by how much. The side then states no price change. */
@@ -894,7 +895,12 @@ export function computeAaveV3Economics(
   /** Interest up to each balance's last event at its events' prices, from the
    *  route's day rows (`interestFromSeries`), and whether `events` is the whole
    *  history (by default, where no lifetime is given). */
-  past: { days?: PastInterestByLane; rowsWhole?: boolean } = {},
+  past: {
+    days?: PastInterestByLane;
+    rowsWhole?: boolean;
+    /** The route's assets: a reserve with no row on the page has its decimals here. */
+    assets?: Record<string, { decimals: number }>;
+  } = {},
 ): AaveV3TowerData {
   const prices = view.priceByAddress;
   const usdOf = (address: string | undefined, amount: number): number | null => {
@@ -924,7 +930,7 @@ export function computeAaveV3Economics(
   // more; what accrued since the last event at today's. The interest segment
   // of a debt still owed is part of what is owed now and stays at today's price.
   const interestRows = new Map<string, PastInterest>();
-  const interestUnpriced: NonNullable<AaveV3TowerData["interestUnpriced"]> = [];
+  const interestUnpriced: (NonNullable<AaveV3TowerData["interestUnpriced"]>[number] & { now: number | null })[] = [];
   for (const e of events ?? []) {
     if (!isAaveV3Event(e)) continue;
     const c = e.context.data;
@@ -950,6 +956,8 @@ export function computeAaveV3Economics(
       interestRows.set(key, cur);
     }
   }
+  const decimalsIn = (address: string): number | undefined =>
+    decimalsOf(events, address) ?? past.assets?.[address.toLowerCase()]?.decimals;
   const interestUsd = (
     side: "supply" | "debt",
     symbol: string,
@@ -960,7 +968,7 @@ export function computeAaveV3Economics(
     const held = (side === "supply" ? view.supplies : view.borrows).find(
       (h) => h.address.toLowerCase() === address?.toLowerCase(),
     );
-    const decimals = held?.decimals ?? (address ? decimalsOf(events, address) : undefined);
+    const decimals = held?.decimals ?? (address ? decimalsIn(address) : undefined);
     const v = valueInterest({
       amount,
       toLast: lane && decimals != null ? Number(lane.interest) / 10 ** decimals : null,
@@ -969,7 +977,7 @@ export function computeAaveV3Economics(
       rowsWhole: past.rowsWhole ?? precomputedLifetime == null,
       now: usdOf(address, 1),
     });
-    if (v.unpriced) interestUnpriced.push({ side, symbol, ...v.unpriced });
+    if (v.unpriced) interestUnpriced.push({ side, symbol, ...v.unpriced, now: usdOf(address, 1) });
     return v.usd;
   };
 
@@ -1172,7 +1180,7 @@ export function computeAaveV3Economics(
         const held = (side === "supply" ? view.supplies : view.borrows).find(
           (h) => h.address.toLowerCase() === lane.reserve,
         );
-        const decimals = held?.decimals ?? decimalsOf(events, lane.reserve);
+        const decimals = held?.decimals ?? decimalsIn(lane.reserve);
         if (!f || decimals == null || leftOut.has(f.symbol)) return [];
         // A reserve still held: its balance now less the lane's net, so the
         // interest since the lane's last move is in it too and the lines
@@ -1357,7 +1365,7 @@ export function computeAaveV3Economics(
       .map(({ symbol, amount }) => ({ side, symbol, amount })),
   );
   const priceChange = (side: "supply" | "debt"): TowerLine | null => {
-    if (!valued || !lifetime || gaps[side].length > 0 || interestUnpriced.some((i) => i.side === side)) return null;
+    if (!valued || !lifetime || gaps[side].length > 0) return null;
     // The debt column reaches its principal lines first, and the interest
     // still owed stacks on them after, so the price change stops at those.
     const heldUsd = side === "supply" ? usdSum(supplyLines) : usdSum(debtLines);
@@ -1368,6 +1376,14 @@ export function computeAaveV3Economics(
         ? usdSum(collExited) + usdSum(collLiquidated)
         : usdSum(debtExited) + usdSum(debtLiquidated) + usdSum(debtWrittenOff);
     const change = heldUsd - (inUsd - outUsd);
+    // Interest left out is part of this difference: under half a percent of it,
+    // no digit shown would move.
+    const without = interestUnpriced.filter((i) => i.side === side);
+    const worth = without.reduce((s, i) => s + i.amount * (i.now ?? Infinity), 0);
+    if (worth > 0 && worth >= Math.abs(change) * 0.005) {
+      for (const i of without) i.withheld = true;
+      return null;
+    }
     if (Math.abs(change) < 0.5) return null;
     return {
       key: `${side}-price-change`,
@@ -1432,7 +1448,17 @@ export function computeAaveV3Economics(
     flowsPricedAtEvents: valued && flowsAtEventPrices,
     ...(noNearPrice.length > 0 ? { noNearPrice } : {}),
     ...(priceNotRead.length > 0 ? { priceNotRead } : {}),
-    ...(valued && interestUnpriced.length > 0 ? { interestUnpriced } : {}),
+    ...(valued && interestUnpriced.length > 0
+      ? {
+          interestUnpriced: interestUnpriced.map(({ side, symbol, amount, why, withheld }) => ({
+            side,
+            symbol,
+            amount,
+            why,
+            ...(withheld ? { withheld } : {}),
+          })),
+        }
+      : {}),
     ...(unexplained.length > 0 ? { unexplained } : {}),
     ...(liquidationSplit.length > 0 ? { liquidationSplit } : {}),
     ...(liquidationFeeZero ? { liquidationFeeZero: true as const } : {}),

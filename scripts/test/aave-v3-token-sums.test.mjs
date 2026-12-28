@@ -81,7 +81,9 @@ const words = (data) => renderToStaticMarkup(aaveV3EconomicsExplanation(data)).r
 test("interest with no price near its event is named in tokens, left out of the dollars, and the side states no price change", () => {
   const data = tower([lane], past({ amount: 6, usd: 12_000, unpriced: 4 }));
   assert.equal(data.collateral.earned[0].usd, 12_000);
-  assert.deepEqual(data.interestUnpriced, [{ side: "supply", symbol: "WETH", amount: 4, why: "no-near" }]);
+  assert.deepEqual(data.interestUnpriced, [
+    { side: "supply", symbol: "WETH", amount: 4, why: "no-near", withheld: true },
+  ]);
   assert.equal(data.collateral.priceChange, null);
   assert.match(
     words(data),
@@ -92,7 +94,9 @@ test("interest with no price near its event is named in tokens, left out of the 
 test("interest whose price was not read is never valued at today's price", () => {
   const data = tower([lane]);
   assert.equal(data.collateral.earned[0].usd, 0);
-  assert.deepEqual(data.interestUnpriced, [{ side: "supply", symbol: "WETH", amount: 10, why: "not-read" }]);
+  assert.deepEqual(data.interestUnpriced, [
+    { side: "supply", symbol: "WETH", amount: 10, why: "not-read", withheld: true },
+  ]);
   assert.match(words(data), /leave out 10 WETH of interest: the price it built up at was not read\./);
 });
 
@@ -114,8 +118,8 @@ test("the day rows reach the api's interest on a saved account, at each stretch'
   for (const l of page.laneInterest) {
     const total = Number(l.interest) / 10 ** series.assets[l.reserve].decimals;
     const found = days.get(`${l.axis}:${l.reserve}`);
-    // One stretch of 0.0006 LINK opened and closed inside a day.
-    if (total < 0.001) assert.equal(found, undefined);
+    // One stretch of 0.0006 LINK opened and closed inside a day, whose price is known.
+    if (total < 0.001) assert.ok(found.amount === 0 && found.dayPrices[0] > 0);
     else assert.ok(Math.abs(found.amount - total) <= total * 1e-3, `${l.axis} ${l.reserve}`);
   }
   const wbtc = days.get("supply:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599");
@@ -132,6 +136,37 @@ test("the day rows reach the api's interest on a saved account, at each stretch'
     }),
     undefined,
   );
+});
+
+test("interest inside a day takes that day's price, where the days it can be in agree", () => {
+  const zero = { amount: 0, usd: 0, unpriced: 0 };
+  const v = (amount, dayPrices) =>
+    valueInterest({ amount, toLast: amount, rows: undefined, days: { ...zero, dayPrices }, rowsWhole: false, now: 1 });
+  assert.deepEqual(v(3, [2000, 2000]), { usd: 6_000 });
+  // Between $97,000 and $107,000, a trace is right to the dollar; three whole tokens are not.
+  assert.deepEqual(v(0.00001, [97_000, 107_000]), { usd: 1.02 });
+  assert.deepEqual(v(3, [97_000, 107_000]).unpriced, { amount: 3, why: "not-read" });
+  assert.deepEqual(v(3, null).unpriced, { amount: 3, why: "not-read" });
+});
+
+test("interest left out is still named where the price change stands without it", () => {
+  // 0.005 WETH, $15 now, beside a price change of about $5,000.
+  const data = tower([lane], past({ amount: 9.995, usd: 19_990, unpriced: 0.005 }));
+  assert.equal(Math.round(data.collateral.priceChange.usd), 5_010);
+  assert.equal(data.interestUnpriced[0].withheld, undefined);
+  assert.match(words(data), /leave out 0\.005 WETH of interest: no price is stored within 7 days of it\./);
+  assert.doesNotMatch(words(data), /Without it/);
+});
+
+test("a reserve with no row on the page still states its interest", () => {
+  const closed = { ...view, supplies: [] };
+  const gone = { ...lane, balance: "0", net: `-10${E18}` };
+  const out = [{ ...flows[0], withdrawn: 110, atEvent: { supplied: at(100), withdrawn: at(110) } }];
+  const of = (assets) =>
+    computeAaveV3Economics(closed, [], undefined, out, [gone], { days: past({ amount: 10, usd: 20_000 }), assets });
+  assert.equal(of({ [WETH]: { decimals: 18 } }).collateral.earned[0].usd, 20_000);
+  assert.equal(of({ [WETH]: { decimals: 18 } }).unexplained, undefined);
+  assert.equal(of(undefined).unexplained[0].amount, 10);
 });
 
 test("a long SparkLend history: each stretch at its own day's price, with the one that has none left out", async () => {

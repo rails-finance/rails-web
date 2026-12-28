@@ -251,7 +251,11 @@ export default function SparkPositionDetail({
 
   // The interest up to each balance's last event, at the prices it built up at.
   const pastInterest = useMemo(
-    () => ({ days: flowSeries ? interestFromSeries(flowSeries) : undefined, rowsWhole: pageLifetime == null }),
+    () => ({
+      days: flowSeries ? interestFromSeries(flowSeries) : undefined,
+      assets: flowSeries?.assets,
+      rowsWhole: pageLifetime == null,
+    }),
     [flowSeries, pageLifetime],
   );
 
