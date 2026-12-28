@@ -101,6 +101,9 @@ export interface BalPositionRead {
    *  `complete` false where only the newest were read. Absent from an api that
    *  does not serve them yet. */
   transfers?: { throughBlock: number; complete: boolean; rows: BalTransfer[] };
+  /** The blocks above the index's reach. `unread`: their adds and removes were
+   *  not read, and `flows` ends before `from`. */
+  tail?: { from: number; to: number; unread?: BalTailUnread };
   /** Every gauge of the pool this wallet has sent BPT to, the ones it has left
    *  included. */
   gauges?: string[];

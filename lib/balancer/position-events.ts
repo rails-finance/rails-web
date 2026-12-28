@@ -52,6 +52,9 @@ export interface BalHistory {
   /** Why what was held on past days is not drawn, as a sentence; null where it is. */
   undrawn: string | null;
   unplaced: BalUnplaced | null;
+  /** The page's block finds no BPT, the newest adds and removes were not read
+   *  and the events that were do not end at none: whether it left is not known. */
+  unsettled: boolean;
 }
 
 /** BPT the wallet's events leave with it and the page's block does not find in
@@ -105,6 +108,10 @@ function change(e: Pick<BalEvent, "kind" | "sharesRaw" | "sharesWhy">): bigint |
 }
 
 const n = (v: number) => v.toLocaleString("en-US");
+
+/** Said where the adds and removes above the index's reach were not read. */
+export const tailUnreadWords = (throughBlock: number): string =>
+  `Rails could not read what this wallet added or removed after block ${n(throughBlock)}. Try again in a minute.`;
 
 /** An add of this kind is a donation, which mints no BPT; a remove of it is a
  *  custom one, which burns some (`BalFlow.liquidityKind`). */
@@ -166,19 +173,24 @@ export function balHistory(r: BalPlacedRead): BalHistory {
   });
   const recent = events.some((e) => e.sharesWhy === "above_reach");
   const cut = !complete || events.some((e) => e.sharesWhy === "past_cap");
-  const unplaced = cut || below ? null : unplacedOf(events, heldNowRaw(r), throughBlock);
+  // An add or remove the answer lacks can be where the BPT went.
+  const tailUnread = r.tail?.unread != null;
+  const unplaced = cut || below || tailUnread ? null : unplacedOf(events, heldNowRaw(r), throughBlock);
   const undrawn =
     events.length === 0
       ? null
-      : cut
-        ? "This wallet has moved this pool's BPT more times than one read returns, so what it held on past days is not known."
-        : below || unplaced || (!recent && held !== heldNowRaw(r))
-          ? `This wallet's events to block ${n(throughBlock)} do not add up to the BPT it holds now, so what it held on past days is not known.`
-          : null;
+      : tailUnread && held !== heldNowRaw(r)
+        ? tailUnreadWords(throughBlock)
+        : cut
+          ? "This wallet has moved this pool's BPT more times than one read returns, so what it held on past days is not known."
+          : below || unplaced || (!recent && held !== heldNowRaw(r))
+            ? `This wallet's events to block ${n(throughBlock)} do not add up to the BPT it holds now, so what it held on past days is not known.`
+            : null;
   return {
     events: undrawn ? events.map((e) => ({ ...e, after: { heldRaw: null } })) : events,
     undrawn,
     unplaced,
+    unsettled: tailUnread && heldNowRaw(r) === ZERO && !(events.length > 0 && held === ZERO),
   };
 }
 

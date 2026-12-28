@@ -34,11 +34,13 @@ export interface BalReceiptContext {
   r: BalPositionRead;
   /** The history's (`balHistory`). */
   unplaced?: BalUnplaced | null;
+  unsettled?: boolean;
 }
 
 /** The page's block finds no BPT and the wallet's events do not say where it
  *  went: what it holds is not known, so no figure of it is stated. */
-export const holdingUnread = (c: BalReceiptContext): boolean => c.p.now.shares === 0 && c.unplaced != null;
+export const holdingUnread = (c: BalReceiptContext): boolean =>
+  c.p.now.shares === 0 && (c.unplaced != null || c.unsettled === true);
 
 const vaultC = (r: { vault: string }) => ({ name: "Balancer V3 Vault", address: r.vault });
 const via = (blocks: string) => `rails-server · eth_call @ ${blocks}`;
@@ -57,6 +59,9 @@ const sharesTerm = (staked: readonly BalStaked[] | undefined) =>
   staked?.length ? "(balanceOf(pool, wallet) + Σ gauge.balanceOf(wallet))" : "balanceOf(pool, wallet)";
 const sharesWords = (staked: readonly BalStaked[] | undefined) =>
   staked?.length ? "the wallet's BPT, in the wallet and staked in its gauges," : "the wallet's BPT";
+
+/** `read` where the Vault's logs above the index's reach were read, else `unread`. */
+const logsAbove = (c: BalReceiptContext, read: string, unread = "") => (c.r.tail?.unread ? unread : read);
 
 /** The card's figures. */
 export function cardProv(key: "share" | "holds" | "rate" | "added", c: BalReceiptContext): Provenance {
@@ -116,9 +121,9 @@ export function cardProv(key: "share" | "holds" | "rate" | "added", c: BalReceip
         kind: "chain",
         pclass: "emitted",
         source: first ? { block: first.block, txHash: first.txHash } : source,
-        summary: `First added — the earliest LiquidityAdded the Vault emitted for this pool with this wallet as provider, from Rails's index of the Vault's events from block ${n(balChain(r.chainId).firstBlock)}${r.indexThrough ? ` through block ${n(r.indexThrough)}` : ""}, then the Vault's logs above it to block ${n(r.head.block)}: ${r.flows.length} adds and removes in all.`,
+        summary: `First added — the earliest LiquidityAdded the Vault emitted for this pool with this wallet as provider, from Rails's index of the Vault's events from block ${n(balChain(r.chainId).firstBlock)}${r.indexThrough ? ` through block ${n(r.indexThrough)}` : ""}${logsAbove(c, `, then the Vault's logs above it to block ${n(r.head.block)}`, ", the blocks above it not read")}: ${r.flows.length} adds and removes in all.`,
         contract: vaultC(r),
-        via: `rails-server · position index${r.indexThrough ? ` through block ${n(r.indexThrough)}` : ""}, then eth_getLogs to ${n(r.head.block)}`,
+        via: `rails-server · position index${r.indexThrough ? ` through block ${n(r.indexThrough)}` : ""}${logsAbove(c, `, then eth_getLogs to ${n(r.head.block)}`)}`,
         inputs: first
           ? [chain("block", n(first.block)), chain("transaction", first.txHash)]
           : [chain("logs found", "0")],
@@ -332,7 +337,7 @@ export function foundThrough(r: Partial<BalPositionsRead>): number | null {
 const LOG: Partial<Record<BalEvent["kind"], string>> = { add: "LiquidityAdded", remove: "LiquidityRemoved" };
 
 const historyVia = (c: BalReceiptContext) =>
-  `rails-server · position index${c.r.transfers ? ` through block ${n(c.r.transfers.throughBlock)}` : ""}, then eth_getLogs to ${n(c.r.head.block)}`;
+  `rails-server · position index${c.r.transfers ? ` through block ${n(c.r.transfers.throughBlock)}` : ""}${logsAbove(c, `, then eth_getLogs to ${n(c.r.head.block)}`)}`;
 
 /** A figure of one event: the BPT it moved, one of its tokens, or the BPT held after it. */
 export function balEventProv(part: "bpt" | "after" | { token: number }, e: BalEvent, c: BalReceiptContext): Provenance {
