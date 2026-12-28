@@ -1,8 +1,8 @@
 "use client";
 
 // The protocol's disc, its mark inside, where a timeline in the protocol's hue
-// ends its line: under the list's last row (event-card.tsx), or under a closed
-// group that is it (group-frame.tsx).
+// ends its line: under the list's last row (event-card.tsx), or under the last
+// pill of a group that is it (group-frame.tsx).
 
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { useSpineView } from "@/components/shared/mobile-spine";

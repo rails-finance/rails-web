@@ -469,8 +469,8 @@ export function TimelineRunCard({
             // is never empty (a run of batch rate changes draws their ⊜).
             { icon: spineIcon === "warning" ? ("none" as const) : spineIcon }),
     dotted: !actedByOwner,
-    // Open, the last member ends the line; closed, the disc under the group
-    // does where the timeline has one.
+    // The group's disc ends the line where the timeline has one; else its last
+    // member does, once open.
     isLast: !!isLast && !open && endDiscOf == null,
   };
   // T1's word: the shape a served folder names, else the kind ("Redemptions",

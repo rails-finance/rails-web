@@ -875,11 +875,12 @@ body {
     background-color: var(--spine-ground, var(--background));
     box-shadow: 0 0 0 2px var(--spine-ground, var(--background));
   }
-  /* The end disc under a closed group that is the list's last row
-     (spine-end-disc.tsx), on the line under the pill. */
+  /* The end disc of a group that is the list's last row (spine-end-disc.tsx),
+     as far under its last pill as under a last event's node. */
   .group-end {
     position: relative;
     height: calc(var(--spine-end-disc) + var(--card-pad));
+    margin-top: 4.125rem;
     margin-inline: var(--card-pad);
   }
   .group-end > .spine-disc {

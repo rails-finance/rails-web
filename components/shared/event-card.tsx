@@ -17,7 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { GroupHeadOpenContext, WholeRunContext } from "@/components/shared/group-frame";
+import { GroupEndsLineContext, GroupHeadOpenContext, WholeRunContext } from "@/components/shared/group-frame";
 import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
@@ -650,7 +650,9 @@ function EventCardView(props: EventCardProps) {
   // A run that is one row, which nothing opens: its words, and the rate it
   // began and ended at.
   const whole = useContext(WholeRunContext);
-  const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind, props.groupPill);
+  const groupEnds = useContext(GroupEndsLineContext) && props.slots.spine.isLast;
+  const ownSlots = groupEnds ? { ...props.slots, spine: { ...props.slots.spine, isLast: false } } : props.slots;
+  const drawn = drawnOf(ownSlots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind, props.groupPill);
   const {
     iconColumn,
     wordEl,

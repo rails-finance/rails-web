@@ -258,6 +258,10 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
  *  members state theirs) and its ⋮ offers no "Show" (`EventCard`). */
 export const GroupHeadOpenContext = createContext(false);
 
+/** True on the members of a group that ends the line itself, so none of them
+ *  does. */
+export const GroupEndsLineContext = createContext(false);
+
 /** Beside a pane with "Group like events" on: a run is this one row, which
  *  nothing opens. Its words are its count and what its events are. */
 export const WholeRunContext = createContext<{ words: string } | null>(null);
@@ -382,8 +386,8 @@ export function GroupFrame({
   isLast = false,
 }: {
   open: boolean;
-  /** The list's last row. On a timeline that ends on the protocol's disc a
-   *  closed group draws it under the pill; open, its last member does. */
+  /** The list's last row: on a timeline that ends on the protocol's disc the
+   *  group draws it under its last pill, open or closed. */
   isLast?: boolean;
   /** False where the timeline holds the group open (a permalink into it, a
    *  date filter splitting it, newer than the cut): no control closes it. */
@@ -481,12 +485,15 @@ export function GroupFrame({
       {open ? (
         <GroupHideContext.Provider value={canClose ? hide : null}>
           {canClose && head(true)}
-          <WindowedMembers id={membersId} members={members} lead={membersLead} />
+          <GroupEndsLineContext.Provider value={!!disc}>
+            <WindowedMembers id={membersId} members={members} lead={membersLead} />
+          </GroupEndsLineContext.Provider>
           {canClose && (
             <div className="group-pill-row relative h-7" data-group-pill-row="foot">
               <div className="group-pill-seat">{pill(true)}</div>
             </div>
           )}
+          {disc}
         </GroupHideContext.Provider>
       ) : (
         // The dotted stretch below the group's node runs on through the

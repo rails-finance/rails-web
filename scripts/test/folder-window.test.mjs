@@ -704,6 +704,13 @@ test("the line ends once, at the list's last row", { skip }, async () => {
     const group = foot.page.locator("[data-group-frame]").last();
     assert.ok(await openGroup(foot.page, group));
     assert.deepEqual(await ends(foot.page), once, "the same group open");
+    assert.ok(
+      await foot.page.evaluate(() => {
+        const at = (sel) => [...document.querySelectorAll(sel)].pop().getBoundingClientRect();
+        return at("[data-spine-end-disc]").top > at("[data-group-pill]").bottom;
+      }),
+      "the disc stands under the open group's last pill",
+    );
     await foot.page.evaluate(() => window.t.filter("transfer_out"));
     await foot.page.waitForFunction(() => !document.querySelector("[data-group-frame]"));
     // A filtered list ends on the mark for the events it hides.
