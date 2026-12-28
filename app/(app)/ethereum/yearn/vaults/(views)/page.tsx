@@ -34,6 +34,8 @@ import { loadVaultYields } from "@/lib/vaults/yield-read";
 import { toURLSearchParams, type RawSearchParams } from "@/lib/shared/listing-ssr";
 
 export const dynamic = "force-dynamic";
+// A read that outlasts the page goes on after it, for the next reader.
+export const maxDuration = 60;
 
 const PROTOCOL = protocolForHref("/ethereum/yearn")!;
 
