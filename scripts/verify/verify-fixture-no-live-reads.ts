@@ -152,6 +152,7 @@ function positionPages(
 /** Where each vault holder route's fixtures open. */
 const VAULT_HOLDER_PATHS: Record<string, string> = {
   yearn: "/ethereum/yearn/vaults",
+  morpho: "/ethereum/morpho/vaults",
 };
 
 /** A table's made-up addresses, whichever side of it holds them. */
