@@ -57,12 +57,15 @@ import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { assetText, shareText, shortAddress } from "@/components/protocol/morpho-base/vault-exposure-parts";
 import { sharePriceText } from "@/lib/shared/vault-amount-text";
 import type { ChainId } from "@/lib/shared/chains";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
+import { formatDate } from "@/lib/date";
 import { LinkedValue } from "@/components/shared/linked-value";
 import type { VaultHolderEvent, VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
 import { VAULT_HEAD_WORDS, vaultT1Kind } from "@/lib/vaults/head-words";
 import { NotLoaded } from "@/components/shared/not-loaded";
 import type { SheetRow } from "@/components/shared/event-sheet";
 import { vaultSheet } from "@/components/vaults/vault-sheet";
+import type { NearSharePrice } from "@/lib/vaults/vault-flows";
 import { withScaleNote } from "@/lib/vaults/asset-scale-words";
 
 /** A raw integer and the number a formatter wants, from one string. Scaled here
@@ -109,6 +112,9 @@ export interface VaultTimelineRowProps {
   /** The row before this one in time, where the list holds it: the sheet's
    *  carry rows read its share price. */
   earlier?: VaultHolderEvent | null;
+  /** Where the row's share price was not read and the chart values its shares:
+   *  the price it takes, or null where it leaves the row out. */
+  near?: NearSharePrice | null;
   /** Where a family's own sentence joins the row's detail panel, under the
    *  standard paragraphs. */
   detailNotes?: (rowCoords: VaultTimelineCoords) => ReactNode;
@@ -140,6 +146,7 @@ export function VaultTimelineRow({
   extraCells,
   extraRows,
   earlier,
+  near,
   detailNotes,
   icon,
   persistPrefix,
@@ -242,6 +249,7 @@ export function VaultTimelineRow({
         chainId={chainId}
         assetSymbol={assetSymbol}
         prov={prov}
+        near={near}
         detailNotes={detailNotes}
         withheld={withheld}
       />
@@ -347,6 +355,7 @@ function RowNotes({
   chainId,
   assetSymbol,
   prov,
+  near,
   detailNotes,
   withheld,
 }: {
@@ -355,6 +364,7 @@ function RowNotes({
   chainId: ChainId;
   assetSymbol: string;
   prov: VaultTimelineProvKit;
+  near?: NearSharePrice | null;
   detailNotes?: (rowCoords: VaultTimelineCoords) => ReactNode;
   withheld?: string;
 }) {
@@ -412,6 +422,10 @@ function RowNotes({
         </p>
       )}
 
+      {near !== undefined && !withheld && event.sharesDelta !== "0" && (
+        <NearPriceLine event={event} assetSymbol={assetSymbol} near={near} />
+      )}
+
       {event.counterparty && <VaultCounterpartyLine address={event.counterparty} chainId={chainId} />}
 
       {detailNotes?.(coords)}
@@ -464,4 +478,50 @@ function explainerLines(event: VaultHolderEvent, shareUnit: string, assetSymbol:
     line,
     `The share price on this row was read at block ${event.blockNumber.toLocaleString("en-US")}, the block this transaction landed in. It says nothing about the blocks before or after it.`,
   ];
+}
+
+/** What the chart counts a row's shares as, where the share price at its block
+ *  was not read: at the nearest one read within 7 days, or nothing. */
+export function NearPriceLine({
+  event,
+  assetSymbol,
+  near,
+}: {
+  event: VaultHolderEvent;
+  assetSymbol: string;
+  near: NearSharePrice | null;
+}) {
+  const moved = event.sharesDelta.replace("-", "");
+  const shares = shareText(rawAmount(moved, event.shareDecimals), event.shareDecimals);
+  const className = "mt-1 max-w-3xl text-[12px] leading-relaxed text-rb-500";
+  if (near == null)
+    return (
+      <p className={className} data-figure="row-near-price">
+        In {assetSymbol}: —. No share price was read within {NEAR_DAYS} days of this event, so the chart leaves its{" "}
+        {shares} shares out.
+      </p>
+    );
+  const day = formatDate(near.day * 86_400);
+  const value = (Number(moved) / 10 ** event.shareDecimals) * near.price;
+  const info: Provenance = {
+    kind: "chain-derived",
+    pclass: "state",
+    source: { block: near.block },
+    summary: `The shares this event moved, in ${assetSymbol}, at the share price read on ${day}, block ${near.block.toLocaleString("en-US")}. The price at the event's block was not read, and this is the nearest one read within ${NEAR_DAYS} days.`,
+    via: "the Transfer log's shares × the vault's convertToAssets of one share, read near the event",
+    formula: "shares moved × the nearest share price read",
+    inputs: [
+      { label: "Shares moved", value: moved, kind: "chain", pclass: "emitted" },
+      { label: `Share price on ${day}`, value: String(near.price), kind: "chain", pclass: "state" },
+    ],
+  };
+  return (
+    <p className={className} data-figure="row-near-price">
+      The chart counts these shares as{" "}
+      <Prov info={info}>
+        {assetText({ raw: String(value), value }, event.assetDecimals)} {assetSymbol}
+      </Prov>
+      , at the share price read on {day}.
+    </p>
+  );
 }

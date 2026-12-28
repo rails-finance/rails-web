@@ -132,8 +132,9 @@ export function VaultHolderPositionPage({
         shareDecimals: d.shareDecimals,
         assetDecimals: asset.decimals,
         scale,
+        near: d.near,
       }),
-    [events, asset, d.shareDecimals, scale],
+    [events, asset, d.shareDecimals, scale, d.near],
   );
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), d.flows, "done");
 
@@ -233,6 +234,7 @@ export function VaultHolderPositionPage({
           eventNumber={meta.eventNumber}
           isLast={meta.isLast}
           earlier={earlier}
+          near={d.near[event.id]}
           prov={terms.row}
           persistPrefix={terms.persistPrefix}
           learnMore={terms.learnMore}

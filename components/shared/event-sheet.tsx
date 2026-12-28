@@ -542,6 +542,10 @@ function SidePanel({
   const totalAmount: SheetRow | undefined = s.totalAmount && { key: "total", label: "", amount: s.totalAmount };
   const noUsd = statesNoUsd(s);
   // In one column the total line follows the column switch as the rows do.
+  // A side in several tokens with no dollar total ends at no one figure
+  // (Liquity V1's gains and fees, and what each has gathered since the last
+  // event), so it draws no line for one.
+  const endless = touched && !listed && !totalAmount && "none" in s.total && !s.total.none;
   const phoneAmount = totalAmount != null && (col === "tokens" || "none" in s.total);
   return (
     <section
@@ -635,49 +639,53 @@ function SidePanel({
             )}
           </div>
         )}
-        {(touched || listed) && <div aria-hidden className="col-span-full mt-1 border-t border-edge-raised" />}
-        <div className="contents" data-sheet-row="total">
-          <span className="min-w-0 self-center py-2 text-sm text-rb-500">
-            {/* The total line's words open its read-more: "After this event"
+        {!endless && (touched || listed) && (
+          <div aria-hidden className="col-span-full mt-1 border-t border-edge-raised" />
+        )}
+        {!endless && (
+          <div className="contents" data-sheet-row="total">
+            <span className="min-w-0 self-center py-2 text-sm text-rb-500">
+              {/* The total line's words open its read-more: "After this event"
                 on a side the event moved, the side's words elsewhere. */}
-            <HeadingTip
-              text={touched ? (s.after ?? WORDS.after) : (s.untouched ?? WORDS.untouched)}
-              tip={tipWithout(s.totalTip, s.total)}
-              name={WORDS.total(name)}
-            />
-          </span>
-          <span
-            className="self-center py-2 text-right text-sm font-semibold tabular-nums text-foreground sheet-one:hidden"
-            data-sheet-col="amount"
-          >
-            {totalAmount && <AmountCell r={totalAmount} />}
-          </span>
-          <span
-            className={`whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground ${USD_RULE} sheet-one:border-l-0 sheet-one:pl-0 ${phoneAmount ? "sheet-one:hidden" : ""}`}
-            role="group"
-            aria-label={`${name} total`}
-          >
-            {"none" in s.total ? (
-              <span className="text-sm font-normal text-rb-500">{s.total.none}</span>
-            ) : (
-              <Fig f={s.total} />
-            )}
-          </span>
-          {phoneAmount && totalAmount && (
+              <HeadingTip
+                text={touched ? (s.after ?? WORDS.after) : (s.untouched ?? WORDS.untouched)}
+                tip={tipWithout(s.totalTip, s.total)}
+                name={WORDS.total(name)}
+              />
+            </span>
             <span
-              className="self-center whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground sheet-two:hidden"
-              data-sheet-col="phone"
+              className="self-center py-2 text-right text-sm font-semibold tabular-nums text-foreground sheet-one:hidden"
+              data-sheet-col="amount"
             >
-              <AmountCell r={totalAmount} />
-              {/* The dollars were asked for: why the amount stands in their place. */}
-              {col === "usd" && "none" in s.total && s.total.none && (
-                <span className="ml-auto block max-w-28 whitespace-normal text-xs font-normal text-rb-500">
-                  {s.total.none}
-                </span>
+              {totalAmount && <AmountCell r={totalAmount} />}
+            </span>
+            <span
+              className={`whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground ${USD_RULE} sheet-one:border-l-0 sheet-one:pl-0 ${phoneAmount ? "sheet-one:hidden" : ""}`}
+              role="group"
+              aria-label={`${name} total`}
+            >
+              {"none" in s.total ? (
+                <span className="text-sm font-normal text-rb-500">{s.total.none}</span>
+              ) : (
+                <Fig f={s.total} />
               )}
             </span>
-          )}
-        </div>
+            {phoneAmount && totalAmount && (
+              <span
+                className="self-center whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground sheet-two:hidden"
+                data-sheet-col="phone"
+              >
+                <AmountCell r={totalAmount} />
+                {/* The dollars were asked for: why the amount stands in their place. */}
+                {col === "usd" && "none" in s.total && s.total.none && (
+                  <span className="ml-auto block max-w-28 whitespace-normal text-xs font-normal text-rb-500">
+                    {s.total.none}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

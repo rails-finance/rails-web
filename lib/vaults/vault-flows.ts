@@ -12,7 +12,9 @@
 // the share balance after it (`balanceAfter`). A deposit or a withdrawal is the
 // `assets` word of its ERC-4626 event; a row without one (a transfer, or a
 // mint or burn whose event was not emitted for this holder) is its shares at
-// the row's share price. Held on a day is the shares after its last event at
+// the row's share price, or, where that was not read, the nearest one read
+// within 7 days; with none that near it is left out, and the panel says so.
+// Held on a day is the shares after its last event at
 // that event's share price; the live stop is the page's `convertToAssets` of
 // the balance at its block. The balancing item is the change in the share
 // price since each flow, on the shares held.
@@ -32,6 +34,7 @@
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowBucket, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { type DatedRead, NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import type { VaultHolderEvent } from "@/lib/shared/vault-holder-timeline";
 
@@ -81,28 +84,115 @@ export interface VaultFlowOptions {
 
 const toUnits = (raw: string, decimals: number): number => Number(raw) / 10 ** decimals;
 
+const oldestFirst = (events: readonly VaultHolderEvent[]): VaultHolderEvent[] =>
+  [...events].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+
+const readPrice = (e: VaultHolderEvent, assetDecimals: number): number | null => {
+  const p = e.sharePriceAtBlock == null ? 0 : toUnits(e.sharePriceAtBlock, assetDecimals);
+  return p > 0 ? p : null;
+};
+
+/** The claim over the shares at the page's block, in the asset. */
+function livePrice(o: Pick<VaultFlowOptions, "sharesRaw" | "claimRaw" | "shareDecimals" | "assetDecimals">) {
+  const shares = toUnits(o.sharesRaw, o.shareDecimals);
+  return o.claimRaw != null && shares > DUST ? toUnits(o.claimRaw, o.assetDecimals) / shares : null;
+}
+
+/** An event the panel values at its shares' price, which was not read at its block. */
+const isUnpriced = (e: VaultHolderEvent, assetDecimals: number): boolean => {
+  const b = BUCKET_OF[e.kind];
+  const stated = e.assets != null && (b === "deposited" || b === "withdrawn");
+  return b != null && !stated && readPrice(e, assetDecimals) == null;
+};
+
+/** A share price read near an event whose own block's was not. */
+export interface NearSharePrice {
+  /** In the asset. */
+  price: number;
+  /** The UTC day and the block it was read on. */
+  day: number;
+  block: number;
+}
+
+type PriceOptions = Pick<
+  VaultFlowOptions,
+  "sharesRaw" | "claimRaw" | "shareDecimals" | "assetDecimals" | "blockNumber" | "blockTimestamp" | "daily"
+>;
+
+/** Every share price the page read, oldest first: the events', the store's (at
+ *  its day's close) and the page's block's. */
+function sharePriceReads(rows: readonly VaultHolderEvent[], o: PriceOptions): (DatedRead & NearSharePrice)[] {
+  const now = livePrice(o);
+  const at = (ts: number, price: number, block: number) => ({ at: ts, day: Math.floor(ts / DAY_S), price, block });
+  return [
+    ...rows.flatMap((e) => {
+      const p = readPrice(e, o.assetDecimals);
+      return p != null ? [at(e.timestamp, p, e.blockNumber)] : [];
+    }),
+    ...(o.daily ?? []).flatMap((d) => {
+      const p = toUnits(d.raw, o.assetDecimals);
+      return p > 0 && d.block <= o.blockNumber ? [at((d.day + 1) * DAY_S - 1, p, d.block)] : [];
+    }),
+    ...(now != null && now > 0 && o.blockTimestamp > 0 ? [at(o.blockTimestamp, now, o.blockNumber)] : []),
+  ].sort((a, b) => a.at - b.at);
+}
+
+/** The share price each event valued at one takes where its block's was not
+ *  read, by event: the nearest read within 7 days (`nearestRead`), null where
+ *  none is that near and the event has no figure. Over the whole history, so
+ *  the page's list, which can be cut short, values an event as the panel does. */
+export function nearSharePrices(
+  all: readonly VaultHolderEvent[],
+  o: PriceOptions,
+): Record<string, NearSharePrice | null> {
+  const unread = all.filter((e) => isUnpriced(e, o.assetDecimals) && BigInt(e.sharesDelta) !== BigInt(0));
+  if (unread.length === 0) return {};
+  const reads = sharePriceReads(all, o);
+  return Object.fromEntries(
+    unread.map((e) => {
+      const { read } = nearestRead(reads, e.timestamp);
+      return [e.id, read ? { price: read.price, day: read.day!, block: read.block } : null];
+    }),
+  );
+}
+
+/** What the Explanation says of the events `nearSharePrices` names; "" of none. */
+function unreadWords(near: Readonly<Record<string, NearSharePrice | null>>): string {
+  const all = Object.values(near);
+  const out = all.filter((p) => p == null).length;
+  const took = all.length - out;
+  const transfers = (n: number) => `${n.toLocaleString("en-US")} transfer${n === 1 ? "" : "s"}`;
+  return [
+    took > 0
+      ? ` That price was not read for ${transfers(took)}, which take${took === 1 ? "s" : ""} the nearest one read within ${NEAR_DAYS} days.`
+      : "",
+    out > 0
+      ? ` ${transfers(out)} ${out === 1 ? "has" : "have"} no share price read within ${NEAR_DAYS} days and ${out === 1 ? "is" : "are"} left out.`
+      : "",
+  ].join("");
+}
+
 /** The holder's whole history as the panel's timeline, in the vault's asset.
  *  Null with no rows, or where no row and no live read prices a share. */
 export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOptions): FlowTimeline | null {
-  const rows = [...events].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+  const rows = oldestFirst(events);
   if (rows.length === 0) return null;
   const sharesNow = toUnits(o.sharesRaw, o.shareDecimals);
   const claimNow = o.claimRaw == null ? null : toUnits(o.claimRaw, o.assetDecimals);
-  const priceNow = claimNow != null && sharesNow > DUST ? claimNow / sharesNow : null;
-
-  // Each row's share price in the asset: its own block's, else the last one
-  // read before it, else the first read after it (a row the archive did not
-  // answer), else the live read.
-  const read = rows.map((e) => (e.sharePriceAtBlock == null ? null : toUnits(e.sharePriceAtBlock, o.assetDecimals)));
-  const priceOf: number[] = [];
-  let last: number | null = null;
-  for (let i = 0; i < rows.length; i++) {
-    if (read[i] != null && read[i]! > 0) last = read[i]!;
-    priceOf.push(last ?? NaN);
-  }
-  const firstRead = read.find((p) => p != null && p > 0) ?? priceNow;
-  if (firstRead == null) return null;
-  for (let i = 0; i < priceOf.length; i++) if (Number.isNaN(priceOf[i])) priceOf[i] = firstRead;
+  const priceNow = livePrice(o);
+  const read = rows.map((e) => readPrice(e, o.assetDecimals));
+  const reads = sharePriceReads(rows, o);
+  if (reads.length === 0) return null;
+  const near = nearSharePrices(rows, o);
+  // What a row's shares are valued at: its block's price, else the nearest
+  // within 7 days, else nothing.
+  const priceOf = rows.map((e, i) => read[i] ?? nearestRead(reads, e.timestamp).read?.price ?? null);
+  // The size of a balance, for the axis and the floor below, at any price.
+  const sizeAt = (i: number): number => {
+    if (priceOf[i] != null) return priceOf[i]!;
+    const { read: r, far } = nearestRead(reads, rows[i].timestamp);
+    return (r ?? far)!.price;
+  };
 
   // The token axis: about five significant digits of the largest figure.
   let peak = claimNow ?? 0;
@@ -111,8 +201,8 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
     const b = BUCKET_OF[e.kind];
     const shares = Math.abs(toUnits(e.sharesDelta, o.shareDecimals));
     if (b === "deposited" || b === "received")
-      inflow += e.assets != null && b === "deposited" ? toUnits(e.assets, o.assetDecimals) : shares * priceOf[i];
-    peak = Math.max(peak, inflow, toUnits(e.balanceAfter, o.shareDecimals) * priceOf[i]);
+      inflow += e.assets != null && b === "deposited" ? toUnits(e.assets, o.assetDecimals) : shares * (priceOf[i] ?? 0);
+    peak = Math.max(peak, inflow, toUnits(e.balanceAfter, o.shareDecimals) * sizeAt(i));
   });
   const scale = unitScaleFor(peak);
   const G = 10 ** scale;
@@ -133,13 +223,22 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
     const amount =
       e.assets != null && (b === "deposited" || b === "withdrawn")
         ? toUnits(e.assets, o.assetDecimals)
-        : shares * priceOf[i];
+        : shares * (priceOf[i] ?? 0);
     return {
       id: e.id,
       ts: e.timestamp,
       block: e.blockNumber,
       tick: "collateral",
-      legs: b && amount > DUST ? [{ bucket: b, usd: amount * G, symbol: o.assetSymbol }] : [],
+      legs:
+        b && amount > DUST
+          ? [
+              {
+                bucket: b,
+                usd: amount * G,
+                symbol: o.assetSymbol,
+              },
+            ]
+          : [],
       tx: e.txHash,
       // Shares another account sent in.
       ...(e.kind === "transfer-in" ? { byOther: true } : {}),
@@ -148,23 +247,40 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
           asset: SHARE,
           symbol: o.shareSymbol,
           side: "collateral",
-          amount: drawnShares(toUnits(e.balanceAfter, o.shareDecimals), priceOf[i]),
+          amount: drawnShares(toUnits(e.balanceAfter, o.shareDecimals), sizeAt(i)),
         },
       ],
-      prices: [{ asset: SHARE, usd: priceOf[i] * G }],
+      prices: priceOf[i] != null ? [{ asset: SHARE, usd: priceOf[i]! * G }] : [],
     };
   });
-  const used = new Set(flowEvents.flatMap((e) => e.legs.map((l) => l.bucket)));
+  // The events left out for want of a price, by the day and the line they are on.
+  const leftOut = new Map<number, Map<string, number>>();
+  for (const e of rows) {
+    if (near[e.id] !== null) continue;
+    const day = Math.floor(e.timestamp / DAY_S);
+    const lines = leftOut.get(day) ?? new Map<string, number>();
+    const b = BUCKET_OF[e.kind]!;
+    leftOut.set(day, lines.set(b, (lines.get(b) ?? 0) + 1));
+  }
+  const used = new Set([
+    ...flowEvents.flatMap((e) => e.legs.map((l) => l.bucket)),
+    ...[...leftOut.values()].flatMap((lines) => [...lines.keys()]),
+  ]);
   const buckets = BUCKETS.filter((b) => b.key === "deposited" || used.has(b.key));
   const days = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,
     // The page has no pane, and a server sends it these rows: no event twice.
-  ).map(({ acts: _, ...day }) => day);
+  ).map(({ acts: _, ...day }) => {
+    const lines = leftOut.get(day.day);
+    return lines
+      ? { ...day, leftOut: [...lines].map(([bucket, events]) => ({ bucket, symbol: o.shareSymbol, events })) }
+      : day;
+  });
 
   const today = Math.floor(o.blockTimestamp / DAY_S);
   const lastRow = rows[rows.length - 1];
-  const open = sharesNow > DUST && drawnShares(sharesNow, priceNow ?? priceOf[priceOf.length - 1]) > 0;
+  const open = sharesNow > DUST && drawnShares(sharesNow, priceNow ?? sizeAt(rows.length - 1)) > 0;
   const lastDay = Math.floor(lastRow.timestamp / DAY_S);
   // The share price on each day a row read one (its last that day), and today
   // the page's read: a day between keeps the last (`seriesCarry`).
@@ -187,14 +303,14 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
     buckets,
     days,
     live: {
-      collateralUsd: open ? (claimNow ?? sharesNow * priceOf[priceOf.length - 1]) * G : 0,
+      collateralUsd: open ? (claimNow ?? sharesNow * sizeAt(rows.length - 1)) * G : 0,
       debtUsd: 0,
       assets:
         open && claimNow != null
           ? [{ side: "collateral", symbol: o.shareSymbol, amount: sharesNow, usd: claimNow * G }]
           : [],
     },
-    todayPrices: { [SHARE]: (priceNow ?? priceOf[priceOf.length - 1]) * G },
+    todayPrices: { [SHARE]: (priceNow ?? sizeAt(rows.length - 1)) * G },
     dailyPrices: { [SHARE]: shareObs },
     ...(share
       ? {
@@ -230,7 +346,7 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
         collateral: `the change in the vault's share price since each flow, in ${o.assetSymbol}, on the ${o.shareSymbol} held`,
       },
       basis: {
-        collateral: `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block.`,
+        collateral: `Every figure is in ${o.assetSymbol}, the vault's asset; a transfer's ${o.shareSymbol} are valued at the vault's share price at its block.${unreadWords(near)}`,
       },
       heldBasis: {
         collateral: `the ${o.shareSymbol} held after the last event by then, at ${stored ? "the day's" : "that event's"} share price; at block ${o.blockNumber.toLocaleString("en-US")}, the vault's convertToAssets of the balance.`,
@@ -244,31 +360,42 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
 
 /** The holder's events as the page shares them beside the panel's day rows
  *  (lib/shared/flow-focus.ts), oldest first: what each moved, in the asset, at
- *  its share price. One whose share price was not read, and that states no
- *  amount in the asset, carries no leg. */
+ *  its share price. One whose share price was not read takes the panel's
+ *  (`nearSharePrices`), or, with none near, has its shares and no amount. */
 export function vaultFocusEvents(
   events: readonly VaultHolderEvent[],
-  o: { assetSymbol: string; shareDecimals: number; assetDecimals: number; scale: number },
+  o: {
+    assetSymbol: string;
+    shareDecimals: number;
+    assetDecimals: number;
+    scale: number;
+    near?: Readonly<Record<string, NearSharePrice | null>>;
+  },
 ): FocusEvent[] {
-  return [...events]
-    .sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex)
-    .map((e) => {
-      const bucket = BUCKET_OF[e.kind];
-      const stated = e.assets != null && (bucket === "deposited" || bucket === "withdrawn");
-      const price = e.sharePriceAtBlock == null ? null : toUnits(e.sharePriceAtBlock, o.assetDecimals);
-      const amount = stated
-        ? toUnits(e.assets!, o.assetDecimals)
-        : price && Math.abs(toUnits(e.sharesDelta, o.shareDecimals)) * price;
-      return {
-        id: e.id,
-        ts: e.timestamp,
-        tx: e.txHash,
-        legs:
-          bucket && amount && amount > DUST
-            ? [{ bucket, usd: amount * 10 ** o.scale, symbol: o.assetSymbol, amount }]
-            : [],
-      };
-    });
+  return oldestFirst(events).map((e) => {
+    const bucket = BUCKET_OF[e.kind];
+    const stated = e.assets != null && (bucket === "deposited" || bucket === "withdrawn");
+    const price = isUnpriced(e, o.assetDecimals) ? o.near?.[e.id]?.price : readPrice(e, o.assetDecimals);
+    const amount = stated
+      ? toUnits(e.assets!, o.assetDecimals)
+      : price && Math.abs(toUnits(e.sharesDelta, o.shareDecimals)) * price;
+    return {
+      id: e.id,
+      ts: e.timestamp,
+      tx: e.txHash,
+      legs:
+        bucket && amount && amount > DUST
+          ? [
+              {
+                bucket,
+                usd: amount * 10 ** o.scale,
+                symbol: o.assetSymbol,
+                amount,
+              },
+            ]
+          : [],
+    };
+  });
 }
 
 /** The stored share price on each day the holding has a chart, in the asset. */

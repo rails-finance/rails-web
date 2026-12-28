@@ -21,28 +21,28 @@ const ZERO = BigInt(0);
 
 const TIPS = {
   deposit:
-    "The deposit's LUSD in the pool: what this touch moved, then the deposit after it, from the pool's UserDepositChanged.",
+    "The deposit's LUSD in the pool: what this event moved, then the deposit after it, from the pool's UserDepositChanged.",
   gains:
-    "The gains this touch paid out: the ETH liquidations paid the deposit since the previous touch, and the LQTY issued to it.",
-  depositLast: "The deposit the previous touch recorded.",
+    "The gains this event paid out: the ETH liquidations paid the deposit since the previous event, and the LQTY issued to it.",
+  depositLast: "The deposit the previous event recorded.",
   burned:
-    "The deposit liquidations used since the previous touch, written by this one: the ETHGainWithdrawn's _LUSDLoss.",
-  depositBefore: "The deposit just before this touch's change: the last touch's, less the burn.",
-  change: "The LUSD this touch moved: its _newDeposit less the deposit before it, net of the burn.",
-  depositTotal: "The deposit after this touch: the UserDepositChanged's _newDeposit.",
-  eth: "The ETH liquidations paid the deposit since the previous touch: the ETHGainWithdrawn's _ETH.",
-  ethOut: "The ETH this touch sent: to the depositor, or to the depositor's Trove on withdrawETHGainToTrove.",
-  lqty: "The LQTY this touch paid the depositor: the LQTYPaidToDepositor's _LQTY.",
+    "The deposit liquidations used since the previous event, written by this one: the ETHGainWithdrawn's _LUSDLoss.",
+  depositBefore: "The deposit just before this event's change: the last event's, less the burn.",
+  change: "The LUSD this event moved: its _newDeposit less the deposit before it, net of the burn.",
+  depositTotal: "The deposit after this event: the UserDepositChanged's _newDeposit.",
+  eth: "The ETH liquidations paid the deposit since the previous event: the ETHGainWithdrawn's _ETH.",
+  ethOut: "The ETH this event sent: to the depositor, or to the depositor's Trove on withdrawETHGainToTrove.",
+  lqty: "The LQTY this event paid the depositor: the LQTYPaidToDepositor's _LQTY.",
   lqtyIn:
-    "The LQTY issued to the deposit up to this touch, the issuance the touch triggered included, the front end's share taken out: the LQTYPaidToDepositor's _LQTY.",
+    "The LQTY issued to the deposit up to this event, the issuance the event triggered included, the front end's share taken out: the LQTYPaidToDepositor's _LQTY.",
 };
 
 const RECEIPT: Record<keyof typeof TIPS, string> = {
   deposit: "Deposit",
   gains: "Gains paid",
-  depositLast: "Deposit at the last touch",
-  burned: "Burned since last touch",
-  depositBefore: "Deposit before this touch",
+  depositLast: "Deposit at the last event",
+  burned: "Burned since last event",
+  depositBefore: "Deposit before this event",
   change: "Deposited or withdrawn",
   depositTotal: "Deposit after",
   eth: "ETH paid in",
@@ -87,13 +87,13 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
     depositCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: l(last, fmt(last), spReplayedProv(said("depositLast"), "previous touch's _newDeposit")),
+      amount: l(last, fmt(last), spReplayedProv(said("depositLast"), "previous event's _newDeposit")),
       tip: TIPS.depositLast,
     });
     if (burned > ZERO)
       depositCarry.push({
         key: "burned",
-        label: "Burned since last touch",
+        label: "Burned since last event",
         amount: l(-burned, `−${fmt(burned)}`, log(said("burned"))),
         tip: TIPS.burned,
       });
@@ -118,7 +118,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
   if (eth > ZERO)
     gainCarry.push({
       key: "eth",
-      label: "ETH paid in since last touch",
+      label: "ETH paid in since last event",
       amount: e(eth, `+${fmt(eth)}`, log(said("eth"))),
       tip: TIPS.eth,
     });
@@ -159,7 +159,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
             ? {
                 key: "before",
                 label: SHEET_WORDS.before,
-                amount: l(before, fmt(before), spReplayedProv(said("depositBefore"), "last touch − burned")),
+                amount: l(before, fmt(before), spReplayedProv(said("depositBefore"), "last event − burned")),
                 tip: TIPS.depositBefore,
               }
             : undefined,
@@ -178,7 +178,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
         before: undefined,
         rows: gainRows,
         total: SHEET_NO_USD,
-        untouched: "Nothing paid at this touch",
+        untouched: "Nothing paid at this event",
       },
     ],
     panels: [],

@@ -2,11 +2,12 @@
 // of one touch and the sentences its Explanation states, from the row's
 // fields as rails-ops reference/liquity-v1-stability-pool.md reads them. Every
 // touch pays out the ETH and LQTY the deposit has gained: to the depositor, or
-// the ETH to its Trove on withdrawETHGainToTrove. Pure: no imports, so
-// scripts/test/liquity-v1-sp.test.mjs loads it directly.
+// the ETH to its Trove on withdrawETHGainToTrove. Tested in
+// scripts/test/liquity-v1-sp.test.mjs.
+
+import { proseAmount } from "../shared/prose-amount";
 
 const ZERO = BigInt(0);
-const E18 = BigInt("1000000000000000000");
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 /** The row's fields this file reads, raw 1e18 integer strings. */
@@ -23,13 +24,7 @@ export interface SpProseRow {
 
 const big = (raw: string | null | undefined): bigint => (raw == null || raw === "" ? ZERO : BigInt(raw));
 
-const exact = (v: bigint): string => {
-  const a = v < ZERO ? -v : v;
-  const frac = (a % E18).toString().padStart(18, "0").replace(/0+$/, "");
-  return `${(a / E18).toString()}${frac ? `.${frac}` : ""}`;
-};
-
-const amt = (v: bigint, symbol: string) => `${exact(v)} ${symbol}`;
+const amt = (v: bigint, symbol: string) => `${proseAmount(v)} ${symbol}`;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The row's label: what the touch did. */
@@ -41,7 +36,7 @@ export function spEventLabel(r: SpProseRow): string {
   if (change < ZERO) return "Withdrew";
   if (r.operation === "withdrawETHGainToTrove") return "ETH to Trove";
   if (big(r.eth_gain) > ZERO || big(r.lqty_gain) > ZERO) return "Claimed";
-  return "Touched";
+  return "No change";
 }
 
 /** The row's sentences, each one fact, never none. */
@@ -60,17 +55,17 @@ export function spEventSentences(r: SpProseRow): string[] {
   const loss = big(r.deposit_loss);
   if (loss > ZERO)
     out.push(
-      `Liquidations since the previous touch had burned ${amt(loss, "LUSD")} of the deposit; this touch wrote it.`,
+      `Liquidations since the previous event had burned ${amt(loss, "LUSD")} of the deposit; this event wrote it.`,
     );
   const eth = big(r.eth_gain);
   if (eth > ZERO)
     out.push(
       r.operation === "withdrawETHGainToTrove"
-        ? `Liquidations had paid ${amt(eth, "ETH")} in; the touch sent it to the depositor's Trove as collateral.`
-        : `Liquidations had paid ${amt(eth, "ETH")} in; the touch sent it to the depositor.`,
+        ? `Liquidations had paid ${amt(eth, "ETH")} in; the event sent it to the depositor's Trove as collateral.`
+        : `Liquidations had paid ${amt(eth, "ETH")} in; the event sent it to the depositor.`,
     );
   const lqty = big(r.lqty_gain);
-  if (lqty > ZERO) out.push(`The touch paid the depositor ${amt(lqty, "LQTY")}.`);
-  if (change === ZERO && loss === ZERO && eth === ZERO && lqty === ZERO) out.push("The touch moved nothing.");
+  if (lqty > ZERO) out.push(`The event paid the depositor ${amt(lqty, "LQTY")}.`);
+  if (change === ZERO && loss === ZERO && eth === ZERO && lqty === ZERO) out.push("The event moved nothing.");
   return out;
 }

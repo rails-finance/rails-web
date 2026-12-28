@@ -286,6 +286,8 @@ export type FlowsTotalsData = {
   deposited: string;
   /** Null on a position with no debt side, or nothing borrowed. */
   borrowed: string | null;
+  /** The second side is paid to the position (`FlowTimeline.secondHeld`). */
+  secondHeld?: true;
   txs: number;
   unit: "transaction" | "event";
   turnover: number | null;
@@ -362,6 +364,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
         : t.borrowed > 0.5
           ? formatFlowUsd(t.borrowed, unitOf(model, "debt"))
           : null,
+    ...(model.secondHeld ? { secondHeld: true as const } : {}),
     txs: t.txs,
     unit: t.unit,
     turnover: collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
@@ -396,7 +399,12 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
         <>
           Deposited {fig(t.deposited, "Deposited", t.depositedSpan)}
           {t.depositedLeft && ` (${t.depositedLeft})`}
-          {t.borrowed && <>, borrowed {fig(t.borrowed, "Borrowed", t.borrowedSpan)}</>}
+          {t.borrowed && (
+            <>
+              , {t.secondHeld ? "paid" : "borrowed"}{" "}
+              {fig(t.borrowed, t.secondHeld ? "Paid in" : "Borrowed", t.borrowedSpan)}
+            </>
+          )}
           {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`},{" "}
           <span className="whitespace-nowrap">
             <span className="font-medium tabular-nums" data-prov-exempt="">

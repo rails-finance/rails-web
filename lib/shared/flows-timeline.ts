@@ -2058,6 +2058,7 @@ function rowParts(m: FlowModel, i: number): PartsSource | undefined {
     legs: (k) => (built ??= bucketLegs(rowLegs(m, i))).legs[k] ?? [],
     unpriced: row.unpriced,
     ...(row.left ? { left: row.left } : {}),
+    ...(row.leftBy ? { leftBy: row.leftBy } : {}),
   };
 }
 

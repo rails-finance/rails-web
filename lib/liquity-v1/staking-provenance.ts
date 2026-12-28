@@ -10,7 +10,6 @@ const INDEX_VIA = "GET /api/liquity-v1/staking/timeline";
 const WALLET_VIA = "GET /api/chain/wallet/<address>";
 
 const STAKING = { name: "Liquity V1 LQTYStaking", address: LIQUITY_V1_ADDRESSES.LQTY_STAKING };
-const FEED = { name: "Liquity V1 PriceFeed", address: LIQUITY_V1_ADDRESSES.PRICE_FEED };
 
 const ask = (method: string): ProvVerify => ({
   kind: "recompute",
@@ -26,12 +25,12 @@ const GETTER: Record<"stake" | "lusdGain" | "ethGain", { method: string; summary
   lusdGain: {
     method: "getPendingLUSDGain(staker)",
     summary:
-      "LUSD pending — LQTYStaking's getPendingLUSDGain(staker) at the latest block: the stake's share of the borrowing fees paid in since its last touch. The next touch pays it out.",
+      "LUSD pending — LQTYStaking's getPendingLUSDGain(staker) at the latest block: the stake's share of the borrowing fees paid in since its last event. The next event pays it out.",
   },
   ethGain: {
     method: "getPendingETHGain(staker)",
     summary:
-      "ETH pending — LQTYStaking's getPendingETHGain(staker) at the latest block: the stake's share of the redemption fees paid in since its last touch. The next touch pays it out.",
+      "ETH pending — LQTYStaking's getPendingETHGain(staker) at the latest block: the stake's share of the redemption fees paid in since its last event. The next event pays it out.",
   },
 };
 
@@ -70,12 +69,12 @@ export function stShareProv(stake: string, total: string, block: number): Proven
 }
 
 const SUM = {
-  staked: "LQTY staked — the sum of every touch's stake increase: its StakeChanged less the stake before it.",
-  unstaked: "LQTY unstaked — the sum of every touch's stake decrease: the stake before it less its StakeChanged.",
+  staked: "LQTY staked — the sum of every event's stake increase: its StakeChanged less the stake before it.",
+  unstaked: "LQTY unstaked — the sum of every event's stake decrease: the stake before it less its StakeChanged.",
   stake:
-    "Stake at the last touch — the _newStake of the stake's last StakeChanged: LQTYStaking's stakes(staker) since.",
-  lusdGain: "LUSD paid at touches — the sum of every StakingGainsWithdrawn's LUSDGain.",
-  ethGain: "ETH paid at touches — the sum of every StakingGainsWithdrawn's ETHGain.",
+    "Stake at the last event — the _newStake of the stake's last StakeChanged: LQTYStaking's stakes(staker) since.",
+  lusdGain: "LUSD paid at events — the sum of every StakingGainsWithdrawn's LUSDGain.",
+  ethGain: "ETH paid at events — the sum of every StakingGainsWithdrawn's ETHGain.",
 } as const;
 
 /** An index sum: the stake page reads it from the timeline route, a listing
@@ -87,6 +86,25 @@ export function stSumProv(what: keyof typeof SUM, surface: "detail" | "listing" 
     summary: SUM[what],
     contract: STAKING,
     via: surface === "detail" ? `${INDEX_VIA} · position` : "GET /api/liquity-v1/staking?wallet=… · row",
+  };
+}
+
+/** An open stake's fees over its life: what its events paid and what has come in
+ *  since the last one, from LQTYStaking's getters at the latest block. */
+export function stLifetimeNowProv(what: "lusdGain" | "ethGain", recorded: string, since: string): Provenance {
+  const { method } = GETTER[what];
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    verify: ask(method),
+    summary: `${what === "lusdGain" ? "LUSD" : "ETH"} fees earned — the sum the stake's events paid, plus LQTYStaking's ${method} at the latest block.`,
+    contract: STAKING,
+    formula: "paid at events + since the last event",
+    inputs: [
+      { label: "paid at events", value: recorded, kind: "derived", pclass: "indexed" },
+      { label: `since the last event, ${method}`, value: since, kind: "chain", pclass: "state" },
+    ],
+    via: `${INDEX_VIA} and ${VIA} @ head`,
   };
 }
 
@@ -107,7 +125,7 @@ export function stChangeProv(txHash: string, block: string, before: string, afte
     kind: "chain-derived",
     pclass: "emitted",
     summary:
-      "Staked or unstaked — the touch's StakeChanged _newStake, less the stake before it. LQTYStaking emits no amount moved.",
+      "Staked or unstaked — the event's StakeChanged _newStake, less the stake before it. LQTYStaking emits no amount moved.",
     formula: "_newStake − stake before",
     inputs: [
       { label: "stake before", value: before, kind: "derived", pclass: "indexed" },
@@ -115,23 +133,6 @@ export function stChangeProv(txHash: string, block: string, before: string, afte
     ],
     contract: STAKING,
     source: { block, txHash },
-  };
-}
-
-/** ETH in USD at the PriceFeed, read with the stake. */
-export function stFeedProv(stale: boolean, wallet?: { block: number }): Provenance {
-  const method = stale ? "lastGoodPrice()" : "fetchPrice()";
-  return {
-    kind: "chain",
-    pclass: "oracle",
-    verify: ask(method),
-    summary: stale
-      ? "ETH in USD — the PriceFeed's lastGoodPrice() at the latest block: the price the protocol's last operation fetched."
-      : "ETH in USD — the PriceFeed's fetchPrice(), simulated at the latest block: the price Liquity V1 would liquidate and redeem at now.",
-    contract: FEED,
-    via: wallet
-      ? `${WALLET_VIA} · ${method} @ block ${wallet.block.toLocaleString("en-US")}`
-      : `${VIA} · ${method} @ head`,
   };
 }
 

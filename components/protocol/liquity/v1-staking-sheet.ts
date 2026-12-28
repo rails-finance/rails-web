@@ -20,21 +20,21 @@ import type { LiquityV1StakeEventRow } from "@/lib/sources/api/liquity-v1-stakin
 const ZERO = BigInt(0);
 
 const TIPS = {
-  stake: "The LQTY staked: what this touch moved, then the stake after it, from LQTYStaking's StakeChanged.",
-  fees: "The fees this touch paid out: the stake's share of the borrowing fees in LUSD and the redemption fees in ETH paid in since the previous touch.",
-  stakeLast: "The stake the previous touch left.",
-  change: "The LQTY this touch moved: its _newStake less the stake before it.",
-  stakeTotal: "The stake after this touch: the StakeChanged's _newStake, or the stake before it on a claim.",
-  lusdIn: "The borrowing fees paid in to the stake since the previous touch: the StakingGainsWithdrawn's LUSDGain.",
-  lusdOut: "The LUSD this touch sent the staker: the StakingGainsWithdrawn's LUSDGain.",
-  ethIn: "The redemption fees paid in to the stake since the previous touch: the StakingGainsWithdrawn's ETHGain.",
-  ethOut: "The ETH this touch sent the staker: the StakingGainsWithdrawn's ETHGain.",
+  stake: "The LQTY staked: what this event moved, then the stake after it, from LQTYStaking's StakeChanged.",
+  fees: "The fees this event paid out: the stake's share of the borrowing fees in LUSD and the redemption fees in ETH paid in since the previous event.",
+  stakeLast: "The stake the previous event left.",
+  change: "The LQTY this event moved: its _newStake less the stake before it.",
+  stakeTotal: "The stake after this event: the StakeChanged's _newStake, or the stake before it on a claim.",
+  lusdIn: "The borrowing fees paid in to the stake since the previous event: the StakingGainsWithdrawn's LUSDGain.",
+  lusdOut: "The LUSD this event sent the staker: the StakingGainsWithdrawn's LUSDGain.",
+  ethIn: "The redemption fees paid in to the stake since the previous event: the StakingGainsWithdrawn's ETHGain.",
+  ethOut: "The ETH this event sent the staker: the StakingGainsWithdrawn's ETHGain.",
 };
 
 const RECEIPT: Record<keyof typeof TIPS, string> = {
   stake: "Stake",
   fees: "Fees paid",
-  stakeLast: "Stake at the last touch",
+  stakeLast: "Stake at the last event",
   change: "Staked or unstaked",
   stakeTotal: "Stake after",
   lusdIn: "LUSD paid in",
@@ -78,7 +78,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
           {
             key: "last",
             label: SHEET_WORDS.last,
-            amount: q(last, fmt(last), stReplayedProv(said("stakeLast"), "previous touch's _newStake")),
+            amount: q(last, fmt(last), stReplayedProv(said("stakeLast"), "previous event's _newStake")),
             tip: TIPS.stakeLast,
           },
         ]
@@ -104,7 +104,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
   if (lusd > ZERO) {
     feeCarry.push({
       key: "lusd-in",
-      label: "LUSD paid in since last touch",
+      label: "LUSD paid in since last event",
       amount: l(lusd, `+${fmt(lusd)}`, log(said("lusdIn"))),
       tip: TIPS.lusdIn,
     });
@@ -118,7 +118,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
   if (eth > ZERO) {
     feeCarry.push({
       key: "eth-in",
-      label: "ETH paid in since last touch",
+      label: "ETH paid in since last event",
       amount: e(eth, `+${fmt(eth)}`, log(said("ethIn"))),
       tip: TIPS.ethIn,
     });
@@ -159,7 +159,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
         before: undefined,
         rows: feeRows,
         total: SHEET_NO_USD,
-        untouched: "No fees paid at this touch",
+        untouched: "No fees paid at this event",
       },
     ],
     panels: [],

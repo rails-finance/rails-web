@@ -14,7 +14,9 @@ registerAppResolver();
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOT = pathToFileURL(REPO + "/").href;
 const { packEvents, unpackEvents } = await import(ROOT + "lib/vaults/holder-data.ts");
-const { vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
+const { nearSharePrices, vaultFlowTimeline, vaultFocusEvents } = await import(ROOT + "lib/vaults/vault-flows.ts");
+const { buildFlowModel, stateAt } = await import(ROOT + "lib/shared/flows-timeline.ts");
+const { sideSumRows } = await import(ROOT + "lib/shared/flows-sum.ts");
 const { VAULT_HOLDER_FIXTURES, vaultHolderFixturePath } = await import(ROOT + "lib/vaults/holder-fixture.ts");
 const load = (name) =>
   JSON.parse(fs.readFileSync(path.join(REPO, "scripts/fixtures/vault-holder", `${name}.json`), "utf8"));
@@ -177,4 +179,107 @@ test("the events the page shares are each act's amount in the vault's asset, old
       ["deposited", 40000],
     ],
   );
+});
+
+/** One deposit and one transfer out `gap` UTC days later whose share price was
+ *  not read; the page's block is `after` days after the transfer. */
+function unreadTransfer(gap, after = 60) {
+  const D = 86_400;
+  const row = (i, day, over) => ({
+    id: `0x${i}:0`,
+    txHash: `0x${i}`,
+    blockNumber: 1000 + i,
+    // The transfer is late in its day and the deposit early: the days count.
+    timestamp: day * D + (i === 1 ? 60 : D - 60),
+    logIndex: 0,
+    counterparty: null,
+    shareDecimals: 0,
+    assetDecimals: 6,
+    ...over,
+  });
+  const all = [
+    row(2, 100 + gap, {
+      kind: "transfer-out",
+      sharesDelta: "-40",
+      balanceAfter: "60",
+      assets: null,
+      sharePriceAtBlock: null,
+    }),
+    row(1, 100, {
+      kind: "deposit",
+      sharesDelta: "100",
+      balanceAfter: "100",
+      assets: "110000000",
+      sharePriceAtBlock: "1100000",
+    }),
+  ];
+  const o = {
+    assetSymbol: "USDC",
+    shareSymbol: "vUSDC",
+    shareDecimals: 0,
+    assetDecimals: 6,
+    blockNumber: 9000,
+    blockTimestamp: (100 + gap + after) * D,
+    sharesRaw: "60",
+    claimRaw: "72000000",
+    vaultAddress: "0xv",
+    chainId: 1,
+    sharePriceNow: 1.2,
+  };
+  const read = (more = {}) => {
+    const t = vaultFlowTimeline(all, { ...o, ...more });
+    const near = nearSharePrices(all, { ...o, ...more });
+    const sent = vaultFocusEvents(all, { ...o, scale: t.unit.scale, near }).at(-1).legs;
+    const m = buildFlowModel(t);
+    const last = m.rows.at(-1);
+    const sums = sideSumRows(stateAt(m, last.day).collateral, t.unit);
+    return { t, near: near["0x2:0"], sent, line: sums.lines.find((l) => l.key === "sent"), sums };
+  };
+  return { read };
+}
+
+test("a transfer with no share price read takes the nearest within 7 days, in its event and in the chart", () => {
+  const { t, near, sent, line } = unreadTransfer(7).read();
+  assert.deepEqual(near, { price: 1.1, day: 100, block: 1001 });
+  assert.equal(sent.length, 1);
+  assert.ok(Math.abs(sent[0].amount - 44) < 1e-9);
+  assert.ok(Math.abs(t.days.at(-1).cum.sent - sent[0].usd) < 1e-6);
+  assert.match(line.amount, /^44/);
+  assert.match(
+    t.words.basis.collateral,
+    /was not read for 1 transfer, which takes the nearest one read within 7 days\.$/,
+  );
+});
+
+test("at 8 days it has no figure in either, and the chart counts it as left out", () => {
+  const { t, near, sent, line, sums } = unreadTransfer(8).read();
+  assert.equal(near, null);
+  assert.deepEqual(sent, []);
+  assert.equal(t.days.at(-1).cum.sent, 0);
+  assert.deepEqual(t.days.at(-1).leftOut, [{ bucket: "sent", symbol: "vUSDC", events: 1 }]);
+  assert.equal(line.amount, "—");
+  // What the share price did cannot be worked out with a transfer missing.
+  assert.equal(sums.lines.find((l) => l.kind === "rest").amount, "—");
+  assert.match(t.words.basis.collateral, /1 transfer has no share price read within 7 days and is left out\.$/);
+});
+
+test("the nearest price can be after the transfer, or the store's", () => {
+  const after = unreadTransfer(8, 5).read();
+  assert.equal(after.near.day, 113);
+  assert.ok(Math.abs(after.near.price - 1.2) < 1e-9);
+  // The store has one two days before the transfer.
+  const stored = unreadTransfer(8, 5).read({ daily: [{ day: 106, block: 1001, raw: "1150000" }] });
+  assert.deepEqual(stored.near, { price: 1.15, day: 106, block: 1001 });
+});
+
+test("an event says the date its share price was read, or that none was read near it", () => {
+  assert.match(
+    said.nearPrice,
+    /The chart counts these shares as 44\.00 USDC ?, at the share price read on 4 Oct 2024 ?\./,
+  );
+  assert.match(
+    said.nearReceipt,
+    /at the share price read on 4 Oct 2024, block 1,001\. .* the nearest one read within 7 days/,
+  );
+  assert.match(said.noNearPrice, /In USDC ?: —\. No share price was read within 7 days .* leaves its 40 shares out/);
 });

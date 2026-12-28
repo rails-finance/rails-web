@@ -53,7 +53,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import { MorphoBaseVaultTimeline } from "@/components/protocol/morpho-base/vault-timeline";
 import { VaultFlowsPanel } from "@/components/vaults/vault-flows-panel";
-import { vaultFlowTimeline } from "@/lib/vaults/vault-flows";
+import { nearSharePrices, vaultFlowTimeline } from "@/lib/vaults/vault-flows";
 import { vaultHoldingHistory } from "@/lib/vaults/earned";
 import { computeVaultPositionEconomics } from "@/lib/aave-vaults/position-economics";
 import { VaultHoldingPlainCard } from "@/components/vaults/vault-holding-plain-card";
@@ -209,6 +209,18 @@ const loadHistory = cache(async (data: MorphoBaseVaultResponse, holder: string) 
         })
       : null;
 
+  const near =
+    flowTimeline && data.holder
+      ? nearSharePrices(allEvents, {
+          sharesRaw: data.holder.shares.raw,
+          claimRaw: data.holder.claim?.raw ?? null,
+          shareDecimals: data.vault.decimals,
+          assetDecimals: data.vault.asset.decimals,
+          blockNumber: timeline.blockNumber,
+          blockTimestamp: timeline.blockTimestamp,
+        })
+      : {};
+
   // Earned over the same rows, under the panel's condition (decision 0048).
   const card = vaultHoldingHistory(allEvents, {
     shareDecimals: data.vault.decimals,
@@ -226,6 +238,7 @@ const loadHistory = cache(async (data: MorphoBaseVaultResponse, holder: string) 
     timeline,
     economics,
     flowTimeline: withChanges(flowTimeline, changes),
+    near,
     card,
     allEvents,
     replayed: economics != null && flowTimeline != null,
@@ -245,7 +258,7 @@ async function VaultTimelineSection({
   onEventPage: boolean;
   withheld?: string;
 }) {
-  const { timeline, economics, flowTimeline } = await loadHistory(data, holder);
+  const { timeline, economics, flowTimeline, near } = await loadHistory(data, holder);
   return (
     <>
       {/* The Lifetime flows panel, drawn under the condition the rows are: the
@@ -271,6 +284,7 @@ async function VaultTimelineSection({
         decimalsOffset={data.vault.decimalsOffset}
         chainId={data.chainId}
         amountsWithheld={withheld}
+        near={near}
       />
     </>
   );

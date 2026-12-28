@@ -15,7 +15,9 @@ import { AimGate } from "@/components/shared/aim-gate";
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { assetKey } from "@/lib/shared/asset-family";
 import type { SessionProtocol } from "@/lib/shared/sessions";
-import { SpDepositPage } from "@/components/protocol/liquity/sp-deposit-page";
+import { SpDepositView } from "@/components/protocol/liquity/pages/sp-deposit-view";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { readSpPageFixture, spPageFixturePath } from "@/lib/liquity-v2/sp-page-fixture";
 import { ForkSpListing } from "@/components/protocol/liquity/fork-sp-listing";
 import { fetchSpPage, spListDimensions, SP_LIST_DEFAULTS } from "@/lib/liquity-v2/sp-listing";
 import { loadSpDeposit } from "@/lib/liquity-v2/sp-page-data";
@@ -29,6 +31,8 @@ import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 
 export interface SpDepositParams {
   params: Promise<{ collateralType: string; wallet: string; eventId?: string }>;
+  /** `?fixture=<name>`: a saved page (lib/liquity-v2/sp-page-fixture.ts). */
+  searchParams?: Promise<{ fixture?: string | string[] }>;
 }
 
 const branchList = (dep: SpDeployment): string => {
@@ -91,7 +95,7 @@ function named(dep: SpDeployment, rawBranch: string, rawWallet: string) {
 
 export async function forkSpDepositMetadata(
   fork: LiquityForkDeployment,
-  { params }: SpDepositParams,
+  { params, searchParams }: SpDepositParams,
 ): Promise<Metadata> {
   const dep = SP_DEPLOYMENTS[fork];
   const { collateralType: rawBranch, wallet: rawWallet, eventId } = await params;
@@ -104,7 +108,8 @@ export async function forkSpDepositMetadata(
   // (`loadSpDeposit`, cached). An event older than those rows keeps the
   // deposit's title.
   const decoded = decodeEventId(eventId);
-  const data = await loadSpDeposit(dep.id, pool.symbol, depositor);
+  // A fixture page reads nothing live, for its title either.
+  const data = (await searchParams)?.fixture ? null : await loadSpDeposit(dep.id, pool.symbol, depositor);
   const row = data && data !== "missing" ? data.rows.find((r) => r.event_key === decoded) : undefined;
   return eventMetadata({
     ...meta,
@@ -117,32 +122,48 @@ export async function forkSpDepositMetadata(
   });
 }
 
-/** The deposit page; under `event/<id>` the same body, whose view reads the
- *  id from the route and draws the one operation (P4). A pair the index has
+/** The deposit page; under `event/<id>` the same body, which opens at that
+ *  event (lib/shared/event-landing.ts). A pair the index has
  *  no row for is a 404. */
-export async function ForkSpDepositPage({ fork, params }: SpDepositParams & { fork: LiquityForkDeployment }) {
+export async function ForkSpDepositPage({
+  fork,
+  params,
+  searchParams,
+}: SpDepositParams & { fork: LiquityForkDeployment }) {
   const dep = SP_DEPLOYMENTS[fork];
   const { collateralType: rawBranch, wallet: rawWallet } = await params;
   const { pool, depositor } = named(dep, rawBranch, rawWallet);
   if (!pool || !depositor) notFound();
+  const asked = (await searchParams)?.fixture;
+  const fixtureName = Array.isArray(asked) ? asked[0] : asked;
+  const fixtureFile = spPageFixturePath(dep.id, fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readSpPageFixture(fixtureFile, pool.symbol, depositor) : null;
+  // A fixture made for another deposit is a 404: a fixture page never falls
+  // through to live reads.
+  if (fixtureFile && !fixture) notFound();
   // The holder's name and kind, read beside the page's reads.
-  const holder = startHolderFacts(depositor, dep.chainId, { explorer: dep.session, sample: null });
-  const initial = await loadSpDeposit(dep.id, pool.symbol, depositor);
+  const holder = startHolderFacts(depositor, dep.chainId, { explorer: dep.session, sample: fixture });
+  const initial = fixture ? fixture.timeline : await loadSpDeposit(dep.id, pool.symbol, depositor);
   if (initial === "missing") notFound();
   // Under Focus the deposit is the fork's stablecoin and its branch's collateral.
   const keys = [assetKey(dep.chainId, dep.stable.address), assetKey(dep.chainId, pool.collateralAddr)];
   return (
-    <HolderFactsGate read={holder} found={initial != null}>
-      <AimGate keys={keys} chain={dep.chainId} what={`This ${dep.name} deposit`}>
-        <SpDepositPage
-          key={`${pool.symbol}:${depositor}`}
-          dep={dep}
-          branch={pool.symbol}
-          depositor={depositor}
-          initial={initial}
-        />
-      </AimGate>
-    </HolderFactsGate>
+    // Under a fixture the client reads nothing keyed on the page's address.
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <HolderFactsGate read={holder} found={initial != null}>
+        <AimGate keys={keys} chain={dep.chainId} what={`This ${dep.name} deposit`}>
+          <SpDepositView
+            key={`${pool.symbol}:${depositor}`}
+            dep={dep}
+            branch={pool.symbol}
+            depositor={depositor}
+            initial={initial}
+            nowSec={fixture?.capturedAt ?? Math.floor(Date.now() / 1000)}
+            fixture={fixture}
+          />
+        </AimGate>
+      </HolderFactsGate>
+    </PageFixtureProvider>
   );
 }
 

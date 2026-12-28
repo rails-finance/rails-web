@@ -125,7 +125,8 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
   const held = st.bar.find((s) => s.fill === "held") as FlowSegment;
   // A held asset with no price that day: no held figure, and no remainder
   // worked out from one (ui-jobs 743).
-  if (unit && [...st.sources, ...st.bar].some((x) => x.unpriced?.length)) return unitGapRows(st, held, unit);
+  if (unit && [...st.sources, ...st.bar].some((x) => x.unpriced?.length || x.leftOut))
+    return unitGapRows(st, held, unit);
   if (!unit && held.unpriced?.length) return heldUnpricedRows(st, held);
   // A side whose lines carry their legs (ui-jobs 743) sums in cents, and one a
   // served line of which leaves an event out, or has no figure.
@@ -353,12 +354,17 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
   }));
   return { lines, total: { dollars: 0, amount: NO_FIGURE, seg: held, none } };
 }
-/** The same in a token's units, where the held figure or a line has no price:
- *  the figures that stand, "—" on each that does not, and on the rest. */
+/** The same in a token's units, where the held figure or a line has no price, or
+ *  a line leaves events out: the figures that stand, "—" on each that does not,
+ *  and on the rest. */
 function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): SideSumRows {
   const segs = [...st.sources.filter((x) => x.fill === "in"), ...st.bar.filter((x) => x.fill === "out")];
   const gaps = [...new Set([held, ...segs].flatMap((x) => x.unpriced ?? []))];
-  const none = held.unseen ?? noUnitFigure(gaps, unit, held.notRead && !segs.some((x) => x.unpriced?.length));
+  const none =
+    held.unseen ??
+    (gaps.length > 0
+      ? noUnitFigure(gaps, unit, held.notRead && !segs.some((x) => x.unpriced?.length))
+      : `No ${unit.symbol} figure: the lines above leave out events with no price.`);
   const lines: SumLine[] = [];
   for (const seg of segs) {
     const kind = seg.fill === "out" ? "out" : seg.key.endsWith("-opening") ? "opening" : "in";
@@ -371,6 +377,7 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
         dollars,
         sign: lines.length === 0 && dollars > 0 ? "" : dollars < 0 ? "−" : "+",
         amount: wholeUsd(dollars, unit),
+        ...leftOutOn(seg),
       });
   }
   const rest = st.sources.find((x) => x.fill === "estimate");
