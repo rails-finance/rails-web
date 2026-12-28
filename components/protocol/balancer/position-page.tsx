@@ -33,6 +33,7 @@ import {
   balHistory,
   readingsOf,
   type BalEvent,
+  exportCut,
   type BalPlacedRead,
   type BalReading,
 } from "@/lib/balancer/position-events";
@@ -113,6 +114,7 @@ export function BalancerPosition({
     : unread
       ? { key: "unread", word: OVERVIEW.unreadWord, tone: "muted" }
       : { key: "open", word: "Open", tone: "live" };
+  const cut = exportCut(r);
   const menu = (
     <DetailMenu
       pill={{ noun }}
@@ -143,7 +145,7 @@ export function BalancerPosition({
           tl,
           csvFilename: `${session}-${pool}-${wallet}.csv`,
           moved: (e) => balMoved(byId.get(e.id)!, r),
-          uncounted: r.transfers.complete ? null : { said: EVENT_WORDS.exportCut },
+          uncounted: cut == null ? null : { said: cut },
           tables: () => thenNowMarkdown(balancerTable(c), "no figure"),
         }),
       }}

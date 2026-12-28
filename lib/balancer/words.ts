@@ -107,9 +107,6 @@ export const EVENT_WORDS = {
     past_cap: "The BPT this event moved is older than one read of this wallet returns.",
     unmatched: "Rails could not match one amount of BPT to this event.",
   },
-  /** The exports' words for a wallet whose older transfers were not read. */
-  exportCut:
-    "This list is cut short: it holds every add and remove, and the newest of the wallet's other BPT moves. The older moves were not read. The numbers count the events listed and are not places in the whole history.",
   noSharesShort: { above_reach: "not recorded yet", past_cap: "not read", unmatched: "not matched" },
   heldUnknown: "The BPT held after this event is not known.",
   unmatched: (kind: "minted" | "burned") =>

@@ -24,7 +24,7 @@ export async function resolve(spec, ctx, next) {
 }`;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { balGrowth, balHistory, balTotals, historyPlaced, readingsOf } = await import(
+const { exportCut, balGrowth, balHistory, balTotals, historyPlaced, readingsOf } = await import(
   "../../lib/balancer/position-events.ts"
 );
 const { balFlows } = await import("../../lib/balancer/flow-timeline.ts");
@@ -217,4 +217,19 @@ test("a custom remove above the index's reach is where the BPT went, though its 
   r.balance = "0";
   r.staked = [];
   assert.equal(balHistory(r).unplaced, null);
+});
+
+test("the exports say what their list of events leaves out", () => {
+  const cut = (complete, unread) =>
+    exportCut({ transfers: { throughBlock: 26_700_000, complete, rows: [] }, tail: { from: 1, to: 2, unread } });
+  assert.equal(cut(true), null);
+  assert.equal(
+    cut(true, "failed"),
+    "This list ends at block 26,700,000. What this wallet added or removed after it was not read.",
+  );
+  assert.match(cut(false), /every add and remove, and the newest .* The older moves were not read\. The numbers/);
+  assert.match(
+    cut(false, "slow"),
+    /every add and remove to block 26,700,000, .* neither were adds and removes after block 26,700,000\. The numbers/,
+  );
 });

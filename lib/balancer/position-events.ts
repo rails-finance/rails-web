@@ -113,6 +113,16 @@ const n = (v: number) => v.toLocaleString("en-US");
 export const tailUnreadWords = (throughBlock: number): string =>
   `Rails could not read what this wallet added or removed after block ${n(throughBlock)}. Try again in a minute.`;
 
+/** What the exports' list of events leaves out, as a sentence; null where it
+ *  holds them all. */
+export function exportCut(r: Pick<BalPlacedRead, "transfers" | "tail">): string | null {
+  const { complete, throughBlock } = r.transfers;
+  const end = r.tail?.unread ? `block ${n(throughBlock)}` : null;
+  if (!complete)
+    return `This list is cut short: it holds every add and remove${end ? ` to ${end}` : ""}, and the newest of the wallet's other BPT moves. The older moves were not read${end ? `, and neither were adds and removes after ${end}` : ""}. The numbers count the events listed and are not places in the whole history.`;
+  return end && `This list ends at ${end}. What this wallet added or removed after it was not read.`;
+}
+
 /** An add of this kind is a donation, which mints no BPT; a remove of it is a
  *  custom one, which burns some (`BalFlow.liquidityKind`). */
 const DONATION = 3;
