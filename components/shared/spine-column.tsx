@@ -1181,6 +1181,12 @@ function WarningLegNodes({
 
 // ── SpineColumn ─────────────────────────────────────────────────────────────
 
+/** A rate the inspector can pick stands above the row's phone toggle
+ *  (event-card.tsx, z-20), so a tap on it opens its receipt; a tap beside it
+ *  falls through to the toggle. */
+const RATE_LIFT =
+  "max-sm:has-[[data-prov-pickable]]:z-30 max-sm:has-[[data-prov-pickable]]:pointer-events-none max-sm:[&_[data-prov-pickable]]:pointer-events-auto";
+
 export function SpineColumn({
   tokens,
   swapLegs,
@@ -1381,7 +1387,7 @@ export function SpineColumn({
       <>
         {tight ? <FlankSlot w={FLANK_ICON_SLOT}>{arrow}</FlankSlot> : arrow}
         <span
-          className={`justify-self-start whitespace-nowrap leading-[0] tabular-nums ${tight ? "" : "pl-5"}`}
+          className={`relative justify-self-start whitespace-nowrap leading-[0] tabular-nums ${RATE_LIFT} ${tight ? "" : "pl-5"}`}
           style={tight ? { marginLeft: FLANK_GAP } : undefined}
           data-spine-rate={direction}
         >
@@ -1977,8 +1983,9 @@ export function SpineColumn({
         // (event-card.tsx, z-20) below 640px and lets every other tap through
         // to it; a tap on the link opens the link (SpineVal, pointer-events-auto).
         // While the amount's tooltip is open the node stands above the other
-        // rows' nodes, the number column and a group's range (z-40).
-        className={`relative z-10${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon ? "" : " flex flex-col gap-y-1 items-center"}`}
+        // rows' nodes, the number column and a group's range (z-40). A rate the
+        // inspector can pick is lifted the same way (RATE_LIFT).
+        className={`relative z-10 ${RATE_LIFT}${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon ? "" : " flex flex-col gap-y-1 items-center"}`}
         style={{ backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}`, paddingBottom: hasBadge ? 6 : undefined }}
       >
         {leadIn}
