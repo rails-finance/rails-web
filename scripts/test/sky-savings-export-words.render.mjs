@@ -11,6 +11,10 @@ const { ProseExplainer } = await import("@/lib/shared/explainer-prose");
 const { InSentence } = await import("@/components/shared/in-sentence");
 const { skyEventBullets } = await import("@/lib/sky-savings/explainer-clauses");
 const { skyExportEvents } = await import("@/lib/sky-savings/export-events");
+const { skySavingsSheet } = await import("@/components/protocol/sky-savings/sky-savings-sheet");
+const { sheetMarkdown } = await import("@/lib/shared/sheet-markdown");
+const { exact, skyTransition } = await import("@/lib/sky-savings/math");
+const { formatExactDecimal } = await import("@/lib/utils/format");
 const { tidyLine } = await import("@/lib/shared/sentence-words");
 
 const { timeline } = JSON.parse(readFileSync("scripts/fixtures/sky-savings-position-page/sample.json", "utf8"));
@@ -55,11 +59,53 @@ events.forEach((e, i) => {
     }
 });
 
+// Every amount an event's sentences round is in its Figures in full.
+const lost = events.flatMap((e, i) => {
+  const c = e.context.data;
+  const p = i ? events[i - 1] : null;
+  const previous = p && { ctx: p.context.data, timestamp: p.timestamp, blockNumber: p.blockNumber };
+  const t = skyTransition(c);
+  const since = previous ? t.earnedBefore - BigInt(previous.ctx.earnedAfter) : null;
+  const coords = { block: e.blockNumber, txHash: e.txHash, holder: c.holder };
+  const md = sheetMarkdown(skySavingsSheet({ c, coords, previous, sinceRaw: since || null })).join("\n");
+  const moved = t.sharesDelta < 0n ? -t.sharesDelta : t.sharesDelta;
+  const held = previous ? [t.sharesBefore, t.valueBefore, since, BigInt(previous.ctx.valueAfter)] : [];
+  return [t.usds, moved, t.sharesAfter, t.valueAfter, t.earnedAfter, ...held]
+    .filter((v) => v !== 0n)
+    .map((v) => formatExactDecimal(exact(v < 0n ? -v : v)))
+    .filter((v) => !md.includes(v))
+    .map((v) => `${i + 1}: ${v}`);
+});
+
+// What each sentence prints, over every shape (ui-jobs 1322).
+const all = [...new Set(rows.flatMap((r) => r.words))];
+/** The share price keeps its decimals: it is no amount. */
+const amounts = (s) => s.replace(/(at|share price rose to) \d+\.\d{6} USDS/g, "$1 the price");
+const NUMBER = /−?\d[\d,]*(?:\.\d+)?/g;
+const cents = (t) => Math.round(Number(t.replace(/,/g, "").replace("−", "-")) * 100);
+/** The three figures a sentence adds up, and whether they do as printed. */
+const sums = all.flatMap((s) => {
+  const n = (re) => (re.exec(s)?.slice(1) ?? []).map(cents);
+  const [b, m, t] = n(/event: (\S+) before, plus (\S+) since.* makes (\S+) USDS/);
+  const [e, w, v] = n(/earned (\S+) USDS of interest: their worth rose from (\S+) to (\S+) USDS/);
+  return [...(t == null ? [] : [b + m === t]), ...(v == null ? [] : [e + w === v])];
+});
+
 process.stdout.write(
   JSON.stringify({
     count: rows.length,
     kinds: [...new Set(rows.map((r) => r.kind))].sort(),
     empty: rows.filter((r) => r.page.length === 0 || r.page.some((s) => !s)).length,
+    zeros: all.filter((s) => /(^|[^\d.,])−?0\.0+(?!\d)/.test(s)).slice(0, 3),
+    long: all
+      .filter((s) =>
+        (amounts(s).match(NUMBER) ?? []).some((t) => /[1-9][\d,]*\.\d{3,}/.test(t.replace(/^−?0\..*/, ""))),
+      )
+      .slice(0, 3),
+    lost,
+    sums: sums.length,
+    wrong: sums.filter((ok) => !ok).length,
+    apart: all.filter((s) => /their worth rose to|^Interest earned since the first event stood at/.test(s)).length,
     differ: rows.filter((r) => JSON.stringify(r.page) !== JSON.stringify(r.words)).slice(0, 3),
   }),
 );

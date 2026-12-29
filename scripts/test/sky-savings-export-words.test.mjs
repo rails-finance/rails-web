@@ -10,23 +10,39 @@ import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      "--require",
+      "./scripts/test/yaml-require.cjs",
+      "--import",
+      "tsx",
+      "--no-warnings",
+      "scripts/test/sky-savings-export-words.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  ),
+);
+
 test("the copied sentences equal the page's, for every kind of event and each previous event", () => {
-  const got = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [
-        "--require",
-        "./scripts/test/yaml-require.cjs",
-        "--import",
-        "tsx",
-        "--no-warnings",
-        "scripts/test/sky-savings-export-words.render.mjs",
-      ],
-      { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-    ),
-  );
   assert.ok(got.count > 400, `${got.count} rows`);
   assert.deepEqual(got.kinds, ["deposit", "received", "self", "sent", "withdrawal"]);
   assert.equal(got.empty, 0);
   assert.deepEqual(got.differ, []);
+});
+
+test("an amount has two decimals, and one that is not zero never reads 0.00 (ui-jobs 1322)", () => {
+  assert.deepEqual(got.long, []);
+  assert.deepEqual(got.zeros, []);
+});
+
+test("a sum adds up as printed, and one that would not is no sum (ui-jobs 1322)", () => {
+  assert.ok(got.sums > 10, `${got.sums} sums`);
+  assert.equal(got.wrong, 0);
+  assert.ok(got.apart > 0);
+});
+
+test("Figures hold in full every amount the sentences round (ui-jobs 1322)", () => {
+  assert.deepEqual(got.lost, []);
 });
