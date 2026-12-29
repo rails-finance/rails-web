@@ -36,13 +36,7 @@ import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
 import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
-import {
-  HEADING_PROTOCOL,
-  OVERLAY_HEADING,
-  PAGE_BUTTON_HOVER,
-  PAGE_BUTTON_ON,
-  SHARE_BUTTON,
-} from "@/lib/shared/ui-grammar";
+import { HEADING_PROTOCOL, OVERLAY_HEADING, PAGE_BUTTON_HOVER, CTRL_ON, SHARE_BUTTON } from "@/lib/shared/ui-grammar";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -332,7 +326,7 @@ export function WalletMenu({
           {...opener}
           aria-label="Address menu"
           title="Address menu"
-          className={`ml-[3px] ${SHARE_BUTTON} ${open ? PAGE_BUTTON_ON : `text-rb-500 ${PAGE_BUTTON_HOVER}`}`}
+          className={`ml-[3px] ${SHARE_BUTTON} ${open ? CTRL_ON : `text-rb-500 ${PAGE_BUTTON_HOVER}`}`}
           data-wallet-share=""
         >
           <Share className="size-3.5" aria-hidden="true" />

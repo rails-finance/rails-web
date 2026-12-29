@@ -55,7 +55,7 @@ import {
 } from "@/components/shared/learn-more-modal";
 import { lifetimeFlowsBarsContent } from "@/lib/shared/learn-more-content";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
-import { CARD_PAD_X, CTRL_GHOST, CTRL_OFF, SECTION_HEADING } from "@/lib/shared/ui-grammar";
+import { CARD_PAD_X, CTRL_GHOST, CTRL_FILLED, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { flowsCollapseKeyForPathname, isFlowsCollapsed } from "@/lib/shared/flows-collapse-store";
 import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
 import { AgainstHoldingBullet, AgainstHoldingLine } from "@/components/shared/against-holding-line";
@@ -225,7 +225,7 @@ export function useFlowsView(bodyId: string): { compact: boolean; toggle: (label
       onClick={flip}
       aria-expanded={!compact}
       aria-controls={bodyId}
-      className={`${CTRL_GHOST} ${CTRL_OFF} h-8 shrink-0 gap-1.5 rounded-lg bg-sunken px-2.5 text-xs font-medium pointer-coarse:h-11`}
+      className={`${CTRL_GHOST} ${CTRL_FILLED} h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs font-medium pointer-coarse:h-11`}
       data-flows-view-toggle={compact ? "compact" : "full"}
       data-anatomy="F21"
     >

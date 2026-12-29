@@ -1524,23 +1524,22 @@ body {
   display: none;
 }
 
-/* Icon buttons */
+/* Icon buttons, with the page buttons' hover (PAGE_BUTTON_HOVER). */
 .btn-icon {
   @apply inline-flex items-center justify-center shrink-0 rounded-lg transition-colors;
   color: var(--text-muted);
-  &:hover {
-    color: var(--text-muted-hover);
-    background: var(--surface-hover);
+  /* A tap leaves no fill behind on a touch screen. */
+  @media (hover: hover) {
+    &:hover {
+      color: var(--foreground);
+      background: var(--page-button);
+    }
   }
 }
 
-/* The pane's help button, one of the page's buttons (PAGE_BUTTON_HOVER). */
+/* The pane's help button. */
 [data-event-pane] .btn-icon {
   border-radius: 9999px;
-}
-[data-event-pane] .btn-icon:hover {
-  color: var(--foreground);
-  background: var(--page-button);
 }
 
 /* Dropdown / popover containers */

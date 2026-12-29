@@ -70,6 +70,11 @@ const beforeNames = (s) =>
     .replaceAll("/icons/tokens/eth.png", "/icons/tokens/weth.png")
     // An asset's popover button names what it opens (28 Dec 2026).
     .replaceAll(' aria-haspopup="dialog"', "")
+    // A control's hover took the page buttons' fill (ui-jobs 1227).
+    .replaceAll(
+      "hover:bg-[var(--page-button)] hover:text-foreground",
+      "hover:bg-[var(--surface-row-hover)] dark:hover:bg-rb-800 hover:text-foreground",
+    )
     // A cluster of icons names its assets for a position's copy (ui-jobs 1244).
     .replace(/ data-asset-cluster="[^"]*"/g, "")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter
