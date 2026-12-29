@@ -235,12 +235,15 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   out.push("## Headlines");
 
   // Health factor — Aave's own liquidation trigger (liquidates at 1.0).
+  const unpriced = (card.unpricedHoldings ?? [])
+    .filter((h) => h.side === "debt" || h.collateralEnabled)
+    .map((h) => h.symbol);
   if (card.healthFactor != null) {
     out.push(`- **Health factor:** ${num(card.healthFactor, 2)} (liquidatable below 1.0)`);
   } else if (card.factorUnread && card.owes) {
     out.push("- **Health factor:** — (a collateral factor was not read)");
-  } else if (card.owes && card.unpricedSymbols.length > 0) {
-    out.push(`- **Health factor:** — (no price for ${card.unpricedSymbols.join(", ")})`);
+  } else if (card.owes && unpriced.length > 0) {
+    out.push(`- **Health factor:** — (no price for ${[...new Set(unpriced)].join(", ")})`);
   }
 
   // Liquidation buffer — single collateral → concrete liq price; multi → the
