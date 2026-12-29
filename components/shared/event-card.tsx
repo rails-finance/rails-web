@@ -62,6 +62,7 @@ import {
   useEventPaneState,
   useFigureTab,
   useHeldFigures,
+  WhyNone,
 } from "@/components/shared/event-pane";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
 import { formatTimestamp, momentWords, shortDate, shortDateYear } from "@/lib/shared/format-event";
@@ -99,7 +100,6 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { SpineEndDisc, useEndDiscOf } from "@/components/shared/spine-end-disc";
 import { usePageFixture } from "@/components/shared/page-fixture";
-import { TryAgain } from "@/components/shared/try-again";
 
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
@@ -949,7 +949,7 @@ function EventCardView(props: EventCardProps) {
       )}
       {unreadFlows && (pageMode || (shareEventId != null && unreadFlows.event === shareEventId)) && (
         <p className="px-5 pb-3 pt-1 text-sm text-rb-500" data-event-page-unread="">
-          <TryAgain ask={unreadFlows.again}>{unreadFlows.why}</TryAgain>
+          <WhyNone {...unreadFlows} />
         </p>
       )}
       {detail}

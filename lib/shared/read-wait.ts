@@ -1,4 +1,4 @@
-// A group's events that are not on the page yet, and why (TO-DO-ui-jobs 1330).
+// What a page asked for and does not have yet, and why (TO-DO-ui-jobs 1330).
 
 /** `queued`: not asked yet, another group's read being out. `slow`: no answer so far. `busy`: the server asked for a wait, until `until`.
  *  `spent`: it asked for one of more than a minute, its reads for the day being
@@ -39,13 +39,19 @@ export function waitWords(w: ReadWait, now: number): string {
   return `Rails has used up its reads until ${waitUntil(w)}.`;
 }
 
+/** The same in a row's one line. */
+export const rowWaitWords = (w: ReadWait, now: number): string =>
+  w.until && w.until <= now
+    ? "Not read yet."
+    : `Not read yet: ${w.why === "spent" ? `no reads left until ${waitUntil(w)}` : w.why === "queued" ? "another group is still being read" : `the server is ${w.why}`}.`;
+
 /** The end of a wait of more than a minute, rounded up to a minute: it is sent
  *  in whole seconds, and lands up to `SENT_MS` after the time it counts to. */
 const SENT_MS = 2_000;
 export const waitUntil = (w: ReadWait): string =>
   `${new Date(Math.ceil(((w.until ?? 0) - SENT_MS) / 60_000) * 60_000).toISOString().slice(11, 16)} UTC`;
 
-/** `data-group-page` where the events are not here: `waiting` while their read
- *  is to end, `later` where it ended on the server's ask for a wait. */
+/** A read's state in the page where what it brings is not here: `waiting` while
+ *  it is to end, `later` where it ended on the server's ask for a wait. */
 export const waitHook = (w: ReadWait | undefined): "waiting" | "later" | "failed" =>
   !w || !notYet(w) ? "failed" : w.ended ? "later" : "waiting";

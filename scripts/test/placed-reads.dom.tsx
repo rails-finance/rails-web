@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { readRoundLanding, useFilterRead, usePlacedTimeline, type PlacedLanding } from "@/hooks/usePlacedTimeline";
+import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
 import { useTimelineEvents, type TimelineEventsState } from "@/hooks/useTimelineEvents";
 import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 
@@ -76,8 +77,12 @@ function Page() {
     },
     tries,
   );
-  return null;
+  return drawn && list.placed.gaps[0] ? (
+    <TimelineGapRow gap={list.placed.gaps[0]} placed={list.placed} auto={false} />
+  ) : null;
 }
+/** The gap row is on the page. */
+let drawn = false;
 let panel: (open: boolean) => void;
 let landing: PlacedLanding | null = null;
 let asked: string | null = null;
@@ -92,6 +97,20 @@ let asked: string | null = null;
   found: () => asked,
   retries: () => retries,
   before: (n: number) => list.placed.readBefore(n).done,
+  /** The gap under the newest rows: its read's state, and what may be done. */
+  gap: () => {
+    const g = list.placed.gaps[0];
+    return { status: list.placed.statusOf(g), wait: list.placed.waitOf(g) ?? null, held: list.events.length };
+  },
+  readOn: () => {
+    asked = null;
+    void list.placed.readOn(list.placed.gaps[0], "newer").then((ok) => (asked = String(ok)));
+  },
+  draw: () => void (drawn = true),
+  retryGap: () => void list.placed.retry(list.placed.gaps[0]),
+  eventWait: (id: string) => list.placed.waitOfEvent(id) ?? null,
+  pressEvent: (id: string) => list.placed.pressEvent(id),
+  filterWait: () => list.placed.filterWait,
   tooLong: () => list.placed.tooLong,
   /** Sets the dates and reads their matches, as the timeline does. */
   dates: async (from: number, to: number) => {

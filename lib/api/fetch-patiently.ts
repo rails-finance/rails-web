@@ -3,6 +3,8 @@
 // is asked again once that time has passed; a wait longer than a reader would
 // stay for (the day's budget) stands as the answer.
 
+import { ReadLater } from "@/lib/shared/read-wait";
+
 export const TRIES = 3;
 export const LONGEST_S = 60;
 
@@ -20,6 +22,13 @@ function waitOf(res: Response): number | null {
   if (res.status !== 429 && res.status !== 503) return null;
   const s = Number(res.headers.get("Retry-After") ?? NaN);
   return Number.isFinite(s) && s >= 0 && s <= LONGEST_S ? Math.max(s, 1) : null;
+}
+
+/** An answer that still asks for a wait; null for any other. */
+export function laterOf(res: Response): ReadLater | null {
+  if (res.status !== 429 && res.status !== 503) return null;
+  const s = Number(res.headers.get("Retry-After") ?? NaN);
+  return Number.isFinite(s) && s >= 0 ? new ReadLater(Math.max(s, 1), s > LONGEST_S) : null;
 }
 
 export async function fetchPatiently(

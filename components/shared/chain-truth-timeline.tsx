@@ -119,6 +119,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -211,8 +212,9 @@ import {
 } from "@/lib/shared/timeline-segments";
 import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 import { TryAgain } from "@/components/shared/try-again";
-import { AskAgain, WaitWords } from "@/components/shared/ask-again";
-import { notYet, waitHook, waitUntil, type ReadWait } from "@/lib/shared/read-wait";
+import { AskAgain, WaitLine, WaitWords } from "@/components/shared/ask-again";
+import { stillOut } from "@/lib/shared/waited-read";
+import { notYet, rowWaitWords, waitHook, type ReadWait } from "@/lib/shared/read-wait";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -287,10 +289,14 @@ const notInNewest = (n: number) =>
   `This event isn\u2019t among the newest ${n.toLocaleString("en-US")} events of this position.`;
 
 /** An event, pinned or landed on, that the page's read could not return. */
-function EventReadFailedNotice({ again }: { again?: () => void }) {
+function EventReadFailedNotice({ again, wait }: { again?: () => void; wait?: ReadWait }) {
   return (
     <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`} data-pinned-read-failed="">
-      {again ? (
+      {again && wait && notYet(wait) ? (
+        <WaitLine wait={wait} ask={again}>
+          This event is not read yet.
+        </WaitLine>
+      ) : again ? (
         <TryAgain ask={again}>This event could not be read.</TryAgain>
       ) : (
         <p>
@@ -300,6 +306,27 @@ function EventReadFailedNotice({ again }: { again?: () => void }) {
     </div>
   );
 }
+
+/** Why what the list is being read for is not here yet, over the rows that stand. */
+function ListWait({ wait, ask, children }: { wait: ReadWait; ask: () => void; children: ReactNode }) {
+  return (
+    <div className="relative z-20 h-0" data-prov-exempt="" data-timeline-wait="">
+      <p className="absolute inset-x-0 top-2 text-center text-sm text-rb-500">
+        <span className="rounded bg-[var(--spine-ground,var(--background))] px-2 py-1">
+          <WaitLine wait={wait} ask={ask}>
+            {children}
+          </WaitLine>
+        </span>
+      </p>
+    </div>
+  );
+}
+
+const noWait = () => undefined;
+const noSubscribe = () => () => {};
+/** Why the read of an event by its id has no answer, on a list read by place. */
+const useEventWait = (placed: PlacedTimeline | null | undefined, id: string | null | undefined) =>
+  useSyncExternalStore(placed?.subscribe ?? noSubscribe, () => (id ? placed?.waitOfEvent(id) : undefined), noWait);
 
 /** The one message for "an event id this page can't find among what it has
  *  fetched" — pinned mode's id-not-served case and a `?at=` landing's
@@ -1232,12 +1259,6 @@ const memberWords = (e: BaseActivityEvent): string =>
     `${shortDate(e.timestamp)} ${shortDateYear(e.timestamp)}`,
   ].join(" ");
 
-/** Why, in the row's one line. */
-const pageWaitWords = (w: ReadWait, now: number) =>
-  w.until && w.until <= now
-    ? "Not read yet."
-    : `Not read yet: ${w.why === "spent" ? `no reads left until ${waitUntil(w)}` : w.why === "queued" ? "other events are still being read" : `the server is ${w.why}`}.`;
-
 /** The members of a long group not read yet, at the end they stand at. */
 function GroupPageRow({
   side,
@@ -1286,7 +1307,7 @@ function GroupPageRow({
         ) : status === "failed" && wait && notYet(wait) ? (
           <>
             <span role="status">
-              <WaitWords wait={wait} words={pageWaitWords} />
+              <WaitWords wait={wait} words={rowWaitWords} />
             </span>{" "}
             <AskAgain wait={wait} ask={() => onRead(!isStepsPress())} />
           </>
@@ -1770,6 +1791,8 @@ function ChainTruthTimelineBody({
   const emptyWords = <EmptyHistory retry={retryHistory} label={emptyLabel} />;
   // A history that was not read cannot say the event is not in it, however the
   // landing ended.
+  const landingWait = useEventWait(placed, landingFailedId ?? landingWantedId);
+  const pinWait = useEventWait(placed, pinnedId);
   const unreadLanding = landingFailedId ?? (retryHistory ? landingNotFoundId : null);
 
   // Pinned mode: the route's id against the served list first. On a page that
@@ -2543,18 +2566,25 @@ function ChainTruthTimelineBody({
           />
         ))
       : null;
-  const filterFailed = (
-    <span role="status" data-timeline-filter-failed="">
-      The filtered events did not load.{" "}
-      <button
-        type="button"
-        onClick={placed?.retryFilter}
-        className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-      >
-        Try again
-      </button>
-    </span>
-  );
+  const filterFailed =
+    placed?.filterWait && notYet(placed.filterWait) ? (
+      <span data-timeline-filter-failed="">
+        <WaitLine wait={placed.filterWait} ask={placed.retryFilter}>
+          The filtered events are not read yet.
+        </WaitLine>
+      </span>
+    ) : (
+      <span role="status" data-timeline-filter-failed="">
+        The filtered events did not load.{" "}
+        <button
+          type="button"
+          onClick={placed?.retryFilter}
+          className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+        >
+          Try again
+        </button>
+      </span>
+    );
   useLayoutEffect(() => {
     if (!placed) return;
     const { beforeRows } = placed;
@@ -3299,6 +3329,11 @@ function ChainTruthTimelineBody({
   // — a pinned page has nothing in common with it: no toolbar (nothing to
   // filter), no runs (the spec is bypassed), no window.
   if (pinnedId) {
+    const pinnedWaits = pinWait && stillOut(pinWait) && (
+      <ListWait wait={pinWait} ask={() => placed?.pressEvent(pinnedId)}>
+        This event is not read yet.
+      </ListWait>
+    );
     // Force the card open on its very first mount by writing card-open-store
     // during RENDER, before it — not in an effect: effects fire bottom-up
     // after the whole tree commits, so an effect here would always lose the
@@ -3311,9 +3346,12 @@ function ChainTruthTimelineBody({
     if (eventPage) {
       if (!pinnedEvent)
         return pinnedPending ? (
-          <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          <>
+            {pinnedWaits}
+            <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          </>
         ) : pinFailed || pinnedRead === "failed" ? (
-          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         );
@@ -3380,9 +3418,12 @@ function ChainTruthTimelineBody({
             </EventShareProvider>
           </EventDateContext.Provider>
         ) : pinnedPending ? (
-          <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          <>
+            {pinnedWaits}
+            <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          </>
         ) : pinFailed || pinnedRead === "failed" ? (
-          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         )}
@@ -3583,6 +3624,7 @@ function ChainTruthTimelineBody({
             {/* With no row at all, the index notice below says it. */}
             {unreadLanding && !(retryHistory && tl.totalCount === 0) && (
               <EventReadFailedNotice
+                wait={landingWait}
                 again={() => {
                   if (retryHistory) return retryHistory();
                   placedLanding.current = null;
@@ -3591,6 +3633,15 @@ function ChainTruthTimelineBody({
                 }}
               />
             )}
+            {landingWantedId && landingWait && stillOut(landingWait) ? (
+              <ListWait wait={landingWait} ask={() => placed?.pressEvent(landingWantedId)}>
+                The event this page opens on is not read yet.
+              </ListWait>
+            ) : tl.reach === "reading" && placed?.filterWait ? (
+              <ListWait wait={placed.filterWait} ask={placed.retryFilter}>
+                The filtered events are not read yet.
+              </ListWait>
+            ) : null}
             {/* The month being loaded: a skeleton sized from its days, under its
           label, in place of the rows (0019, amendment 2026-09-24, rule 3). */}
             {segments?.loading != null ? (

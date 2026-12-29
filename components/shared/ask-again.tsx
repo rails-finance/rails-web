@@ -1,11 +1,11 @@
 "use client";
 
-// The button that reads a group's events again (lib/shared/read-wait.ts). While
+// The button that asks again for a read not answered (lib/shared/read-wait.ts). While
 // the server has asked for a wait it says when it can be pressed; it is not
 // drawn while the day's reads are used, nor once a read has made its asks.
 
-import { useEffect, useState } from "react";
-import { waitWords, type ReadWait } from "@/lib/shared/read-wait";
+import { useEffect, useState, type ReactNode } from "react";
+import { rowWaitWords, waitHook, waitWords, type ReadWait } from "@/lib/shared/read-wait";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 
 /** The time, moving while the server's wait counts down: by the second where
@@ -49,5 +49,18 @@ export function AskAgain({ wait, ask }: { wait?: ReadWait; ask: () => void }) {
     >
       {held ? `Try again in ${left} s` : "Try again"}
     </button>
+  );
+}
+
+/** A read not answered yet, in a line: what is not here, why, and the button.
+ *  Without `children` the reason is the whole of it. */
+export function WaitLine({ wait, ask, children }: { wait: ReadWait; ask: () => void; children?: ReactNode }) {
+  return (
+    <span data-read-wait={waitHook(wait)}>
+      <span role="status">
+        {children} <WaitWords wait={wait} words={children ? waitWords : rowWaitWords} />
+      </span>{" "}
+      <AskAgain wait={wait} ask={ask} />
+    </span>
   );
 }

@@ -30,7 +30,7 @@
 // the next open is instant; a slow read that lands into the cache is the point
 // of the design, not an accident of it. Folders are computed on demand and
 // never materialised, so a first open on a cold position pays for the grouping
-// pass and is expected to. One with no answer after `READ_MOST_MS` is given up.
+// pass and is expected to. One with no answer after `MOST_MS` is given up.
 // After `GROUP_WAIT_MS` (as long as a step or a jump waits, group-list.ts) the
 // row says why they are not here (`late`), and the read stays out: its answer
 // draws the members whenever it lands. The reader's Try again before then takes
@@ -52,7 +52,8 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderResponseId, ServedFolder } from "@/lib/shared/timeline-folder";
 import { mergeMembers } from "@/lib/shared/timeline-place";
 import { TRIES, type Asking } from "@/lib/api/fetch-patiently";
-import { ReadLater, type ReadWait } from "@/lib/shared/read-wait";
+import type { ReadWait } from "@/lib/shared/read-wait";
+import { canReplace, failedOf, MOST_MS, waitOf, type OutRead } from "@/lib/shared/waited-read";
 import { FolderRefusal, type FolderPageResult, type FolderPages } from "@/lib/api/fetch-timeline-folder";
 
 /** One family's own read. The provider stays family-agnostic; each page passes
@@ -166,24 +167,17 @@ function sameGrouping(drawn: ServedFolder, answered: ServedFolder): boolean {
 }
 
 const NOT_READ = "Rails could not read them just now.";
-/** The longest a read of members goes on, from its turn. */
-const READ_MOST_MS = 60_000;
 
 /** A read left before its turn. */
 class NotWanted extends Error {}
 
 /** A read not answered yet. */
-interface Out {
+interface Out extends OutRead {
   /** Lets the queue go on past it, where the history it is of has gone. */
   pass: () => void;
-  stop: AbortController;
   begun: boolean;
   /** It has gone on for `GROUP_WAIT_MS` since it began. */
   slow: boolean;
-  /** The asks sent for it, and for the one it took the place of. */
-  asks: number;
-  /** The end of the wait the server asked for, in ms; 0 while an ask is out. */
-  until: number;
   /** Another read took its place. */
   replaced: boolean;
 }
@@ -197,30 +191,18 @@ const outNow = (asks = 0): Out => ({
   replaced: false,
 });
 
-const waitOf = (r: Out | undefined): ReadWait => {
-  const busy = r != null && r.until > Date.now();
-  if (r && !r.slow && !busy) return { why: "queued", asked: true };
-  return {
-    ...(busy ? { why: "busy", until: r.until } : { why: "slow" }),
-    ...(r && r.asks >= TRIES ? { asked: true } : {}),
-  };
-};
-/** A read given up inside a wait the server asked for still owes it. */
-const failedOf = (err: unknown, r: Out): ReadWait =>
-  err instanceof ReadLater
-    ? { why: err.long ? "spent" : "busy", until: err.until, ended: true }
-    : r.until > Date.now()
-      ? { why: "busy", until: r.until, ended: true }
-      : { why: "failed" };
+/** Why a group's read is out: its turn is to come, until it has a reason of its own. */
+const whyOut = (r: Out | undefined): ReadWait =>
+  r && !r.slow && r.until <= Date.now() ? { why: "queued", asked: true } : waitOf(r);
 /** Whether a press now may ask in place of the read. */
-const canReplace = (r: Out) => r.begun && r.until <= Date.now() && r.asks < TRIES;
+const replaceable = (r: Out) => r.begun && canReplace(r);
 
-/** A read over at its answer, at `stop`, or after `READ_MOST_MS`. */
+/** A read over at its answer, at `stop`, or after `MOST_MS`. */
 async function inTime<T>(read: (signal: AbortSignal) => Promise<T>, stop: AbortController): Promise<T> {
   let timer = 0;
   const over = new Promise<never>((_, no) => {
     stop.signal.addEventListener("abort", () => no(new Error("no answer")), { once: true });
-    timer = window.setTimeout(() => stop.abort(), READ_MOST_MS);
+    timer = window.setTimeout(() => stop.abort(), MOST_MS);
   });
   return Promise.race([read(stop.signal), over]).finally(() => window.clearTimeout(timer));
 }
@@ -334,7 +316,7 @@ export function FolderMembersProvider({
       const had = byId.current.get(id);
       if (!had || (side ? had.more?.side !== side : had.status === "ready")) return;
       const r = out.current.get(`${id} ${side ?? "first"}`);
-      const wait = waitOf(r);
+      const wait = whyOut(r);
       set(
         id,
         side
@@ -448,7 +430,7 @@ export function FolderMembersProvider({
         const map = byId.current;
         const next: FolderMembersState = { ...had, more: { side, failed: false, pressed } };
         const was = out.current.get(`${id} ${side}`);
-        if (was && !(pressed && canReplace(was))) return join(id, next);
+        if (was && !(pressed && replaceable(was))) return join(id, next);
         if (!was && (had.more?.wait?.until ?? 0) > Date.now()) return;
         const r = outNow(was?.asks);
         if (was) {
@@ -483,7 +465,7 @@ export function FolderMembersProvider({
         const had = byId.current.get(id);
         if (!had?.again) return;
         const was = out.current.get(`${id} first`);
-        if (was && !(pressed && canReplace(was))) return join(id, { status: "pending" });
+        if (was && !(pressed && replaceable(was))) return join(id, { status: "pending" });
         if (!was && (had.wait?.until ?? 0) > Date.now()) return;
         if (was) {
           was.replaced = true;
