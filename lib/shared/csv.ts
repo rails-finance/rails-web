@@ -3,7 +3,7 @@
 // cast to it, a second "text/csv" writer and a page's quoting.
 // Imports are relative, so a test can load this without the app's paths.
 
-import { toPlainDecimal } from "../utils/format";
+import { withoutExponent } from "../utils/format";
 
 declare const made: unique symbol;
 /** A CSV's text, made by `csvFile`. */
@@ -37,7 +37,7 @@ const guarded = (s: string): string =>
  *  comma, a quote or a line break. */
 export function csvCell(value: CsvValue): string {
   if (value == null) return "";
-  const s = guarded(typeof value === "number" ? toPlainDecimal(value) : String(value));
+  const s = guarded(typeof value === "number" ? withoutExponent(String(value)) : String(value));
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

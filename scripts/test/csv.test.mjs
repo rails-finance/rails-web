@@ -42,6 +42,9 @@ test("a signed number stays a number, as text or as a number", () => {
   assert.equal(csvCell("-1,234.5"), '"-1,234.5"');
   assert.equal(csvCell(-12.5), "-12.5");
   assert.equal(csvCell(-1e-7), "-0.0000001");
+  assert.equal(csvCell(1.234567890123e-15), "0.000000000000001234567890123");
+  assert.equal(csvCell(1e-21), "0.000000000000000000001");
+  assert.equal(csvCell(-1.5e21), "-1500000000000000000000");
   assert.equal(csvCell(-Infinity), "'-Infinity");
 });
 

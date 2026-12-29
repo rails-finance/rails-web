@@ -32,7 +32,7 @@ const RULES = [
   },
 ];
 
-/** What `file`'s text writes of a CSV itself, by line. */
+/** What `file`'s text writes of a CSV, by line. */
 export function csvFaults(text, file = "") {
   if (file === HOME) return [];
   // Comments go, with their line breaks kept so the lines still count.
