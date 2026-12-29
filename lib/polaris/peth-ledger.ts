@@ -17,6 +17,7 @@
 // its block: each is labelled a valuation and never added into ETH out (Miles,
 // 27 Nov 2026; the equity-at-the-feed ruling, TO-DO-polaris-scoping §10).
 
+import { NATIVE } from "../shared/asset-roster.ts";
 import { numberText, TINY_AMOUNT_FLOOR, TINY_AMOUNT_FLOOR_TEXT } from "../utils/format.ts";
 import type {
   PethEffect,
@@ -163,10 +164,11 @@ export interface PethTokenNames {
   others?: Record<string, { symbol: string; address: string }>;
 }
 
-/** Native ETH by the address the shared icon draws its mark for
- *  (asset-roster.ts `NATIVE`); WETH's own address draws WETH's. */
-export const NATIVE_ETH = { symbol: "ETH", address: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" };
-const NATIVE = ["0x0000000000000000000000000000000000000000", NATIVE_ETH.address];
+/** Native ETH by the address the shared icon draws its mark for; WETH's
+ *  address draws WETH's. */
+export const NATIVE_ETH = { symbol: "ETH", address: NATIVE };
+/** The addresses a log names native ETH by. */
+export const NATIVE_ADDRESSES = ["0x0000000000000000000000000000000000000000", NATIVE] as readonly string[];
 
 /** A line's token as a symbol and address; an LP token names its venue's
  *  pool, and an address the deployment does not name stays an address. */
@@ -190,7 +192,7 @@ export function pethLineToken(
   if (t === names.weth.address) return names.weth;
   for (const n of [names.peth, names.fpeth, names.vpeth, names.svpeth])
     if (n && t === n.address.toLowerCase()) return n;
-  if (NATIVE.includes(t)) return NATIVE_ETH;
+  if (NATIVE_ADDRESSES.includes(t)) return NATIVE_ETH;
   const other = names.others?.[t];
   if (other) return other;
   return { symbol: `${t.slice(0, 6)}…${t.slice(-4)}`, address: t };

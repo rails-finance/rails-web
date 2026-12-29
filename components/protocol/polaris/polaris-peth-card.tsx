@@ -106,7 +106,8 @@ export function polarisPethSlots(
     label: string,
     raw: bigint | null,
     symbol: string,
-    address: string,
+    /** Null for a total of ETH and WETH, which says its unit in place of a mark. */
+    address: string | null,
     what: "ethIn" | "ethOut" | "curveFees",
     labelTip: string,
   ): PositionCardHead => ({
@@ -127,7 +128,14 @@ export function polarisPethSlots(
             ? PETH_UNREAD.ledger
             : true
         : undefined,
-    assets: raw != null ? tokenIcon(symbol, address, raw) : undefined,
+    assets:
+      raw == null ? undefined : address != null ? (
+        tokenIcon(symbol, address, raw)
+      ) : (
+        <span data-prov-hidden="" className="text-base font-medium text-rb-500">
+          {symbol}
+        </span>
+      ),
   });
 
   const heads: PositionCardHead[] = [
@@ -136,7 +144,7 @@ export function polarisPethSlots(
       "ETH in",
       f.ethIn,
       ETH,
-      NATIVE_ETH.address,
+      null,
       "ethIn",
       "The ETH and WETH this address paid for pETH and fpETH.",
     ),
@@ -145,7 +153,7 @@ export function polarisPethSlots(
       "ETH out",
       f.ethOut,
       ETH,
-      NATIVE_ETH.address,
+      null,
       "ethOut",
       "The ETH and WETH this address received for pETH and fpETH.",
     ),

@@ -23,7 +23,7 @@ import {
   type PolarisVenueKey,
 } from "./asset-catalog";
 import type { PethLedgerLine, PethLedgerRow } from "@/lib/sources/api/polaris-peth";
-import { pethIsZapLeg, pethKindLabel, pethLineLabel } from "./peth-ledger";
+import { NATIVE_ADDRESSES, pethIsZapLeg, pethKindLabel, pethLineLabel } from "./peth-ledger";
 
 const VIA = "GET /api/polaris/peth/<address>";
 
@@ -452,8 +452,8 @@ export function pethLiquidationProv(row: PethLedgerRow, line: PethLedgerLine): P
   };
 }
 
-const NATIVE_ETH = ["0x0000000000000000000000000000000000000000", "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"];
-const ethLike = (d: PolarisDeployment, t: string) => [d.contracts.tokens.weth, ...NATIVE_ETH].includes(t.toLowerCase());
+const ethLike = (d: PolarisDeployment, t: string) =>
+  [d.contracts.tokens.weth, ...NATIVE_ADDRESSES].includes(t.toLowerCase());
 const pethSide = (d: PolarisDeployment, t: string) =>
   [d.contracts.tokens.peth, d.contracts.tokens.fpeth].includes(t.toLowerCase());
 
