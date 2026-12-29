@@ -22,7 +22,7 @@ const h = React.createElement;
 const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
 const { assetsMovedTo, createFlowFocusStore, eventAssetSum, eventCum, eventTokenSum, focusIndexOf, txEventsOf } =
   await import("@/lib/shared/flow-focus");
-const { addCents, bucketLegs, buildFlowModel, hasParts, rowLegs } = await import("@/lib/shared/flows-timeline");
+const { addLeg, bucketLegs, buildFlowModel, hasParts, rowLegs } = await import("@/lib/shared/flows-timeline");
 const { EventCellGrid } = await import("@/components/shared/event-cells");
 const { LedgerOpenContext } = await import("@/components/shared/event-ledger");
 const { CTokenLedgerContext } = await import("@/components/shared/ctoken-event-ledger");
@@ -353,7 +353,7 @@ function walk(model, events, i) {
   events.slice(0, last + 1).forEach((e) => {
     const today = Math.floor(e.ts / 86_400) === model.rows[row].day + start;
     for (const l of e.legs) {
-      if (today) usd[l.bucket] = hasParts(l) ? addCents(usd[l.bucket], l.usd) : usd[l.bucket] + l.usd;
+      if (today) usd[l.bucket] = addLeg(usd[l.bucket], l);
       tokens[l.bucket] += l.amount;
       byAsset[l.bucket][l.symbol] = (byAsset[l.bucket][l.symbol] ?? 0) + l.amount;
       if (hasParts(l)) (legs[l.bucket][l.symbol] ??= []).push({ ...l, ts: e.ts });

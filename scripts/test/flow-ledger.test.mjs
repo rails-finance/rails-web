@@ -1,7 +1,8 @@
 // The shared event ledger and Lifetime flows in cents (rails-ops ui-jobs 743):
 // a leg carries its amount, its price as shown, the price's block and source,
 // and its dollars the product of the two as shown, to the cent; a line is the
-// sum of its legs' cents and its receipt lists every leg; a line holding an
+// sum of its legs' cents (at a $1 face, of their tokens, rounded once:
+// ui-jobs 1216) and its receipt lists every leg; a line holding an
 // unpriced leg draws no figure; Market move is the held figure less the
 // lines in cents, with no figure where the two stand on different bases.
 // Run: npm test
@@ -644,6 +645,72 @@ test("a $1-face side is its grown debt at $1, to the cent", () => {
   const price = prov.inputs.find((i) => i.label === "BOLD price");
   assert.equal(price.value, "$1.00");
   assert.equal(rebuild(prov).cents, 1000.12);
+});
+
+/** 200 borrows of 10.0045 BOLD, one a day, counted at the $1 face or priced at $1. */
+const smallBorrows = (face) =>
+  Array.from({ length: 200 }, (_, i) => ({
+    id: `b${i}`,
+    ts: T0 + i * DAY + 10,
+    block: 1001 + i,
+    tick: "debt",
+    legs: [
+      flowLeg({
+        ...{ bucket: "bor", amount: 10.0045, symbol: "BOLD", price: 1, block: 1001 + i, priceNote: "note" },
+        ...(face ? { face: true } : {}),
+      }),
+    ],
+    balances: [{ asset: "bold", symbol: "BOLD", side: "debt", amount: 10.0045 * (i + 1) }],
+    prices: [{ asset: "bold", usd: 1 }],
+  }));
+
+test("a line at a $1 face adds its tokens and rounds once; at a price it adds each event's cents", () => {
+  const cents = (face) => sideSumRows(stateAt(model(smallBorrows(face)), 199).debt).lines[0].cents;
+  assert.equal(cents(true), 2000.9, "200 × 10.0045");
+  assert.equal(cents(false), 2000, "200 × $10.00");
+});
+
+test("the event's ledger rounds a $1-face line once, its earlier part as its receipt adds it", () => {
+  const events = smallBorrows(true);
+  const m = model(events);
+  const evs = events.map((e, i) => ({
+    ...{ id: e.id, ts: e.ts, legs: e.legs },
+    sides: {
+      collateral: { before: 0, after: 0, amount: 0, symbol: "WBTC", held: 0 },
+      debt: { before: 0, after: 0, amount: 10.0045, symbol: "BOLD", held: 10.0045 * (i + 1) },
+    },
+  }));
+  const cum = eventCum(m, evs, "b199");
+  assert.equal(cum.exact, true);
+  const rows = eventSideSum(m, "debt", cum, 2000.9);
+  const sum = eventTokenSum(m, evs, "debt", cum, "b199");
+  const l = tokenLedger({
+    ...{ model: m, side: "debt", ev: evs[199], sum },
+    usd: { lines: rows.lines, dollars: rows.total.dollars, cents: rows.total.cents, before: null },
+  });
+  assert.deepEqual(
+    l.rows.map((r) => [r.label, r.usd.cents]),
+    [
+      ["Borrowed before", 1990.9],
+      ["This borrow", 10],
+    ],
+  );
+  assert.equal(l.usd.cents, 2000.9);
+  const { inputs } = legsProv("Borrowed before", "now", l.rows[0].usd.legs);
+  assert.equal(inputs.at(-1).value, "$1,990.90");
+});
+
+test("a $1-face line's receipt ends with its token total × $1, and says why its events can differ", () => {
+  const legs = smallBorrows(true).flatMap((e) => e.legs);
+  const prov = legsProv("Borrowed", "now", legs);
+  const [total, usd] = prov.inputs.slice(-2);
+  assert.deepEqual([total.label, total.value], ["token total", "2,000.9 BOLD"]);
+  assert.deepEqual([usd.label, usd.value], ["token total × $1", "$2,000.90"]);
+  assert.match(usd.note, /rounded once/);
+  assert.equal(prov.formula, "Σ amount × $1");
+  assert.ok(!prov.inputs.some((i) => i.label === "sum"));
+  // One event's receipt is its amount at $1, with no total to add.
+  assert.ok(!legsProv("Borrowed", "now", legs.slice(0, 1)).inputs.some((i) => i.label.startsWith("token total")));
 });
 
 test("the line breaks on each day an asset held there has no price, as the bars do", () => {

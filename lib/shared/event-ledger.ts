@@ -38,8 +38,11 @@ import {
   type TokenSum,
 } from "@/lib/shared/flow-focus";
 import {
+  addLeg,
+  atFace,
   flowLeg,
   hasParts,
+  legsUsd,
   lineSpan,
   symbolsOf,
   unitOf,
@@ -186,10 +189,13 @@ function servedSays(seg: FlowSegment | null | undefined, less: readonly FlowLeg[
 }
 
 /** A line's dollars before the event: the line's less the event's, or no
- *  figure where the legs left have none. */
+ *  figure where the legs left have none. At a $1 face, the tokens of the legs
+ *  left, rounded once as their receipt adds them. */
 function earlierUsd(cents: number, legs: FlowLeg[], unit?: FlowUnit, says?: Partial<LedgerUsd>): LedgerUsd {
   const unpriced = allLeftOut(legs);
-  return unpriced.length > 0 ? noFigure({ unpriced, legs }) : centsUsd(toCents(cents), { legs, ...says }, unit);
+  if (unpriced.length > 0) return noFigure({ unpriced, legs });
+  const face = legs.length > 0 && legs.every(atFace) ? (cents < 0 ? -1 : 1) * legsUsd(legs) : null;
+  return centsUsd(face ?? toCents(cents), { legs, ...says }, unit);
 }
 
 /** The legs of a line less the event's: one match per event leg. */
@@ -230,13 +236,13 @@ const marketRowOf = (key: string, usd: LedgerUsd): LedgerRow => ({
   usd,
 });
 
-/** Whether a gap of `cents` is the rounding of the rows' legs to the cent on a
- *  side at its $1 face (`tokens` held or owed, every leg at $1): no price
- *  moved, so it is no Market move. */
+/** Whether a gap of `cents` is the rounding of the rows and their total, each
+ *  to the cent, on a side at its $1 face (`tokens` held or owed, every leg at
+ *  $1): no price moved, so it is no Market move. */
 function faceRounding(rows: readonly LedgerRow[], total: number, tokens: number | null, cents: number): boolean {
   const legs = rows.flatMap((r) => r.usd?.legs ?? []);
   if (tokens == null || legs.length === 0 || legs.some((g) => g.price !== 1)) return false;
-  return Math.abs(total - tokens) < 0.011 && Math.abs(cents) <= 0.005 * (legs.length + rows.length) + 1e-9;
+  return Math.abs(total - tokens) < 0.011 && Math.abs(cents) <= 0.005 * (rows.length + 1) + 1e-9;
 }
 
 /** Leave the Market move row out of `rows`, or put it in, as `marketDrawn` has
@@ -328,7 +334,7 @@ function eventPart(
       legs.push({ ...l, ts: ev?.ts });
       if (l.usd == null) {
         if (l.symbol && !unpriced.includes(l.symbol)) unpriced.push(l.symbol);
-      } else usd = toCents(usd + l.usd);
+      } else usd = addLeg(usd, l);
     } else usd += l.usd ?? 0;
   }
   return act ? { amount, usd, legs, unpriced, moved } : null;

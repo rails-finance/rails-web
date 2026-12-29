@@ -23,6 +23,8 @@ import {
 } from "@/lib/shared/flows-sum";
 import {
   addCents,
+  addLeg,
+  atFace,
   bucketLegs,
   DAY_MS,
   type FlowBucket,
@@ -269,7 +271,6 @@ function sideSums(model: FlowModel, events: FocusEvent[], side: FlowSide): SideS
         out.brokenAt = i;
         break walk;
       }
-      const moved = l.usd ?? 0;
       const parts = hasParts(l);
       let a = b.assets.get(l.symbol);
       if (!a) {
@@ -277,9 +278,8 @@ function sideSums(model: FlowModel, events: FocusEvent[], side: FlowSide): SideS
         b.assets.set(l.symbol, a);
       }
       step(a.amount, i, (a.amount.to[a.amount.to.length - 1] ?? 0) + l.amount);
-      step(b.usd, i, (b.usd.to[b.usd.to.length - 1] ?? 0) + moved);
-      const usd = a.usd.to[a.usd.to.length - 1] ?? 0;
-      step(a.usd, i, parts ? addCents(usd, moved) : usd + moved);
+      step(b.usd, i, (b.usd.to[b.usd.to.length - 1] ?? 0) + (atFace(l) ? l.amount : (l.usd ?? 0)));
+      step(a.usd, i, addLeg(a.usd.to[a.usd.to.length - 1] ?? 0, l));
       if (parts) {
         a.legs.at.push(i);
         a.legs.legs.push(l);
@@ -461,10 +461,8 @@ export interface EventCum {
 const agrees = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 1e-4);
 
 /** An event's dollars added to running totals per bucket. */
-function addLegs(into: Record<string, number>, e: FocusEvent, sign = 1): void {
-  for (const l of e.legs)
-    if (l.usd != null && l.bucket in into)
-      into[l.bucket] = hasParts(l) ? addCents(into[l.bucket], sign * l.usd) : into[l.bucket] + sign * l.usd;
+function addLegs(into: Record<string, number>, e: FocusEvent, sign: 1 | -1 = 1): void {
+  for (const l of e.legs) if (l.usd != null && l.bucket in into) into[l.bucket] = addLeg(into[l.bucket], l, sign);
 }
 
 /** The running totals around one event: the day row before its day, plus the

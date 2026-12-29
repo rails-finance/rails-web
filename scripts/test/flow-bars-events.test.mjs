@@ -15,7 +15,7 @@ const lib = async (path) => {
   return m.default ?? m;
 };
 const { dayFlows } = await lib("shared/flow-bars");
-const { buildFlowModel, daysFromEvents } = await lib("shared/flows-timeline");
+const { atFace, buildFlowModel, daysFromEvents } = await lib("shared/flows-timeline");
 const v3 = await lib("aave-v3/flows-timeline");
 const { aaveV3RowsToEvents } = await lib("sources/api/aave-v3-timeline");
 const spark = await lib("spark/flows-timeline");
@@ -192,7 +192,7 @@ function tokensHold(name, t) {
       moved.set(key, (moved.get(key) ?? 0) + (b.dir === "in" ? l.amount : -l.amount));
       if (INTEREST.has(l.bucket)) continue;
       seen.moves++;
-      if (l.usd != null) net.set(b, (net.get(b) ?? 0) + l.usd);
+      if (l.usd != null) net.set(b, (net.get(b) ?? 0) + (atFace(l) ? l.amount : l.usd));
       else if (l.amount !== 0) {
         seen.unpriced++;
         gaps[(b.side === "collateral") === (b.dir === "in") ? "into" : "out"].add(l.symbol);
