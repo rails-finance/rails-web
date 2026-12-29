@@ -40,7 +40,7 @@ import { cardProv } from "@/lib/uniswap/provenance";
 import type { Provenance } from "@/components/shared/provenance";
 import { PositionRead, PositionUnread } from "@/components/shared/position-on-visit";
 import type { UniPositionRead, UniToken, UniswapVersion } from "@/lib/uniswap/types";
-import { POSITION_PAGE, isClosed, num } from "@/lib/uniswap/words";
+import { POSITION_PAGE, isClosed, isPositionId, num } from "@/lib/uniswap/words";
 
 /** One read per request: the metadata and the page share it. */
 export const loadUniswapPosition = cache(
@@ -63,8 +63,6 @@ async function positionAnswer(
     ? { answer: sample.data ? { kind: "ok", data: sample.data } : { kind: "not-found" }, fixture: sample.name }
     : { answer: await loadUniswapPosition(version, id, protocol, chainId), fixture: null };
 }
-
-export const isPositionId = (id: string): boolean => /^\d{1,78}$/.test(id);
 
 /** The position's pair for its tab title, as its card's name gives it
  *  (lib/shared/position-name.ts), off the read the page makes; undefined where
