@@ -16,7 +16,6 @@ import { peaksBullet } from "@/components/protocol/aave-v4/aave-v4-position-line
 import type { useAaveV4SpokeFlows } from "@/hooks/useAaveV4SpokeFlows";
 import type { useAaveV4SpokePosition } from "@/hooks/useAaveV4SpokePosition";
 import { aaveV4PositionModal } from "@/lib/aave-v4/event-templates";
-import { aaveV4Explorer } from "@/lib/aave-v4/explorer";
 import { aaveV4FlowMarks } from "@/lib/aave-v4/flows-timeline";
 import { expandAaveV4Swaps } from "@/lib/aave-v4/swaps";
 import { AAVE_V4_TIMELINE_RUNS } from "@/lib/aave-v4/timeline-runs";
@@ -112,7 +111,6 @@ export function AaveV4PositionPage({
       // No live dot where nothing says the position is open.
       closed={activeCard?.isClosed || activeCard?.openUnknown}
       persistKeyPrefix="aave-v4"
-      eventPage={(slot) => aaveV4Explorer.eventPage({ ...slot, spokeName, wallet, deployment: "ethereum" })}
       runs={AAVE_V4_TIMELINE_RUNS}
       renderCard={(event, meta) =>
         isAaveV4Event(event) ? (

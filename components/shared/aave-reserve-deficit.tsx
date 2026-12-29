@@ -14,6 +14,7 @@
 // the proposal, its payloads and sources in the receipt.
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
+import { csvFile, type CsvFile, type CsvValue } from "@/lib/shared/csv";
 import { whenRead } from "@/lib/shared/read-digits";
 import { useState, type ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -414,7 +415,7 @@ export function ReserveDeficitBody({
 
 /** The write-offs and, where held, the covers as one CSV in chain order (`kind`: write_off | cover), raw
  *  amounts with their decimals. A cover's paid_by is the Umbrella event beside it, its payer the address whose aTokens paid it. */
-export function writeOffsCsv(d: ReserveDeficit): string {
+export function writeOffsCsv(d: ReserveDeficit): CsvFile {
   const head = [
     "kind",
     "timestamp",
@@ -439,7 +440,7 @@ export function writeOffsCsv(d: ReserveDeficit): string {
     "payer",
     "tx_from",
   ];
-  type Row = { block: number; order: number; cells: unknown[] };
+  type Row = { block: number; order: number; cells: CsvValue[] };
   const writeOffs: Row[] = d.rows.map((w) => {
     const l = w.liquidation;
     return {
@@ -503,5 +504,5 @@ export function writeOffsCsv(d: ReserveDeficit): string {
         }))
       : [];
   const rows = [...writeOffs, ...covers].sort((a, b) => a.block - b.block || a.order - b.order).map((r) => r.cells);
-  return [head, ...rows].map((r) => r.map((v) => (v == null ? "" : String(v))).join(",")).join("\n");
+  return csvFile(head, rows);
 }

@@ -34,6 +34,7 @@
 // oracle sit in the collateral cell's receipt.
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import Link from "next/link";
 import { Fragment, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -597,12 +598,7 @@ function useSort(): [Sort, (k: SortKey) => void] {
   return [sort, onSort];
 }
 
-const csvCell = (v: string | number | null | undefined) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-function marketsCsv(rows: MorphoMarketRow[]): string {
+function marketsCsv(rows: MorphoMarketRow[]): CsvFile {
   const head = [
     "market_id",
     "loan_token",
@@ -617,27 +613,23 @@ function marketsCsv(rows: MorphoMarketRow[]): string {
     "utilisation",
     "fee",
   ];
-  return [
-    head.join(","),
-    ...rows.map((m) =>
-      [
-        m.id,
-        m.loanToken,
-        m.loanSymbol,
-        m.isIdle ? "" : m.collateralToken,
-        m.collateralSymbol,
-        m.lltv,
-        m.amountsTrusted ? m.totalSupply : "",
-        m.amountsTrusted ? m.totalBorrow : "",
-        m.supplyApr,
-        m.borrowApr,
-        m.utilization,
-        m.fee,
-      ]
-        .map(csvCell)
-        .join(","),
-    ),
-  ].join("\n");
+  return csvFile(
+    head,
+    rows.map((m) => [
+      m.id,
+      m.loanToken,
+      m.loanSymbol,
+      m.isIdle ? "" : m.collateralToken,
+      m.collateralSymbol,
+      m.lltv,
+      m.amountsTrusted ? m.totalSupply : "",
+      m.amountsTrusted ? m.totalBorrow : "",
+      m.supplyApr,
+      m.borrowApr,
+      m.utilization,
+      m.fee,
+    ]),
+  );
 }
 
 // ── The roster (R1) ──────────────────────────────────────────────────────────

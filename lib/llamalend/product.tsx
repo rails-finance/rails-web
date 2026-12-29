@@ -19,6 +19,7 @@
 // addresses sit in receipts and the ⋮s.
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, ExplainSub, Fig } from "@/components/shared/explain-groups";
 import { readStampProv, type ReadContract } from "@/components/shared/read-stamp";
@@ -199,12 +200,7 @@ const coordsOf = (m: LlamalendMarketRow, block: number, readBy?: ServerRead): Ll
 
 const pairOf = (m: LlamalendMarketRow) => `${m.collateralSymbol} / ${m.borrowedSymbol}`;
 
-const csvCell = (v: string | number | null | undefined) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-function marketsCsv(rows: LlamalendMarketRow[]): string {
+function marketsCsv(rows: LlamalendMarketRow[]): CsvFile {
   const head = [
     "controller",
     "amm",
@@ -225,33 +221,29 @@ function marketsCsv(rows: LlamalendMarketRow[]): string {
     "liquidation_discount",
     "price_oracle",
   ];
-  return [
-    head.join(","),
-    ...rows.map((m) =>
-      [
-        m.controller,
-        m.amm,
-        m.monetaryPolicy,
-        m.version,
-        m.factory,
-        m.collateralToken,
-        m.collateralSymbol,
-        m.borrowedToken,
-        m.borrowedSymbol,
-        m.totalDebt,
-        m.nLoans,
-        m.borrowAprPct,
-        m.utilisation,
-        m.utilisationBasis,
-        m.A,
-        m.loanDiscount,
-        m.liquidationDiscount,
-        m.priceOracle,
-      ]
-        .map(csvCell)
-        .join(","),
-    ),
-  ].join("\n");
+  return csvFile(
+    head,
+    rows.map((m) => [
+      m.controller,
+      m.amm,
+      m.monetaryPolicy,
+      m.version,
+      m.factory,
+      m.collateralToken,
+      m.collateralSymbol,
+      m.borrowedToken,
+      m.borrowedSymbol,
+      m.totalDebt,
+      m.nLoans,
+      m.borrowAprPct,
+      m.utilisation,
+      m.utilisationBasis,
+      m.A,
+      m.loanDiscount,
+      m.liquidationDiscount,
+      m.priceOracle,
+    ]),
+  );
 }
 
 function readContracts(extra: ReadContract[] = []): ReadContract[] {

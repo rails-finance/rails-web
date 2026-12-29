@@ -44,11 +44,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent spoke page's
-// server half, same params; its client half (`AaveV4PositionView`) reads
-// `eventId` from the route and draws the sub-nav and the event's card in page
-// mode with the shared column (`ChainTruthTimeline`'s `eventPage`). The card
-// reads the position's history, so the read is the parent's.
+// An event's address (ui-jobs 236, 1204): the parent spoke page's server half,
+// same params; its client half (`AaveV4PositionView`) reads `eventId` from the
+// route and opens the position with that event chosen
+// (lib/shared/event-landing.ts). The card reads the position's history, so the
+// read is the parent's.
 export default async function AaveV4EventPage({ params, searchParams }: Props) {
   // A swap's received leg lands on the swap (lib/aave-v4/swap-redirect.ts).
   if (!aaveV4PageFixturePath((await searchParams).fixture, process.env, process.cwd()))

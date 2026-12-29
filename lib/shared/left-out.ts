@@ -73,9 +73,10 @@ export interface SidePart {
   usd: number | null;
 }
 
-/** A side's dollar total over the priced parts, and what it leaves out: a part with no price that holds something, or whose amount was
- *  not read. Null where nothing priced holds anything (`noTotal`), and where a
- *  priced part's amount was not read, which names nothing. */
+/** A side's dollar total over the priced parts, and what it leaves out: a part
+ *  with no price that holds something, or whose amount was not read. Null where
+ *  nothing priced holds anything (`noTotal`), and where a priced part's amount
+ *  was not read, which names nothing. */
 export function sideTotal(parts: readonly SidePart[]): { usd: number | null; out: LeftOut[]; noTotal: boolean } {
   const held = parts.filter((p) => p.amount !== 0);
   const priced = held.filter((p) => p.priced);

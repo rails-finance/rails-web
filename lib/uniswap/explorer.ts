@@ -1,15 +1,13 @@
-// Uniswap's explorer adapter: the contracts the shared units read. A position
-// event as the shared timeline's record, and the event page's title and rows.
-// Server-safe: the event page's metadata reads the title.
+// A Uniswap position event as the shared timeline's record, its title, and the
+// description its address gives the page. Server-safe: the event route's
+// metadata reads the title.
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
 import { formatDateLong } from "@/lib/date";
 import { explorerUrl } from "@/lib/shared/chains";
-import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
+import { makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import { movedByFlows, movedPart, type MovedAmount } from "@/lib/shared/moved-amount";
 import { marketPair } from "@/lib/shared/position-name";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { uniExplorer } from "./deployments";
 import { uniEventLabel } from "./event-label";
 import type { PoolPosition } from "./position";
 import type { UniEvent } from "./position-events";
@@ -78,35 +76,3 @@ export function uniEventTitle(e: UniEvent, p: PoolPosition): EventTitle {
 
 export const uniEventDescription = (p: PoolPosition, time: number): string =>
   `One event of ${versionLabel(p.version, p.protocol)} position ${positionNumber(p.id)} in the ${marketPair(p.base.symbol, p.quote.symbol)} pool, on ${formatDateLong(time)}. See the whole history in the timeline.`;
-
-export interface UniEventPageInput extends EventPageSlot {
-  e: UniEvent;
-  p: PoolPosition;
-}
-
-export const uniswapExplorer: ExplorerAdapter<UniEventPageInput> = {
-  eventPage: ({ e, p, event, ...slot }) => {
-    const title = uniEventTitle(e, p);
-    return {
-      heading: eventTitleWords(title),
-      title,
-      facts: [
-        { key: "market", label: "Pool", value: marketPair(p.base.symbol, p.quote.symbol) },
-        {
-          key: "wallet",
-          label: "Owner",
-          value: p.holder,
-          mono: true,
-          copy: "Copy the owner's address",
-          href: `${uniExplorer(p.protocol, p.chainId, p.version).route}/${p.holder.toLowerCase()}`,
-        },
-      ],
-      ...slot,
-      blockNumber: event.blockNumber,
-      txHash: event.txHash,
-      eventId: event.id,
-      description: uniEventDescription(p, event.timestamp),
-    };
-  },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
-};

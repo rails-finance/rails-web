@@ -1,9 +1,7 @@
-// Maple's explorer adapter (rails-ops TO-DO-ui-jobs 307): the contracts the
-// shared units read. For now the event page's (ui-jobs 236): the pool and the
-// lender, then the shared rows.
+// The words for one Maple event: its title, and the name and description its
+// address gives the page. An event's address opens the position with that event
+// chosen (lib/shared/event-landing.ts).
 
-import type { EventPageFact, EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
-import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
 import { isMapleEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
@@ -12,20 +10,11 @@ import { mapleTeaserSentence } from "@/lib/maple/explainer-clauses";
 
 const WORDS = {
   timeline_link: "See the whole history in the timeline.",
-  pool: "Pool",
-  account: "Account",
-  copy_account: "Copy the lender's address",
+
   description: (account: string, day: string) => `One transaction from the Maple lender ${account}, on ${day}.`,
 };
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-/** The pools overview, which lists each pool by its share token. */
-const POOLS_HREF = "/ethereum/maple/pools";
-
-export interface MapleEventPageInput extends EventPageSlot {
-  wallet: string;
-}
 
 /** The event's title: T1's word and the legs its head states (the asset, then
  *  the pool shares a deposit or withdrawal minted or burned; a request's or a
@@ -75,32 +64,3 @@ export function mapleEventPageTitle(event: BaseActivityEvent): string {
 export function mapleEventPageDescription(wallet: string, timestamp: number): string {
   return `${WORDS.description(short(wallet), formatDateLong(timestamp))} ${WORDS.timeline_link}`;
 }
-
-export const mapleExplorer: ExplorerAdapter<MapleEventPageInput> = {
-  eventPage: ({ wallet, event, ...slot }) => {
-    const pool: EventPageFact[] = isMapleEvent(event)
-      ? [{ key: "pool", label: WORDS.pool, value: event.context.data.poolSymbol, href: POOLS_HREF }]
-      : [];
-    return {
-      heading: mapleEventHeading(event),
-      title: mapleEventTitle(event),
-      facts: [
-        ...pool,
-        {
-          key: "account",
-          label: WORDS.account,
-          value: wallet,
-          mono: true,
-          copy: WORDS.copy_account,
-          href: listingHrefForWallet("maple", wallet) ?? undefined,
-        },
-      ],
-      ...slot,
-      blockNumber: event.blockNumber,
-      txHash: event.txHash,
-      eventId: event.id,
-      description: mapleEventPageDescription(wallet, event.timestamp),
-    };
-  },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
-};

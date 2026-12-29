@@ -16,7 +16,6 @@ import { fetchLiquityV1StakeChain, type LiquityV1StakeChain } from "@/lib/api/fe
 import { depositLife } from "@/lib/liquity-v2/sp-life";
 import { STAKE_WORDS } from "@/lib/liquity-v1/pool-first-view-words";
 import type { PoolPageFixture } from "@/lib/liquity-v1/pool-page-fixture";
-import { liquityV1StakeEventPage } from "@/lib/liquity-v1/staking-explorer";
 import { stStakeFlows, stStakeFlowsFromDays } from "@/lib/liquity-v1/staking-flow-timelines";
 import { stakeLifetime, stakeNow, stakeNowFromChain } from "@/lib/liquity-v1/staking-math";
 import { liquityV1StakeHref, LIQUITY_V1_STAKING_PATH } from "@/lib/liquity-v1/staking-routes";
@@ -148,7 +147,6 @@ export default function StakeView({
             )
           : undefined
       }
-      eventPage={(slot) => liquityV1StakeEventPage({ ...slot, staker, row: rowById.get(slot.event.id) })}
       renderCard={(event, meta) => {
         const r = rowById.get(event.id);
         return r ? <LiquityV1StakeEventCard row={r} isLast={meta.isLast} eventNumber={meta.eventNumber} /> : null;

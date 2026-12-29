@@ -17,8 +17,8 @@ import { CTRL_GHOST } from "@/lib/shared/ui-grammar";
  *  The theme switch's style as it stood in the profile menu (Miles, 6 Nov 2026): no track,
  *  rounded-md segments, the chosen one holding the soft fill the others show on
  *  hover. In dark the fill is rb-600 (hover rb-700), a step lighter than the
- *  page canvas (CTRL_ON's rb-800 is darker than it); tints of white or black
- *  are off the rb palette (Miles, 6 Nov 2026). */
+ *  page canvas; tints of white or black are off the rb palette (Miles, 6 Nov
+ *  2026). */
 export const SEGMENT_SHELL = "inline-flex items-center gap-1";
 
 export const segmentClass = (active: boolean) =>

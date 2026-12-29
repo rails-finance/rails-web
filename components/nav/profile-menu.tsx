@@ -79,7 +79,7 @@ import { focusViews, useAssetScope } from "@/lib/shared/asset-scope";
 import { focusShort } from "@/components/shared/aim-gate";
 import {
   PAGE_BUTTON_HOVER,
-  PAGE_BUTTON_ON,
+  CTRL_ON,
   COUNT_BADGE,
   DISCLOSURE_HEAD,
   INLINE_LINK,
@@ -636,7 +636,7 @@ export function ProfileMenu() {
         // Neutral, with the page buttons' fill on hover and while open: the menu opens in place. Below sm an invisible band takes the
         // press to 44px tall without moving the header.
         className={`relative flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full py-[9px] pl-[9px] pr-1 max-sm:before:absolute max-sm:before:-inset-y-[3px] max-sm:before:inset-x-0 max-sm:before:content-[''] text-foreground transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-          open ? PAGE_BUTTON_ON : PAGE_BUTTON_HOVER
+          open ? CTRL_ON : PAGE_BUTTON_HOVER
         }`}
       >
         {/* A person (lucide UserRound) in the facehash's place (Miles, 18 Dec 2026), Focus's ring

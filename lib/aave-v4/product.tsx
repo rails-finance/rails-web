@@ -14,6 +14,7 @@
 // lib/aave-v4/market-provenance.ts.
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { dollarReceipt } from "@/lib/shared/token-dollars";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -755,7 +756,7 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
   };
 }
 
-function reservesCsv(rows: V4Row[]): string {
+function reservesCsv(rows: V4Row[]): CsvFile {
   const head = [
     "symbol",
     "address",
@@ -783,9 +784,9 @@ function reservesCsv(rows: V4Row[]): string {
       f?.drawnApr ?? "",
       f?.collateralFactor ?? l.collateralFactor ?? "",
       f?.creditUsed ?? "",
-    ].join(",");
+    ];
   });
-  return [head.join(","), ...lines].join("\n");
+  return csvFile(head, lines);
 }
 
 function reservesTable(d: V4Deployment, sp: V4Spoke, rows: V4Row[], c: StoredCoords): ReserveTableModel {

@@ -22,7 +22,7 @@ import { pendleNoteRows } from "@/components/protocol/pendle/pendle-note-rows";
 import { usePendleReadAfter } from "@/components/protocol/pendle/read-after";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { eventId } from "@/lib/pendle/event-label";
-import { pendleActivities, pendleExplorer, pendleMoved } from "@/lib/pendle/explorer";
+import { pendleActivities, pendleMoved } from "@/lib/pendle/explorer";
 import { pendleFlows } from "@/lib/pendle/flow-timeline";
 import { marketName } from "@/lib/pendle/format";
 import { pendleExportEvents } from "@/lib/pendle/export-events";
@@ -117,7 +117,6 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
     liveWindow: { none: "A Pendle position has no rate-change cooldown.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: `pendle:${market}`,
-    eventPage: (slot) => pendleExplorer.eventPage({ ...slot, row: byId.get(slot.event.id)!, wallet, tokens: t, meta }),
     emptyLabel: "No router event names this wallet in this market.",
     renderCard: (event, at) => {
       const row = byId.get(event.id);

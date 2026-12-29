@@ -318,7 +318,11 @@ function AaveV4BaseFlowsBlock({ gasEth, ...input }: AaveV4LifetimeTotalsInput & 
   return (
     <ProvReceiptsScope registry={registry}>
       <SectionSidebar section="flows">
-        <div data-skel-section="detail-economics" className="space-y-3 rounded-2xl bg-raised px-5 py-4">
+        <div
+          data-skel-section="detail-economics"
+          data-anatomy="P2"
+          className="space-y-3 rounded-2xl bg-raised px-5 py-4"
+        >
           <div className="flex min-h-[28px] items-center">
             <span className={`${SECTION_HEADING} text-rb-500`}>Lifetime flows</span>
           </div>

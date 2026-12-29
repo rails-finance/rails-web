@@ -16,7 +16,6 @@ import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
 import type { FxBefore } from "@/lib/fx/event-before";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
-import { fxExplorer } from "@/lib/fx/explorer";
 import { FxSocializedReadsContext, type FxSocializedReads } from "@/lib/fx/socialized-reads";
 import { FX_TICK_REBALANCE_RUNS } from "@/lib/fx/timeline-runs";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
@@ -80,7 +79,6 @@ export function FxPositionPage({
       around={around}
       csvExportCeiling={null}
       persistKeyPrefix="fx"
-      eventPage={(slot) => fxExplorer.eventPage({ ...slot, pool, positionId, owner: view?.owner ?? null })}
       runs={FX_TICK_REBALANCE_RUNS}
       renderCard={(event, meta) => {
         if (!isFxEvent(event)) return null;

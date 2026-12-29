@@ -18,7 +18,7 @@
 import type { ReactNode } from "react";
 import { RailHeader } from "@/components/shared/rail-header";
 import { BlockRef } from "@/components/shared/block-ref";
-import { LearnMore, type LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { LearnMoreWords, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { ProtocolEntry } from "@/lib/shared/protocols";
 
 export interface SubPageHeaderProps {
@@ -32,7 +32,7 @@ export interface SubPageHeaderProps {
   title: string;
   /** The page is about one market, vault or pool: its title is in sight. */
   item?: boolean;
-  /** The "?" LearnMore button, beside the section's name or the title. */
+  /** "Learn more" in words, beside the section's name or the title. */
   learnMore?: LearnMoreContent;
   /** The block the page was read at; null or 0 where the read did not answer. */
   block?: number | null;
@@ -41,13 +41,13 @@ export interface SubPageHeaderProps {
 }
 
 export function SubPageHeader({ protocol, title, item = false, learnMore, block, note }: SubPageHeaderProps) {
-  const more = learnMore && <LearnMore content={learnMore} inline />;
+  const more = learnMore && <LearnMoreWords content={learnMore} />;
   return (
     <header className="mb-6">
       <RailHeader
         session={protocol.session}
         venue="subPage"
-        aside={!item && more ? <span className="ml-1 flex">{more}</span> : null}
+        aside={!item && more ? <span className="ml-2 flex">{more}</span> : null}
         stamp={
           block ? (
             <BlockRef

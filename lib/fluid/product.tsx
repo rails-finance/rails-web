@@ -17,6 +17,7 @@
 // The vault, oracle and resolver addresses sit in receipts and the ⋮s.
 
 import { approximateReceipt, readReceipt } from "@/lib/shared/figure-receipt";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, ExplainSub, Fig } from "@/components/shared/explain-groups";
 import { readStampProv, type ReadContract } from "@/components/shared/read-stamp";
@@ -234,12 +235,7 @@ function Ladder({ v, c }: { v: FluidVaultRow; c: FluidVaultCoords }) {
   );
 }
 
-const csvCell = (x: string | number | null | undefined) => {
-  const s = x == null ? "" : String(x);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-function vaultsCsv(rows: FluidVaultRow[]): string {
+function vaultsCsv(rows: FluidVaultRow[]): CsvFile {
   const head = [
     "vault_id",
     "vault",
@@ -257,30 +253,26 @@ function vaultsCsv(rows: FluidVaultRow[]): string {
     "positions",
     "oracle",
   ];
-  return [
-    head.join(","),
-    ...rows.map((v) =>
-      [
-        v.vaultId,
-        v.vault,
-        v.vaultType,
-        colOf(v),
-        debtOf(v),
-        v.totalSupply,
-        v.totalBorrow,
-        v.supplyRatePct,
-        v.borrowRatePct,
-        v.collateralFactor,
-        v.liquidationThreshold,
-        v.liquidationMaxLimit,
-        v.aggregateRatio,
-        v.totalPositions,
-        v.oracle,
-      ]
-        .map(csvCell)
-        .join(","),
-    ),
-  ].join("\n");
+  return csvFile(
+    head,
+    rows.map((v) => [
+      v.vaultId,
+      v.vault,
+      v.vaultType,
+      colOf(v),
+      debtOf(v),
+      v.totalSupply,
+      v.totalBorrow,
+      v.supplyRatePct,
+      v.borrowRatePct,
+      v.collateralFactor,
+      v.liquidationThreshold,
+      v.liquidationMaxLimit,
+      v.aggregateRatio,
+      v.totalPositions,
+      v.oracle,
+    ]),
+  );
 }
 
 const RESOLVER_READ: ReadContract = {

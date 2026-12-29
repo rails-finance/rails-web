@@ -7,7 +7,7 @@
 // (`data-page-wait`): they ask for scripting, so the server's page shows
 // without it.
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useEventPane } from "@/components/shared/event-pane";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type { LifeCount } from "@/lib/shared/life-count-store";
@@ -27,6 +27,20 @@ const LOOK_MS = 50;
 // reads its events and another while it is built shows one wait.
 let since: { path: string; at: number } | null = null;
 
+const never = () => () => {};
+
+/** The scroll as the browser takes over the server's page: a reload's place. 0
+ *  on a page reached by a link. */
+function useReloadPlace(): number {
+  const served = useSyncExternalStore(
+    never,
+    () => false,
+    () => true,
+  );
+  const [place] = useState(() => (served && typeof window !== "undefined" ? window.scrollY : 0));
+  return place;
+}
+
 /** Whether the page is still held back, and what it has so far. */
 export function usePageWait(
   page: RefObject<HTMLElement | null>,
@@ -38,6 +52,7 @@ export function usePageWait(
   const [has, setHas] = useState<PageHas | null>(null);
   const isBare = useRef(bare);
   isBare.current = bare;
+  const place = useReloadPlace();
   useEventAddress(landing, waiting);
   useLayoutEffect(() => {
     const root = page.current;
@@ -49,6 +64,12 @@ export function usePageWait(
     if (landing) pane.set({ tab: "figures" });
     let touched = false;
     const touch = () => (touched = true);
+    // A dragged scroll bar sends none of the events below. The browser's move
+    // leaves one other place; a reader's leaves several.
+    const places = new Set<number>();
+    const scrolled = () => {
+      if (window.scrollY !== place) places.add(window.scrollY);
+    };
     let was = "";
     let timer: ReturnType<typeof setTimeout>;
     const look = () => {
@@ -79,6 +100,10 @@ export function usePageWait(
       const ready = pageReady(now, performance.now() - from, LIVE_WAIT_MS);
       if (ready && stands === was) {
         if (at && !touched) pane.land(at);
+        // The page was shorter for a moment while its parts went in, and near its
+        // foot the browser moved the scroll up.
+        else if (!touched && places.size < 2 && window.scrollY < place)
+          window.scrollTo({ top: place, behavior: "instant" });
         return setWaiting(false);
       }
       was = stands;
@@ -86,12 +111,14 @@ export function usePageWait(
     };
     const moves = ["wheel", "touchstart", "keydown"] as const;
     for (const m of moves) window.addEventListener(m, touch, { passive: true });
+    window.addEventListener("scroll", scrolled, { passive: true });
     timer = setTimeout(look, 0);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("scroll", scrolled);
       for (const m of moves) window.removeEventListener(m, touch);
     };
-  }, [page, pane, waiting, landing]);
+  }, [page, pane, waiting, landing, place]);
   return { waiting, has };
 }
 

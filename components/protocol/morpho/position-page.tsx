@@ -15,8 +15,6 @@ import { MorphoFlowsNote, morphoFlowsContent } from "@/components/protocol/morph
 import { morphoLiquidationSaid } from "@/components/protocol/morpho/morpho-position-explanation";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { useMorphoReadAfter } from "@/components/protocol/morpho/read-after";
-import { morphoExplorer } from "@/lib/morpho/explorer";
-import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import { MorphoNeighboursProvider } from "@/lib/morpho/timeline-neighbours";
 import { MORPHO_FOLDER_REGISTER, MORPHO_LIQUIDATION_RUNS } from "@/lib/morpho/timeline-runs";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
@@ -24,7 +22,6 @@ import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 
 export interface MorphoPositionPageProps extends TextPageServed {
   /** `<marketId>-<user>`, as it appears in the URL. */
-  positionId: string;
   /** The market and its tokens; null where the index holds no row. */
   market: { label: string; loanSymbol: string; collateralSymbol: string | null } | null;
   /** The chain shows a supply and no borrowing. */
@@ -37,7 +34,6 @@ export interface MorphoPositionPageProps extends TextPageServed {
 }
 
 export function MorphoPositionPage({
-  positionId,
   market,
   supplyOnly,
   events,
@@ -47,7 +43,6 @@ export function MorphoPositionPage({
   liveOut,
   ...page
 }: MorphoPositionPageProps) {
-  const { market: marketId, user } = splitMorphoPositionId(positionId);
   const after = useMorphoReadAfter(flows.timeline?.unit);
   const around = (list: ReactNode) => (
     <MorphoNeighboursProvider events={events} folders={folders}>
@@ -84,15 +79,6 @@ export function MorphoPositionPage({
       around={around}
       csvExportCeiling={INDEX_ROW_CEILING}
       persistKeyPrefix="morpho"
-      eventPage={(slot) =>
-        morphoExplorer.eventPage({
-          ...slot,
-          marketId,
-          marketLabel: market?.label ?? null,
-          wallet: user,
-          deployment: "ethereum",
-        })
-      }
       runs={MORPHO_LIQUIDATION_RUNS}
       folderRegister={MORPHO_FOLDER_REGISTER}
       renderCard={(event, meta) =>

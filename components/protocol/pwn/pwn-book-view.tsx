@@ -293,7 +293,7 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                         {unit}
                       </span>
                     ) : (
-                      <span className="text-rb-500">—</span>
+                      <span className="text-rb-500">{t.open > 0 ? "not read" : "—"}</span>
                     )}
                   </DataTableCell>
                 </DataTableRow>

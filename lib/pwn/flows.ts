@@ -192,7 +192,9 @@ export function pwnOwedRaw(l: PwnFlowLoan, t: number): bigint | null {
   if (!pwnAccrues(l)) {
     const repay = big(l.repayRaw);
     if (repay != null) return repay;
-    return p + (big(l.fixedRaw) ?? ZERO);
+    // With neither, the principal alone would state less than is owed.
+    const fixed = big(l.fixedRaw);
+    return fixed == null ? null : p + fixed;
   }
   const to = Math.max(l.createdAt, l.deadline != null ? Math.min(t, l.deadline) : t);
   const a = accrueTo(l.principalRaw, l.creditDecimals, l.apr!, l.fixedRaw, l.createdAt, to);
