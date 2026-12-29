@@ -10,7 +10,8 @@
 // Heights are of the settled pages at 390, 768 and 1440
 // (scripts/test/tab-loading.test.mjs draws both and holds them together).
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { SkeletonBar, SkeletonBlock } from "@/components/shared/skeleton-card";
 import { useSkeletonSizes } from "@/hooks/useSkeletonSizes";
 
@@ -288,6 +289,15 @@ const OneMarket = () => {
   return <SkeletonBlock height={sizes["page-table"]} />;
 };
 
+/** Aave V3's markets, or one of them under `?market=`. */
+const AaveV3Overview = () => <Frames heights={[260, 260, 260]} />;
+const AaveV3Asked = () => (useSearchParams().get("market") ? <OneMarket /> : <AaveV3Overview />);
+const AaveV3Markets = () => (
+  <Suspense fallback={<AaveV3Overview />}>
+    <AaveV3Asked />
+  </Suspense>
+);
+
 /** Each tab's shape by its path; an Assets tab is one shape on every explorer. */
 const SHAPES: Record<string, () => ReactNode> = {
   "/ethereum/makerdao/system": MakerSystem,
@@ -297,7 +307,7 @@ const SHAPES: Record<string, () => ReactNode> = {
   "/ethereum/asymmetry/branches": Branches,
   "/ethereum/fluid/vaults": FluidVaults,
   "/ethereum/morpho/markets": MorphoMarkets,
-  "/ethereum/aave-v3/markets": () => <Frames heights={[260, 260, 260]} />,
+  "/ethereum/aave-v3/markets": AaveV3Markets,
   "/ethereum/aave-v4/markets": () => <Frames heights={[260]} />,
   "/ethereum/aave-v4/hubs": () => <Frames heights={[480]} />,
   "/ethereum/spark/markets": OneMarket,

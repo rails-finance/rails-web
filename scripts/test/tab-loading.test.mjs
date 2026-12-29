@@ -62,6 +62,16 @@ test("a tab's placeholder stands where its page does", async (t) => {
     tabs.filter((p) => !LISTS.has(p.split("/").at(-1))),
     "every tab has its shape, or lists cards",
   );
+  const frames = (query) =>
+    first.page.evaluate((q) => {
+      window.probe.wait("/ethereum/aave-v3/markets", q);
+      return [...document.querySelector("[data-tab-loading]").querySelectorAll("[data-skel-placeholder]")].map(
+        (e) => e.offsetHeight,
+      );
+    }, query);
+  assert.deepEqual(await frames(""), [260, 260, 260], "Aave V3's markets, a frame each");
+  const one = await frames("market=prime");
+  assert.ok(one.length === 1 && one[0] > 400, `one market, one frame: ${one}`);
   for (const width of [390, 768, 1440]) {
     const { page, ctx } = await openPage(browser, { html, js, viewport: { width, height: 900 } });
     for (const at of await page.evaluate(() => window.probe.paths)) {

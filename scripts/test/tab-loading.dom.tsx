@@ -395,12 +395,12 @@ const PAGES: Record<string, () => ReactNode> = {
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 const root = createRoot(document.getElementById("root") as HTMLElement);
-const show = (path: string, node: ReactNode) =>
+const show = (path: string, node: ReactNode, query = "") =>
   flushSync(() =>
     root.render(
       <AppRouterContext.Provider value={router as never}>
         <PathnameContext.Provider value={path}>
-          <SearchParamsContext.Provider value={new URLSearchParams() as never}>
+          <SearchParamsContext.Provider value={new URLSearchParams(query) as never}>
             <main key={path} className="relative mx-auto w-full max-w-7xl flex-1 px-4 md:px-6">
               {node}
             </main>
@@ -413,6 +413,6 @@ const probe = {
   paths: Object.keys(PAGES),
   page: (path: string) => show(path, PAGES[path]()),
   shaped: (path: string) => tabLoading(path) != null,
-  wait: (path: string) => show(path, <ListingRouteLoading table="scroll" />),
+  wait: (path: string, query?: string) => show(path, <ListingRouteLoading table="scroll" />, query),
 };
 (window as unknown as { probe: typeof probe }).probe = probe;
