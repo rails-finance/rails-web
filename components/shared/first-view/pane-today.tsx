@@ -14,7 +14,7 @@ import {
   useHeldFigures,
 } from "@/components/shared/event-pane";
 import { AssetsPartBody, Figure, Glance, Headline, Range, Term } from "@/components/shared/first-view/first-view";
-import type { FirstViewSlots } from "@/components/shared/first-view/slots";
+import { NOT_READ, type FirstViewSlots } from "@/components/shared/first-view/slots";
 import { PartFault } from "@/components/shared/part-fault";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
@@ -41,10 +41,18 @@ export function PaneToday({ slots }: { slots: FirstViewSlots }) {
   return has && chosen ? <Drawn slots={slots} /> : null;
 }
 
-function Drawn({ slots: { headlines, glance, term, range, figures, more } }: { slots: FirstViewSlots }) {
+/** The live read ended with no answer, by the overview: what a page with no
+ *  chart has to go on. */
+const notRead = ({ glance, headlines }: FirstViewSlots): boolean =>
+  glance?.unavailable === NOT_READ || headlines.some((h) => h.unreadAssets != null);
+
+function Drawn({ slots }: { slots: FirstViewSlots }) {
+  const { headlines, glance, term, range, figures, more } = slots;
   const id = useId();
   const registry = useReceiptRegistry();
   const seats = useEventPaneState((s) => s.slots);
+  const notToday = useEventPaneState((s) => s.notToday);
+  const strip = useEventPaneState((s) => s.placeBy === "strip");
   const tab = useFigureTab() ?? "overview";
   const parts = headlines.flatMap((h) => {
     const part = PART_OF[h.hook];
@@ -53,7 +61,11 @@ function Drawn({ slots: { headlines, glance, term, range, figures, more } }: { s
   useHeldFigures([...new Set(parts.map((p) => p.part))]);
   return (
     <>
-      {seats.title && createPortal("Latest reading", seats.title)}
+      {seats.title &&
+        createPortal(
+          notToday?.reading ?? (!strip && notRead(slots) ? "Not read today" : "Latest reading"),
+          seats.title,
+        )}
       {seats.figures &&
         createPortal(
           <ProvReceiptsScope registry={registry}>

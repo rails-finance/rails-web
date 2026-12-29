@@ -76,7 +76,7 @@ export function PlaceLine({
   const drawn = useEventPaneState((s) => s.parts.chart === "drawn");
   const early = useEventPaneState((s) => s.before);
   const noMatch = useEventPaneState((s) => s.noMatch);
-  const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
+  const now = useEventPaneState((s) => s.card === TODAY_CARD && s.notToday == null) && day == null && !early;
   /** The words under a tab, on one line; `className` its place. */
   const words = (of: PaneTab, className: string) => {
     const said = placeWords(at, side && !drawn ? "figures" : of, day, word, {

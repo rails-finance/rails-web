@@ -42,7 +42,7 @@ import { actedByOther } from "@/lib/shared/external-actor";
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline, FlowUnsure } from "@/lib/shared/flows-timeline";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, MorphoContext, MorphoEventType } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
@@ -468,9 +468,11 @@ function rateBetween(interest: number, balance: number, dt: number): number {
 export interface MorphoLive {
   /** The market oracle now, loan token per collateral token. */
   price: number | null;
-  coll?: number;
-  debt?: number;
-  supply?: number;
+  /** The position's balances now. A side the last event left something on and
+   *  this has no figure for is drawn as estimated (`estimatedNow`). */
+  coll: number | null;
+  debt: number | null;
+  supply: number | null;
   /** The market's rates now, fractions a year. */
   borrowApr?: number | null;
   supplyApr?: number | null;
@@ -876,6 +878,7 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
           }
         : {}),
     },
+    ...estimatedNow(open, [last.coll, o.live?.coll], [last.debt, o.live?.debt], [last.supply, o.live?.supply]),
     todayPrices: {
       ...(roles.borrower ? { ...(pricedNow != null ? { [COLL]: pricedNow * G } : {}), [DEBT]: G } : {}),
       ...(roles.lender ? { [SUPPLY]: G } : {}),

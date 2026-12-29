@@ -4,7 +4,7 @@ import { createElement as h, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { EventPaneRoot, useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
-import type { FirstViewSlots } from "@/components/shared/first-view/slots";
+import { GLANCE_NOT_READ, type FirstViewSlots } from "@/components/shared/first-view/slots";
 import { usePaneScroll, type RowAnchor } from "@/components/shared/pane-scroll";
 import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
@@ -25,10 +25,10 @@ const anchor = (id: string): RowAnchor => {
     find: () => document.querySelector<HTMLElement>(`[data-event-id="${id}"]`),
   };
 };
-const slots = (closed: boolean) =>
+const slots = (closed: boolean, unread = false) =>
   ({
     headlines: [{ hook: "collateral", label: "Collateral", value: "120.75" }],
-    glance: null,
+    glance: unread ? { label: "LTV", mark: null, ...GLANCE_NOT_READ } : null,
     figures: [{ label: "LTV", value: "44.3%" }],
     ...(closed ? { outcome: { label: "Outcome", word: "Closed", tone: "muted" } } : {}),
   }) as unknown as FirstViewSlots;
@@ -90,7 +90,7 @@ function List({ sync }: { sync: boolean }) {
   );
 }
 (window as unknown as { t: unknown }).t = {
-  mount(o: { closed?: boolean; sync?: boolean; unread?: Unread }) {
+  mount(o: { closed?: boolean; sync?: boolean; unread?: Unread; notRead?: boolean }) {
     unread = o.unread ?? null;
     createRoot(document.getElementById("root")!).render(
       h(
@@ -99,7 +99,7 @@ function List({ sync }: { sync: boolean }) {
         h("div", { style: { height: 300 } }),
         h("div", { "data-pane-dock": "" }),
         h("div", { "data-pane-strip": "", style: { position: "sticky", top: 0, height: 40 } }),
-        h(PaneToday, { slots: slots(!!o.closed) }),
+        h(PaneToday, { slots: slots(!!o.closed, o.notRead) }),
         h(List, { sync: !!o.sync }),
         h("h3"),
         h("b"),
@@ -109,6 +109,7 @@ function List({ sync }: { sync: boolean }) {
   seat() {
     pane!.set({ slots: { title: document.querySelector("h3"), figures: document.querySelector("b") } });
   },
+  notToday: (w: { word: string; reading: string } | null) => pane!.set({ notToday: w }),
   only: (ids: string[]) => setRows(ids),
   land: (id: string) => pane!.land(id),
   step: (dir: -1 | 1) => pane!.step(dir),
@@ -133,6 +134,8 @@ function List({ sync }: { sync: boolean }) {
     stopped: pane!.get().stopped,
     open: pane!.get().open,
     title: document.querySelector("h3")!.textContent,
+    row: document.querySelector("[data-pane-today] .pane-row-title")?.textContent,
+    spoken: document.querySelector("[data-pane-today] button")?.getAttribute("aria-label"),
     text: document.querySelector("b")!.textContent,
     counted: document.querySelectorAll("[data-pane-today][data-pane-card], [data-pane-today][data-event-number]")
       .length,

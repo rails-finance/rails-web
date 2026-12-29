@@ -360,6 +360,7 @@ export default function MorphoPositionView({
             price: chain.oraclePrice > 0 ? chain.oraclePrice : null,
             coll: chain.collateral,
             debt: chain.currentDebt,
+            supply: chain.currentSupply,
             borrowApr: chain.borrowApr,
           }
         : null,

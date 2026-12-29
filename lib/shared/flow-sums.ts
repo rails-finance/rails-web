@@ -51,13 +51,13 @@ export interface TokensNow {
 /** Null while an open position's live read is not in. */
 export function tokensNow(
   open: boolean,
-  live: { coll?: number; supply?: number; debt?: number } | null,
+  live: { coll?: number | null; supply?: number | null; debt?: number | null } | null,
   last: { coll: number; supply?: number; debt: number },
 ): TokensNow | null {
   if (!open) return { collateral: 0, supply: 0, debt: 0 };
   if (!live) return null;
   // A side the read leaves out is not read, unless the last event left none.
-  const now = (v: number | undefined, was: number | undefined) => v ?? (was ? null : 0);
+  const now = (v: number | null | undefined, was: number | undefined) => v ?? (was ? null : 0);
   return {
     collateral: now(live.coll, last.coll),
     supply: now(live.supply, last.supply),

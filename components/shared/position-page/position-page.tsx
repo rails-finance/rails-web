@@ -13,7 +13,7 @@
 // compiling until it is answered. A tab with no part does not show. Nothing
 // here asks which protocol it is drawing.
 
-import { Suspense, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import {
   ChainTruthTimeline,
   lifeCountOf,
@@ -142,6 +142,10 @@ export function PositionPage({
   still = false,
 }: PositionParts) {
   const flows = featureOn(flowsPart);
+  const drawn = flows?.timeline ?? null;
+  const waits = flows?.liveOut === true && drawn?.lastFrom === "estimated";
+  // Today's balances are called estimated once the read has ended without them.
+  const flowTimeline = useMemo(() => (drawn && waits ? { ...drawn, lastFrom: undefined } : drawn), [drawn, waits]);
   const mapNode = featureOn(map);
   const activityPart = featureOn(activity);
 
@@ -198,11 +202,11 @@ export function PositionPage({
                         outcome={flows.outcome}
                         againstHolding={flows.againstHolding}
                         scrubber={
-                          flows.timeline ? (
+                          flowTimeline ? (
                             // A chart in another token is another chart: its days and stops are its own.
                             <LifetimeFlowsScrubber
-                              key={flows.timeline.unit?.symbol ?? ""}
-                              timeline={flows.timeline}
+                              key={flowTimeline.unit?.symbol ?? ""}
+                              timeline={flowTimeline}
                               series={flows.series}
                             />
                           ) : null

@@ -524,6 +524,17 @@ export interface FlowUnit {
   scale: number;
 }
 
+type LastFrom = "event" | "estimated";
+
+/** `FlowTimeline.lastFrom` where an open position's balances of today are
+ *  worked out from its last event: each side is what the last event
+ *  left on it, and what the live read states. */
+export const estimatedNow = (
+  open: boolean,
+  ...sides: [held: number, read: number | null | undefined][]
+): { lastFrom?: LastFrom } =>
+  open && sides.some(([held, read]) => held > 0 && read == null) ? { lastFrom: "estimated" } : {};
+
 export interface FlowTimeline {
   /** Set where the days carry their marks and counts and no amount: the page
    *  draws the scrubber from them while it reads the rest. `open`: something
@@ -588,9 +599,11 @@ export interface FlowTimeline {
   /** Today's UTC day number. With it the slider runs to today while anything
    *  is still held after the last event; without it, one stop past that event. */
   today?: number;
-  /** No balance of today was read: the last point is the last event's
-   *  balances at that day's prices, on that day (lib/shared/flows-last-point.ts). */
-  lastFrom?: "event";
+  /** What stands for a balance of today that was not read
+   *  (lib/shared/flows-last-point.ts): "event", the last event's balances at
+   *  that day's prices, on that day; "estimated", today's date, worked out from
+   *  the last event (`estimatedNow`). Absent where today's were read. */
+  lastFrom?: LastFrom;
   /** Events in the history (the last day row's count when absent). */
   totalEvents?: number;
   /** Transactions in the history, where the day rows count them. */
@@ -1696,7 +1709,11 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     hasLegs: days.every((d) => Array.isArray(d.legs)),
     lastDay,
     liveStop,
-    lastRests: fromEvent ? "event" : liveHeld.some((r) => r.estimated) ? "estimated" : "read",
+    lastRests: fromEvent
+      ? "event"
+      : t.lastFrom === "estimated" || liveHeld.some((r) => r.estimated)
+        ? "estimated"
+        : "read",
     eventDays,
     ticks: days.flatMap((d, i) => {
       if (stepOnly(i)) return [];

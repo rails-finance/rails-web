@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { buildFlowModel, stateAt } = await import("../../lib/shared/flows-timeline.ts");
+const { buildFlowModel, estimatedNow, stateAt } = await import("../../lib/shared/flows-timeline.ts");
 const { lastPointWords, lastPointKind, endStop } = await import("../../lib/shared/flows-last-point.ts");
 const { aaveV3FlowSeriesTimeline } = await import("../../lib/aave-v3/flows-timeline.ts");
 const { sparkFlowSeriesTimeline } = await import("../../lib/spark/flows-timeline.ts");
@@ -109,6 +109,14 @@ test("an estimated balance keeps today's date and says so", () => {
   const m = buildFlowModel(t);
   assert.equal(lastPointWords(m, NOW).date, "Today, estimated");
   assert.equal(endStop(m), null);
+});
+
+test("a side the live read did not state is estimated from the last event, where it held something", () => {
+  const est = { lastFrom: "estimated" };
+  assert.deepEqual(estimatedNow(true, [1, null], [2, null]), est);
+  assert.deepEqual(estimatedNow(true, [1, 1], [2, undefined]), est, "one side alone");
+  assert.deepEqual(estimatedNow(true, [1, 0], [0, null]), {}, "a read 0 is a figure, and nothing was owed");
+  assert.deepEqual(estimatedNow(false, [1, null]), {}, "closed");
 });
 
 const W = "0x0000000000000000000000000000000000000001";

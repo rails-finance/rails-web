@@ -204,3 +204,31 @@ test("a closed position has no row for today, and opens on its last event", { sk
   assert.equal(await page.locator("[data-pane-today]").count(), 0);
   assert.deepEqual([(await read()).card, (await read()).marked], ["e0", ["e0"]]);
 });
+
+test(
+  "over balances of today that were not read, the row and the heading say what stands for them",
+  { skip },
+  async () => {
+    const { page, read } = await open({});
+    const words = async () => {
+      const { row, title, spoken } = await read();
+      return [row, title, spoken];
+    };
+    const set = (w) => page.evaluate((x) => window.t.notToday(x), w);
+    await set({ word: "Today, estimated", reading: "Estimated from the last event" });
+    assert.deepEqual(await words(), [
+      "Today, estimated",
+      "Estimated from the last event",
+      "Today, estimated, estimated from the last event",
+    ]);
+    await set(null);
+    assert.deepEqual(await words(), ["Up to date", "Latest reading", "Up to date, latest reading"]);
+    await page.close();
+  },
+);
+
+test("with no chart to say so, the heading goes by the overview's unread ratio", { skip }, async () => {
+  const { page, read } = await open({ notRead: true });
+  assert.equal((await read()).title, "Not read today");
+  await page.close();
+});

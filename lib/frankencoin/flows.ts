@@ -46,7 +46,7 @@
 
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import { tokensNow, tokenSums, type FlowSums, type TokensNow } from "@/lib/shared/flow-sums";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, FrankencoinContext, FrankencoinEventType } from "@/lib/shared/types/event-shape";
@@ -622,6 +622,7 @@ export function frankencoinFlowTimeline(
       debtUsd: nowDebt * G.debt,
       assets,
     },
+    ...estimatedNow(open, [last.coll, o.live?.coll], [last.debt, o.live?.debt]),
     todayPrices: { [COLL]: G.collateral, [DEBT]: G.debt },
     dailyPrices: { [COLL]: collObs, [DEBT]: debtObs },
     seriesCarry: true,

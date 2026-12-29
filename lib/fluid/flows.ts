@@ -55,7 +55,7 @@ import type {
   FlowLeg,
   FlowTimeline,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
 import { formatDate } from "@/lib/date";
@@ -693,6 +693,7 @@ export function fluidFlowTimeline(events: FluidFlowEvent[], o: FluidFlowOptions)
           }
         : {}),
     },
+    ...estimatedNow(open, [last.coll, o.live?.coll], [last.debt, o.live?.debt]),
     todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), ...(borrower ? { [DEBT]: G } : {}) },
     dailyPrices,
     ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
