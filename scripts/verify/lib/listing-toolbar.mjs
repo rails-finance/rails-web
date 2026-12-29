@@ -73,9 +73,14 @@ async function sheetGone(page) {
  *  filter's open list goes first, and the panel on the next press. */
 export async function closeFilterSheet(page) {
   if ((await page.locator(SHEET).count()) === 0) return;
+  // A filter's open list takes the first press.
+  const list = page.locator('[data-filter-sheet="inline"] [data-filter-sheet-view]:not([data-filter-sheet-in-place])');
+  const inList = (await list.count()) > 0;
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(150);
-  if ((await page.locator('[data-filter-sheet="inline"]').count()) > 0) await page.keyboard.press("Escape");
+  if (inList) {
+    await list.first().waitFor({ state: "detached", timeout: 5000 });
+    await page.keyboard.press("Escape");
+  }
   await sheetGone(page);
 }
 

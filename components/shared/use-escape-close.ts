@@ -24,7 +24,11 @@ import { layerClosed } from "@/components/shared/use-modal-focus";
 interface Entry {
   close: () => void;
   focusTarget: () => HTMLElement | null;
+  panel: () => HTMLElement | null;
 }
+
+/** A field a reader types in, whose own Escape clears or leaves it. */
+const FIELD = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"]), textarea, select';
 
 const stack: Entry[] = [];
 let listening = false;
@@ -45,6 +49,8 @@ function onKeyDown(e: KeyboardEvent) {
   const top = stack[stack.length - 1];
   if (!top) return;
   if (provInspector.getPin()) return;
+  const [at, panel] = [document.activeElement, top.panel()];
+  if (panel && at?.matches(FIELD) && !panel.contains(at)) return;
   const target = top.focusTarget();
   for (const layer of document.querySelectorAll(LAYER)) {
     if (layerClosed(layer)) continue;
@@ -57,11 +63,13 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 /** Registers an open panel with the Escape stack while `open` holds.
- *  `close` and `focusTarget` are read at the moment Escape is pressed. */
+ *  `close` and `focusTarget` are read at the moment Escape is pressed. With
+ *  `panel`, a press in a field outside it is the field's. */
 export function useEscapeClose(
   open: boolean,
   close: () => void,
   focusTarget: RefObject<HTMLElement | null> | (() => HTMLElement | null),
+  panel?: RefObject<HTMLElement | null>,
 ) {
   const latest = useRef({ close, focusTarget });
   useLayoutEffect(() => {
@@ -79,11 +87,12 @@ export function useEscapeClose(
         const f = latest.current.focusTarget;
         return typeof f === "function" ? f() : f.current;
       },
+      panel: () => panel?.current ?? null,
     };
     stack.push(entry);
     return () => {
       const i = stack.indexOf(entry);
       if (i !== -1) stack.splice(i, 1);
     };
-  }, [open]);
+  }, [open, panel]);
 }

@@ -126,4 +126,20 @@ for (const [name, browser] of [
       await done();
     },
   );
+
+  test(`${name}: with the inspector on, Escape closes a bar's popover and leaves the inspector on`, opts, async () => {
+    const { page, escape, done } = await open(true);
+    const bar = page.locator("[data-flow-seg]").first();
+    const shown = page.locator("[data-flow-panel]");
+    await bar.waitFor({ state: "attached" });
+    // By a click event, so nothing over the bar is in its way.
+    await bar.dispatchEvent("click");
+    await shown.waitFor();
+    await escape();
+    assert.equal(await shown.count(), 0, "it is closed");
+    assert.ok((await armed(page)) > 0, "the inspector is still on");
+    await escape();
+    assert.equal(await armed(page), 0, "with nothing open, Escape turns the inspector off");
+    await done();
+  });
 }

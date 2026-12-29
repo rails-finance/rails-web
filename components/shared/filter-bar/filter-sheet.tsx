@@ -620,10 +620,10 @@ function Sheet<F>({
   // scroll. In the page (from sm, in the toolbar's slot) the filters are no
   // modal: the page scrolls, Tab moves on through it, and Escape closes the
   // page's open panels in turn, the last opened first (use-escape-close.ts).
-  useEscapeClose(!modal, () => closeSheetRef.current(), buttonRef);
+  useEscapeClose(!modal, () => closeSheetRef.current(), buttonRef, panelRef);
   // A filter's own list goes back to the filters first, with the edits kept;
   // the focus goes to its row (above).
-  useEscapeClose(!modal && openId != null, leaveSub, () => null);
+  useEscapeClose(!modal && openId != null, leaveSub, panelRef, panelRef);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (modal && e.key === "Escape" && !e.defaultPrevented) {

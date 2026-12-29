@@ -4,7 +4,8 @@
 // the receipt opens from it and stays while the reader presses, focuses and
 // scrolls in it, Escape and its close give the figure its focus back, a press
 // elsewhere closes receipt and tip together, a phone opens the receipt as a
-// sheet, and a tip with no figures behaves as before.
+// sheet, a tip with no figures behaves as before, and a token's popover closes
+// on Escape before the inspector turns off.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -189,6 +190,21 @@ test("in a browser, a figure's receipt opens from a tip and the tip keeps it", a
       await page.click(`${plain} > span[aria-hidden]`);
       await page.keyboard.press("Escape");
       assert.equal(await page.$(`${plain} [role="tooltip"]`), null);
+      await ctx.close();
+    });
+
+    await t.test("Escape closes a token's popover first, and then turns the inspector off", async () => {
+      const { ctx, page } = await openPage(browser, { html, js });
+      const panel = page.locator("[data-asset-popover-panel]");
+      await page.evaluate(() => window.probe.arm());
+      await page.click('[data-row="token"] [data-asset-popover]');
+      await panel.waitFor();
+      await page.keyboard.press("Escape");
+      await settle(page);
+      assert.equal(await panel.count(), 0, "the popover is closed");
+      assert.equal(await page.evaluate(() => window.probe.armed()), true, "the inspector is still on");
+      await page.keyboard.press("Escape");
+      assert.equal(await page.evaluate(() => window.probe.armed()), false, "the inspector is off");
       await ctx.close();
     });
   } finally {
