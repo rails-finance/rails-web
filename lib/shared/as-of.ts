@@ -1,13 +1,15 @@
 // A balance that is not today's: the page's read of it did not answer, so the
-// figure is an earlier one, and says when (ui-jobs 1269). Client-safe.
+// figure is an earlier one, and says when (ui-jobs 1269, 1270). Client-safe.
 
 import { formatDate } from "@/lib/date";
 
-export interface AsOf {
-  /** Unix seconds and block of what the balance rests on. */
-  at: number;
-  block: number;
-}
+/** What the balance rests on: its time (unix seconds), its block, or both,
+ *  as far as the page knows. */
+export type AsOf = { at: number; block?: number } | { at?: number; block: number };
 
 /** "as of 7 Dec 2026, block 23,456,789". */
-export const asOfWords = (a: AsOf): string => `as of ${formatDate(a.at)}, block ${a.block.toLocaleString("en-US")}`;
+export const asOfWords = (a: AsOf): string =>
+  `as of ${[
+    ...(a.at == null ? [] : [formatDate(a.at)]),
+    ...(a.block == null ? [] : [`block ${a.block.toLocaleString("en-US")}`]),
+  ].join(", ")}`;

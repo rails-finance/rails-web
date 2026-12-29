@@ -1378,6 +1378,20 @@ test("Aave V3 and SparkLend: an event after the balances is said under them, ope
     );
 });
 
+test("a balance the live read did not answer for says when it is from (ui-jobs 1270)", () => {
+  const dates = (name) => got[name].html.match(/data-as-of="\d*"/g)?.length ?? 0;
+  for (const name of ["aaveDated", "sparkDated"]) {
+    assert.equal(dates(name), 2, name);
+    has(name, "as of block 25,000,000");
+  }
+  // Morpho's collateral earns nothing: its amount needs no date.
+  assert.equal(dates("morphoNoIndex"), 1);
+  has("morphoNoIndex", "as of 6 Dec 2026, interest left out");
+  assert.equal(dates("morphoStoredIndex"), 1);
+  has("morphoStoredIndex", "as of 7 Dec 2026, block 25,000,000");
+  for (const name of ["aaveLive", "sparkLive", "morphoLive"]) assert.equal(dates(name), 0, name);
+});
+
 test("no live figure stands as a dash alone", () => {
   const told = /data-first-view-notice/;
   for (const [name, state] of Object.entries(got)) {

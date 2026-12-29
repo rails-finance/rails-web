@@ -1871,6 +1871,21 @@ process.stdout.write(
     }),
     // A debt the read finds that the events do not show, on each family.
     // The Pool read failed, and the account has an event after the index's balances.
+    aaveDated: aaveOpen({ balancesAsOf: { block: 25_000_000 }, healthFactor: null, chainHfStale: true }, null),
+    sparkDated: spark(sparkView({ balancesAsOf: { block: 25_000_000 }, healthFactor: null, chainHfStale: true }), null),
+    morphoNoIndex: morpho(morphoView({ currentDebt: null, lastTs: 1_796_600_000 }), undefined),
+    morphoStoredIndex: morpho(
+      morphoView({
+        currentDebt: {
+          amount: 20.5,
+          accruedAmount: 0.5,
+          totalBorrowAssets: "1",
+          totalBorrowShares: "1",
+          index: { block: 25_000_000, readAt: "2026-12-07T00:00:00.000Z", stale: true },
+        },
+      }),
+      undefined,
+    ),
     aaveLaterEvent: aaveOpen({ indexTrails: LATER, healthFactor: null, chainHfStale: true }, null),
     aaveLaterEventClosed: aaveOpen(
       { status: "closed", supplies: [], borrows: [], indexTrails: LATER, healthFactor: null, chainHfStale: true },

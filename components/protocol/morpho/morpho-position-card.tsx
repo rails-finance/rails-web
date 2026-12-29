@@ -86,6 +86,7 @@ import { morphoBasePositionHref } from "@/lib/morpho-base/routes";
 import { morphoArbitrumPositionHref } from "@/lib/morpho-arbitrum/routes";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { morphoHasDebt } from "@/lib/morpho/position-legs";
+import { AsOfLine } from "@/components/shared/as-of-line";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { PanelFigure } from "@/components/shared/position-card-panel";
@@ -534,7 +535,23 @@ export function useMorphoCardSlots({
       <Prov info={positionBorrowedProv(v.loanSymbol, v.atBlock, coords)}>{loanFigure(v.borrowed)}</Prov>
     ) : null;
     // An amount with no icon or USD line on the detail card: named (decision 0066 point 2).
-    heads = [collateral, { id: "debt", label: CARD_VOCAB.debt, value: debtValue, tier: "amount" }];
+    const index = v.currentDebt?.index;
+    const debtAsOf =
+      !detail || listed || !hasDebt || live === null || chain || index?.atHead ? null : index ? (
+        <AsOfLine asOf={{ at: Date.parse(index.readAt) / 1000, block: index.block }} />
+      ) : !v.currentDebt && v.lastTs != null ? (
+        <AsOfLine asOf={{ at: v.lastTs }} noInterest />
+      ) : null;
+    heads = [
+      collateral,
+      {
+        id: "debt",
+        label: CARD_VOCAB.debt,
+        value: debtValue,
+        tier: "amount",
+        ...(debtAsOf ? { below: debtAsOf } : {}),
+      },
+    ];
     // A row that holds a supply alone states it in their place, dated by the
     // stored totals it is priced at.
     if (!detail && !hasColl && !hasDebt && v.supply) {

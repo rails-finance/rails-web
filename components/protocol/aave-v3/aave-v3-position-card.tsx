@@ -73,6 +73,7 @@ import {
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
+import { AsOfLine } from "@/components/shared/as-of-line";
 import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
 import { noCollateralLeft, noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
@@ -713,6 +714,7 @@ export function useAaveV3CardSlots({
   // The live read finds a debt and no collateral: its head says None, since
   // the index's balances can trail the read.
   const bare = hfRead && noCollateralLeft(chain);
+  const asOf = detail && v.balancesAsOf ? { below: <AsOfLine asOf={v.balancesAsOf} /> } : {};
   const heads = [
     othersHead
       ? {
@@ -727,6 +729,7 @@ export function useAaveV3CardSlots({
             "supply",
           ),
           labelTip: detail ? NOT_COLLATERAL_TIP : undefined,
+          ...asOf,
         }
       : bare
         ? {
@@ -736,17 +739,23 @@ export function useAaveV3CardSlots({
             tier: "amount" as const,
             value: "None",
           }
-        : sideHead(
-            "collateral",
-            CARD_VOCAB.collateral,
-            collSupplies,
-            suppliesSplit.shown,
-            collUsd,
-            collPending,
-            "Collateral",
-            "supply",
-          ),
-    sideHead("debt", CARD_VOCAB.debt, v.borrows, borrowsSplit.shown, debtUsd, debtPending, "Borrowed", "debt"),
+        : {
+            ...sideHead(
+              "collateral",
+              CARD_VOCAB.collateral,
+              collSupplies,
+              suppliesSplit.shown,
+              collUsd,
+              collPending,
+              "Collateral",
+              "supply",
+            ),
+            ...(collSupplies.length > 0 ? asOf : {}),
+          },
+    {
+      ...sideHead("debt", CARD_VOCAB.debt, v.borrows, borrowsSplit.shown, debtUsd, debtPending, "Borrowed", "debt"),
+      ...(v.borrows.length > 0 ? asOf : {}),
+    },
     ...(hfHead ? [hfHead] : []),
   ];
 

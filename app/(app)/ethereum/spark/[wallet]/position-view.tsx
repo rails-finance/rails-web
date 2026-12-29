@@ -444,8 +444,11 @@ export default function SparkPositionDetail({
   // A closed account holds what its last event left, with no read of today.
   const balancesRead = !chainSettled || view?.status !== "open" || (chain != null && !chain.chainStale);
   const flowSeriesTimeline = useMemo(
-    () => (flowSeries ? sparkFlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress, balancesRead) : null),
-    [flowSeries, towerData, view, balancesRead],
+    () =>
+      flowSeries && !liveView?.figuresHeld
+        ? sparkFlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress, balancesRead)
+        : null,
+    [flowSeries, towerData, view, liveView?.figuresHeld, balancesRead],
   );
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices
@@ -479,11 +482,15 @@ export default function SparkPositionDetail({
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeriesFailed
+        ? "failed"
+        : (flowSeries || fixture) && !liveView?.figuresHeld
+          ? "done"
+          : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
+    [flowSeries, flowSeriesFailed, liveView?.figuresHeld, flowTimeline, flowFocus.model, fixture],
   );
   // The supplies that back no borrowing, which the card lists apart: open, the
   // live read's collateral switch and threshold (the e-mode category's where

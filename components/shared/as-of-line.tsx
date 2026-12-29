@@ -3,10 +3,12 @@
 
 import { asOfWords, type AsOf } from "@/lib/shared/as-of";
 
-export function AsOfLine({ asOf }: { asOf: AsOf }) {
+/** `noInterest`: the balance is what was borrowed less what was repaid. */
+export function AsOfLine({ asOf, noInterest = false }: { asOf: AsOf; noInterest?: boolean }) {
   return (
-    <span className="block" data-as-of={asOf.block}>
+    <span className="block" data-as-of={asOf.block ?? ""}>
       {asOfWords(asOf)}
+      {noInterest && ", interest left out"}
     </span>
   );
 }

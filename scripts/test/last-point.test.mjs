@@ -15,6 +15,8 @@ const { computeAaveV3Economics } = await import("../../lib/aave-v3/chain-truth-t
 const { aaveV4Held, aaveV4LastBalances, aaveV4Owed } = await import("../../lib/aave-v4/last-balances.ts");
 const { groupBySpoke, buildSpokeCards } = await import("../../lib/aave-v4/spoke-cards.ts");
 
+const { laterEventLine, viewWithoutRead } = await import("../../lib/aave-family/index-lag.ts");
+
 const DAY = 86_400;
 const NOW = 20_010 * DAY;
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
@@ -78,6 +80,14 @@ test("today's balances read: Today, and an asset with no price keeps the others'
   assert.equal(all.find((r) => r.symbol === "WETH")?.amount, 2);
   assert.equal(all.find((r) => r.symbol === "ODD")?.amount, 5, "the asset left out is named");
   assert.equal(lastPointKind(buildFlowModel(aaveV3FlowSeriesTimeline(series, tower, undefined, false))), "event");
+});
+
+test("the Pool read failed: the index's balances carry their block, on the page and in the copy", () => {
+  const v = { status: "open", supplies: [1], borrows: [1], atBlock: 100 };
+  assert.deepEqual(viewWithoutRead(v, true, null).balancesAsOf, { block: 100 });
+  assert.equal(viewWithoutRead(v, false, null).balancesAsOf, undefined, "the read is still out");
+  assert.equal(viewWithoutRead({ ...v, status: "closed" }, true, null).balancesAsOf, undefined);
+  assert.match(laterEventLine(viewWithoutRead(v, true, null))[0], /as of block 100; the Pool was not read/);
 });
 
 test("an estimated balance keeps today's date and says so", () => {
