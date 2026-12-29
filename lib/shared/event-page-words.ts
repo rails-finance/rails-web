@@ -28,8 +28,9 @@ export const EVENT_PAGE_WORDS = {
   explanation: "Explanation",
   figures: "Figures",
   event: "Event",
-  event_of: (n: number, total: number, last?: number) =>
-    `${n.toLocaleString("en-US")}${last != null ? `–${last.toLocaleString("en-US")}` : ""} of ${total.toLocaleString("en-US")}`,
+  /** `total` left out where the page does not count the events. */
+  event_of: (n: number, total?: number, last?: number) =>
+    `${n.toLocaleString("en-US")}${last != null ? `–${last.toLocaleString("en-US")}` : ""}${total != null ? ` of ${total.toLocaleString("en-US")}` : ""}`,
   time: "Time",
   block: "Block",
   transaction: "Transaction",

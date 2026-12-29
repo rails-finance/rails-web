@@ -2,7 +2,7 @@
 // the "?" panel's text and the notes behind marked words. Built at the press
 // from what the page and the card hold, with no request. `eventCopy` is the
 // shared card's, from the words the position's copy uses; a card that words its
-// events itself (f(x)) calls `eventCopyMarkdown`.
+// events (f(x)) calls `eventCopyMarkdown`.
 
 import type { EventCells } from "@/components/shared/event-cells";
 import type { EventSheet } from "@/components/shared/event-sheet";
@@ -24,7 +24,7 @@ export interface EventCopyInput {
   /** The event's word, and its position's name. */
   title: string;
   position: string;
-  /** Its number, and how many events the position has. */
+  /** Its number, and how many events the position has, where the page counts them. */
   n?: number;
   /** The last one's, where its card draws a transaction's several. */
   last?: number;
@@ -36,7 +36,7 @@ export interface EventCopyInput {
   /** Null where the card draws words that cannot be read. */
   sentences: string[] | null;
   notes: Iterable<string>;
-  /** Null while its read is out; undefined where the event has no figures. */
+  /** Null while its read is out or where it failed; undefined where the event has no figures. */
   sheet: EventSheet | null | undefined;
   /** What the card draws where it has no sheet. */
   cells?: EventCells;
@@ -55,14 +55,12 @@ export function eventCopyMarkdown(
         ? cellsMarkdown(e.cells)
         : ["The page states no figures for this event."]
       : e.sheet === null
-        ? ["The page could not read this event's figures."]
+        ? ["The page had not read this event's figures when this was copied."]
         : sheetMarkdown(e.sheet);
   const out = [
     `# ${e.title}, ${e.position}`,
     "",
-    ...(e.n != null && e.of != null
-      ? [`- **Event:** ${EVENT_PAGE_WORDS.event_of(e.n, e.of, e.last)}, counted from the first`]
-      : []),
+    ...(e.n != null ? [`- **Event:** ${EVENT_PAGE_WORDS.event_of(e.n, e.of, e.last)}, counted from the first`] : []),
     `- **Date:** ${fmtUtc(e.timestamp)}`,
     `- **Block:** ${e.block.toLocaleString("en-US")}`,
     `- **Transaction:** ${e.txHash}`,

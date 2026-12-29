@@ -12,7 +12,7 @@ import type { TellEvent } from "@/lib/shared/export-page";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 export interface EventTelling {
-  /** Left out where the cards' own words are read (`explanationWords`). */
+  /** Left out where the cards' words are read (`explanationWords`). */
   tell?: TellEvent;
   /** "MakerDAO · ETH-C vault 31324". */
   position: () => string;

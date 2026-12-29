@@ -1,4 +1,4 @@
-// Copy for LLM on one event (ui-jobs 1244), on the pages whose cards' own
+// Copy for LLM on one event (ui-jobs 1244), on the pages whose cards'
 // words it reads (`explanationWords`, lib/shared/sentence-words.ts): the
 // sentences are the ones the open card draws, with the event's figures. The
 // other families' are in their *-export.test.mjs, and that every page gives
