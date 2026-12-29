@@ -462,6 +462,9 @@ export interface EventCum {
   /** Where not `exact`: the assets with no price on the page at an event of
    *  the day, if that and no missing event is the reason. */
   noPrice?: string[];
+  /** Where not `exact`: the page holds every event of the day, prices each, and
+   *  the day's row counts one at other dollars. */
+  otherUsd?: true;
   /** The event's day, as a stop of the model. */
   stop: number;
   /** The buckets this event filled, and its legs. */
@@ -538,8 +541,9 @@ export function eventCum(
   const exact = day.exact || fromClose;
   const lacksEvent = () =>
     rowLegs ? [...rowLegs.events].some((id) => !index.at.has(id)) : dayOf(events[0].ts) === today;
+  const lacks = !exact && lacksEvent();
   const noPrice =
-    exact || lacksEvent()
+    exact || lacks
       ? []
       : (index.days.get(today) ?? []).flatMap((i) =>
           events[i].legs.flatMap((l) => (isGap(l) && l.symbol && rowPrices(events[i].id, l) ? [l.symbol] : [])),
@@ -558,7 +562,11 @@ export function eventCum(
     before,
     after,
     exact,
-    ...(noPrice.length > 0 ? { noPrice: [...new Set(noPrice)] } : {}),
+    ...(noPrice.length > 0
+      ? { noPrice: [...new Set(noPrice)] }
+      : !exact && !lacks && rowLegs && rowLegs.events.size > 0
+        ? { otherUsd: true as const }
+        : {}),
     stop,
     buckets: new Set(ev.legs.filter((l) => !(l.accrual && Math.abs(l.usd ?? 0) < 0.5)).map((l) => l.bucket)),
     legs: ev.legs,

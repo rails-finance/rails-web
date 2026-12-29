@@ -66,9 +66,12 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 export const ledgerDayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
 
 /** Under a ledger's rows where the page lacks an event of the day, or an
- *  event's price (`EventCum.exact`, `noPrice`). */
-export function dayCloseNote({ noPrice }: Pick<EventCum, "noPrice">, eventTs?: number): string {
+ *  event's price, or prices one at other dollars than the day's total
+ *  (`EventCum.exact`, `noPrice`, `otherUsd`). */
+export function dayCloseNote({ noPrice, otherUsd }: Pick<EventCum, "noPrice" | "otherUsd">, eventTs?: number): string {
   const day = eventTs != null ? ledgerDayStamp(eventTs) : "this day";
+  if (otherUsd)
+    return `The page prices an event of ${day} differently from the day's total, so these rows can differ from that total.`;
   return `${noPrice ? `The page has no price for ${listWords(noPrice)} at an event of ${day}` : `The page does not hold every event of ${day}`}, so these rows can leave some out.`;
 }
 

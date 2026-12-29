@@ -23,6 +23,7 @@ export interface LiquityEventLedger {
   /** The rows stand at the event (false: at its day's close). */
   exact: boolean;
   noPrice?: string[];
+  otherUsd?: true;
 }
 
 /** The Debt ledger's row for the accrual since the previous event, by its
@@ -62,7 +63,7 @@ export function liquityEventLedger(
       : null,
     ...(cum.exact ? { accrualLabel: liquityAccrualLabel } : {}),
   });
-  return { ledger, exact: cum.exact, noPrice: cum.noPrice };
+  return { ledger, exact: cum.exact, noPrice: cum.noPrice, otherUsd: cum.otherUsd };
 }
 
 /** The decimals a side's ledger prints its tokens at, for the card's cells

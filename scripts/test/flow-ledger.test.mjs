@@ -832,10 +832,15 @@ test("a page that holds the whole day and lacks a price names the asset, and say
     dayCloseNote(cum, T0),
     new RegExp(`^The page has no price for ${symbol} at an event of .*, so these rows can leave some out\\.$`),
   );
+  // Every event held and priced, one at other dollars than the row: no event is said to be missing.
+  const at = (usd) => [events[0], { ...events[1], legs: events[1].legs.map((l) => ({ ...l, usd })) }];
+  const other = eventCum(model(at(40)), at(70), "e0");
+  assert.deepEqual([other.exact, other.noPrice, other.otherUsd], [false, undefined, true]);
+  assert.match(dayCloseNote(other, T0), /^The page prices an event of .* differently from the day's total, /);
   // An event missing as well: that is what the note says.
   const older = { ...events[0], id: "older", ts: T0 + 1, legs: [{ ...events[0].legs[0], amount: 1000, usd: 1000 }] };
   const both = eventCum(model([older, ...events]), page, "e0");
-  assert.deepEqual([both.exact, both.noPrice], [false, undefined]);
+  assert.deepEqual([both.exact, both.noPrice, both.otherUsd], [false, undefined, undefined]);
   assert.match(dayCloseNote(both, T0), /^The page does not hold every event of /);
 });
 
