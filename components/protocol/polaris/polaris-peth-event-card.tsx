@@ -30,6 +30,7 @@ import {
   pethIsZapLeg,
   pethKindLabel,
   pethLineLabel,
+  NATIVE_ETH,
   pethLineToken,
   pethPlaceWords,
   pethRowBullets,
@@ -141,8 +142,7 @@ export function PlaceLine({ row }: { row: PethLedgerRow }) {
 export function pethSpineTokens(d: PolarisDeployment, row: PethLedgerRow): SpineTokenRow[] {
   const lines = pethRowLines(row);
   const byToken = new Map<string, { symbol: string; address: string; raw: bigint; dir: "in" | "out" }>();
-  // Keyed by token address, symbol (native ETH wears WETH's address) and
-  // direction, as `primary` below is.
+  // Keyed by token address, symbol and direction, as `primary` below is.
   for (const l of lines) {
     const t = pethLineToken(l.token, pethNames(d), polarisVenues(d.contracts));
     const k = `${t.address}:${t.symbol}:${l.direction}`;
@@ -235,8 +235,8 @@ export function PolarisPethEventCard({
             "eth-in",
             "ETH in",
             ethIn,
-            "ETH",
-            deployment.contracts.tokens.weth,
+            NATIVE_ETH.symbol,
+            NATIVE_ETH.address,
             pethRowEthProv(deployment, row, "ethIn"),
           ),
         ]
@@ -247,8 +247,8 @@ export function PolarisPethEventCard({
             "eth-out",
             "ETH out",
             ethOut,
-            "ETH",
-            deployment.contracts.tokens.weth,
+            NATIVE_ETH.symbol,
+            NATIVE_ETH.address,
             pethRowEthProv(deployment, row, "ethOut"),
           ),
         ]
@@ -289,8 +289,8 @@ export function PolarisPethEventCard({
             "valued-eth",
             v.kind === "psm_mint" ? "Valued then" : "Valued at the floor then",
             big(v.eth_raw),
-            "ETH",
-            deployment.contracts.tokens.weth,
+            NATIVE_ETH.symbol,
+            NATIVE_ETH.address,
             pethRowValuationProv(deployment, row, "eth"),
           ),
         ]
@@ -301,8 +301,8 @@ export function PolarisPethEventCard({
             "valued-spot",
             "Valued at spot then",
             big(v.eth_at_spot_raw),
-            "ETH",
-            deployment.contracts.tokens.weth,
+            NATIVE_ETH.symbol,
+            NATIVE_ETH.address,
             pethRowValuationProv(deployment, row, "spot"),
           ),
         ]
@@ -313,8 +313,8 @@ export function PolarisPethEventCard({
             "valued-floor",
             "Valued at the floor then",
             big(v.eth_at_floor_raw),
-            "ETH",
-            deployment.contracts.tokens.weth,
+            NATIVE_ETH.symbol,
+            NATIVE_ETH.address,
             pethRowValuationProv(deployment, row, "floor"),
           ),
         ]

@@ -3,6 +3,7 @@
 // behind the words that name it (lib/shared/term-notes.ts) and in the "?".
 
 import { Fragment, type ReactNode } from "react";
+import { ExactTip } from "@/components/shared/amount-text";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { Prov } from "@/components/shared/provenance";
 import { Term } from "@/components/shared/term";
@@ -17,6 +18,7 @@ import {
   type TokenSide,
 } from "@/lib/shared/flow-sums";
 import { listWords } from "@/lib/shared/flows-sum";
+import { formatExact, numberText, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 import { formatFlowToken, formatFlowUsd, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import type { TermKey } from "@/lib/shared/term-notes";
@@ -38,6 +40,19 @@ const listed = (parts: ReactNode[]) =>
 const Fig = ({ children }: { children: ReactNode }) => (
   <span className="font-semibold text-foreground tabular-nums">{children}</span>
 );
+
+/** A token amount in the text: "under 0.000001 pETH" for less than that, its
+ *  figure in its receipt, or in a tip where it has none. The tip has four
+ *  digits: a sum of floats is not exact past them. */
+export function TokenAmount({ v, symbol, receipted }: { v: number; symbol: string; receipted?: boolean }) {
+  if (!(v > 0 && v < TINY_AMOUNT_FLOOR)) return formatFlowToken(v, { symbol, scale: 0 });
+  const text = `under 0.000001 ${symbol}`;
+  return receipted ? (
+    text
+  ) : (
+    <ExactTip text={text} exact={numberText(v, { maximumSignificantDigits: 4 })} symbol={symbol} always />
+  );
+}
 
 const usd = (v: number | null): ReactNode => (v == null ? "tokens with no price" : <Fig>{formatFlowUsd(v)}</Fig>);
 
@@ -209,15 +224,19 @@ export function TokenFlowsBullets({
   const marked = new Set<string>();
   const drawn = sides.filter((s) => s.into.some(([b]) => sums[b] !== undefined));
   return drawn.map((s, i) => {
-    const amount = (v: number) => <Fig>{formatFlowToken(v, { symbol: s.symbol, scale: 0 })}</Fig>;
+    const amount = (v: number, receipted = false) => (
+      <Fig>
+        <TokenAmount v={v} symbol={s.symbol} receipted={receipted} />
+      </Fig>
+    );
     const parts = (lines: readonly FlowPhrase[]) =>
       lines.flatMap(([b, words]) => {
         const v = sums[b];
         if (v == null) return [];
         const info = s.receipts?.[b];
         const drawn = info ? (
-          <Prov info={info} value={String(v)} symbol={s.symbol}>
-            {amount(v)}
+          <Prov info={info} value={formatExact(v)} symbol={s.symbol}>
+            {amount(v, true)}
           </Prov>
         ) : (
           amount(v)

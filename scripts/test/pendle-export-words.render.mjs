@@ -53,4 +53,13 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
       if (!headSays(card, said.title)) unnamed.push(said.title);
     }
 }
-report(rows, { unnamed });
+const none = { tokens: null, meta: {} };
+/** The number of an event the timeline does not number. */
+const [unnumbered] = pendleExportEvents(
+  [{ id: "x", timestamp: 1, actionLabel: "Bought PT" }],
+  () => 0,
+  () => undefined,
+  none,
+  new Set(),
+);
+report(rows, { unnamed, unnumbered: unnumbered.n });

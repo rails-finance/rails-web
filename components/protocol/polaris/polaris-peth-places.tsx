@@ -31,7 +31,7 @@ import {
   type PolarisVenueKey,
 } from "@/lib/polaris/asset-catalog";
 import { polarisDepositHref, polarisLoanHref, polarisPositionHref } from "@/lib/polaris/routes";
-import { exactUnits, ZERO, type PethPlaces } from "@/lib/polaris/peth-ledger";
+import { exactUnits, NATIVE_ETH, ZERO, type PethPlaces } from "@/lib/polaris/peth-ledger";
 import type { PethPlace } from "@/lib/sources/api/polaris-peth";
 import {
   pethCdpPlaceProv,
@@ -421,8 +421,8 @@ export function PolarisPethPlaces({
                       {p.fpeth.atFloor != null && p.fpeth.raw > ZERO && (
                         <Figure
                           raw={p.fpeth.atFloor}
-                          symbol="ETH"
-                          address={deployment.contracts.tokens.weth}
+                          symbol={NATIVE_ETH.symbol}
+                          address={NATIVE_ETH.address}
                           info={pethValuedProv(deployment, "fpethFloor", headBlock)}
                         />
                       )}

@@ -22,6 +22,8 @@ import {
   pethWalletLines,
   pethScannedTo,
   pethPlaces,
+  pethAmountText,
+  pethAmountWords,
   pethRowBullets,
   pethTimelineEvent,
   pethPinnedRead,
@@ -379,4 +381,13 @@ test("pethPinnedRead: a read answers only for the tx it was for", () => {
   assert.equal(pethPinnedRead(null, b, true), undefined, "a row the page holds");
   assert.equal(pethPinnedRead(null, "nope", false), undefined, "an id that is not a tx");
   assert.equal(pethPinnedRead(null, null, false), undefined);
+});
+
+test("an amount under 0.000001 is written as that, in a figure and in a sentence", () => {
+  assert.equal(pethAmountText(2320000000n), "<0.000001");
+  assert.equal(pethAmountText(-2320000000n), "<0.000001");
+  assert.equal(pethAmountText(10n ** 12n), "0.000001");
+  assert.equal(pethAmountText(0n), "0");
+  assert.equal(pethAmountWords(2320000000n), "under 0.000001");
+  assert.equal(pethAmountWords(793412000000000n), "0.0007934");
 });
