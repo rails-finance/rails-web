@@ -1064,7 +1064,7 @@ export function TimelineToolbar({
         >
           <div className="relative max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)] sm:contents">
             <div
-              className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
+              className="flex items-center gap-2 overflow-x-auto px-4 max-sm:-my-1 max-sm:py-1 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
               data-pill-row=""
               data-anatomy="N1.2"
             >
