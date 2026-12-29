@@ -462,7 +462,7 @@ export function MakerIlkPage({ ilk, d, listing }: { ilk: string; d: MakerIlkHead
     : { state: "error", message: FAILED };
   return (
     <MarketPage
-      header={{ protocol: protocolForHref(ROOT)!, title: ilk }}
+      header={{ protocol: protocolForHref(ROOT)!, item: true, title: ilk }}
       market={market}
       what={`the ${ilk} collateral type`}
       hooks={{ "data-maker-ilk-page": ilk }}

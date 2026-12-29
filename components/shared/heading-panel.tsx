@@ -109,6 +109,36 @@ export function HeadingPanelsProvider({ children }: { children: ReactNode }) {
 /** The heading's panel, for a menu in it; null anywhere else. */
 export const useHeadingPanels = (): HeadingPanels | null => useContext(Panels);
 
+/** The `history.state` key of an open panel's entry. */
+const PANEL_ENTRY = "headingPanel";
+const ownsTop = () => (window.history.state as Record<string, unknown> | null)?.[PANEL_ENTRY] === true;
+
+/** While `open`, the panel holds a history entry at the page's address, so a
+ *  phone's Back closes it. `leaving` is set by a row whose page takes that
+ *  entry's place. */
+export function useBackCloses(open: boolean, close: () => void, leaving: React.RefObject<boolean>) {
+  const shut = useRef(close);
+  shut.current = close;
+  useEffect(() => {
+    if (!open) return;
+    window.history.scrollRestoration = "manual";
+    if (!ownsTop()) window.history.pushState({ ...(window.history.state ?? {}), [PANEL_ENTRY]: true }, "");
+    const onPop = () => {
+      if (!ownsTop()) shut.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      const auto = () => void (window.history.scrollRestoration = "auto");
+      if (!leaving.current && ownsTop()) {
+        window.addEventListener("popstate", auto, { once: true });
+        window.history.back();
+      } else auto();
+      leaving.current = false;
+    };
+  }, [open, leaving]);
+}
+
 /** The panel's keys: Up, Down, Home and End through its rows, Left and Right
  *  across its columns. */
 function movePanelFocus(e: React.KeyboardEvent<HTMLElement>) {
@@ -180,21 +210,26 @@ export function HeadingPanelMenu({
   );
 }
 
-/** One of the panel's columns: its heading and its rows. */
+/** One of the panel's columns: its heading and its rows. The heading is left
+ *  out (`alone`) where the panel has no other group. */
 export function PanelGroup({
   title,
+  alone = false,
   className = "",
   children,
 }: {
   title: string;
+  alone?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div role="group" aria-label={title} className={`min-w-0 ${className}`} data-panel-group={title}>
-      <h3 aria-hidden="true" className={PANEL_HEADING}>
-        {title}
-      </h3>
+      {!alone && (
+        <h3 aria-hidden="true" className={PANEL_HEADING}>
+          {title}
+        </h3>
+      )}
       <div className={PANEL_ROWS}>{children}</div>
     </div>
   );

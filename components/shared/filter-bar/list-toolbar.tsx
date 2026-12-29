@@ -90,6 +90,10 @@ export interface ListToolbarProps<F extends BaseListFilters> {
   /** Keys in the search field, for a listing whose search does more than
    *  filter (the Pendle roster's wallet row takes Enter). */
   onSearchKeyDown?: (e: ReactKeyboardEvent<HTMLInputElement>) => void;
+  /** Below sm the pills, the search, the sort and the ⋮ share one line, the pills
+   *  scrolling in what the buttons leave (ui-jobs 1285); an open search field
+   *  takes the line. */
+  oneLine?: boolean;
   /** False where the page names its subject and has nothing to search (the
    *  wallet page, ui-jobs 738): the row starts with the pills. */
   search?: boolean;
@@ -113,6 +117,7 @@ export function ListToolbar<F extends BaseListFilters>({
   nounFor,
   onSearchKeyDown,
   search = true,
+  oneLine = false,
 }: ListToolbarProps<F>) {
   // Inert until this strip's handlers are attached — including the search box,
   // which pre-hydration accepts typing into a value React then overwrites from
@@ -173,13 +178,17 @@ export function ListToolbar<F extends BaseListFilters>({
   const rowRef = useRef<HTMLDivElement>(null);
   useFlip(rowRef, ordered.map((p) => p.name).join("|"));
 
+  // A count the page writes stands under the controls on a phone's one line.
+  const countUnder = oneLine && countNode != null;
+  const more = useMoreToTheRight(rowRef, oneLine);
+
   const editorCount = count ?? sheetCount;
   // The row draws no plain count: the line under the results states it with
   // its noun (N3; Miles, 22 Nov 2026), and the figure stays here for screen
   // readers and its hook. A count line the page writes (chain data, with its
   // receipt) stays: below sm it takes a line to itself over the open search
   // field.
-  const searchLine = search && searchOpen && countNode != null;
+  const searchLine = search && searchOpen && countNode != null && !oneLine;
   const countLine =
     countNode != null ? (
       <span
@@ -196,6 +205,18 @@ export function ListToolbar<F extends BaseListFilters>({
       </span>
     ) : null;
 
+  const clear = (words: ReactNode) => (
+    <button
+      type="button"
+      onClick={() => onChange(resetAll(groups, filters))}
+      className={`text-sm font-medium ${INPLACE_TEXT} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+      data-pill-clear=""
+      data-anatomy="N1.13"
+    >
+      {words}
+    </button>
+  );
+
   return (
     <div
       className="group/toolbar mb-6 flex flex-col"
@@ -205,12 +226,21 @@ export function ListToolbar<F extends BaseListFilters>({
       {...ctrlWaking(hydrated)}
     >
       <div className="flex flex-wrap items-center gap-2">
-        {/* Below sm one sideways-scrolling row with a fade at its right edge;
-            from sm its pills join the wrapping row (display: contents). */}
-        <div className="relative max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)] sm:contents">
+        {/* Below sm one sideways-scrolling row with a fade at its right edge
+            (on one line with the search and the sort, while pills run past
+            it); from sm its pills join the wrapping row (display: contents). */}
+        <div
+          className={`relative max-sm:min-w-0 sm:contents ${
+            !oneLine
+              ? "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
+              : search && searchOpen
+                ? "max-sm:hidden"
+                : "max-sm:-ml-4 max-sm:flex-[1_1_0%]"
+          }`}
+        >
           <div
             ref={rowRef}
-            className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
+            className={`flex items-center gap-2 overflow-x-auto ${oneLine ? "pl-4 pr-px" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
             data-pill-row=""
             data-anatomy="N1.2"
           >
@@ -244,31 +274,40 @@ export function ListToolbar<F extends BaseListFilters>({
                 inert={panelOpen}
               />
             ))}
+            {oneLine && active > 0 && (
+              <div className="flex shrink-0 items-center sm:hidden" inert={panelOpen}>
+                {clear("Reset")}
+              </div>
+            )}
             {/* Room past the last pill, so the fade never covers it. */}
-            <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />
+            {!oneLine && <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />}
           </div>
-          <div
-            className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden"
-            aria-hidden="true"
-          />
+          {(!oneLine || more) && (
+            <div
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden"
+              data-pill-fade=""
+              aria-hidden="true"
+            />
+          )}
         </div>
         {/* Clear all (two or more set) after the pills; below sm, Reset at the
             left of the count's line. */}
         {active > 0 && (
           <div
-            className={`order-1 flex min-h-11 items-center sm:min-h-10 ${active < 2 ? "sm:hidden" : ""} ${PANEL_OPEN_DIM}`}
+            className={`order-1 flex min-h-11 items-center sm:min-h-10 ${oneLine ? "max-sm:hidden" : ""} ${active < 2 ? "sm:hidden" : ""} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
-            <button
-              type="button"
-              onClick={() => onChange(resetAll(groups, filters))}
-              className={`text-sm font-medium ${INPLACE_TEXT} rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-              data-pill-clear=""
-              data-anatomy="N1.13"
-            >
-              <span className="sm:hidden">Reset</span>
-              <span className="max-sm:hidden">Clear all</span>
-            </button>
+            {clear(
+              <>
+                <span className="sm:hidden">Reset</span>
+                <span className="max-sm:hidden">Clear all</span>
+              </>,
+            )}
+          </div>
+        )}
+        {countUnder && (
+          <div className={`order-1 max-sm:order-2 max-sm:basis-full sm:ml-auto ${PANEL_OPEN_DIM}`} inert={panelOpen}>
+            {countLine}
           </div>
         )}
         {/* The count, the sort and the ⋮: one group at the right that wraps
@@ -277,10 +316,10 @@ export function ListToolbar<F extends BaseListFilters>({
             beside the sort, where a 343px row cannot hold all three on one
             line. */}
         <div
-          className={`order-1 ml-auto flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 sm:shrink-0 ${search && searchOpen ? "max-sm:flex-1" : ""} ${searchLine ? "max-sm:basis-full max-sm:flex-wrap" : ""} ${PANEL_OPEN_DIM}`}
+          className={`order-1 ml-auto ${countUnder ? "sm:ml-1" : ""} flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 sm:shrink-0 ${oneLine ? `max-sm:gap-2 max-sm:[&_[data-sort-pill=named]]:w-11 max-sm:[&_[data-sort-pill=named]]:justify-center max-sm:[&_[data-sort-pill=named]]:px-0 max-sm:[&_[data-sort-pill=named]>:not(:first-child)]:hidden ${search && searchOpen ? "" : "max-sm:shrink-0"}` : ""} ${search && searchOpen ? "max-sm:flex-1" : ""} ${searchLine ? "max-sm:basis-full max-sm:flex-wrap" : ""} ${PANEL_OPEN_DIM}`}
           inert={panelOpen}
         >
-          {countLine}
+          {!countUnder && countLine}
           {/* The search, at the right before the sort (Miles, 21 Nov 2026):
               an icon until pressed, then the shared search's field (H15),
               which opens leftward; the listing's own behaviour: the query
@@ -426,6 +465,34 @@ function PillSlot<F>({
       </FilterPill>
     </div>
   );
+}
+
+/** Whether a sideways-scrolling row holds more past its right edge. */
+function useMoreToTheRight(rowRef: React.RefObject<HTMLElement | null>, on: boolean): boolean {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!on || !row) return;
+    const read = () => setMore(row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
+    const seen = new ResizeObserver(read);
+    const watch = () => {
+      seen.disconnect();
+      seen.observe(row);
+      for (const el of row.children) seen.observe(el);
+      read();
+    };
+    watch();
+    // Pills come and go as filters are set.
+    const pills = new MutationObserver(watch);
+    pills.observe(row, { childList: true });
+    row.addEventListener("scroll", read, { passive: true });
+    return () => {
+      seen.disconnect();
+      pills.disconnect();
+      row.removeEventListener("scroll", read);
+    };
+  }, [rowRef, on]);
+  return more;
 }
 
 /** When the pills' order changes, each slides from where it stood to where it

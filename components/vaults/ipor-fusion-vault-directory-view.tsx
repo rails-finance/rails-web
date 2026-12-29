@@ -48,7 +48,6 @@ export function IporFusionVaultDirectoryView({
       <ProvSection scope={ROSTER_SCOPE} as="div">
         <VaultRoster
           initialSearch={initialSearch}
-          readTime={readBy?.blockTime}
           vaults={vaults}
           yieldOf={() => undefined}
           kindOf={(v) => v.releaseLabel}
@@ -64,7 +63,6 @@ export function IporFusionVaultDirectoryView({
           emptyCountProv={(count, rest) => iporEmptyCountProv(coords, count, rest)}
           // Miles, 19 Nov 2026: the roster carries its read stamp and nothing
           // else above the rows; what the list is lives on the about page.
-          head={{ drawer: null }}
         />
       </ProvSection>
     </>

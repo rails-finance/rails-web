@@ -81,7 +81,7 @@ const out = {};
 // ── The Liquity V2 family: one branch of two unread, and a list unread ──
 {
   const { emptyBranch, settleBranch, settleBranches } = await import("@/lib/sources/chain/liquity-fork-settle");
-  const { LiquityForkBranchesStamp, LiquityForkBranchesView } = await import(
+  const { LiquityForkBranchesNote, LiquityForkBranchesView } = await import(
     "@/components/protocol/liquity-fork/liquity-fork-branches-view"
   );
   const b = { key: "susde", symbol: "sUSDe", decimals: 18, mcr: 1.15, ccr: 1.2, scr: 1.1, troveManager: A(1) };
@@ -103,7 +103,7 @@ const out = {};
   const cfg = { protocol: "ebisu", debtSymbol: "ebUSD" };
   const stamp = (branches) => {
     const data = settleBranches(cfg, 26_000_000, branches);
-    return { debt: data.totalDebt, usd: data.totalCollUsd, text: text(h(LiquityForkBranchesStamp, { data })) };
+    return { debt: data.totalDebt, usd: data.totalCollUsd, text: text(h(LiquityForkBranchesNote, { data })) };
   };
   out.forkRead = stamp([good, good]);
   out.forkUnread = stamp([good, emptyBranch(b)]);

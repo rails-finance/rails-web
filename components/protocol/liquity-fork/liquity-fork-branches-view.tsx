@@ -48,10 +48,8 @@ import { liquityForkRedemptionContent, type LiquityForkLearnMoreParams } from "@
 import { forkLiveVocab, forkReadBy } from "@/lib/shared/liquity-fork-live-provenance";
 import { formatUsdValue } from "@/lib/utils/format";
 import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
-import { useChainId } from "@/lib/shared/chain-context";
 import type { LiquityForkBranchesResponse, LiquityForkBranchState } from "@/lib/api/fetch-liquity-fork-branches";
 import { AmountText } from "@/components/shared/amount-text";
-import { BlockRef } from "@/components/shared/block-ref";
 import { INPLACE_TEXT, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { shutdownDateProv, shutdownDay, withdrawalDateProv } from "@/lib/shared/liquity-family-shutdown";
@@ -612,15 +610,12 @@ export function LiquityForkBranchesView({
 }
 
 /** The page header's live-read stamp — the block every figure was read at. */
-export function LiquityForkBranchesStamp({ data }: { data: LiquityForkBranchesResponse }) {
-  const chainId = useChainId();
+export function LiquityForkBranchesNote({ data }: { data: LiquityForkBranchesResponse }) {
   // Under Focus the totals still cover every branch, and say so.
   const focused = useAssetScope().on;
   if (data.chainStale || data.blockNumber === 0) return null;
   return (
     <p className="mt-2 text-[11px] text-rb-500">
-      Chain snapshot · <BlockRef block={data.blockNumber} chainId={chainId} />
-      {" · "}
       {data.totalDebt == null ? (
         <span className="text-rb-400">the totals are withheld: not every branch answered on this read</span>
       ) : (

@@ -1271,7 +1271,7 @@ export function LlamalendMarketPage({ data, pair }: { data: LlamalendMarketDetai
     : { state: "error", message: "The market could not be read from chain. Reload to try again." };
   return (
     <MarketPage
-      header={{ protocol: protocolForHref(ROOT)!, title: x?.pair ?? pair }}
+      header={{ protocol: protocolForHref(ROOT)!, item: true, title: x?.pair ?? pair }}
       market={market}
       what={`the ${pair} market`}
       hooks={{ "data-llamalend-market-page": data?.market.controller }}

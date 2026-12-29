@@ -30,6 +30,7 @@ export function ReadStamp({
   label = "Read",
   inLink = false,
   bar = false,
+  className,
 }: {
   block?: number;
   at?: number;
@@ -40,6 +41,8 @@ export function ReadStamp({
   /** On a position page's info bar: the bar's type size, drawn from the
    *  server's render on, and a phone's press area. */
   bar?: boolean;
+  /** Its look where the bar's and the card's do not serve (a heading's line). */
+  className?: string;
 }) {
   const [reading, setReading] = useState<Reading>("age");
   const [now, setNow] = useState<number | null>(() => (bar ? Date.now() : null));
@@ -85,11 +88,14 @@ export function ReadStamp({
       onClick={toggle}
       aria-label={`${label} ${[mounted && age ? `${age} ago` : null, blockText ? `at block ${blockText}` : null].filter(Boolean).join(", ")}`}
       title={bar ? label : undefined}
-      className={`${CTRL_GHOST} gap-1.5 rounded-sm tabular-nums text-rb-500 hover:text-foreground focus-ring ${
-        bar
-          ? "relative text-xs after:absolute after:-inset-x-2 after:-top-7 after:bottom-0 after:content-[''] sm:after:-inset-y-1.5"
-          : "h-7 text-[11px]"
-      }`}
+      className={
+        className ??
+        `${CTRL_GHOST} gap-1.5 rounded-sm tabular-nums text-rb-500 hover:text-foreground focus-ring ${
+          bar
+            ? "relative text-xs after:absolute after:-inset-x-2 after:-top-7 after:bottom-0 after:content-[''] sm:after:-inset-y-1.5"
+            : "h-7 text-[11px]"
+        }`
+      }
     >
       <Icon size={bar ? 14 : 12} aria-hidden />
       <span

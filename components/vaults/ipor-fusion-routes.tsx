@@ -9,6 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
+import { RosterHeadingStamp } from "@/components/vaults/roster-read-stamp";
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { FocusSourceGate } from "@/components/shared/aim-gate";
 import { Prov } from "@/components/shared/provenance";
@@ -90,12 +91,25 @@ export async function IporFusionRosterPage({
   if (fixture && chainId === 1 && !saved && railFixturesAllowed(process.env)) notFound();
   const initialSearch = sp.toString();
   const data = saved ? iporFusionDirectoryFixture() : await iporFusionVaultDirectoryForReader(chainId);
+  const vaults = iporFusionVaultSummaries(data);
   const page = (
     <div className="min-h-screen">
       <div className="py-8">
         {/* The rail alone: no "Vaults" heading (Miles, 19 Nov 2026); the h1 is for screen readers. */}
         <header className="mb-5" data-skel-section="page-header">
-          <RailHeader session={sessionOf(chainId)} venue="subPage" />
+          <RailHeader
+            session={sessionOf(chainId)}
+            venue="subPage"
+            stamp={
+              data.chainStale ? null : (
+                <RosterHeadingStamp
+                  block={data.blockNumber}
+                  at={serverReadOf(data)?.blockTime}
+                  timestamp={vaults.find((v) => v.readAt.block === data.blockNumber)?.readAt.timestamp}
+                />
+              )
+            }
+          />
           <h1 className="sr-only">IPOR Fusion vaults{chainId === 1 ? "" : ` on ${chainName(chainId)}`}</h1>
         </header>
         {saved && <IporFusionFixtureNote roster />}
@@ -103,7 +117,7 @@ export async function IporFusionRosterPage({
           <IporFusionVaultDirectoryView
             chainId={chainId as ChainId}
             initialSearch={initialSearch}
-            vaults={iporFusionVaultSummaries(data)}
+            vaults={vaults}
             blockNumber={data.blockNumber}
             readBy={serverReadOf(data)}
             chainStale={data.chainStale}

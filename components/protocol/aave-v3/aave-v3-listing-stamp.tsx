@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
+import { HEADING_STAMP } from "@/components/shared/protocol-page-heading";
 import { ReadStamp } from "@/components/wallet/read-stamp";
 
 interface Refresh {
@@ -40,7 +41,7 @@ export function AaveV3ListingStamp() {
     );
   return (
     <span className="inline-flex items-center" data-listing-refresh-block={refresh.block}>
-      <ReadStamp block={refresh.block} at={refresh.at} label="Newest event on this listing" />
+      <ReadStamp block={refresh.block} at={refresh.at} label="Newest event on this listing" className={HEADING_STAMP} />
     </span>
   );
 }

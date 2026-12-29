@@ -31,7 +31,7 @@ export function BetaLegendTag() {
 }
 
 /** The testnet pill on a directory tile or a chooser row (ui-jobs 1040): H3.1's
- *  filled pill (protocol-identity.tsx, the muted status tag, C6), so "Testnet"
+ *  filled pill (protocol-page-heading.tsx, the muted status tag, C6), so "Testnet"
  *  has one look across the site, at 16px tall to stand level with the beta
  *  badge (14px line + its 1px border). On an explorer whose chain is a testnet
  *  (`testnet: true` in lib/shared/chains.ts), shown only under "Include

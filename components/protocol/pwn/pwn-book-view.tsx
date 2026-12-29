@@ -529,7 +529,7 @@ export function PwnBookView({ book }: { book: PwnLoanBook }) {
 const versionName = (v: string): string => (/^v\d\d$/.test(v) ? `v${v[1]}.${v[2]}` : v);
 
 /** The page header's stamp — where the book comes from and how far it runs. */
-export function PwnBookStamp({ book }: { book: PwnLoanBook }) {
+export function PwnBookNote({ book }: { book: PwnLoanBook }) {
   if (book.stale || book.totals.loans === 0) return null;
   return (
     <p className="mt-2 text-[11px] text-rb-500">

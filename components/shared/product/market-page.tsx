@@ -54,6 +54,8 @@ import { ProductHeadSection, ProductSectionBlock, ToolsFor } from "@/components/
 export interface ProductPageHeader {
   protocol: ProtocolEntry;
   title: string;
+  /** One market, vault or pool of the section (SubPageHeader). */
+  item?: boolean;
   learnMore?: LearnMoreContent;
 }
 
@@ -366,7 +368,12 @@ export function MarketPage({
   return (
     <div className="min-h-screen" data-anatomy="R2" {...hooks}>
       <div className="py-8">
-        <SubPageHeader protocol={header.protocol} title={header.title} learnMore={header.learnMore} />
+        <SubPageHeader
+          protocol={header.protocol}
+          title={header.title}
+          item={header.item}
+          learnMore={header.learnMore}
+        />
         <div data-skel-section="page-table">
           <FocusMarketGate keys={marketFocusKeys(header.protocol.chainId, market, focusSource)} what={what}>
             <MarketBody market={market} what={what} />

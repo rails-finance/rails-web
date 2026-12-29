@@ -1144,7 +1144,7 @@ export function FxPoolsOverview({ data }: { data: FxSystemChainResponse }): Reac
 export function FxPoolPage({ data, pool }: { data: FxSystemChainResponse; pool: FxPoolKey }): ReactNode {
   return (
     <MarketPage
-      header={{ protocol: PROTOCOL, title: poolLabel(FX_POOLS[pool]), learnMore }}
+      header={{ protocol: PROTOCOL, item: true, title: poolLabel(FX_POOLS[pool]), learnMore }}
       market={fxPoolModel(data, pool, false)}
       what={`f(x)'s ${poolLabel(FX_POOLS[pool])}`}
       focusSource={FX_POOLS[pool]}
