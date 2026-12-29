@@ -70,14 +70,6 @@ export const explanationNotLoaded = (tokens: readonly UnreadToken[]): string =>
   `Not loaded: the chain didn’t answer for the decimals of ${tokens.map((t) => t.label).join(", ")}, ` +
   `so this event’s amounts can’t be stated yet. The explanation shows once it does.`;
 
-/** The hover line where a total leaves tokens out. */
-export function leftOutTitle(tokens: readonly UnreadToken[]): string {
-  const names = tokens.map((t) => t.address).join(", ");
-  return tokens.length === 1
-    ? `This total leaves out ${names}: the chain didn't answer for its decimals. It is added once it does.`
-    : `This total leaves out ${names}: the chain didn't answer for their decimals. They are added once it does.`;
-}
-
 /** The hover line where figures wait on tokens' decimals. */
 export function decimalsTitle(tokens: readonly UnreadToken[]): string {
   return `The chain didn't answer for the decimals of ${tokens.map((t) => t.address).join(", ")}. The figures show once it does.`;

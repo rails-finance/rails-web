@@ -11,10 +11,6 @@
 // with the waiting cue over the skeleton (ui-jobs 333); where that read fails,
 // that it was not read. A life the one-day rule gives nothing to draw
 // (`flowsLife`) hides the panel; the scrubber stays mounted to say so.
-//
-// Mounted by the position views directly, with no <ChainTruthTower>, so the
-// towers can be removed without removing the scrubber (rails-ops
-// TO-DO-ui-jobs §206).
 
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { FLOWS_PARTS, failedParts, withRetry, type PaneParts } from "@/lib/shared/pane-tabs";

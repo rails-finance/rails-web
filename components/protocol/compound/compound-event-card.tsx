@@ -1,9 +1,9 @@
 "use client";
 
 // Composer: fills the shared event card's slots (components/shared/
-// event-card.tsx; ui-jobs 309) from a Comet event: the head, the Collateral
-// and Debt ledger cells, the rate note and the absorb breakdown as notes, the
-// price row, the explanation and the Learn More modal.
+// event-card.tsx; ui-jobs 309) from a Comet event: the head, the balance
+// sheet or the Collateral and Debt cells, the rate note and the absorb
+// breakdown as notes, the price row, the explanation and the Learn More modal.
 
 import type { RailStrandSide } from "@/lib/shared/rail-map/types";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
@@ -207,8 +207,6 @@ export function CompoundEventCard({
     wallet: event.wallet,
     flows: event.flows,
   });
-  // The collateral and debt cells open into their ledgers where the page ties
-  // its timeline to the Lifetime flows panel.
   const { cells, sheet, ledgers, notes, prices } = useCompoundCells({
     ctx,
     txHash: event.txHash,

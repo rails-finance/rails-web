@@ -1,20 +1,15 @@
-// Lido Lend's explorer adapter: the event page's contract (the market and
-// the account, then the shared rows), its title and its description.
+// The words for one Lido Lend event: its title, and the name and description
+// its address gives the page. An event's address opens the position with that
+// event chosen (lib/shared/event-landing.ts).
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
 import { formatDateLong } from "@/lib/date";
 import { isLidoLendEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
-import { lidoLendMarket, lidoLendMarketHref, WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
+import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
 import { LIDO_LEND_EVENT_LABEL, lidoLendFirstSentence } from "@/lib/lido-lend/words";
 import { lidoLendView } from "@/lib/lido-lend/view";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-export interface LidoLendEventPageInput extends EventPageSlot {
-  marketId: string;
-  account: string;
-}
 
 /** The kind and the amounts the event moved. */
 export function lidoLendEventTitle(event: BaseActivityEvent): EventTitle {
@@ -38,23 +33,3 @@ export function lidoLendEventPageTitle(event: BaseActivityEvent): string {
 export function lidoLendEventPageDescription(account: string, timestamp: number): string {
   return `One event of the Lido Lend position of ${short(account)} on Ethereum, on ${formatDateLong(timestamp)}. See the whole history in the timeline.`;
 }
-
-export const lidoLendExplorer: ExplorerAdapter<LidoLendEventPageInput> = {
-  eventPage: ({ marketId, account, event, ...slot }) => {
-    const m = lidoLendMarket(marketId) ?? WETH_WSTETH_MARKET;
-    return {
-      heading: eventTitleWords(lidoLendEventTitle(event)),
-      title: lidoLendEventTitle(event),
-      facts: [
-        { key: "market", label: "Market", value: `${m.label} on Ethereum`, href: lidoLendMarketHref(m.id) },
-        { key: "account", label: "Account", value: account, mono: true, copy: "Copy the account's address" },
-      ],
-      ...slot,
-      blockNumber: event.blockNumber,
-      txHash: event.txHash,
-      eventId: event.id,
-      description: lidoLendEventPageDescription(account, event.timestamp),
-    };
-  },
-  eventMarkdown: { off: "No Markdown route serves Lido Lend's events yet.", standard: "S140" },
-};

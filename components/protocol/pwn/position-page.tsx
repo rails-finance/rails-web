@@ -16,7 +16,6 @@ import { PwnFlowsNote, pwnFlowsContent } from "@/components/protocol/pwn/pwn-flo
 import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
 import type { usePwnFlows } from "@/hooks/usePwnFlows";
 import { flowCellProv } from "@/lib/pwn/event-provenance";
-import { pwnExplorer } from "@/lib/pwn/explorer";
 import type { AfterRead, AfterSide } from "@/lib/shared/after-event";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
@@ -95,15 +94,6 @@ export function PwnPositionPage({ wallet, heading, overview, view, events, flows
     persistKeyPrefix: "pwn",
     csvExportCeiling: INDEX_ROW_CEILING,
     emptyLabel: "PWN has recorded no event for this loan.",
-    eventPage: (slot) =>
-      pwnExplorer.eventPage({
-        ...slot,
-        // Without the loan's row, the loan the event names.
-        loanId: view?.loanId ?? (isPwnEvent(slot.event) ? slot.event.context.data.loanId : ""),
-        wallet,
-        lender: view?.lender ?? null,
-        borrower: view?.borrower ?? null,
-      }),
     renderCard: (event, meta) =>
       isPwnEvent(event) ? (
         <PwnEventCard

@@ -48,11 +48,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent account page's
-// server half, same params; its client half (`DolomitePositionView`) reads
-// `eventId` from the route and draws the sub-nav and the event's card in page
-// mode with the shared column (`ChainTruthTimeline`'s `eventPage`). The card
-// reads the account's history, so the read is the parent's.
+// An event's address (ui-jobs 236, 1204): the parent account page's server
+// half, same params; its client half (`DolomitePositionView`) reads `eventId`
+// from the route and opens the position with that event chosen
+// (lib/shared/event-landing.ts). The card reads the account's history, so the
+// read is the parent's.
 export default async function DolomiteEventPage({ params, searchParams }: Props) {
   return DolomitePositionPage({ params, searchParams });
 }

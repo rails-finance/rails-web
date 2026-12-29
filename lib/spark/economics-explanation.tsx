@@ -1,4 +1,4 @@
-// Prose for SparkLend's ChainTruthTower Explanation pane and its "?" modal.
+// Prose for SparkLend's lifetime flows Explanation pane and its "?" modal.
 // SparkLend's ledger is Aave V3's reduction under SparkLend's classifier
 // (lib/spark/economics.ts), so its prose is Aave V3's with SparkLend's names:
 // the Spark treasury takes a liquidation's fee, spTokens are the position

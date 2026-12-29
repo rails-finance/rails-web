@@ -20,10 +20,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return alchemixEventMetadata(ALCHEMIX_ETHEREUM, await params, (await searchParams).fixture);
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent position page with
-// the same params. Its client half (`AlchemixPositionView`) reads `eventId`
-// from the route and draws the sub-nav and the event's card in page mode with
-// the shared column (`ChainTruthTimeline`'s `eventPage`).
+// An event's address (ui-jobs 236, 1204): the parent position page with the
+// same params. Its client half (`AlchemixPositionView`) reads `eventId` from
+// the route and opens the position with that event chosen
+// (lib/shared/event-landing.ts).
 export default async function EthereumAlchemixEventPage({ params, searchParams }: Props) {
   return EthereumAlchemixPositionPage({ params, searchParams });
 }

@@ -1,4 +1,4 @@
-// Prose for the Aave-V3-architecture ChainTruthTower's Explanation pane — the
+// Prose for the Aave-V3-architecture lifetime flows' Explanation pane — the
 // V2/V4 grammar (status lead + data-derived bullets) applied to this tier.
 // Shared by every Aave-V3-shaped market: Aave V3 on Ethereum, Aave V3 on Base
 // and Seamless (a fork of the same machine) — only the label in the prose and

@@ -598,7 +598,6 @@ export default function MorphoPositionView({
     <UnseenDebtProvider debts={unlisted} noun="position">
       <MorphoPositionPage
         liveOut={!chainSettled}
-        positionId={positionId}
         market={
           liveView && {
             label: liveView.marketLabel,

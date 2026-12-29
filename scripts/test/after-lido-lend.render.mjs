@@ -59,10 +59,22 @@ const lend = (block, shares) => ({
   row: { ...events[0].context.data, side: "lend", src: "supply", ssh_after: shares, coll_after: "0", debt_after: null },
 });
 const others = lidoLendOtherSideHeld([...own, lend(26550000, "5"), lend(26557000, "0")]);
+// The loan's row with the market's totals missing, so its debt is not known.
+const borrow = events.find((e) => e.context.data.src === "borrow");
+const unread = [undefined, {}].map((held) => {
+  const row = { ...borrow.context.data, debt_before: null, debt_after: null };
+  const coords = { marketId: M.id, account: borrow.wallet, blockNumber: borrow.blockNumber, txHash: borrow.txHash };
+  const sheet = lidoLendSheet({ row, steps: [], held, m: M, coords, label: "Borrow" }, at(borrow.blockNumber));
+  return {
+    debt: sheet.sides.find((s) => s.side === "debt").total,
+    risk: sheet.panels.find((p) => p.panel === "risk").rows.map((r) => [r.value, r.change]),
+  };
+});
 const settled = events.find((e) => e.context.data.src === "settle");
 process.stdout.write(
   JSON.stringify({
     rows,
+    unread,
     others: [...own, { id: "lend-26550000" }, { id: "lend-26557000" }].map((f) => others.has(f.id)),
     both: lidoLendAfter(settled, at(settled.blockNumber), UNIT, others),
     foreign: lidoLendAfter({ context: {} }, { status: "loading" }, UNIT, NONE),

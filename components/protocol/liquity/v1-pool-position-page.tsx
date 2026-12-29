@@ -39,7 +39,7 @@ interface PoolRow {
 }
 
 export interface LiquityV1PoolPositionPageProps<Row extends PoolRow>
-  extends Pick<ChainTruthTimelineProps, "liveWindow" | "eventPage" | "renderCard"> {
+  extends Pick<ChainTruthTimelineProps, "liveWindow" | "renderCard"> {
   wallet: string;
   noun: string;
   /** The page's path, and its listing's. */

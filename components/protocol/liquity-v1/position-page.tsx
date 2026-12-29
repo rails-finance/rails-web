@@ -27,7 +27,6 @@ import { liquityV1RedemptionOutcome } from "@/lib/liquity-v1/economics-explanati
 import { liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 import { eventPriceProv } from "@/lib/liquity-v1/event-provenance";
 import { liquityV1Modal } from "@/lib/liquity-v1/event-templates";
-import { liquityV1Explorer } from "@/lib/liquity-v1/explorer";
 import { tellLiquityV1Event } from "@/lib/liquity-v1/export-events";
 import { protocolPriceProv } from "@/lib/liquity-v1/position-provenance";
 import { LIQUITY_V1_REDEMPTION_RUNS } from "@/lib/liquity-v1/timeline-runs";
@@ -109,11 +108,6 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
     csvExportCeiling: INDEX_ROW_CEILING,
     // The event card's persist prefix: a landed card opens on its first mount.
     persistKeyPrefix: "liquity-v1",
-    eventPage: (slot) =>
-      liquityV1Explorer.eventPage({
-        ...slot,
-        wallet,
-      }),
     closed: view ? closed : undefined,
     tl: t.tl,
     runs: LIQUITY_V1_REDEMPTION_RUNS,

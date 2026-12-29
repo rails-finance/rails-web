@@ -1,8 +1,8 @@
-// The event page: the parent position page's server half, same params; its
-// client half reads `eventId` from the route and draws the event's card in
-// page mode with the shared column (`ChainTruthTimeline`'s `eventPage`). An
-// activation step attached to its core action (lib/lido-lend/same-tx.ts) has
-// no page of its own: its id redirects (307) to the action's page.
+// An event's address: the parent position page's server half, same params; its
+// client half reads `eventId` from the route and opens the position with that
+// event chosen (lib/shared/event-landing.ts). An activation step attached to
+// its core action (lib/lido-lend/same-tx.ts) has no page of its own: its id
+// redirects (307) to the action's page.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { decodeEventId, eventMetadata } from "@/lib/shared/page-metadata";
