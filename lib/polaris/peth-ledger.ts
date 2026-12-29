@@ -17,7 +17,7 @@
 // its block: each is labelled a valuation and never added into ETH out (Miles,
 // 27 Nov 2026; the equity-at-the-feed ruling, TO-DO-polaris-scoping §10).
 
-import { numberText } from "../utils/format.ts";
+import { numberText, TINY_AMOUNT_FLOOR, TINY_AMOUNT_FLOOR_TEXT } from "../utils/format.ts";
 import type {
   PethEffect,
   PethLedgerLine,
@@ -163,7 +163,10 @@ export interface PethTokenNames {
   others?: Record<string, { symbol: string; address: string }>;
 }
 
-const NATIVE = ["0x0000000000000000000000000000000000000000", "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"];
+/** Native ETH by the address the shared icon draws its mark for
+ *  (asset-roster.ts `NATIVE`); WETH's own address draws WETH's. */
+export const NATIVE_ETH = { symbol: "ETH", address: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" };
+const NATIVE = ["0x0000000000000000000000000000000000000000", NATIVE_ETH.address];
 
 /** A line's token as a symbol and address; an LP token names its venue's
  *  pool, and an address the deployment does not name stays an address. */
@@ -187,7 +190,7 @@ export function pethLineToken(
   if (t === names.weth.address) return names.weth;
   for (const n of [names.peth, names.fpeth, names.vpeth, names.svpeth])
     if (n && t === n.address.toLowerCase()) return n;
-  if (NATIVE.includes(t)) return { symbol: "ETH", address: names.weth.address };
+  if (NATIVE.includes(t)) return NATIVE_ETH;
   const other = names.others?.[t];
   if (other) return other;
   return { symbol: `${t.slice(0, 6)}…${t.slice(-4)}`, address: t };
@@ -458,14 +461,19 @@ const listWords = (xs: string[]): string =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 /** A raw amount (18 decimals unless `decimals` says otherwise) as the row,
- *  its prose and the rail map write it: four significant digits below one,
- *  up to four places from one. */
+ *  the rail map write it: four significant digits below one, up to four
+ *  places from one, and "<0.000001" for less than that. */
 export function pethAmountText(raw: bigint, decimals = 18): string {
   const a = raw < ZERO ? -raw : raw;
   const n = decimals === 18 ? units(a) : Number(a) / 10 ** decimals;
   if (n === 0) return "0";
+  if (n < TINY_AMOUNT_FLOOR) return TINY_AMOUNT_FLOOR_TEXT;
   return n >= 1 ? numberText(n, { maximumFractionDigits: 4 }) : numberText(n, { maximumSignificantDigits: 4 });
 }
+
+/** The same in a sentence: "under 0.000001" for less than that. */
+export const pethAmountWords = (raw: bigint): string =>
+  pethAmountText(raw).replace(TINY_AMOUNT_FLOOR_TEXT, "under 0.000001");
 
 /** The row's Explanation bullets, one fact each. */
 export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[] {
@@ -503,12 +511,12 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
     [big(r.vpeth_delta_raw), names.vpeth.symbol, "vpeth"],
   ] as const) {
     const raw = gross(token, delta);
-    if (raw > ZERO) out.push(`${pethAmountText(raw)} ${sym} reached this address.`);
-    if (raw < ZERO) out.push(`${pethAmountText(raw)} ${sym} left this address.`);
+    if (raw > ZERO) out.push(`${pethAmountWords(raw)} ${sym} reached this address.`);
+    if (raw < ZERO) out.push(`${pethAmountWords(raw)} ${sym} left this address.`);
   }
   if (change.length > 0)
     out.push(
-      `The Swap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
+      `The Swap router returned ${listWords(change.map((l) => `${pethAmountWords(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
     );
   // ETH in and ETH out count only Swap router trades into or out of pETH or fpETH (Miles,
   // 27 Nov 2026): a Swap router trade into or out of vpETH or a stablecoin is a separate
@@ -519,27 +527,27 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   const ethLike = (t: string) => NATIVE.includes(lc(t)) || lc(t) === names.weth.address;
   const notPeth = (t: string) => lc(t) !== names.peth.address && lc(t) !== names.fpeth.address;
   const symbolOf = (t: string) => pethLineToken(lc(t), names, {}).symbol;
-  if (ethIn > ZERO) out.push(`This address paid ${pethAmountText(ethIn)} ETH, counted in ETH in.`);
+  if (ethIn > ZERO) out.push(`This address paid ${pethAmountWords(ethIn)} ETH, counted in ETH in.`);
   if (r.zap && ethLike(r.zap.token_in) && notPeth(r.zap.token_out) && !ethLike(r.zap.token_out))
     out.push(`This Swap router trade to ${symbolOf(r.zap.token_out)} is in no ETH figure or valuation.`);
-  if (ethOut > ZERO) out.push(`This address received ${pethAmountText(ethOut)} ETH, counted in ETH out.`);
+  if (ethOut > ZERO) out.push(`This address received ${pethAmountWords(ethOut)} ETH, counted in ETH out.`);
   if (r.zap && ethLike(r.zap.token_out) && notPeth(r.zap.token_in) && !ethLike(r.zap.token_in))
     out.push(`This Swap router trade from ${symbolOf(r.zap.token_in)} is in no ETH figure or valuation.`);
-  if (fee > ZERO) out.push(`The curve took ${pethAmountText(fee)} ${P} as its fee.`);
+  if (fee > ZERO) out.push(`The curve took ${pethAmountWords(fee)} ${P} as its fee.`);
   const v = r.valuation;
   if (v) {
     if (!v.price_at_block_filled) out.push("This transaction's valuation is not stated yet.");
     else if (v.kind === "psm_mint" && v.eth_raw != null)
       out.push(
-        `The stablecoin minted was worth ${pethAmountText(big(v.eth_raw))} ETH then, which ETH out does not count.`,
+        `The stablecoin minted was worth ${pethAmountWords(big(v.eth_raw))} ETH then, which ETH out does not count.`,
       );
     else if (v.kind === "polar_conversion" && v.eth_raw != null)
       out.push(
-        `The ${P} given up was worth ${pethAmountText(big(v.eth_raw))} ETH at the floor then, which ETH out does not count.`,
+        `The ${P} given up was worth ${pethAmountWords(big(v.eth_raw))} ETH at the floor then, which ETH out does not count.`,
       );
     else if (v.kind === "peth_arrival" && v.eth_at_spot_raw != null && v.eth_at_floor_raw != null)
       out.push(
-        `The ${P} that arrived with no ETH paid was worth ${pethAmountText(big(v.eth_at_spot_raw))} ETH at spot and ${pethAmountText(big(v.eth_at_floor_raw))} ETH at the floor then.`,
+        `The ${P} that arrived with no ETH paid was worth ${pethAmountWords(big(v.eth_at_spot_raw))} ETH at spot and ${pethAmountWords(big(v.eth_at_floor_raw))} ETH at the floor then.`,
       );
   }
   return out;

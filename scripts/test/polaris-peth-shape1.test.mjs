@@ -66,6 +66,8 @@ const beforeNames = (s) =>
     .replaceAll(' data-anatomy="T2.4"', "")
     // A link that leaves Rails draws its arrow as an icon (out-arrow.tsx).
     .replace(/(?:<!-- -->)? <svg\b[^>]*data-out-arrow=""[^>]*>.*?<\/svg>/g, " ↗")
+    // An amount named ETH draws ETH's mark, where it drew WETH's (28 Dec 2026).
+    .replaceAll("/icons/tokens/eth.png", "/icons/tokens/weth.png")
     // An asset's popover button names what it opens (28 Dec 2026).
     .replaceAll(' aria-haspopup="dialog"', "")
     // A cluster of icons names its assets for a position's copy (ui-jobs 1244).
