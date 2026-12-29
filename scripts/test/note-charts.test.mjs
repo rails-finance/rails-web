@@ -50,14 +50,14 @@ for (const [where, width] of LAYOUTS) {
       const r = await read();
       assert.deepEqual(r.tags, ["Collateral $22K", "Debt $5.0K"]);
       assert.equal(r.bars, "19");
-      assert.equal(r.note, `charts at ${day}`);
+      assert.equal(r.note, `Chart shows ${day}`);
       assert.equal(r.axis, day);
       assert.equal(r.glide, 20, "the scrubber stays on the note's day");
       // On to the event of that day: its close.
       await run("step", 1);
       const e = await read();
       assert.deepEqual([e.tags[0], e.bars, e.glide, e.axis], ["Collateral $88K", "20", 20, null]);
-      assert.doesNotMatch(e.note ?? "", /charts at \d/);
+      assert.doesNotMatch(e.note ?? "", /Chart shows \d/);
       await ctx.close();
     },
   );
@@ -67,7 +67,7 @@ for (const [where, width] of LAYOUTS) {
     assert.match(figures.figures[0], /\$21,500$/);
     const r = await read();
     assert.deepEqual([r.tags[0], r.bars, r.glide, r.axis], ["Collateral $22K", "15", 15, null]);
-    assert.match(r.note, /at the day’s close$/);
+    assert.match(r.note, /^Chart shows the day’s close$/);
     await ctx.close();
   });
 
@@ -76,7 +76,7 @@ for (const [where, width] of LAYOUTS) {
     assert.match(figures.none, /— That day has not closed yet/);
     const r = await read();
     assert.deepEqual(r.tags, ["Collateral —", "Debt —"]);
-    assert.match(r.note, /^no close yet for /);
+    assert.match(r.note, /^No close yet for /);
     assert.equal(r.noClose, r.note);
     await ctx.close();
   });
@@ -85,7 +85,7 @@ for (const [where, width] of LAYOUTS) {
     const event = await open(width, [0, 20, 3], "e0");
     const r = await event.read();
     assert.deepEqual([r.tags, r.bars, r.glide, r.axis], [["Collateral $88K", "Debt $5.0K"], "20", 20, null]);
-    assert.match(r.note, /at the day’s close$/);
+    assert.match(r.note, /^Chart shows the day’s close$/);
     await event.ctx.close();
     const live = await open(width, [-1, 30, 3, { live: true }]);
     const l = await live.read();
@@ -103,7 +103,7 @@ test(
     await page.mouse.click(box.x + 40, box.y + 30);
     const pressed = await read();
     assert.notEqual(pressed.axis, first.axis);
-    assert.equal(pressed.note, `charts at ${pressed.axis}`);
+    assert.equal(pressed.note, `Chart shows ${pressed.axis}`);
     assert.equal(pressed.glide, 20);
     const line = await page
       .locator("[data-chart-day]")

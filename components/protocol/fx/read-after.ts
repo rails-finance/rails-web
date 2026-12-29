@@ -54,13 +54,13 @@ export function fxAfter(
   unit: FlowUnit,
   at: readonly BaseActivityEvent[],
 ): AfterRead {
-  if (!isFxEvent(event) || !moves(event)) return none("not stated by this event");
-  if (at.at(-1)?.txHash !== event.txHash) return none("several transactions at once");
+  if (!isFxEvent(event) || !moves(event)) return none("this event does not state the position after it");
+  if (at.at(-1)?.txHash !== event.txHash) return none("the position has several transactions in its block");
   const ctx = event.context.data;
   const { after } = fxBeforeAfter(state, event.blockNumber);
   const coords = fxCoordsOf(ctx, event.txHash, event.blockNumber);
   const stated = after || !goesOn(event, at) ? fxStated(ctx, after, coords) : null;
-  if (!stated) return none("position not read");
+  if (!stated) return none("the position after this event was not read");
   const symbol = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool].normalizedSymbol : ctx.poolSymbol;
   const { coll, debt, collUsd, debtUsd } = stated;
   if (coll > 0 && !collUsd) return { status: "none", unpriced: [symbol] };

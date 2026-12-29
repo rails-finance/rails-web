@@ -19,9 +19,10 @@ import { polarisEchoCoords } from "./polaris-event-explainer";
 
 /** The CDP right after `event`, `scale` being the chart's unit. */
 export function polarisAfter(d: PolarisDeployment, event: BaseActivityEvent, scale: number): AfterRead {
-  if (!isPolarisEvent(event)) return { status: "none", why: "not stated by this event" };
+  if (!isPolarisEvent(event)) return { status: "none", why: "this event does not state the position after it" };
   const ctx = event.context.data;
-  if (ctx.newColl == null || ctx.newDebt == null) return { status: "none", why: "not stated by this event" };
+  if (ctx.newColl == null || ctx.newDebt == null)
+    return { status: "none", why: "this event does not state the position after it" };
   const coll = Number(ctx.newColl);
   const debt = Number(ctx.newDebt);
   const price = ctx.priceAtBlock;

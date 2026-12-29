@@ -12,7 +12,7 @@ const got = JSON.parse(
     { cwd: fileURLToPath(new URL("../../", import.meta.url)), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   ),
 );
-const UNSTATED = { status: "none", why: "not stated by this event" };
+const UNSTATED = { status: "none", why: "this event does not state the position after it" };
 const row = (name, block, kind) => got.rows[name].find((r) => r.block === block && r.kind === kind);
 /** WETH in ten-thousandths, ZCHF in tenths: the chart's grains here. */
 const held = ({ after }) => [after.sides.collateral.usd / 10_000, after.sides.debt.usd / 10];

@@ -19,7 +19,7 @@ import { makerCoords, makerPriceAt, makerTotals, statesVault } from "./makerdao-
 /** The vault right after `event`, as its figures total it. */
 export function makerAfter(event: BaseActivityEvent, held: MakerIlkAt | undefined): AfterRead {
   if (!isMakerDAOEvent(event) || !statesVault(event.context.data))
-    return { status: "none", why: "not stated by this event" };
+    return { status: "none", why: "this event does not state the position after it" };
   const ctx = event.context.data;
   const totals = makerTotals(ctx, makerPriceAt(ctx, held, makerCoords(event, ctx)), held?.priceCap ?? null);
   const side = (total: (typeof totals)["collateral" | "debt"], symbol: string, amount: number) => ({

@@ -26,7 +26,7 @@ const priced = (event: BaseActivityEvent): boolean =>
 
 /** The Trove right after `event`, as its figures total it. */
 export function liquityV1After(event: BaseActivityEvent, read: LiquityV1EventRead | null): AfterRead {
-  if (!isLiquityV1Event(event)) return { status: "none", why: "not stated by this event" };
+  if (!isLiquityV1Event(event)) return { status: "none", why: "this event does not state the position after it" };
   const ctx = event.context.data;
   const { collAfter, debtAfter } = sidesOf(ctx);
   const { txHash, blockNumber, wallet } = event;

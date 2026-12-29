@@ -69,12 +69,12 @@ test("Morpho: on every event the chart's debt over its collateral is the LTV its
 
 test("Morpho: with no read or no price the day's close stands, with the reason", () => {
   assert.equal(got.loading, null);
-  assert.deepEqual(got.failed, none("position not read"));
+  assert.deepEqual(got.failed, none("the position after this event was not read"));
   assert.deepEqual(got.noPrice, { status: "none", unpriced: ["wstETH"] });
-  assert.deepEqual(got.hidden, none("a debt its events do not show"));
-  assert.deepEqual(got.noInterest, none("its Figures state no total"));
-  assert.deepEqual(got.unscaled, none("wstETH not loaded"));
-  assert.deepEqual(got.both, none("its Figures state no total"));
+  assert.deepEqual(got.hidden, none("the position has a debt its events do not show"));
+  assert.deepEqual(got.noInterest, none("the event's Figures state no total"));
+  assert.deepEqual(got.unscaled, none("wstETH was not loaded"));
+  assert.deepEqual(got.both, none("the event's Figures state no total"));
 });
 
 test("Morpho: an emptied position and a supply need no price", () => {

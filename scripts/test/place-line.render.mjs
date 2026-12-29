@@ -1,5 +1,5 @@
 // Run by scripts/test/place-line.test.mjs through tsx.
-const { chartsNote, placeWords } = await import("@/lib/shared/place-line");
+const { chartShows, placeWords } = await import("@/lib/shared/place-line");
 const { priceFallText } = await import("@/lib/shared/price-fall");
 
 const ts = Date.UTC(2026, 10, 20, 17, 6) / 1000;
@@ -9,20 +9,7 @@ const run = { lo: 3, hi: 5, ts: null, from: ts - 10 * 86_400, to: ts };
 console.log(
   JSON.stringify({
     ts,
-    charts: [
-      chartsNote({ time: null, note: "figures at today" }, null),
-      chartsNote({ time: null, note: "at the day’s close" }, null),
-      chartsNote({ time: null, note: "at the day’s close" }, "4 Apr '26"),
-      chartsNote({ time: null }, "4 Apr '26"),
-      chartsNote({ time: null }, null, true),
-      chartsNote({ time: null }, "4 Apr '26", true),
-      chartsNote({ time: ts }, null),
-      chartsNote({ time: ts }, "4 Apr '26"),
-      chartsNote({ time: ts, note: "after its liquidation" }, null),
-      chartsNote({ time: null, note: "at the day’s close: position not read" }, null),
-      chartsNote({ time: ts, without: "without MORPHO" }, null),
-      chartsNote({ time: ts, without: "without MORPHO" }, "4 Apr '26"),
-    ],
+    shows: ["Today", "Today, estimated", "As of 7 Dec '26", "4 Apr '26", "Close", "Last redemption"].map(chartShows),
     event: Object.fromEntries(
       ["chart", "activity", "figures", "map"].map((t) => [
         t,
@@ -44,6 +31,7 @@ console.log(
       figures: placeWords(run, "figures", null, "Today"),
       chartToday: placeWords(run, "chart", null, "Today"),
       chart: placeWords(run, "chart", day, "3 Dec '26"),
+      lastDay: placeWords(run, "chart", Math.floor(ts / 86_400), "20 Nov '26"),
     },
     after: {
       event: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: null } }),
@@ -55,8 +43,19 @@ console.log(
       without: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", {
         after: { why: null, without: "without MORPHO" },
       }),
-      failed: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: { why: "position not read" } }),
-      failedToday: placeWords(one, "chart", null, "Today", { after: { why: "position not read" } }),
+      reading: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", { after: "reading" }),
+      feeWithout: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", {
+        after: { why: null, of: "its liquidation", without: "without MORPHO" },
+      }),
+      failedGroup: placeWords(run, "chart", Math.floor(ts / 86_400), "20 Nov '26", {
+        after: { why: "the position after this event was not read" },
+      }),
+      failed: placeWords(one, "chart", Math.floor(ts / 86_400), "20 Nov '26", {
+        after: { why: "the position after this event was not read" },
+      }),
+      failedToday: placeWords(one, "chart", null, "Today", {
+        after: { why: "the position after this event was not read" },
+      }),
     },
     falls: [
       priceFallText(1000, 55),

@@ -23,7 +23,7 @@ export interface FluidChartUnit {
   borrower: boolean;
 }
 
-const UNSTATED = "not stated by this event";
+const UNSTATED = "this event does not state the position after it";
 const none = (why: string): AfterRead => ({ status: "none", why });
 
 /** The position right after `event`, in the chart's unit. An amount whose

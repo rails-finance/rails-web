@@ -35,9 +35,9 @@ export function llamalendAfter(
   user: string,
   at: readonly BaseActivityEvent[],
 ): AfterRead {
-  if (!isLlamalendEvent(event) || !moves(event)) return none("not stated by this event");
-  if (at.at(-1)?.txHash !== event.txHash) return none("several transactions at once");
-  if (!state) return none("position not read");
+  if (!isLlamalendEvent(event) || !moves(event)) return none("this event does not state the position after it");
+  if (at.at(-1)?.txHash !== event.txHash) return none("the position has several transactions in its block");
+  if (!state) return none("the position after this event was not read");
   const ctx = event.context.data;
   const f = llamalendEventFigures(ctx, state);
   const { collAfter, convAfter, debtAfter, priceAfter } = f;

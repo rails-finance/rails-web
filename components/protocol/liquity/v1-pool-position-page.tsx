@@ -149,7 +149,8 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
         useMemo((): AfterRead | null => {
           if (!event || !unit) return null;
           const at = after(event.id);
-          if (!at?.side.totalAmount?.info) return { status: "none", why: "not stated by this event" };
+          if (!at?.side.totalAmount?.info)
+            return { status: "none", why: "this event does not state the position after it" };
           const amount = units(big(at.raw));
           const usd = amount * 10 ** unit.scale;
           return {

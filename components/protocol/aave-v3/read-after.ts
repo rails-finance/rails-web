@@ -80,11 +80,11 @@ export function useStateReadAfter(
         return useMemo((): AfterRead | null => {
           if (!event) return null;
           // Its Figures state no total either: the read is of the whole block.
-          if (shared) return none("several transactions at once");
+          if (shared) return none("the position has several transactions in its block");
           // A fixture that holds no position reads answers none.
-          if (unread) return none("position not read");
+          if (unread) return none("the position after this event was not read");
           if (!got || got.status === "loading") return null;
-          if (got.status === "unavailable") return none("position not read");
+          if (got.status === "unavailable") return none("the position after this event was not read");
           const state = got.data;
           // The index's sums leave out a debt that only the Pool states.
           if (unseen && state.sources.balances === "scaled-deltas") return none(UNSEEN_DEBT);

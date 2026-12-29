@@ -682,7 +682,8 @@ export function aaveV4After(ctx: AaveV4Context, block: number, debtMissing: bool
   // It has no sheet (`aaveV4Sheet`).
   if (ctx.eventType === "collateral_toggle") return { status: "none", why: NO_TOTAL };
   if (ctx.otherPosition) return { status: "none", why: "it moved another account's position" };
-  if (!statesSide(ctx, "supply") || !statesSide(ctx, "debt")) return { status: "none", why: "position not read" };
+  if (!statesSide(ctx, "supply") || !statesSide(ctx, "debt"))
+    return { status: "none", why: "the position after this event was not read" };
   const sideOf = (side: FlowSide) => ({
     total: totalAfter(ctx, side, block).stated,
     assets: holdingsOf(ctx, side === "collateral" ? "supply" : "debt").map((h) => {

@@ -74,6 +74,6 @@ test("no price keeps the day's close: none read, or none asked for by the event'
 test("a row states no total while another side of the position holds something", () => {
   // The deposit and the loan, then a supply; the settlement; the supply is withdrawn, and a last deposit.
   assert.deepEqual(got.others, [false, false, true, false, true, true]);
-  assert.deepEqual(got.both, { status: "none", why: "its Figures state no total" });
-  assert.deepEqual(got.foreign, { status: "none", why: "not stated by this event" });
+  assert.deepEqual(got.both, { status: "none", why: "the event's Figures state no total" });
+  assert.deepEqual(got.foreign, { status: "none", why: "this event does not state the position after it" });
 });

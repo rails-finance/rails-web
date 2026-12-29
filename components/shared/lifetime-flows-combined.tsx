@@ -50,6 +50,7 @@ import { PlaceLine } from "@/components/shared/pane-place-line";
 import { ReadAfterContext } from "@/components/shared/chart-after";
 import { isAt, sideAfter, type AfterSides } from "@/lib/shared/after-event";
 import { noneWords } from "@/lib/shared/after-totals";
+import { chartShows } from "@/lib/shared/place-line";
 import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -1429,7 +1430,7 @@ export function CombinedFlows({
       )}
       {noClose && !outside && (
         <p
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-rb-200 bg-raised px-2 py-1 text-xs font-medium text-rb-500 shadow-sm first-letter:uppercase dark:border-rb-700"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-rb-200 bg-raised px-2 py-1 text-xs font-medium text-rb-500 shadow-sm dark:border-rb-700"
           data-flow-no-close=""
           data-anatomy="F3.4"
         >
@@ -1616,6 +1617,8 @@ export function CombinedFlows({
       </StripSlider>
     </div>
   );
+  const eventDay = paneAt && Math.min(Math.floor(paneAt.to / 86_400), today);
+  const away = eventDay != null && eventDay !== curDay && eventDay >= startDay;
   // Protocol activity: its own chart on the chart's time axis, while the
   // charts are shown.
   const placeLine = split ? (
@@ -1626,19 +1629,19 @@ export function CombinedFlows({
       start={startDay}
       last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
       after={
-        eventAfter &&
-        (eventAfter.read.status === "none"
-          ? { why: noneWords(eventAfter.read, model) }
-          : {
-              why: null,
-              of: eventAfter.read.of,
-              without: eventAfter.read.sides.collateral.without,
-            })
+        eventAfter?.read.status === "reading"
+          ? "reading"
+          : eventAfter &&
+            (eventAfter.read.status === "none"
+              ? { why: noneWords(eventAfter.read, model) }
+              : {
+                  why: null,
+                  of: eventAfter.read.of,
+                  without: eventAfter.read.sides.collateral.without,
+                })
       }
-      chartsAt={readWord && read.live ? readWord.toLowerCase() : readWord}
-      noteCharts={
-        noClose ?? (pressed == null && readWord ? `charts at ${read.live ? readWord.toLowerCase() : readWord}` : null)
-      }
+      away={away}
+      chartShows={noClose ?? (readWord && chartShows(readWord))}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}
     />

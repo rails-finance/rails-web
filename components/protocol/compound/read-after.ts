@@ -36,7 +36,7 @@ export function compoundAfter(event: BaseActivityEvent, rp: CompoundFlowReplay, 
           unsettled: "",
         })
       : undefined;
-  if (!sheet) return { status: "none", why: "not stated by this event" };
+  if (!sheet) return { status: "none", why: "this event does not state the position after it" };
   const [collateral, debt] = (["collateral", "debt"] as const).map((side) => ({
     total: sheet.sides.find((s) => s.side === side)!.total,
     assets: sideAt(rp, r, side)
@@ -54,7 +54,9 @@ export const useCompoundReadAfter = (rp: CompoundFlowReplay | null, read: FlowsR
         const debtMissing = useUnseenDebt() != null;
         return useMemo(() => {
           if (!event || (!rp && read === "reading")) return null;
-          return rp ? compoundAfter(event, rp, debtMissing) : { status: "none", why: "position not read" };
+          return rp
+            ? compoundAfter(event, rp, debtMissing)
+            : { status: "none", why: "the position after this event was not read" };
           // The replay can land, or grow, with the event already chosen.
         }, [event, debtMissing, rp, read]);
       },

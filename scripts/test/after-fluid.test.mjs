@@ -53,7 +53,7 @@ test("on every event the chart's balances are its Figures', and its debt over it
   let owing = 0;
   for (const { id, kind, ratio, totals, after } of got.rows) {
     if (kind === "mint" || kind === "transfer") {
-      assert.deepEqual(after, none("not stated by this event"), id);
+      assert.deepEqual(after, none("this event does not state the position after it"), id);
       continue;
     }
     assert.equal(after.status, "ready", id);
@@ -79,7 +79,7 @@ test("events in one block each take their row, in the order of their logs", () =
     [units(liquidation.after.sides.collateral), units(liquidation.after.sides.debt)],
     [400_000, 200_000],
   );
-  assert.deepEqual(transfer.after, none("not stated by this event"));
+  assert.deepEqual(transfer.after, none("this event does not state the position after it"));
 });
 
 test("with no price at the event the day's close stands, and the reason leaves room for the line's nearby price", () => {
@@ -87,9 +87,9 @@ test("with no price at the event the day's close stands, and the reason leaves r
   assert.deepEqual(got.near.after, { status: "none", unpriced: ["WBTC"] });
   // The last is on a chart where no event has a price.
   assert.deepEqual(got.said, [
-    "no price for WBTC at this event",
-    "no price for WBTC at this event",
-    "no price for WBTC",
+    "there is no price for WBTC at this event",
+    "there is no price for WBTC at this event",
+    "there is no price for WBTC",
   ]);
   assert.ok(
     got.lineSays.some((s) => s.startsWith("WBTC priced at the vault oracle's price of 15 Nov 2025, the nearest")),

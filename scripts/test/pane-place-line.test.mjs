@@ -3,15 +3,19 @@
 // Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
-const [browser, js] = await Promise.all([launch(), bundle("pane-place-line.dom.tsx")]);
+const [browser, js, css] = await Promise.all([
+  launch(),
+  bundle("pane-place-line.dom.tsx"),
+  stylesheet(["../components/shared/pane-place-line.tsx"]),
+]);
 after(() => browser?.close());
 const opts = { skip: browser ? false : "Chromium did not start" };
 
 /** Mounts the page, then reads it after each press. */
-async function walk(args, presses = []) {
-  const { page, ctx } = await openPage(browser, { html: shell("body{margin:0}"), js });
+async function walk(args, presses = [], styles = "body{margin:0}") {
+  const { page, ctx } = await openPage(browser, { html: shell(styles), js });
   try {
     await page.evaluate((a) => window.t.mount(...a), args);
     const out = [await page.evaluate(() => window.t.read())];
@@ -78,13 +82,34 @@ test("with no chart drawn the Chart tab's line gives the date, and no note on it
     assert.match(none.word, /^15 Nov '23/);
   }
   const [drawn] = await walk([["e0"], false, "day", { chart: "drawn" }]);
-  assert.equal(drawn.note, "at the day’s close");
+  assert.equal(drawn.note, "Chart shows the day’s close");
   // Over the timeline the note stands under the event's date.
   const [below] = await walk([["e0"], false, "day", { chart: why, over: true }]);
   assert.equal(below.note, null);
   const [charted] = await walk([["e0"], false, "day", { chart: "drawn", over: true }]);
-  assert.equal(charted.note, "charts at the day’s close");
+  assert.equal(charted.note, "Chart shows the day’s close");
 });
+
+test(
+  "over the timeline the head is one height, with no line for the event's position and none while it is read",
+  opts,
+  async () => {
+    const over = { chart: "drawn", over: true };
+    const head = async (after) => (await walk([["e0"], false, "day", { ...over, after }], [], css))[0];
+    const [close, reading, ready, without] = [
+      await head(undefined),
+      await head("reading"),
+      await head({ why: null }),
+      await head({ why: null, without: "without MORPHO" }),
+    ];
+    assert.deepEqual(
+      [close, reading, ready, without].map((r) => r.note),
+      ["Chart shows the day’s close", null, null, "Chart leaves out MORPHO"],
+    );
+    assert.ok(close.head > 0);
+    assert.deepEqual([reading.head, ready.head, without.head], [close.head, close.head, close.head]);
+  },
+);
 
 test("Activity, whose series needs the chart, gives the event's date and time with no chart drawn", opts, async () => {
   const why = { why: "No chart is drawn, because the history was not read." };

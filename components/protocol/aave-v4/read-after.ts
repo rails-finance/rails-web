@@ -19,7 +19,7 @@ export const AAVE_V4_READ_AFTER: ReadAfter = {
       if (!event) return null;
       return isAaveV4Event(event)
         ? aaveV4After(event.context.data, event.blockNumber, debtMissing)
-        : { status: "none", why: "not stated by this event" };
+        : { status: "none", why: "this event does not state the position after it" };
     }, [event, debtMissing]);
   },
 };

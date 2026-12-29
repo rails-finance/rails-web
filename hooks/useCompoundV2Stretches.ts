@@ -44,6 +44,8 @@ export interface CardAccount {
 export interface CompoundV2Stretches {
   /** The account at an event, or where its read stands. */
   at: (id: string) => CardAccount | FlowsRead;
+  /** Whether its read was made: until then `at` says "reading" too. */
+  asked: (id: string) => boolean;
   /** Reads it, if it is not in hand. */
   read: (event: BaseActivityEvent) => void;
 }
@@ -189,6 +191,7 @@ export function useCompoundV2Stretches({
       on && !none
         ? {
             read,
+            asked: (id) => got.current.has(id),
             at: (id) => {
               const s = got.current.get(id);
               if (s == null) return "reading";

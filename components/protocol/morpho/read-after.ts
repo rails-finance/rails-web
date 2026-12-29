@@ -38,9 +38,11 @@ export function morphoAfter(
   unit: FlowUnit,
   debtMissing: boolean,
 ): AfterRead | null {
-  if (!isMorphoEvent(event)) return none("not stated by this event");
+  if (!isMorphoEvent(event)) return none("this event does not state the position after it");
   // A token whose decimals did not load has no scale.
-  if (event.decimalsUnread?.length) return none(`${listWords(event.decimalsUnread.map((x) => x.label))} not loaded`);
+  const unread = event.decimalsUnread ?? [];
+  if (unread.length > 0)
+    return none(`${listWords(unread.map((x) => x.label))} ${unread.length > 1 ? "were" : "was"} not loaded`);
   const ctx = event.context.data;
   const { collateralSymbol, loanSymbol } = ctx;
   const grain = 10 ** unit.scale;
@@ -73,7 +75,7 @@ export function morphoAfter(
       sides: { collateral: side(collateralSymbol, 0, 0, collateralAfterProv(collateralSymbol, coords)), debt },
     };
   if (read.status === "loading") return null;
-  if (read.status === "miss") return none("position not read");
+  if (read.status === "miss") return none("the position after this event was not read");
   const at = morphoHealthMove(ctx, read, event.blockNumber);
   if (!at) return { status: "none", unpriced: [collateralSymbol] };
   const block = at.priceBlock.toLocaleString("en-US");

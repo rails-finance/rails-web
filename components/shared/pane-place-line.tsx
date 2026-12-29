@@ -6,14 +6,14 @@
 // flows) has the list's, which steps by the rows alone.
 
 import { nextEnd, type ListHides } from "@/lib/shared/step-end";
-import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { TODAY_CARD, useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { dayStamp } from "@/components/shared/flow-day-mark";
 import { KEEP_PANEL } from "@/components/shared/lifetime-flows-tip";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { chartsNote, placeWords, type PlaceAfter } from "@/lib/shared/place-line";
+import { placeWords, type PlaceAfter } from "@/lib/shared/place-line";
 import type { PaneTab } from "@/lib/shared/pane-tabs";
 
 /** The place in words (`placeWords`): the cursor's day on the Chart
@@ -34,9 +34,9 @@ export function PlaceLine({
   start,
   last = null,
   after = null,
-  chartsAt = null,
+  away = false,
+  chartShows = null,
   chartsMark = null,
-  noteCharts = null,
   steps,
 }: {
   /** The strip's line, or the list's where the page draws no strip. */
@@ -49,13 +49,14 @@ export function PlaceLine({
   last?: number | null;
   /** What the Chart tab states of the event itself (`placeWords`). */
   after?: PlaceAfter | null;
-  /** Over the timeline, the day pressed on the event's charts, in words. */
-  chartsAt?: string | null;
+  /** The cursor is on another day than the event's. */
+  away?: boolean;
+  /** What the charts show where another day than the line's is chosen on them:
+   *  the one pressed over the timeline, or a market note's ("Chart shows
+   *  28 Sep '26"). */
+  chartShows?: string | null;
   /** The mark on the charts' figures there: an old price, a repricing. */
   chartsMark?: ReactNode;
-  /** What the charts show with a market note chosen, where it is another day
-   *  than the note's ("charts at 28 Sep '26"). */
-  noteCharts?: string | null;
   steps: ReactNode;
 }) {
   const pane = useEventPane();
@@ -68,6 +69,15 @@ export function PlaceLine({
   }, [pane, drawnBy]);
   const at = useEventPaneState((s) => s.at);
   const side = useEventPaneState((s) => s.place === "side");
+  // A step moves the cursor after the event, so nothing is said of the charts on the way. Beside the timeline
+  // the reader can leave it on another day; over it the cursor always arrives.
+  const [stood, setStood] = useState<typeof at>(null);
+  useEffect(() => {
+    if (!away || !side) return;
+    const t = window.setTimeout(() => setStood(at), 300);
+    return () => window.clearTimeout(t);
+  }, [away, side, at]);
+  const moving = away && (!side || stood !== at);
   const seat = useEventPaneState((s) => s.slots.place);
   const stepsSeat = useEventPaneState((s) => s.slots.steps);
   const dock = useEventPaneState((s) => s.slots.dockPlace);
@@ -88,11 +98,9 @@ export function PlaceLine({
       ? EARLY_NOTE[early]
       : noMatch != null
         ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
-        : of === "chart" && !side
+        : (of === "chart" && !side) || moving
           ? null
-          : of === "chart" && noteCharts
-            ? noteCharts
-            : [said.note, said.without].filter(Boolean).join(", ");
+          : (of === "chart" && chartShows) || said.note;
     const time = said.time != null ? formatTimestamp(said.time) : null;
     return (
       <div className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap ${className}`}>
@@ -106,7 +114,11 @@ export function PlaceLine({
           </span>
         )}
         {note && (
-          <span className="min-w-0 truncate text-rb-500" data-strip-note="" title={note}>
+          <span
+            className="line-clamp-2 min-w-0 whitespace-normal leading-4 text-rb-500"
+            data-strip-note=""
+            title={note}
+          >
             {side && !early && noMatch != null && <span className="max-lg:hidden">no match that day, </span>}
             {note}
           </span>
@@ -130,11 +142,11 @@ export function PlaceLine({
         seat,
       )
     );
-  const groupsLastDay = at != null && at.ts == null && Math.floor(at.to / 86_400) === day;
   // The charts over the event's figures may stand on another moment than its own.
+  const charted = drawnBy === "strip" && drawn;
   const charts =
-    drawnBy === "strip" && drawn && !early && noMatch == null
-      ? (noteCharts ?? chartsNote(placeWords(at, "chart", day, word, { start, last, after }), chartsAt, groupsLastDay))
+    charted && !moving && !early && noMatch == null
+      ? (chartShows ?? placeWords(at, "chart", day, word, { start, last, after }).note)
       : null;
   // Over the timeline: the scrubber's day at the foot of the screen, and the
   // event's own moment over its figures, with the steps under them.
@@ -151,11 +163,13 @@ export function PlaceLine({
         createPortal(
           <div className="text-sm tabular-nums" {...hooks}>
             <div className="flex h-6 items-center justify-center overflow-hidden">{words("figures", "")}</div>
-            {(charts || chartsMark) && (
-              // Clear of the X above it, it may run past the title's column.
-              <div className="-mx-8 flex min-h-4 flex-wrap items-center justify-center gap-x-2 whitespace-normal text-center text-xs leading-4 text-rb-500">
+            {charted && (
+              // Two lines' room, kept while it is empty so a step moves nothing under it; the second takes the
+              // head's foot (globals.css). Clear of the X above it, it may run past the title's column.
+              <div className="-mx-8 -mb-3 min-h-8 text-balance text-center text-xs leading-[0.875rem] text-rb-500">
                 {charts && <span data-strip-note="">{charts}</span>}
-                {chartsMark}
+                {charts && chartsMark ? " " : null}
+                {chartsMark && <span className="inline-flex align-middle">{chartsMark}</span>}
               </div>
             )}
           </div>,

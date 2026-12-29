@@ -26,17 +26,17 @@ test("an event with no total gives the reason", () => {
     "aave-v4": ["it moved another account's position"],
     forks: [
       { status: "none", unpriced: ["weETH"] },
-      { status: "none", why: "not stated by this event" },
+      { status: "none", why: "this event does not state the position after it" },
     ],
   });
 });
 
 test("a debt the events miss leaves the Chart and the Figures with no total", () => {
-  const none = { status: "none", why: "a debt its events do not show" };
+  const none = { status: "none", why: "the position has a debt its events do not show" };
   assert.deepEqual(got.missing, {
     moonwell: [none, { none: "—" }],
     dolomite: [none, { none: "—" }],
-    "compound-v3": ["ready", "a debt its events do not show"],
+    "compound-v3": ["ready", "the position has a debt its events do not show"],
     "aave-v4": [none],
   });
 });
@@ -77,5 +77,5 @@ test("collateral with no price is named, a debt with none has no total", () => {
   assert.deepEqual(movedUnpriced, ["MORPHO"]);
   assert.deepEqual(noneOfItPriced, ["MORPHO"]);
   assert.deepEqual(debtUnpriced, ["MORPHO"]);
-  assert.equal(toggle, "its Figures state no total");
+  assert.equal(toggle, "the event's Figures state no total");
 });

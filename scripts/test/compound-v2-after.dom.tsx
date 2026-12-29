@@ -25,11 +25,19 @@ const Chart = ({ after, id }: { after: ReadAfter; id: string | null }) => {
 function Page() {
   const [id, setId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [read] = useState(() => (e: BaseActivityEvent) => void asked.push(e.id));
+  const [pressed, setPressed] = useState<readonly string[]>([]);
+  const [read] = useState(() => (e: BaseActivityEvent) => {
+    asked.push(e.id);
+    setPressed((was) => [...was, e.id]);
+  });
   pane = useEventPane();
   show = setId;
   failAll = () => setFailed(true);
-  const stretches: CompoundV2Stretches = { read, at: () => (failed ? "failed" : "reading") };
+  const stretches: CompoundV2Stretches = {
+    read,
+    asked: (e) => pressed.includes(e),
+    at: () => (failed ? "failed" : "reading"),
+  };
   return h(Chart, { after: useCompoundV2ReadAfter(null, focus, stretches), id });
 }
 
