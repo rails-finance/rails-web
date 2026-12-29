@@ -138,16 +138,23 @@ for (const [name, on] of [
 const listTop = (page) => page.evaluate(() => document.querySelector("[data-spine-list]").getBoundingClientRect().top);
 
 for (const width of [360, 390, 768, 1280])
-  for (const [end, notice] of [
-    ["failed", "[data-pinned-read-failed]"],
-    [null, "[data-event-not-found]"],
+  for (const [end, notice, tooLong] of [
+    ["failed", "[data-pinned-read-failed]", false],
+    [null, "[data-event-not-found]", false],
+    // The longest notice.
+    [null, "[data-event-not-found]", true],
   ])
     test(
-      `an event's wait ends on its notice in the same room at ${width}: ${end ?? "not found"}`,
+      `an event's wait ends on its notice in the same room at ${width}: ${end ?? "not found"}${tooLong ? ", too long a history" : ""}`,
       { skip: !browser },
       async () => {
-        const { page, ctx } = await openPage(browser, { html, js, viewport: { width, height: 900 } });
-        await page.evaluate(() => window.t.mount(false, false));
+        const { page, ctx } = await openPage(browser, {
+          html,
+          js,
+          viewport: { width, height: 900 },
+          hasTouch: width < 600,
+        });
+        await page.evaluate((long) => window.t.mount(false, false, long), tooLong);
         await page.waitForTimeout(300);
         const was = await listTop(page);
         await page.evaluate((id) => window.t.land(id), `0x${"ab".repeat(32)}`);
@@ -165,6 +172,15 @@ for (const width of [360, 390, 768, 1280])
         assert.equal(await listTop(page), moved);
         const last = await met(page);
         assert.deepEqual([last.over, last.taken, last.spills], [[], 0, false]);
+        // A filter's wait under the notice, which stands.
+        await page.evaluate(() => window.t.filter("borrow"));
+        await page.evaluate((w) => window.t.wait(w), SLOW);
+        const under = await listTop(page);
+        assert.ok(await page.locator(notice).isVisible());
+        assert.ok(await page.locator("[data-timeline-wait] [data-read-wait]").isVisible());
+        await page.evaluate(() => window.t.wait(null));
+        assert.ok(await page.locator(notice).isVisible());
+        assert.equal(await listTop(page), under);
         await ctx.close();
       },
     );

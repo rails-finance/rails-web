@@ -214,7 +214,7 @@ import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-met
 import { TryAgain } from "@/components/shared/try-again";
 import { AskAgain, WaitLine, WaitWords } from "@/components/shared/ask-again";
 import { stillOut } from "@/lib/shared/waited-read";
-import { ListWait, NOTICE_TEXT } from "@/components/shared/list-wait";
+import { ListWait, NOTICE_TEXT, TOO_LONG_NOT_LOADED } from "@/components/shared/list-wait";
 import { notYet, rowWaitWords, waitHook, type ReadWait } from "@/lib/shared/read-wait";
 
 /** A hex-64 transaction hash inside an event id — Maple's bare-hash ids and a
@@ -274,12 +274,7 @@ function keepCentred(el: HTMLElement, reduced: boolean): void {
 }
 const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 
-/** An event the page does not hold, where the history is too long to load: the
- *  page cannot tell whether the event is this account's. */
-const TOO_LONG_NOT_LOADED =
-  "This account has too many events to load in full, and this event isn\u2019t among those loaded.";
-
-/** The same on a page that loads only the newest rows of a longer history. */
+/** An event the page does not hold, on a page that loads only the newest rows of a longer history. */
 const notInNewest = (n: number) =>
   `This event isn\u2019t among the newest ${n.toLocaleString("en-US")} events of this position.`;
 

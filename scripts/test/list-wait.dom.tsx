@@ -34,7 +34,7 @@ let setLanding: (l: { id: string; seq: number }) => void = () => {};
 let setEventWait: (w: ReadWait | null) => void = () => {};
 let endEvent: (found: "failed" | null) => void = () => {};
 
-function Page({ pane, notice }: { pane: boolean; notice: boolean }) {
+function Page({ pane, notice, tooLong }: { pane: boolean; notice: boolean; tooLong: boolean }) {
   const [wait, set] = useState<ReadWait | null>(null);
   setWait = set;
   const [landAt, land] = useState<{ id: string; seq: number }>();
@@ -73,6 +73,7 @@ function Page({ pane, notice }: { pane: boolean; notice: boolean }) {
     tl: { ...tl, reach: tl.isFiltered ? "reading" : null },
     placed,
     landAt,
+    tooLong,
     notice: notice ? h("p", { id: "notice", className: "text-sm" }, "The older events were not read.") : undefined,
     renderCard: (e: { id: string }) => h("p", null, e.id),
   } as never as Parameters<typeof ChainTruthTimeline>[0];
@@ -88,9 +89,9 @@ function Page({ pane, notice }: { pane: boolean; notice: boolean }) {
 }
 
 (window as unknown as { t: unknown }).t = {
-  mount(pane: boolean, notice: boolean) {
+  mount(pane: boolean, notice: boolean, tooLong = false) {
     const path = "/ethereum/moonwell/0x11";
-    const page = h("div", { className: "px-4" }, h(Page, { pane, notice }));
+    const page = h("div", { className: "px-4" }, h(Page, { pane, notice, tooLong }));
     flushSync(() =>
       createRoot(document.getElementById("root")!).render(
         h(

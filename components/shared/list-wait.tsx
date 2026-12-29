@@ -11,8 +11,10 @@ const LONGEST = "Other events of this group are still being read. Try again in 6
  *  print of `TimelineCoverageFooter`'s note. "Try again" is 32px tall in it,
  *  44 by touch. */
 export const NOTICE_TEXT = "text-[11px] leading-relaxed text-rb-500";
-const LONGEST_NOTICE =
-  "This event isn\u2019t among the events Rails has served for this position. View the transaction on Etherscan.";
+/** An event the page does not hold, where the history is too long to load: the
+ *  page cannot tell whether the event is this account's. The longest notice. */
+export const TOO_LONG_NOT_LOADED =
+  "This account has too many events to load in full, and this event isn\u2019t among those loaded.";
 
 /** A press on the page's scroll bar is a `mousedown` on its root. */
 const SCROLLS = ["wheel", "touchmove", "keydown", "mousedown", "scroll"] as const;
@@ -22,8 +24,8 @@ const rowsTop = () => document.querySelector("[data-spine-list]")?.getBoundingCl
 /** Holds the rows where they are as what is over them changes (`over`), for a
  *  reader who has scrolled. A class, as only one can measure just before the
  *  page changes. */
-class HeldRows extends Component<{ over: unknown; scrolled: RefObject<boolean>; children: ReactNode }> {
-  getSnapshotBeforeUpdate(was: { over: unknown }): number | null {
+class HeldRows extends Component<{ over: string; scrolled: RefObject<boolean>; children: ReactNode }> {
+  getSnapshotBeforeUpdate(was: { over: string }): number | null {
     return was.over !== this.props.over && this.props.scrolled.current ? rowsTop() : null;
   }
   componentDidUpdate(_: unknown, __: unknown, top: number | null) {
@@ -77,8 +79,14 @@ export function ListWait({
       for (const type of SCROLLS) window.removeEventListener(type, hear);
     };
   }, [asked]);
+  // A notice stands over a filter's line, and in an event's room once that wait has ended.
+  const inside = room?.event === true && !wait;
   return (
-    <HeldRows over={room ?? notice != null} scrolled={scrolled}>
+    <HeldRows
+      over={JSON.stringify([room?.asked, room?.event, notice != null && (inside ? "inside" : "over")])}
+      scrolled={scrolled}
+    >
+      {!inside && notice}
       {room ? (
         <div className="grid *:col-start-1 *:row-start-1" data-prov-exempt="" data-timeline-wait="">
           <p aria-hidden className={`invisible ${LINE}`}>
@@ -89,7 +97,7 @@ export function ListWait({
               aria-hidden
               className={`invisible min-h-[45px] border-b pb-3 pointer-coarse:min-h-[57px] ${NOTICE_TEXT}`}
             >
-              {LONGEST_NOTICE}
+              {TOO_LONG_NOT_LOADED} View the transaction on Etherscan.
             </p>
           )}
           {wait ? (
@@ -99,12 +107,10 @@ export function ListWait({
               </WaitLine>
             </p>
           ) : (
-            notice
+            inside && notice
           )}
         </div>
-      ) : (
-        notice
-      )}
+      ) : null}
     </HeldRows>
   );
 }
