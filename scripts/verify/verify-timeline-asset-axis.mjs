@@ -191,9 +191,10 @@ async function counts() {
 /** The count line once the page has declared it settled: the lifetime figures
  *  in hand (`data-timeline-total` not `pending`) and the filtered numerator
  *  whole (`data-timeline-shown` not `floor` — a split folder's members are
- *  read after the filter lands), and the filter's matches read. A build without the marker is read as it
- *  stands, so a build before the fix answers with its own numbers and fails
- *  on them by name rather than as a timeout. */
+ *  read after the filter lands), and the filter's matches read. A build without
+ *  the marker is read as it stands, so a build before the fix answers with its
+ *  own numbers and fails on them by name; a line that never settled is read as
+ *  it stands too, and the log says so. */
 async function settled() {
   await page
     .waitForFunction(
@@ -210,7 +211,7 @@ async function settled() {
       COUNT_LINE_SEL,
       { timeout: 60000 },
     )
-    .catch(() => {});
+    .catch((e) => console.log(`NOTE  the count line had not settled: ${String(e.message).split("\n")[0]}`));
   return counts();
 }
 
@@ -281,6 +282,14 @@ check(
   "spark: the grouped route answers, cut by rows, with more events served than rows",
   sparkRoute?.grouped === true && sparkRoute?.boundBy === "rows" && SERVED_EVENTS >= SERVED_ROWS && SERVED_ROWS > 0,
   `grouped ${sparkRoute?.grouped}, boundBy ${sparkRoute?.boundBy}, ${SERVED_ROWS} rows carrying ${SERVED_EVENTS} events`,
+);
+
+// The wallet is live, and moves between the page's read and this one.
+const routeTotal = sparkRoute?.totalEvents ?? null;
+check(
+  "spark: the total the page states is the route's",
+  routeTotal != null && TOTAL > 0 && Math.abs(routeTotal - TOTAL) <= 50,
+  `the page ${TOTAL}, the route ${routeTotal}, 50 apart at most`,
 );
 
 // The page opens on its newest rows and reads the others by place (from
@@ -482,7 +491,8 @@ await exactArm("Types of event", "X2");
   const placed = await hostFetch(
     `${BASE}/api/aave-v3/timeline/place?wallet=${WALLET}&market=core&ordinal=1&older=0&newer=0&hideAssets=${HIDE}&from=${cut + 1}&to=${Math.floor(Date.now() / 1000)}&counts=1`,
   ).then((r) => (r.ok ? r.json() : null));
-  // An event of USDC and a second reserve stays: it is one of the second's too.
+  // An event of USDC and a second reserve stays, and so does one of no reserve:
+  // the api's rule for the matches it counts.
   const whole = placed?.counts
     ?.filter((c) => c.assets.length === 0 || c.assets.some((x) => x !== HIDE))
     .reduce((n, c) => n + c.count, 0);

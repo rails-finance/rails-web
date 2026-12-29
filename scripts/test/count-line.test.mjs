@@ -15,6 +15,8 @@ test("a list read by place: each form of its count line is read whole", () => {
   assert.deepEqual(read("34,509 events"), { ...NONE, total: 34509 });
   assert.deepEqual(read("Filtering 7,944 events"), { ...NONE, total: 7944, filtering: true });
   assert.deepEqual(read("Showing 4,595 of 7,944 events"), { ...NONE, shown: 4595, total: 7944 });
+  assert.deepEqual(read("Showing 28 of 60 loaded · 7,944 events"), { ...NONE, shown: 28, listed: 60, total: 7944 });
+  assert.equal(parseCountLine("Showing at least 28 of 60 loaded · 7,944 events").shownIsFloor, true);
   assert.deepEqual(read("Showing at least 28 of 60 loaded · 7,944 events"), {
     ...NONE,
     shown: 28,
