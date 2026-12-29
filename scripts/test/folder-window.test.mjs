@@ -62,7 +62,7 @@ async function open({
         hidden: document.querySelectorAll("[data-group-collected] [data-event-id]").length,
         waits: document.querySelectorAll("[data-sheet-skeleton]").length,
         asked: window.t.asked.length,
-        part: document.querySelector('[data-group-page="failed"]') != null,
+        part: window.t.part() != null,
         day: window.t.pane().glide().day,
       };
     });
@@ -126,7 +126,7 @@ const newestOf = (page, k) =>
     [k, COUNT],
   );
 
-const waitSaid = (page) => page.evaluate(() => document.querySelector('[data-group-page="failed"]').textContent);
+const waitSaid = (page) => page.evaluate(() => window.t.part().textContent);
 
 for (const width of [1440, 320])
   for (const paged of [false, true])
@@ -332,15 +332,23 @@ test("a group left before its turn is not read, and one read at a time", { skip 
   await ctx.close();
 });
 
+test("a slow read is said to be, and the next group's still waits for it to end", { skip }, async () => {
+  const { ctx, page, hurry } = await open({ count: 300 });
+  await hurry(200);
+  assert.deepEqual(await page.evaluate(() => window.t.slowTurn()), {
+    slow: { asked: ["a"], why: "slow" },
+    then: ["a", "b"],
+  });
+  await ctx.close();
+});
+
 test("a step into a group whose first read failed asks for it again", { skip }, async () => {
   const { ctx, page, fail, step, until } = await open({ paged: true });
   await fail();
   await page.evaluate(() => window.t.group(false));
   await until((r) => r.part);
-  assert.match(
-    await page.evaluate(() => document.querySelector('[data-group-page="failed"]').textContent),
-    /Try again/,
-  );
+  assert.equal(await page.evaluate(() => window.t.part().dataset.groupPage), "failed");
+  assert.match(await page.evaluate(() => window.t.part().textContent), /Try again/);
   await step(-1);
   assert.equal((await until((r) => r.at === COUNT)).at, COUNT);
   await ctx.close();
@@ -404,7 +412,7 @@ for (const press of [true, false])
       await step(-1);
       await until((r) => r.part);
       if (press) {
-        await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+        await page.evaluate(() => window.t.part(" button").click());
         assert.equal((await until((r) => !r.part)).part, false);
       }
       await release();
@@ -894,7 +902,7 @@ test("a read given up on fails later: the group still offers it, and asks anew",
   await fail();
   await release();
   await page.waitForTimeout(300);
-  await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+  await page.evaluate(() => window.t.part(" button").click());
   const got = await until((r) => r.drawn > 0);
   assert.ok(got.drawn > 0);
   assert.equal(got.asked, 2);
@@ -940,7 +948,7 @@ test("a verifier's group is drawn whole, or refused", { skip }, async () => {
 
 test("a read with no answer in a minute is given up, and Try again then asks anew", { skip }, async () => {
   const { ctx, page, hang, hurry, until } = await open({ paged: true });
-  const again = () => page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+  const again = () => page.evaluate(() => window.t.part(" button").click());
   await hurry(500, 2500);
   await hang(true);
   await page.evaluate(() => window.t.group(false));
@@ -950,6 +958,19 @@ test("a read with no answer in a minute is given up, and Try again then asks ane
   const got = await until((r) => r.drawn > 0);
   assert.ok(got.drawn > 0);
   assert.equal(got.asked, 2);
+  await ctx.close();
+});
+
+test("a group's place says only that its events load, until 15 s are up", { skip }, async () => {
+  const { ctx, page, hang, hurry, read, until } = await open({ paged: true });
+  await hurry(3000);
+  await hang(true);
+  await page.evaluate(() => window.t.group(false));
+  await until((r) => r.asked === 1);
+  await page.waitForTimeout(1500);
+  assert.equal((await read()).part, false);
+  assert.match(await page.evaluate(() => document.querySelector("[data-group-wait]").textContent), /Loading events/);
+  assert.equal((await until((r) => r.part)).part, true);
   await ctx.close();
 });
 
@@ -963,15 +984,16 @@ test("Try again on a read still out asks in its place, three times in all", { sk
   await until((r) => r.asked === 1);
   await step(-1);
   await until((r) => r.part);
-  await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+  await page.evaluate(() => window.t.part(" button").click());
   assert.equal((await until((r) => !r.part)).part, false);
   assert.equal((await until((r) => r.part)).asked, 2);
-  await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+  await page.evaluate(() => window.t.part(" button").click());
   await until((r) => !r.part);
   assert.equal((await until((r) => r.part)).asked, 3);
   // Its asks are made: the answer is waited for, and a step does not ask.
-  assert.equal(await page.evaluate(() => document.querySelector('[data-group-page="failed"] button')), null);
+  assert.equal(await page.evaluate(() => window.t.part(" button")), null);
   assert.match(await waitSaid(page), /not read yet\. The server is slow to answer\./);
+  assert.equal(await page.evaluate(() => window.t.part().dataset.groupPage), "waiting");
   await step(-1);
   assert.equal((await read()).asked, 3);
   await release();
@@ -994,7 +1016,7 @@ test("a busy server is named, and is asked no sooner than it allows", { skip }, 
     page.evaluate(() => document.querySelector("[data-group-wait]").nextElementSibling?.getBoundingClientRect().top);
   const was = await top();
   for (let i = 0; i < 3; i++) {
-    await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+    await page.evaluate(() => window.t.part(" button").click());
     await step(-1);
   }
   assert.equal((await read()).asked, 1);
@@ -1004,6 +1026,25 @@ test("a busy server is named, and is asked no sooner than it allows", { skip }, 
   const got = await until((r) => r.drawn > 0);
   assert.ok(got.drawn > 0);
   assert.equal(got.asked, 2);
+  await ctx.close();
+});
+
+test("a read given up inside the server's wait still keeps to it", { skip }, async () => {
+  const { ctx, page, hurry, read, step, until } = await open({ paged: true });
+  await step(-1);
+  await until((r) => r.at === "group");
+  await hurry(300, 1200);
+  await page.evaluate(() => void (window.t.busy = 5));
+  await page.evaluate(() => window.t.group(false));
+  await until((r) => r.part);
+  await page.waitForTimeout(1500);
+  assert.match(await waitSaid(page), /not read yet\. The server is busy\. Try again in \d s/);
+  await page.evaluate(() => window.t.part(" button").click());
+  assert.equal((await read()).asked, 1);
+  await page.evaluate(() => void (window.t.busy = undefined));
+  await page.waitForFunction(() => window.t.part(" button")?.textContent === "Try again");
+  await page.evaluate(() => window.t.part(" button").click());
+  assert.equal((await until((r) => r.drawn > 0)).asked, 2);
   await ctx.close();
 });
 

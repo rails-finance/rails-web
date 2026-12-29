@@ -174,7 +174,7 @@ class NotWanted extends Error {}
 
 /** A read not answered yet. */
 interface Out {
-  /** Lets the queue go on past it. */
+  /** Lets the queue go on past it, where the history it is of has gone. */
   pass: () => void;
   stop: AbortController;
   begun: boolean;
@@ -198,18 +198,22 @@ const waitOf = (r: Out | undefined): ReadWait => ({
   ...(r && r.until > Date.now() ? { why: "busy", until: r.until } : { why: "slow" }),
   ...(r && r.asks >= TRIES ? { asked: true } : {}),
 });
-const failedOf = (err: unknown): ReadWait =>
-  err instanceof ReadLater ? { why: err.long ? "spent" : "busy", until: err.until } : { why: "failed" };
+/** A read given up inside a wait the server asked for still owes it. */
+const failedOf = (err: unknown, r: Out): ReadWait =>
+  err instanceof ReadLater
+    ? { why: err.long ? "spent" : "busy", until: err.until }
+    : r.until > Date.now()
+      ? { why: "busy", until: r.until }
+      : { why: "failed" };
 /** Whether a press now may ask in place of the read. */
 const canReplace = (r: Out) => r.begun && r.until <= Date.now() && r.asks < TRIES;
 
+/** A read over at its answer, at `stop`, or after `READ_MOST_MS`. */
 async function inTime<T>(read: (signal: AbortSignal) => Promise<T>, stop: AbortController): Promise<T> {
   let timer = 0;
   const over = new Promise<never>((_, no) => {
-    timer = window.setTimeout(() => {
-      stop.abort();
-      no(new Error("no answer"));
-    }, READ_MOST_MS);
+    stop.signal.addEventListener("abort", () => no(new Error("no answer")), { once: true });
+    timer = window.setTimeout(() => stop.abort(), READ_MOST_MS);
   });
   return Promise.race([read(stop.signal), over]).finally(() => window.clearTimeout(timer));
 }
@@ -313,7 +317,7 @@ export function FolderMembersProvider({
   // pass instead, and on the deepest position that pass reads 25,000 events.
   // So the reads queue: the first pays, the queue behind it is answered from
   // the cache it filled. Nothing opens every folder in view (decision 0021).
-  // One a step gave up on lets the next go.
+  // A slow one is said to be, and the next still waits for it to end.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   type Read<T> = (asks: Pick<FolderAsk, "signal" | "asking">) => Promise<T>;
   /** The state of a read that has gone on for `GROUP_WAIT_MS`. */
@@ -322,7 +326,6 @@ export function FolderMembersProvider({
       const had = byId.current.get(id);
       if (!had || (side ? had.more?.side !== side : had.status === "ready")) return;
       const r = out.current.get(`${id} ${side ?? "first"}`);
-      r?.pass();
       const wait = waitOf(r);
       set(
         id,
@@ -400,7 +403,7 @@ export function FolderMembersProvider({
           status: "error",
           error: refused ? err.message : NOT_READ,
           again: !refused,
-          ...(refused ? {} : { wait: failedOf(err) }),
+          ...(refused ? {} : { wait: failedOf(err, r) }),
         });
         return null;
       }
@@ -461,7 +464,7 @@ export function FolderMembersProvider({
             r.replaced ||
             land((now) => ({
               ...now,
-              more: err instanceof NotWanted ? undefined : { side, failed: true, pressed, wait: failedOf(err) },
+              more: err instanceof NotWanted ? undefined : { side, failed: true, pressed, wait: failedOf(err, r) },
             })),
         );
       },

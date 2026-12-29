@@ -211,8 +211,8 @@ import {
 } from "@/lib/shared/timeline-segments";
 import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 import { TryAgain } from "@/components/shared/try-again";
-import { AskAgain } from "@/components/shared/ask-again";
-import { notYet, waitUntil, waitWords, type ReadWait } from "@/lib/shared/read-wait";
+import { AskAgain, WaitWords } from "@/components/shared/ask-again";
+import { notYet, waitHook, waitUntil, type ReadWait } from "@/lib/shared/read-wait";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -1171,7 +1171,7 @@ function GroupWait({
       data-prov-exempt=""
       data-anatomy="L6.1"
       data-group-wait=""
-      data-group-page={status}
+      data-group-page={status === "failed" ? waitHook(wait) : status}
       data-group-page-side={side}
       data-group-page-of={name}
       data-group-page-left={side ? count : undefined}
@@ -1186,7 +1186,7 @@ function GroupWait({
               <span role="status">
                 {events.charAt(0).toUpperCase() + events.slice(1)}{" "}
                 {wait && notYet(wait) ? "not read yet" : "did not load"}.{" "}
-                {why ?? (wait && notYet(wait) ? waitWords(wait) : null)}
+                {why ?? (wait && notYet(wait) ? <WaitWords wait={wait} /> : null)}
               </span>{" "}
               {why == null && <AskAgain wait={wait} ask={() => onRead(!isStepsPress())} />}
             </>
@@ -1232,6 +1232,12 @@ const memberWords = (e: BaseActivityEvent): string =>
     `${shortDate(e.timestamp)} ${shortDateYear(e.timestamp)}`,
   ].join(" ");
 
+/** Why, in the row's one line. */
+const pageWaitWords = (w: ReadWait, now: number) =>
+  w.until && w.until <= now
+    ? "Not read yet."
+    : `Not read yet: ${w.why === "spent" ? `no reads left until ${waitUntil(w)}` : `the server is ${w.why}`}.`;
+
 /** The members of a long group not read yet, at the end they stand at. */
 function GroupPageRow({
   side,
@@ -1269,7 +1275,7 @@ function GroupPageRow({
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-prov-exempt=""
       data-anatomy="L6.1"
-      data-group-page={status}
+      data-group-page={status === "failed" ? waitHook(wait) : status}
       data-group-page-side={side}
       data-group-page-of={name}
       data-group-page-left={left}
@@ -1280,9 +1286,7 @@ function GroupPageRow({
         ) : status === "failed" && wait && notYet(wait) ? (
           <>
             <span role="status">
-              Not read yet:{" "}
-              {wait.why === "slow" ? "the server is slow" : wait.why === "busy" ? "the server is busy" : ""}
-              {wait.why === "spent" && `no reads left until ${waitUntil(wait)}`}.
+              <WaitWords wait={wait} words={pageWaitWords} />
             </span>{" "}
             <AskAgain wait={wait} ask={() => onRead(!isStepsPress())} />
           </>

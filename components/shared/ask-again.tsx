@@ -5,21 +5,38 @@
 // drawn while the day's reads are used, nor once a read has made its asks.
 
 import { useEffect, useState } from "react";
-import type { ReadWait } from "@/lib/shared/read-wait";
+import { waitWords, type ReadWait } from "@/lib/shared/read-wait";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 
-export function AskAgain({ wait, ask }: { wait?: ReadWait; ask: () => void }) {
-  const until = wait?.until ?? 0;
+/** The time, moving while the server's wait counts down: by the second where
+ *  the seconds are shown, else once, at its end. */
+function useNow(until: number, seconds: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     setNow(Date.now());
-    if (until <= Date.now()) return;
+    const left = until - Date.now();
+    if (left <= 0) return;
+    if (!seconds) {
+      const end = window.setTimeout(() => setNow(Date.now()), left);
+      return () => window.clearTimeout(end);
+    }
     const tick = window.setInterval(() => {
       setNow(Date.now());
       if (Date.now() >= until) window.clearInterval(tick);
     }, 1000);
     return () => window.clearInterval(tick);
-  }, [until]);
+  }, [until, seconds]);
+  return now;
+}
+
+/** Why the events are not here, until that has passed. */
+export function WaitWords({ wait, words = waitWords }: { wait: ReadWait; words?: typeof waitWords }) {
+  return words(wait, useNow(wait.until ?? 0, false));
+}
+
+export function AskAgain({ wait, ask }: { wait?: ReadWait; ask: () => void }) {
+  const until = wait?.until ?? 0;
+  const now = useNow(until, wait?.why !== "spent");
   const left = Math.ceil((until - now) / 1000);
   if (wait?.asked || (wait?.why === "spent" && left > 0)) return null;
   const held = left > 0;

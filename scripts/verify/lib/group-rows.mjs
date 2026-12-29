@@ -88,7 +88,7 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
         list: list != null,
         drawn: Number(list?.dataset.groupMembersDrawn ?? 0),
         of: Number(list?.dataset.groupMembers ?? 0),
-        reading: parts.some((p) => p.dataset.groupPage === "reading"),
+        reading: parts.some((p) => ["reading", "waiting"].includes(p.dataset.groupPage)),
         failed: parts.some((p) => p.dataset.groupPage === "failed"),
         // A group that is no row of its own reads its events near the window.
         first: parts.some((p) => p.dataset.groupPage === "idle" && p.dataset.groupPageLeft == null),

@@ -127,6 +127,9 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   asked: [] as Asked[],
   /** Every other read the page made. */
   refused: [] as string[],
+  /** The first place whose events are not here, or what is `within` it. */
+  part: (within = "") =>
+    document.querySelector(["failed", "waiting"].map((s) => `[data-group-page="${s}"]${within}`).join()),
   /** Set, the next page read fails. */
   fail: false,
   id: (k: number) => member(k).id,
@@ -162,6 +165,29 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       await new Promise((r) => setTimeout(r, 50));
     }
     return asked;
+  },
+  /** Two groups asked for at once, the first slow: the reads made once it has
+   *  said so, why it is out, and the reads made once it has ended. */
+  async slowTurn() {
+    const asked: string[] = [];
+    const answers: (() => void)[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const folders = ["a", "b"].map((id) => ({ ...folderOf([member(1), member(2)]), responseId: id as never }));
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = async ({ folder }: { folder?: string }) => {
+      asked.push(folder!);
+      await new Promise<void>((go) => answers.push(go));
+      return { events: [], folder: folders[0] } as never;
+    };
+    flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip: "t", children: h(Row) } as never)));
+    for (const f of folders) api!.open(f);
+    const rest = () => new Promise((r) => setTimeout(r, 400));
+    await rest();
+    const slow = { asked: [...asked], why: api!.stateOf("a" as never)?.wait?.why ?? null };
+    answers.shift()!();
+    await rest();
+    return { slow, then: asked };
   },
   /** Three groups asked for at once, the second left before its turn and asked
    *  for again: the order they were read in, and the most read at one time. */

@@ -1,7 +1,7 @@
 "use client";
 
-import { AskAgain } from "@/components/shared/ask-again";
-import { notYet, waitWords, type ReadWait } from "@/lib/shared/read-wait";
+import { AskAgain, WaitWords } from "@/components/shared/ask-again";
+import { notYet, waitHook, type ReadWait } from "@/lib/shared/read-wait";
 import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
 import { isDollarStable } from "@/lib/shared/usd-display";
 import {
@@ -787,7 +787,7 @@ export function TimelineRunCard({
       body = members;
     } else if (wait) {
       body = (
-        <div key="reading" className="relative" {...reading} data-group-page="failed">
+        <div key="reading" className="relative" {...reading} data-group-page={waitHook(wait)}>
           <SkeletonBlock height={MEMBERS_SKELETON_HEIGHT} bars={null} />
           <WaitNote wait={wait} ask={onRetry} />
         </div>
@@ -898,7 +898,7 @@ function WaitNote({ wait, ask }: { wait: ReadWait; ask?: () => void }) {
           <span className="text-foreground">
             {notYet(wait) ? "These events are not read yet." : "These events could not be loaded."}
           </span>{" "}
-          {waitWords(wait)}
+          <WaitWords wait={wait} />
         </span>{" "}
         {ask && <AskAgain wait={wait} ask={ask} />}
       </span>
