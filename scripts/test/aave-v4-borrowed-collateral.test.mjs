@@ -278,3 +278,17 @@ test("a collateral owed beyond its factor has no level: its fall raises the heal
   });
   assert.equal(r.assetLiqPrices[0].liqPrice, 0);
 });
+
+test("the export names only the unpriced assets the health factor counts (ui-jobs 1324)", () => {
+  const c = {
+    ...cardOf({ coll: { WETH: 10 }, debt: { USDC: 8000 } }),
+    owes: true,
+    healthFactor: null,
+    unpricedHoldings: [
+      { symbol: "GHO", side: "debt", collateralEnabled: false },
+      { symbol: "RLUSD", side: "supply", collateralEnabled: true },
+      { symbol: "ODD", side: "supply", collateralEnabled: false },
+    ],
+  };
+  assert.match(markdown(c), /Health factor:\*\* — \(no price for GHO, RLUSD\)/);
+});

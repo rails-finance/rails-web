@@ -15,7 +15,7 @@ import { AaveV4Listing } from "./aave-v4-listing";
 import { fetchAaveV4SpokePositionsServer } from "@/lib/api/fetch-aave-v4-spoke-positions-server";
 import type { AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
 import { aaveV4ListDimensions, AAVE_V4_LIST_DEFAULTS } from "@/lib/aave-v4/list-filter-dimensions";
-import { aaveV4SearchParams } from "@/lib/aave-v4/list-fetch";
+import { aaveV4LeftOutNote, aaveV4SearchParams } from "@/lib/aave-v4/list-fetch";
 import { listKey } from "@/lib/shared/list-filter";
 import {
   toURLSearchParams,
@@ -51,6 +51,7 @@ async function AaveV4LandingPage({ searchParams }: { searchParams: Promise<RawSe
   // too, and the browser's fetch then draws the lookup's failure line.
   let initialItems: AaveV4SpokePositionRow[] = [];
   let initialTotal = 0;
+  let initialNote: string | undefined;
   let initialKey = "__ssr_unavailable__";
   try {
     const hop = await ssrHop();
@@ -58,9 +59,10 @@ async function AaveV4LandingPage({ searchParams }: { searchParams: Promise<RawSe
       ...hop,
       signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
     });
-    const res = params ? await fetchAaveV4SpokePositionsServer(params) : { rows: [], total: 0 };
-    initialItems = res.rows;
-    initialTotal = res.total;
+    const res = params ? await fetchAaveV4SpokePositionsServer(params) : null;
+    initialItems = res?.rows ?? [];
+    initialTotal = res?.total ?? 0;
+    initialNote = aaveV4LeftOutNote(res?.missingHealth);
     initialKey = listKey(dims, filters, AAVE_V4_LIST_DEFAULTS, page);
   } catch (err) {
     console.error("Aave V4 listing SSR fetch failed; client will fetch:", err);
@@ -70,6 +72,7 @@ async function AaveV4LandingPage({ searchParams }: { searchParams: Promise<RawSe
     <AaveV4Listing
       initialItems={initialItems}
       initialTotal={initialTotal}
+      initialNote={initialNote}
       initialKey={initialKey}
       initialSearch={sp.toString()}
     />
