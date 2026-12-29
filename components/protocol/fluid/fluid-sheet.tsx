@@ -389,7 +389,8 @@ function sheetSide(args: {
             symbol: sym,
             address,
             info: t?.beforeProv ?? beforeProv,
-            value: t?.beforeExact,
+            // An event that left this side alone has its figure on both.
+            value: t?.beforeExact ?? (change == null && before === after ? afterStr : undefined),
           },
           tip: liq ? TIPS.liqBefore(side, sym) : TIPS.before(side, sym),
         }

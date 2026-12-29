@@ -188,6 +188,9 @@ const toNum = (v) => Number(String(v).replace(/,/g, ""));
  *    at rest, lifetime pending   "Loaded 20 Jan 2025 to 24 Sept 2026" / "Showing 1,000 listed"
  *    filtered, whole history     "120 of 3,342 events"
  *    filtered, windowed          "Showing 563 of 20 Aug 2026 to 25 Sept 2026 · 29,839 events"
+ *    opened by place, filtered   "Showing 4,595 of 7,944 events"
+ *      while the matches are read  "Filtering 7,944 events"
+ *      the rows held alone         "Showing 28 of 60 loaded · 7,944 events"
  *    filtered, pending           "Showing 563 of 20 Aug 2026 to 25 Sept 2026" / "…of 1,000 listed"
  *    on a segment                "January 2026 holds 709 events; loaded 25 to 31 January"
  *    on a segment, filtered      "Showing 4 of December 2024, 1 to 3 December loaded"
@@ -198,7 +201,7 @@ const toNum = (v) => Number(String(v).replace(/,/g, ""));
  *  `data-timeline-rows-loaded` marker (`drawnRows` above), not this.
  *
  *  @returns {{text:string,total:number|null,totalIsFloor:boolean,span:string|null,
- *    shown:number|null,shownIsFloor:boolean,listed:number|null,segment:string|null}|null}
+ *    shown:number|null,shownIsFloor:boolean,filtering?:true,listed:number|null,segment:string|null}|null}
  *    null where the line matches NO form the toolbar writes — which is a
  *    finding about the page or about this grammar, never a reason to skip. */
 export function parseCountLine(text) {
@@ -244,7 +247,15 @@ export function parseCountLine(text) {
       totalIsFloor: !!m[4],
     };
   }
-  if ((m = t.match(/^Showing (at least )?([\d,]+) of ([\d,]+) listed(?: · (at least )?([\d,]+) events?)?$/))) {
+  // A list opened on its newest rows and read by place: its matches are the
+  // whole history's, and until they are in the line states no numerator.
+  if ((m = t.match(/^Filtering ([\d,]+) events$/))) return { ...out, filtering: true, total: toNum(m[1]) };
+  if ((m = t.match(/^Showing ([\d,]+) of ([\d,]+) events$/))) {
+    return { ...out, shown: toNum(m[1]), total: toNum(m[2]) };
+  }
+  if (
+    (m = t.match(/^Showing (at least )?([\d,]+) of ([\d,]+) (?:listed|loaded)(?: · (at least )?([\d,]+) events?)?$/))
+  ) {
     return {
       ...out,
       shown: toNum(m[2]),

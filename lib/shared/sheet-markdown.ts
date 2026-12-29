@@ -3,7 +3,13 @@
 // amount with every digit its receipt holds (ui-jobs 1244).
 
 import type { ReactNode } from "react";
-import type { EventSheet, SheetFigure, SheetRow, SheetStat } from "@/components/shared/event-sheet";
+import {
+  SHEET_WORDS,
+  type EventSheet,
+  type SheetFigure,
+  type SheetRow,
+  type SheetStat,
+} from "@/components/shared/event-sheet";
 import { exactText } from "@/lib/shared/overview-markdown";
 import { sentenceWords } from "@/lib/shared/sentence-words";
 
@@ -22,24 +28,61 @@ function amounts({ amount, usd }: Pick<SheetRow, "amount" | "usd">): string {
   return [named, dollars && (named ? `(${dollars})` : dollars)].filter(Boolean).join(" ");
 }
 
-const row = (r: SheetRow): string =>
-  `- **${words(r.label)}:** ${amounts(r) || "no figure"}${r.note ? `, ${words(r.note).replace(/^· /, "")}` : ""}`;
+/** A row's muted words; a price alone says what it is. */
+const noted = (note: string): string => note.replace(/^· /, "").replace(/^\$[\d.,]+$/, "at $& each");
 
-const stat = ({ label, value }: SheetStat): string =>
+const row = (r: SheetRow): string =>
+  `- **${words(r.label)}:** ${amounts(r) || "no figure"}${r.note ? `, ${noted(words(r.note))}` : ""}${r.copied ? `, ${r.copied}` : ""}`;
+
+const stat = ({ label, value, tip }: SheetStat): string =>
   `- **${words(label)}:** ${
     "pending" in value
       ? "not loaded"
       : "none" in value
         ? `${value.none || "no figure"}${value.why ? ` (${value.why})` : ""}`
         : figure(value)
-  }`;
+  }${tip ? ` — ${tip}` : ""}`;
+
+/** Why a row has no figure, in its short words and in full; null where it has one. */
+const gap = ({ value, absent }: SheetStat): { short: string; why: string } | null =>
+  "pending" in value
+    ? { short: "Not loaded", why: "" }
+    : "none" in value
+      ? { short: /\w/.test(value.none) ? value.none : "No figure", why: value.why ?? absent ?? "" }
+      : null;
+
+/** A section's rows, those with no figure for one reason on one line: the
+ *  reason's short words, the rows' names, and the reason in full once. What
+ *  such a row would have measured goes unsaid. A row alone keeps its line. */
+function stats(rows: SheetStat[]): string[] {
+  const gaps = rows.map(gap);
+  const together = (g: NonNullable<ReturnType<typeof gap>>) =>
+    rows.filter((_, j) => gaps[j]?.short === g.short && gaps[j].why === g.why);
+  return rows.flatMap((r, i) => {
+    const g = gaps[i];
+    const same = g ? together(g) : [];
+    if (!g || same.length < 2) return [stat(r)];
+    if (same[0] !== r) return [];
+    const names = same.map((x) => words(x.label));
+    const list = names.join(names.some((n) => n.includes(",")) ? "; " : ", ");
+    return [`- **${g.short}:** ${list}.${g.why && ` ${g.why.replace(/^It needs /, "They need ")}`}`];
+  });
+}
 
 const PANEL = { risk: "Risk", limits: "Limits", "to-date": "To date" } as const;
+
+/** What the carry-forward rows' names mean, for a reader without the page. */
+const legend = (last: boolean): string =>
+  `${last ? `${SHEET_WORDS.last} is the balance once the previous event had run. ` : ""}${SHEET_WORDS.before} is the balance just before this one, and ${SHEET_WORDS.after} the balance just after it. The lines between them are what changed.`;
 
 /** The sheet's sides, then its panels, each under its name. */
 export function sheetMarkdown(sheet: EventSheet): string[] {
   const out: string[] = [];
   const block = (name: string, lines: string[]) => lines.length > 0 && out.push(`### ${name}`, "", ...lines, "");
+  if (sheet.sides.some((s) => s.before))
+    out.push(legend(sheet.sides.some((s) => s.carry.some((r) => r.key === "last"))), "");
+  const levels = sheet.panels.filter((p) => p.panel !== "to-date").map((p) => p.name ?? PANEL[p.panel]);
+  if (levels.length) out.push(`The figures under ${levels.join(" and ")} stand after this event.`, "");
   for (const s of sheet.sides) {
     const total = "none" in s.total ? null : s.total;
     const after = amounts({ amount: s.totalAmount, usd: total ?? undefined });
@@ -48,15 +91,16 @@ export function sheetMarkdown(sheet: EventSheet): string[] {
       ...s.carry.flatMap((r) => [row(r), ...(r.sub ?? []).map((x) => `  ${row(x)}`)]),
       ...(s.before ? [row(s.before)] : []),
       ...s.rows.map(row),
-      ...(after || "none" in s.total
+      // A side with neither an amount nor a reason draws no total.
+      ...(after || ("none" in s.total && s.total.none)
         ? [
-            `- **${s.after ?? "After this event"}:** ${after || ("none" in s.total && s.total.none) || "no figure"}${after && "none" in s.total && s.total.none ? ` (${s.total.none})` : ""}`,
+            `- **${s.after ?? "After this event"}:** ${after || ("none" in s.total && s.total.none)}${after && "none" in s.total && s.total.none ? ` (${s.total.none})` : ""}`,
           ]
         : []),
       ...held.map((l) => `  ${l}`),
     ]);
   }
-  for (const p of sheet.panels) block(p.name ?? PANEL[p.panel], [...p.rows, ...(p.breakdown ?? [])].map(stat));
+  for (const p of sheet.panels) block(p.name ?? PANEL[p.panel], stats([...p.rows, ...(p.breakdown ?? [])]));
   for (const f of sheet.footnotes ?? []) out.push(`${amounts(f)} ${f.words}`, "");
   if (sheet.note) out.push(words(sheet.note), "");
   return out;

@@ -20,5 +20,5 @@ test("a group has its name over the panel", { skip: browser ? false : "no Chromi
     assert.equal(await page.evaluate(() => window.t.title()), words[i]);
     await page.close();
   }
-  assert.equal(words.length, 4);
+  assert.equal(words.length, 5);
 });

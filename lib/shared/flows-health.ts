@@ -55,10 +55,9 @@ import { smallWithout } from "@/lib/shared/near-price";
 import { listWords, smallAmountText } from "@/lib/shared/flows-sum";
 import { amountText, priceText, shownPrice } from "@/lib/shared/shown-usd";
 import { numberText } from "@/lib/utils/format";
+import { HF_CAP } from "@/lib/shared/health-factor-text";
 
 const DAY_S = 86_400;
-/** The cards read a health factor at or above this as ∞. */
-const HF_CAP = 100;
 /** The least a day's debt is worth, in dollars, for its health to leave out
  *  collateral worth under a cent. */
 const WITHOUT_DEBT_MIN = 1;

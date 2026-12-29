@@ -61,7 +61,7 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { spokenAmount } from "@/components/shared/mobile-spine";
 import { formatDate, formatDaySpan } from "@/lib/date";
-import { groupName, pluralNoun } from "@/lib/shared/plural";
+import { groupName, pluralNoun, type GroupCounts } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 
@@ -171,9 +171,9 @@ export interface TimelineRunCardProps {
   /** The kind's word T1 states ("Redemptions"), in the run's tone. Unset:
    *  the member noun, plural. */
   kindWord?: string;
-  /** The name's two counts, where it holds events besides the kind it counts:
-   *  "3 liquidations + 2 other". */
-  named?: { n: number; other: number };
+  /** The name's counts, where it holds events besides the kind it counts:
+   *  "3 liquidations + 2 other", "5 transfers and 1 liquidation fee". */
+  named?: GroupCounts;
   /** Its name beside a pane. Unset: its count and the member noun. */
   groupWord?: string;
   /** Whether the members are the owner's actions. Unset: not where the run is
@@ -377,6 +377,8 @@ export function TimelineRunCard({
   const toggle = () => setOwnOpen((v) => !v);
 
   const memberPlural = memberPluralProp ?? pluralNoun(memberNoun);
+  // Its members in words, a second named kind counted by its noun.
+  const countText = groupName(named?.also ? named : { n: count, other: 0 }, memberNoun, memberPlural);
 
   // The summed figures are chain-derived aggregates: every addend is a member
   // event's own chain delta, each carrying its own receipt once the run is
@@ -395,7 +397,7 @@ export function TimelineRunCard({
     // The figure's name, less what it is read from, which the summary says.
     const bare = what.replace(/\s*\([^()]*\)$/, "");
     const each = /^[A-Z][a-z' ]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare;
-    const summed = overRows ? `${rows} events` : `${count} ${memberPlural}`;
+    const summed = overRows ? `${rows} events` : named?.also ? countText : `${count} ${memberPlural}`;
     return {
       kind: "chain-derived",
       summary: `${
@@ -602,7 +604,6 @@ export function TimelineRunCard({
   const pairs: RunAggregate[][] = [];
   for (let i = 0; i < saidLegs.length; i += 2) pairs.push(saidLegs.slice(i, i + 2));
   const bullets: ReactNode[] = [];
-  const countText = `${count.toLocaleString("en-US")} ${count === 1 ? memberNoun : memberPlural}`;
   // The group's name counts every event it holds: its own kind, then the rest.
   const nameText = groupName(named ?? { n: count, other: 0 }, memberNoun, memberPlural);
   const span = spanWords(fromTs, toTs);
@@ -800,7 +801,7 @@ export function TimelineRunCard({
         <div key="reading" className="relative" aria-busy="true" {...reading}>
           <SkeletonBlock height={MEMBERS_SKELETON_HEIGHT} bars={null} />
           <p className="absolute inset-x-0 top-5 px-5 text-center text-xs text-rb-500" role="status">
-            Reading {count.toLocaleString("en-US")} {count === 1 ? memberNoun : memberPlural}&hellip;
+            Reading {countText}&hellip;
             {rows > LARGE_GROUP && (
               <span className="block" data-group-large="">
                 All {rows.toLocaleString("en-US")} events in this group load together, which can take a while.

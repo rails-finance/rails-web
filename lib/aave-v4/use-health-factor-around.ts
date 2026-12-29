@@ -1,5 +1,6 @@
 "use client";
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import { useMemo } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { usePageRead } from "@/hooks/usePageRead";
@@ -111,7 +112,7 @@ export function useHealthFactorAround(
     fixture || !enabled || !spoke || !wallet || blockNumber == null
       ? null
       : urlOf(spoke, wallet, blockNumber, asset, reserveId);
-  const state = usePageRead(reads, url, true);
+  const state = usePageRead(reads, url, true, CARD_READS.aaveV4Health);
   return useMemo(() => (state.status === "ok" ? { status: "ok", ...state.value } : state), [state]);
 }
 

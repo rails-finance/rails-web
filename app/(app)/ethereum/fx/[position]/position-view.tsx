@@ -513,6 +513,7 @@ export default function FxPositionView({
 
   return (
     <FxPositionPage
+      copies={{ position: identityText }}
       pool={pool}
       positionId={positionId}
       view={view}

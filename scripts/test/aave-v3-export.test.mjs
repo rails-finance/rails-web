@@ -15,20 +15,21 @@ registerAppResolver();
 const { readAaveV3PageFixture } = await import("../../lib/aave-v3/position-page-fixture.ts");
 const { exportPageHead, readExportPage } = await import("../../lib/shared/export-page.ts");
 const { emodeChangesMissing } = await import("../../lib/aave-v3/markdown-sections.ts");
+const { fixtureStates } = await import("../../lib/aave-v3/fixture-states.ts");
 const { sentencesMarkdown } = await import("../../lib/shared/export-sentences.ts");
 const { aaveFamilySeed, NO_PLACE } = await import("../../lib/aave-v3/family-place.ts");
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/aave-v3-position-page");
-const { opts, close, copyOf: copy } = await copies("aave-v3-export.dom.tsx", "aave-v3");
+const { opts, close, copyOf: copy, eventCopyOf } = await copies("aave-v3-export.dom.tsx", "aave-v3");
 test.after(close);
 
-/** The copy of a fixture's page. `cut` changes what the page was served. */
-async function copyOf(name, cut, as = name) {
+/** What a fixture's page is served. `cut` changes it. */
+async function served(name, cut) {
   const file = path.join(DIR, `${name}.json`);
   const { wallet, market } = JSON.parse(readFileSync(file, "utf8"));
   const read = await readAaveV3PageFixture(file, wallet, market);
   const { seed, ...more } = cut?.(read) ?? {};
-  const md = await copy(as, {
+  const saved = {
     wallet: wallet.toLowerCase(),
     market,
     initialPosition: read.position,
@@ -37,8 +38,13 @@ async function copyOf(name, cut, as = name) {
     fixtureFlows: read.flows ?? undefined,
     fixtureReads: read.reads ?? undefined,
     ...more,
-  });
-  return { md, read };
+  };
+  return { saved, read };
+}
+/** The copy of a fixture's page. */
+async function copyOf(name, cut, as = name) {
+  const { saved, read } = await served(name, cut);
+  return { md: await copy(as, saved), read };
 }
 
 const NAMES = [
@@ -167,4 +173,45 @@ test("an e-mode change is told in its place, and the counts are the events'", ()
   } finally {
     Object.assign(globalThis, { document, window });
   }
+});
+
+/** The copy of the fixture's `at`th event, its position read answered or out. */
+async function eventAt(at, { read = true, figures, refused } = {}) {
+  const { saved, read: page } = await served("sample");
+  const positionStates = read ? fixtureStates(page.events, page.chain, page.flows, []) : {};
+  const name = `sample-${at}${read ? "" : "-unread"}${figures ? "-open" : ""}`;
+  return eventCopyOf(name, { ...saved, positionStates }, page.events[at].id, { figures, refused });
+}
+
+test("one event's copy makes the reads Figures makes, and is the same once they are held", opts, async () => {
+  const page = told((await copyOf("sample")).md);
+  for (const at of [0, 6, 9]) {
+    const { md, waited } = await eventAt(at);
+    assert.ok(waited, "the press waits for the reads");
+    assert.doesNotMatch(md, /failed|not answered|could not/);
+    // The page's copy was taken before the event's read: it leaves out what the read adds.
+    const words = page[at].split("\n").filter((l) => l.startsWith("- "));
+    assert.ok(section(md, "What happened").includes(words[0].slice(0, -1)), md);
+    if (at === 6) {
+      assert.match(md, /\*\*Repay:\*\* −0\.0499688 cbBTC/);
+      const open = await eventAt(at, { figures: true });
+      assert.deepEqual([open.md, open.waited], [md, false]);
+    }
+  }
+});
+
+test("a press after one the clipboard refused copies at once what is held", opts, async () => {
+  const { md, waited } = await eventAt(6, { refused: true });
+  assert.equal(waited, false);
+  assert.match(md, /\*\*Health factor:\*\* 2\.15/);
+});
+
+test("one event whose position reads failed names them, and states no total as 0", opts, async () => {
+  const { md } = await eventAt(6, { read: false });
+  assert.match(
+    md,
+    /The read of the account's position at this event failed, so its dollar totals, health factor and limits are missing here\./,
+  );
+  assert.match(md, /The read of the account's position at the previous event failed/);
+  assert.doesNotMatch(section(md, "Figures"), /\*\* 0\b/);
 });

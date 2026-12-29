@@ -47,6 +47,17 @@ const runs = {
     spineIcon: "custody",
     aggregates: [{ verb: "Sent", value: 10, symbol: "WETH", provWhat: "Collateral sent" }],
   }),
+  custodyWithFee: onSpine({
+    count: 6,
+    memberNoun: "transfer",
+    spineIcon: "custody",
+    tone: "neutral",
+    named: { n: 5, also: { n: 1, noun: "liquidation fee" }, other: 0 },
+    aggregates: [
+      { verb: "Sent", value: 10, symbol: "WETH", provWhat: "Collateral sent" },
+      { verb: "Sent as liquidation fee", value: 1, symbol: "WETH", provWhat: "Collateral sent to the treasury" },
+    ],
+  }),
   namesTokens: onSpine({
     memberNoun: "deposit",
     tone: "neutral",

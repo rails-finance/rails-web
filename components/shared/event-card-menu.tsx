@@ -33,18 +33,29 @@ const WORDS = {
 };
 
 /** A copy row's moment of confirmation, keyed by row. */
-export function useMenuCopied(): [string | null, (key: string, value: string | Promise<string>) => void] {
+export function useMenuCopied(): [
+  string | null,
+  (key: string, value: string | Promise<string>) => void,
+  /** The row whose text is on its way, or whose copy failed. */
+  { key: string; state: "copying" | "failed" } | null,
+] {
   const [copied, setCopied] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ key: string; state: "copying" | "failed" } | null>(null);
   const copy = (key: string, value: string | Promise<string>) => {
+    setPending(typeof value === "string" ? null : { key, state: "copying" });
     (typeof value === "string" ? navigator.clipboard.writeText(value) : writeLater(value)).then(
       () => {
+        setPending(null);
         setCopied(key);
         setTimeout(() => setCopied(null), 1500);
       },
-      (err) => console.error("Failed to copy:", err),
+      (err) => {
+        console.error("Failed to copy:", err);
+        setPending({ key, state: "failed" });
+      },
     );
   };
-  return [copied, copy];
+  return [copied, copy, pending];
 }
 
 /** The event's raw Markdown path: the event page's path with `.md`. */

@@ -29,7 +29,7 @@ import { TransmuterPositionPage } from "@/components/protocol/alchemix/transmute
 import { coordsForTransmuterLeg } from "@/components/protocol/alchemix/transmuter-event-card";
 import { claimWorth } from "@/lib/alchemix/claim-payout";
 import type { AlchemixCoords } from "@/lib/alchemix/event-provenance";
-import { transmuterExportEvents } from "@/lib/alchemix/export-events";
+import { tellTransmuterEvent, transmuterExportEvents } from "@/lib/alchemix/export-events";
 import { linesForChain, transmuterPositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { splitRidingTransfers } from "@/lib/alchemix/riding-transfers";
@@ -143,6 +143,7 @@ export function TransmuterPositionView({
 
   return (
     <TransmuterPositionPage
+      copies={{ tell: tellTransmuterEvent({ mytSymbol, ridersByTx, early }), position: identityText }}
       deployment={deployment}
       position={p}
       events={events}

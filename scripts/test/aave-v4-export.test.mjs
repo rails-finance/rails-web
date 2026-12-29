@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { copies } from "./export-page.mjs";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
@@ -73,7 +74,7 @@ async function copyOf(name, { cut, base } = {}) {
   assert.ok(!/undefined|NaN|\[object|•|^- ,/m.test(md));
   assert.deepEqual(missing(md, pane), []);
   assert.ok(Buffer.byteLength(md) < CEILING, `${Buffer.byteLength(md)} bytes`);
-  return { md, summary, tail };
+  return { md, summary, tail, saved: { wallet, tail, base } };
 }
 
 const section = (md, heading) => md.split(/^(?=## )/m).find((s) => s.startsWith(`## ${heading}`)) ?? "";
@@ -176,4 +177,11 @@ test("Base's page draws no overview: its headlines stand, and say what they cove
   );
   // Its older deposits would read as a balance that came with no event.
   assert.doesNotMatch(md, /interest carry|Interest over its life|swap aggregator/);
+});
+
+const family = await copies("aave-v4-export.dom.tsx", "aave-v4");
+test.after(family.close);
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await family.sameEvents("sample", await copyOf("sample"));
 });

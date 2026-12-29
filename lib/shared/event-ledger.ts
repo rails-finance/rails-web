@@ -18,6 +18,7 @@
 import {
   apportionSigned,
   LEFT_OUT_REST,
+  listWords,
   marketDrawn,
   NO_FIGURE,
   noPriceWords,
@@ -34,6 +35,7 @@ import {
   interestParts,
   NO_INTEREST_REST,
   type AssetSum,
+  type EventCum,
   type FocusEvent,
   type TokenSum,
 } from "@/lib/shared/flow-focus";
@@ -63,9 +65,14 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 /** "5 Jul '25": the day a ledger's rows stand at. */
 export const ledgerDayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
 
-/** Under a ledger's rows where the page lacks an event of the day (`EventCum.exact`). */
-export function dayCloseNote(eventTs?: number): string {
-  return `The page does not hold every event of ${eventTs != null ? ledgerDayStamp(eventTs) : "this day"}, so these rows can leave some out.`;
+/** Under a ledger's rows where the page lacks an event of the day, or an
+ *  event's price, or prices one at other dollars than the day's total
+ *  (`EventCum.exact`, `noPrice`, `otherUsd`). */
+export function dayCloseNote({ noPrice, otherUsd }: Pick<EventCum, "noPrice" | "otherUsd">, eventTs?: number): string {
+  const day = eventTs != null ? ledgerDayStamp(eventTs) : "this day";
+  if (otherUsd)
+    return `The page prices an event of ${day} differently from the day's total, so these rows can differ from that total.`;
+  return `${noPrice ? `The page has no price for ${listWords(noPrice)} at an event of ${day}` : `The page does not hold every event of ${day}`}, so these rows can leave some out.`;
 }
 
 /** A row's part: a kind of flow the event left alone, the earlier movements

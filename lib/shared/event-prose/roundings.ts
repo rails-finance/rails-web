@@ -10,7 +10,7 @@ import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import { formatDate, formatMonthDay } from "@/lib/date";
 import { compoundAmount } from "@/lib/compound/row-facts";
 import { formatNumber, formatTinyNonZero, formatUsdValue, numberText } from "@/lib/utils/format";
-import { fmtV4Amount, hfLabelV4 } from "@/lib/aave-v4/format";
+import { fmtV4Amount, hfProseV4 } from "@/lib/aave-v4/format";
 import { collAmount } from "@/lib/makerdao/price-format";
 import { dateTimeText, fmtFcColl, fmtFcPrice, gapText } from "@/lib/frankencoin/figures";
 import type { ProseValue, Rounding } from "./types";
@@ -140,7 +140,7 @@ export const ROUNDING: Record<Rounding, (v: ProseValue, name: string, env: FmtEn
   number: (v) => formatNumber(num(v)),
   usd_value: (v) => formatUsdValue(num(v)),
   pct_plain: (v) => `${num(v) < 0 ? "−" : ""}${Number((Math.abs(num(v)) * 100).toFixed(2))}%`,
-  hf: (v) => hfLabelV4(num(v)),
+  hf: (v) => hfProseV4(num(v)),
   fc_coll: (v) => fmtFcColl(num(v)),
   fc_price: (v) => fmtFcPrice(num(v)),
   fc_span: (v) => gapText(num(v)),

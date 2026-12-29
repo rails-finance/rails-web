@@ -3,7 +3,7 @@
 // is made on the server. Server-safe. The words drawn on screen are
 // drawn-words.ts's. (ui-jobs 1244)
 
-import { isValidElement, type ReactNode } from "react";
+import { Fragment, isValidElement, type ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { composeBullets, splitFirstSentence, type ClauseInput } from "@/lib/shared/explainer-prose";
 import { tidyProse } from "@/lib/shared/prose-lines";
@@ -61,6 +61,38 @@ function read(node: ReactNode, notes?: Set<string>, unknown: "" | null = null): 
 export function sentenceWords(node: ReactNode, notes?: Set<string>): string | null {
   const said = read(node, notes);
   return said == null ? null : tidyLine(said);
+}
+
+/** The items a list draws, or a component given them as `items`; null where a
+ *  component draws words of its own. */
+function listed(node: ReactNode): ReactNode[] | null {
+  if (node == null || typeof node === "boolean") return [];
+  if (Array.isArray(node)) {
+    const out: ReactNode[] = [];
+    for (const part of node) {
+      const items = listed(part);
+      if (items == null) return null;
+      out.push(...items);
+    }
+    return out;
+  }
+  if (!isValidElement<Said & { items?: ReactNode[] }>(node)) return [node];
+  const { children, items } = node.props;
+  if (items) return items;
+  if (node.type === "ul" || node.type === "div" || node.type === Fragment) return listed(children);
+  return typeof node.type === "string" ? [children] : null;
+}
+
+/** The sentences of an Explanation as its card draws it; null where one cannot
+ *  be read. */
+export function explanationWords(
+  { first, body }: { first?: ReactNode; body?: ReactNode },
+  notes?: Set<string>,
+): string[] | null {
+  const items = listed(body);
+  if (items == null) return null;
+  const said = [first, ...items].map((s) => sentenceWords(s, notes));
+  return said.includes(null) ? null : said.filter((s): s is string => !!s);
 }
 
 /** An event's sentences as its card lists them; null where one cannot be read. */

@@ -104,6 +104,8 @@ export interface SheetRow {
   /** The row's read-more: what the figure is and where it comes from, behind
    *  a "?" at the end of the label. */
   tip?: string;
+  /** What the event's copy adds after the row: a figure the row draws rounded. */
+  copied?: string;
   /** On a group's list: what one of its events moved, not a balance. */
   moved?: true;
 }
@@ -190,6 +192,9 @@ export interface SheetStat {
   tone?: string;
   /** The row's read-more, behind a "?" at the end of the label. */
   tip?: string;
+  /** Why the figure is not given, in full, for the event's copy; the page says
+   *  it in the tip. */
+  absent?: string;
 }
 
 export interface SheetPanel {
@@ -951,7 +956,8 @@ export function EventSheetView({
           <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} end={part && i === 0 ? columnSwitch : null} />
         ))}
         {panels.length > 0 && (
-          <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
+          // A lone panel takes the sheet's width, as its sides do.
+          <div className={`grid grid-cols-1 gap-2.5${panels.length > 1 ? " @md:grid-cols-2" : ""}`}>
             {panels.map((p) => (
               <StatPanel key={p.panel} p={p} breakdown={on} />
             ))}

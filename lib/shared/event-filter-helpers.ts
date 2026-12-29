@@ -964,10 +964,15 @@ export function actionLabel(actionKey: string, protocolKey?: string): string {
 /** An event's action for the CSV and the share image. A Liquity V2 row is named
  *  by its event type in LIQUITY_OP_LABELS' words, as its filter and markdown
  *  name it: the server's label (rails-server liquity-v2-event.ts ACTION_LABELS)
- *  names the contract's batch, a word the app does not show. Any other row
- *  keeps its own label. */
+ *  names the contract's batch, a word the app does not show. A SparkLend
+ *  transfer the page files as a liquidation's fee or a withdrawal is named so
+ *  here too (ui-jobs 1317). Any other row keeps its own label. */
 export function exportActionLabel(e: BaseActivityEvent): string {
   if (isLiquityEvent(e)) return actionLabel(getEventActionKey(e), "liquity-v2-troves");
+  if (isSparkEvent(e) && e.context.data.eventType === "transfer_out") {
+    const key = getEventActionKey(e);
+    if (key !== "transfer_out") return actionLabel(key, "spark");
+  }
   return e.actionLabel;
 }
 

@@ -19,7 +19,8 @@ const FILE = path.resolve(
   "../fixtures/maple-position-page/position.json",
 );
 const { wallet } = JSON.parse(readFileSync(FILE, "utf8"));
-const { opts, close, copyOf: copy } = await copies("maple-export.dom.tsx", "maple");
+const family = await copies("maple-export.dom.tsx", "maple");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of the fixture's page. `cut` changes what the page was served. */
@@ -119,4 +120,9 @@ test("older events not counted: the copy gives no total and no first date", opts
   }));
   assert.match(md, /Earlier events are left out here/);
   assert.doesNotMatch(md, /\*\*First activity|\*\*Events:/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("position");
+  await family.sameEvents("position");
 });

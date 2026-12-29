@@ -24,6 +24,7 @@
 // ctoken-event-ledger.tsx, over lib/dolomite/flows.ts); the market's own
 // balance cell stays, since it carries the interest since the previous row.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import type { ReactNode } from "react";
 import { accountLabel, formatDolomitePrice, otherAccountName } from "@/lib/dolomite/asset-catalog";
 import { LinkedValue } from "@/components/shared/linked-value";
@@ -66,6 +67,7 @@ import {
 } from "@/lib/utils/format";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { priceText } from "@/lib/shared/shown-usd";
+import { healthFactorProse } from "@/lib/shared/health-factor-text";
 
 export interface DolomiteCellsInput {
   ctx: DolomiteContext;
@@ -167,6 +169,8 @@ function useLiqPricesAtBlock(
     !enabled || blockNumber == null || heldMarketId == null || owedMarketId == null
       ? null
       : `/api/chain/dolomite/liq-price?block=${blockNumber}&held=${heldMarketId}&owed=${owedMarketId}${acct}`,
+    false,
+    CARD_READS.dolomitePrices,
   );
   return read.status === "ok" ? read.value : undefined;
 }
@@ -322,7 +326,8 @@ function liquidationNotes(
   if (repaidShare != null) {
     const half = Math.abs(repaidShare - 0.5) < 0.005;
     const all = repaidShare > 0.995;
-    const hText = h != null ? ` The account's health factor at the end of the previous block was ${h.toFixed(3)}.` : "";
+    const hText =
+      h != null ? ` The account's health factor at the end of the previous block was ${healthFactorProse(h)}.` : "";
     if (half)
       out.push(
         `The liquidator repaid half the debt. Dolomite sets that share: when an account's health factor is 0.95 or above and its collateral market allows partial liquidation, a liquidation clears 50% of the debt instead of all of it.${hText}`,

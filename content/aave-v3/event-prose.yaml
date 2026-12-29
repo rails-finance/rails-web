@@ -435,7 +435,7 @@ position_words:
     History
   # ── An open account ──
   lead_hf: |-
-    This account borrows against its collateral at a {hf} health factor.
+    This account borrows against its collateral with a health factor of {hf}.
   lead_debt: |-
     This account borrows against its collateral.
   lead_no_debt: |-

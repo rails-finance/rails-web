@@ -27,7 +27,7 @@ import { DetailMenu } from "@/components/shared/position-card";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { positionExports } from "@/lib/shared/position-exports";
-import { skyExportEvents } from "@/lib/sky-savings/export-events";
+import { skyExportEvents, tellSkyEvent } from "@/lib/sky-savings/export-events";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { skyAdds } from "@/lib/sky-savings/explorer";
 import { skyPositionHref } from "@/lib/sky-savings/constants";
@@ -233,6 +233,7 @@ export default function SkySavingsPositionView({
   );
   return (
     <SkySavingsPositionPage
+      copies={{ tell: tellSkyEvent(previousOf), position: identityText }}
       position={position}
       heading={
         <DetailTopRow

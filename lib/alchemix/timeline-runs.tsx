@@ -41,6 +41,7 @@
 // position, and an earmarked figure is stateable at the block it was read at
 // and at no other, so neither is summed, here or anywhere.
 
+import { CopiedRun } from "@/components/shared/event-copy-context";
 import { useMemo } from "react";
 
 import { isAlchemistEvent } from "@/lib/shared/types/event-shape";
@@ -115,16 +116,18 @@ export function useAlchemixTimelineRuns(
           // The card's number is the range of the logs it draws ("7–8").
           const numbered = meta.eventNumbers.filter((n) => n > 0);
           return (
-            <AlchemixEventCard
-              key={legs[0].id}
-              legs={legs}
-              mytSymbol={mytSymbol}
-              underlyingDecimals={underlyingDecimals}
-              siblings={siblingsByTx.get(legs[0].txHash) ?? legs}
-              isLast={meta.isLast}
-              eventNumber={numbered.length > 0 ? Math.min(...numbered) : undefined}
-              eventNumberLast={numbered.length > 0 ? Math.max(...numbered) : undefined}
-            />
+            <CopiedRun key={legs[0].id} run={run} eventNumbers={meta.eventNumbers}>
+              {" "}
+              <AlchemixEventCard
+                legs={legs}
+                mytSymbol={mytSymbol}
+                underlyingDecimals={underlyingDecimals}
+                siblings={siblingsByTx.get(legs[0].txHash) ?? legs}
+                isLast={meta.isLast}
+                eventNumber={numbered.length > 0 ? Math.min(...numbered) : undefined}
+                eventNumberLast={numbered.length > 0 ? Math.max(...numbered) : undefined}
+              />
+            </CopiedRun>
           );
         },
       },

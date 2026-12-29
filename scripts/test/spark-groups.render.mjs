@@ -17,6 +17,8 @@ require.cache[guard] = Object.assign(new Module(guard), { filename: guard, loade
 const { settleRunRows } = await import("@/lib/shared/timeline-chunks");
 const { sparkRowsToEvents } = await import("@/lib/sources/api/spark-timeline");
 const { SPARK_TIMELINE_RUNS } = await import("@/lib/spark/timeline-runs");
+const { groupName } = await import("@/lib/shared/plural");
+const { exportActionLabel } = await import("@/lib/shared/event-filter-helpers");
 const { cases, metas } = JSON.parse(readFileSync(0, "utf8"));
 const meta = { isLast: false, children: [], eventNumbers: [], landingId: null };
 /** The card inside what a run renders. */
@@ -39,7 +41,15 @@ console.log(
         .map((r) => {
           const from = at.get(r.events[0].id);
           const card = cardOf(r.spec.render(r.events, meta));
-          return { kind: card.memberNoun, from, to: from + r.events.length, verbs: card.aggregates.map((a) => a.verb) };
+          const name = groupName(card.named ?? { n: r.events.length, other: 0 }, card.memberNoun);
+          return {
+            kind: card.memberNoun,
+            name,
+            from,
+            to: from + r.events.length,
+            exported: r.events.map(exportActionLabel),
+            verbs: card.aggregates.map((a) => a.verb),
+          };
         });
     }),
   ),

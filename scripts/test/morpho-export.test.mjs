@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { copies, grouped, longer, section, told } from "./export-page.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/morpho-position-page");
-const { opts, close, copyOf: copy } = await copies("morpho-export.dom.tsx", "morpho");
+const family = await copies("morpho-export.dom.tsx", "morpho");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -96,4 +97,9 @@ test("older events not counted: the copy gives no total and no first date", opts
   );
   assert.match(md, /Earlier events are left out here; the CSV holds every event\./);
   assert.doesNotMatch(md, /\*\*First captured activity/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

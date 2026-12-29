@@ -28,7 +28,7 @@ const priceTitle = ({ collateral: c }: TroveSummary): string =>
 export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
   caption: "Liquity V2 Troves",
   phone: { tags: [null, "ID"] },
-  sorts: { debt: "debt", measure: "interestRate", "last-activity": "lastActivity" },
+  sorts: { supplied: "collUsd", debt: "debt", measure: "interestRate", "last-activity": "lastActivity" },
   owner: (t) => t.formerHold?.movedTo ?? t.owner ?? t.lastOwner,
   tags: (t) => [t.collateralType, listingTagId(t.id), t.formerHold && passedOn(t.formerHold.movedAt)],
   sides: [

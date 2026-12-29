@@ -44,7 +44,7 @@ import { type AaveSpokeCardInfo, liquidationBuffer, rateSymbolLabel, yearlyDebtC
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
-import { fmtUsd, hfLabelV4, fmtLiqPrice } from "@/lib/aave-v4/format";
+import { fmtUsd, fmtLiqPrice } from "@/lib/aave-v4/format";
 import { formatCompact, factorText } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
 import { AssetAmount } from "@/components/shared/asset-amount";
@@ -55,6 +55,7 @@ import {
 } from "@/components/protocol/aave-v4/aave-v4-position-explanation";
 import { aaveV4PositionModal } from "@/lib/aave-v4/event-templates";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
+import { HealthFactorFigure } from "@/components/shared/health-factor-figure";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
   lastBalanceProv,
@@ -582,7 +583,9 @@ export function useAaveV4SpokeCardSlots({
           // since "∞" would say there is no debt.
           value:
             spoke.healthFactor !== null ? (
-              <Prov info={healthFactorProv(spoke)}>{hfLabelV4(spoke.healthFactor)}</Prov>
+              <Prov info={healthFactorProv(spoke)}>
+                <HealthFactorFigure hf={spoke.healthFactor} />
+              </Prov>
             ) : spoke.factorUnread && spoke.borrowingSymbols.length > 0 ? (
               <Prov info={factorUnreadProv("Health factor")}>{NO_FIGURE}</Prov>
             ) : spoke.borrowingSymbols.length > 0 ? null : (

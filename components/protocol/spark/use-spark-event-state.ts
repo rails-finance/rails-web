@@ -5,7 +5,7 @@
 // module-scope cache (hooks/useAaveV3PositionState), so the detail grid and the
 // prose share one request each.
 
-import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
+import { useAaveV3PositionState, useAccountReads } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import type { SparkContext } from "@/lib/shared/types/event-shape";
 import { sparkEventState, type SparkEventState } from "@/lib/spark/event-state";
@@ -18,6 +18,8 @@ export interface SparkStateArgs {
   txHash?: string;
   reserveAddress?: string;
   previous?: { blockNumber: number; txHash: string };
+  /** The card makes them once it opens. */
+  toCome?: boolean;
 }
 
 export function useSparkEventState(a: SparkStateArgs): {
@@ -38,6 +40,7 @@ export function useSparkEventState(a: SparkStateArgs): {
     block: a.previous?.blockNumber,
     txHash: a.previous?.txHash,
   });
+  useAccountReads(here, prev, a.toCome);
   if (!here) return { status: "off" };
   if (here.status === "unavailable") return { status: "unavailable", lasting: here.lasting };
   if (here.status !== "ready") return { status: here.status };

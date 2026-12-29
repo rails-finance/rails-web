@@ -24,6 +24,7 @@
 import { morphoCountLine } from "@/lib/morpho/listing-visibility";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock } from "lucide-react";
+import { oneTokenSortNote } from "@/lib/shared/one-token-sorts";
 import { OPEN_SCOPE_PANEL, useAssetScope } from "@/lib/shared/asset-scope";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
@@ -43,6 +44,9 @@ import {
   MORPHO_ITEMS_PER_PAGE,
   MORPHO_LIST_DEFAULTS,
   MORPHO_ROSTER_LOADING,
+  morphoOneToken,
+  morphoSortOptions,
+  settleMorphoMarketSort,
   MORPHO_SORT_OPTIONS,
   MORPHO_MARKET_CSV_CAP,
   morphoAimMarkets,
@@ -250,7 +254,13 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
       countLine={morphoCountLine}
       basePath={market ? market.path : "/ethereum/morpho"}
       defaults={MORPHO_LIST_DEFAULTS}
-      sortOptions={MORPHO_SORT_OPTIONS}
+      sortOptions={market ? MORPHO_SORT_OPTIONS : morphoSortOptions}
+      // Without the roster there is no token filter to send a reader to.
+      sortNote={
+        market
+          ? undefined
+          : (f, state) => (state.status === "unavailable" ? null : oneTokenSortNote(morphoOneToken(f, state)))
+      }
       searchPlaceholder={market ? "Wallet address or ENS" : "Wallet address, ENS, market name or id"}
       table={MORPHO_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/morpho/${encodeURIComponent(p.positionId)}`}
@@ -258,7 +268,7 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
       strategy={serverStrategy<MorphoPositionSummary, MorphoListFilters, MorphoRosterState>({
         dimensions: (f, state) => (market ? morphoMarketDimensions(f) : morphoListDimensions(f, state)),
         useExternalState: market ? undefined : useListingRoster,
-        reconcile: market ? undefined : reconcileMorphoFacets,
+        reconcile: market ? settleMorphoMarketSort : reconcileMorphoFacets,
         itemsPerPage: MORPHO_ITEMS_PER_PAGE,
         fetchPage: async (f, page) => {
           if (market) {

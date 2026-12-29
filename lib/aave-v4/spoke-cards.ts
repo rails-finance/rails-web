@@ -1267,6 +1267,13 @@ export function buildSpokeCards(
     const factorUnread =
       collateral.some((r) => r.lt == null) || (collateral.length === 0 && calcResult.totalDebtUsd > 0);
 
+    // A counted leg with no price gives no health factor (ui-jobs 1324).
+    const legUnpriced = g.result.reserves.some(
+      (r) =>
+        g.unpricedSymbols.includes(r.symbol) &&
+        (aaveV4Owed(r) > 0.0001 || (aaveV4Held(r) > 0.0001 && (r.collateralEnabled ?? true) && r.lt !== 0)),
+    );
+
     let liqPrice: AaveSpokeCardInfo["liqPrice"] = null;
     if (calcResult.totalDebtUsd > 0 && calcSupplies.length > 0 && !factorUnread) {
       const dominant = [...calcSupplies].sort((a, b) => b.amount * b.price - a.amount * a.price)[0];
@@ -1351,7 +1358,7 @@ export function buildSpokeCards(
       ...(spokeBorrowRateAt ? { latestBorrowRateAt: spokeBorrowRateAt } : {}),
       suppliedSymbolsEver: g.result.reserves.filter((r) => r.supplied > 0).map((r) => r.symbol),
       debtReserveHistory,
-      healthFactor: factorUnread ? null : calcResult.healthFactor,
+      healthFactor: factorUnread || legUnpriced ? null : calcResult.healthFactor,
       liqPrice,
       assetLiqPrices,
       debtLegs: calcDebts,

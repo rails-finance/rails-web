@@ -463,9 +463,11 @@ const noDollar = (name, text) => {
   );
   check("system: the enforcement record renders", /Challenges ever/.test(t) && /forced sale/i.test(t));
   check("system: no collateral total is invented (counts, with the reason)", /no collateral total exists here/.test(t));
-  // The block-clock icon stands in for the word (web f245752), so the number
-  // starts its own line in innerText.
-  check("system: chain snapshot stamp renders", /Chain snapshot ·\s*(?:block )?[\d,]+/.test(t));
+  const stamp = page.locator("header [data-block-ref]").first();
+  check(
+    "system: the heading names the block read",
+    /[1-9][\d,]{6,}/.test((await stamp.textContent().catch(() => "")) ?? ""),
+  );
   noDollar("system view", t);
 }
 

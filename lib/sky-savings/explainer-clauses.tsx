@@ -1,15 +1,18 @@
-// T3 for a Sky Savings event: this event's figures, in plain words. Figures are
-// stated to six decimals (the opened card's tooltips hold every digit), so a
-// change the card's compact figures round away still shows. Each event states
-// what it did, the interest earned since the previous one, and adds the parts
-// up to the running total; the lesson that holds for any holder is T4
+// T3 for a Sky Savings event: this event's figures, in plain words. An amount
+// has two decimals, and four significant digits below one
+// (lib/shared/prose-amount.ts; ui-jobs 1322); Figures and the receipts hold
+// every digit. Each event states what it did, the interest earned since the
+// previous one, and adds the parts up to the running total where they add up
+// as printed. The lesson that holds for any holder is T4
 // (lib/sky-savings/learn-more.ts).
 
 import { isValidElement, type ReactNode } from "react";
 import { H, splitFirstSentence } from "@/lib/shared/explainer-prose";
+import { proseAmount } from "@/lib/shared/prose-amount";
+import { decimalAdd, formatExactDecimal } from "@/lib/utils/format";
 import type { SkySavingsContext } from "@/lib/shared/types/event-shape";
 import { formatDate } from "@/lib/date";
-import { annualRate, exact, fixed6, pct, pctString, rayNumber, skyTransition } from "@/lib/sky-savings/math";
+import { annualRate, exact, pct, pctString, rayNumber, skyTransition } from "@/lib/sky-savings/math";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const abs = (v: bigint) => (v < BigInt(0) ? -v : v);
@@ -35,16 +38,42 @@ export function skyInterestSince(c: SkySavingsContext, prev: SkyPreviousEvent | 
   return skyTransition(c).earnedBefore - BigInt(prev.ctx.earnedAfter);
 }
 
-export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | null): ReactNode[] {
+export function skyEventBullets(
+  c: SkySavingsContext,
+  prev?: SkyPreviousEvent | null,
+  /** Every digit in place of the page's rounded amounts: the position's copy, which has no Figures. */
+  { full = false }: { full?: boolean } = {},
+): ReactNode[] {
+  /** An amount as the sentences state it, with a real minus. */
+  const said = (v: bigint) => `${v < BigInt(0) ? "−" : ""}${full ? formatExactDecimal(exact(abs(v))) : proseAmount(v)}`;
+  /** Whether a + b makes `total` as each is printed. */
+  const addsUp = (a: bigint, b: bigint, total: bigint) => {
+    const [x, y, z] = [a, b, total].map((v) => said(v).replace(/,/g, "").replace("−", "-"));
+    return decimalAdd(x, y) === decimalAdd(z, "0");
+  };
   const t = skyTransition(c);
   const price = rayNumber(c.chi).toFixed(6);
   const rate = pct(annualRate(c.ssr));
   const holder = c.holder.toLowerCase();
   const other = c.counterparty?.toLowerCase() ?? null;
-  const moved = fixed6(abs(t.sharesDelta));
-  const usds = fixed6(t.usds);
-  const from = fixed6(t.sharesBefore);
-  const to = fixed6(t.sharesAfter);
+  const moved = said(abs(t.sharesDelta));
+  const usds = said(t.usds);
+  const to = said(t.sharesAfter);
+  /** The balance's move; its end alone where both ends print the same. */
+  const moves = (verb: string) => (
+    <>
+      The balance {verb}{" "}
+      {said(t.sharesBefore) !== to ? (
+        <>
+          from <H>{said(t.sharesBefore)}</H> to <H>{to} sUSDS</H>
+        </>
+      ) : (
+        <>
+          to <H>{to} sUSDS</H>
+        </>
+      )}
+    </>
+  );
   const since = skyInterestSince(c, prev);
   const rounding = t.earnedAfter - t.earnedBefore;
   const out: ReactNode[] = [];
@@ -61,9 +90,14 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
   else if (prev && since != null)
     out.push(
       <>
-        Since the previous event ({formatDate(prev.timestamp)}), the <H>{from} sUSDS</H> held earned{" "}
-        <H>{fixed6(since)} USDS</H> of interest: their worth rose from <H>{fixed6(prev.ctx.valueAfter)}</H> to{" "}
-        <H>{fixed6(t.valueBefore)} USDS</H> as the share price rose to <H>{price} USDS</H>
+        Since the previous event ({formatDate(prev.timestamp)}), the <H>{said(t.sharesBefore)} sUSDS</H> held earned{" "}
+        <H>{said(since)} USDS</H> of interest: their worth rose{" "}
+        {said(BigInt(prev.ctx.valueAfter)) !== said(t.valueBefore) ? (
+          <>
+            from <H>{said(BigInt(prev.ctx.valueAfter))}</H>{" "}
+          </>
+        ) : null}
+        to <H>{said(t.valueBefore)} USDS</H> as the share price rose to <H>{price} USDS</H>
         {prev.rateChanges && prev.rateChanges.count > 0 ? (
           <>
             , across {prev.rateChanges.count} Savings Rate change{prev.rateChanges.count === 1 ? "" : "s"},{" "}
@@ -77,7 +111,7 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
     out.push(
       <>
         The previous event is older than the rows this page draws. Just before this event the position had earned{" "}
-        <H>{fixed6(t.earnedBefore)} USDS</H> of interest.
+        <H>{said(t.earnedBefore)} USDS</H> of interest.
       </>,
     );
 
@@ -95,8 +129,8 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
               This address deposited <H>{usds} USDS</H>
             </>
           )}{" "}
-          and <H>{moved} sUSDS</H> were minted to it at <H>{price} USDS</H> per sUSDS. The balance grew from{" "}
-          <H>{from}</H> to <H>{to} sUSDS</H>, worth <H>{fixed6(t.valueAfter)} USDS</H>.
+          and <H>{moved} sUSDS</H> were minted to it at <H>{price} USDS</H> per sUSDS. {moves("grew")}, worth{" "}
+          <H>{said(t.valueAfter)} USDS</H>.
         </>,
       );
       if (other && other !== holder)
@@ -113,8 +147,8 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
     case "withdrawal":
       out.push(
         <>
-          <H>{moved} sUSDS</H> were burned and paid out <H>{usds} USDS</H> at <H>{price} USDS</H> per sUSDS. The balance
-          fell from <H>{from}</H> to <H>{to} sUSDS</H>.
+          <H>{moved} sUSDS</H> were burned and paid out <H>{usds} USDS</H> at <H>{price} USDS</H> per sUSDS.{" "}
+          {moves("fell")}.
         </>,
       );
       if (other && other !== holder)
@@ -131,7 +165,7 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
       out.push(
         <>
           The sender {other ? short(other) : "another address"} transferred <H>{moved} sUSDS</H> to this address, worth{" "}
-          <H>{usds} USDS</H> at <H>{price} USDS</H> per sUSDS. The balance grew from <H>{from}</H> to <H>{to} sUSDS</H>.
+          <H>{usds} USDS</H> at <H>{price} USDS</H> per sUSDS. {moves("grew")}.
         </>,
       );
       break;
@@ -139,8 +173,7 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
       out.push(
         <>
           This address transferred <H>{moved} sUSDS</H> to the recipient {other ? short(other) : "another address"},
-          worth <H>{usds} USDS</H> at <H>{price} USDS</H> per sUSDS. The balance fell from <H>{from}</H> to{" "}
-          <H>{to} sUSDS</H>.
+          worth <H>{usds} USDS</H> at <H>{price} USDS</H> per sUSDS. {moves("fell")}.
         </>,
       );
       break;
@@ -172,28 +205,20 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
         {rounding !== BigInt(0) && (
           <>
             {still ? " " : ""}The one exception is rounding: the contract rounds in its own favour, by at most one wei
-            (0.000000000000000001 USDS) a step, and here that moved interest earned by{" "}
-            <H>{rounding < BigInt(0) ? `−${exact(-rounding)}` : exact(rounding)} USDS</H>.
+            (0.000000000000000001 USDS) a step, and here that moved interest earned by <H>{said(rounding)} USDS</H>.
           </>
         )}
       </>,
     );
 
   // 4. The running total, added up.
-  const total = <H>{fixed6(t.earnedAfter)} USDS</H>;
-  const exactTotal =
-    t.earnedAfter === BigInt(-1)
-      ? " (−1 wei, the vault's rounding)"
-      : t.earnedAfter > BigInt(-1_000_000_000_000) &&
-          t.earnedAfter < BigInt(1_000_000_000_000) &&
-          t.earnedAfter !== BigInt(0)
-        ? ` (${t.earnedAfter < BigInt(0) ? "−" : ""}${exact(abs(t.earnedAfter))} USDS)`
-        : "";
+  const total = <H>{said(t.earnedAfter)} USDS</H>;
+  const exactTotal = t.earnedAfter === BigInt(-1) ? " (−1 wei, the vault's rounding)" : "";
   out.push(
-    since != null && prev ? (
+    since != null && prev && (full || addsUp(BigInt(prev.ctx.earnedAfter), since, t.earnedAfter)) ? (
       <>
-        Interest earned since the first event: <H>{fixed6(prev.ctx.earnedAfter)}</H> before, plus <H>{fixed6(since)}</H>{" "}
-        since
+        Interest earned since the first event: <H>{said(BigInt(prev.ctx.earnedAfter))}</H> before, plus{" "}
+        <H>{said(since)}</H> since
         {rounding !== BigInt(0) ? ", with the rounding," : ""} makes {total}
         {exactTotal}. The Savings Rate was <H>{rate}</H> a year.
       </>

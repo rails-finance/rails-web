@@ -216,6 +216,14 @@ await run("ebisu individual pill + detail", async (page) => {
 // reads. A drift between the two is the finding.
 const asymmetryFolder = async (page) => {
   console.log("\n[asymmetry redemption run folder — header Σ against the grouped answer]");
+  const unanswered = new Set();
+  page.on("request", (r) => unanswered.add(r));
+  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => unanswered.delete(r));
+  // The page asks again after a wait where the server says so (lib/api/fetch-patiently.ts).
+  const putOff = [];
+  page.on("response", (r) => {
+    if (r.status() === 429 || r.status() === 503) putOff.push(`${r.status()} ${r.url().replace(BASE, "")}`);
+  });
   const ok = await load(page, SPECIMENS.asymRun.url);
   assert(ok, "page rendered cards, every row drawn");
 
@@ -268,8 +276,20 @@ const asymmetryFolder = async (page) => {
   const key = await chooseGroup(page, frame);
   assert(key != null, "a press on the folder's row chooses it");
   assert(await openPaneTab(page, "figures"), "the pane's Figures tab shows");
+  // The sums wait for one request, the folder's events: a skeleton stands till it answers.
   const figures = page.locator(`[data-event-pane] [data-pane-slot="figures"] [data-pane-body="${key}"]`).first();
-  await figures.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+  const from = Date.now();
+  const landed = await figures
+    .and(page.locator(":not(:has([aria-busy='true'], [data-pending-bar]))"))
+    .waitFor({ state: "attached", timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
+  const waited = ((Date.now() - from) / 1000).toFixed(1);
+  const open = [...unanswered].map((r) => r.url().replace(BASE, "")).join(", ") || "none";
+  assert(
+    landed,
+    `the folder's figures land within 15 s (waited ${waited} s; requests still open: ${open}; told to wait: ${putOff.join(", ") || "none"})`,
+  );
   const said = await figures.innerText({ timeout: 5000 }).catch(() => "");
   assert(/\d/.test(said), `the pane draws the folder's figures (${said.replace(/\s+/g, " ").slice(0, 80)})`);
 };

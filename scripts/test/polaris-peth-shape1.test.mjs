@@ -66,6 +66,8 @@ const beforeNames = (s) =>
     // where they did by the screen's.
     .replaceAll('class="@container flex flex-col gap-2.5"', 'class="flex flex-col gap-2.5"')
     .replaceAll("gap-2.5 @md:grid-cols-2", "gap-2.5 sm:grid-cols-2")
+    // A lone panel takes the sheet's width (ui-jobs 1322).
+    .replaceAll('class="grid grid-cols-1 gap-2.5"', 'class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"')
     // The one-column sheet's classes name the sheet as well as the screen
     // (`sheet-one`, app/globals.css); on an event's page they read as these did.
     .replaceAll("sheet-one:", "max-sm:")

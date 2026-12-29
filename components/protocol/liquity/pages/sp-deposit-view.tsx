@@ -409,6 +409,7 @@ export function SpDepositView({
             dep={dep}
             branch={branch}
             depositor={depositor}
+            identityText={identityText}
             heading={heading}
             overview={
               <SpDepositFirstView

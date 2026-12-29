@@ -484,17 +484,7 @@ export default function MorphoPositionView({
           // reads the whole history for the CSV as a windowed one does.
           fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
           history: exportScope,
-          page: () =>
-            readExportPage(
-              heldTimeline(morphoEvents, exportScope),
-              tellMorphoEvent({
-                marketAt: (block) =>
-                  heldMorphoAtBlock(splitMorphoPositionId(positionId).market, block, MAINNET_CHAIN_ID),
-                neighbours: morphoNeighbours(morphoEvents, servedFolders),
-                previousOf: markdownPreviousOf(morphoEvents, exportScope),
-                unlisted: unseenDebtOf(unlisted, "position"),
-              }),
-            ),
+          page: () => readExportPage(heldTimeline(morphoEvents, exportScope), tell),
           scopeNote: exportScopeNote(historyWindow, morphoEvents, "this position's whole history", servedFolders),
         })
       : null;
@@ -571,6 +561,12 @@ export default function MorphoPositionView({
       ? []
       : // Named by the loan's symbol: its rows key it by nothing else.
         morphoUnlistedDebts(liveView.loanSymbol, chain, indexOwes, loadedHistory).map(({ symbol }) => ({ symbol }));
+  const tell = tellMorphoEvent({
+    marketAt: (block) => heldMorphoAtBlock(splitMorphoPositionId(positionId).market, block, MAINNET_CHAIN_ID),
+    neighbours: morphoNeighbours(morphoEvents, servedFolders),
+    previousOf: markdownPreviousOf(morphoEvents, exportScope),
+    unlisted: unseenDebtOf(unlisted, "position"),
+  });
   const overview = supplyOnly ? (
     <MorphoSupplyFirstView
       chain={supplyOnly}
@@ -597,6 +593,7 @@ export default function MorphoPositionView({
   return (
     <UnseenDebtProvider debts={unlisted} noun="position">
       <MorphoPositionPage
+        copies={{ tell, position: identityText }}
         liveOut={!chainSettled}
         market={
           liveView && {

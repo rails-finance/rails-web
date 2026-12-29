@@ -276,7 +276,8 @@ export function morphoSheet({
   const lltv = read.status === "ok" ? read.lltv : null;
   const risk: SheetStat[] = [];
   const limits: SheetStat[] = [];
-  const ltvLabel = lltv != null ? fillText(MORPHO_WORDS.sheet_ltv, { lltv: pctText(lltv) }) : MORPHO_WORDS.sheet_lltv;
+  const ltvLabel =
+    lltv != null ? fillText(MORPHO_WORDS.sheet_ltv, { lltv: pctText(lltv) }) : MORPHO_WORDS.sheet_ltv_alone;
   if (move) {
     const vals = (side: "before" | "after") => ({
       collateral: String(side === "before" ? move.collBefore : move.collAfter),

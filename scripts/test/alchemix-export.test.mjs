@@ -10,7 +10,8 @@ import { readFileSync } from "node:fs";
 import { copies, section, told } from "./export-page.mjs";
 
 const read = (file) => JSON.parse(readFileSync(new URL(`../fixtures/${file}.json`, import.meta.url), "utf8"));
-const { opts, copyOf, close } = await copies("alchemix-export.dom.tsx", "alchemix");
+const family = await copies("alchemix-export.dom.tsx", "alchemix");
+const { opts, copyOf, close } = family;
 test.after(close);
 
 const v3 = (name) => {
@@ -95,4 +96,9 @@ test("Base's V2 and Transmuter pages keep the copy without sentences", opts, asy
   const { position, claimValue, readAt } = read("transmuter-position-page/sample");
   const md = await copyOf("base", { base: true, transmuter: { position, claimValue, readAt } });
   assert.doesNotMatch(md, /What each event did/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample", { v3: v3("sample") });
+  await family.sameEvents("sample");
 });

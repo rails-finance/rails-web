@@ -206,3 +206,16 @@ test("the chart leaves its price-over-health-factor level where the card does: t
   // Price over health factor stops short of it.
   assert.ok(price / hf > level * 1.01);
 });
+
+// The indexed figure stands in only where the Pool was not read (ui-jobs 1325).
+for (const [family, toMarkdown] of Object.entries(EXPORTS))
+  test(`${family}'s Markdown export prints no earlier health factor once the Pool's read finds no debt`, () => {
+    const chain = oneToken(1_000);
+    const view = { ...viewOf(chain), healthFactor: 1.62 };
+    assert.doesNotMatch(
+      export_(toMarkdown, { ...chain, healthFactor: null, chainStale: false }, view),
+      /Health factor:/,
+    );
+    assert.match(export_(toMarkdown, null, view), /Health factor:\*\* 1\.62/);
+    assert.match(export_(toMarkdown, { ...chain, healthFactor: 250 }, view), /Health factor:\*\* >100/);
+  });

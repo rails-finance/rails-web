@@ -37,6 +37,7 @@ import {
   type MarkdownHistoryScope,
   markdownPreviousOf,
 } from "@/lib/shared/markdown-history";
+import { healthFactorText } from "@/lib/shared/health-factor-text";
 
 export interface MorphoPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -143,7 +144,7 @@ function headlines(
       }
       if (chain.healthFactor != null) {
         lines.push(
-          `- **Health factor:** ${num(chain.healthFactor, 2)} (collateral value × LLTV ÷ debt; liquidatable below 1.0)` +
+          `- **Health factor:** ${healthFactorText(chain.healthFactor)} (collateral value × LLTV ÷ debt; liquidatable below 1.0)` +
             (chain.healthy != null ? ` — _isHealthy replica says ${chain.healthy ? "healthy" : "not healthy"}` : ""),
         );
       }
