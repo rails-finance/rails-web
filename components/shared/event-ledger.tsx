@@ -82,8 +82,8 @@ export const SIDE_NAME: Record<FlowSide, string> = { collateral: "Collateral", d
 export function useEventCum(eventId: string | undefined): EventCum | null {
   const focus = useFlowFocus();
   return useMemo(
-    () => (focus?.model && eventId ? eventCum(focus.model, focus.events, eventId) : null),
-    [focus?.model, focus?.events, eventId],
+    () => (focus?.model && eventId ? eventCum(focus.model, focus.events, eventId, focus.groups) : null),
+    [focus?.model, focus?.events, focus?.groups, eventId],
   );
 }
 

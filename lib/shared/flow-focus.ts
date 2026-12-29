@@ -463,12 +463,20 @@ function addLegs(into: Record<string, number>, e: FocusEvent, sign: 1 | -1 = 1):
   for (const l of e.legs) if (l.usd != null && l.bucket in into) into[l.bucket] = addLeg(into[l.bucket], l, sign);
 }
 
+/** When the first and last of a group's events ran, in unix seconds. */
+export type GroupSpan = { firstAt: number; lastAt: number };
+
 /** The running totals around one event: the day row before its day, plus the
  *  legs of that day's events through its transaction (the account the card
  *  states is the transaction's); on the page's first day, where older events
  *  are missing, the day row less the events after it. `events` ascending;
- *  `model` the whole life (not a window). */
-export function eventCum(model: FlowModel, events: FocusEvent[], id: string): EventCum | null {
+ *  `model` the whole life (not a window); `groups` those the page holds closed. */
+export function eventCum(
+  model: FlowModel,
+  events: FocusEvent[],
+  id: string,
+  groups?: readonly GroupSpan[] | null,
+): EventCum | null {
   const index = indexOf(events);
   const at = index.at.get(id);
   if (at == null) return null;
@@ -483,9 +491,11 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   const last = index.txEnd[at];
   const after: Record<string, number> = {};
   // A page that holds the newest events lacks the oldest ones of its first day:
-  // there the totals are the day's close less the events after this one.
+  // there the totals are the day's close less the events after this one, unless
+  // a closed group may hold one of those.
   const today = dayOf(ev.ts);
-  const fromClose = !day.exact && dayOf(events[0].ts) === today;
+  const fromClose =
+    !day.exact && dayOf(events[0].ts) === today && !groups?.some((g) => g.lastAt >= ev.ts && dayOf(g.firstAt) <= today);
   const exact = day.exact || fromClose;
   if (fromClose) {
     for (const { key } of model.buckets) after[key] = row.cum[key] ?? 0;
@@ -507,9 +517,19 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
     later: at < events.length - 1 || ri < model.rows.length - 1,
   };
   // The legs behind the totals: every earlier day's, then this day's through
-  // the transaction. A served series states no legs: no line can list them.
+  // the transaction, counted as the totals are. A served series states no legs:
+  // no line can list them.
   onRead(cum, "parts", () => {
     if (!model.hasLegs) return servedParts(row);
+    if (fromClose) {
+      const later = new Set((index.days.get(today) ?? []).filter((i) => i > last).map((i) => events[i].id));
+      return partsTo(
+        model,
+        sums,
+        ri - 1,
+        row.legs.filter((l) => l.event == null || !later.has(l.event)),
+      );
+    }
     const own: FlowLeg[] = [];
     for (const i of index.days.get(dayOf(ev.ts)) ?? [])
       if (i <= last) for (const l of events[i].legs) own.push({ ...l, ts: events[i].ts });

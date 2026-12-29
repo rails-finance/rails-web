@@ -762,6 +762,36 @@ test("on a page that starts part way through a day, the dollar rows still stand 
   assert.deepEqual([after("e0"), after("e1")], [1500, 1570]);
   assert.equal(eventCum(m, events, "e0").before.bor, 1000);
   assert.equal(eventCum(m, events, "e0").exact, true, "no row leaves anything out");
+  for (const [id, legs] of [
+    ["e0", [1000, 500]],
+    ["e1", [1000, 500, 70]],
+  ])
+    assert.deepEqual(
+      eventCum(m, events, id).parts.legs.bor.map((l) => l.usd),
+      legs,
+      "the receipt lists the older event's leg and adds to the figure",
+    );
+});
+
+test("on the page's first day, a closed group that may hold a later event leaves the card's sum not exact (ui-jobs 1308)", () => {
+  const { events } = twoBorrows({ face: false, amounts: [500, 70] });
+  const [e0, e1] = events;
+  const at = (id, ts, usd) => ({ ...e0, id, ts, legs: [{ ...e0.legs[0], amount: usd, usd }] });
+  const m = model([at("older", T0 + 1, 1000), e0, e1, at("grouped", T0 + 50, 30)]);
+  const cum = (id, firstAt, lastAt) => eventCum(m, events, id, [{ firstAt, lastAt }]);
+  const later = cum("e0", T0 + 50, T0 + 50);
+  assert.equal(later.exact, false);
+  assert.equal(later.after.bor, 500, "the events the page holds");
+  assert.equal(later.parts.legs.bor.length, 1);
+  assert.equal(cum("e1", T0 - DAY, T0 + 50).exact, false, "a group that spans the event");
+  const whole = model([at("older", T0 + 1, 1000), e0, e1]);
+  for (const g of [
+    { firstAt: T0 + 1, lastAt: T0 + 1 },
+    { firstAt: T0 + 2 * DAY, lastAt: T0 + 3 * DAY },
+  ]) {
+    const c = eventCum(whole, events, "e0", [g]);
+    assert.deepEqual([c.exact, c.after.bor], [true, 1500], "a group before the event, or on a later day");
+  }
 });
 
 test("legs priced at $1 may lose half a cent each, and that is no Market move", () => {
