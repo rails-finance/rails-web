@@ -87,7 +87,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
     depositCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: l(last, fmt(last), spReplayedProv(said("depositLast"), "previous event's _newDeposit")),
+      amount: l(last, fmt(last), spReplayedProv(said("depositLast"))),
       tip: TIPS.depositLast,
     });
     if (burned > ZERO)
@@ -126,7 +126,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
     gainCarry.push({
       key: "lqty-in",
       label: "LQTY issued to the deposit",
-      amount: q(lqty, `+${fmt(lqty)}`, log(said("lqty"))),
+      amount: q(lqty, `+${fmt(lqty)}`, log(said("lqtyIn"))),
       tip: TIPS.lqtyIn,
     });
   const gainRows: SheetRow[] = [];
@@ -159,7 +159,14 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
             ? {
                 key: "before",
                 label: SHEET_WORDS.before,
-                amount: l(before, fmt(before), spReplayedProv(said("depositBefore"), "last event − burned")),
+                amount: l(
+                  before,
+                  fmt(before),
+                  spReplayedProv(said("depositBefore"), "deposit at the last event − _LUSDLoss", [
+                    { label: "deposit at the last event", value: exactUnits(last), kind: "derived", pclass: "indexed" },
+                    { label: "_LUSDLoss", value: exactUnits(burned), kind: "chain", pclass: "emitted" },
+                  ]),
+                ),
                 tip: TIPS.depositBefore,
               }
             : undefined,

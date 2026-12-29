@@ -102,10 +102,7 @@ export function LiquityV1StakeEventCard({
       // A claim (unstake(0)) emits no StakeChanged: its stake is carried over,
       // as the sheet's total says.
       row.operation === "claim"
-        ? stReplayedProv(
-            "Stake after — the stake before this claim, carried over: unstake(0) emits no StakeChanged.",
-            "stake before",
-          )
+        ? stReplayedProv("Stake after — the stake before this claim, carried over: unstake(0) emits no StakeChanged.")
         : coord("Stake after — the event's StakeChanged _newStake."),
     ),
     txCell({

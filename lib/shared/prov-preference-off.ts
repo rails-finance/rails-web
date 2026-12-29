@@ -11,8 +11,6 @@ const UNSWEPT = "not yet swept for figures without a receipt";
 /** Every one redirects while FULL_MAPS_ON (position-maps.ts) is false; turning it
  *  on fails scripts/test/prov-preference-routes.test.mjs until they are swept. */
 export const MAPS_HELD = "the full-screen maps are off";
-/** Waits for the new position pages. */
-const HELD = "the pool and staking pages wait until the new position pages are live";
 /** Polaris's pages stay as they are (rails-ops decision 0074). */
 const FROZEN = "Polaris is frozen";
 
@@ -37,10 +35,6 @@ export const PROV_PREFERENCE_OFF: Readonly<Record<string, string>> = {
   "/ethereum/aave-v4/map/[address]": MAPS_HELD,
   "/ethereum/compound-v3/map/[address]": MAPS_HELD,
   "/ethereum/cow/map/[address]": MAPS_HELD,
-  "/ethereum/liquity-v1/stability-pool/[wallet]": HELD,
-  "/ethereum/liquity-v1/stability-pool/[wallet]/event/[eventId]": HELD,
-  "/ethereum/liquity-v1/staking/[wallet]": HELD,
-  "/ethereum/liquity-v1/staking/[wallet]/event/[eventId]": HELD,
   "/ethereum/liquity-v2/map": MAPS_HELD,
   "/ethereum/liquity-v2/map/[address]": MAPS_HELD,
   "/ethereum/morpho/map/[address]": MAPS_HELD,

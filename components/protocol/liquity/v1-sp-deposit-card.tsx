@@ -384,7 +384,7 @@ export function liquityV1DepositSlots({
       tip: "LUSD liquidations have used from the deposit since its last event, in exchange for the ETH pending. The next event writes it.",
       asset: { symbol: "LUSD", address: V1_SP_TOKENS.LUSD },
       value: (
-        <Prov info={spPendingLossProv()}>
+        <Prov info={spPendingLossProv(exactUnits(now.now + now.pendingLoss), exactUnits(now.now))}>
           <RawFigure raw={now.pendingLoss} symbol="LUSD" />
         </Prov>
       ),
