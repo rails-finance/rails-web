@@ -60,7 +60,10 @@ export const PWN_FIRST_VIEW = {
   runningAccruing: " Interest builds by the minute, to {cost} if the loan runs to its deadline, {due}.",
   /** Where the read left out what the borrower owes, and what it paid. */
   runningUnread: " What the borrower owes was not read.",
+  runningUnscaled: " The amount the borrower owes is not stated, because the token's decimals were not read.",
   dueOn: " The deadline is {due}.",
+  repaidUnscaled: (self: boolean, dated: boolean) =>
+    ` ${self ? "It" : "The borrower"} repaid the loan${dated ? " on {closed}" : ""}. The amount is not stated, because the token's decimals were not read.`,
   repaidUnread: (self: boolean, dated: boolean) =>
     ` ${self ? "It" : "The borrower"} repaid the loan${dated ? " on {closed}. The amount was" : ". The amount and the day were"} not read.`,
   unclaimed:

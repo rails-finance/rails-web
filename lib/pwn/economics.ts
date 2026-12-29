@@ -207,6 +207,19 @@ export function loanCost(v: PwnPositionView): PwnLoanCost | null {
     : null;
 }
 
+/** Why a loan's cost cannot be stated: something it is worked out from was not
+ *  read, or only the scale of its token was not. Null where the cost is known. */
+export function costGap(v: PwnPositionView): "read" | "scale" | null {
+  if (loanCost(v)) return null;
+  return v.credit?.decimalsUnread && costShape(v) ? "scale" : "read";
+}
+
+/** How the terms run the cost, whether or not it can be summed; null where they were not read. */
+export function costShape(v: PwnPositionView): PwnLoanCost["shape"] | null {
+  if (isAccruing(v)) return "accruing";
+  return v.repayAmount != null || v.fixedInterestRaw != null ? "fixed" : null;
+}
+
 // ── Where a loan stands ──────────────────────────────────────────────────────
 // The index says open / repaid / defaulted by the loan's events. A loan the
 // index calls open whose deadline has passed is defaulted on chain (every

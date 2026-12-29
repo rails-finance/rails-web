@@ -41,6 +41,7 @@ const loan = {
 const text = (node) =>
   renderToString(React.createElement(React.Fragment, null, node))
     .replace(/<[^>]+>/g, " ")
+    .replaceAll("&#x27;", "'")
     .replace(/\s+/g, " ")
     .trim();
 const { pwnCardSlots } = await import("../../components/protocol/pwn/pwn-position-card.tsx");
@@ -50,15 +51,17 @@ const { AppRouterContext } = await import("next/dist/shared/lib/app-router-conte
 const { pwnShareCardModel } = await import("../../lib/pwn/share-card.ts");
 const routed = (node) => React.createElement(AppRouterContext.Provider, { value: {} }, node);
 const { pwnPositionToMarkdown } = await import("../../lib/pwn/position-to-markdown.ts");
-/** The copied text without the overview, for a loan as saved and with its repay total left out. */
-const copied = (name, without) => {
+/** The copied text without the overview, for a loan as saved, with its repay
+ *  total left out, or with its credit token's decimals not loaded. */
+const copied = (name, without, unscaled) => {
   const f = structuredClone(saved.fixtures.find((x) => x.name === name));
   if (without) {
     f.summary.repayAmount = f.summary.repayAmountRaw = null;
     for (const e of f.events) delete e.context.data.loanRepayAmount;
   }
+  if (unscaled) f.summary.credit.decimalsUnread = true;
   return pwnPositionToMarkdown({
-    view: viewFromSummary(f.summary),
+    view: { ...viewFromSummary(f.summary), ...unscaled },
     events: f.events,
     wallet: null,
     now: NOW,
@@ -163,12 +166,26 @@ console.log(
       repaidRead: copied("repaid-fixed-erc20", false),
       defaulted: copied("defaulted-fixed-erc20", true),
       accruing: copied("repaid-accruing", false),
+      unscaledFixed: copied("repaid-fixed-erc20", true, { fixedInterestRaw: "5" }),
+      unscaledTotal: copied("repaid-fixed-erc20", false, {}),
+      unscaledUnread: copied("repaid-fixed-erc20", true, {}),
     },
     said: {
       open: said({ ...open, accruingInterestApr: null, fixedInterestRaw: null, dueValue: String(4e9) }),
       openRead: said({ ...open, ...fixed, dueValue: String(4e9) }),
       repaid: said({ accruingInterestApr: null, fixedInterestRaw: null }, loan.repaidAt),
       repaidNoDay: said({ repaidAt: null }),
+      // The terms read, and the credit token's decimals not loaded.
+      unscaled: Object.fromEntries(
+        [
+          ["fixedPart", { accruingInterestApr: null, fixedInterestRaw: "5" }],
+          ["total", { ...fixed, fixedInterest: null }],
+          ["accruing", {}],
+        ].map(([k, terms]) => {
+          const v = { ...terms, credit: { ...loan.credit, decimalsUnread: true } };
+          return [k, { open: said({ ...open, ...v, dueValue: String(4e9) }), repaid: said(v, loan.repaidAt) }];
+        }),
+      ),
     },
     read: figures({}),
     noRepaidAt: figures({ repaidAt: null }, null),

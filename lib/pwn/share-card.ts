@@ -21,7 +21,7 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { shortSubject } from "@/lib/shared/page-metadata";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PositionCardModel } from "@/lib/share/position-card";
-import { loanCost, pwnLoanState, viewFromSummary } from "@/lib/pwn/economics";
+import { costGap, isAccruing, loanCost, pwnLoanState, viewFromSummary } from "@/lib/pwn/economics";
 import { formatCompact } from "@/lib/shared/format-compact";
 
 const STATUS_WORD: Record<ReturnType<typeof pwnLoanState>, string> = {
@@ -60,10 +60,17 @@ export function pwnShareCardModel(summaries: PwnPositionSummary[] | null, wallet
     // rather than a value stat and sits outside the three-stat cap here.
     if (loan.collateral) stats.push({ label: CARD_VOCAB.collateral, value: assetValue(loan.collateral) });
     if (loan.credit) stats.push({ label: "Principal", value: assetValue(loan.credit) });
-    const cost = loanCost(viewFromSummary(loan));
+    const view = viewFromSummary(loan);
+    const cost = loanCost(view);
     stats.push({
-      label: cost?.shape === "accruing" ? "Owed at deadline" : "Repay",
-      value: cost && loan.credit ? `${formatCompact(cost.total)} ${loan.credit.symbol}` : "not read",
+      label: isAccruing(view) ? "Owed at deadline" : "Repay",
+      value: !loan.credit
+        ? "not read"
+        : cost
+          ? `${formatCompact(cost.total)} ${loan.credit.symbol}`
+          : costGap(view) === "scale"
+            ? assetValue(loan.credit)
+            : "not read",
     });
   } else {
     // Repaid/defaulted: the struck collateral and credit terms, same as the

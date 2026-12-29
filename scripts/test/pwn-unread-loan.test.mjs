@@ -124,3 +124,27 @@ test("the copied text says what is owed was not read, on the loan's line and its
   assert.match(accruing, /\| repaid \(amount not read\) \|/);
   assert.match(accruing, /terms state interest as a rate/);
 });
+
+test("a loan whose terms were read says its amount is not loaded where only the token's decimals are missing", () => {
+  for (const [terms, { open, repaid }] of Object.entries(shown.said.unscaled)) {
+    assert.match(open.row, /(Repay|Owed at deadline) Not loaded USDC Due/, terms);
+    assert.equal(open.share.at(-1).value, "Not loaded USDC", terms);
+    assert.match(
+      open.overview,
+      /The amount the borrower owes is not stated, because the token's decimals were not read/,
+    );
+    assert.match(repaid.row, /Outcome Repaid Repaid Not loaded USDC/, terms);
+    assert.match(repaid.overview, /repaid the loan on 24 Nov 2023 ?\. The amount is not stated, because/, terms);
+    assert.doesNotMatch(open.row + repaid.row, /not read/, terms);
+  }
+  const { unscaledFixed, unscaledTotal, unscaledUnread } = shown.copied;
+  assert.match(unscaledFixed, /^- \*\*Repaid:\*\* not loaded USDC \(/m);
+  assert.match(unscaledFixed, /\| repaid \(amount not loaded\) \|/);
+  for (const md of [unscaledFixed, unscaledTotal]) {
+    assert.match(md, /nothing accrues between events/);
+    assert.doesNotMatch(md, /not read/);
+  }
+  assert.match(unscaledTotal, /^- \*\*Repayment owed \(fixed\):\*\* not loaded USDC \(/m);
+  // Neither read: the terms are what is missing.
+  assert.match(unscaledUnread, /^- \*\*Repaid:\*\* not read$/m);
+});

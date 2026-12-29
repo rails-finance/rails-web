@@ -54,8 +54,9 @@ export function PwnDeadlinePassedRow({
   dueKind: "expiration" | "duration" | null;
   loanId: string;
   version: string | null;
-  /** What the loan owed when the deadline passed ("50.205 USDC"), with its receipt. */
-  owed: { amount: number; symbol: string; prov: Provenance } | null;
+  /** What the loan owed when the deadline passed ("50.205 USDC"), with its
+   *  receipt; else why it is not stated (`costGap`). */
+  owed: { amount: number; symbol: string; prov: Provenance } | "read" | "scale";
   /** What stays in escrow, with its receipt: a fungible amount, or a token
    *  named by its id ("PWN Bundle #29"); null when the terms name none. */
   collateral: { amount: number; symbol: string; prov: Provenance } | { name: string; prov: Provenance } | null;
@@ -88,7 +89,7 @@ export function PwnDeadlinePassedRow({
             The {extended ? "extended deadline" : "terms set the deadline"} at{" "}
             <span className="text-foreground">{utcMinuteText(deadline)}</span>. No repayment came before it, and the
             loan contract refuses one after it, so the loan defaulted at that minute
-            {owed ? (
+            {typeof owed === "object" ? (
               <>
                 , owing{" "}
                 <Prov info={owed.prov}>
@@ -96,6 +97,8 @@ export function PwnDeadlinePassedRow({
                 </Prov>
                 .
               </>
+            ) : owed === "scale" ? (
+              ". The amount it owed is not stated, because the token's decimals were not read."
             ) : (
               ". What it owed was not read."
             )}

@@ -57,6 +57,7 @@ import {
   aprText,
   interestRateText,
   isAccruing,
+  costGap,
   loanCost,
   loanDeadlineAt,
   loanDueAt,
@@ -797,6 +798,11 @@ export function pwnCardSlots(v: PwnPositionView): PositionCardSlots {
       <FungibleAmount asset={v.credit} value={v.credit.amount} />
     </Prov>
   ) : null;
+  // The sum is known and its token's scale is not, as beside the principal.
+  const unscaled =
+    v.credit && costGap(v) === "scale" ? (
+      <TokenAmountNotLoaded address={v.credit.address} label={v.credit.symbol} />
+    ) : null;
   const principalSub = "advanced by the lender";
   const principalTip =
     "The credit the lender advanced, from the loan's terms as created. It is fixed for the life of the loan.";
@@ -839,9 +845,11 @@ export function pwnCardSlots(v: PwnPositionView): PositionCardSlots {
             label: owedLabel,
             value: (
               <>
-                <span className="text-sm text-rb-500" data-card-unavailable="">
-                  {NOT_READ}
-                </span>
+                {unscaled ?? (
+                  <span className="text-sm text-rb-500" data-card-unavailable="">
+                    {NOT_READ}
+                  </span>
+                )}
                 {accruing && (
                   <div className="mt-0.5 text-xs text-rb-500">
                     interest at <span className="tabular-nums">{aprText(v.accruingInterestApr!)}</span>
@@ -878,12 +886,16 @@ export function pwnCardSlots(v: PwnPositionView): PositionCardSlots {
       tier: "amount",
       // Past the deadline the contract refuses a repayment, so the sum is what
       // the loan owed when it lapsed, never a figure to repay.
-      label: unclaimed || cost?.shape === "accruing" ? "Owed at deadline" : "Repay",
+      label: unclaimed || accruing ? "Owed at deadline" : "Repay",
       labelTip:
-        unclaimed || cost?.shape === "accruing"
+        unclaimed || accruing
           ? "What the loan owes at its deadline: the principal plus the interest to that day. The contract refuses a repayment after it."
           : "The single fixed total, principal plus interest, that the borrower owes by the deadline, from the loan's terms as created.",
-      ...(cost && v.credit ? { value: <CostFigure v={v} cost={cost} /> } : { value: null, unavailable: NOT_READ }),
+      ...(cost && v.credit
+        ? { value: <CostFigure v={v} cost={cost} /> }
+        : unscaled
+          ? { value: unscaled }
+          : { value: null, unavailable: NOT_READ }),
       sub: unclaimed ? "no longer repayable" : undefined,
     },
     {

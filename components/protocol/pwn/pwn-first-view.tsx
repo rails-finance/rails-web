@@ -13,7 +13,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { pwnLoanSlots, type PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
 import { useMountedNow } from "@/hooks/useMountedNow";
 import { formatDate } from "@/lib/date";
-import { isAccruing, loanCost, loanDeadlineAt, pwnLoanState } from "@/lib/pwn/economics";
+import { costGap, isAccruing, loanCost, loanDeadlineAt, pwnLoanState } from "@/lib/pwn/economics";
 import { PWN_FIRST_VIEW as W } from "@/lib/pwn/first-view-words";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -95,18 +95,21 @@ export function PwnFirstView({
     map: null,
   });
   const first = viewer === v.lender ? W.lent : viewer === v.borrower ? W.borrowed : W.neither;
-  const read = cost != null && v.credit != null;
+  const gap = costGap(v);
   const self = viewer === v.borrower;
   const then =
     state === "running"
-      ? !read
-        ? W.runningUnread + (due != null ? W.dueOn : "")
+      ? gap
+        ? (gap === "scale" ? W.runningUnscaled : W.runningUnread) + (due != null ? W.dueOn : "")
         : isAccruing(v)
           ? W.runningAccruing
           : W.runningFixed
       : state === "repaid"
-        ? (!read ? W.repaidUnread(self, closedAt != null) : self ? W.repaidBySelf : W.repaid) +
-          (collected === false ? W.repaymentWaits : "")
+        ? (gap
+            ? (gap === "scale" ? W.repaidUnscaled : W.repaidUnread)(self, closedAt != null)
+            : self
+              ? W.repaidBySelf
+              : W.repaid) + (collected === false ? W.repaymentWaits : "")
         : W[state];
   const day = (at: number | null | undefined) => (at != null ? formatDate(at) : NOT_READ);
   const values: Record<string, ReactNode> = {

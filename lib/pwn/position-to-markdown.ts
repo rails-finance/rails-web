@@ -17,7 +17,8 @@ import { simpleLoanFor } from "@/lib/pwn/asset-catalog";
 import {
   aprText,
   interestRateText,
-  isAccruing,
+  costGap,
+  costShape,
   loanCost,
   minutesText,
   pwnLoanState,
@@ -136,11 +137,11 @@ export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
     lines.push(`- **Credit advanced (principal):** ${assetText(view.credit)}`);
   const cost = loanCost(view);
   const rate = cost?.rate ?? null;
-  const costUnread = cost == null && view.repayAmount == null;
-  // A drawn overview says so itself.
-  if (costUnread && !drawn)
+  const gap = view.repayAmount == null ? costGap(view) : null;
+  // A drawn overview says so.
+  if (gap && !drawn)
     lines.push(
-      `- **${state === "repaid" ? "Repaid" : state === "running" ? "Repayment owed" : "Owed at the deadline"}:** not read`,
+      `- **${state === "repaid" ? "Repaid" : state === "running" ? "Repayment owed" : "Owed at the deadline"}:** ${gap === "scale" && view.credit ? notLoaded(view.credit) : "not read"}`,
     );
   if (view.repayAmount != null) {
     if (view.credit?.decimalsUnread || !said(view.repayAmount))
@@ -188,13 +189,16 @@ export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
   if (!drawn) lines.push(`- **Status:** ${STATUS_LINE[state]}`);
   lines.push("");
 
-  const shape = cost?.shape ?? (isAccruing(view) ? "accruing" : view.repayAmount != null ? "fixed" : null);
-  lines.push(...exportPageEvents(page), ...timelineTable(events, creditSym, shape, costUnread, args.history, page));
+  const missing = gap && (gap === "scale" ? NOT_LOADED_CELL : "not read");
+  lines.push(
+    ...exportPageEvents(page),
+    ...timelineTable(events, creditSym, costShape(view), missing, args.history, page),
+  );
   return lines.join("\n");
 }
 
 /** Both sides of a default: the collateral the lender took, and what was owed for it. */
-function defaultSides(e: BaseActivityEvent, d: PwnContext, creditSym: string, costUnread: boolean): string {
+function defaultSides(e: BaseActivityEvent, d: PwnContext, creditSym: string, missing: string | null): string {
   const nft = d.collateralCategory === "ERC721" || d.collateralCategory === "ERC1155";
   const amount = d.collateralAmount == null ? null : Number(d.collateralAmount);
   const taken = !d.collateralSymbol
@@ -206,11 +210,11 @@ function defaultSides(e: BaseActivityEvent, d: PwnContext, creditSym: string, co
         : `${unreadToken(e, d.collateralAsset ?? d.collateralSymbol) ? NOT_LOADED_CELL : amt(amount)} ${d.collateralSymbol}`;
   const owed = d.loanRepayAmount ?? d.accrued?.total;
   const unread = unreadToken(e, d.creditAsset ?? d.creditSymbol);
-  return `${taken} taken by the lender${owed != null ? `, ${unread ? NOT_LOADED_CELL : amt(Number(owed))} ${d.creditSymbol ?? creditSym} left unpaid` : costUnread ? ", what was owed not read" : ""} — the loan expired unpaid`;
+  return `${taken} taken by the lender${owed != null ? `, ${unread ? NOT_LOADED_CELL : amt(Number(owed))} ${d.creditSymbol ?? creditSym} left unpaid` : missing ? `, what was owed ${missing}` : ""} — the loan expired unpaid`;
 }
 
 /** One human line per lifecycle event — what moved, in the loan's own tokens. */
-function eventValue(e: BaseActivityEvent, creditSym: string, costUnread: boolean): string {
+function eventValue(e: BaseActivityEvent, creditSym: string, missing: string | null): string {
   if (!isPwnEvent(e)) return "—";
   const d = e.context.data;
   // A credit amount whose decimals did not load reads "not loaded".
@@ -232,15 +236,15 @@ function eventValue(e: BaseActivityEvent, creditSym: string, costUnread: boolean
         ? `${credit(d.loanRepayAmount)} ${d.creditSymbol ?? creditSym} repaid (principal + fixed interest)`
         : d.accrued
           ? `${credit(String(d.accrued.total))} ${d.creditSymbol ?? creditSym} repaid (principal + interest accrued to the minute)`
-          : `repaid${costUnread ? " (amount not read)" : ""}`;
+          : `repaid${missing ? ` (amount ${missing})` : ""}`;
     case "claimed":
       return d.defaulted
-        ? defaultSides(e, d, creditSym, costUnread)
+        ? defaultSides(e, d, creditSym, missing)
         : d.loanRepayAmount != null
           ? `${credit(d.loanRepayAmount)} ${d.creditSymbol ?? creditSym} collected by the lender`
           : d.accrued
             ? `${credit(String(d.accrued.total))} ${d.creditSymbol ?? creditSym} collected by the lender`
-            : `repayment collected by the lender${costUnread ? " (amount not read)" : ""}`;
+            : `repayment collected by the lender${missing ? ` (amount ${missing})` : ""}`;
     case "extended":
       return d.extendedDefaultTimestamp != null
         ? `deadline moved${d.originalDefaultTimestamp != null ? ` from ${fmtUtc(Number(d.originalDefaultTimestamp))}` : ""} to ${fmtUtc(Number(d.extendedDefaultTimestamp))}${d.extendedBy ? (d.extendedBy === d.lender ? " by the lender" : " by the LOAN note's holder") : ""}`
@@ -257,7 +261,8 @@ function timelineTable(
   creditSym: string,
   /** How the loan's cost runs; null where its terms were not read. */
   shape: PwnLoanCost["shape"] | null,
-  costUnread: boolean,
+  /** What the rows say in place of a cost that cannot be stated. */
+  missing: string | null,
   history: MarkdownHistoryScope | undefined,
   page: ExportPage | undefined,
 ): string[] {
@@ -276,7 +281,7 @@ function timelineTable(
   out.push(`|---|------|-------|------------|${txRule()}`);
   rows.forEach((e, i) => {
     out.push(
-      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${eventValue(e, creditSym, costUnread)} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${eventValue(e, creditSym, missing)} |${txTail(e)}`,
     );
   });
   out.push("");
