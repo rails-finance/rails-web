@@ -97,7 +97,7 @@ export interface ServerStrategy<T, F extends BaseListFilters, Ext = undefined> {
   /** Opt-in prune hook: given the live filters + external state, return a pruned
    *  filter set when a selection has fallen out of scope (e.g. a supply asset
    *  that isn't in the loaded universe for the selected market), else null. The
-   *  driver pushes the pruned filters (resetting to page 1). Omit for none. */
+   *  driver takes the pruned filters (resetting to page 1). Omit for none. */
   reconcile?: (filters: F, ext: Ext) => F | null;
 }
 
@@ -141,8 +141,11 @@ interface ListingPageBase<T, F extends BaseListFilters, Ext = undefined> {
   defaults: F;
   /** Static menu, or a function of the live filters when the offered sorts
    *  depend on the selection (e.g. Morpho Base: Debt/Collateral only appear
-   *  once the loan-token facet has narrowed to one address). */
-  sortOptions: SortOption[] | ((f: F) => SortOption[]);
+   *  once the loan-token facet has narrowed to one address), and on the
+   *  server tier's external state. */
+  sortOptions: SortOption[] | ((f: F, ext: Ext) => SortOption[]);
+  /** A line under the Sort menu's options for the live selection; null for none. */
+  sortNote?: (f: F, ext: Ext) => string | null;
   searchPlaceholder?: string;
   /** False: no search box, for a page that names its subject (the wallet
    *  page's protocol listing, ui-jobs 738). */
@@ -252,6 +255,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   basePath,
   defaults,
   sortOptions,
+  sortNote,
   searchPlaceholder,
   search,
   walletSearch: walletSearchFeature,
@@ -448,7 +452,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
 
   const router = useRouter();
   const pushFilters = useCallback(
-    (next: F, nextPage: number) => {
+    (next: F, nextPage: number, replace = false) => {
       // A wallet named in the search opens the wallet page.
       const wallet = walletSearchHref(walletSearch, next.q, !protocolForHref(basePath)?.unlaunched);
       if (wallet) {
@@ -472,7 +476,8 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       // clicked (its rows re-fetch); the memory tier needs no dim — it re-filters
       // and replays the fade synchronously.
       if (strategyRef.current.kind === "server") setRefreshing(true);
-      window.history.pushState(null, "", url);
+      if (replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
       // pushState doesn't fire popstate; nudge useUrlSearchParams to re-read.
       notifyUrlChanged();
     },
@@ -481,7 +486,8 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
 
   // Reconcile seam (opt-in, server tier): once the external state resolves, drop
   // any selection that has fallen out of scope (e.g. a supply asset absent from
-  // the loaded universe for the chosen market) and push the pruned filters. The
+  // the loaded universe for the chosen market) and take the pruned filters, in
+  // the same history entry, so Back never returns to what was pruned. The
   // hook is idempotent — after the prune lands, the next run returns null — so
   // this converges rather than looping. Reset to page 1 (the pruned view is a new
   // result set). Tier-1 configs supply no `reconcile`, so this is a no-op there.
@@ -489,7 +495,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     const s = strategyRef.current;
     if (s.kind !== "server" || !s.reconcile) return;
     const pruned = s.reconcile(filters, externalState);
-    if (pruned) pushFilters(pruned, 1);
+    if (pruned) pushFilters(pruned, 1, true);
   }, [filters, externalState, pushFilters]);
 
   // Search draft: on the server tier the query is a fetch param, so debounce the
@@ -672,7 +678,8 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
           dimensions: renderDims,
           filters: { ...filters, q: qDraft },
           onChange,
-          sortOptions: typeof sortOptions === "function" ? sortOptions(filters) : sortOptions,
+          sortOptions: typeof sortOptions === "function" ? sortOptions(filters, externalState) : sortOptions,
+          sortNote: sortNote?.(filters, externalState),
           searchPlaceholder,
           search,
           // Every chain-truth listing can be saved as a view (N1.7, ui-jobs 521).

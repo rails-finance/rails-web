@@ -36,8 +36,8 @@ const borrow = (r: FluidPositionSummary, exact: string, note?: string) =>
 export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = {
   caption: "Fluid positions",
   phone: { tags: ["ID", "Pair"] },
-  // Not its amount sorts, whose order is of raw units, unscaled by the asset's decimals.
-  sorts: { "last-activity": "lastActivity" },
+  // The amounts sort while the listing offers it: filtered to one token on that side.
+  sorts: { supplied: "collateral", debt: "debt", "last-activity": "lastActivity" },
   owner: (r) => r.owner,
   tags: (r) => [r.nftId, pairLabel(r.supplySymbol, r.borrowSymbol, r.supplyPoolPair, r.borrowPoolPair)],
   sides: [

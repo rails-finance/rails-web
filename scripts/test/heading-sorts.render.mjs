@@ -25,7 +25,7 @@ import { COMPOUND_V2_SORT_OPTIONS } from "@/lib/compound-v2/list-filter-dimensio
 import { COMPOUND_SORT_OPTIONS } from "@/lib/compound/list-filter-dimensions";
 import { DOLOMITE_SORT_OPTIONS } from "@/lib/dolomite/list-filter-dimensions";
 import { EBISU_SORT_OPTIONS } from "@/lib/ebisu/list-filter-dimensions";
-import { FLUID_SORT_OPTIONS } from "@/lib/fluid/list-filter-dimensions";
+import { FLUID_LIST_DEFAULTS, fluidSortOptions } from "@/lib/fluid/list-filter-dimensions";
 import { FRANKENCOIN_SORT_OPTIONS } from "@/lib/frankencoin/list-filter-dimensions";
 import { FX_SORT_OPTIONS } from "@/lib/fx/list-filter-dimensions";
 import { LIQUITY_V1_SORT_OPTIONS } from "@/lib/liquity-v1/list-filter-dimensions";
@@ -33,7 +33,7 @@ import { LIQUITY_V2_SORT_OPTIONS } from "@/lib/liquity-v2/list-filter-dimensions
 import { LLAMALEND_SORT_OPTIONS } from "@/lib/llamalend/list-filter-dimensions";
 import { MAKER_SORT_OPTIONS } from "@/lib/makerdao/list-filter-dimensions";
 import { MOONWELL_SORT_OPTIONS } from "@/lib/moonwell/list-filter-dimensions";
-import { MORPHO_SORT_OPTIONS } from "@/lib/morpho/list-filter-dimensions";
+import { MORPHO_LIST_DEFAULTS, morphoSortOptions } from "@/lib/morpho/list-filter-dimensions";
 import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { polarisSortOptions } from "@/lib/polaris/list-filter-dimensions";
 import { SPARK_SORT_OPTIONS } from "@/lib/spark/list-filter-dimensions";
@@ -48,7 +48,11 @@ process.stdout.write(
     compound: of(COMPOUND_POSITIONS_TABLE, COMPOUND_SORT_OPTIONS),
     dolomite: of(DOLOMITE_POSITIONS_TABLE, DOLOMITE_SORT_OPTIONS),
     ebisu: of(EBISU_POSITIONS_TABLE, EBISU_SORT_OPTIONS),
-    fluid: of(FLUID_POSITIONS_TABLE, FLUID_SORT_OPTIONS),
+    fluid: of(
+      FLUID_POSITIONS_TABLE,
+      // With one token on each side, which its amounts wait for.
+      fluidSortOptions({ ...FLUID_LIST_DEFAULTS, supplying: ["ETH"], borrowing: ["USDC"] }),
+    ),
     frankencoin: of(FRANKENCOIN_POSITIONS_TABLE, FRANKENCOIN_SORT_OPTIONS),
     fx: of(FX_POSITIONS_TABLE, FX_SORT_OPTIONS),
     "liquity-v1": of(LIQUITY_V1_POSITIONS_TABLE, LIQUITY_V1_SORT_OPTIONS),
@@ -56,7 +60,10 @@ process.stdout.write(
     llamalend: of(LLAMALEND_POSITIONS_TABLE, LLAMALEND_SORT_OPTIONS),
     makerdao: of(MAKER_POSITIONS_TABLE, MAKER_SORT_OPTIONS),
     moonwell: of(MOONWELL_POSITIONS_TABLE, MOONWELL_SORT_OPTIONS),
-    morpho: of(MORPHO_POSITIONS_TABLE, MORPHO_SORT_OPTIONS),
+    morpho: of(
+      MORPHO_POSITIONS_TABLE,
+      morphoSortOptions({ ...MORPHO_LIST_DEFAULTS, loanAssets: ["USDC"], collateralAssets: ["WETH"] }),
+    ),
     // Its size sorts are in dollars until a market is chosen, then in tokens.
     polaris: of(polarisPositionsTable(POLARIS_2026_08), [
       ...new Map(
