@@ -19,6 +19,7 @@
 // the data boundary.
 
 import { aaveV4Held, aaveV4Owed } from "@/lib/aave-v4/last-balances";
+import { hfLabelV4 } from "@/lib/aave-v4/format";
 import { asOfWords } from "@/lib/shared/as-of";
 import { factorText } from "@/lib/shared/format-compact";
 import { aaveV4PeakState, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
@@ -236,7 +237,7 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
 
   // Health factor — Aave's own liquidation trigger (liquidates at 1.0).
   if (card.healthFactor != null) {
-    out.push(`- **Health factor:** ${num(card.healthFactor, 2)} (liquidatable below 1.0)`);
+    out.push(`- **Health factor:** ${hfLabelV4(card.healthFactor)} (liquidatable below 1.0)`);
   } else if (card.factorUnread && card.owes) {
     out.push("- **Health factor:** — (a collateral factor was not read)");
   }
