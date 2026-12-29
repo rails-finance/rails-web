@@ -49,6 +49,22 @@ const { PositionCard } = await import("../../components/shared/position-card.tsx
 const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js");
 const { pwnShareCardModel } = await import("../../lib/pwn/share-card.ts");
 const routed = (node) => React.createElement(AppRouterContext.Provider, { value: {} }, node);
+const { pwnPositionToMarkdown } = await import("../../lib/pwn/position-to-markdown.ts");
+/** The copied text without the overview, for a loan as saved and with its repay total left out. */
+const copied = (name, without) => {
+  const f = structuredClone(saved.fixtures.find((x) => x.name === name));
+  if (without) {
+    f.summary.repayAmount = f.summary.repayAmountRaw = null;
+    for (const e of f.events) delete e.context.data.loanRepayAmount;
+  }
+  return pwnPositionToMarkdown({
+    view: viewFromSummary(f.summary),
+    events: f.events,
+    wallet: null,
+    now: NOW,
+    generatedAt: new Date(NOW * 1000),
+  });
+};
 /** The loan's overview, its row in the listing and its share card, as they read. */
 const said = (over, closedAt = null) => {
   const v = { ...loan, ...over };
@@ -142,6 +158,12 @@ console.log(
   JSON.stringify({
     debt: debtOf(false),
     noRepayTotal: debtOf(true),
+    copied: {
+      repaid: copied("repaid-fixed-erc20", true),
+      repaidRead: copied("repaid-fixed-erc20", false),
+      defaulted: copied("defaulted-fixed-erc20", true),
+      accruing: copied("repaid-accruing", false),
+    },
     said: {
       open: said({ ...open, accruingInterestApr: null, fixedInterestRaw: null, dueValue: String(4e9) }),
       openRead: said({ ...open, ...fixed, dueValue: String(4e9) }),

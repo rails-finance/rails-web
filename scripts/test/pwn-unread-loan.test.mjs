@@ -106,3 +106,21 @@ test("the overview, the listing and the share card say what is owed was not read
   assert.match(repaidNoDay.overview, /The borrower repaid the loan\. The amount and the day were not read\./);
   assert.match(repaidNoDay.row, /Repaid not read interest at 12% a year$/);
 });
+
+test("the copied text says what is owed was not read, on the loan's line and its events'", () => {
+  const { repaid, repaidRead, defaulted, accruing } = shown.copied;
+  assert.match(repaid, /^- \*\*Repaid:\*\* not read$/m);
+  assert.match(repaid, /\| repaid \(amount not read\) \|/);
+  assert.match(repaid, /\| repayment collected by the lender \(amount not read\) \|/);
+  assert.match(repaid, /The interest in this loan's terms was not read/);
+  assert.doesNotMatch(repaid, /nothing accrues/);
+  assert.match(defaulted, /^- \*\*Owed at the deadline:\*\* not read$/m);
+  assert.match(defaulted, /taken by the lender, what was owed not read — the loan expired unpaid/);
+  assert.match(repaidRead, /^- \*\*Repayment owed \(fixed\):\*\* 4,800\.438/m);
+  assert.match(repaidRead, /nothing accrues between events/);
+  assert.doesNotMatch(repaidRead, /not read/);
+  // A rate that was read, and the time of the repayment that was not.
+  assert.match(accruing, /^- \*\*Repaid:\*\* not read$/m);
+  assert.match(accruing, /\| repaid \(amount not read\) \|/);
+  assert.match(accruing, /terms state interest as a rate/);
+});
