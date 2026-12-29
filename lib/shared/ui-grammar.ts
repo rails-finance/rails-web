@@ -68,12 +68,25 @@ export const START_CTA =
 
 export const CTRL_GHOST = "inline-flex items-center justify-center transition-colors cursor-pointer";
 
-/** Idle in-place control: muted, gains a soft fill + foreground on hover. */
-export const CTRL_OFF = "text-rb-500 hover:bg-[var(--surface-row-hover)] dark:hover:bg-rb-800 hover:text-foreground";
+/** The hover of a button that acts on the page, in the site header, the
+ *  heading, the timeline's bar and the pane: no ground at rest, then one soft
+ *  fill and full ink under the pointer and while its menu is open (Miles, 27
+ *  Dec 2026). A circle round a lone icon, a pill round an icon with words or a
+ *  chevron. The step buttons rest on this fill. */
+export const PAGE_BUTTON_HOVER = "hover:bg-[var(--page-button)] hover:text-foreground";
+
+/** Idle in-place control: muted, with the page buttons' fill and ink on hover. */
+export const CTRL_OFF = `text-rb-500 ${PAGE_BUTTON_HOVER}`;
+
+/** An idle in-place control that rests on a fill (a section's Show and Hide):
+ *  a step past the page buttons' fill on hover, which in light is the fill it
+ *  rests on. */
+export const CTRL_FILLED =
+  "bg-sunken text-rb-500 hover:bg-rb-300 hover:text-foreground dark:hover:bg-[var(--page-button)]";
 
 /** Engaged/open in-place control: holds the same soft fill CTRL_OFF shows on
  * hover, so an open control simply looks "hovered" for as long as it's engaged. */
-export const CTRL_ON = "bg-rb-100 dark:bg-rb-800 text-foreground";
+export const CTRL_ON = "bg-[var(--page-button)] text-foreground";
 
 /** A text button that changes this view in place ("View all <n> explorers",
  *  "Show all ticks"), teal, the utility hue (color-grammar.md §4c), where link
@@ -271,9 +284,8 @@ export const OVERLAY_SUBHEADING = "text-[10px] uppercase tracking-wider font-bol
 /**
  * Count badge — a solid chip showing a count of active selections (e.g. the
  * number of engaged filter groups). Its job is to pull the eye to "you have N
- * active", so it lifts off the control surface it nests in (CTRL_ON = rb-100
- * light / rb-800 dark). The fill is theme-split because a single fixed value
- * can't serve both: rb-500 reads as a gentle lift off the dark button but
+ * active", so it lifts off the control surface it nests in (CTRL_ON). The fill
+ * is theme-split because a single fixed value can't serve both: rb-500 reads as a gentle lift off the dark button but
  * inverts into a heavy saturated stamp on the white one, so light steps a touch
  * darker (rb-400) instead — matched restraint, opposite direction. text is
  * theme-aware via text-foreground.
@@ -456,15 +468,6 @@ export const WALLET_ROWS = {
  *  24px facehash centred on the profile control, and the ground under the last
  *  row. */
 export const HEADING_STACK = { top: 15, bottom: 10 } as const;
-
-/** The hover of a button that acts on the page, in the site header, the
- *  heading, the timeline's bar and the pane: no ground at rest, then one soft
- *  fill and full ink under the pointer and while its menu is open (Miles, 27
- *  Dec 2026). A circle round a lone icon, a pill round an icon with words or a
- *  chevron. The step buttons rest on this fill. */
-export const PAGE_BUTTON_HOVER = "hover:bg-[var(--page-button)] hover:text-foreground";
-/** The same, held while the button's menu is open. */
-export const PAGE_BUTTON_ON = "bg-[var(--page-button)] text-foreground";
 
 /** The heading's share button (components/shared/tools-menu.tsx, a `card` menu
  *  with a glyph): a 24px circle round a 14px icon, the address's kind icon in
