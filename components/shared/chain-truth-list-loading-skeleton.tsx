@@ -92,7 +92,7 @@ const TABLE_ROW = (
 
 /** The table that scrolls sideways, under sm (positions-table-phone.tsx). */
 const PHONE_COLUMNS =
-  "-mx-4 grid h-11 grid-cols-[140px_58px_100px_76px_84px] items-center overflow-hidden border-b border-[var(--edge-row-line)] pl-4";
+  "-mx-4 grid h-11 grid-cols-[140px_58px_100px_76px_84px] items-center overflow-hidden border-b border-[var(--timeline-row)] pl-4";
 const PHONE_CELL = (icon: number, width: number) => (
   <span className="flex items-center gap-1.5">
     <SkeletonBar width={icon} height={icon} wait={false} />
@@ -101,7 +101,7 @@ const PHONE_CELL = (icon: number, width: number) => (
 );
 const PHONE_TABLE = (
   <div className="sm:hidden">
-    <div className={`${PHONE_COLUMNS} h-9!`}>
+    <div className={`${PHONE_COLUMNS} h-9! border-[var(--edge-row-line)]!`}>
       {[52, 34, 50, 26, 32].map((w) => (
         <SkeletonBar key={w} width={w} wait={false} />
       ))}

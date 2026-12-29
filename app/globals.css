@@ -2814,7 +2814,7 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
    In a layer, so a cell's own utilities win. */
 @layer components {
   table.dt > tbody > tr > :is(td, th) {
-    border-bottom: 1px solid var(--edge-row-line);
+    border-bottom: 1px solid var(--dt-row-line, var(--edge-row-line));
     transition: border-color 150ms;
   }
   /* A row that continues the group above it (`data-dt-cont`: a protocol's
@@ -3160,7 +3160,9 @@ table.dt-stacked.dt-compact {
     overflow-x: auto;
     scrollbar-width: none;
   }
+  /* Its row lines are a step fainter than its heading's and the pinned edge. */
   table.dt-scroll {
+    --dt-row-line: var(--timeline-row);
     width: max-content;
     min-width: 100%;
   }
