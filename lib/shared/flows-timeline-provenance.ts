@@ -3,7 +3,16 @@
 // date; a segment's tip lists its assets.
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
+import {
+  atFace,
+  legsUsd,
+  type FlowAssetHeld,
+  type FlowLeg,
+  type FlowSegment,
+  type FlowSide,
+  type FlowUnit,
+  type MarketMove,
+} from "@/lib/shared/flows-timeline";
 import { priceText } from "@/lib/shared/shown-usd";
 import { type LineSpan, sumRows } from "@/lib/shared/sum-receipt";
 import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
@@ -23,7 +32,7 @@ import {
   wholeUsd,
 } from "@/lib/shared/flows-sum";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
-import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
+import { amountText, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
 // ── The rows behind a line (ui-jobs 743) ─────────────────────────────────────
@@ -93,13 +102,29 @@ function statedLegRows(legs: readonly FlowLeg[], labels: string[]): ProvInput[] 
   );
 }
 
-/** The sum row over every leg's cents. */
+/** The sum row over the legs, as their line draws it. */
 const sumRow = (legs: readonly FlowLeg[]): ProvInput => ({
   label: "sum",
-  value: formatUsdValue(centsOf(legs.reduce((a, l) => a + (l.usd ?? 0), 0))),
+  value: formatUsdValue(legsUsd(legs)),
   kind: "derived",
   step: true,
 });
+
+/** The last steps of a line at a $1 face: its tokens added up, and that total
+ *  × $1, rounded once (ui-jobs 1216). */
+const faceSumRows = (legs: readonly FlowLeg[]): ProvInput[] => [
+  {
+    label: "token total",
+    value: `${amountText(legs.reduce((a, l) => a + (l.amount ?? 0), 0))} ${legs[0].symbol ?? ""}`.trim(),
+    kind: "derived",
+    step: true,
+  },
+  {
+    ...sumRow(legs),
+    label: "token total × $1",
+    note: "rounded once, so the rounded events above can differ by cents",
+  },
+];
 
 /** A receipt whose rows are built on first read, when it opens; `key`
  *  stands for them in the registry's signature. */
@@ -153,9 +178,15 @@ function legRows(all: readonly FlowLeg[], what: string): ProvInput[] {
     blocksPerRow: true,
   });
   // A stated leg's rows join the priced legs', and the sum is all of them.
-  const rows = statedRows.length
-    ? [...(prov.inputs ?? []).filter((r) => r.label !== "sum"), ...statedRows, sumRow(legs)]
-    : (prov.inputs ?? []);
+  const face = legs.length > 1 && legs.every(atFace);
+  const rows =
+    statedRows.length || face
+      ? [
+          ...(prov.inputs ?? []).filter((r) => r.label !== "sum"),
+          ...statedRows,
+          ...(face ? faceSumRows(legs) : [sumRow(legs)]),
+        ]
+      : (prov.inputs ?? []);
   // Past the first LEG_CAP legs (largest first), the rest sit behind the
   // dust control with those under a cent.
   const order: string[] = [];
@@ -222,6 +253,19 @@ export function legsProv(
       key,
       () => legRows(legs, what),
     );
+  if (legs.length > 1 && legs.every(atFace)) {
+    const token = legs[0].symbol ?? "token";
+    return lazyProv(
+      {
+        kind: "derived",
+        summary: `${what}. The events' ${token} added up, 1 ${token} counted as $1. ${FACE}`,
+        via: "the position's events · their tokens added up · × $1",
+        formula: "Σ amount × $1",
+      },
+      key,
+      () => legRows(legs, what),
+    );
+  }
   return lazyProv(
     {
       kind: "chain-derived",

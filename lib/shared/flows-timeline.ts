@@ -215,6 +215,19 @@ export const symbolsOf = (legs: readonly FlowLeg[]): string[] => [
 /** A sum of cents, kept to the cent. */
 export const addCents = (a: number, b: number): number => centsOf(a + b);
 
+/** A leg counted at its token's $1 face: its dollars are its tokens. */
+export const atFace = (l: Pick<FlowLeg, "face" | "price" | "amount">): l is typeof l & { amount: number } =>
+  !!l.face && l.price === 1 && l.amount != null;
+
+/** A running total with a leg's dollars added (ui-jobs 1216). A leg at a $1
+ *  face adds its tokens unrounded, so its line rounds once, where it is drawn;
+ *  a leg at a price adds its cents; a raw leg its figure. */
+export const addLeg = (sum: number, l: Pick<FlowLeg, "face" | "price" | "amount" | "usd">, sign: 1 | -1 = 1): number =>
+  atFace(l) ? sum + sign * l.amount : hasParts(l) ? addCents(sum, sign * (l.usd ?? 0)) : sum + sign * (l.usd ?? 0);
+
+/** Several legs' dollars as their line draws them, to the cent. */
+export const legsUsd = (legs: readonly FlowLeg[]): number => centsOf(legs.reduce((a, l) => addLeg(a, l), 0));
+
 export interface FlowEvent {
   id: string;
   /** Unix seconds. */
@@ -1186,11 +1199,10 @@ export function daysFromEvents(
       if (!parts)
         for (const k of [leg.bucket, `${leg.bucket}|${leg.symbol ?? ""}`])
           plain.set(k, Math.max(plain.get(k) ?? 1, leg.sumOf?.events ?? 1));
-      // A leg with its parts adds its cents, so the line is their sum.
-      cum[leg.bucket] = parts ? addCents(cum[leg.bucket], usd) : cum[leg.bucket] + usd;
+      cum[leg.bucket] = addLeg(cum[leg.bucket], leg);
       if (leg.symbol) {
         const cell = `${leg.bucket}|${leg.symbol}`;
-        cumAsset[cell] = parts ? addCents(cumAsset[cell] ?? 0, usd) : (cumAsset[cell] ?? 0) + usd;
+        cumAsset[cell] = addLeg(cumAsset[cell] ?? 0, leg);
         cur.cells.add(cell);
       }
     }
