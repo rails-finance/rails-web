@@ -46,7 +46,7 @@ import {
   Redemptions,
   shortAddress,
 } from "@/components/shared/positions-table-marks";
-import { phoneColumns } from "@/components/shared/positions-table-phone";
+import { PHONE_CELL, phoneColumns } from "@/components/shared/positions-table-phone";
 import { PhoneScroll } from "@/components/shared/data-table/phone-scroll";
 import { PositionTag } from "@/components/shared/position-tag";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -553,7 +553,7 @@ export function PositionsTable<T>({
                     data-prov-exempt=""
                     // The docked heading stands outside the table, so its label sets the least width here.
                     style={{ minWidth: `calc(${c.label.length / 2}em + 1rem)` }}
-                    className={`whitespace-nowrap tabular-nums ${c.flush ? "pl-0!" : ""} ${i === phone.length - 1 ? "pr-4" : ""}`}
+                    className={`${PHONE_CELL} ${c.flush ? "pl-0!" : ""} ${i === phone.length - 1 ? "pr-4" : ""}`}
                   >
                     {c.cell({ row, owner, status, past, at, movedAt, alone, recorded })}
                   </DataTableCell>
