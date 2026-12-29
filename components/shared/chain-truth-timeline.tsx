@@ -214,14 +214,8 @@ import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-met
 import { TryAgain } from "@/components/shared/try-again";
 import { AskAgain, WaitLine, WaitWords } from "@/components/shared/ask-again";
 import { stillOut } from "@/lib/shared/waited-read";
-import { ListWait } from "@/components/shared/list-wait";
+import { ListWait, NOTICE_TEXT } from "@/components/shared/list-wait";
 import { notYet, rowWaitWords, waitHook, type ReadWait } from "@/lib/shared/read-wait";
-
-// The small-print register a pinned/not-found notice draws in — the same
-// `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
-// already seen that register elsewhere on a windowed page recognises this as
-// the same kind of disclosure rather than a new one.
-const NOTICE_TEXT = "text-[11px] leading-relaxed text-rb-500";
 
 /** A hex-64 transaction hash inside an event id — Maple's bare-hash ids and a
  *  malformed/fabricated id won't match, and the not-found notice's explorer
@@ -3609,27 +3603,30 @@ function ChainTruthTimelineBody({
               </div>
             )}
             {notice}
-            {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
-          list otherwise renders exactly as it would have without `at`. */}
-            {landingNotFoundId && !retryHistory && (
-              <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
-            )}
-            {/* With no row at all, the index notice below says it. */}
-            {unreadLanding && !(retryHistory && tl.totalCount === 0) && (
-              <EventReadFailedNotice
-                wait={landingWait}
-                again={() => {
-                  if (retryHistory) return retryHistory();
-                  placedLanding.current = null;
-                  setLandingFailedId(null);
-                  setLandingWantedId(unreadLanding);
-                }}
-              />
-            )}
+            {/* An event the page opens on and does not hold: why, while its read
+                is out, then the notice it ends on in the same room. The list
+                otherwise renders as it would have without `at`. */}
             <ListWait
               wait={eventWaits ? landingWait! : tl.reach === "reading" ? (placed?.filterWait ?? null) : null}
               ask={() => (eventWaits ? placed?.pressEvent(landingWantedId!) : placed?.retryFilter())}
               asked={tl.filterKey}
+              event={eventWaits}
+              notice={
+                landingNotFoundId && !retryHistory ? (
+                  <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
+                ) : // With no row at all, the index notice below says it.
+                unreadLanding && !(retryHistory && tl.totalCount === 0) ? (
+                  <EventReadFailedNotice
+                    wait={landingWait}
+                    again={() => {
+                      if (retryHistory) return retryHistory();
+                      placedLanding.current = null;
+                      setLandingFailedId(null);
+                      setLandingWantedId(unreadLanding);
+                    }}
+                  />
+                ) : null
+              }
             >
               {eventWaits ? "The event this page opens on is not read yet." : "The filtered events are not read yet."}
             </ListWait>

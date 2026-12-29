@@ -53,7 +53,7 @@ const met = (page) =>
       spills: line.scrollHeight > line.offsetHeight || line.scrollWidth > line.offsetWidth,
     };
   });
-const cardTop = (page, id = "e37") =>
+const cardTop = (page, id = "e38") =>
   page.evaluate((x) => document.querySelector(`[data-event-id="${x}"]`).getBoundingClientRect().top, id);
 
 for (const pane of [true, false])
@@ -134,3 +134,60 @@ for (const [name, on] of [
         }
       },
     );
+
+const listTop = (page) => page.evaluate(() => document.querySelector("[data-spine-list]").getBoundingClientRect().top);
+
+for (const width of [360, 390, 768, 1280])
+  for (const [end, notice] of [
+    ["failed", "[data-pinned-read-failed]"],
+    [null, "[data-event-not-found]"],
+  ])
+    test(
+      `an event's wait ends on its notice in the same room at ${width}: ${end ?? "not found"}`,
+      { skip: !browser },
+      async () => {
+        const { page, ctx } = await openPage(browser, { html, js, viewport: { width, height: 900 } });
+        await page.evaluate(() => window.t.mount(false, false));
+        await page.waitForTimeout(300);
+        const was = await listTop(page);
+        await page.evaluate((id) => window.t.land(id), `0x${"ab".repeat(32)}`);
+        await page.waitForTimeout(100);
+        await page.evaluate((w) => window.t.eventWait(w), SLOW);
+        const moved = await listTop(page);
+        assert.ok(moved > was);
+        const first = await met(page);
+        assert.deepEqual([first.over, first.taken, first.spills], [[], 0, false]);
+        await page.evaluate((e) => {
+          window.t.eventWait(null);
+          window.t.endEvent(e);
+        }, end);
+        await page.waitForSelector(notice);
+        assert.equal(await listTop(page), moved);
+        const last = await met(page);
+        assert.deepEqual([last.over, last.taken, last.spills], [[], 0, false]);
+        await ctx.close();
+      },
+    );
+
+for (const [name, on] of [
+  ["Chromium", browser],
+  ["WebKit", webkit],
+])
+  test(`${name}: a filter's room goes with it, and a reader who scrolled keeps their rows`, { skip: !on }, async () => {
+    const { page, ctx } = await open(on, { width: 390, pane: false });
+    await page.evaluate((w) => window.t.wait(w), SLOW);
+    await page.evaluate(() => window.t.wait(null));
+    await page.mouse.move(200, 600);
+    await page.mouse.wheel(0, 60);
+    await page.waitForTimeout(500);
+    const was = await listTop(page);
+    await page.evaluate(() => window.t.filter("supply"));
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator("[data-timeline-wait]").count(), 0);
+    assert.ok(Math.abs((await listTop(page)) - was) <= 1, `${was} to ${await listTop(page)}`);
+    // The first filter again, with nothing waited for.
+    await page.evaluate(() => window.t.filter("supply"));
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator("[data-timeline-wait]").count(), 0);
+    await ctx.close();
+  });

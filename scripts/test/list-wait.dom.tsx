@@ -22,18 +22,25 @@ const HELD = Array.from({ length: 40 }, (_, i) => ({
   txHash: `0x${String(i).padStart(64, "0")}`,
   blockNumber: 1000 + i * 100,
   timestamp: T0 + i * 86_400,
-  actionType: i % 2 ? "supply" : "borrow",
-  actionLabel: i % 2 ? "Supply" : "Borrow",
+  actionType: ["borrow", "supply", "repay"][i % 3],
+  actionLabel: ["Borrow", "Supply", "Repay"][i % 3],
   flows: [],
   context: { protocol: "moonwell", data: {} },
 }));
 let setWait: (w: ReadWait | null) => void = () => {};
 let act: (key: string) => void = () => {};
 let presses = 0;
+let setLanding: (l: { id: string; seq: number }) => void = () => {};
+let setEventWait: (w: ReadWait | null) => void = () => {};
+let endEvent: (found: "failed" | null) => void = () => {};
 
 function Page({ pane, notice }: { pane: boolean; notice: boolean }) {
   const [wait, set] = useState<ReadWait | null>(null);
   setWait = set;
+  const [landAt, land] = useState<{ id: string; seq: number }>();
+  setLanding = land;
+  const [eventWait, waitEvent] = useState<ReadWait | null>(null);
+  setEventWait = waitEvent;
   const tl = useTimelineEvents(HELD as never, { protocolKey: "moonwell" } as never);
   act = tl.toggleHiddenAction;
   const placed = useMemo(
@@ -51,7 +58,8 @@ function Page({ pane, notice }: { pane: boolean; notice: boolean }) {
         days: null,
         statusOf: () => "idle",
         waitOf: () => undefined,
-        waitOfEvent: () => undefined,
+        waitOfEvent: () => eventWait ?? undefined,
+        readEvent: () => new Promise((end) => (endEvent = end)),
         subscribe: () => () => {},
         adds: () => false,
         awaitFilter: () => {},
@@ -59,11 +67,12 @@ function Page({ pane, notice }: { pane: boolean; notice: boolean }) {
         counts: async () => null,
         beforeRows: { current: null },
       }) as unknown as PlacedTimeline,
-    [wait],
+    [wait, eventWait],
   );
   const timeline = {
     tl: { ...tl, reach: tl.isFiltered ? "reading" : null },
     placed,
+    landAt,
     notice: notice ? h("p", { id: "notice", className: "text-sm" }, "The older events were not read.") : undefined,
     renderCard: (e: { id: string }) => h("p", null, e.id),
   } as never as Parameters<typeof ChainTruthTimeline>[0];
@@ -103,4 +112,7 @@ function Page({ pane, notice }: { pane: boolean; notice: boolean }) {
   filter: (key: string) => flushSync(() => act(key)),
   wait: (w: ReadWait | null) => flushSync(() => setWait(w)),
   presses: () => presses,
+  land: (id: string) => flushSync(() => setLanding({ id, seq: 1 })),
+  eventWait: (w: ReadWait | null) => flushSync(() => setEventWait(w)),
+  endEvent: (found: "failed" | null) => endEvent(found),
 };
