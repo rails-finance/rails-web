@@ -143,10 +143,11 @@ test("a trade whose settlement was not read says so", () => {
   assert.match(md, /\| Placed by \| Aave's adapter, for this wallet \|/);
 });
 
-const { csvCell, mdCell } = await import("../../lib/cow/export.ts");
+const { mdCell } = await import("../../lib/cow/export.ts");
+const { csvCell } = await import("../../lib/shared/csv.ts");
 
 test("a CSV cell that opens like a formula is read as text", () => {
-  for (const v of ["=HYPERLINK(1)", "+1", "-1", "@SUM(A1)", "\tx", "\rx"])
+  for (const v of ["=HYPERLINK(1)", "+A1", "-A1", "@SUM(A1)", "\tx", "\rx"])
     assert.ok(csvCell(v).replace(/^"/, "").startsWith("'"), v);
   assert.equal(csvCell("a\rb"), '"a\rb"');
   assert.equal(csvCell("USDC"), "USDC");

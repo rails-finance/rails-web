@@ -14,6 +14,7 @@
 // Pool and oracle pages in the head's ⋮.
 
 import { USAGE_UNSTATED, noPriceWords, withoutWords } from "@/lib/shared/left-out";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { Without } from "@/components/shared/product/left-out";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
 import { readStampProv } from "@/components/shared/read-stamp";
@@ -251,12 +252,7 @@ function marketMarkdown(m: AaveMarketConfig, view: AaveMarketView): string {
   return lines.join("\n");
 }
 
-const csvCell = (v: string | number | null | undefined) => {
-  const t = v == null ? "" : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
-function reservesCsv(view: AaveMarketView): string {
+function reservesCsv(view: AaveMarketView): CsvFile {
   const head = [
     "symbol",
     "address",
@@ -271,25 +267,21 @@ function reservesCsv(view: AaveMarketView): string {
     "liquidation_threshold",
     "utilisation",
   ];
-  const rows = view.rows.map((r) =>
-    [
-      r.symbol,
-      r.address,
-      r.supplied,
-      r.priceUsd != null ? centsOf(r.suppliedUsd) : "",
-      r.borrowed,
-      r.priceUsd != null ? centsOf(r.borrowedUsd) : "",
-      availableTokens(r),
-      r.supplyApr,
-      r.borrowApr,
-      r.ltv ?? "",
-      r.lt ?? "",
-      r.utilization ?? "",
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  return [head.join(","), ...rows].join("\n");
+  const rows = view.rows.map((r) => [
+    r.symbol,
+    r.address,
+    r.supplied,
+    r.priceUsd != null ? centsOf(r.suppliedUsd) : "",
+    r.borrowed,
+    r.priceUsd != null ? centsOf(r.borrowedUsd) : "",
+    availableTokens(r),
+    r.supplyApr,
+    r.borrowApr,
+    r.ltv ?? "",
+    r.lt ?? "",
+    r.utilization ?? "",
+  ]);
+  return csvFile(head, rows);
 }
 
 /** The head of a market: its panel on the roster (A1) and its page (A2). */
