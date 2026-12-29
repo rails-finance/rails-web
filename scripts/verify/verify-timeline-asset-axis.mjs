@@ -34,8 +34,9 @@
 //   halves of the header, and pins that its count reaches the line at all.
 //
 //   COUNTED — Aave V3 core 0xee7ca610d896c53ffe716b801c05748efd902954, where an asset filter splits 85
-//   folders: the count must equal what the members give through the api, and
-//   settle without reading them (the arm carries its own history).
+//   folders: the count must be the whole life's, by a rule the members bear out
+//   through the api, and settle without reading them (the arm carries its own
+//   history).
 //
 //   Break-tested 2026-09-21 against preview while it still served the build
 //   before the fix — four FAIL by name: X1 [Assets] "0 of 2,795 events —
@@ -190,21 +191,24 @@ async function counts() {
 /** The count line once the page has declared it settled: the lifetime figures
  *  in hand (`data-timeline-total` not `pending`) and the filtered numerator
  *  whole (`data-timeline-shown` not `floor` — a split folder's members are
- *  read after the filter lands). A build without the marker is read as it
+ *  read after the filter lands), and the filter's matches read. A build without the marker is read as it
  *  stands, so a build before the fix answers with its own numbers and fails
  *  on them by name rather than as a timeout. */
 async function settled() {
   await page
     .waitForFunction(
-      () => {
+      (line) => {
         const el = document.querySelector("[data-timeline-total]");
         if (!el) return false;
         return (
-          el.getAttribute("data-timeline-total") !== "pending" && el.getAttribute("data-timeline-shown") !== "floor"
+          el.getAttribute("data-timeline-total") !== "pending" &&
+          el.getAttribute("data-timeline-shown") !== "floor" &&
+          // The matches of a list read by place are still being read.
+          !/^Filtering /.test(document.querySelector(line)?.textContent.trim() ?? "")
         );
       },
-      null,
-      { timeout: 240000 },
+      COUNT_LINE_SEL,
+      { timeout: 60000 },
     )
     .catch(() => {});
   return counts();
@@ -279,21 +283,16 @@ check(
   `grouped ${sparkRoute?.grouped}, boundBy ${sparkRoute?.boundBy}, ${SERVED_ROWS} rows carrying ${SERVED_EVENTS} events`,
 );
 
-// This wallet is past the preload, so the page holds part of its life and says
-// so IN TIME. If it ever stops holding part of it the fixture has fallen under
-// the cut and the windowed assertions below go vacuous — which is a reason to
-// change the fixture, not to drop the check. The grain the page still states,
-// and no longer in prose, is the rows it loaded.
+// The page opens on its newest rows and reads the others by place (from
+// 24 Dec 2026), so the line states the life alone: with gaps in the list no one
+// span says what is held. The rows it holds are the page's own mark.
 check(
-  "spark: the page holds part of the life, states the span in time, and names no cap",
-  // The loaded grain is rows where the index grouped something and events
-  // where it did not (`data-timeline-unit`); either is the page's own count.
-  atRest?.windowed === true &&
-    atRest?.span != null &&
-    (atRest?.listed ?? 0) > 0 &&
+  "spark: the page opens on part of the life, states the whole, and names no cap",
+  (atRest?.listed ?? 0) > 0 &&
     atRest.listed < TOTAL &&
+    atRest.text === `${TOTAL.toLocaleString("en-US")} events` &&
     !NAMES_THE_CAP.test(await page.innerText("body")),
-  `${atRest?.listed} ${atRest?.rows != null ? "rows" : "events"} loaded of a position holding ${TOTAL}, span ${JSON.stringify(atRest?.span)} — "${atRest?.text}"`,
+  `${atRest?.listed} ${atRest?.rows != null ? "rows" : "events"} held of a position holding ${TOTAL} — "${atRest?.text}"`,
 );
 
 const assets = await openMenu("Assets");
@@ -319,43 +318,27 @@ if (assets) {
   check("spark: the buckets account for every event", summed >= TOTAL, `${summed} bucketed vs ${TOTAL} events`);
   await dismiss();
 
-  // Hide the biggest reserve. ⚠️⚠️ THE DENOMINATOR IS THE ASSERTION. The menu's
-  // bucket is a fact about the POSITION (it is seeded from the opening balance),
-  // while the filter can only ever act on the rows the page loaded — so the
-  // numerator must be counted over what the page LOADED, and the position's own
-  // total must sit beside it, unchanged. The bug this pins read "563 of 28,153":
-  // the drop it implied, 27,590 events, was twice the bucket the menu had just
-  // named.
-  //
-  // ⚠️ THE DENOMINATOR IS NOW THE LOADED SPAN, not a number. Decision 0019's
-  // amendment of 2026-09-24: the filtered line reads "Showing 563 of 20 Aug
-  // 2026 to 25 Sept 2026 · 29,839 events", so what the numerator is over is
-  // stated in TIME and the cap is not stated at all. The set is the same set,
-  // and the served answer above is where its size is read. The span is the
-  // second half of the assertion now: a filter narrows the view and must move
-  // neither the span the page holds nor the position's total.
+  // Hide the biggest reserve. The matches are read over the whole life, so the
+  // menu's bucket and the line's count are over one set: hiding a reserve leaves
+  // the events outside its bucket. An event of two reserves is in two buckets
+  // and stays while either is shown, so where the buckets overlap the count may
+  // be higher.
   const biggest = parsed[0];
   const hidden = await toggle("Assets", biggest.sym);
-  const LISTED = SERVED_EVENTS ?? 0;
+  const outside = TOTAL - biggest.count;
   check(
-    `spark: hiding ${biggest.sym} counts over what the page loaded, and moves neither the span nor the position`,
-    hidden?.windowed === true &&
-      (hidden?.shown ?? 0) > 0 &&
-      hidden.shown <= LISTED &&
-      hidden?.span === atRest?.span &&
-      hidden?.total === TOTAL,
-    `"${hidden?.text}" — shown ${hidden?.shown} of the ${LISTED} events served, span ${JSON.stringify(
-      hidden?.span,
-    )} (was ${JSON.stringify(atRest?.span)}), position ${hidden?.total} (expected ${TOTAL})`,
+    `spark: hiding ${biggest.sym} leaves the events outside its bucket, of the whole life`,
+    hidden?.shown != null &&
+      (summed === TOTAL ? hidden.shown === outside : hidden.shown >= outside && hidden.shown < TOTAL) &&
+      hidden.total === TOTAL,
+    `"${hidden?.text}" — shown ${hidden?.shown}, outside the bucket ${outside}, position ${hidden?.total} (expected ${TOTAL})`,
   );
-  // Direction, and the one exact relation that survives the two grains: a drop
-  // measured over the loaded rows can never exceed the bucket measured over the
-  // whole position.
-  const dropped = LISTED - (hidden?.shown ?? 0);
+  // No more goes than the bucket holds.
+  const dropped = hidden?.shown == null ? null : TOTAL - hidden.shown;
   check(
-    `spark: hiding ${biggest.sym} removes some listed events, and no more than its ${biggest.count}`,
-    dropped > 0 && dropped <= biggest.count,
-    `${dropped} of ${LISTED} listed events removed, bucket ${biggest.count}`,
+    `spark: hiding ${biggest.sym} removes some events, and no more than its ${biggest.count}`,
+    dropped != null && dropped > 0 && dropped <= biggest.count,
+    `${dropped} of ${TOTAL} events removed, bucket ${biggest.count}`,
   );
 
   // And it is reversible — the axis narrows the view, never the data.
@@ -452,8 +435,15 @@ await exactArm("Types of event", "X2");
 // members, one request at a time, to count them: 85 reads and 23 s before the
 // line settled. The count must now settle with only the reads the drawn,
 // opened folders make for their own cards — and must equal the count the
-// members give, read here independently through the api (C1), so a cell keyed
+// members give, read here independently through the api, so a cell keyed
 // differently from the member it stands for cannot pass.
+//
+// From 25 Dec 2026 the page opens on its newest rows and counts a filter's
+// matches over the whole life (7,944 events), where the grouped route serves
+// the newest 2,500 rows: on 29 Dec 2026 the page read 4,595 and the members
+// served gave 2,513, each right for its own set. So the members bear out the
+// index's rule over the dates they cover (C0), and the page is held to the
+// index's counts by asset over the life (C1).
 //
 // Break-tested 2026-09-21 against preview before the cells deployed: C1 held
 // (1,580 both ways, the page counting from members) and C2 failed with 85
@@ -476,13 +466,31 @@ await exactArm("Types of event", "X2");
   };
   const grouped = await (await hostFetch(`${api}&group=1`)).json();
   const folderList = (grouped.rowPlan ?? []).filter((r) => r.kind === "folder").map((r) => r.folder);
-  let expected = (grouped.events ?? []).filter(passes).length;
+  // The route serves the newest rows alone, and the page counts the whole life:
+  // the members are held to the index's own count over the dates they cover,
+  // and the page to its count over the life (below). Those of the cut's own
+  // second may have others past it, and are left out.
+  const served = [...(grouped.events ?? [])];
   for (const f of folderList) {
     const r = await hostFetch(
       `${BASE}/api/aave-v3/timeline/folder?wallet=${WALLET}&market=core&folder=${encodeURIComponent(f.responseId)}`,
     );
-    expected += ((await r.json()).events ?? []).filter(passes).length;
+    served.push(...((await r.json()).events ?? []));
   }
+  const cut = served.length > 0 ? Math.min(...served.map((e) => e.timestamp)) : 0;
+  const given = served.filter((e) => e.timestamp > cut && passes(e)).length;
+  const placed = await hostFetch(
+    `${BASE}/api/aave-v3/timeline/place?wallet=${WALLET}&market=core&ordinal=1&older=0&newer=0&hideAssets=${HIDE}&from=${cut + 1}&to=${Math.floor(Date.now() / 1000)}&counts=1`,
+  ).then((r) => (r.ok ? r.json() : null));
+  // An event of USDC and a second reserve stays: it is one of the second's too.
+  const whole = placed?.counts
+    ?.filter((c) => c.assets.length === 0 || c.assets.some((x) => x !== HIDE))
+    .reduce((n, c) => n + c.count, 0);
+  check(
+    `counted C0: the index's count with ${HIDE} hidden is what the members give, over the dates served`,
+    given > 0 && placed?.matching?.events === given,
+    `the index ${placed?.matching?.events}, the members ${given} of the ${served.length} events served`,
+  );
   const split = folderList.filter((f) => {
     const symbols = new Set(f.legs.map((l) => l.symbol));
     return symbols.has(HIDE) && symbols.size > 1;
@@ -514,7 +522,7 @@ await exactArm("Types of event", "X2");
   // and the filter has landed, which is the line stating a numerator at all.
   // Parsed, not matched: the assertion is on the VALUE, and the form is the
   // toolbar's business.
-  const deadline = Date.now() + 240000;
+  const deadline = Date.now() + 60000;
   let line = null;
   let shown = null;
   for (;;) {
@@ -533,14 +541,16 @@ await exactArm("Types of event", "X2");
   const settledMs = Date.now() - t0;
   const readsAtSettle = reads;
   check(
-    `counted C1: hiding ${HIDE} counts what the members give`,
-    shown === expected,
-    `"${line}" — shown ${shown}, the members through the api give ${expected}`,
+    `counted C1: hiding ${HIDE} leaves every event of the life with another reserve`,
+    shown != null && shown === whole,
+    `"${line}" — shown ${shown}, the index's counts by asset give ${whole} of ${placed?.totalEvents}`,
   );
   check(
     "counted C2: the count settles without reading the split folders' members",
-    line !== null && readsAtSettle < split / 4,
-    `${readsAtSettle} member read(s) before the line settled at ${settledMs} ms, over ${split} split folders`,
+    shown != null && readsAtSettle < split / 4,
+    shown == null
+      ? `no count in ${settledMs} ms, this script's own limit`
+      : `${readsAtSettle} member read(s) before the line settled, ${settledMs} ms after the page was asked for, over ${split} split folders`,
   );
   await p2.close();
 }
