@@ -260,7 +260,7 @@ const FAMILIES = {
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionNodes"],
+      calls: ["positionWords", "positionNodes"],
       readers: ["components/protocol/compound-v2/compound-v2-account-notice.tsx"],
     },
     faq: null,

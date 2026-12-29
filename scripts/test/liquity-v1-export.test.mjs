@@ -77,6 +77,20 @@ test("a liquidated Trove's overview says when its owner claimed the ETH left ove
   assert.doesNotMatch(md, /could not be checked|is left over/);
 });
 
+test(
+  "past the line, the copy says who can liquidate and for what, which the page keeps behind Learn more",
+  opts,
+  async () => {
+    const md = await copyOf("sample", ({ chain }) => ({ chain: { ...chain, icr: 1.05 } }), "past-line");
+    assert.match(md, /^The Trove can be liquidated now\.$/m);
+    assert.match(
+      md,
+      /^- \*\*Past the liquidation line:\*\* Anyone can liquidate the Trove now: .* Liquity V1 has no pause\.$/m,
+    );
+    assert.doesNotMatch(md, /Learn more/);
+  },
+);
+
 test("a live read that failed: no figure is of a block", opts, async () => {
   assert.doesNotMatch(await copyOf("sample", () => ({ chain: null }), "no-chain"), /at block 26125428|open Troves/);
 });

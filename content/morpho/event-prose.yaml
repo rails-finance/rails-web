@@ -364,6 +364,8 @@ position_words:
     About {capacity} {loan_symbol} more could be borrowed at the current oracle price.
   capacity_idle: |-
     This collateral could back about {capacity} {loan_symbol} of borrowing at the oracle price.
+  penalty_title: |-
+    If the position is liquidated
   penalty: |-
     The market's Liquidation Incentive Factor is {lif}: a liquidator takes a {penalty} in collateral over the debt it repays.
   rate: |-

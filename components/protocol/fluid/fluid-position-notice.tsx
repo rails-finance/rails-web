@@ -1,8 +1,8 @@
 "use client";
 
 // What an open Fluid position's page states above its strip: a live read that
-// failed, and a position past its vault's liquidation threshold, what a
-// liquidation could take now and the pause Rails does not read.
+// failed, and a position past its vault's liquidation threshold, with what a
+// liquidation could take and the pause Rails does not read in Learn more.
 
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { PositionNotice } from "@/components/shared/position-page/position-notice";
@@ -20,7 +20,7 @@ function Setting({
 }: {
   chain: FluidPositionChainResponse;
   what: string;
-  field: "liquidationPenalty" | "liquidationThreshold" | "liquidationMaxLimit";
+  field: "liquidationThreshold" | "liquidationMaxLimit";
   text: string;
 }) {
   return (
@@ -57,26 +57,28 @@ export function FluidPositionNotice({
     );
   const past = fluidPastLine(chain);
   if (!past) return null;
-  const penalty = <Setting chain={chain} what="Liquidation penalty" field="liquidationPenalty" text={past.penalty} />;
-  const max = <Setting chain={chain} what="Liquidation max limit" field="liquidationMaxLimit" text={past.max} />;
   const next = past.full ? (
     <>
-      The ratio is past {max}, so the vault can take the whole position now, at a {penalty} penalty.
+      The ratio is past{" "}
+      <Setting chain={chain} what="Liquidation max limit" field="liquidationMaxLimit" text={past.max} />, so the vault
+      can take the whole position now.
     </>
   ) : (
     <>
-      Anyone can liquidate the position now, at a {penalty} penalty, until its ratio is back at{" "}
-      <Setting chain={chain} what="Liquidation threshold" field="liquidationThreshold" text={past.threshold} />. Past{" "}
-      {max} the vault can take all of it.
+      The ratio is past{" "}
+      <Setting chain={chain} what="Liquidation threshold" field="liquidationThreshold" text={past.threshold} />, so the
+      position can be liquidated now.
     </>
   );
-  return (
-    <PositionNotice
-      caution={[
-        { id: "next", node: next },
-        { id: "pause", node: FLUID_PAUSE_WORDS },
-      ]}
-      lines={[]}
-    />
-  );
+  return <PositionNotice caution={[{ id: "next", node: next }]} lines={[]} pastLine={fluidPastText(past)} />;
 }
+
+/** Learn more's words on it: who can act, how much is taken at what penalty,
+ *  and the pause Rails does not read. */
+const fluidPastText = (past: NonNullable<ReturnType<typeof fluidPastLine>>): string =>
+  [
+    past.full
+      ? `Anyone can liquidate the position, at a ${past.penalty} penalty.`
+      : `Anyone can liquidate the position, at a ${past.penalty} penalty, until its ratio is back at ${past.threshold}. Past ${past.max} the vault can take all of it.`,
+    FLUID_PAUSE_WORDS,
+  ].join(" ");

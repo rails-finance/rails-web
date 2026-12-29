@@ -380,6 +380,8 @@ position_words:
     The borrow balance is {share} the liquidation point, {line}.
   drop: |-
     The collateral can fall {drop} before the account becomes liquidatable.
+  liquidatable: |-
+    The account can be liquidated now.
   absorbable: |-
     The account is liquidatable now: anyone may call absorb on it.
   next_anyone_all_figure: |-

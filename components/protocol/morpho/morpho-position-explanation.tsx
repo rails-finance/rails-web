@@ -27,6 +27,7 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { MORPHO_WORDS, positionWords } from "@/lib/morpho/event-templates";
 import { morphoEndedBorrowing, morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { PastLineMore } from "@/components/shared/position-page/past-line-more";
 import { positionNodes } from "@/lib/morpho/position-nodes";
 import { isMorphoEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatDate } from "@/lib/date";
@@ -109,9 +110,16 @@ function pastLine(chain: MorphoChainPositionResponse): { next: ReactNode; pause:
   };
 }
 
+/** The same as one text, for the overview's Learn more. */
+const pastText = (chain: MorphoChainPositionResponse): string =>
+  [
+    positionWords("next_anyone_any_figure", { coll_symbol: chain.collateralSymbol, lif: lifText(chain.lif) }),
+    positionWords("pause_none"),
+  ].join(" ");
+
 /** What a liquidation takes over the debt it repays. */
-const penaltyLine = (chain: MorphoChainPositionResponse): ReactNode =>
-  positionNodes("penalty", { lif: lifText(chain.lif), penalty: lifBonusText(chain.lif) });
+const penaltyText = (chain: MorphoChainPositionResponse): string =>
+  positionWords("penalty", { lif: lifText(chain.lif), penalty: lifBonusText(chain.lif) });
 
 /** The events another account ran. `leadName`: the leading actor's ENS name. */
 function operatorsLine(ext: ExternalActorSummary, leadName: string | null): ReactNode {
@@ -238,7 +246,7 @@ export function MorphoPositionExplanation({
       ),
     );
 
-  if (hasDebt && !past) bullets.push(bulletOf("risk", "penalty", penaltyLine(chain)));
+  if (hasDebt && !past) bullets.push(bulletOf("risk", "penalty", penaltyText(chain)));
 
   if (hasDebt && chain.borrowApr > 0)
     bullets.push(
@@ -610,14 +618,22 @@ export function MorphoOverviewNote({
     if (liveEmpty) said.push(["live-empty", positionNodes("live_empty")]);
   } else if (chain && chain.currentDebt > 0) {
     if (pastLiquidationLine(chain.healthFactor)) {
-      const { next, pause } = pastLine(chain);
-      said.push(["health", positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })], ["next", next]);
-      if (pause) said.push(["pause", pause]);
+      said.push([
+        "health",
+        <>
+          {positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })}{" "}
+          <PastLineMore text={pastText(chain)} />
+        </>,
+      ]);
       if (ltv) said.push(["ltv", ltv]);
-    } else {
-      if (ltv) said.push(["ltv", ltv]);
-      said.push(["penalty", penaltyLine(chain)]);
-    }
+    } else if (ltv)
+      said.push([
+        "ltv",
+        <>
+          {ltv} <PastLineMore title={positionWords("penalty_title")} text={penaltyText(chain)} />
+        </>,
+      ]);
+    else said.push(["penalty", penaltyText(chain)]);
   } else if (chain && chain.collateral > 0) said.push(["no-debt", positionNodes("no_debt")]);
   if (!ended) {
     const last = ofLastLife(v, past);

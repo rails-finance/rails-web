@@ -13,12 +13,13 @@ import { AmountText } from "@/components/shared/amount-text";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { Prov } from "@/components/shared/provenance";
 import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
+import { PastLineMore } from "@/components/shared/position-page/past-line-more";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { pct } from "@/components/shared/ratio-bar";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { LIQUITY_V1_COLL_COMPENSATION, LIQUITY_V1_RESERVE } from "@/lib/liquity-v1/event-figures";
 import { recoveryRatioProv, surplusClaimableProv, surplusUsdProv } from "@/lib/liquity-v1/event-provenance";
-import { liquityV1Modal, positionText } from "@/lib/liquity-v1/event-templates";
+import { liquityV1Modal, positionText, positionWords } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
 import { entireCollateralProv, entireDebtProv, icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
 import type { LiquityV1SurplusUnread } from "@/lib/liquity-v1/surplus-unread";
@@ -86,14 +87,19 @@ function riskStatements(chain: Chain): ReactNode[] {
       bonus: band ? { kind: "figure", value: mcr - 1 } : null,
       pause: { state: "none" },
     });
-    said.push(
-      positionNodes(sayKey(next.key, ["next_anyone_all", "next_anyone_all_figure"]), {
+    const pastLine = [
+      positionWords(sayKey(next.key, ["next_anyone_all", "next_anyone_all_figure"]), {
         reserve: `${LIQUITY_V1_RESERVE.toLocaleString("en-US")} LUSD`,
         coll_comp: liquidationPct(LIQUITY_V1_COLL_COMPENSATION),
         bonus: next.vars.bonus,
       }),
+      positionWords("pause_none"),
+    ].join(" ");
+    said.push(
+      <>
+        {positionNodes(band ? "liquidatable_recovery" : "liquidatable")} <PastLineMore text={pastLine} />
+      </>,
     );
-    if (next.pauseKey) said.push(positionNodes(sayKey(next.pauseKey, ["pause_none"])));
   } else if (recovery && icr < ccr)
     said.push(
       positionNodes("recovery_tcr_route", {

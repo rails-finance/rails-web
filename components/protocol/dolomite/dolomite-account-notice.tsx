@@ -1,8 +1,8 @@
 "use client";
 
 // What an open Dolomite account's page states above its strip: a live read
-// that failed, a margin ratio under the account's line and who may liquidate
-// for what, a status the core set, nothing owed, the account's risk override
+// that failed, a margin ratio under the account's line, with who may liquidate
+// for what in Learn more, a status the core set, nothing owed, the account's risk override
 // or its markets' margin premiums, what the supplies earn, that another
 // address has acted on it, and a market with no price.
 
@@ -21,7 +21,6 @@ import {
   dolomiteGlobalLineProv,
   dolomiteMarginPremiumProv,
   dolomiteRequirementProv,
-  dolomiteSpreadProv,
   dolomiteSupplyRateProv,
 } from "@/lib/dolomite/live-provenance";
 import { listWords } from "@/lib/shared/flows-sum";
@@ -59,11 +58,9 @@ const underLine = (chain: DolomiteChainResponse): boolean =>
   chain.requiredCollateralization != null &&
   chain.collateralization! < chain.requiredCollateralization;
 
-/** Under the line: who may act, how much they repay and what they take. The
- *  protocol's docs name no pause on liquidations, so none is stated. */
+/** That the account can be liquidated now. */
 function pastLine(chain: DolomiteChainResponse): NoticeSentence[] {
   if (!underLine(chain)) return [];
-  const spread = dolomiteSpread(chain);
   return [
     {
       id: "past",
@@ -73,24 +70,19 @@ function pastLine(chain: DolomiteChainResponse): NoticeSentence[] {
         </>
       ),
     },
-    {
-      id: "next",
-      node:
-        spread.pct == null ? (
-          "Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus a liquidation spread that was not read."
-        ) : (
-          <>
-            Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus{" "}
-            {spread.overridden ? "" : "at least "}
-            <Prov info={dolomiteSpreadProv(spread.overridden, serverReadOf(chain))}>{spread.pct}</Prov>.
-          </>
-        ),
-    },
-    {
-      id: "next-repay",
-      node: "They repay half the debt at a health factor of 0.95 or above where the market allows, otherwise all of it.",
-    },
   ];
+}
+
+/** Learn more's words on it: who may act, how much they repay and what they
+ *  take. The protocol's docs name no pause on liquidations, so none is stated. */
+function pastText(chain: DolomiteChainResponse): string | null {
+  if (!underLine(chain)) return null;
+  const spread = dolomiteSpread(chain);
+  const taken =
+    spread.pct == null
+      ? "a liquidation spread that was not read"
+      : `${spread.overridden ? "" : "at least "}${spread.pct}`;
+  return `Only liquidators Dolomite has approved can liquidate the account, taking collateral worth the repayment plus ${taken}. They repay half the debt at a health factor of 0.95 or above where the market allows, otherwise all of it.`;
 }
 
 /** What sets the account's line apart from the balances' dollar values: the
@@ -256,5 +248,7 @@ export function DolomiteAccountNotice({
         ]
       : []),
   ];
-  return <PositionNotice caution={chain ? pastLine(chain) : []} lines={lines} />;
+  return (
+    <PositionNotice caution={chain ? pastLine(chain) : []} lines={lines} pastLine={chain ? pastText(chain) : null} />
+  );
 }

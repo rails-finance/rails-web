@@ -113,17 +113,17 @@ test("a debt not read in a market the account's events never name", () => {
 });
 
 test("the close factor and the incentive: what a liquidator may do is said only with both and every debt", () => {
-  assert.match(at.past.notice, /can repay up to 50% of one borrowed market's debt/);
-  assert.match(at.past.notice, /plus 8%/);
+  assert.match(at.past.behind, /can repay up to 50% of one borrowed market's debt/);
+  assert.match(at.past.behind, /plus 8%/);
   for (const [k, field, line] of [
     ["pastClose", "closeFactor", /close factor — /],
     ["pastIncentive", "liquidationIncentive", /liquidation incentive —/],
   ]) {
     assert.equal(at[k].chain[field], null);
     assert.match(at[k].notice, /\$2 shortfall/);
-    assert.doesNotMatch(at[k].notice, /can repay/);
+    assert.equal(at[k].behind, "");
     assert.match(at[k].markdown, line);
   }
   assert.match(at.pastDebt.notice, /\$2 shortfall/);
-  assert.doesNotMatch(at.pastDebt.notice, /can repay/);
+  assert.equal(at.pastDebt.behind, "");
 });

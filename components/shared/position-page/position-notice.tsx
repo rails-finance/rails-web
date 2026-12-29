@@ -6,6 +6,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { PastLineMore } from "@/components/shared/position-page/past-line-more";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 
 /** A sentence with the key a list draws it by (`data-notice-line`). */
@@ -22,9 +23,12 @@ const saysRead = (id: string) => /(^|-)unread($|-)|^refused$|^no-price$/.test(id
 export function PositionNotice({
   caution,
   lines,
+  pastLine = null,
 }: {
   caution: readonly NoticeSentence[];
   lines: readonly NoticeSentence[];
+  /** Learn more's words after the warning: who can liquidate, how much and for what. */
+  pastLine?: string | null;
 }) {
   const registry = useReceiptRegistry();
   if (caution.length === 0 && lines.length === 0) return null;
@@ -38,9 +42,15 @@ export function PositionNotice({
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1 text-sm leading-relaxed">
-              {caution.map((s) => (
+              {caution.map((s, i) => (
                 <p key={s.id} data-notice-line={s.id}>
                   {s.node}
+                  {pastLine && i === caution.length - 1 && (
+                    <>
+                      {" "}
+                      <PastLineMore text={pastLine} />
+                    </>
+                  )}
                 </p>
               ))}
             </div>

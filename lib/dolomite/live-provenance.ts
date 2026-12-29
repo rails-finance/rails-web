@@ -174,25 +174,6 @@ export function dolomiteGlobalLineProv(readBy?: ServerRead | null): Provenance {
   );
 }
 
-/** What a liquidation pays over the debt it repays: the account's override's
- *  spread where it sets one, else the global one. */
-export function dolomiteSpreadProv(overridden: boolean, readBy?: ServerRead | null): Provenance {
-  const method = overridden ? "getAccountRiskOverrideByAccount" : "getLiquidationSpread";
-  return stampServerRead(
-    {
-      kind: "chain",
-      pclass: "state",
-      verify: recompute(method),
-      summary: overridden
-        ? "The liquidation spread for this account. It is read from the core's risk override for the account, and is what a liquidator receives over the debt it repays."
-        : "The global liquidation spread. It is read from the core, and is what a liquidator receives over the debt it repays before any market's spread premium raises it.",
-      contract: MARGIN,
-      via: `${LANE_VIA} · ${method} @ head`,
-    },
-    readBy,
-  );
-}
-
 /** One market's margin premium. */
 export function dolomiteMarginPremiumProv(symbol: string, marketId: number, readBy?: ServerRead | null): Provenance {
   return stampServerRead(
