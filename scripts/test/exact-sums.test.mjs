@@ -35,7 +35,7 @@ const HELD = {
   liquityV2: 2,
   maple: 8,
   aaveV3: 14,
-  sparkLend: 13,
+  sparkLend: 12,
   frankencoin: 4,
   compoundV3: 8,
   liquityV1: 2,
