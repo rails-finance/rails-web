@@ -463,6 +463,8 @@ test("1288 liquity-v1: Recovery Mode has one Learn more, on the sentence past th
     /no pause\. .*Recovery Mode: while the total collateral ratio/,
   );
   assert.doesNotMatch(behind(v1El({ icr: 1.05, recovery: false })), /Recovery Mode/);
+  const rewards = (o) => behind(v1El(o)).match(/the 200 LUSD/g)?.length;
+  assert.deepEqual([rewards({ icr: 1.05, recovery: true }), rewards({ icr: 1.2, recovery: true })], [1, 1]);
   for (const recovery of [false, true])
     assert.match(
       behind(v1El({ icr: 1.05, recovery })),

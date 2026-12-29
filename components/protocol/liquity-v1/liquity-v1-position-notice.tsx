@@ -108,7 +108,8 @@ function riskStatements(chain: Chain): ReactNode[] {
           text={pastLine}
           also={{
             stepsHeading: modal.stepsHeading,
-            steps: modal.steps,
+            // The last step is the liquidator's reward, which the rules under 110% state.
+            steps: band ? modal.steps : modal.steps?.slice(0, -1),
             links: modal.links,
             ...(recovery ? { detailsHeading: modal.detailsHeading, details: modal.details } : {}),
           }}

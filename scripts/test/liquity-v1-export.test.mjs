@@ -85,7 +85,7 @@ test(
     assert.match(md, /^The Trove can be liquidated now\.$/m);
     assert.match(
       md,
-      /^- \*\*Past the liquidation line:\*\* Anyone can liquidate the Trove now: .* Liquity V1 has no pause\.$/m,
+      /^- \*\*Past the liquidation line:\*\* Anyone can liquidate the Trove now: .* Liquity V1 has no pause\. Where the debt and the ETH go: /m,
     );
     assert.doesNotMatch(md, /Learn more/);
   },

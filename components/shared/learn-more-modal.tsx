@@ -346,6 +346,8 @@ export function LearnMoreWords({
         className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${INLINE_LINK}`}
         data-anatomy={anatomy}
         data-learn-more-words=""
+        // The copy leaves the control out (lib/shared/overview-markdown.ts).
+        data-overview-control=""
       >
         Learn more
       </button>

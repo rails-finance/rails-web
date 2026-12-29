@@ -224,7 +224,7 @@ function besideOverview(
     );
     if (
       chain.lif > 1 &&
-      !page.overview.some((l) => l.includes(`Liquidation Incentive Factor is ${lifText(chain.lif)}`))
+      ![...page.overview, ...page.more].some((l) => l.includes(`Liquidation Incentive Factor is ${lifText(chain.lif)}`))
     )
       lines.push(lifLine(chain));
   }
