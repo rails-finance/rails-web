@@ -313,8 +313,8 @@ function SideCells<T>({
                   </span>
                 )}
                 {short && (
-                  <span className="max-lg:block">
-                    <span className="max-lg:hidden">, </span>
+                  <span className="max-lg:block max-lg:whitespace-normal">
+                    {value && <span className="max-lg:hidden">, </span>}
                     {short}
                   </span>
                 )}
@@ -333,7 +333,7 @@ function SideCells<T>({
         <span className={`max-xl:hidden ${oldPrice ? "flex items-center gap-1.5" : ""}`}>
           {held.length > 0 && value}
           {held.length > 0 && oldPrice}
-          {short && `, ${short}`}
+          {short && (value ? `, ${short}` : short)}
         </span>
       </DataTableCell>
     </>
