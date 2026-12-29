@@ -27,6 +27,7 @@ import {
   statesAmount,
   type ExportPage,
 } from "@/lib/shared/export-page";
+import { gapShort } from "@/lib/moonwell/credit-gap";
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
 import {
   markdownFirstTimestamp,
@@ -164,19 +165,24 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
       lines.push("");
       lines.push(
         `- **Credit remaining (the Comptroller's getAccountLiquidity):** ` +
-          (live.shortfallUsd > 0
-            ? `shortfall ${usd(live.shortfallUsd)} — the account is liquidatable now`
-            : `${usd(live.liquidityUsd)}, what the account can still borrow`),
+          (live.shortfallUsd == null || live.liquidityUsd == null
+            ? `— (${live.gap ? gapShort(live.gap) : "not read"})`
+            : live.shortfallUsd > 0
+              ? `shortfall ${usd(live.shortfallUsd)} — the account is liquidatable now`
+              : `${usd(live.liquidityUsd)}, what the account can still borrow`),
       );
       const credit = creditRemainingShare(live.collateralCapacityUsd, live.debtValueUsd);
-      if (!drawn && credit != null && live.debtValueUsd > 0) {
+      const { collateralValueUsd: backing, collateralCapacityUsd: limit, debtValueUsd: owed } = live;
+      if (!drawn && credit != null && (owed ?? 0) > 0) {
         lines.push(
           `- **Credit remaining, as a share of the credit limit:** ${creditRemainingText(credit)} ((credit limit − debt) ÷ credit limit, Moonwell's docs' form; at 0% the account can be liquidated)`,
         );
       }
-      if (!drawn && live.healthFactor != null) {
+      if (!drawn && (live.healthFactor != null || live.gap)) {
+        const why = live.gap ? `— (${gapShort(live.gap)})` : "—";
+        const said = (x: number | null) => (x == null ? why : usd(x));
         lines.push(
-          `- **Collateral (entered):** ${usd(live.collateralValueUsd)} · **credit limit:** ${usd(live.collateralCapacityUsd)} · **debt:** ${usd(live.debtValueUsd)}`,
+          `- **Collateral (entered):** ${said(backing)} · **credit limit:** ${said(limit)} · **debt:** ${said(owed)}`,
         );
       }
       lines.push(
@@ -189,7 +195,11 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
             : "rates unavailable";
         lines.push(
           `- **${m.symbol} market:** ${rates}, collateral factor ${factorText(m.collateralFactor)}` +
-            (m.priceUsd != null ? `, oracle price ${usd(m.priceUsd)}` : ""),
+            (m.priceUsd != null
+              ? `, oracle price ${usd(m.priceUsd)}`
+              : m.priceUnread
+                ? ", oracle price not read"
+                : ", no oracle price"),
         );
       }
       lines.push("");

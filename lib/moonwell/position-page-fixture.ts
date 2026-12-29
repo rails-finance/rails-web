@@ -18,6 +18,7 @@ import type { MoonwellChainResponse } from "../api/fetch-moonwell-position";
  *  opens each): `sample` supplies two assets and owes two; `shortfall` can be
  *  liquidated; `closed` ended in a liquidation, on its only life; `reopened`
  *  was liquidated in its last of several; `unpriced` closed in a market the
+ *  oracle gives no price; `no-price` is `sample` with one debt in a market the
  *  oracle gives no price. */
 export const MOONWELL_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
@@ -25,6 +26,7 @@ export const MOONWELL_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "closed",
   "reopened",
   "unpriced",
+  "no-price",
 ]);
 
 /** The fixture file `name` names, or null. */

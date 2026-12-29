@@ -58,6 +58,9 @@ export interface MoonwellChainMarket {
   borrowUnderlying: number;
   /** Comptroller oracle USD per whole underlying token (chain-derived). */
   priceUsd: number | null;
+  /** Set where the oracle's prices were not read: a null price without it is
+   *  one the oracle does not give. */
+  priceUnread?: true;
   /** The Comptroller's LIVE collateral factor for this market (0..1). */
   collateralFactor: number;
   /** getAssetsIn membership — false means this supply backs NOTHING. */
@@ -67,6 +70,13 @@ export interface MoonwellChainMarket {
   supplyApr: number | null;
   borrowApr: number | null;
 }
+
+/** Why the account has no credit limit. `no-price`: markets it entered or owes
+ *  in, one it holds nothing in included, with no oracle price; the Comptroller
+ *  refuses the whole account over any of them. `prices-unread`: the
+ *  oracle's address or its prices were not read. `error`: the Comptroller returned an error with every
+ *  price present. */
+export type MoonwellGap = { kind: "no-price"; symbols: string[] } | { kind: "prices-unread" } | { kind: "error" };
 
 export interface MoonwellChainResponse {
   wallet: string;
@@ -78,16 +88,20 @@ export interface MoonwellChainResponse {
   markets: MoonwellChainMarket[];
   /** The Comptroller's own verdict (getAccountLiquidity), USD. Exactly one is
    *  nonzero: liquidity = capacity still unborrowed, shortfall > 0 = the
-   *  account is liquidatable now. */
-  liquidityUsd: number;
-  shortfallUsd: number;
-  /** Σ entered supply × price — collateral value at the protocol's oracle. */
-  collateralValueUsd: number;
+   *  account is liquidatable now. Both null where it returned an error. */
+  liquidityUsd: number | null;
+  shortfallUsd: number | null;
+  /** Σ entered supply × price — collateral value at the protocol's oracle;
+   *  null where one of them has no price. */
+  collateralValueUsd: number | null;
   /** Σ entered supply × price × CF — the borrowing/liquidation line (v2 has
-   *  ONE collateral factor: borrow limit and liquidation threshold coincide). */
-  collateralCapacityUsd: number;
-  /** Σ borrow × price. */
-  debtValueUsd: number;
+   *  ONE collateral factor: borrow limit and liquidation threshold coincide).
+   *  Null where `gap` says why. */
+  collateralCapacityUsd: number | null;
+  /** Σ borrow × price; null where one of them has no price. */
+  debtValueUsd: number | null;
+  /** Absent where the credit limit is known. */
+  gap?: MoonwellGap;
   /** collateralCapacityUsd ÷ debtValueUsd — 1.0 IS the shortfall line
    *  (replica proven exact vs getAccountLiquidity). Null when no debt. */
   healthFactor: number | null;
