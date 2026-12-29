@@ -117,6 +117,8 @@ test("one event's copy states both of its debts, and waits for the reads Figures
   const { md, waited } = await eventAt(9);
   assert.ok(waited);
   assert.doesNotMatch(md, /failed|not answered|could not/);
+  const coll = section(md, "Figures").split("### Collateral")[1].split("### ")[0];
+  for (const sym of ["wstETH", "USDC", "cbBTC"]) assert.match(coll, new RegExp(`\\*\\*${sym}:\\*\\* [\\d,.]+ ${sym}`));
   const debt = section(md, "Figures").split("### Debt")[1].split("### ")[0];
   assert.match(debt, /\*\*DAI:\*\* [\d,.]+ DAI/);
   assert.match(debt, /\*\*USDS:\*\* [\d,.]+ USDS/);

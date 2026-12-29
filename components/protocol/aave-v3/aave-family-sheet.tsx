@@ -37,7 +37,7 @@ import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { sheetRowWord } from "@/lib/shared/sheet-row-word";
 import { moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
-import { txEventsOf } from "@/lib/shared/flow-focus";
+import { assetsMovedTo, focusIndexOf, txEventsOf } from "@/lib/shared/flow-focus";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
 import {
   amountsUsd,
@@ -588,6 +588,34 @@ function sheetSide(
           }
         : undefined,
     totalTip: TIPS.total(side),
+  };
+}
+
+/** The assets each side has held, from the page's flows: `order`, all of them
+ *  as the account first held them; `repaid` and `gone`, those moved up to this
+ *  event that it holds none of after it. */
+export function assetsHeld(
+  state: AaveV3PositionState,
+  focus: Pick<FlowFocusValue, "model" | "events" | "kinds"> | null | undefined,
+  eventId: string | undefined,
+): { order: Record<FlowSide, string[]>; repaid?: string[]; gone?: string[] } {
+  const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
+  const buckets = focus?.kinds ?? focus?.model?.buckets;
+  if (!focus || !buckets || at < 0) return { order: { collateral: [], debt: [] } };
+  const past = (side: FlowSide) => {
+    const leg = side === "debt" ? "debt" : "supply";
+    const holds = new Set(
+      state.reserves
+        .filter((r) => BigInt(r[leg].after || "0") > BigInt(0) || balanceUnknown(state, r, leg))
+        .map(reserveSymbol),
+    );
+    return assetsMovedTo({ buckets }, focus.events, side, at).filter((s) => !holds.has(s));
+  };
+  const all = (side: FlowSide) => assetsMovedTo({ buckets }, focus.events, side, focus.events.length - 1);
+  return {
+    order: { collateral: all("collateral"), debt: all("debt") },
+    repaid: past("debt"),
+    gone: past("collateral"),
   };
 }
 
