@@ -11,24 +11,35 @@ const [chromium, webkit] = await Promise.all([launch(), launch("webkit")]);
 test.after(() => Promise.all([chromium?.close(), webkit?.close()]));
 const some = chromium || webkit;
 const css = some ? await stylesheet(["../components", "../app", "../lib"]) : "";
-const js = some ? await bundle("fluid-export.dom.tsx") : "";
-const saved = SAVED_PAGES.fluid.served("sample");
+// Fluid's chart has the two sides' tags; a Liquity V2 Trove's has the price's
+// and the liquidation price's too, under a heading whose toggle draws the level.
+const FAMILIES = ["fluid", "liquity-v2"];
+const js = {};
+const saved = {};
+for (const f of some ? FAMILIES : [])
+  [js[f], saved[f]] = await Promise.all([bundle(`${f}-export.dom.tsx`), SAVED_PAGES[f].served("sample")]);
 const html = shell(css).replace("<head>", '<head><meta name="viewport" content="width=device-width">');
 const TAGS = "[data-flow-scale-label] [data-prov-pickable]";
 const RECEIPT = ".prov-inspect-pop";
 
-async function open(browser, viewport, hasTouch) {
+async function open(browser, viewport, hasTouch, family = "fluid") {
   const { ctx, page } = await openPage(browser, {
-    ...{ html, js, viewport, hasTouch },
+    ...{ html, js: js[family], viewport, hasTouch },
     local: { "rails-prov-inspector": "1" },
   });
   page.setDefaultTimeout(10_000);
-  await page.evaluate((x) => window.probe.mount(x), saved);
-  if (hasTouch) {
+  await page.evaluate((x) => window.probe.mount(x), saved[family]);
+  if (viewport.width < 640) {
     // The event's row opens the view.
     await page.locator("[data-row-control]:visible").first().tap();
     await page.locator('[data-event-view="open"]').waitFor();
   }
+  // A Trove's page opens on its figures, its charts under a tab.
+  if (family === "liquity-v2")
+    await page
+      .locator('[role="tab"]:visible', { hasText: /^Chart$/ })
+      .first()
+      .click();
   await page.locator(TAGS).first().waitFor({ state: "visible" });
   await page
     .locator(TAGS)
@@ -87,6 +98,57 @@ for (const [engine, browser] of [
       await ctx.close();
     });
 
+  test(
+    `${engine}: a press anywhere on the price's or the liquidation price's tag opens its receipt`,
+    opts,
+    async () => {
+      const { ctx, page } = await open(browser, DESKTOP, false, "liquity-v2");
+      for (const tag of ["price", "level"]) {
+        const at = page.locator(`[data-flow-scale-label="${tag}"] [data-prov-pickable]:visible`).first();
+        await at.waitFor();
+        for (const y of [0.06, 0.5, 0.94]) {
+          const box = await at.evaluate((el) => {
+            const r = el.parentElement.getBoundingClientRect();
+            return [r.left, r.top, r.width, r.height];
+          });
+          await page.mouse.click(box[0] + box[2] / 2, box[1] + box[3] * y);
+          await page
+            .locator(RECEIPT)
+            .waitFor({ timeout: 1500 })
+            .catch(() => assert.fail(`${tag} at ${y}`));
+          await page.keyboard.press("Escape");
+          await page.locator(RECEIPT).waitFor({ state: "detached" });
+        }
+      }
+      await ctx.close();
+    },
+  );
+
+  test(
+    `${engine}: a drag straight up from a tag and back opens nothing; Enter after a click opens it again`,
+    opts,
+    async () => {
+      const { ctx, page } = await open(browser, DESKTOP, false);
+      const [x, y] = middle((await read(page)).box);
+      for (const end of [100, 0]) {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let d = 10; d <= 100; d += 10) await page.mouse.move(x, y - d);
+        await page.mouse.move(x, y - end);
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        assert.equal(await receipts(page), 0, `let go ${end}px up`);
+      }
+      await page.mouse.click(x, y);
+      await page.locator(RECEIPT).waitFor({ timeout: 1500 });
+      await page.keyboard.press("Escape");
+      await page.locator(RECEIPT).waitFor({ state: "detached" });
+      await page.keyboard.press("Enter");
+      await page.locator(RECEIPT).waitFor({ timeout: 1500 });
+      await ctx.close();
+    },
+  );
+
   test(`${engine}: a drag from a tag moves the cursor and opens nothing; the next click opens it`, opts, async () => {
     const { ctx, page } = await open(browser, { width: 1440, height: 950 }, false);
     const was = await read(page);
@@ -117,22 +179,61 @@ for (const [engine, browser] of [
   });
 }
 
-for (const [by, dx, opens] of [
-  ["a wobble of a few pixels is a tap, and opens the receipt", 4, 1],
-  ["a drag moves the cursor, and opens nothing", 200, 0],
+/** A finger down at `from`, moved by each step, and lifted. */
+async function swipe(ctx, page, [x, y], steps) {
+  const cdp = await ctx.newCDPSession(page);
+  const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [{ x, y }]);
+  for (const [dx, dy] of steps) await send("touchMove", [{ x: x + dx, y: y + dy }]);
+  await send("touchEnd", []);
+  await page.waitForTimeout(500);
+}
+const line = (dx, dy, n = 20) => Array.from({ length: n }, (_, i) => [(dx * (i + 1)) / n, (dy * (i + 1)) / n]);
+const middle = ([left, top, w, h]) => [left + w / 2, top + h / 2];
+const DESKTOP = { width: 1440, height: 950 };
+
+for (const [by, steps, opens] of [
+  ["a wobble of a few pixels is a tap, and opens the receipt", line(-4, 0, 1), 1],
+  ["a drag moves the cursor, and opens nothing", line(-200, 0), 0],
 ])
   test(`Chromium, a finger on a tag: ${by}`, { skip: !chromium }, async () => {
-    const { ctx, page } = await open(chromium, { width: 1440, height: 950 }, false);
+    const { ctx, page } = await open(chromium, DESKTOP, true);
     const was = await read(page);
-    const [x, y] = [was.box[0] + was.box[2] / 2, was.box[1] + was.box[3] / 2];
-    const cdp = await ctx.newCDPSession(page);
-    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-    const send = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
-    await send("touchStart", [{ x, y }]);
-    for (let d = Math.min(dx, 10); d <= dx; d += 10) await send("touchMove", [{ x: x - d, y }]);
-    await send("touchEnd", []);
-    await page.waitForTimeout(500);
+    await swipe(ctx, page, middle(was.box), steps);
     assert.equal((await read(page)).day < was.day, !opens);
     assert.equal(await receipts(page), opens);
     await ctx.close();
   });
+
+test(
+  "Chromium: a finger's swipe up from a tag in the event view scrolls it, and opens nothing",
+  { skip: !chromium },
+  async () => {
+    const { ctx, page } = await open(chromium, { width: 390, height: 600 }, true);
+    const at = () => page.locator("[data-event-view-scroll]").evaluate((el) => el.scrollTop);
+    await page.locator("[data-event-view-scroll]").evaluate((el) => (el.scrollTop = 0));
+    const [was, tag] = [await at(), await read(page)];
+    await swipe(ctx, page, middle(tag.box), line(0, -120));
+    assert.ok((await at()) > was + 50, `${was} to ${await at()}`);
+    assert.equal(await receipts(page), 0);
+    assert.equal((await read(page)).day, tag.day);
+    await ctx.close();
+  },
+);
+
+test(
+  "Chromium: after a finger's drag from a tag, the next tap on the heading is the heading's",
+  { skip: !chromium },
+  async () => {
+    const { ctx, page } = await open(chromium, DESKTOP, true, "liquity-v2");
+    const toggle = page.locator("[data-flow-level-toggle]:visible").first();
+    const was = await toggle.getAttribute("data-flow-level-toggle");
+    await swipe(ctx, page, middle((await read(page)).box), line(-200, 0));
+    await page.touchscreen.tap(
+      ...middle(await toggle.evaluate((el) => ((r) => [r.left, r.top, r.width, r.height])(el.getBoundingClientRect()))),
+    );
+    await page.waitForTimeout(300);
+    assert.notEqual(await toggle.getAttribute("data-flow-level-toggle"), was);
+    await ctx.close();
+  },
+);
