@@ -1338,6 +1338,10 @@ export function SpineColumn({
   ];
   const badged = !NO_BADGE.includes(effectiveIcon);
   const shownActor: SpineActor = badged ? actor : "owner";
+  // A disc stands inset in its token-sized box, so its badge comes in with it.
+  const discInset = (scale.tokenSize - MARK_DISC) / 2;
+  const discBadgeAt =
+    effectiveIcon && !isBareIcon(effectiveIcon) ? { top: discInset - 2, left: discInset - 12 } : undefined;
   /** A glyph with the actor's badge in its corner. */
   const withBadge = (glyph: ReactNode) =>
     shownActor === "owner" ? (
@@ -1345,7 +1349,7 @@ export function SpineColumn({
     ) : (
       <div className="relative">
         {glyph}
-        <ActorBadge size={scale.tokenSize} actor={shownActor} />
+        <ActorBadge size={scale.tokenSize} actor={shownActor} at={discBadgeAt} />
       </div>
     );
   const isDotted = byParty || !!undrawn || effectiveIcon === "warning";
