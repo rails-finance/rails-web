@@ -176,8 +176,21 @@
 //   ONLY=spark,vault-eth …   run a subset (fixture ids)
 //   ONLY=rewind               the rewind run alone (below)
 //
+// ── A LIST READ BY PLACE (`arm: "place"`) ──────────────────────────────────
+//   A long position's page holds its newest rows and one gap row for the rest
+//   (`[data-timeline-gap="lo-hi"]`, hooks/usePlacedTimeline.ts), so no boundary
+//   is due. No fixture flag stands in for the page: one that draws no gap fails.
+//   G1 one gap row, last in the list, with no boundary glyph or card;
+//   G2 the numbers close: the gap starts at event 1 and ends just under the
+//      oldest row held, and the newest row is the total;
+//   G3 the count line reads "N events" alone, and N is the route's total;
+//   G4 one press on the gap reads on: its top end falls, its low end and the
+//      total stay (one api read);
+//   G5 the numbers still close after it.
+//   Checks 4, 5 and 7 run here as on every list.
+//
 // ── THE REWIND RUN (ui-jobs 305) ───────────────────────────────────────────
-//   On an open Compound V3 account, the cut the Lifetime flows chart puts on
+//   On a Liquity V2 redeemer's sample page, which has no pane, the cut the Lifetime flows chart puts on
 //   the timeline through the toolbar's sync button beside Display
 //   (`[data-flow-sync]`; locked, `[data-flow-follow="on"]`, stored as
 //   `followChart` in timeline-display-v3):
@@ -287,17 +300,12 @@ const FIXTURES = [
     route: `/api/aave-v3/timeline?market=core&wallet=0xee7ca610d896c53ffe716b801c05748efd902954&${RECENT_QS}`,
   },
   {
-    // THE CARD SURVIVES GROUPING (decision 0019's evening amendment): the same
-    // position on its DEFAULT page, answered in folders, still exceeds the cut
-    // after grouping — 1,000 rows (86 folders beside 914 events) of 7,150
-    // events on 2026-09-21 — so the list still ends in the boundary. The cut
-    // counts ROWS here, and the route asserted is the grouped one:
-    // `boundBy: "rows"` and as many rows as the PAGE holds. The count line
-    // used to name that grain ("Showing <rows> rows of <total> events");
-    // decision 0019's amendment of 2026-09-24 retired the form, so the rows
-    // are read off the page's own `data-timeline-rows-loaded` marker instead.
+    // The same position on its DEFAULT page, which opens on its newest rows and
+    // reads the rest by place as the reader nears them: a gap row, not the
+    // boundary, stands under the rows held (`arm: "place"`, checks G1 to G5).
+    // The grouped answer is read for its total alone.
     id: "aave-v3-grouped",
-    arm: "grouped",
+    arm: "place",
     path: "/ethereum/aave-v3/0xee7ca610d896c53ffe716b801c05748efd902954",
     route: "/api/aave-v3/timeline?market=core&wallet=0xee7ca610d896c53ffe716b801c05748efd902954&group=1",
   },
@@ -1186,13 +1194,76 @@ const selected = FIXTURES.filter((f) => !ONLY || ONLY.has(f.id));
 const paused = selected.filter((f) => !onShownChain(f));
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.id).join(", ")})`));
-/** An open position on a page with "Sync to chart", which no page with a pane draws: an Umbrella stake. */
-const REWIND_PATH =
-  "/ethereum/aave-v3/vaults/0x6bf183243fdd1e306ad2c4450bc7dcf6f0bf8aa6/0x5a2a98d3c9720734c2fca8d5ec808b073c047ccd";
+/** "Sync to chart" is drawn only on a page without a pane. The Liquity V2
+ *  redeemer page is the one on Ethereum that has the chart too; its sample. */
+const REWIND_PATH = "/ethereum/liquity-v2/redeemer/0x9630000000000000000000000000000000000002?fixture=sample";
 const runsRewind = !ONLY || ONLY.has("rewind");
 if (selected.length === paused.length && !runsRewind) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
   process.exit(2);
+}
+
+/** The gap rows of a list read by place, and what else could end it. */
+const readGaps = (page) =>
+  page.evaluate(() => {
+    const rows = [...document.querySelectorAll('[data-timeline-gap], [data-event-id], [data-group-frame="closed"]')];
+    return {
+      gaps: [...document.querySelectorAll("[data-timeline-gap]")].map((g) => {
+        const [lo, hi] = g.getAttribute("data-timeline-gap").split("-").map(Number);
+        return { lo, hi, status: g.getAttribute("data-timeline-gap-status") };
+      }),
+      last: rows.at(-1)?.hasAttribute("data-timeline-gap") ?? false,
+      boundaries: document.querySelectorAll('[data-boundary-row="cut"], [data-figure="timeline-boundary"]').length,
+      line: document.querySelector('[data-anatomy~="L1.2"]')?.textContent?.trim() ?? "",
+    };
+  });
+/** G2 and G5: the gap, the rows held and the total are one run of numbers. */
+async function checkPlaceNumbers(page, name, gap, total) {
+  const ends = await paneEndNumbers(page);
+  check(
+    name,
+    gap?.lo === 1 && ends.last?.lo === gap.hi + 1 && ends.first?.hi === total && ends.first?.total === total,
+    `gap ${gap?.lo} to ${gap?.hi}, oldest row ${ends.last?.lo ?? "?"}, newest ${ends.first?.hi ?? "?"} of ${total}`,
+  );
+}
+async function checkPlaced(page, f) {
+  const at = await readGaps(page);
+  const gap = at.gaps[0];
+  check(
+    `G1 ${f.id}: one gap row ends the list, with no boundary beside it`,
+    at.gaps.length === 1 && at.last && at.boundaries === 0,
+    `${at.gaps.length} gap(s), last in the list: ${at.last}, ${at.boundaries} boundary element(s)`,
+  );
+  const total = num(/^([\d,]+) events$/.exec(at.line)?.[1] ?? "NaN");
+  const answer = await getJson(f.route);
+  check(
+    `G3 ${f.id}: the count line reads the route's total alone`,
+    total > 0 && total === answer.totalEvents,
+    answer.error ?? `"${at.line}", route ${answer.totalEvents}`,
+  );
+  await checkPlaceNumbers(page, `G2 ${f.id}: the gap and the rows held make up the whole life`, gap, total);
+  if (!gap) return;
+  await drawWholeList(page);
+  await page.evaluate(() => {
+    const row = document.querySelector("[data-timeline-gap]");
+    if (row?.getAttribute("data-timeline-gap-status") === "idle")
+      row.querySelector("[data-timeline-gap-read]")?.click();
+  });
+  await page
+    .waitForFunction(
+      (was) => document.querySelector("[data-timeline-gap]")?.getAttribute("data-timeline-gap") !== was,
+      `${gap.lo}-${gap.hi}`,
+      { timeout: 60_000 },
+    )
+    .catch(() => {});
+  await drawWholeList(page);
+  const then = await readGaps(page);
+  check(
+    `G4 ${f.id}: a press on the gap reads on from its newer end`,
+    then.gaps.length === 1 && then.gaps[0].lo === gap.lo && then.gaps[0].hi < gap.hi && then.line === at.line,
+    `${gap.lo} to ${gap.hi}, then ${then.gaps.map((g) => `${g.lo} to ${g.hi} (${g.status})`).join("; ") || "no gap"}; "${then.line}"`,
+  );
+  await checkPlaceNumbers(page, `G5 ${f.id}: the numbers still make up the whole life`, then.gaps[0], total);
 }
 
 console.log(`Boundary card checks — against ${BASE}\n`);
@@ -1228,6 +1299,15 @@ for (const f of FIXTURES) {
         whole.complete,
         `${whole.drawn} of ${whole.loaded}`,
       );
+    }
+    if (f.arm === "place") {
+      await drawWholeList(page);
+      const r = await readPage(page);
+      check(`4  ${f.id}: no offer sentence on the page`, r.offerOnPage === 0, `${r.offerOnPage} on page`);
+      check(`5  ${f.id}: retired sentences absent`, r.retired.length === 0, r.retired.join("; "));
+      check(`7  ${f.id}: no control past the cut`, r.capControls === 0, `${r.capControls} control(s)`);
+      await checkPlaced(page, f);
+      continue;
     }
     const r = await readPage(page);
     // Beside a pane no row draws its number: the pane states the one selected,
@@ -1820,7 +1900,11 @@ const rewindRead = (page) =>
         return t.startsWith("Timeline to ") ? t.replace(/^Timeline to /, "") : null;
       })(),
       followPill: document.querySelector("[data-flow-rewind-go]")?.textContent?.trim() === "Following the chart",
-      date: document.querySelector("[data-flow-date]")?.textContent?.trim() ?? null,
+      // The cursor's day, in the strip's words ("Last redemption, 25 Oct '25").
+      date:
+        /\d{1,2} \w{3} '\d{2}/.exec(
+          document.querySelector("[data-flow-strip]")?.getAttribute("aria-valuetext") ?? "",
+        )?.[0] ?? null,
       cards: document.querySelectorAll("[data-event-id]").length,
       newest: days.length ? Math.max(...days) : null,
       // The sync button beside the timeline's Display: "off", "synced" (the
