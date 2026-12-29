@@ -23,3 +23,8 @@ test("a borrowing a liquidation ended says it was the last of several", () => {
   assert.equal(W.endedBorrowing(DAY, 1), "Its borrowing ended in a liquidation on 8 Apr 2026.");
   assert.equal(W.endedBorrowing(DAY, 3), "Its borrowing ended in a liquidation on 8 Apr 2026, the last of 3.");
 });
+
+test("a position whose liquidations have no dates gives the count alone", () => {
+  assert.equal(W.liquidatedTimes(1), "It has been liquidated once.");
+  assert.equal(W.liquidatedTimes(3), "It has been liquidated 3 times.");
+});
