@@ -76,6 +76,6 @@ test("a liquidation's surplus is claimable only where its claim was read", () =>
     assert.deepEqual([claimed.chip, open.chip, unread.chip], ["claimable, claimed", "claimable", "surplus"]);
     assert.match(claimed.said, /The borrower claimed the /);
     assert.match(open.said, /The borrower can claim the /);
-    assert.match(unread.said, /This page hasn’t read whether it was claimed\./);
+    assert.match(unread.said, /The page has not read whether it was claimed\./);
   }
 });

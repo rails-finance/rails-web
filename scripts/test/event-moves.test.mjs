@@ -106,6 +106,17 @@ const TAKEN = [
     ),
     "WETH 3.9 seized; crvUSD 13000 seized; crvUSD 20210.4 of debt cleared",
   ],
+  [
+    event(
+      "llamalend",
+      liq({
+        ...{ role: "borrower", collateralSymbol: "WETH", borrowedSymbol: "crvUSD" },
+        ...{ collateralDelta: "-3.9", convertedTaken: "0.000000000000000004", debtDelta: "-5" },
+      }),
+      [],
+    ),
+    "WETH 3.9 seized; crvUSD 5 of debt cleared",
+  ],
   [event("dolomite", { eventType: "seize_out", marketSymbol: "WETH", weiDelta: "-3.777" }, []), "WETH 3.777 seized"],
   [event("dolomite", liq({ marketSymbol: "USDC", weiDelta: "5377.36" }), []), "USDC 5377.36 of debt cleared"],
   [event("dolomite", { eventType: "vaporize", marketSymbol: "USDC", weiDelta: "5" }, []), "USDC 5 of debt written off"],

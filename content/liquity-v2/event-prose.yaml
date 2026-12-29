@@ -2142,7 +2142,7 @@ templates:
         when: |-
           variant destructive, a surplus, its claim not read
         text: |-
-          The {coll_surplus} {coll_symbol} of collateral left after the debt and penalty went to the borrower to claim. This page hasn’t read whether it was claimed.
+          The {coll_surplus} {coll_symbol} of collateral left after the debt and penalty went to the borrower to claim. The page has not read whether it was claimed.
       liq.surplus_claimed:
         when: |-
           variant destructive, the surplus since claimed

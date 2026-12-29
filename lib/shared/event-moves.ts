@@ -10,6 +10,7 @@
 import type { AssetFlow, BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event, isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import { unreadToken } from "@/lib/shared/decimals-unread";
+import { convertedTakenOf } from "@/lib/llamalend/event-figures";
 import { shiftDecimal } from "@/lib/utils/format";
 
 /** What a liquidation or a redemption did with an amount, after its symbol. */
@@ -142,8 +143,8 @@ function statedMoves(e: BaseActivityEvent): EventMove[] {
     return words
       ? [
           ...move(coll, collateralDelta, words.collateral),
-          // What the AMM had converted is taken with the collateral.
-          ...move(debt, convertedTaken, words.collateral),
+          // What the AMM had converted is taken with the collateral, dust as nothing.
+          ...(convertedTakenOf(c.data) > 0 ? move(debt, convertedTaken, words.collateral) : []),
           ...move(debt, debtDelta, words.debt),
         ]
       : [];
@@ -155,7 +156,7 @@ function statedMoves(e: BaseActivityEvent): EventMove[] {
     ];
     return as ? move(marketSymbol, weiDelta, as, marketToken) : [];
   }
-  if (c?.protocol === "polaris" && c.data.eventType === "liquidate") {
+  if (c?.protocol === "polaris" && c.data.eventType === "liquidate" && !e.flows?.length) {
     const { stableSymbol, collLiquidated, raw } = c.data;
     // The pool's part of the debt and the part passed to other positions.
     const debt = BigInt(raw?.debtLiquidated ?? 0) + BigInt(raw?.debtRedistributed ?? 0);
