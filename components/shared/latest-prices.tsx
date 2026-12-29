@@ -68,6 +68,12 @@ export interface PricesAt {
   timestamp: number;
 }
 
+/** The info bar's button on a phone: a press area 44px each way. It stops at
+ *  the price before it and the row above, and the counters, which come later
+ *  and are `relative`, stand over it on the row below. */
+const PRESS_AREA =
+  "relative after:absolute after:-left-1.5 after:-right-3 after:-top-0.5 after:-bottom-3.5 after:content-[''] sm:after:content-none";
+
 export function LatestPrices({
   assets,
   reason,
@@ -233,7 +239,7 @@ export function LatestPrices({
             ? `${anyPriced ? (at ? "More prices at closing for" : "More prices for") : "More assets in"} this ${subject}: ${more} more`
             : `${anyPriced ? (at ? "Prices at closing for" : "Prices for") : "Assets in"} this ${subject}`
       }
-      className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs${oneLine ? " -my-1.5 -ml-1.5" : ""}`}
+      className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs${oneLine ? ` -my-1.5 -ml-1.5 ${PRESS_AREA}` : ""}`}
     >
       {assets.length === 0 ? (
         <>

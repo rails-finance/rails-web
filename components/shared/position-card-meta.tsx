@@ -109,7 +109,7 @@ export function PositionCardMeta({
     <span
       data-prov-exempt=""
       data-anatomy="C8"
-      className={`flex items-center ${bar ? "gap-3" : "gap-2"} text-xs text-rb-500`}
+      className={`flex items-center ${bar ? "relative gap-3" : "gap-2"} text-xs text-rb-500`}
     >
       {order === "age-first" && age}
       {showEvents &&

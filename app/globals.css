@@ -3403,6 +3403,18 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   height: var(--mini-disc);
   background-color: var(--mini-ink);
 }
+/* The info bar's read as the server draws it, all three readings: the one the
+   browser keeps shows, the age where it keeps none (wallet/read-stamp.tsx). */
+[data-served-reading] {
+  display: none;
+  align-items: center;
+  gap: 0.375rem;
+}
+:root:not([data-recency]) [data-served-reading="age"],
+:root[data-recency="block"] [data-served-reading="block"],
+:root[data-recency="time"] [data-served-reading="time"] {
+  display: inline-flex;
+}
 .first-view-cap {
   width: var(--mini-cap);
   height: var(--mini-cap);
