@@ -447,14 +447,14 @@ test("on Ethereum without the store or a live price, today has no figure and say
   assert.ok(shownNow(stateAt(base.m, base.m.liveStop).collateral) > 0);
 });
 
-test("on Ethereum a price carried between events is old from the 8th day; elsewhere after 30", () => {
+test("a price carried between events is old from the 8th day", () => {
   const rows = [deposit(0, 0, 10), deposit(40, 1, 50)];
   const old = (over) => {
     const { m, price } = flowsOf(rows, 45, null, over);
     return [7, 8, 30, 31].map((d) => [m.stale.has(d), priceReadout(price, D0 + d, m.gapDays).old]);
   };
-  assert.deepEqual(old({ nearOnly: true }), [[false, false], [true, true], [true, true], [true, true]]); // prettier-ignore
-  assert.deepEqual(old({}), [[false, false], [false, false], [false, false], [true, true]]); // prettier-ignore
+  for (const over of [{ nearOnly: true }, {}])
+    assert.deepEqual(old(over), [[false, false], [true, true], [true, true], [true, true]]); // prettier-ignore
 });
 
 test("the line takes the close the sums take: before the first day, and over a liquidation's own price", () => {

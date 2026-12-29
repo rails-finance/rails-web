@@ -51,10 +51,10 @@ import type {
   FlowTimeline,
   FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced, STALE_DAYS } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { externalActor } from "@/lib/shared/external-actor";
-import { nearestRead, type DatedRead } from "@/lib/shared/near-price";
+import { NEAR_DAYS, nearestRead, type DatedRead } from "@/lib/shared/near-price";
 
 const DAY_S = 86_400;
 /** Dolomite's year for its rates (lib/dolomite/asset-catalog.ts). */
@@ -1074,7 +1074,7 @@ export function dolomiteEventStates(
           before: 0,
           price: p,
           ...(pr ? { block: pr.block, priceNote: pr.note } : { noPrice: noPrice.get(m) ?? ("unread" as const) }),
-          ...(pr?.day != null && day - pr.day > STALE_DAYS ? { pricedAt: pr.day * DAY_S } : {}),
+          ...(pr?.day != null && day - pr.day > NEAR_DAYS ? { pricedAt: pr.day * DAY_S } : {}),
         };
         if (prior == null && Math.abs(after) > Math.abs(c.bal)) b.grown = true;
         b.amount += a;

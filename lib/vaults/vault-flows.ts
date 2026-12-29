@@ -374,7 +374,6 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
       : {}),
     priceSource: `the vault's convertToAssets of one ${o.shareSymbol}, read ${stored ? "once a day, " : ""}at each event's block and at the page's`,
     seriesCarry: true,
-    oldAfter: NEAR_DAYS,
     carriedWhy: {
       [SHARE]: stored
         ? `No share price was stored for this day, so it takes the nearest one read within ${NEAR_DAYS} days.`
