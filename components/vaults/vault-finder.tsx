@@ -8,7 +8,8 @@
 // <protocol>/vaults/<vault>/<holder>` (decision 0028 point 2), where every
 // outcome of the input is stated.
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Search } from "lucide-react";
 import { SearchBox } from "@/components/shared/front-door-search";
 import { PILL_ICON_BUTTON } from "@/components/shared/filter-bar/filter-pill";
@@ -19,16 +20,17 @@ export function VaultFinder({ noun = "vault" }: { noun?: "vault" | "pool" }) {
   const [open, setOpen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const icon = useRef<HTMLButtonElement>(null);
-  // Where the focus goes as the icon and the field change places.
-  const focus = useRef<"field" | "icon" | null>(null);
-  useEffect(() => {
-    (focus.current === "field" ? field : focus.current === "icon" ? icon : null)?.current?.focus();
-    focus.current = null;
-  }, [open]);
+  // The focus moves inside the press: a phone raises its keyboard for no other.
+  const show = () => {
+    flushSync(() => setOpen(true));
+    field.current?.focus();
+  };
   const close = () => {
-    focus.current = "icon";
-    setTyped("");
-    setOpen(false);
+    flushSync(() => {
+      setTyped("");
+      setOpen(false);
+    });
+    icon.current?.focus();
   };
   const label = `Find an address in this ${noun}`;
   return (
@@ -54,10 +56,7 @@ export function VaultFinder({ noun = "vault" }: { noun?: "vault" | "pool" }) {
         <button
           type="button"
           ref={icon}
-          onClick={() => {
-            focus.current = "field";
-            setOpen(true);
-          }}
+          onClick={show}
           className={PILL_ICON_BUTTON}
           aria-label={label}
           title={label}
@@ -66,6 +65,20 @@ export function VaultFinder({ noun = "vault" }: { noun?: "vault" | "pool" }) {
           <Search className="h-[18px] w-[18px]" aria-hidden="true" />
         </button>
       )}
+      {/* With no script the icon opens nothing: the form stands in its place. */}
+      <noscript>
+        <style>{"[data-search-open]{display:none}"}</style>
+        <form method="get" role="search" aria-label={label} className="w-[min(300px,calc(100vw-8rem))]">
+          <input
+            type="search"
+            name="holder"
+            required
+            aria-label={label}
+            placeholder="Address or ENS name"
+            className="h-11 w-full rounded-full bg-raised px-4 text-base text-foreground placeholder:text-rb-500 focus-ring sm:h-10 sm:text-sm"
+          />
+        </form>
+      </noscript>
     </div>
   );
 }
