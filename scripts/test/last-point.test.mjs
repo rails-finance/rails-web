@@ -88,6 +88,12 @@ test("the Pool read failed: the index's balances carry their block, on the page 
   assert.equal(viewWithoutRead(v, false, null).balancesAsOf, undefined, "the read is still out");
   assert.equal(viewWithoutRead({ ...v, status: "closed" }, true, null).balancesAsOf, undefined);
   assert.match(laterEventLine(viewWithoutRead(v, true, null))[0], /as of block 100; the Pool was not read/);
+  // An Ethereum row names no read block: its date is the account's last event.
+  const row = { ...v, atBlock: undefined, indexBlock: 26592760, lastActivityAt: 1796817600 };
+  assert.match(
+    laterEventLine(viewWithoutRead(row, true, null))[0],
+    /events counted to 9 Dec 2026, block 26,592,760; the Pool was not read, so the latest interest may be left out/,
+  );
 });
 
 test("an estimated balance keeps today's date and says so", () => {

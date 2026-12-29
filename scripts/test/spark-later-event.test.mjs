@@ -84,9 +84,12 @@ for (const [family, { lag, page }] of Object.entries(FAMILIES)) {
     assert.equal(page(ROW, pool("0", "0"), true, later(ROW, "liquidation")).status, "liquidated");
   });
 
-  test(`${family}: with no later event nothing changes`, () => {
+  test(`${family}: with no later event the balances stand, dated once the read has failed`, () => {
     assert.equal(page(ROW, null, false, null), ROW);
-    assert.equal(page(ROW, null, true, null), ROW);
+    const { balancesAsOf, ...rest } = page(ROW, null, true, null);
+    assert.deepEqual(rest, ROW);
+    assert.equal(balancesAsOf.block, ROW.indexBlock);
+    assert.equal(balancesAsOf.events, true);
     assert.equal(page(ROW, pool("10", "150"), true, null).borrows, ROW.borrows);
     assert.deepEqual(laterEventLine(ROW), []);
   });
