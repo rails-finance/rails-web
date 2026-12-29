@@ -26,7 +26,7 @@ import type { V3TokenMeta } from "@/lib/sources/chain/aave-v3-tokens";
 import { aaveV3LiquidationTxs } from "@/lib/aave-v3/chain-truth-tower";
 import { aaveV3FlowEvents, aaveV3FlowLegs, AAVE_V3_FLOW_BUCKETS } from "@/lib/aave-v3/flows-timeline";
 import { daysFromEvents } from "@/lib/shared/flows-timeline";
-import { dayStates, type DayState } from "./lib/flow-day-states";
+import { dayStates, roundDeep, type DayState } from "./lib/flow-day-states";
 
 const FIXTURE = join(process.cwd(), "scripts/verify/fixtures/aave-v3-flow-legs.json");
 const SERVER_COPY = join(
@@ -106,8 +106,10 @@ if (process.env.WRITE === "1") {
   for (const c of fixture.cases) {
     test(`legs: ${c.name} (${c.about})`, () => {
       const got = answer(fixture, c);
-      assert.deepEqual(got.legs, c.legs);
-      if (c.whole) assert.deepEqual(got.days, c.days);
+      // To a relative 1e-12: the web reads an amount from the chain's whole
+      // number and the server divides it as a float.
+      assert.deepEqual(roundDeep(got.legs), roundDeep(c.legs));
+      if (c.whole) assert.deepEqual(roundDeep(got.days), roundDeep(c.days));
     });
   }
 

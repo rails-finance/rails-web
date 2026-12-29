@@ -42,3 +42,13 @@ export function dayStates(rows: FlowDayRow[]): DayState[] {
     };
   });
 }
+
+/** Every number to 12 significant figures, for a comparison that ignores a
+ *  float's last bits. */
+export function roundDeep<T>(v: T): T {
+  if (typeof v === "number") return (Number.isFinite(v) ? Number(v.toPrecision(12)) : v) as T;
+  if (Array.isArray(v)) return v.map(roundDeep) as T;
+  if (v && typeof v === "object")
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, roundDeep(x)])) as T;
+  return v;
+}
