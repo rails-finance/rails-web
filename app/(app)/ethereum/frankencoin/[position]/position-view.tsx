@@ -302,14 +302,7 @@ export default function FrankencoinPositionView({
         view,
         chain,
         events: frankEvents,
-        page: () =>
-          readExportPage(
-            tl,
-            tellFrankencoinEvent({
-              facts: pageFacts,
-              readOf: heldFrankencoinEventRead,
-            }),
-          ),
+        page: () => readExportPage(tl, tell),
         csvFilename: `frankencoin-${position.slice(0, 10)}-activity.csv`,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         history: markdownHistoryScope(historyWindow, frankEvents),
@@ -319,6 +312,10 @@ export default function FrankencoinPositionView({
 
   const noun = POSITION_NOUN.frankencoin;
   const named = { noun, id: position, market: view?.collateralSymbol };
+  const tell = tellFrankencoinEvent({
+    facts: pageFacts,
+    readOf: heldFrankencoinEventRead,
+  });
   const identityText = () => positionTitle("Frankencoin", named);
   const name = positionName(named).text;
   const loading = !chainSettled && view == null;
@@ -355,7 +352,7 @@ export default function FrankencoinPositionView({
     );
   return (
     <FrankencoinPositionPage
-      copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
+      copies={{ tell, position: identityText }}
       position={position}
       view={view}
       chain={chain}

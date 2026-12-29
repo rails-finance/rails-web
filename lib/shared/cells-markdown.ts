@@ -15,8 +15,12 @@ interface Drawn {
   value?: unknown;
   exact?: unknown;
   text?: unknown;
+  /** A stat's, where it is no number ("#5302"). */
+  shown?: unknown;
   /** A dollar chip's. */
   usd?: { value?: unknown };
+  /** A link to an explorer, its label shortened. */
+  explorer?: { value?: unknown };
 }
 
 /** What a node says, its figures with every digit held; null where a part of
@@ -27,7 +31,8 @@ function said(node: ReactNode): string | null {
     return parts.includes(null) ? null : parts.join("");
   }
   if (!isValidElement<Drawn>(node)) return sentenceWords(node) === null ? null : plain(node);
-  const { children, value, exact, text, usd } = node.props;
+  const { children, value, exact, shown, text = shown, usd, explorer } = node.props;
+  if (typeof explorer?.value === "string") return explorer.value;
   const held = [exact, value].find((x): x is string => typeof x === "string" && NUMBER.test(x.trim()));
   if (held != null) {
     const drawn = typeof text === "string" ? text : children != null ? said(children) : null;
@@ -58,7 +63,7 @@ function figure(f: EventFigure, unit: string | undefined): string {
 
 function cell(c: EventCellSpec): string {
   const v = c.value;
-  const said = v.unread
+  const stated = v.unread
     ? `not read (${v.unread})`
     : v.none
       ? v.none
@@ -76,11 +81,10 @@ function cell(c: EventCellSpec): string {
           .filter((x) => x != null && x !== false && x !== "")
           .map(words)
           .join(" → ")
-      : v.chip
-        ? words(v.chip)
-        : "";
+      : // A chip is the amount's dollars or its token's icon, which has no words.
+        tidyLine((v.chip && said(v.chip)) || "");
   const under = (c.sub ?? []).map((s) => words(s.content)).filter(Boolean);
-  return `- **${c.label}:** ${[said, lines].filter(Boolean).join("; ") || "no figure"}${usd && ` (${usd})`}${under.map((u) => `; ${u}`).join("")}`;
+  return `- **${c.label}:** ${[stated, lines].filter(Boolean).join("; ") || "no figure"}${usd && ` (${usd})`}${under.map((u) => `; ${u}`).join("")}`;
 }
 
 export function cellsMarkdown(cells: EventCells): string[] {

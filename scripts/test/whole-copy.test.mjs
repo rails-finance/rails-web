@@ -28,5 +28,5 @@ test("at 15 seconds the copy is taken as it stands", async (t) => {
 
 test("the copy is taken as soon as the read answers", async (t) => {
   const at3 = (s) => ({ text: `at ${s}`, whole: s >= 3 });
-  assert.equal(await after(t, 3, at3), "at 3");
+  assert.equal(await after(t, 3.1, at3), "at 3.1");
 });

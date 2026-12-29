@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { copies, grouped, longer, section, told } from "./export-page.mjs";
 
-const { opts, copyOf: copy, close } = await copies("liquity-fork-export.dom.tsx", "liquity-fork");
+const family = await copies("liquity-fork-export.dom.tsx", "liquity-fork");
+const { opts, copyOf: copy, close } = family;
 test.after(close);
 
 const DIR = new URL("../fixtures/liquity-fork-trove-page/", import.meta.url);
@@ -143,4 +144,9 @@ test("a grouped history keeps the page's numbers past its groups", opts, async (
   assert.match(told(md).at(-1), /^### 413 · /);
   assert.match(md, /^\| 413 \| /m);
   assert.match(md, /413/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("asymmetry-sample");
+  await family.sameEvents("asymmetry-sample");
 });

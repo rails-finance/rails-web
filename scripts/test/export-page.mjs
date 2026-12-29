@@ -54,12 +54,26 @@ export const told = (md) =>
     .split(/^(?=### )/m)
     .slice(1);
 
+/** What every event's copy keeps to. */
+export function goodEvent(md) {
+  assert.match(
+    md,
+    /^# \S.*\n\n- \*\*Event:\*\* [\d,]+ of [\d,]+, counted from the first\n- \*\*Date:\*\* .+\n- \*\*Block:\*\* [\d,]+\n- \*\*Transaction:\*\* 0x[0-9a-f]{64}\n- \*\*Event page:\*\* http\S+\/event\/\S+\n- \*\*Position page:\*\* http\S+\n/,
+  );
+  assert.match(section(md, "What happened"), /^- \S/m);
+  assert.match(section(md, "Figures"), /^- \*\*/m);
+  assert.ok(!/undefined|NaN|\[object|•|^- ,|not copied|:\*\* no figure/m.test(md));
+  assert.ok(Buffer.byteLength(md) < CEILING);
+}
+
 /** The browser over a family's entry; `opts` skips a test where none started. */
 export async function copies(entry, prefix, engine = "chromium") {
   const browser = await launch(engine);
   const js = browser ? await bundle(entry) : null;
   // Styled, since a figure's parts are told apart by how they are laid out.
   const css = browser ? await stylesheet(["../components", "../lib"]) : "";
+  /** The page and the copy last taken of each name. */
+  const kept = new Map();
   return {
     opts: { skip: browser ? false : `${engine} did not start` },
     close: () => browser?.close(),
@@ -78,6 +92,7 @@ export async function copies(entry, prefix, engine = "chromium") {
       const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
       await ctx.close();
       if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-${name}.md`, md);
+      kept.set(name, { saved, md });
       assert.deepEqual(asked, [], "nothing is asked for at the press");
       // The overview's sentences say their figures as drawn, each token once.
       const said = [...md.matchAll(/^## (?:Overview|More)$[^]*?(?=^## |(?![^]))/gm)]
@@ -97,6 +112,64 @@ export async function copies(entry, prefix, engine = "chromium") {
       assert.doesNotMatch(overview, /\d[KMBT]?[+$]|—[A-Z]/);
       assert.ok(told(md).every((e) => /^- \S/m.test(e)));
       return md;
+    },
+    /** The copies of up to `most` events of the page `saved` mounts, a copy a
+     *  kind of event, its rules checked, with its number and the words the
+     *  open pane draws beside it. */
+    async eventCopies(name, saved, most = 6) {
+      const { ctx, page } = await openPage(browser, { html: shell(css), js });
+      page.setDefaultTimeout(20_000);
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const mount = async (x) => {
+        await page.evaluate((x) => window.probe.mount(x), x);
+        await page.locator("[data-event-id]").first().waitFor({ state: "attached" });
+        await page.waitForTimeout(1500);
+      };
+      await mount(saved);
+      const rows = page.locator("[data-event-id]");
+      const ids = await rows.evaluateAll((all) => all.map((el) => el.getAttribute("data-event-id")));
+      // A page with no pane beside its timeline copies an event on its page.
+      const paned = (await page.locator("[data-pane-card]").count()) > 0;
+      const got = [];
+      for (const id of ids.slice(0, 40)) {
+        if (got.length === most) break;
+        if (paned) await page.locator(`[data-event-id="${id}"] [data-pane-card]`).first().click();
+        else {
+          await page.goto("http://dom.test/");
+          await mount({ ...saved, eventId: id });
+        }
+        // A row of several events is no event's: its pane links to none, and copies none.
+        if (paned && (await page.locator('[data-pane-slot="copies"]').count()) === 0) continue;
+        const menu = page.getByRole("button", { name: "Event menu" }).last();
+        await menu.waitFor();
+        await menu.click();
+        await page.locator('[data-menu-item="copy-for-llm"]').first().click();
+        await page.waitForFunction(() => window.probe.copied.length > 0);
+        const md = await page.evaluate(() => window.probe.copied.pop());
+        await page.keyboard.press("Escape");
+        const kind = md.match(/^# (.*?), /)[1];
+        if (got.some((g) => g.kind === kind)) continue;
+        const n = md.match(/\*\*Event:\*\* ([\d,]+) of/)?.[1];
+        if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-event-${name}-${n}.md`, md);
+        const drawn = await page.locator("body").evaluate((body) => body.textContent);
+        goodEvent(md);
+        got.push({ kind, n, md, drawn });
+      }
+      await ctx.close();
+      assert.deepEqual(errors, []);
+      assert.ok(got.length > 0, `no event of ${ids.length} rows was copied`);
+      return got;
+    },
+    /** Each kind of event of the page `name` was copied from has, in its copy,
+     *  the words the page's copy gives it. A page copied elsewhere comes as
+     *  what mounts it and its copy. */
+    async sameEvents(name, { saved, md } = kept.get(name)) {
+      const pages = new Map(told(md).map((p) => [p.match(/^### ([\d,]+) · /)?.[1], p]));
+      const got = (await this.eventCopies(name, saved)).filter(({ n }) => pages.has(n));
+      assert.ok(got.length > 0, "none is among the page's");
+      for (const one of got) sameEvent(one.md, pages.get(one.n));
+      return got;
     },
     /** What the browser's clipboard holds after Copy for LLM on the event `id`,
      *  whose reads are still to be made, pasted into a text area. */
@@ -159,15 +232,8 @@ export async function copies(entry, prefix, engine = "chromium") {
       await ctx.close();
       if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-event-${name}.md`, md);
       if (!early) assert.match(says[0], /Copying…/, "the row says Copied only once it is");
-      assert.match(
-        md,
-        /^# \S.*\n\n- \*\*Event:\*\* [\d,]+ of [\d,]+, counted from the first\n- \*\*Date:\*\* .+\n- \*\*Block:\*\* [\d,]+\n- \*\*Transaction:\*\* 0x[0-9a-f]{64}\n- \*\*Event page:\*\* http\S+\/event\/\S+\n- \*\*Position page:\*\* http\S+\n/,
-      );
-      assert.match(section(md, "What happened"), /^- \S/m);
-      assert.match(section(md, "Figures"), /^- \*\*/m);
+      goodEvent(md);
       assert.match(md, /^Links: \[[^\]]+\]\(https:/m);
-      assert.ok(!/undefined|NaN|\[object|•|^- ,|not copied|no figure/m.test(md));
-      assert.ok(Buffer.byteLength(md) < CEILING);
       return { md, asked, waited: !early };
     },
   };

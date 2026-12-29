@@ -65,9 +65,10 @@ export function sheetMarkdown(sheet: EventSheet): string[] {
       ...s.carry.flatMap((r) => [row(r), ...(r.sub ?? []).map((x) => `  ${row(x)}`)]),
       ...(s.before ? [row(s.before)] : []),
       ...s.rows.map(row),
-      ...(after || "none" in s.total
+      // A side with neither an amount nor a reason draws no total.
+      ...(after || ("none" in s.total && s.total.none)
         ? [
-            `- **${s.after ?? "After this event"}:** ${after || ("none" in s.total && s.total.none) || "no figure"}${after && "none" in s.total && s.total.none ? ` (${s.total.none})` : ""}`,
+            `- **${s.after ?? "After this event"}:** ${after || ("none" in s.total && s.total.none)}${after && "none" in s.total && s.total.none ? ` (${s.total.none})` : ""}`,
           ]
         : []),
       ...held.map((l) => `  ${l}`),

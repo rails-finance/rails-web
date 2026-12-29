@@ -99,5 +99,5 @@ export const lidoExplorer: ExplorerAdapter<LidoEventPageInput> = {
           : {}),
     };
   },
-  eventMarkdown: { off: "No Markdown route serves Lido's transfers yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

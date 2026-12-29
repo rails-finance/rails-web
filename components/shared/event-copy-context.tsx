@@ -5,30 +5,110 @@
 // uses too, and the position's name. The card adds what it draws
 // (components/shared/event-card.tsx; lib/shared/event-copy.ts `eventCopy`).
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, type ReactNode } from "react";
+import type { ReadWords } from "@/lib/shared/card-reads";
+import type { CardRead } from "@/lib/shared/event-copy";
 import type { TellEvent } from "@/lib/shared/export-page";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 export interface EventTelling {
-  tell: TellEvent;
+  /** Left out where the cards' own words are read (`explanationWords`). */
+  tell?: TellEvent;
   /** "MakerDAO · ETH-C vault 31324". */
   position: () => string;
 }
 
+/** The page's telling, for a card its rows draw outside `renderCard`. */
 const TellingContext = createContext<EventTelling | null>(null);
-const EventContext = createContext<{ event: BaseActivityEvent; n: number } | null>(null);
+export const CopyTelling = TellingContext.Provider;
 
-export const EventTellingProvider = TellingContext.Provider;
+const EventContext = createContext<
+  (EventTelling & { event: BaseActivityEvent; n: number; last?: number; legs?: readonly BaseActivityEvent[] }) | null
+>(null);
 
-/** The event a row's card stands for, and its number: 0 where it has none. */
-export function CopiedEvent({ event, n, children }: { event: BaseActivityEvent; n: number; children: ReactNode }) {
-  const value = useMemo(() => ({ event, n }), [event, n]);
-  return <EventContext.Provider value={value}>{children}</EventContext.Provider>;
+type RenderCard = (event: BaseActivityEvent, meta: { eventNumber: number; isLast: boolean }) => ReactNode;
+
+/** The reads a card's hooks report, by the hook. */
+const ReadsContext = createContext<Map<string, CardRead> | null>(null);
+
+function CopiedEvent({
+  event,
+  n,
+  last,
+  legs,
+  telling,
+  children,
+}: {
+  event: BaseActivityEvent;
+  n: number;
+  last?: number;
+  legs?: readonly BaseActivityEvent[];
+  telling: EventTelling;
+  children: ReactNode;
+}) {
+  const reads = useMemo(() => new Map<string, CardRead>(), []);
+  return (
+    <EventContext.Provider value={{ ...telling, event, n, last, legs }}>
+      <ReadsContext.Provider value={reads}>{children}</ReadsContext.Provider>
+    </EventContext.Provider>
+  );
 }
 
-/** Null where the page tells no event, or the card stands for none. */
-export function useCopiedEvent(): (EventTelling & { event: BaseActivityEvent; n: number }) | null {
+/** A page's cards, each with a Copy for LLM of the event its row stands for,
+ *  numbered as the row is (0 where it has none). */
+export const copiedCards =
+  (telling: EventTelling, renderCard: RenderCard): RenderCard =>
+  (event, meta) => (
+    <CopiedEvent event={event} n={meta.eventNumber} telling={telling}>
+      {renderCard(event, meta)}
+    </CopiedEvent>
+  );
+
+/** One card for several events of a transaction (an `asOneEvent` run), with a
+ *  Copy for LLM of them all, under the page's `CopyTelling`. */
+export function CopiedRun({
+  run,
+  eventNumbers,
+  children,
+}: {
+  run: readonly BaseActivityEvent[];
+  eventNumbers: readonly number[];
+  children: ReactNode;
+}) {
   const telling = useContext(TellingContext);
-  const of = useContext(EventContext);
-  return telling && of ? { ...telling, ...of } : null;
+  if (!telling) return children;
+  const numbered = eventNumbers.every((n) => n > 0);
+  return (
+    <CopiedEvent
+      event={run[0]}
+      n={numbered ? Math.min(...eventNumbers) : 0}
+      last={numbered ? Math.max(...eventNumbers) : undefined}
+      legs={run}
+      telling={telling}
+    >
+      {children}
+    </CopiedEvent>
+  );
 }
+
+/** Tells the card's copy of a read made for the open card, from whichever hook
+ *  makes it: the copy waits for it and names it where it failed. A null
+ *  `state` reads nothing. */
+export function useCardRead([what, gives]: ReadWords, state: CardRead["state"] | null): void {
+  const reads = useContext(ReadsContext);
+  const key = useId();
+  useEffect(() => {
+    if (!reads || !state) return;
+    reads.set(key, { what, gives, state });
+    return () => void reads.delete(key);
+  }, [reads, key, what, gives, state]);
+}
+
+/** The reads told so far, each once however many of the card's parts make it. */
+export function useToldReads(): () => CardRead[] {
+  const reads = useContext(ReadsContext);
+  return () => [...new Map([...(reads?.values() ?? [])].map((r) => [r.what, r])).values()];
+}
+
+/** Null where the page gives its events no copy. */
+export const useCopiedEvent = () => useContext(EventContext);

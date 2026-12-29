@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TERM_NOTES } from "../../lib/shared/term-notes.ts";
+import { copies } from "./export-page.mjs";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
 const FLOWS = JSON.parse(readFileSync(new URL("../verify/fixtures/fx-flows.json", import.meta.url), "utf8")).fixtures;
@@ -25,12 +26,8 @@ test.after(() => browser?.close());
 async function opened(name) {
   const f = FLOWS.find((x) => x.name === name);
   const { ctx, page } = await openPage(browser, { html: shell('<meta charset="utf-8">'), js });
-  await page.evaluate((x) => window.probe.mount(x), {
-    slug: `${f.pool}-${f.id}`,
-    resp: f.resp,
-    reads: f.reads,
-    terms,
-  });
+  const saved = { slug: `${f.pool}-${f.id}`, resp: f.resp, reads: f.reads, terms };
+  await page.evaluate((x) => window.probe.mount(x), saved);
   await page.locator("[data-event-id]").first().waitFor();
   await page.waitForTimeout(1500);
   /** The clipboard after a press, and what the press asked for. */
@@ -44,6 +41,7 @@ async function opened(name) {
   return {
     ctx,
     page,
+    saved,
     position: () =>
       press(page.getByRole("button", { name: /share/i }).first(), page.getByText("Copy as Markdown for LLMs")),
     event: () =>
@@ -165,12 +163,12 @@ test("one event's copy: its sentences, its place, and the \"?\" panel's text", o
   await p.page.waitForTimeout(500);
   const whole = events((await p.position())[0]).at(-1);
   const [md, asked] = await p.event();
-  assert.deepEqual(asked, []);
+  // The press makes the read Figures makes.
+  assert.ok(asked.length <= 1 && asked.every((url) => url.startsWith("/api/chain/fx/event-state?")), `${asked}`);
   assert.match(md, /^- \*\*Event:\*\* 17 of 17, counted from the first$/m);
   // The same sentences in both copies.
   const bullets = (s) => s.split("\n").filter((l) => l.startsWith("- "));
   assert.deepEqual(bullets(section(md, "What happened")), bullets(whole));
-  // The card is closed, and the balances are in the read the page made of every event.
   assert.match(section(md, "Figures"), /\*\*After this event:\*\* 2,172\.719023128541019292 fxUSD/);
   assert.match(section(md, "How adjusting works"), /Positions are tick-tree shares/);
   // The family serves no page of the event as Markdown, so its menu offers the copy alone.
@@ -191,4 +189,14 @@ test("every note of the page's list reaches an export under the words that open 
     assert.match(n.md, /do not suggest adding it to the text/);
   }
   await ctx.close();
+});
+
+const family = await copies("fx-export.dom.tsx", "fx");
+test.after(family.close);
+
+test("each kind of event's copy has the words the page's copy gives it", opts, async () => {
+  const p = await opened("open-funding");
+  const [md] = await p.position();
+  await p.ctx.close();
+  await family.sameEvents("open-funding", { saved: p.saved, md });
 });

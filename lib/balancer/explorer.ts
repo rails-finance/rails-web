@@ -122,5 +122,5 @@ export const balancerExplorer: ExplorerAdapter<BalEventPageInput> = {
       description: balEventDescription(p, event.timestamp),
     };
   },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

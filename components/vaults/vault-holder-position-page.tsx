@@ -11,6 +11,7 @@
 // `balanceOf` to the wei draws no row and no chart, and the page says why
 // (vault-holder-notice.tsx).
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo } from "react";
 import { DetailMenu } from "@/components/shared/position-card";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -233,7 +234,7 @@ export function VaultHolderPositionPage({
         holder,
       }),
     emptyLabel: life.unread == null && life.coverage.logCount === 0 ? HOLDER_WORDS.neverHeld : HOLDER_WORDS.noEvent,
-    renderCard: (row, meta) => {
+    renderCard: copiedCards({ position: identityText }, (row, meta) => {
       const event = byId.get(row.id);
       if (!event) return null;
       const earlier = earlierOf.get(event.id) ?? null;
@@ -258,7 +259,7 @@ export function VaultHolderPositionPage({
           {...terms.rowExtras?.({ event, earlier, first: event === events[0], coords, shareUnit: vault.symbol })}
         />
       );
-    },
+    }),
   };
   const why = vaultHolderNotice(d, coords, terms);
   const flows = d.economics?.flows;

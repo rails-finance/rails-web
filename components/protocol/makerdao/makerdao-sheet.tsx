@@ -10,12 +10,13 @@
 // passed to the new owner. The auction markers state no balance and keep the
 // cells (undefined here).
 
+import { makerIlkRead } from "@/lib/shared/card-reads";
 import { usePathname } from "next/navigation";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { useContext } from "react";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useEventShareHref } from "@/components/shared/event-share-context";
-import type { CardRead } from "@/lib/shared/event-copy";
+import { useCardRead } from "@/components/shared/event-copy-context";
 import { useMakerIlkAt } from "@/lib/makerdao/use-chain-history";
 import { fillText, MAKER_WORDS } from "@/lib/makerdao/event-templates";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
@@ -163,22 +164,6 @@ export function makerTotals(
   };
 }
 
-/** The reads the sheet waits on, for the event's copy. */
-export function useMakerReads(ctx: MakerDAOContext, block: number | undefined, open = false): CardRead[] {
-  const heldPage = useMakerVaultHistory().ilkAt.get(block ?? -1);
-  const ask = open && !heldPage && block != null;
-  const own = useMakerIlkAt(ask ? ctx.ilk : null, ask ? [block] : []);
-  if (block == null || !statesVault(ctx)) return [];
-  const state = heldPage || own?.reads.has(block) ? "held" : own ? "failed" : "out";
-  return [
-    {
-      what: `${ctx.ilk}'s price, minimum ratio and minimum debt at this block`,
-      gives: "the collateral's dollars, the collateral ratio, the liquidation price and the limits",
-      state,
-    },
-  ];
-}
-
 /** The debt before the event, and after the previous one, in every digit. */
 function debtSteps(ctx: MakerDAOContext, before: number, last: number) {
   const b = decimalSub(ctx.debtAfter!, ctx.debtChange ?? "0");
@@ -207,6 +192,10 @@ export function useMakerSheet(
   const heldPage = block != null ? history.ilkAt.get(block) : undefined;
   const own = useMakerIlkAt(heldPage || block == null || !reads ? null : ctx.ilk, block != null ? [block] : []);
   const held = heldPage ?? (block != null ? own?.reads.get(block) : undefined);
+  useCardRead(
+    makerIlkRead(ctx.ilk),
+    !open || block == null || !statesVault(ctx) ? null : held ? "held" : own ? "failed" : "out",
+  );
   const isGrab = ctx.eventType === "grab";
   if (!statesVault(ctx)) return undefined;
   const priced = makerPriceAt(ctx, held, rowCoords);

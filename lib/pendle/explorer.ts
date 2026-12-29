@@ -100,5 +100,5 @@ export const pendleExplorer: ExplorerAdapter<PendleEventPageInput> = {
       description: pendleEventDescription(wallet, market, event.timestamp),
     };
   },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

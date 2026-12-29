@@ -58,8 +58,13 @@ export interface ExportPage extends DrawnOverview {
   most: number;
 }
 
-/** One event's word on the timeline and its sentences; null for an event the family cannot word, which keeps its place. */
-export type TellEvent = (e: BaseActivityEvent, notes: Set<string>) => Omit<ExportedEvent, "n" | "timestamp"> | null;
+/** One event's word on the timeline and its sentences; null for an event the family cannot word, which keeps its place.
+ *  `legs`: every event its card draws, where one card draws a transaction's (`CopiedRun`). */
+export type TellEvent = (
+  e: BaseActivityEvent,
+  notes: Set<string>,
+  legs?: readonly BaseActivityEvent[],
+) => Omit<ExportedEvent, "n" | "timestamp"> | null;
 
 const firstView = () => document.querySelector("[data-first-view-stack]");
 

@@ -20,6 +20,8 @@
 // chain read the head figures are absent and the stored ledger stands. Each
 // absent figure says which.
 
+import { positionTitle } from "@/lib/shared/position-name";
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { polarisVenues } from "@/lib/polaris/contracts";
 import { readPolarisPeth } from "@/lib/api/fetch-polaris-peth";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
@@ -499,18 +501,21 @@ export default function PethView({
             <TimelineActivityHeader events={events} closed={false} firstAt={firstAt} tenurePending={firstAt == null} />
           }
           eventPage={(slot) => polarisPethEventPage(deployment, { ...slot, address, row: rowById.get(slot.event.id) })}
-          renderCard={(event, meta) => {
-            const r = rowById.get(event.id);
-            if (!r) return null;
-            return (
-              <PolarisPethEventCard
-                row={r}
-                isLast={meta.isLast}
-                eventNumber={meta.eventNumber}
-                shape={shapeById.get(pethRowId(r))}
-              />
-            );
-          }}
+          renderCard={copiedCards(
+            { position: () => positionTitle("Polaris", { noun: "pETH account", id: address }) },
+            (event, meta) => {
+              const r = rowById.get(event.id);
+              if (!r) return null;
+              return (
+                <PolarisPethEventCard
+                  row={r}
+                  isLast={meta.isLast}
+                  eventNumber={meta.eventNumber}
+                  shape={shapeById.get(pethRowId(r))}
+                />
+              );
+            },
+          )}
         />
       </div>
       {/* The event's transaction on the map, under its panel (ui-jobs 947). */}

@@ -131,5 +131,5 @@ export const compoundExplorer: ExplorerAdapter<CompoundEventPageInput> = {
       description: compoundEventPageDescription(event, wallet, deployment),
     };
   },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

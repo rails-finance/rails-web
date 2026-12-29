@@ -10,6 +10,8 @@
 // soon as the timeline lands, several a request, so an opened card rarely
 // waits; while one is in flight the card says so.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
+import { useCardRead } from "@/components/shared/event-copy-context";
 import { useEffect, useState } from "react";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import { cutGroups, readGroups, type GroupedReads } from "@/lib/shared/level-reads";
@@ -188,6 +190,10 @@ export function useFrankencoinEventRead(
       live = false;
     };
   }, [url]);
+  useCardRead(
+    CARD_READS.frankencoinReceipt,
+    !url ? null : state?.url !== url ? "out" : state.value ? "held" : "failed",
+  );
   if (!url) return { read: null, pending: false };
   if (state?.url !== url) return { read: null, pending: true };
   const v = state.value;

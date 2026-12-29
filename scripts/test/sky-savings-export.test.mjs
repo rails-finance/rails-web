@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { copies } from "./export-page.mjs";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
@@ -69,7 +70,7 @@ async function copyOf(name, cut = (d) => d) {
   assert.ok(pane.length > 10);
   assert.deepEqual(missing(md, pane), []);
   assert.ok(Buffer.byteLength(md) < CEILING, `${Buffer.byteLength(md)} bytes`);
-  return { md, total: data.timeline.total };
+  return { md, total: data.timeline.total, saved: data };
 }
 
 const section = (md, heading) => md.split(/^(?=## )/m).find((s) => s.startsWith(`## ${heading}`)) ?? "";
@@ -120,4 +121,11 @@ test("a long history: the newest 20 carry sentences, and the head says what is l
     Array.from({ length: 20 }, (_, i) => 981 + i),
   );
   assert.match(md, /^\| 1000 \| /m);
+});
+
+const family = await copies("sky-savings-export.dom.tsx", "sky");
+test.after(family.close);
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await family.sameEvents("whole", await copyOf("whole"));
 });

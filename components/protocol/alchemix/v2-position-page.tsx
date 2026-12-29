@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx; rails-ops
 // architecture/position-page.md): V2's parts, from what the page has read.
 
+import { copiedCards, type EventTelling } from "@/components/shared/event-copy-context";
 import type { ReactNode } from "react";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { AlchemixV2EventCard } from "@/components/protocol/alchemix/v2-event-card";
@@ -21,12 +22,15 @@ export function AlchemixV2PositionPage({
   heading,
   overview,
   tl,
+  copies,
 }: {
   deployment: AlchemixDeployment;
   position: AlchemixV2PositionSummary;
   events: AlchemixV2Event[];
   heading: ReactNode;
   overview: ReactNode;
+  /** An event in words, for its Copy for LLM. */
+  copies: EventTelling;
 } & Pick<PositionTimeline, "tl">) {
   const timeline: PositionTimeline = {
     tl,
@@ -46,10 +50,11 @@ export function AlchemixV2PositionPage({
         owner: null,
         rows: events,
       }),
-    renderCard: (event, meta) =>
+    renderCard: copiedCards(copies, (event, meta) =>
       isAlchemixV2Event(event) ? (
         <AlchemixV2EventCard event={event as AlchemixV2Event} isLast={meta.isLast} eventNumber={meta.eventNumber} />
       ) : null,
+    ),
   };
   return (
     <PositionPage

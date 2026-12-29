@@ -110,6 +110,8 @@ function pethPlaceLinkOf(
   return { ...to, words, tip: `${words} ${to.external ? "↗" : "→"}` };
 }
 
+const MOVED_NONE = "This transaction moved no pETH for this address.";
+
 /** The row's place line in T3. Null where the row has none. A place outside
  *  Rails is a LinkedValue (anatomy L14) whose tooltip is "View on Etherscan
  *  ↗"; a Rails page's line names the page and takes none. */
@@ -363,13 +365,15 @@ export function PolarisPethEventCard({
             </ul>
           ) : (
             <p className="text-sm leading-relaxed" data-anatomy="T10·polaris">
-              This transaction moved no pETH for this address.
+              {MOVED_NONE}
             </p>
           )}
           <PlaceLine row={row} />
         </>
       ),
     },
+    // The place line is a link, so the copy takes the sentences alone.
+    tell: () => ({ title: label, sentences: bullets.length > 0 ? bullets : [MOVED_NONE] }),
     learnMore: { off: "No learn-more modal is written for Polaris's pETH events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;

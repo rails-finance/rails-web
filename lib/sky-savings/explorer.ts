@@ -88,5 +88,5 @@ export const skySavingsExplorer: ExplorerAdapter<SkySavingsEventPageInput> = {
     eventId: event.id,
     description: skySavingsEventPageDescription(holder, event.timestamp),
   }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

@@ -30,6 +30,7 @@ import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { useEventShareHref } from "@/components/shared/event-share-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
+import { COPY_WAIT_SECONDS } from "@/lib/shared/whole-copy";
 import { formatDate } from "@/lib/date";
 import { formatTimestamp } from "@/lib/shared/format-event";
 import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
@@ -248,7 +249,7 @@ export function EventMarkdownRows({ close }: { close: () => void }) {
   const copyOnly = typeof made === "object";
   const href = eventMarkdownHref(shareHref);
   const read = () =>
-    fetch(href, { cache: "no-store" })
+    fetch(href, { cache: "no-store", signal: AbortSignal.timeout(COPY_WAIT_SECONDS * 1000) })
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`))))
       .catch(() => (made as () => string)());
   return (

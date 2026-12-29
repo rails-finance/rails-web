@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { copies, section, told } from "./export-page.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/lido-lend-position-page");
-const { opts, close, copyOf: copy } = await copies("lido-lend-export.dom.tsx", "lido-lend");
+const family = await copies("lido-lend-export.dom.tsx", "lido-lend");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -65,4 +66,9 @@ test("a page holding part of the history: the head says which, and that the CSV 
   assert.match(told(newer)[0], /^### 1 · /);
   assert.match(newer, /^## Activity \(8 of 900 events, oldest first; later events are not listed\)$/m);
   for (const md of [older, newer]) assert.doesNotMatch(md, /the CSV holds every event/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

@@ -471,6 +471,7 @@ export default function PwnLoanView({
   // history, because PWN's timeline route takes no per-loan cutoff and a
   // wallet-grained opening balance cannot be split across loans. So where the
   // scope note appears, the wallet's history IS this loan's.
+  const tell = tellPwnEvent(groupEventsByTx(pwnEvents));
   const exports = view
     ? pwnExports({
         view,
@@ -481,7 +482,7 @@ export default function PwnLoanView({
         history: markdownHistoryScope(historyWindow, pwnEvents),
         now: readAt,
         page: () => ({
-          ...readExportPage(tl, tellPwnEvent(groupEventsByTx(pwnEvents))),
+          ...readExportPage(tl, tell),
           url: `${window.location.origin}${loanPath(wallet, view.loanId)}`,
         }),
         scopeNote: exportScopeNote(historyWindow, pwnEvents, "this loan's whole history"),
@@ -535,6 +536,7 @@ export default function PwnLoanView({
   const name = positionName(named ?? { noun, id: wallet }).text;
   return (
     <PwnPositionPage
+      copies={{ tell, position: identityText }}
       wallet={wallet}
       heading={topRow}
       overview={

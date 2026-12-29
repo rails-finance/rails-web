@@ -15,8 +15,8 @@ import {
   type PositionParts,
   type PositionTimeline,
 } from "@/components/shared/position-page/position-page";
-import { CopiedEvent, EventTellingProvider, type EventTelling } from "@/components/shared/event-copy-context";
-import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { copiedCards, CopyTelling, type EventTelling } from "@/components/shared/event-copy-context";
+import type { Feature } from "@/lib/shared/feature-off";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 
 /** What the page hands its family's file, which passes it on unread. */
@@ -40,7 +40,7 @@ export interface LendingPageServed
   > {
   heading: ReactNode;
   /** The family's words for one event, for its Copy for LLM. */
-  copies: Feature<EventTelling>;
+  copies: EventTelling;
   /** The overview, or the position's slot while its read is out. */
   overview: ReactNode;
 }
@@ -83,14 +83,11 @@ export function LendingPositionPage({
     liveWindow: { off: "No live row is built for this family's head yet.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     ...family,
-    renderCard: (event, meta) => (
-      <CopiedEvent event={event} n={meta.eventNumber}>
-        {renderCard(event, meta)}
-      </CopiedEvent>
-    ),
+    renderCard: copiedCards(copies, renderCard),
   };
   return (
-    <EventTellingProvider value={featureOn(copies) ?? null}>
+    <CopyTelling value={copies}>
+      {" "}
       <PositionPage
         heading={heading}
         overview={overview}
@@ -103,6 +100,6 @@ export function LendingPositionPage({
         around={around}
         focus={focus}
       />
-    </EventTellingProvider>
+    </CopyTelling>
   );
 }

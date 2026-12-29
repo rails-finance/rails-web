@@ -95,8 +95,7 @@ import { exactAbs, exactNumber, formatNumber, formatUsdValue } from "@/lib/utils
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
-import { aaveReadState, useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
-import type { CardRead } from "@/lib/shared/event-copy";
+import { useAaveV3PositionState, useAccountReads } from "@/hooks/useAaveV3PositionState";
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import {
   findReserve,
@@ -157,7 +156,6 @@ export interface AaveV3EventBody {
   groupLanes?: GroupLane[];
   /** The grid's data attributes: the read's state. */
   cellsData?: Record<string, string>;
-  reads: CardRead[];
   /** Lines under the grid: a liquidation's figures, a fee's, a missing read. */
   notes?: ReactNode;
   /** The prices the cells' USD figures use. */
@@ -253,6 +251,7 @@ export function useAaveV3EventBody({
     block: previous?.blockNumber,
     txHash: previous?.txHash,
   });
+  useAccountReads(state, prevState, !active && !!market && !feeOf);
   const prevReady = prevState?.status === "ready" ? prevState.data : undefined;
   // A token in scope whose decimals did not load: the event's amounts carry the
   // 18-decimal stand-in, so no line below states or derives a figure from them.
@@ -995,26 +994,6 @@ export function useAaveV3EventBody({
         ? { "data-position-state": "ready", "data-position-complete": ready.complete ? "true" : "false" }
         : undefined,
     notes,
-    // A row with no market, or a fee's, reads nothing.
-    reads:
-      !market || feeOf || (active && state == null)
-        ? []
-        : [
-            {
-              what: "the account's position at this event",
-              gives: "its dollar totals, health factor and limits",
-              state: aaveReadState(state),
-            },
-            ...(previous
-              ? [
-                  {
-                    what: "the account's position at the previous event",
-                    gives: "the interest and price changes since then",
-                    state: aaveReadState(prevState),
-                  },
-                ]
-              : []),
-          ],
     prices: priceChips(pricePills),
     state: ready,
     stateCoords,

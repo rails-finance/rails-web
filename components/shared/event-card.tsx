@@ -92,9 +92,10 @@ import {
 } from "@/components/shared/event-sheet";
 import { sentByOther, type SentFacts } from "@/lib/shared/external-actor";
 import { ExplainerLeadOnTitleContext } from "@/components/shared/explainer-lead-context";
-import { eventCopy, eventCount, type CardRead } from "@/lib/shared/event-copy";
+import type { TellEvent } from "@/lib/shared/export-page";
+import { eventCopy, eventCount } from "@/lib/shared/event-copy";
 import { wholeCopy } from "@/lib/shared/whole-copy";
-import { useCopiedEvent } from "@/components/shared/event-copy-context";
+import { useCopiedEvent, useToldReads } from "@/components/shared/event-copy-context";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { splitFirstSentence } from "@/lib/shared/explainer-prose";
 import { fetchAddressKind, type AddressKind } from "@/lib/api/fetch-address-kind";
@@ -214,16 +215,14 @@ interface EventCardSlotsCommon {
   /** Short lines under the grid (the redeemer, forensics, "not read" notices). */
   notes?: ReactNode;
   explainer: EventCardExplainer;
+  /** The event in words, for its copy, where the page's cannot give them. */
+  tell?: TellEvent;
   /** T4: the Learn-More "?" (a `<LearnMore inline …/>`), at the right end of
    *  the footer (T6, S132); `{ off }` where the card has none yet, `{ none }`
    *  where the surface has none by design (row 3.80), each with why. */
   learnMore: Feature<ReactElement<{ content?: LearnMoreContent }>>;
   /** A full-width strip under T1 (Morpho Base vaults' allocation). */
   band?: ReactNode;
-  /** The reads the open card makes for its figures and sentences, for its copy
-   *  (Copy for LLM), which waits for them and names one that failed. "out"
-   *  before the card opens. */
-  reads?: readonly CardRead[];
   /** Run on pointer-over or focus of the row (a prefetch). */
   onIntent?: () => void;
   /** Run while the body is open: a family whose cells need a read starts it
@@ -253,7 +252,7 @@ interface EventCardSlotsStandIn {
 export type EventCardSlots = EventCardSlotsCommon & (EventCardSlotsOfEvent | EventCardSlotsStandIn);
 
 /** The slots `useOpened` returns once the body opens. */
-export type EventCardOpened = Partial<Pick<EventCardSlots, "cells" | "sheet" | "notes" | "price" | "reads">>;
+export type EventCardOpened = Partial<Pick<EventCardSlots, "cells" | "sheet" | "notes" | "price">>;
 
 /** What stands under the sheet, or in its place: shown under Overview alone
  *  where Figures has tabs (lib/shared/figure-tabs.ts), and mounted under every
@@ -751,16 +750,27 @@ function EventCardView(props: EventCardProps) {
   // with what this card draws (components/shared/event-copy-context.tsx).
   const familyCopy = useContext(EventMarkdownContext);
   const copied = useCopiedEvent();
+  const toldReads = useToldReads();
+  const bodyShown = useEventPaneState((s) => pane != null && s.card === cardId && paneShowsBody(s));
   const copyNow = () => {
-    const { sheet, cells, reads } = { ...props.slots, ...definedOf(openedRef.current) };
-    return eventCopy(copied!, {
-      of: eventCount(pane?.get()),
-      url: `${window.location.origin}${shareHref ?? window.location.pathname}`,
-      sheet,
-      cells,
-      reads: reads ?? [],
-      learnMore: featureOn(props.slots.learnMore)?.props.content ?? null,
-    });
+    const { sheet, cells } = { ...props.slots, ...definedOf(openedRef.current) };
+    return eventCopy(
+      { ...copied!, tell: props.slots.tell ?? copied!.tell },
+      {
+        words: props.slots.explainer,
+        of: page
+          ? page.contract.unplaced || page.contract.unnumbered
+            ? undefined
+            : page.contract.total
+          : eventCount(pane?.get()),
+        url: `${window.location.origin}${shareHref ?? window.location.pathname}`,
+        sheet,
+        cells,
+        reads: toldReads(),
+        opened: pane == null || bodyShown,
+        learnMore: featureOn(props.slots.learnMore)?.props.content ?? null,
+      },
+    );
   };
   // As the last render drew it, for a copy that waits on the event's reads.
   const copyNowRef = useRef(copyNow);
@@ -769,7 +779,7 @@ function EventCardView(props: EventCardProps) {
   });
   const copies =
     familyCopy ??
-    (copied && props.slots.event && copied.event.id === props.slots.event.id
+    (copied && props.slots.event && copied.event.txHash === props.slots.event.txHash
       ? {
           // The press makes the reads Figures makes, where they were not made.
           copyOnly: () => {
@@ -780,7 +790,6 @@ function EventCardView(props: EventCardProps) {
         }
       : null);
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
-  const bodyShown = useEventPaneState((s) => pane != null && s.card === cardId && paneShowsBody(s));
   // A pane shut keeps the body it was showing until the row changes.
   const [bodyKept, setBodyKept] = useState(false);
   useEffect(() => {

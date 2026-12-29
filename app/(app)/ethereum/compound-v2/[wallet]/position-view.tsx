@@ -467,16 +467,13 @@ export default function CompoundV2PositionView({
         },
         history: exportScope,
         scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
-        page: () =>
-          readExportPage(
-            heldTimeline(exported.events, exportScope),
-            tellCompoundV2Event(siblingsByTx, unseenDebtOf(unlisted)),
-          ),
+        page: () => readExportPage(heldTimeline(exported.events, exportScope), tell),
       })
     : null;
 
   const noun = POSITION_NOUN["compound-v2"];
   const named = { noun, id: wallet };
+  const tell = tellCompoundV2Event(siblingsByTx, unseenDebtOf(unlisted));
   const identityText = () => positionTitle("Compound V2", named);
   const name = positionName(named).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
@@ -526,7 +523,7 @@ export default function CompoundV2PositionView({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <CompoundV2PositionPage
-        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
+        copies={{ tell, position: identityText }}
         liveOut={!chainSettled}
         wallet={wallet}
         heading={topRow}

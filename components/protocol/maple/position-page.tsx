@@ -6,6 +6,7 @@
 // A wallet in both pools has a chart per pool, in that pool's token; the one
 // drawn is the chosen event's (`PoolFollowsEvent`).
 
+import { copiedCards, type EventTelling } from "@/components/shared/event-copy-context";
 import { useEffect, useMemo, type ReactNode } from "react";
 import {
   PositionPage,
@@ -93,6 +94,8 @@ export interface MaplePositionPageProps
   focus: FlowFocusValue | null;
   /** Each event's pool, for the chart to follow. */
   poolOf: ReadonlyMap<string, string>;
+  /** An event in words, for its Copy for LLM. */
+  copies: EventTelling;
   rowTimes: ReadonlyMap<string, MapleRowTimes>;
 }
 
@@ -108,6 +111,7 @@ export function MaplePositionPage({
   focus,
   poolOf,
   rowTimes,
+  copies,
   ...served
 }: MaplePositionPageProps) {
   const after = useMapleReadAfter(flows ?? EMPTY);
@@ -119,7 +123,7 @@ export function MaplePositionPage({
     emptyLabel: "Maple has recorded no event for this wallet.",
     runs: MAPLE_QUEUE_FILL_RUNS,
     folderRegister: MAPLE_FOLDER_REGISTER,
-    renderCard: (event, meta) =>
+    renderCard: copiedCards(copies, (event, meta) =>
       isMapleEvent(event) ? (
         <MapleEventCard
           event={event}
@@ -128,6 +132,7 @@ export function MaplePositionPage({
           times={rowTimes.get(event.id)}
         />
       ) : null,
+    ),
   };
   const over: PositionFlows["over"] = () => undefined;
   return (

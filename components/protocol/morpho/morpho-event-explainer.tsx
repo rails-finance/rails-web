@@ -9,6 +9,7 @@
 // (`MorphoExplainerLead`, rails-ops decision 0045, "Ruled since") and the pane
 // opens on the second (`leadOnTitle`).
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import type { MorphoContext } from "@/lib/shared/types/event-shape";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
@@ -108,7 +109,13 @@ function useMorphoProse({ ctx, txHash, blockNumber, eventId }: MorphoEventExplai
   // between the two, and the kinds earlier in this transaction.
   const neighbours = useMorphoNeighbours(eventId);
   const rateEvent = ctx.eventType === "borrow" || ctx.eventType === "repay";
-  const prevEventRead = useMorphoAtBlock(ctx.marketId, rateEvent ? neighbours?.prevBlock : undefined, chainId);
+  const prevEventRead = useMorphoAtBlock(
+    ctx.marketId,
+    rateEvent ? neighbours?.prevBlock : undefined,
+    chainId,
+    true,
+    CARD_READS.morphoPrevious,
+  );
   const unlisted = useUnseenDebt();
   const prose = morphoEventProse({
     ctx,

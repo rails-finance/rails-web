@@ -25,6 +25,7 @@ import {
   AlchemixReadingsInOrderContext,
   AlchemixUnderlyingContext,
 } from "@/lib/alchemix/readings-before";
+import { tellAlchemistEvent } from "@/lib/alchemix/export-events";
 import { withRiders } from "@/lib/alchemix/riding-transfers";
 import { isAlchemistEvent, isAlchemixV2Event } from "@/lib/shared/types/event-shape";
 import type { AlchemixPositionSummary } from "@/types/api/alchemix";
@@ -42,6 +43,8 @@ export interface AlchemixPositionPageProps extends Pick<LendingPageServed, "head
   ended: boolean;
   /** What bears on the position's risk now, and a read that failed. */
   positionNotice: ReactNode;
+  /** The position's name, for an event's copy. */
+  identityText: () => string;
 }
 
 export function AlchemixPositionPage({
@@ -50,6 +53,7 @@ export function AlchemixPositionPage({
   state,
   levels,
   ended,
+  identityText,
   ...page
 }: AlchemixPositionPageProps) {
   const { flows, live, mytSymbol, sym, underlyingDecimals, siblingsByTx, ridersByTx, alchemistEvents, coords } = state;
@@ -79,7 +83,7 @@ export function AlchemixPositionPage({
   return (
     <LendingPositionPage
       {...page}
-      copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
+      copies={{ tell: tellAlchemistEvent(state), position: identityText }}
       focus={flows.focus}
       flows={{
         read: flows.read,

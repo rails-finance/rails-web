@@ -5,7 +5,9 @@
 // moving on, or leaving the event's card, before then starts none. An answer
 // already kept is drawn at once and a read under way is joined.
 
+import type { ReadWords } from "@/lib/shared/card-reads";
 import { useEffect, useMemo, useState } from "react";
+import { useCardRead } from "@/components/shared/event-copy-context";
 import { paneShowsBody, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { startAtRest, type PageRead } from "@/lib/shared/page-read";
 
@@ -17,8 +19,16 @@ export type PageReadState<T> = { status: "loading" } | { status: "miss" } | { st
 const LOADING = { status: "loading" } as const;
 const MISS = { status: "miss" } as const;
 
-/** `url` null asks for nothing and reads as a miss. */
-export function usePageRead<T>(read: PageRead<T>, url: string | null, rest = false): PageReadState<T> {
+const NO_WORDS: ReadWords = ["", ""];
+const COPY_STATE = { loading: "out", ok: "held", miss: "failed" } as const;
+
+/** `url` null asks for nothing and reads as a miss. `words` tell the card's copy of the read. */
+export function usePageRead<T>(
+  read: PageRead<T>,
+  url: string | null,
+  rest = false,
+  words?: ReadWords,
+): PageReadState<T> {
   const pane = useEventPane();
   const waits = rest && pane != null && !pane.still;
   const shown = useEventPaneState(paneShowsBody);
@@ -44,6 +54,8 @@ export function usePageRead<T>(read: PageRead<T>, url: string | null, rest = fal
   }, [read, url, held, waits, pane]);
   const settled = answer != null && answer.url === url;
   const value = url == null ? null : (read.get(url) ?? (settled ? answer.value : null));
+  const state: PageReadState<T>["status"] = value != null ? "ok" : url == null || settled ? "miss" : "loading";
+  useCardRead(words ?? NO_WORDS, url && words ? COPY_STATE[state] : null);
   return useMemo(
     () => (value != null ? { status: "ok", value } : url == null || settled ? MISS : LOADING),
     [value, url, settled],

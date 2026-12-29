@@ -18,7 +18,8 @@ const { readCompoundV2PageFixture, compoundV2OpeningFlows, LONG_OPENS_ON } = awa
 const { openingOfEvents } = await import("../../lib/shared/place-of-events.ts");
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/compound-v2-position-page");
-const { opts, close, copyOf: copy } = await copies("compound-v2-export.dom.tsx", "compound-v2");
+const family = await copies("compound-v2-export.dom.tsx", "compound-v2");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -107,4 +108,9 @@ test("long links: the table lists fewer rows and the head counts them", opts, as
   assert.match(md, new RegExp(`last ${listed} of 120 events`));
   assert.match(md, /^\| 120 \| /m);
   assert.equal(told(md).length, 20);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

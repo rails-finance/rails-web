@@ -9,6 +9,9 @@
 // Over the rows: the list's cap, and that stETH logged no shares before 28 May
 // 2022 where a row predates them.
 
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionTitle } from "@/lib/shared/position-name";
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo } from "react";
 import type { ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
 import { CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
@@ -98,19 +101,22 @@ export function useLidoTimeline({
           )}
         </div>
       ) : undefined,
-    renderCard: (event, meta) => {
-      const found = byId.get(event.id);
-      return found && read ? (
-        <LidoTransferCard
-          row={found.row}
-          kind={found.kind}
-          read={read}
-          stake={stakes?.rows[found.i]}
-          id={event.id}
-          eventNumber={meta.eventNumber}
-          isLast={meta.isLast}
-        />
-      ) : null;
-    },
+    renderCard: copiedCards(
+      { position: () => positionTitle("Lido", { noun: POSITION_NOUN.lido, id: wallet }) },
+      (event, meta) => {
+        const found = byId.get(event.id);
+        return found && read ? (
+          <LidoTransferCard
+            row={found.row}
+            kind={found.kind}
+            read={read}
+            stake={stakes?.rows[found.i]}
+            id={event.id}
+            eventNumber={meta.eventNumber}
+            isLast={meta.isLast}
+          />
+        ) : null;
+      },
+    ),
   };
 }

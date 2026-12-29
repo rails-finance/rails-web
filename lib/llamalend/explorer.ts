@@ -99,5 +99,5 @@ export const llamalendExplorer: ExplorerAdapter<LlamalendEventPageInput> = {
     eventId: event.id,
     description: llamalendEventPageDescription(event, user),
   }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

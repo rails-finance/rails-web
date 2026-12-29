@@ -11,7 +11,8 @@ import { cellsMarkdown } from "@/lib/shared/cells-markdown";
 import { EVENT_PAGE_WORDS } from "@/lib/shared/event-page-words";
 import { explanationNotLoaded } from "@/lib/shared/decimals-unread";
 import { learnMoreMarkdown } from "@/lib/shared/event-prose/markdown";
-import { notesMarkdown, type ExportedNote } from "@/lib/shared/export-sentences";
+import { explanationWords } from "@/lib/shared/sentence-words";
+import { notesMarkdown, type ExportedEvent, type ExportedNote } from "@/lib/shared/export-sentences";
 import type { TellEvent } from "@/lib/shared/export-page";
 import { fmtUtc } from "@/lib/shared/position-markdown";
 import { sheetMarkdown } from "@/lib/shared/sheet-markdown";
@@ -25,6 +26,8 @@ export interface EventCopyInput {
   position: string;
   /** Its number, and how many events the position has. */
   n?: number;
+  /** The last one's, where its card draws a transaction's several. */
+  last?: number;
   of?: number;
   timestamp: number;
   txHash: string;
@@ -58,7 +61,7 @@ export function eventCopyMarkdown(
     `# ${e.title}, ${e.position}`,
     "",
     ...(e.n != null && e.of != null
-      ? [`- **Event:** ${EVENT_PAGE_WORDS.event_of(e.n, e.of)}, counted from the first`]
+      ? [`- **Event:** ${EVENT_PAGE_WORDS.event_of(e.n, e.of, e.last)}, counted from the first`]
       : []),
     `- **Date:** ${fmtUtc(e.timestamp)}`,
     `- **Block:** ${e.block.toLocaleString("en-US")}`,
@@ -101,31 +104,52 @@ const missing = ({ what, gives, state }: CardRead): string[] =>
         `${state === "failed" ? `The read of ${what} failed` : `The read of ${what} had not answered after ${COPY_WAIT_SECONDS} seconds`}, so ${gives} are missing here.`,
       ];
 
-type Card = Pick<EventCopyInput, "of" | "url" | "sheet" | "cells" | "learnMore"> & { reads: readonly CardRead[] };
+type Card = Pick<EventCopyInput, "of" | "url" | "sheet" | "cells" | "learnMore"> & {
+  reads: readonly CardRead[];
+  /** Its body has been drawn, so its reads are started. */
+  opened: boolean;
+  /** The Explanation as the card draws it, read where the family tells none. */
+  words: Parameters<typeof explanationWords>[0];
+};
 
 /** The copy of `event` in its family's words, with what its card draws.
  *  `whole`: no read is on its way, so waiting adds nothing. */
 export function eventCopy(
-  { event, n, tell, position }: { event: BaseActivityEvent; n: number; tell: TellEvent; position: () => string },
-  { reads, ...card }: Card,
+  {
+    event,
+    n,
+    last,
+    legs,
+    tell,
+    position,
+  }: {
+    event: BaseActivityEvent;
+    n: number;
+    last?: number;
+    legs?: readonly BaseActivityEvent[];
+    tell?: TellEvent;
+    position: () => string;
+  },
+  { reads, opened, words, ...card }: Card,
 ): { text: string; whole: boolean } {
   const notes = new Set<string>();
-  const said = tell(event, notes) ?? { title: event.actionLabel, sentences: null };
+  const said: Pick<ExportedEvent, "title" | "sentences" | "notLoaded"> = tell
+    ? (tell(event, notes, legs) ?? { title: event.actionLabel, sentences: null })
+    : { title: event.actionLabel, sentences: explanationWords(words, notes) };
   // Its card says this in place of sentences that state amounts.
   const unread = event.decimalsUnread?.length ? [explanationNotLoaded(event.decimalsUnread)] : null;
   const named = reads.flatMap(missing);
-  const failed = reads.some((r) => r.state === "failed");
   return {
     whole:
+      opened &&
       reads.every((r) => r.state !== "out") &&
       card.sheet !== null &&
-      !(card.cells && "pending" in card.cells) &&
-      (!said.notLoaded || failed),
+      !(card.cells && "pending" in card.cells),
     text: eventCopyMarkdown({
       ...card,
       title: said.title,
       position: position(),
-      ...(n > 0 ? { n } : {}),
+      ...(n > 0 ? { n, ...(last != null && last > n ? { last } : {}) } : {}),
       timestamp: event.timestamp,
       txHash: event.txHash,
       block: event.blockNumber,

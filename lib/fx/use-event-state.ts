@@ -7,6 +7,8 @@
 // card is opened. The position card asks once for every rebalance block, to
 // split its unexplained debt change into what rebalances cleared and the rest.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
+import { useCardRead } from "@/components/shared/event-copy-context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import type { FxEventState, FxStateAt } from "@/lib/sources/chain/fx-event-state";
@@ -148,7 +150,10 @@ export function useFxEventStateRead(
   blockNumber?: number,
   txHash?: string,
 ): { value: FxEventState | null; settled: boolean } {
-  return useStateAtRead(fxEventStateUrl(ctx, blockNumber, txHash));
+  const url = fxEventStateUrl(ctx, blockNumber, txHash);
+  const read = useStateAtRead(url);
+  useCardRead(CARD_READS.fxBalances, !url ? null : !read.settled ? "out" : read.value ? "held" : "failed");
+  return read;
 }
 
 /** The position at every block of its socialized rows (rebalances, pool-wide
