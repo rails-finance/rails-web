@@ -56,6 +56,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ExactSpan } from "@/components/shared/amount-text";
 import { DustToggle, splitDust, useDustOpen } from "@/components/shared/dust-reserves";
+import { HealthFactorFigure } from "@/components/shared/health-factor-figure";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { formatUnitsExact } from "@/lib/utils/format";
@@ -71,7 +72,6 @@ import {
   type V3PoolLane,
 } from "@/lib/aave-v3/position-provenance";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
-import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
 import { BalanceDate } from "@/components/shared/balance-date";
 import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
@@ -696,7 +696,9 @@ export function useAaveV3CardSlots({
           labelTip: detail && ratioLabel("pooled") === "Health factor" ? HF_TIP : undefined,
           pending: !hfRead,
           value: !hfRead ? null : noDebtRead ? null : v.healthFactor == null ? null : (
-            <Prov info={hfProv(v.market, v.atBlock, v.readBy)}>{hfLabelV3(v.healthFactor)}</Prov>
+            <Prov info={hfProv(v.market, v.atBlock, v.readBy)}>
+              <HealthFactorFigure hf={v.healthFactor} />
+            </Prov>
           ),
         }
       : null;
