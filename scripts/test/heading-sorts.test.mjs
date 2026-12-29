@@ -29,12 +29,9 @@ const NO_HEADING = {
   fluid: ["events"],
   // The value at the owner's price.
   frankencoin: ["coll"],
-  // The collateral's order is by the number of tokens, across different tokens (ui-jobs 1318); the count has
-  // liquidations in it, the column none.
-  fx: ["collateral", "created", "events"],
+  // The count has liquidations in it, the column none.
+  fx: ["created", "events"],
   "liquity-v1": ["ratio"],
-  // By the number of tokens, across different tokens (ui-jobs 1318).
-  "liquity-v2": ["coll"],
   morpho: ["created", "events"],
   polaris: ["ratio"],
 };

@@ -34,3 +34,12 @@ test("no listing offers a retired sort", () => {
     [],
   );
 });
+
+test("a listing's renamed sort is read under its new name, with its order, by that listing alone", () => {
+  const dims = [{ param: "x", get: () => [], set: (f) => f, renamedSorts: { coll: "collUsd" } }];
+  const read = (search, d = dims) => decodeListFilters(d, new URLSearchParams(search), DEFAULTS);
+  assert.deepEqual(read("sortBy=coll&sortOrder=asc"), { ...DEFAULTS, sortBy: "collUsd", sortOrder: "asc" });
+  assert.equal(read("sortBy=collUsd").sortBy, "collUsd");
+  assert.equal(read("sortBy=toString").sortBy, "toString");
+  assert.equal(read("sortBy=coll", []).sortBy, "coll");
+});

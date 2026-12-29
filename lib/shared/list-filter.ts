@@ -32,6 +32,8 @@ export interface SerializableDimension<F> extends FilterDimension<F> {
   /** Older param names for the same selection (the pre-0016 site's
    *  `collateralType`). Read when `param` is absent; never written. */
   aliases?: readonly string[];
+  /** This listing's sorts that changed name, old to new. Read; never written. */
+  renamedSorts?: Readonly<Record<string, string>>;
 }
 
 /** Older names for the free-text query. The pre-0016 site linked its wallet
@@ -192,7 +194,8 @@ export function decodeListFilters<F extends BaseListFilters>(
   sp: URLSearchParams,
   defaults: F,
 ): F {
-  const sortBy = sp.get("sortBy") ?? defaults.sortBy;
+  const asked = sp.get("sortBy") ?? defaults.sortBy;
+  const sortBy = dims.map((d) => d.renamedSorts).find((r) => r && Object.hasOwn(r, asked))?.[asked] ?? asked;
   const retired = RETIRED_SORTS.has(sortBy);
   const order = retired ? null : sp.get("sortOrder");
   let f: F = {
