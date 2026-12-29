@@ -200,6 +200,9 @@ export const TERMS: Record<UniProtocol, { uncollected: string; earned: string; c
   pancakeswap: { uncollected: "Unclaimed fees", earned: "Trading fees", collected: "claimed" },
 };
 
+/** A position's id in an address: a whole number. */
+export const isPositionId = (id: string): boolean => /^\d{1,78}$/.test(id);
+
 export const POSITION_PAGE = {
   title: (p: PoolPosition) =>
     `${p.base.symbol}/${p.quote.symbol} · ${versionLabel(p.version, p.protocol)} · position ${positionNumber(p.id)}`,
