@@ -5,8 +5,7 @@
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ExplainBullet, Fig } from "@/components/shared/explain-groups";
-import { formatFlowToken } from "@/lib/shared/flows-timeline";
-import { ChartPriceBullets, TokenFlowsBullets } from "@/components/shared/flows-text";
+import { ChartPriceBullets, TokenAmount, TokenFlowsBullets } from "@/components/shared/flows-text";
 import { PETH_SYMBOL, PF, type PolarisFlowFacts } from "@/lib/polaris/flows";
 import { POLARIS_DOC_LINKS } from "@/lib/polaris/docs-links";
 import type { TokenSide } from "@/lib/shared/flow-sums";
@@ -72,8 +71,11 @@ export function PolarisFlowsNote({ facts, stable }: PolarisFlowsNoteProps): Reac
       />
       {now?.debt != null && now.debt < 0 && (
         <ExplainBullet>
-          Its debt is below zero: its next event mints the{" "}
-          <Fig>{formatFlowToken(-now.debt, { symbol: stable, scale: 0 })}</Fig> over to its holder.
+          Its debt is below zero: its next event mints{" "}
+          <Fig>
+            <TokenAmount v={-now.debt} symbol={stable} />
+          </Fig>{" "}
+          to its holder.
         </ExplainBullet>
       )}
       {now == null && (

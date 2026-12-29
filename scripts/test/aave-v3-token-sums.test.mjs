@@ -118,6 +118,26 @@ test("a flow with no price at its event is in tokens and says why, and never at 
   assert.doesNotMatch(words(data), /\$|latest price/);
 });
 
+test("a side of several tokens with no price is said to be left out, beside a side that is stated or not", () => {
+  const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+  const { atEvent, ...weth } = flows[0];
+  const usdc = { ...weth, symbol: "USDC", address: USDC, supplied: 7, withdrawn: 7 };
+  const said = (rows) => words(computeAaveV3Economics(view, [], undefined, rows, []));
+  const alone = said([{ ...weth, supplied: 1, withdrawn: 0 }, usdc]);
+  assert.match(
+    alone,
+    /The lifetime total for supply is left out because the price at an event of WETH and USDC was not read\./,
+  );
+  assert.match(alone, /unexplained, so its lifetime amounts don(&#x27;|')t add up\./);
+  assert.doesNotMatch(alone, /these amounts/i);
+  const beside = said([{ ...weth, borrowed: 3, repaid: 3 }, usdc]);
+  assert.match(beside, /this position borrowed 3\.00 WETH/);
+  assert.match(
+    beside,
+    /These amounts are in tokens because .* was not read\. The lifetime total for supply is left out\./,
+  );
+});
+
 test("the day rows reach the api's interest on a saved account, at each stretch's price", () => {
   const read = (f) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${f}.json`, import.meta.url), "utf8"));
   const page = read("lifetime-flows-aave-v3-fb93");

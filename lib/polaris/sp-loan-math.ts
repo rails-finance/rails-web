@@ -47,6 +47,11 @@ export const exactUnits = (v: bigint): string => {
   return `${neg ? "-" : ""}${(a / E18).toString()}${frac ? `.${frac}` : ""}`;
 };
 
+/** An amount in a row's sentence: every digit, and "under 0.000001" for less
+ *  than that, whose figure the row's cells and receipts state. */
+export const sentenceUnits = (v: bigint): string =>
+  v > ZERO && v < BigInt(10) ** BigInt(12) ? "under 0.000001" : exactUnits(v);
+
 export const max0 = (v: bigint): bigint => (v > ZERO ? v : ZERO);
 
 /** floor(recorded × P ÷ snapshot P): the deposit now on the index's figures. */

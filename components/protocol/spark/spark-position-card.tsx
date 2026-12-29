@@ -54,6 +54,7 @@ import {
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
+import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
 import { noCollateralLeft, noFigureWords } from "@/lib/aave-family/liquidation-read";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
@@ -63,6 +64,7 @@ import { formatUsd } from "@/lib/shared/format-event";
 import { fmtLiqPrice, hfLabelV4 } from "@/lib/aave-v4/format";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { positionName } from "@/lib/shared/position-name";
+import type { LagStated } from "@/lib/aave-family/index-lag";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import type { SparkPositionSummary, SparkReserveAmount } from "@/lib/sources/api/spark-positions";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
@@ -72,7 +74,7 @@ import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 
-export interface SparkPositionView {
+export interface SparkPositionView extends LagStated {
   wallet: string;
   status: "open" | "closed" | "liquidated";
   supplies: SparkReserveAmount[];
@@ -103,6 +105,8 @@ export interface SparkPositionView {
    *  none), by lowercased address (ui-jobs 743). */
   priceBlockByAddress?: Record<string, number | null>;
   atBlock?: number;
+  /** The index row's newest event: the block its balances count events to. */
+  indexBlock?: number;
   /** rails-server's head read and the block it read at, where it answered the page's read. */
   readBy?: PositionHeadStamp & { block: number };
   /** The position page's live health factor (Pool.getUserAccountData, read on
@@ -182,6 +186,8 @@ const pricedReserves = (v: SparkPositionView, reserves: readonly SparkReserveAmo
       ...(r.read ? { read: r.read } : {}),
     }));
 
+const supplyProv = (r: SparkReserveAmount, atBlock?: number): Provenance =>
+  r.read?.prov ?? positionSupplyProv(r.symbol, atBlock);
 const debtProv = (r: SparkReserveAmount, atBlock?: number): Provenance =>
   r.read?.prov ?? positionDebtProv(r.symbol, atBlock);
 
@@ -239,7 +245,7 @@ function ReserveAmountText({
   if (noAmount(r)) return <NoAmount r={r} />;
   const exact = formatUnitsExact(r.amountRaw, r.decimals);
   const amount = (
-    <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : debtProv(r, atBlock)}>
+    <Prov info={side === "supply" ? supplyProv(r, atBlock) : debtProv(r, atBlock)}>
       <ExactSpan exact={exact} symbol={r.symbol}>
         {formatCompact(r.amount)}
       </ExactSpan>
@@ -279,7 +285,7 @@ function TokenStack({
           {noAmount(r) ? (
             <NoAmount r={r} />
           ) : (
-            <Prov info={side === "supply" ? positionSupplyProv(r.symbol, atBlock) : debtProv(r, atBlock)}>
+            <Prov info={side === "supply" ? supplyProv(r, atBlock) : debtProv(r, atBlock)}>
               <AssetAmount
                 value={r.amount}
                 symbol={r.symbol}
@@ -562,7 +568,7 @@ export function useSparkCardSlots({
           label,
           labelTip: detail ? tip : undefined,
           value: (
-            <Prov info={id === "collateral" ? positionSupplyProv(one.symbol, v.atBlock) : debtProv(one, v.atBlock)}>
+            <Prov info={id === "collateral" ? supplyProv(one, v.atBlock) : debtProv(one, v.atBlock)}>
               <AssetAmount
                 value={one.amount}
                 symbol={one.symbol}
@@ -584,6 +590,7 @@ export function useSparkCardSlots({
         id,
         label,
         labelTip: detail ? tip : undefined,
+        ...(v.figuresHeld ? { pending: true } : {}),
         assets:
           reserves.length > 0 ? <InlineAssetCluster assets={loadedMarks(splitDust(ranked, usdOf).shown)} /> : undefined,
         total:
@@ -661,6 +668,8 @@ export function useSparkCardSlots({
   const detailCommon = {
     ...common,
     surface: "detail" as const,
+    // The Pool read failed, and the account has an event after its balances.
+    notice: laterEventNotice(v),
     // The position heading reads it: no name, no heading and no ⋯.
     name: positionName({ noun: POSITION_NOUN.spark, id: v.wallet }),
     explainer: { body: null },
@@ -887,6 +896,7 @@ export function viewFromSummary(s: SparkPositionSummary): SparkPositionView {
     lastActivityAt: s.lastActivityAt,
     priceByAddress: s.priceByAddress,
     priceBlock: s.priceBlock ?? null,
+    indexBlock: s.lastBlockNumber,
     // A listing view never carries a health factor (0018): the row's snapshot
     // HF is not read, and the position page's own live read is the only one
     // the card shows.

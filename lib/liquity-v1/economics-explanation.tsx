@@ -35,6 +35,7 @@ export function liquityV1RedemptionOutcome(t: LiquityV1RedemptionTotals | null, 
             at the latest block&apos;s price, against having held the ETH
           </>
         )}
+        .
       </span>
     </li>
   );

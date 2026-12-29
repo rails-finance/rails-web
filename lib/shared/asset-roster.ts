@@ -22,6 +22,15 @@ import { CHAINS, type ChainId } from "./chains";
 /** Native ETH's key on every chain (BTC's is 0xbbbb…bbbb, Chainlink's Denominations address). */
 export const NATIVE = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+/** The address a named token is looked up by, for its icon, price and page:
+ *  ETH named by the zero address (Uniswap V4, Lido's events) is native ETH.
+ *  Under any other name the zero address is a token nobody resolved, and stays. */
+export function namedToken<A extends string | undefined>(symbol: string, address: A): A | typeof NATIVE {
+  return address === ZERO_ADDRESS && symbol.toLowerCase() === "eth" ? NATIVE : address;
+}
+
 export interface RosterOracle {
   address: string;
   name: string;

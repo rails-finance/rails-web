@@ -29,7 +29,15 @@ import {
 } from "@/components/shared/event-sheet";
 import type { Provenance } from "@/components/shared/provenance";
 import { FPETH, PETH, VPETH } from "@/lib/polaris/asset-catalog";
-import { big, exactUnits, pethAmountText, pethKindLabel, pethWalletLines, ZERO } from "@/lib/polaris/peth-ledger";
+import {
+  big,
+  exactUnits,
+  pethAmountText,
+  pethAmountWords,
+  pethKindLabel,
+  pethWalletLines,
+  ZERO,
+} from "@/lib/polaris/peth-ledger";
 import {
   pethLineProv,
   pethLiquidationProv,
@@ -133,10 +141,10 @@ export function polarisPethSheet(d: PolarisDeployment, row: PethLedgerRow): Even
       // change is no move of the trade: neither carries the note.
       const decoded = l.effect !== "not_decoded" && l.effect !== "change";
       if (decoded && l.direction === "in" && ethIn > ZERO && !inNoted) {
-        note = WORDS.ethPaid(pethAmountText(ethIn));
+        note = WORDS.ethPaid(pethAmountWords(ethIn));
         inNoted = true;
       } else if (decoded && l.direction === "out" && ethOut > ZERO && !outNoted) {
-        note = WORDS.ethReceived(pethAmountText(ethOut));
+        note = WORDS.ethReceived(pethAmountWords(ethOut));
         outNoted = true;
       }
       return {

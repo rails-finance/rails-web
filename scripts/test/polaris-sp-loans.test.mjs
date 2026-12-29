@@ -17,6 +17,7 @@ import {
   feeAtTouch,
   loanLifetime,
   pendingFee,
+  sentenceUnits,
   units,
 } from "../../lib/polaris/sp-loan-math.ts";
 import { depositHeadFigures, loanHeadFigures } from "../../lib/polaris/sp-loan-chain-read.ts";
@@ -204,4 +205,11 @@ test("a loan head read with a failed debt or floor is stale, never zero", () => 
   const closed = [...good];
   closed[3] = fail;
   assert.equal(loanHeadFigures(closed).owner, null);
+});
+
+test("a sentence says under 0.000001 for less than that, and every digit from there", () => {
+  assert.equal(sentenceUnits(2320000000n), "under 0.000001");
+  assert.equal(sentenceUnits(10n ** 12n), "0.000001");
+  assert.equal(sentenceUnits(1500000000000000001n), "1.500000000000000001");
+  assert.equal(sentenceUnits(0n), "0");
 });

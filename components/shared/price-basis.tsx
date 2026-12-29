@@ -269,7 +269,7 @@ export function ThenTodayChip({
   format: (n: number) => string;
   /** The chip's figure is in another unit than the page's Prices chip. */
   noToday?: boolean;
-  /** The asset's icon after the figure, where `then` draws it there: the
+  /** The asset's icon before the price, where `then` draws it there: the
    *  today side draws it in the same place. */
   icon?: ReactNode;
 }) {
@@ -286,7 +286,7 @@ export function ThenTodayChip({
     >
       {isToday ? (
         <>
-          <Prov info={todayChipProv(symbol, today.info)} icon={icon}>
+          <Prov info={todayChipProv(symbol, today.info)} icon={icon} iconFirst>
             {format(today.price)}
           </Prov>
           <span className="sr-only">, at the latest block</span>
