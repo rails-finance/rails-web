@@ -81,6 +81,7 @@ test("every amount a formula names has a row with its value", () => {
     P.icrProv({ ...TROVE, recoveryMode: false }),
     P.liquidationPriceProv({ debt: 9000, coll: 10 }),
     P.borrowHeadroomProv("110%", { ...TROVE, recoveryMode: false }),
+    ...["received", "repaid", "kept", "extra"].map((what) => P.ownerKeptProv(what, "2,000", "500")),
     E.surplusUsdProv(1, 2000),
     E.closeRepaidProv({}, "2,000"),
     E.redemptionDebtSplitProv("2,000"),

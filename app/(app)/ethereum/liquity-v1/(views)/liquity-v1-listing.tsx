@@ -15,6 +15,7 @@ import { parseListingSearch } from "@/lib/shared/listing-search";
 import { fetchLiquityV1Page, countLiquityV1 } from "@/lib/liquity-v1/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { LIQUITY_V1_POSITIONS_TABLE } from "@/components/protocol/liquity-v1/positions-table";
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { HolderKinds, useHolderKinds, type HolderKindPage } from "@/components/shared/holder-kinds";
 import type { LiquityV1DepositRow } from "@/lib/sources/api/liquity-v1-sp";
@@ -80,33 +81,36 @@ export function LiquityV1Listing({ initialItems, initialTotal, initialKey, initi
     ) : null;
 
   return (
-    <ChainTruthListingPage<LiquityV1PositionSummary, LiquityV1ListFilters>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="Liquity V1 Troves"
-      noun="Troves"
-      countLine={liquityV1CountLine}
-      basePath="/ethereum/liquity-v1"
-      defaults={LIQUITY_V1_LIST_DEFAULTS}
-      sortOptions={LIQUITY_V1_SORT_OPTIONS}
-      searchPlaceholder="Wallet address or ENS"
-      table={LIQUITY_V1_POSITIONS_TABLE}
-      hrefFor={liquityV1TroveHref}
-      keyFor={liquityV1TroveKey}
-      strategy={serverStrategy<LiquityV1PositionSummary, LiquityV1ListFilters>({
-        dimensions: liquityV1ListDimensions(),
-        itemsPerPage: LIQUITY_V1_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) => fetchLiquityV1Page(filters, page),
-        countDraft: countLiquityV1,
-      })}
-      renderAbove={({ items, total, filters }) => holderStrip(items, total, filters)}
-      renderBelow={() => <HolderKinds kinds={OTHER_KINDS} reads={reads} wallet={wallet} />}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<LiquityV1PositionSummary, LiquityV1ListFilters>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="Liquity V1 Troves"
+        noun="Troves"
+        countLine={liquityV1CountLine}
+        basePath="/ethereum/liquity-v1"
+        defaults={LIQUITY_V1_LIST_DEFAULTS}
+        sortOptions={LIQUITY_V1_SORT_OPTIONS}
+        searchPlaceholder="Wallet address or ENS"
+        table={LIQUITY_V1_POSITIONS_TABLE}
+        hrefFor={liquityV1TroveHref}
+        keyFor={liquityV1TroveKey}
+        strategy={serverStrategy<LiquityV1PositionSummary, LiquityV1ListFilters>({
+          dimensions: liquityV1ListDimensions(),
+          itemsPerPage: LIQUITY_V1_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) => fetchLiquityV1Page(filters, page),
+          countDraft: countLiquityV1,
+        })}
+        renderAbove={({ items, total, filters }) => holderStrip(items, total, filters)}
+        renderBelow={() => <HolderKinds kinds={OTHER_KINDS} reads={reads} wallet={wallet} />}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

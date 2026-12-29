@@ -5,7 +5,7 @@
 // opens the words with the figures under them. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
@@ -37,6 +37,18 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
       if (working) assert.doesNotMatch(working, /\.$/, at);
       assert.match(users, new RegExp(`\\b${at.replace(".", "\\.")}\\b`), `${at} is used by no figure`);
     }
+  }
+});
+
+test("a listing whose headings carry notes draws the inspector that turns them on", () => {
+  const screens = ["app/**/*.tsx", "components/**/*.tsx"].flatMap((g) => globSync(g, { cwd: REPO }));
+  const tables = screens.filter((f) => f.endsWith("/positions-table.tsx") && /note: \w*TABLE_NOTES\./.test(read(f)));
+  assert.ok(tables.length >= 2);
+  for (const table of tables) {
+    const from = `from "@/${table.replace(/\.tsx$/, "")}"`;
+    const listings = screens.filter((f) => read(f).includes(from));
+    assert.ok(listings.length > 0, `${table} is on no listing`);
+    for (const f of listings) assert.match(read(f), /<ProvInspectorLayer \/>/, f);
   }
 });
 

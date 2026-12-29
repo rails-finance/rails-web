@@ -175,7 +175,7 @@ const OWNER_FIGURE: Record<OwnerFigure, { words: ReceiptNote; summary: string; f
   received: {
     words: V1_TROVE_NOTES.ownerReceived,
     summary: "LUSD received. The LUSD the Trove's opening and borrows minted to its owner.",
-    formula: "Σ LUSD minted to the owner",
+    formula: "Σ LUSD received",
   },
   repaid: {
     words: V1_TROVE_NOTES.ownerRepaid,
