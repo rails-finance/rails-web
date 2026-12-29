@@ -95,6 +95,8 @@ export interface ServedFolderLeg {
    *  `symbol` null it is drawn and filed nowhere: a Liquity fork Trove's
    *  collateral and debt, which the page offers no asset filter for. */
   displaySymbol?: string;
+  /** `displaySymbol` has a mark, and the header draws it: Maple's pool shares. */
+  drawnMark?: true;
   /** The token's address, where `asset` is another kind of key and the family
    *  knows it (a Compound V2 market's underlying; native ETH's sentinel). */
   address?: string;
@@ -464,7 +466,7 @@ export function legAsAggregate(
     value,
     digits: shiftDecimal(leg.amount, leg.decimals ?? 0),
     symbol: shown,
-    ...(leg.displaySymbol && leg.symbol ? { iconSymbol: leg.symbol } : {}),
+    ...(leg.displaySymbol && leg.symbol && !leg.drawnMark ? { iconSymbol: leg.symbol } : {}),
     ...(legAddress(leg) ? { address: legAddress(leg) } : {}),
     provWhat: leg.provWhat,
     ...(note ? { provNote: note } : {}),
@@ -472,6 +474,15 @@ export function legAsAggregate(
     ...(ways ? { bothWays: { in: scaled(ways.in), out: scaled(ways.out) } } : {}),
   };
 }
+
+/** The protocols whose index sends a group's members in pages. */
+const PAGED_GROUPS: ReadonlySet<string> = new Set(["aave-v3", "spark", "compound-v2"]);
+/** The most events of a group read whole with no press. */
+const WHOLE_READ_MOST = 500;
+/** Whether a group is read only where the reader presses for it: one that comes
+ *  whole and is large. */
+export const readOnPress = (folder: Pick<ServedFolder, "count">, protocolKey: string): boolean =>
+  folder.count > WHOLE_READ_MOST && !PAGED_GROUPS.has(protocolKey);
 
 /** Every drawable pair on a folder's header, in the order the index sent
  *  them — first-seen (verb, asset) order, which is the order `sumBySymbol`

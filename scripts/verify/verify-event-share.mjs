@@ -85,7 +85,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
-import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
+import { CLOSED_GROUP, GROUP_FRAME, WAITING_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import {
   drawsPane,
@@ -98,9 +98,11 @@ import {
   paneReadLands,
   selectRow,
   showSheetColumn,
+  ungroupBesidePane,
 } from "./lib/event-pane.mjs";
 import { openTimelineDisplay } from "./lib/timeline-display.mjs";
 import {
+  drawWholeList,
   exhaustPaging,
   waitForCountSettled,
   countLineText,
@@ -1892,7 +1894,7 @@ async function verifyFamilyOnce(
 // (`services/timeline-folders.ts`); until that is deployed behind whatever
 // BASE points at, every check below is UNRUN and the run states it.
 //
-// Grouping is ON in every context here, and deliberately: this is the path
+// Grouping is ON in every context here but check 5's, and deliberately: this is the path
 // where a `?at=` landing into a collapsed stretch actually resolves, because
 // the folder route answers by EVENT KEY — a chain coordinate. The flat-path
 // contexts above still flatten runs (`collapseRuns: false`), because that
@@ -1903,7 +1905,7 @@ async function verifyFamilyOnce(
 // wire; 2 numbering stays literal across it; 3 a permalink lands inside one
 // and no folder id reaches the URL or localStorage; 4 the header's Σ agrees
 // with the members the folder route returns; 5 a failed members read states
-// itself and the expanded area is never empty; 8 the boundary card survives
+// itself and the place of the events is never empty; 8 the boundary card survives
 // where the grouped history still exceeds the cut.
 
 /** One family's grouped answer, straight off the app's own proxy. NULL means
@@ -2186,23 +2188,24 @@ async function verifyServedFolders(name, { listingPath, rowHrefRe, apiPath, para
 
   // ── 5: a failed members read states itself ─────────────────────────────
   // Failed outright rather than throttled: the promise the card makes is that
-  // the expanded area is never empty, and a 500 is the shortest road to
-  // testing it.
+  // the place of a folder's events is never empty, and a 500 is the shortest
+  // road to testing it. Beside a pane the events stand in the list with grouping
+  // off, and are read as their place nears the window.
   const failCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await ungroupBesidePane(failCtx);
   const failPage = await failCtx.newPage();
   await failPage.route("**/timeline/folder**", (route) => route.fulfill({ status: 500, body: "{}" }));
   await failPage.goto(pageUrl, NAV);
   await failPage.waitForSelector("[data-event-id]", { timeout: 60000 }).catch(() => {});
-  // The folder may be below the first render window here too.
-  await exhaustPaging(failPage);
-  // A folder is a group frame since ui-jobs 250; its ⋮ opens the members.
-  await failPage.waitForSelector(CLOSED_GROUP, { timeout: 60000 }).catch(() => {});
-  await openGroup(failPage, failPage.locator(CLOSED_GROUP).first(), { allMembers: false }).catch(() => {});
-  await failPage.waitForTimeout(2000);
-  check(
-    `${name}: a failed members read states itself (5)`,
-    (await failPage.locator("body").innerText()).includes("could not be loaded"),
-  );
+  // The folder may be past the rows drawn near the window here too.
+  await drawWholeList(failPage);
+  const wait = failPage.locator(`${WAITING_GROUP} [data-group-wait]`).first();
+  await wait.waitFor({ state: "attached", timeout: 60000 }).catch(() => {});
+  await wait.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" })).catch(() => {});
+  const failed = failPage.locator('[data-group-wait][data-group-page="failed"]').first();
+  await failed.waitFor({ state: "attached", timeout: 90000 }).catch(() => {});
+  const failWords = ((await failed.textContent({ timeout: 1000 }).catch(() => null)) ?? "no failed read stated").trim();
+  check(`${name}: a failed members read states itself (5)`, /did not load\./.test(failWords), failWords);
   await failCtx.close();
 
   // ── 8: the boundary card survives where the cut still binds ────────────

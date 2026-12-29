@@ -37,6 +37,7 @@ function load<T>(url: string, ok: (d: unknown) => d is T): Promise<T | null> {
       .catch(() => null);
     p.then((v) => {
       if (v == null) cache.delete(url);
+      else if (isEventRead(v)) held.set(url, v);
     });
     cache.set(url, p);
   }
@@ -83,9 +84,13 @@ const eventReadUrl = (txHash?: string | null, wallet?: string | null): string | 
 export const loadLiquityV1EventRead = (txHash: string, wallet: string): Promise<LiquityV1EventRead | null> =>
   load(eventReadUrl(txHash, wallet) as string, isEventRead);
 
+/** One transaction's event read, where it is in. */
+export const heldLiquityV1EventRead = (txHash?: string | null, wallet?: string | null): LiquityV1EventRead | null =>
+  held.get(eventReadUrl(txHash, wallet) ?? "") ?? null;
+
 /** Whether one transaction's event read is in. */
 export const isLiquityV1EventReadHeld = (txHash?: string | null, wallet?: string | null): boolean =>
-  held.has(eventReadUrl(txHash, wallet) ?? "");
+  heldLiquityV1EventRead(txHash, wallet) != null;
 
 const hold = (url: string, read: LiquityV1EventRead): void => {
   held.set(url, read);

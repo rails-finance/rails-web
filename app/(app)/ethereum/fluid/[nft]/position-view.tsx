@@ -57,6 +57,8 @@ import {
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { fluidLifeOf } from "@/lib/fluid/life";
+import { tellFluidEvent } from "@/lib/fluid/export-events";
+import { readExportPage } from "@/lib/shared/export-page";
 import { fluidLiveView } from "@/lib/fluid/live-view";
 import { fluidRows } from "@/lib/fluid/rows";
 import { decodeEventId } from "@/lib/shared/page-metadata";
@@ -419,7 +421,13 @@ export default function FluidPositionView({
         events: fluidEvents,
         csvFilename: `fluid-${nftId}-activity.csv`,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
-        history: markdownHistoryScope(historyWindow, fluidEvents),
+        // The copy lists the timeline's rows.
+        history: markdownHistoryScope(historyWindow, merged.rows),
+        page: () => {
+          const said = readExportPage(tl, tellFluidEvent(siblingsByTx, merged.mintOf));
+          // A page with no flows draws no "More".
+          return poolShares ? { ...said, more: [] } : said;
+        },
         scopeNote: exportScopeNote(historyWindow, fluidEvents, "this position's whole history"),
       })
     : null;

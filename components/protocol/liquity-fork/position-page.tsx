@@ -24,13 +24,15 @@ import { withDelegateRateGlyph } from "@/components/protocol/liquity-family/dele
 import { liveFromForkChain } from "@/components/protocol/liquity-family/liquity-position-card";
 import { TroveHeadingMenuRows } from "@/components/protocol/liquity-family/trove-menu-rows";
 import type { LiquityTroveView } from "@/components/protocol/liquity-family/types";
-import { liquityForkExports } from "@/components/protocol/liquity-fork/liquity-fork-export-menu";
+import { liquityForkExports, withClaim } from "@/components/protocol/liquity-fork/liquity-fork-export-menu";
 import { LiquityForkFirstView } from "@/components/protocol/liquity-fork/liquity-fork-first-view";
 import { LiquityForkPositionNotice } from "@/components/protocol/liquity-fork/liquity-fork-position-notice";
+import type { LiquityForkDeployment } from "@/components/protocol/liquity-fork/liquity-fork-event-card";
 import { useForkReadAfter } from "@/components/protocol/liquity-fork/read-after";
 import { forkRoomToBorrow, liquityForkPanelColumns } from "@/components/protocol/liquity-fork/liquity-fork-risk-slot";
 import { liquityForkExplorer } from "@/lib/liquity-fork/explorer";
 import { forkLastHolderProv } from "@/lib/liquity-fork/holder-provenance";
+import { tellForkEvent } from "@/lib/liquity-fork/export-events";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { LastHolderPrefix } from "@/lib/liquity/trove-page-words";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -45,6 +47,7 @@ import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { LIQUITY_FORK_FOLDER_REGISTER, liquityForkTimelineRuns } from "@/lib/shared/liquity-fork-timeline-runs";
 import { unpricedEvents } from "@/lib/shared/liquity-flows";
 import { LiquityFlowsNote, troveLives } from "@/lib/shared/liquity-flows-explanation";
+import { heldTimeline, readExportPage } from "@/lib/shared/export-page";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -75,6 +78,8 @@ export interface LiquityForkPage extends LiquityForkTroveReads {
       folders: ServedFolder[] | null;
     },
   ) => LiquityForkTowerData;
+  /** What its card words an event with. */
+  deployment: LiquityForkDeployment;
   atBlockPriceProv: (coords: LiquityForkCoords, usd: number) => Provenance;
   /** The fork's card for its event; null for any other event. */
   card: PositionTimeline["renderCard"];
@@ -209,18 +214,14 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
       ),
   };
   // The liquidation card's head reads whether its surplus was claimed.
-  const around = (list: ReactNode) => (
-    <CollSurplusCtx.Provider
-      value={surplus && t.liquidation ? { creditTx: t.liquidation.txHash, claimed: surplus.claimed } : null}
-    >
-      {list}
-    </CollSurplusCtx.Provider>
-  );
+  const credited = surplus && t.liquidation ? { creditTx: t.liquidation.txHash, claimed: surplus.claimed } : null;
+  const around = (list: ReactNode) => <CollSurplusCtx.Provider value={credited}>{list}</CollSurplusCtx.Provider>;
 
   const noun = POSITION_NOUN[protocol];
   const named = { market: fork.branch(symbol)?.symbol ?? symbol, noun, id: troveId };
   const identityText = () => positionTitle(name, named);
   const title = positionName(named).text;
+  const history = markdownHistoryScope(historyWindow, events, folders);
   const menu = view && (
     <DetailMenu
       pill={{ noun }}
@@ -246,7 +247,14 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
           csvFilename: `${protocol}-${collateralType}-${troveId.slice(0, 10)}-activity.csv`,
           fetchAllEvents: t.wholeRows ? undefined : t.fetchAllHistory,
           claimRow: t.claimRow,
-          history: markdownHistoryScope(historyWindow, events, folders),
+          history,
+          readPage: () => {
+            const told = withClaim({ events, history }, t.claimRow);
+            return readExportPage(
+              heldTimeline(told.events, told.history),
+              tellForkEvent(fork.deployment, { is: fork.is, focus: flows.focus, surplus: credited }),
+            );
+          },
           scopeNote: exportScopeNote(historyWindow, events, "this Trove's whole history", folders),
         }),
       }}

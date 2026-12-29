@@ -7,7 +7,7 @@
 // in `getEventActionKey` and label map in `actionLabel`. New protocol → add an
 // arm to both, plus optional demoted / default-hidden entries below.
 
-import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import type { BaseActivityEvent, ProtocolContext } from "@/lib/shared/types/event-shape";
 import { dolomiteBalanceAction, DOLOMITE_BALANCE_ACTION_LABELS } from "@/lib/dolomite/balance-action";
 import { KIND_LABEL } from "@/lib/pendle/format";
 import { BAL_KIND_LABEL } from "@/lib/balancer/event-label";
@@ -269,6 +269,49 @@ export function getEventActionKey(e: BaseActivityEvent): string {
 }
 
 /**
+ * Which families' timelines have an asset menu. `true`: each event that moves a
+ * token names at least one asset in `getEventAssetKeys`, and so does each served
+ * group's leg. `false`: neither names any, so no menu shows. The events and the
+ * groups must agree, or the menu counts one and leaves the other in the list.
+ *
+ * A Trove, an xPOSITION, a Frankencoin position, a Fluid vault, a MakerDAO vault
+ * and a Morpho market are each one pair for the position's whole life, where
+ * the menu would repeat the Type menu (Add Collateral against Borrow).
+ *
+ * A Polaris pETH account's rows carry no context and name their tokens by
+ * `actionType`.
+ */
+export const ASSET_MENU: Record<ProtocolContext["protocol"], boolean> = {
+  "aave-v3": true,
+  "aave-v4": true,
+  spark: true,
+  compound: true,
+  "compound-v2": true,
+  dolomite: true,
+  maple: true,
+  moonwell: true,
+  pwn: true,
+  "alchemix-v2": false,
+  "alchemix-v3": false,
+  asymmetry: false,
+  basedollar: false,
+  ebisu: false,
+  fluid: false,
+  frankencoin: false,
+  fx: false,
+  "lido-lend": false,
+  "liquity-coll-surplus-claim": false,
+  "liquity-v1": false,
+  "liquity-v2-troves": false,
+  llamalend: false,
+  makerdao: false,
+  morpho: false,
+  polaris: false,
+  "sky-savings": false,
+  other: false,
+};
+
+/**
  * The asset symbols an event touched — the timeline's asset axis, beside the
  * action-type and date-range axes.
  *
@@ -290,13 +333,9 @@ export function getEventActionKey(e: BaseActivityEvent): string {
  * while the option counts quietly stopped summing to the total; keeping it
  * matches what the card itself renders for the same event.
  *
- * An EMPTY list means this roster has no asset axis to offer, and the event is
- * never hidden by one. A Trove, an xPOSITION, a Frankencoin position, a Fluid
- * vault and a Morpho market are each ONE asset pair fixed for the position's
- * whole life — there the axis would only restate the type filter (on Morpho,
- * collateral vs loan is already the difference between Add Collateral and
- * Borrow). The toolbar also hides the control below two options, so a
- * single-reserve wallet on a multi-asset roster never grows one either.
+ * An EMPTY list means the event is never hidden by its asset: every event of a
+ * family `ASSET_MENU` holds as `false`. The toolbar hides the control below two
+ * options, so a single-reserve wallet on a multi-asset roster never grows one.
  */
 export function getEventAssetKeys(e: BaseActivityEvent): string[] {
   const found: (string | undefined)[] = [];

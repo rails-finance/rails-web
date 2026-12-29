@@ -33,12 +33,9 @@ import { soleFlowAddress } from "@/lib/shared/format-event";
 import { formatUsdValue } from "@/lib/utils/format";
 import {
   liquityForkExplainerTeaser,
-  type LiquityForkEventFacts,
   type LiquityForkExplainerProvs,
 } from "@/lib/shared/liquity-fork-explainer-clauses";
-import { redemptionPath } from "@/lib/liquity-fork/shutdown";
-import { recordedShutdown } from "@/lib/shared/liquity-family-shutdown";
-import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
+import { forkEventCoords, forkEventFacts, forkNoChange } from "@/lib/liquity-fork/export-events";
 import type { LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
 import {
   liquityForkHeadSpec,
@@ -133,7 +130,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   // Zero-delta adjust — classified by the timeline transform (the single
   // source of truth for the predicate); spine shows the neutral glyph and the
   // head suppresses its sub-epsilon dust chip.
-  const isNoChange = event.actionType === "adjustTrove_noChange";
+  const isNoChange = forkNoChange(event);
 
   // The collateral the act moved; a redistribution landing on the same touch
   // moves no token, so the act's rows leave it out (the sheet states it).
@@ -142,14 +139,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   const debtDelta = forkDebtMove(ctx).value;
   const debtMoved = Math.abs(debtDelta) >= FORK_DEBT_DUST_FLOAT;
 
-  const coords: LiquityForkCoords = {
-    txHash: event.txHash,
-    blockNumber: event.blockNumber,
-    collateralType: ctx.collateralSymbol,
-    isBatched: ctx.isBatched,
-    priceExact: ctx.priceAtBlock?.exact,
-    ...(ctx.eventType === "transferTrove" ? { carried: true } : {}),
-  };
+  const coords = forkEventCoords(event);
 
   // direction "right" = token moves toward the protocol (collateral deposit /
   // debt repay), "left" = toward the wallet (collateral withdraw / debt draw).
@@ -415,11 +405,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
     terms,
   });
 
-  // A redemption on a shut-down branch is the urgent path (redemptionPath);
-  // the branch's shutdown is the catalog's record, no read of its own.
-  const facts: LiquityForkEventFacts = {
-    redemption: redemptionPath(event.timestamp, recordedShutdown(fork.family, ctx.collateralSymbol)?.shutdown.at),
-  };
+  const facts = forkEventFacts(fork.family, event);
   const buildTeaser = () => liquityForkExplainerTeaser(ctx, coords, fork.words, provs, facts);
   const teaser = buildTeaser();
   const slots: EventCardSlots = {

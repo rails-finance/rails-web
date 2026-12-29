@@ -9,6 +9,7 @@ import { createContext, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { dayStamp } from "@/components/shared/flow-day-mark";
 import { useEventPaneState, useFigureTab, useHeldFigures } from "@/components/shared/event-pane";
+import { PartFault } from "@/components/shared/part-fault";
 import { EventExplanation } from "@/components/shared/event-explanation";
 import { SheetTopline } from "@/components/shared/event-sheet-topline";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
@@ -48,11 +49,13 @@ export function NotePane({
   const slots = useEventPaneState((s) => s.slots);
   const tab = useFigureTab();
   useHeldFigures(NO_PARTS);
-  const body = (slot: HTMLElement | null | undefined, node: ReactNode) =>
+  const body = (part: string, slot: HTMLElement | null | undefined, node: ReactNode) =>
     slot &&
     createPortal(
       <div data-prov-scope={id} data-pane-body={id}>
-        {node}
+        <PartFault part={`market note ${part}`} on={[id, children, explain]}>
+          {node}
+        </PartFault>
       </div>,
       slot,
     );
@@ -61,6 +64,7 @@ export function NotePane({
       {slots.title && createPortal(title, slots.title)}
       {(tab == null || tab === "overview") &&
         body(
+          "figures",
           slots.figures,
           <div className="space-y-6" data-note-pane="">
             {children}
@@ -69,6 +73,7 @@ export function NotePane({
         )}
       {explain &&
         body(
+          "explanation",
           slots.explanation,
           <EventExplanation aside={aside} when={when.live ? null : momentWords(when.from ?? when.ts, when.ts)}>
             {explain}

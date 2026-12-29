@@ -47,7 +47,7 @@ export const NAMES = {
     ]),
     morpho: of(MORPHO_FOLDER_REGISTER, ["supply_collateral", "withdraw_collateral", "borrow", "repay"]),
     maple: of(MAPLE_FOLDER_REGISTER, ["deposit", "withdraw", "transfer_in", "transfer_out"]),
-    makerdao: of(MAKERDAO_FOLDER_REGISTER, ["frob:lock", "frob:free", "frob:draw", "frob:wipe"]),
+    makerdao: of(MAKERDAO_FOLDER_REGISTER, ["Deposit", "Withdraw", "Generate USDS", "Repay DAI"]),
     liquity: of(LIQUITY_FORK_FOLDER_REGISTER, ["adjustTrove", "adjustTrove_noChange", "adjustTroveInterestRate"]),
   },
   named: {

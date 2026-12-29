@@ -29,6 +29,7 @@ import { TransmuterPositionPage } from "@/components/protocol/alchemix/transmute
 import { coordsForTransmuterLeg } from "@/components/protocol/alchemix/transmuter-event-card";
 import { claimWorth } from "@/lib/alchemix/claim-payout";
 import type { AlchemixCoords } from "@/lib/alchemix/event-provenance";
+import { transmuterExportEvents } from "@/lib/alchemix/export-events";
 import { linesForChain, transmuterPositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { splitRidingTransfers } from "@/lib/alchemix/riding-transfers";
@@ -36,7 +37,7 @@ import { transmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
 import { TRANSMUTER_FIRST_VIEW as W } from "@/lib/alchemix/transmuter-first-view-words";
 import type { TransmuterEvent } from "@/lib/alchemix/transmuter-lines";
 import { TRANSMUTER_WORDS as TW } from "@/lib/alchemix/transmuter-words";
-import { explorerUrl } from "@/lib/shared/chains";
+import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { alchemixMoved } from "@/lib/alchemix/moved";
 import { positionExports } from "@/lib/shared/position-exports";
@@ -257,6 +258,14 @@ export function TransmuterPositionView({
                   tl,
                   csvFilename: `alchemix-transmuter-${p.lineKey}-${p.nftId}.csv`,
                   moved: alchemixMoved,
+                  // Base's page keeps the copy without them.
+                  ...(deployment.chainId === MAINNET_CHAIN_ID
+                    ? {
+                        noMore: true,
+                        told: () =>
+                          transmuterExportEvents(tl.sortedEvents, tl.eventNumberOf, { mytSymbol, ridersByTx, early }),
+                      }
+                    : {}),
                 }),
               }}
               identityText={identityText}

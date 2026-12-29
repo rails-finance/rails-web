@@ -52,6 +52,14 @@ test("a custody run, a run with nothing summed and a served shape keep the heade
   }
 });
 
+test("one row of rate changes draws the setting's mark and can be chosen", () => {
+  const html = RAW().runs.wholeNothingSummed;
+  assert.deepEqual(headWords(html), []);
+  assert.match(html, /aria-label="Rate changes"/);
+  assert.match(html, /evt-row-target/);
+  assert.equal(closedPills(html), 0);
+});
+
 test("the closed row's number column states the range's ends, the lowest left out where it is the highest", () => {
   const { redemptions, sameEnds } = RAW().runs;
   assert.deepEqual(ends(redemptions), [

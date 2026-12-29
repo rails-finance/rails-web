@@ -1,7 +1,8 @@
 // The amounts an event moved, as a position page's exports list them
 // (lib/shared/position-exports.ts). Each family maps its rows to these.
 
-import type { AssetFlow } from "@/lib/shared/types/event-shape";
+import { eventMoves } from "@/lib/shared/event-moves";
+import type { AssetFlow, BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatUnitsExact } from "@/lib/utils/format";
 
 export interface MovedAmount {
@@ -57,3 +58,20 @@ export const movedByFlows = (flows: readonly AssetFlow[] | undefined, signed = t
       signed ? { sign: f.direction === "in" ? "+" : "-" } : {},
     ),
   );
+
+/** An event's token flows, with an amount taken from the holder said in words
+ *  (event-moves.ts). */
+export const movedByEvent = (e: BaseActivityEvent): MovedAmount[] => {
+  const moves = eventMoves(e);
+  const flows = e.flows ?? [];
+  return moves.map((m, i) => ({
+    symbol: m.symbol,
+    exact: m.unread
+      ? null
+      : flows.length === moves.length
+        ? formatUnitsExact(flows[i].amount.replace(/^[+-]/, ""), flows[i].tokenDecimals)
+        : String(m.amount),
+    ...(m.sign ? { sign: m.sign } : {}),
+    ...(m.as ? { as: m.as } : {}),
+  }));
+};

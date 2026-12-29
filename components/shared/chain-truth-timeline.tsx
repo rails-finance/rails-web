@@ -83,6 +83,8 @@ import { useEventPane, useEventPaneState, type PanePlace } from "@/components/sh
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import { TodayRow } from "@/components/shared/today-row";
+import { listFault, PartFault } from "@/components/shared/part-fault";
+import { FaultRow } from "@/components/shared/fault-row";
 import { ListPlaceLine } from "@/components/shared/pane-place-line";
 import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
 import { readRoundLanding, useFilterRead, type PlacedLanding, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
@@ -109,6 +111,7 @@ import {
 import { CARD_INSET_START, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
 import {
+  type ComponentProps,
   Fragment,
   useCallback,
   useEffect,
@@ -172,6 +175,7 @@ import {
   type ServedFolder,
   type ServedFolderRegister,
   folderNamed,
+  readOnPress,
 } from "@/lib/shared/timeline-folder";
 import { TimelineRunCard } from "@/components/shared/timeline-run-card";
 import { EventDateContext, EventDayMarkContext } from "@/components/shared/event-time";
@@ -205,7 +209,7 @@ import {
   monthStartTs,
   newestLifeDayBefore,
 } from "@/lib/shared/timeline-segments";
-import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
+import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 import { TryAgain } from "@/components/shared/try-again";
 
 // The small-print register a pinned/not-found notice draws in — the same
@@ -707,6 +711,15 @@ export interface TimelineSegments {
 // The body reads the display context (for the collapse-runs flag), so it must
 // live INSIDE TimelineDisplayProvider — hence the split.
 export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
+  const { tl, placed } = props;
+  return (
+    <PartFault part="timeline" on={[tl.sortedEvents, tl.filterKey, placed]}>
+      <WholeTimeline {...props} />
+    </PartFault>
+  );
+}
+
+function WholeTimeline(props: ChainTruthTimelineProps) {
   // The members map is dropped whenever the page's own answer changes: a
   // folder id is scoped to the response it came in, and after a backfill or a
   // new event at the head the boundaries those ids name are no longer the
@@ -753,6 +766,25 @@ export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
   );
 }
 
+/** Calls what draws a part as the part is drawn, so a throw in the call is the
+ *  part's too. */
+function Drawn({ draw }: { draw: () => ReactNode }) {
+  return draw();
+}
+
+/** A row in its boundary: where its card throws, the row keeps its place. */
+function RowFault({
+  on,
+  draw,
+  ...row
+}: ComponentProps<typeof FaultRow> & { on: readonly unknown[]; draw: () => ReactNode }) {
+  return (
+    <PartFault part={`row ${row.id}`} tx={row.tx} on={on} fallback={() => <FaultRow {...row} />}>
+      <Drawn draw={draw} />
+    </PartFault>
+  );
+}
+
 /** The position's event count where the toolbar states one: none while a
  *  window's opening balance is pending, and none on a month segment, whose
  *  line counts the month. */
@@ -775,6 +807,9 @@ function ServedFolderRow({
   folder,
   register,
   forceOpen,
+  sealed = false,
+  loose = false,
+  loads = false,
   memberPasses,
   onlyDates,
   matched,
@@ -786,6 +821,13 @@ function ServedFolderRow({
   folder: ServedFolder;
   register: ServedFolderRegister;
   forceOpen: boolean;
+  /** Beside a pane: the group is this row alone, which nothing opens. */
+  sealed?: boolean;
+  /** Beside a pane: its events stand as the list's rows, read as they come
+   *  near the window. */
+  loose?: boolean;
+  /** Its events are read on the reader's press, and stand as rows then. */
+  loads?: boolean;
   /** The page's filters as one predicate, or null when nothing is filtered. A
    *  folder stands while ANY member can pass, so an open one holds members
    *  of both kinds and only the first answers the filter. The header above
@@ -840,8 +882,8 @@ function ServedFolderRow({
       ? [
           <p key="none" className="px-5 text-[11px] leading-relaxed text-muted-foreground">
             {onlyDates
-              ? "No event in this folder falls within the selected dates."
-              : "No event in this folder passes the filters."}
+              ? "No event in this group falls within the selected dates."
+              : "No event in this group passes the filters."}
           </p>,
         ]
       : shown?.map((m, i) => {
@@ -853,12 +895,17 @@ function ServedFolderRow({
               words={memberWords(m.event)}
               // Members the filter hides, as rows are between the list's own.
               over={
-                matched != null && i > 0 && shown[i - 1].eventNumber > m.eventNumber + 1 ? <SpineBreakRow /> : undefined
+                (matched != null || (loose && memberPasses)) &&
+                i > 0 &&
+                shown[i - 1].eventNumber > m.eventNumber + 1 ? (
+                  <SpineBreakRow />
+                ) : undefined
               }
               draw={() =>
                 renderMember(
                   m.event,
                   m.eventNumber,
+                  // Its oldest events may still be to read.
                   i === shown.length - 1 && (given != null || state?.pages?.older == null),
                   i === newest,
                   i > 0 ? shown[i - 1].event : null,
@@ -885,18 +932,51 @@ function ServedFolderRow({
     held && !part && held.length > GROUP_SHEET_MOST
       ? { first: cardOf(held[0], 0), last: cardOf(held[held.length - 1], held.length - 1) }
       : null;
-  const further = (side: "older" | "newer") =>
-    pages?.[side] != null && members ? (
+  const further = (side: "older" | "newer") => {
+    if (pages?.[side] == null || !members) return null;
+    const left = pages.count - pages.ordinals.length;
+    const status = state?.more?.side !== side ? "idle" : state.more.failed ? "failed" : "reading";
+    const onLate = () => folders.late(folder);
+    const name = `${folder.responseId} ${side}`;
+    if (loose)
+      return (
+        <GroupWait
+          key={side}
+          data-holds={left}
+          side={side}
+          name={name}
+          count={left}
+          status={status}
+          onRead={(pressed, wanted) => folders.more(folder, side, pressed, wanted)}
+          onLate={onLate}
+        />
+      );
+    return (
       <GroupPageRow
         key={side}
         side={side}
-        name={`${folder.responseId} ${side}`}
-        left={pages.count - pages.ordinals.length}
-        status={state?.more?.side !== side ? "idle" : state.more.failed ? "failed" : "reading"}
+        name={name}
+        left={left}
+        status={status}
         onRead={(pressed) => folders.more(folder, side, pressed)}
-        onLate={() => folders.late(folder)}
+        onLate={onLate}
       />
-    ) : null;
+    );
+  };
+  // Its events not read yet, or not to be had.
+  const waits = loose && !members && (
+    <GroupWait
+      key="wait"
+      data-holds={matched ?? folder.count}
+      name={`${folder.responseId} first`}
+      count={matched ?? folder.count}
+      range={matched == null && !memberPasses ? [folder.ordinalFirst, folder.ordinalLast] : undefined}
+      status={state?.status === "error" ? "failed" : state ? "reading" : "idle"}
+      why={state?.status === "error" && !state.again ? state.error : undefined}
+      onRead={(pressed, wanted) => (state?.again ? folders.again(folder) : folders.open(folder, wanted))}
+      onLate={() => folders.late(folder)}
+    />
+  );
   // Rule 6 (decision 0019, amended 2026-09-25): "a folder header is complete
   // about its members" — one sum per kind of event the folder holds, with its
   // count, and nothing else. `other` is what keeps that promise: with it the
@@ -914,7 +994,7 @@ function ServedFolderRow({
       </span>,
     );
   }
-  return (
+  const card = (
     <TimelineRunCard
       count={folder.counts.find((c) => c.key === entry.countKey)?.count || folder.count}
       rows={folder.count}
@@ -940,15 +1020,15 @@ function ServedFolderRow({
       eventRange={[folder.ordinalFirst, folder.ordinalFirst + folder.count - 1]}
       readingLine={entry.readingLine}
       effectivePrice={entry.effectivePrice}
-      forceOpen={forceOpen}
-      onOpen={() => !given && folders.open(folder)}
+      forceOpen={forceOpen || loose}
+      onOpen={() => !given && !loose && folders.open(folder)}
       onLate={() => folders.late(folder)}
       onRetry={state?.again ? () => folders.again(folder) : undefined}
       sheetMembers={part ? null : held && held.length <= GROUP_SHEET_MOST ? held.map(cardOf) : undefined}
       ends={folderEnds(folder, aave)}
       endCards={endCards}
       membersNote={
-        matched != null ? (
+        matched != null && !loose ? (
           <p
             key="matched"
             className="relative z-10 py-1 text-center text-xs text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
@@ -962,10 +1042,165 @@ function ServedFolderRow({
           </p>
         ) : undefined
       }
-      members={pages && members ? [further("newer"), ...members, further("older")] : members}
-      error={!given && state?.status === "error" ? state.error : null}
+      members={waits ? [waits] : pages && members ? [further("newer"), ...members, further("older")] : members}
+      error={!given && !loose && state?.status === "error" ? state.error : null}
       stale={!given && state?.stale}
     />
+  );
+  return sealed ? (
+    <WholeRunContext.Provider value={{ words: `${folder.count.toLocaleString("en-US")} events` }}>
+      {card}
+      {loads && (
+        <p
+          className="px-5 pb-3 text-center text-sm sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
+          style={{ "--spine-x": SPINE_X } as CSSProperties}
+          data-prov-exempt=""
+          data-anatomy="L6.1"
+          data-group-load=""
+        >
+          <button
+            type="button"
+            onClick={() => folders.open(folder)}
+            className={`${INPLACE_TEXT} relative rounded bg-[var(--spine-ground,var(--background))] px-2 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+          >
+            Load {folder.count.toLocaleString("en-US")} events
+          </button>
+        </p>
+      )}
+    </WholeRunContext.Provider>
+  ) : (
+    card
+  );
+}
+
+/** A row's height with the space under it, in the place held for events to be
+ *  read. */
+const WAIT_ROW = 72;
+/** How far past the window events are read: a dozen rows. */
+const WAIT_AHEAD = 12 * WAIT_ROW;
+/** The page's rest before they are asked for. */
+const WAIT_REST_MS = 150;
+
+/** The place of a group's events not read yet, as tall as their rows. They are
+ *  asked for once the page rests with it near the window. */
+function GroupWait({
+  side,
+  name,
+  count,
+  range,
+  status,
+  why,
+  onRead,
+  onLate,
+}: {
+  "data-holds": number;
+  side?: "older" | "newer";
+  /** Names these events to a step or a jump that needs them (group-list.ts). */
+  name: string;
+  count: number;
+  /** Their numbers in the history, where every one of them is wanted. */
+  range?: [number, number];
+  status: "idle" | "reading" | "failed";
+  /** Why they cannot be asked for again. */
+  why?: string;
+  onRead: (pressed: boolean, wanted?: () => boolean) => void;
+  onLate: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const late = useGroupLate(onLate);
+  const near = useRef(false);
+  const live = useRef({ status, onRead });
+  live.current = { status, onRead };
+  const rest = useRef(0);
+  const ask = useCallback(() => {
+    window.clearTimeout(rest.current);
+    if (!near.current || live.current.status !== "idle") return;
+    rest.current = window.setTimeout(() => {
+      if (near.current && live.current.status === "idle") live.current.onRead(false, () => near.current);
+    }, WAIT_REST_MS);
+  }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        near.current = entries[entries.length - 1].isIntersecting;
+        ask();
+      },
+      { rootMargin: `${WAIT_AHEAD}px 0px` },
+    );
+    seen.observe(el);
+    window.addEventListener("scroll", ask, { passive: true });
+    return () => {
+      near.current = false;
+      seen.disconnect();
+      window.clearTimeout(rest.current);
+      window.removeEventListener("scroll", ask);
+    };
+  }, [ask]);
+  useEffect(ask, [ask, status]);
+  useLayoutEffect(() => {
+    box.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true }));
+  }, [status, count]);
+  const n = (x: number) => x.toLocaleString("en-US");
+  const events = range
+    ? range[0] === range[1]
+      ? `event ${n(range[0])}`
+      : `events ${n(range[0])} to ${n(range[1])}`
+    : `${n(count)} ${side ? `${side} ` : ""}${count === 1 ? "event" : "events"}`;
+  return (
+    <div
+      ref={(el) => {
+        box.current = el;
+        return late(el);
+      }}
+      className="relative"
+      style={{
+        height: count * WAIT_ROW - TIMELINE_ROW_GAP,
+      }}
+      data-prov-exempt=""
+      data-anatomy="L6.1"
+      data-group-wait=""
+      data-group-page={status}
+      data-group-page-side={side}
+      data-group-page-of={name}
+      data-group-page-left={side ? count : undefined}
+    >
+      <p
+        className="sticky z-10 px-5 py-5 text-center text-sm text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
+        style={{ "--spine-x": SPINE_X, top: "calc(var(--pane-strip-h, 0px) + 1rem)" } as CSSProperties}
+      >
+        <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
+          {status === "failed" ? (
+            <>
+              {events.charAt(0).toUpperCase() + events.slice(1)} did not load.{" "}
+              {why ?? (
+                <button
+                  type="button"
+                  onClick={() => onRead(!isStepsPress())}
+                  className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+                >
+                  Try again
+                </button>
+              )}
+            </>
+          ) : status === "idle" ? (
+            <>
+              {events.charAt(0).toUpperCase() + events.slice(1)} not loaded.{" "}
+              <button
+                type="button"
+                onClick={() => onRead(!isStepsPress())}
+                className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+              >
+                Load
+              </button>
+            </>
+          ) : (
+            `Loading ${events}…`
+          )}
+        </span>
+      </p>
+    </div>
   );
 }
 
@@ -1336,7 +1571,10 @@ function ChainTruthTimelineBody({
   const [looseFor, setLooseFor] = useState<string | null>(null);
   const wasGrouped = useRef(groupEvents);
   useEffect(() => {
-    if (wasGrouped.current !== groupEvents) setLooseFor(null);
+    if (wasGrouped.current !== groupEvents) {
+      setLooseFor(null);
+      setLandedFolderId(null);
+    }
     wasGrouped.current = groupEvents;
   }, [groupEvents]);
   const [landingTries, setLandingTries] = useState(0);
@@ -1609,7 +1847,8 @@ function ChainTruthTimelineBody({
   }, [pane, found]);
   const scrubbed = useEventPaneState((s) => s.placeBy === "strip");
   const rows = useMemo<TimelineRow[]>(() => {
-    if (servedRows) return servedRows;
+    // Beside a pane the grouping is a list of its own: the page keeps its place in it.
+    if (servedRows) return paneHere ? [...servedRows] : servedRows;
     if (!activeRuns || activeRuns.length === 0) {
       return events.map((event, flatIdx) => ({ kind: "event", event, flatIdx }) as const);
     }
@@ -2385,6 +2624,7 @@ function ChainTruthTimelineBody({
         bottom,
         ids,
         place,
+        holds: paneHere && row.kind === "folder" ? byId.times : undefined,
         times: byId.times,
         placeOf: (id) => {
           const i = byId.at.get(id);
@@ -2402,6 +2642,7 @@ function ChainTruthTimelineBody({
     placed,
     filtered: tl.isFiltered,
     filterKey: tl.filterKey,
+    grouping: groupEvents,
     gapPast: (i, dir) => {
       const row = rows[i];
       if (!placed || placed.tooLong || tl.reach === "loaded" || !row) return null;
@@ -2468,18 +2709,32 @@ function ChainTruthTimelineBody({
   // its own span, clamped to a date range — the filter keeps a folder that
   // merely overlaps the range, and the part of it in view is what is shown.
   const clampToRange = (t: number) => (tl.dateRange ? Math.min(Math.max(t, tl.dateRange[0]), tl.dateRange[1]) : t);
+  /** Beside a pane, the moments of the events a filter leaves of a group, where
+   *  they are all held: the group's row is not there to say its span. */
+  const leftOf = (row: TimelineRow): { from: number; to: number } | null => {
+    if (!paneHere || row.kind !== "folder" || !tl.isFiltered || !splitByFilter(row)) return null;
+    const got = folders.stateOf(row.folder.responseId);
+    const list =
+      row.members && row.members.length === row.matched
+        ? row.members.map((m) => m.event)
+        : got?.status === "ready" && got.pages?.older == null && got.pages?.newer == null
+          ? (got.events ?? []).filter(tl.memberPasses)
+          : [];
+    const at = list.map((e) => e.timestamp);
+    return at.length > 0 ? { from: Math.min(...at), to: Math.max(...at) } : null;
+  };
   const rowNewestAt = (row: TimelineRow): number =>
     row.kind === "event"
       ? row.event.timestamp
       : row.kind === "run"
         ? row.events[0].timestamp
-        : clampToRange(row.folder.lastAt);
+        : clampToRange(leftOf(row)?.to ?? row.folder.lastAt);
   const rowOldestAt = (row: TimelineRow): number =>
     row.kind === "event"
       ? row.event.timestamp
       : row.kind === "run"
         ? row.events[row.events.length - 1].timestamp
-        : clampToRange(row.folder.firstAt);
+        : clampToRange(leftOf(row)?.from ?? row.folder.firstAt);
   const newestLooseAt = tl.sortedEvents.length === 0 ? null : tl.sortedEvents[tl.sortedEvents.length - 1].timestamp;
   // A SEGMENT sits inside a longer life: the life's own ends are what the two
   // glyphs answer to, so a January segment shows the tip withheld at its top
@@ -2599,8 +2854,6 @@ function ChainTruthTimelineBody({
     return () => obs.disconnect();
   }, [hasMore, events]);
 
-  const servedTimes = tl.isFiltered ? tl.sortedEvents.map((e) => e.timestamp) : [];
-
   // Each drawn row stamps its moment as `data-row-at`; the hairline between
   // rows hangs on it (the row divider in `app/globals.css`).
 
@@ -2629,21 +2882,30 @@ function ChainTruthTimelineBody({
   /** Whether a drawn row opens a new day, so its newest event carries the
    *  day's mark. A folder spanning days marks its newest day; a row on the
    *  day a folder above it ends does not open that day again. */
+  /** The lowest and highest number a row shows: a group a filter takes part of
+   *  shows its matches, where they are held. */
+  const shownNumbers = (row: (typeof rows)[number]): { lo: number; hi: number } => {
+    if (row.kind !== "folder") return numbersOf(row);
+    if (row.members?.length) return { lo: row.members[0].ordinal, hi: row.members[row.members.length - 1].ordinal };
+    const got = folders.stateOf(row.folder.responseId);
+    if (!paneHere || !splitByFilter(row) || got?.status !== "ready" || !got.events) return numbersOf(row);
+    const ns = got.events.flatMap((e, i) =>
+      tl.memberPasses(e) ? [got.pages?.ordinals[i] ?? row.folder.ordinalFirst + i] : [],
+    );
+    if (ns.length === 0) return numbersOf(row);
+    // An end not read yet keeps the group's.
+    return {
+      lo: got.pages?.older != null ? row.folder.ordinalFirst : Math.min(...ns),
+      hi: got.pages?.newer != null ? row.folder.ordinalLast : Math.max(...ns),
+    };
+  };
   /** Whether a filter hides events between a drawn row and the one above
-   *  it: a served event falls strictly between the two rows' moments. The
-   *  line breaks there (`SpineBreakRow`). */
+   *  it: the two rows' numbers in the history leave some out. A group drawn as
+   *  its matches counts from those, once read. The line breaks there
+   *  (`SpineBreakRow`). */
   const hiddenAbove = (rowIdx: number): boolean => {
-    if (rowIdx === 0) return false;
-    if (placed?.filterKey != null) {
-      const [above, below] = [rows[rowIdx - 1], rows[rowIdx]];
-      const lowest = (above.kind === "folder" && above.members?.[0]?.ordinal) || numbersOf(above).lo;
-      const highest = (below.kind === "folder" && below.members?.at(-1)?.ordinal) || numbersOf(below).hi;
-      return lowest > highest + 1;
-    }
-    if (!tl.isFiltered) return false;
-    const lo = rowSpan(rows[rowIdx]).top;
-    const hi = rowSpan(rows[rowIdx - 1]).bottom;
-    return hi - lo > 1 && anyServedBetween(servedTimes, lo, hi);
+    if (rowIdx === 0 || (placed?.filterKey == null && !tl.isFiltered)) return false;
+    return shownNumbers(rows[rowIdx - 1]).lo > shownNumbers(rows[rowIdx]).hi + 1;
   };
   const opensDay = (rowIdx: number): boolean =>
     dayMarks && (rowIdx === 0 || utcDay(rowSpan(rows[rowIdx - 1]).bottom) !== utcDay(rowSpan(rows[rowIdx]).top));
@@ -2786,11 +3048,22 @@ function ChainTruthTimelineBody({
                 }`}
               >
                 <UnreadTokensProvider tokens={event.decimalsUnread}>
-                  {renderCard(event, {
-                    eventNumber: opts.eventNumber ?? shownNumber(event) ?? 0,
-                    // Line ends only — the dot is the tip's (see `tipEventId`).
-                    isLast: opts.isLast,
-                  })}
+                  <RowFault
+                    on={[event, renderCard]}
+                    // The key its card has, so the row stays chosen where its card fails.
+                    id={persistKeyPrefix ? `${persistKeyPrefix}:${event.id}` : event.id}
+                    word={event.actionLabel}
+                    from={event.timestamp}
+                    tx={event.txHash}
+                    number={opts.eventNumber ?? shownNumber(event)}
+                    draw={() =>
+                      renderCard(event, {
+                        eventNumber: opts.eventNumber ?? shownNumber(event) ?? 0,
+                        // Line ends only — the dot is the tip's (see `tipEventId`).
+                        isLast: opts.isLast,
+                      })
+                    }
+                  />
                 </UnreadTokensProvider>
               </div>
             </SpineTipContext.Provider>
@@ -2808,6 +3081,23 @@ function ChainTruthTimelineBody({
   /** Whether the line ends at row `rowIdx`: the last of `rows`, with nothing
    *  drawn under it. The place in `events` does not say: it holds no group. */
   const endsLine = (rowIdx: number) => folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken;
+  /** Beside a pane, a group's events stand as rows of the list: grouping off, a
+   *  link's event among them, or a filter that takes only part of it. Else it
+   *  is one row (rails-ops decision 0039, rule 8). */
+  const isLoose = (row: TimelineRow) =>
+    paneHere &&
+    row.kind === "folder" &&
+    ((!groupEvents && !awaitsPress(row)) || splitByFilter(row) || row.folder.responseId === landedFolderId);
+  /** Grouping off, a large group that comes whole stays one row, with a button
+   *  that loads its events. */
+  const awaitsPress = (row: TimelineRow) =>
+    paneHere &&
+    !groupEvents &&
+    row.kind === "folder" &&
+    !row.members &&
+    !splitByFilter(row) &&
+    readOnPress(row.folder, tl.protocolKey) &&
+    folders.stateOf(row.folder.responseId) == null;
   /** A row for `NearRows`: what stands round it, its words, and how it draws.
    *  It answers for every row of the list, drawn or not. */
   const nearRow = (rowIdx: number): NearRow => {
@@ -2823,9 +3113,10 @@ function ChainTruthTimelineBody({
         row.kind === "event"
           ? `evt_${row.event.id}`
           : row.kind === "folder"
-            ? `folderrow_${row.folder.responseId}`
+            ? `${isLoose(row) ? "loose" : "folderrow"}_${row.folder.responseId}`
             : `runrow_${row.events[0].id}`,
       at: rowSpan(row).top,
+      holds: isLoose(row) && row.kind === "folder" ? (row.matched ?? row.folder.count) : undefined,
       kind: row.kind === "event" ? "event" : `${row.kind} ${symbols.size}`,
       words: [
         ...(row.kind === "folder" ? [folderRegister?.(row.folder).shapeLabel ?? ""] : []),
@@ -2836,7 +3127,11 @@ function ChainTruthTimelineBody({
       under:
         rowNotes.length > 0 || (rowIdx === rows.length - 1 && gapsOver.has(rows.length)) ? (
           <>
-            {rowNotes.length > 0 && <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} seat={rowIdx} />}
+            {rowNotes.length > 0 && (
+              <PartFault part="market notes" fallback={listFault} on={[row, showMarketNotes]}>
+                <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} seat={rowIdx} />
+              </PartFault>
+            )}
             {rowIdx === rows.length - 1 && gapRows(gapsOver.get(rows.length))}
           </>
         ) : null,
@@ -2866,46 +3161,58 @@ function ChainTruthTimelineBody({
               data-row-at={row.folder.lastAt}
               data-flow-folder={dayMarks || pane ? row.folder.responseId : undefined}
             >
-              <ServedFolderRow
-                folder={row.folder}
-                register={folderRegister as ServedFolderRegister}
-                aave={tl.protocolKey === "aave-v3" || tl.protocolKey === "spark"}
-                forceOpen={
-                  splitByFilter(row) ||
-                  row.folder.responseId === landedFolderId ||
-                  row.folder.responseId === revealFolderId ||
-                  (cut != null && row.folder.lastAt > cut)
-                }
-                memberPasses={
-                  cut != null
-                    ? (e) => e.timestamp <= cut && (!tl.isFiltered || tl.memberPasses(e))
-                    : tl.isFiltered
-                      ? tl.memberPasses
-                      : null
-                }
-                onlyDates={
-                  tl.dateRange !== null &&
-                  tl.visibleActionKeys.size === tl.eventOptions.length &&
-                  tl.visibleAssetKeys.size === tl.assetOptions.length &&
-                  tl.visibleCounterpartyKeys.size === tl.counterpartyOptions.length &&
-                  tl.visibleVersionKeys.size === tl.versionOptions.length &&
-                  tl.visiblePlaceKeys.size === tl.placeOptions.length
-                }
-                matched={placed?.filterKey != null && splitByFilter(row) ? (row.matched ?? undefined) : undefined}
-                given={row.members}
-                isLast={endsLine(rowIdx)}
-                renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
-                  renderEventRow(event, row.flatIdx, {
-                    inRun: true,
-                    eventNumber,
-                    // Against the member above: `datePrefixAt` indexes
-                    // the flat displayed list, and a folder's members
-                    // are not in it. The first member carries the date.
-                    datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
-                    mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
-                    isLast: isLastMember && endsLine(rowIdx),
-                  })
-                }
+              <RowFault
+                on={[row.folder, row.members, folderRegister, tl.filterKey]}
+                id={`fault-folder-${row.folder.responseId}`}
+                word={`${row.folder.count.toLocaleString("en-US")} events`}
+                from={rowSpan(row).bottom}
+                to={rowSpan(row).top}
+                draw={() => (
+                  <ServedFolderRow
+                    folder={row.folder}
+                    register={folderRegister as ServedFolderRegister}
+                    aave={tl.protocolKey === "aave-v3" || tl.protocolKey === "spark"}
+                    sealed={paneHere && !isLoose(row)}
+                    loose={isLoose(row)}
+                    loads={awaitsPress(row)}
+                    forceOpen={
+                      splitByFilter(row) ||
+                      row.folder.responseId === landedFolderId ||
+                      row.folder.responseId === revealFolderId ||
+                      (cut != null && row.folder.lastAt > cut)
+                    }
+                    memberPasses={
+                      cut != null
+                        ? (e) => e.timestamp <= cut && (!tl.isFiltered || tl.memberPasses(e))
+                        : tl.isFiltered
+                          ? tl.memberPasses
+                          : null
+                    }
+                    onlyDates={
+                      tl.dateRange !== null &&
+                      tl.visibleActionKeys.size === tl.eventOptions.length &&
+                      tl.visibleAssetKeys.size === tl.assetOptions.length &&
+                      tl.visibleCounterpartyKeys.size === tl.counterpartyOptions.length &&
+                      tl.visibleVersionKeys.size === tl.versionOptions.length &&
+                      tl.visiblePlaceKeys.size === tl.placeOptions.length
+                    }
+                    matched={placed?.filterKey != null && splitByFilter(row) ? (row.matched ?? undefined) : undefined}
+                    given={row.members}
+                    isLast={endsLine(rowIdx)}
+                    renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
+                      renderEventRow(event, row.flatIdx, {
+                        inRun: true,
+                        eventNumber,
+                        // Against the member above: `datePrefixAt` indexes
+                        // the flat displayed list, and a folder's members
+                        // are not in it. The first member carries the date.
+                        datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
+                        mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
+                        isLast: isLastMember && endsLine(rowIdx),
+                      })
+                    }
+                  />
+                )}
               />
             </div>
           </SpineTipContext.Provider>
@@ -2919,27 +3226,41 @@ function ChainTruthTimelineBody({
             <UnreadTokensProvider tokens={unreadTokensIn(row.events)}>
               {wrapRunRow(
                 row,
-                row.spec.render(row.events, {
-                  isLast: endsLine(rowIdx),
-                  children: row.events.map((e, k) => (
-                    <MemberRow
-                      key={e.id}
-                      at={e.timestamp}
-                      n={tl.eventNumberOf(e)}
-                      words={memberWords(e)}
-                      draw={() =>
-                        renderEventRow(e, row.flatIdx + k, {
-                          inRun: true,
-                          // Open, the last member ends the line.
-                          isLast: k === row.events.length - 1 && endsLine(rowIdx),
-                          mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
-                        })
-                      }
-                    />
-                  )),
-                  eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
-                  landingId: landingRunMember ?? undefined,
-                }),
+                <RowFault
+                  on={[row]}
+                  id={row.spec.asOneEvent ? row.events[0].id : `fault-run-${row.events[0].id}`}
+                  word={
+                    row.spec.asOneEvent
+                      ? row.events[0].actionLabel
+                      : `${row.events.length.toLocaleString("en-US")} ${row.spec.plural ?? "events"}`
+                  }
+                  from={rowSpan(row).bottom}
+                  to={rowSpan(row).top}
+                  tx={row.spec.asOneEvent ? row.events[0].txHash : null}
+                  draw={() =>
+                    row.spec.render(row.events, {
+                      isLast: endsLine(rowIdx),
+                      children: row.events.map((e, k) => (
+                        <MemberRow
+                          key={e.id}
+                          at={e.timestamp}
+                          n={tl.eventNumberOf(e)}
+                          words={memberWords(e)}
+                          draw={() =>
+                            renderEventRow(e, row.flatIdx + k, {
+                              inRun: true,
+                              // Open, the last member ends the line.
+                              isLast: k === row.events.length - 1 && endsLine(rowIdx),
+                              mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
+                            })
+                          }
+                        />
+                      )),
+                      eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
+                      landingId: landingRunMember ?? undefined,
+                    })
+                  }
+                />,
                 marked,
               )}
             </UnreadTokensProvider>
@@ -3272,7 +3593,11 @@ function ChainTruthTimelineBody({
                 above the live notes and takes the lead-in dot. The notes
                 toggle does not reach it — it is not a note (see `liveWindow`). */}
                   {liveWindowAtTop && liveWindow && (
-                    <SpineTipContext.Provider value={tipSide}>{liveWindow()}</SpineTipContext.Provider>
+                    <PartFault part="live window" fallback={listFault} on={[liveWindow]}>
+                      <SpineTipContext.Provider value={tipSide}>
+                        <Drawn draw={liveWindow} />
+                      </SpineTipContext.Provider>
+                    </PartFault>
                   )}
                   {/* From 640px the head slot reserves one note row's height for
                 the live notes while they load; a phone reserves nothing. */}
@@ -3280,12 +3605,14 @@ function ChainTruthTimelineBody({
                     <div aria-hidden className="hidden sm:block" style={{ height: noteRowHeight(cardPad) }} />
                   )}
                   {liveSlotAtTop && (
-                    <NoteGap
-                      notes={topNotes}
-                      datePrefixFor={headDatePrefix}
-                      head={{ tip: liveWindowAtTop ? null : tipSide }}
-                      seat={-1}
-                    />
+                    <PartFault part="market notes" fallback={listFault} on={[topNotes]}>
+                      <NoteGap
+                        notes={topNotes}
+                        datePrefixFor={headDatePrefix}
+                        head={{ tip: liveWindowAtTop ? null : tipSide }}
+                        seat={-1}
+                      />
+                    </PartFault>
                   )}
                   {/* The cut's moment, where it falls on a day with no events:
                 above the rows, under the withheld tip's glyph. */}
@@ -3302,14 +3629,16 @@ function ChainTruthTimelineBody({
                   {/* A landing inside a group draws the group's members down to
                 its event (`GroupFrame`'s member window). */}
                   <MemberRevealContext.Provider value={pendingLandingId}>
-                    <NearRows
-                      count={rows.length}
-                      row={nearRow}
-                      on={near}
-                      upTo={Math.min(windowSize, rows.length)}
-                      handle={nearHandle}
-                      onCount={markDrawn}
-                    />
+                    <PartFault part="timeline rows" fallback={listFault} on={[rows]}>
+                      <NearRows
+                        count={rows.length}
+                        row={nearRow}
+                        on={near}
+                        upTo={Math.min(windowSize, rows.length)}
+                        handle={nearHandle}
+                        onCount={markDrawn}
+                      />
+                    </PartFault>
                     {near && rows.length > PRINTED && (
                       <p className="relative hidden bg-background text-xs print:block" data-print-note="">
                         The newest {eventsIn(rows.slice(0, PRINTED)).toLocaleString("en-US")} of{" "}
@@ -3406,7 +3735,9 @@ function ChainTruthTimelineBody({
                     {tl.isFiltered && topNotes.length > 0 && (
                       <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
                         <SpineLine />
-                        <NoteGap notes={topNotes} datePrefixFor={headDatePrefix} head={{ tip: null }} />
+                        <PartFault part="market notes" fallback={listFault} on={[topNotes]}>
+                          <NoteGap notes={topNotes} datePrefixFor={headDatePrefix} head={{ tip: null }} />
+                        </PartFault>
                       </div>
                     )}
                     {tl.isFiltered && topNotes.length > 0 && marksKey}
@@ -3499,16 +3830,4 @@ function SyncChartButton({
       <span className="hidden sm:inline">{on ? "Follows chart" : "Sync to chart"}</span>
     </button>
   );
-}
-
-/** Whether any of `times` (ascending) falls strictly between `lo` and `hi`. */
-function anyServedBetween(times: readonly number[], lo: number, hi: number): boolean {
-  let a = 0;
-  let b = times.length;
-  while (a < b) {
-    const m = (a + b) >> 1;
-    if (times[m] <= lo) a = m + 1;
-    else b = m;
-  }
-  return a < times.length && times[a] < hi;
 }

@@ -19,6 +19,16 @@ import { fluidLegName, fluidPairText, type FluidPositionView } from "@/component
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  statesAmount,
+  type ExportPage,
+} from "@/lib/shared/export-page";
+import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
   markdownTotalEvents,
@@ -37,14 +47,91 @@ export interface FluidPositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
 }
 
 /** An amount of the index's row. */
 const stored = (v: string): string => (fluidUnscaled(v) ? NOT_LOADED_CELL : amt(Number(v)));
 const pct = (f: number, d = 1) => `${num(f * 100, d)}%`;
 
+/** Where the balances come from while the vault's live read is out. */
+const indexBasis = (view: FluidPositionView): string =>
+  view.settled
+    ? "the worker's settled overlay at the stamped block"
+    : view.unread
+      ? "not read since the last transaction"
+      : "the Σ replay (interest-blind between events)";
+
+/** What the vault and the index state of the position and its page's overview does not. */
+function besideOverview(
+  page: ExportPage,
+  view: FluidPositionView,
+  live: FluidPositionChainResponse | null,
+  colSym: string,
+  debtSym: string,
+): string[] {
+  if (view.status !== "open") {
+    // The index's peaks leave out interest: one adds to the overview's only where it is the larger.
+    const peak = (label: string, symbol: string, v: string) => {
+      const said = page.overview.map((l) => l.match(/^- \*\*([^:]+):\*\* ([\d,.]+) /)).find((m) => m?.[1] === label);
+      const unread = fluidUnscaled(v);
+      const amount = unread ? 0 : Number(v);
+      return unread || amount > Number(said?.[2].replace(/,/g, "") ?? 0) * (1 + 1e-6)
+        ? [{ symbol, amount, decimalsUnread: unread }]
+        : [];
+    };
+    return peaksNotDrawn(
+      page,
+      peak("Peak collateral", colSym, view.peakCol),
+      peak("Peak debt", debtSym, view.peakDebt),
+    );
+  }
+  const states = (symbol: string, amount: number) => statesAmount(page, { symbol, amount });
+  const says = (re: RegExp) => page.overview.some((line) => re.test(line));
+  const out: string[] = [];
+  if (!live) {
+    out.push(`- The vault's live read didn't land. The balances are ${indexBasis(view)}.`);
+    const held = (label: string, symbol: string, side: "supply" | "borrow") => {
+      const v = fluidHeldNow(view, side);
+      if (!view.unread && !fluidUnscaled(v) && Number(v) > 0 && !states(symbol, Number(v)))
+        out.push(`- **${label}:** ${stored(v)} ${symbol}`);
+    };
+    held("Collateral", colSym, "supply");
+    held("Debt", debtSym, "borrow");
+    return ["## Balances", "", ...out, ""];
+  }
+  if (live.supply > 0 && !states(colSym, live.supply)) out.push(`- **Collateral:** ${amt(live.supply)} ${colSym}`);
+  if (live.borrow > 0 && !states(debtSym, live.borrow)) out.push(`- **Debt:** ${amt(live.borrow)} ${debtSym}`);
+  if (live.oraclePriceLiquidateDebtPerCol != null)
+    out.push(
+      `- **Oracle price:** 1 ${colSym} = ${amt(live.oraclePriceLiquidateDebtPerCol)} ${debtSym}, the price the vault's oracle gives liquidations`,
+    );
+  if (live.colValueInDebt != null) out.push(`- **Collateral's value at it:** ${amt(live.colValueInDebt)} ${debtSym}`);
+  if (live.borrow > 0 && live.ratio != null && !says(/^- \*\*Debt to collateral ratio:\*\* \d.*Past \d/))
+    out.push(
+      `- **The vault's limits:** borrowing stops at ${pct(live.collateralFactor)}, liquidation starts at ${pct(live.liquidationThreshold)} and can take all of the position past ${pct(live.liquidationMaxLimit)}; liquidation penalty ${pct(live.liquidationPenalty)}`,
+    );
+  const rate = (what: string, v: number | null | undefined, stated: RegExp) =>
+    v == null || v === 0 || says(stated) ? [] : [`${what} ${num(v, 2)}%`];
+  const rates = [
+    ...(live.borrow > 0 ? rate("borrow", live.borrowRatePct, /^- \*\*Borrow rate:\*\* \d/) : []),
+    ...rate("supply", live.supplyRatePct, /supply rate, \d/),
+  ];
+  if (rates.length > 0) out.push(`- **Vault rates (annual, floating):** ${rates.join(" · ")}`);
+  if (live.vaultTotalPositions != null)
+    out.push(
+      `- **Vault:** ${live.vaultTotalPositions.toLocaleString("en-US")} position${live.vaultTotalPositions === 1 ? "" : "s"} opened in it, open or closed; ${amt(live.vaultTotalSupply ?? 0)} ${colSym} supplied and ${amt(live.vaultTotalBorrow ?? 0)} ${debtSym} borrowed across them`,
+    );
+  return out.length ? [`## Balances and vault (at block ${live.blockNumber})`, "", ...out, ""] : [];
+}
+
 export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string {
-  const { view, chain, events, generatedAt } = args;
+  const { view, chain, generatedAt, page } = args;
+  const events = page?.rows ?? args.events;
+  // Where the page draws its overview, that states the position.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const live = chain && chain.found && !chain.chainStale ? chain : null;
   // Leg names through the same resolution the on-page card uses (index symbol
   // → chain symbol → pool pair → bare shares) — a smart leg exports as what
@@ -56,7 +143,7 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
   lines.push(`# Fluid position #${view.nftId} (${fluidPairText(view, chain)})`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `Balances are the VaultResolver's live SETTLED read where taken (the vault's own fetchLatestPosition ` +
       `settlement math — every liquidation sweep and interest accrued to the block applied). Each timeline row's ` +
       `balance is the same settled figure read at that row's block. Fluid liquidates price-band ticks whose events name NO position — the attribution rows are ` +
@@ -69,11 +156,13 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
   lines.push(`- **Vault:** ${view.vault} (${fluidPairText(view, chain)}, ${view.vaultKindLabel})`);
   if (view.owner) lines.push(`- **Owner:** ${view.owner}`);
   lines.push(
-    `- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}${view.wasLiquidated ? " · has been liquidated" : ""}`,
+    `- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}${!drawn && view.wasLiquidated ? " · has been liquidated" : ""}`,
   );
   lines.push("");
 
-  if (view.status !== "open" && !live) {
+  if (drawn) {
+    lines.push(...exportPageOverview(drawn), ...besideOverview(drawn, view, live, colSym, debtSym));
+  } else if (view.status !== "open" && !live) {
     lines.push(`- **Peak collateral:** ${stored(view.peakCol)} ${colSym}`);
     lines.push(`- **Peak debt:** ${stored(view.peakDebt)} ${debtSym}`);
     lines.push("");
@@ -131,11 +220,7 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
     }
   } else {
     // Index-only fallback: the worker overlay / Σ figures, basis stated.
-    const basis = view.settled
-      ? "the worker's settled overlay at the stamped block"
-      : view.unread
-        ? "not read since the last transaction"
-        : "the Σ replay (interest-blind between events)";
+    const basis = indexBasis(view);
     const now = (side: "supply" | "borrow") => (view.unread ? "not read" : stored(fluidHeldNow(view, side)));
     lines.push(`## Position (${basis} — the live read didn't land)`);
     lines.push("");
@@ -159,8 +244,9 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
   }
   lines.push("");
 
-  lines.push(...timelineTable(events, colSym, debtSym, args.history));
-  lines.push(...forensicsSection(events, colSym, debtSym));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, colSym, debtSym, args.history, page));
+  // Of the events the table lists.
+  lines.push(...forensicsSection(page ? events.slice(-page.most) : events, colSym, debtSym));
   return lines.join("\n");
 }
 
@@ -227,9 +313,10 @@ function timelineTable(
   colSym: string,
   debtSym: string,
   history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history);
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -255,8 +342,8 @@ function timelineTable(
       const seized = settledImpact(d.liqSupplyBefore ?? "0", d.liqSupplyAfter ?? "0")?.value ?? NaN;
       const cleared = settledImpact(d.liqBorrowBefore ?? "0", d.liqBorrowAfter ?? "0")?.value ?? NaN;
       action = d.eventType === "absorbed" ? "Absorbed (bad-debt sweep)" : "Liquidated (settled attribution)";
-      colD = seized > 0 ? `−${amt(seized)}` : "—";
-      debtD = cleared > 0 ? `−${amt(cleared)}` : "—";
+      colD = seized > 0 ? `−${amt(seized)} seized` : "—";
+      debtD = cleared > 0 ? `−${amt(cleared)} cleared` : "—";
     } else {
       action = d.eventType === "mint" ? "Mint (position NFT)" : d.eventType === "transfer" ? "NFT transfer" : "Operate";
       colD = sign(d.colDelta);
@@ -269,7 +356,7 @@ function timelineTable(
     const debtRead = !unreadToken(e, d.borrowSymbol);
     const cell = (read: boolean, v: string) => (read || v === "—" || v === "0" ? v : NOT_LOADED_CELL);
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${cell(colRead, colD)} | ${cell(debtRead, debtD)} | ${cell(colRead, colAfter)} | ${cell(debtRead, debtAfter)} | ` +
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${cell(colRead, colD)} | ${cell(debtRead, debtD)} | ${cell(colRead, colAfter)} | ${cell(debtRead, debtAfter)} | ` +
         `${cell(colRead, sign(d.colInterestSincePrevious))} | ${cell(debtRead, sign(d.debtInterestSincePrevious))} |${txTail(e)}`,
     );
   });

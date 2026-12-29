@@ -18,6 +18,7 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { DetailMenu } from "@/components/shared/position-card";
 import { useAlchemistPosition, type AlchemistPositionProps } from "@/hooks/useAlchemistPosition";
 import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { alchemistExportEvents, alchemistListed } from "@/lib/alchemix/export-events";
 import { alchemixLifeOf } from "@/lib/alchemix/life";
 import { linesForChain, v3PositionPath } from "@/lib/alchemix/lines";
 import { alchemixMoved } from "@/lib/alchemix/moved";
@@ -107,6 +108,8 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
                     tl: state.tl,
                     csvFilename: `alchemix-${lineKey}-${tokenId}.csv`,
                     moved: alchemixMoved,
+                    listed: (e) => alchemistListed(e, state),
+                    told: (notes) => alchemistExportEvents(state.tl.sortedEvents, state.tl.eventNumberOf, state, notes),
                   }),
                   reading: livePending,
                 },

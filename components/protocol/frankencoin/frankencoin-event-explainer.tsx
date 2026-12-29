@@ -24,17 +24,10 @@ import {
   type FrankencoinCoords,
 } from "@/lib/frankencoin/event-provenance";
 import { fmtFcPrice, fmtZchf, movedExact } from "@/lib/frankencoin/figures";
-import {
-  frankencoinEventProse,
-  frankencoinExplanationRuns,
-  type FrankencoinEchoKey,
-} from "@/lib/frankencoin/event-prose";
+import type { FrankencoinEchoKey } from "@/lib/frankencoin/event-prose";
+import { frankencoinSaid } from "@/lib/frankencoin/export-events";
 import { frankencoinEventModal } from "@/lib/frankencoin/event-templates";
-import {
-  frankencoinZchfSplit,
-  useFrankencoinEventRead,
-  type FrankencoinEventRead,
-} from "@/lib/frankencoin/use-event-read";
+import { useFrankencoinEventRead, type FrankencoinEventRead } from "@/lib/frankencoin/use-event-read";
 import { useFrankencoinPageFacts, type FrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 
 export interface FrankencoinEventExplainerProps {
@@ -194,28 +187,38 @@ function echoFor(
 }
 
 /** The generator's sentences for the event and the echo each figure takes. */
-function useFrankencoinProse({ ctx, txHash, blockNumber, timestamp, eventId }: FrankencoinEventExplainerProps) {
+function useFrankencoinProse(
+  { ctx, txHash, blockNumber, timestamp, eventId }: FrankencoinEventExplainerProps,
+  read: FrankencoinEventRead | null,
+) {
   const coords: FrankencoinCoords = { txHash, blockNumber, position: ctx.position, hub: ctx.hub };
-  // The same receipt read the opened grid makes; one request serves both.
-  const { read } = useFrankencoinEventRead(ctx, txHash, eventId);
   const facts = useFrankencoinPageFacts();
-  const dMint = ctx.minted != null && ctx.mintedBefore != null ? num(ctx.minted) - num(ctx.mintedBefore) : 0;
-  const split = frankencoinZchfSplit(read, dMint, ctx.hub);
-  const prose = frankencoinEventProse({ ctx, read, split, facts, timestamp, txHash, eventId, blockNumber });
+  const { prose, runs } = frankencoinSaid({ ctx, read, facts, timestamp, txHash, eventId, blockNumber });
   const echo = (key: FrankencoinEchoKey) => echoFor(key, ctx, coords, prose.values, read);
-  return { runs: frankencoinExplanationRuns(prose), echo };
+  return { runs, echo };
 }
 
 /** The Explanation's first sentence as printed (the first run's first), for
  *  the event page's title (rails-ops decision 0045, "Ruled since"). */
 export function FrankencoinExplainerLead(props: FrankencoinEventExplainerProps) {
-  const { runs, echo } = useFrankencoinProse(props);
+  const { read } = useFrankencoinEventRead(props.ctx, props.txHash, props.eventId);
+  const { runs, echo } = useFrankencoinProse(props, read);
   const lead = runs[0]?.sentences[0];
   return lead ? <ProseSentenceText s={lead} echo={echo} holderOf="frankencoin" /> : null;
 }
 
 export function FrankencoinEventExplainer(props: FrankencoinEventExplainerProps) {
-  const { runs, echo } = useFrankencoinProse(props);
+  // The same receipt read the opened grid makes; one request serves both.
+  const { read } = useFrankencoinEventRead(props.ctx, props.txHash, props.eventId);
+  return <FrankencoinExplanation {...props} read={read} />;
+}
+
+/** The bullets with the event's read in hand; null while it is out. */
+export function FrankencoinExplanation({
+  read,
+  ...props
+}: FrankencoinEventExplainerProps & { read: FrankencoinEventRead | null }) {
+  const { runs, echo } = useFrankencoinProse(props, read);
   const items = runs.flatMap((run, r) =>
     run.sentences.flatMap((s, i) => {
       if (props.leadOnTitle && r === 0 && i === 0) return [];

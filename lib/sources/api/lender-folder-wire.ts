@@ -20,6 +20,7 @@
 // file the asset under. So each `/timeline` and `/timeline/folder` proxy passes
 // its folders through here.
 
+import { makerActionName } from "@/lib/makerdao/action-names";
 import { ilkDebtMeta, ilkToCollateralSymbol } from "@/lib/makerdao/asset-catalog";
 import { MAPLE_SHARE_DECIMALS, maplePoolOf } from "@/lib/maple/asset-catalog";
 import type { Erc20Meta } from "@/lib/sources/chain/erc20-meta";
@@ -43,7 +44,20 @@ function withLegs(folder: UpstreamFolder, resolve: FolderAssetResolver): ServedF
   };
 }
 
-/** A MakerDAO folder as the page reads it, named from the vault's ilk. */
+/** The legs drawn under their token's symbol and filed under none: a vault or a
+ *  Morpho market is one fixed pair, so its page has no asset menu (`ASSET_MENU`,
+ *  lib/shared/event-filter-helpers.ts). */
+const filedUnderNone = (folder: ServedFolder): ServedFolder => ({
+  ...folder,
+  legs: folder.legs.map(({ symbol, ...leg }) => ({
+    ...leg,
+    symbol: null,
+    ...(symbol ? { displaySymbol: symbol } : {}),
+  })),
+});
+
+/** A MakerDAO folder as the page reads it: its legs named from the vault's ilk,
+ *  its events' kinds as the page files each event (`getEventActionKey`). */
 export function makerServedFolder(folder: UpstreamFolder, ilk: string | null): ServedFolder {
   const resolve: FolderAssetResolver = {
     symbol: (key) =>
@@ -56,7 +70,14 @@ export function makerServedFolder(folder: UpstreamFolder, ilk: string | null): S
             : undefined,
     decimals: (key) => (key === "collateral" ? INK_DECIMALS : key === "debtDai" ? RAD_DECIMALS : undefined),
   };
-  return withLegs(folder, resolve);
+  const served = filedUnderNone(withLegs(folder, resolve));
+  const name = (key: string) => makerActionName(key, ilk ? ilkDebtMeta(ilk).symbol : "DAI");
+  return {
+    ...served,
+    counts: served.counts.map((c) => ({ ...c, key: name(c.key) })),
+    cells: served.cells?.map((c) => ({ ...c, kind: name(c.kind) })) ?? served.cells,
+    ...(served.shape ? { shape: served.shape.map(name) } : {}),
+  };
 }
 
 /** A Morpho folder as the page reads it. A token whose decimals did not load
@@ -76,7 +97,7 @@ export function morphoServedFolder(
       return m && !m.unresolved ? m.decimals : undefined;
     },
   };
-  const served = withLegs(folder, resolve);
+  const served = filedUnderNone(withLegs(folder, resolve));
   // A liquidation run's debt leg names who repaid it (MORPHO_LIQUIDATION_REPAID_VERB).
   return served.kind === "liquidation"
     ? {
@@ -90,15 +111,20 @@ export function morphoServedFolder(
 const SHARES_PREFIX = "shares:";
 
 /** A Maple folder as the page reads it: a pool key is filed under its funds
- *  asset, at the asset's decimals. */
+ *  asset, at the asset's decimals. A share leg is filed under that asset too, as
+ *  its events are, and drawn as the pool's share token. */
 export function mapleServedFolder(folder: UpstreamFolder): ServedFolder {
   const shares = (key: string) => (key.startsWith(SHARES_PREFIX) ? key.slice(SHARES_PREFIX.length) : null);
   const resolve: FolderAssetResolver = {
-    symbol: (key) => {
-      const pool = shares(key);
-      return pool != null ? maplePoolOf(pool).symbol : maplePoolOf(key).assetSymbol;
-    },
+    symbol: (key) => maplePoolOf(shares(key) ?? key).assetSymbol,
     decimals: (key) => (shares(key) != null ? MAPLE_SHARE_DECIMALS : maplePoolOf(key).decimals),
   };
-  return withLegs(folder, resolve);
+  const served = withLegs(folder, resolve);
+  return {
+    ...served,
+    legs: served.legs.map((leg) => {
+      const pool = shares(leg.asset);
+      return pool != null ? { ...leg, displaySymbol: maplePoolOf(pool).symbol, drawnMark: true as const } : leg;
+    }),
+  };
 }

@@ -39,7 +39,7 @@ const branchOf: LiquityForkDeployment["branch"] = (symbol) => {
   );
 };
 
-const DEPLOYMENT: LiquityForkDeployment = {
+export const EBISU_DEPLOYMENT: LiquityForkDeployment = {
   family: "ebisu",
   words: EBISU_FORK,
   debtSymbol: DEBT_SYMBOL,
@@ -57,5 +57,5 @@ export interface EbisuEventCardProps {
 }
 
 export function EbisuEventCard({ event, isLast, eventNumber }: EbisuEventCardProps) {
-  return <LiquityForkEventCard event={event} isLast={isLast} eventNumber={eventNumber} fork={DEPLOYMENT} />;
+  return <LiquityForkEventCard event={event} isLast={isLast} eventNumber={eventNumber} fork={EBISU_DEPLOYMENT} />;
 }

@@ -73,6 +73,7 @@ import {
 } from "@/lib/liquity-v1/use-event-read";
 import { exactAbs, formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
+import { liquityV1EventPrice, liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 
 const P = ({ info, value, children }: { info?: Provenance; value?: string; children: ReactNode }) =>
   info ? (
@@ -84,19 +85,6 @@ const P = ({ info, value, children }: { info?: Provenance; value?: string; child
   );
 
 const EPS = 1e-9;
-
-/** The event's price: the row's capture where it has one, else the receipt read's. */
-export function liquityV1EventPrice(ctx: LiquityV1Context, read: LiquityV1EventRead | null): number | null {
-  const captured = ctx.priceAtBlock?.usd;
-  if (captured != null && captured > 0) return captured;
-  return read?.priceUsd != null && read.priceUsd > 0 ? read.priceUsd : null;
-}
-
-/** That price's digits, where its source holds them. */
-export function liquityV1EventPriceExact(ctx: LiquityV1Context, read: LiquityV1EventRead | null): string | undefined {
-  const captured = ctx.priceAtBlock;
-  return captured != null && captured.usd > 0 ? captured.exact : read?.priceExact;
-}
 
 function buildV1LiquidationForensics(
   ctx: LiquityV1Context,

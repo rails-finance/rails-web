@@ -17,7 +17,6 @@ import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
 import { CollSurplusCtx } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-event-card";
-import { liquityV1EventPriceExact } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
 import { LIQUITY_V1_READ_AFTER } from "@/components/protocol/liquity-v1/read-after";
 import { liquityV1Exports } from "@/components/protocol/liquity-v1/liquity-v1-export-menu";
 import { LiquityV1FirstView } from "@/components/protocol/liquity-v1/liquity-v1-first-view";
@@ -25,11 +24,15 @@ import { LiquityV1TroveLinkRow } from "@/components/protocol/liquity-v1/liquity-
 import { LiquityV1PositionNotice } from "@/components/protocol/liquity-v1/liquity-v1-position-notice";
 import { COLLATERAL_ADDRESS } from "@/lib/liquity-v1/asset-catalog";
 import { liquityV1RedemptionOutcome } from "@/lib/liquity-v1/economics-explanation";
+import { liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 import { eventPriceProv } from "@/lib/liquity-v1/event-provenance";
 import { liquityV1Modal } from "@/lib/liquity-v1/event-templates";
 import { liquityV1Explorer } from "@/lib/liquity-v1/explorer";
+import { tellLiquityV1Event } from "@/lib/liquity-v1/export-events";
 import { protocolPriceProv } from "@/lib/liquity-v1/position-provenance";
 import { LIQUITY_V1_REDEMPTION_RUNS } from "@/lib/liquity-v1/timeline-runs";
+import { heldLiquityV1EventRead } from "@/lib/liquity-v1/use-event-read";
+import { readExportPage } from "@/lib/shared/export-page";
 import { LiquityV1FlowsNote } from "@/lib/shared/liquity-flows-explanation";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
@@ -141,6 +144,8 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
     </CollSurplusCtx.Provider>
   );
 
+  const credited = surplus && closingTx ? { ...surplus, tx: closingTx } : null;
+  const lifePath = `/ethereum/liquity-v1/${wallet}${view?.epoch != null ? `?epoch=${view.epoch}` : ""}`;
   const named = { noun: POSITION_NOUN["liquity-v1"], id: wallet };
   const identityText = () => positionTitle("Liquity V1", named);
   const menu = view && (
@@ -150,9 +155,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
         leading: () => (
           <>
             <SavePositionRow identityText={identityText} name={positionName(named).text} noun={named.noun} />
-            <LiquityV1TroveLinkRow
-              pagePath={`/ethereum/liquity-v1/${wallet}${view.epoch != null ? `?epoch=${view.epoch}` : ""}`}
-            />
+            <LiquityV1TroveLinkRow pagePath={lifePath} />
           </>
         ),
         exports: liquityV1Exports({
@@ -163,6 +166,19 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
           csvFilename: `liquity-v1-${wallet.slice(0, 10)}-activity.csv`,
           fetchAllEvents: t.whole ? undefined : t.fetchAllHistory,
           claimRow: t.claimRow,
+          surplus: credited,
+          page: () => ({
+            ...readExportPage(
+              t.tl,
+              tellLiquityV1Event({
+                readOf: heldLiquityV1EventRead,
+                focus: flows.focus,
+                ownerOutcome: t.ownerOutcome,
+                surplus: credited,
+              }),
+            ),
+            url: `${window.location.origin}${lifePath}`,
+          }),
           history: markdownHistoryScope(historyWindow, events),
           scopeNote: exportScopeNote(historyWindow, events, "this wallet's whole history"),
         }),

@@ -12,7 +12,7 @@
 // The index follows a position's collateral and borrowing; a supply is read
 // from the live chain lane alone.
 
-import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider, unseenDebtOf } from "@/components/shared/unlisted-debt-context";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState } from "react";
@@ -45,7 +45,7 @@ import {
   TIMELINE_WINDOW_ROWS,
   type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
-import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { exportScopeNote, markdownHistoryScope, markdownPreviousOf } from "@/lib/shared/markdown-history";
 import { fetchMorphoPosition, type MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
@@ -78,6 +78,10 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { lltvTag, positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { morphoExports } from "@/components/protocol/morpho/morpho-export-menu";
+import { heldMorphoAtBlock } from "@/hooks/useMorphoAtBlock";
+import { tellMorphoEvent } from "@/lib/morpho/export-events";
+import { morphoNeighbours } from "@/lib/morpho/timeline-neighbours";
+import { heldTimeline, readExportPage } from "@/lib/shared/export-page";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -463,12 +467,14 @@ export default function MorphoPositionView({
     });
   }, [liveView, supplyOnly, morphoEvents, positionId]);
 
+  const exportScope = markdownHistoryScope(historyWindow, morphoEvents, servedFolders);
   // The heading menu's export shapes; none while the index misses the events
   // that opened or emptied the position.
   const exports =
     liveView && !indexBehind
       ? morphoExports({
           view: liveView,
+          whole: indexView,
           chain,
           suppliesOnly: supplyOnly != null,
           events: morphoEvents,
@@ -476,7 +482,18 @@ export default function MorphoPositionView({
           // A folder's members are not in `morphoEvents`, so a grouped page
           // reads the whole history for the CSV as a windowed one does.
           fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
-          history: markdownHistoryScope(historyWindow, morphoEvents, servedFolders),
+          history: exportScope,
+          page: () =>
+            readExportPage(
+              heldTimeline(morphoEvents, exportScope),
+              tellMorphoEvent({
+                marketAt: (block) =>
+                  heldMorphoAtBlock(splitMorphoPositionId(positionId).market, block, MAINNET_CHAIN_ID),
+                neighbours: morphoNeighbours(morphoEvents, servedFolders),
+                previousOf: markdownPreviousOf(morphoEvents, exportScope),
+                unlisted: unseenDebtOf(unlisted, "position"),
+              }),
+            ),
           scopeNote: exportScopeNote(historyWindow, morphoEvents, "this position's whole history", servedFolders),
         })
       : null;

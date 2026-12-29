@@ -17,6 +17,7 @@ const ROOT = ${JSON.stringify(ROOT)};
 const EXT = [".ts", "/index.ts", ".mjs", ".js"];
 export async function resolve(spec, ctx, next) {
   if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
+  if (spec === "next/server") return next("next/server.js", ctx);
   let s = spec;
   if (s.startsWith("@/")) s = new URL(s.slice(2), ROOT).href;
   if (s.startsWith(".") || s.startsWith("file:")) {
