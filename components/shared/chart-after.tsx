@@ -18,11 +18,15 @@ import {
 import { isAt, type AfterRead } from "@/lib/shared/after-event";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
+/** The page asks for nothing at this event, so the day's close stands. */
+export const UNASKED = { status: "unasked" } as const;
+
 /** A family's read of the account around an event, the one its Figures make. */
 export interface ReadAfter {
-  /** The read of `event`, a hook: null while it is under way, for no event,
-   *  and where the page reads nothing. The same answer is the same object. */
-  useRead: (event: BaseActivityEvent | null) => AfterRead | null;
+  /** The read of `event`, a hook: null while it is under way and for no
+   *  event, `UNASKED` where the page does not read this one. The same answer
+   *  is the same object. */
+  useRead: (event: BaseActivityEvent | null) => AfterRead | typeof UNASKED | null;
   /** The answer is in hand. */
   held: (event: BaseActivityEvent) => boolean;
 }
@@ -38,6 +42,7 @@ export interface AfterTarget {
 }
 
 const SETTLE_MS = 300;
+const READING = { status: "reading" } as const;
 
 interface Props {
   /** The row at a place, by the ids it holds; null where it is no event. */
@@ -77,13 +82,15 @@ function Reader({ find, pane, read }: Props & { pane: EventPane; read: ReadAfter
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asks, key]);
   const why = event ? null : (target?.why ?? null);
+  // An event to come, or its answer. A group cut short of its last has neither.
+  const waits = event != null || (target != null && target.event == null && target.ask != null);
   const tx = at?.tx ?? null;
   const ts = at?.to ?? 0;
   const hi = at?.hi ?? 0;
   useLayoutEffect(() => {
-    const said = why != null ? ({ status: "none", why } as const) : got;
-    pane.set({ after: key != null && said ? { tx, ts, hi, read: said } : null });
-  }, [pane, key, tx, ts, hi, got, why]);
+    const said = why != null ? ({ status: "none", why } as const) : (got ?? (waits ? READING : null));
+    pane.set({ after: key != null && said && said.status !== "unasked" ? { tx, ts, hi, read: said } : null });
+  }, [pane, key, tx, ts, hi, got, why, waits]);
   useEffect(() => () => pane.set({ after: null }), [pane]);
   return null;
 }

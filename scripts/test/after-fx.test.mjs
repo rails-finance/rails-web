@@ -29,7 +29,7 @@ test("a rebalance takes the read's balances at the anchor price, and nothing wit
   // 1.280092 stETH × 2,778.6247 = 3,556.90 against 3,129.49 fxUSD.
   const { after, unread } = row("sample", 21762700);
   assert.deepEqual(held(after), [3556.9, 3129.49]);
-  assert.deepEqual(unread, { status: "none", why: "position not read" });
+  assert.deepEqual(unread, { status: "none", why: "the position after this event was not read" });
 });
 
 test("a liquidation that emptied the position leaves 0 on both sides, and no asset", () => {
@@ -51,12 +51,12 @@ test("no price and no balance keep the day's close, each with its reason", () =>
   const all = Object.values(got.rows).flat();
   assert.ok(got.rows.unpriced.some((r) => r.after.unpriced?.[0] === "stETH"));
   for (const r of all.filter((r) => r.kind === "transfer"))
-    assert.deepEqual(r.after, { status: "none", why: "not stated by this event" });
+    assert.deepEqual(r.after, { status: "none", why: "this event does not state the position after it" });
 });
 
 test("the balances are the block's: they stand after its last transaction and keep the day's close before it", () => {
   assert.equal(got.twice, "this transaction");
-  assert.deepEqual(got.earlier, { status: "none", why: "several transactions at once" });
+  assert.deepEqual(got.earlier, { status: "none", why: "the position has several transactions in its block" });
   assert.deepEqual(held(got.later), [5206.72, 3054.21]);
   assert.equal(got.later.of, undefined);
   // Two keepers' rebalances in block 22,012,484: the second has the totals.
@@ -71,5 +71,5 @@ test("the balances are the block's: they stand after its last transaction and ke
 test("an earlier event of the last transaction states the block's end, and nothing without the read", () => {
   const [read, missed] = got.partway;
   assert.deepEqual(held(read), [5206.72, 3054.21]);
-  assert.deepEqual(missed, { status: "none", why: "position not read" });
+  assert.deepEqual(missed, { status: "none", why: "the position after this event was not read" });
 });

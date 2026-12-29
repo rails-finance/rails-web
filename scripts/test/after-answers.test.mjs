@@ -48,6 +48,6 @@ test("spark: 2 WETH at $3,000 and 1,500.5 DAI owed, from the position read aroun
 
 test("spark: a sample with no position reads says so", opts, async () => {
   const { page, says } = await open("sparkUnread");
-  await says("position not read");
+  await says("the position after this event was not read");
   await page.close();
 });

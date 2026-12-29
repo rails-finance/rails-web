@@ -17,7 +17,7 @@ import { isForkBatchRow } from "./liquity-fork-state-stats";
 export function forkAfter(event: BaseActivityEvent, debtSymbol: string): AfterRead {
   const ctx = isEbisuEvent(event) || isAsymmetryEvent(event) ? event.context.data : null;
   // A batch manager's rows carry no balance of the Trove.
-  if (!ctx || isForkBatchRow(ctx)) return { status: "none", why: "not stated by this event" };
+  if (!ctx || isForkBatchRow(ctx)) return { status: "none", why: "this event does not state the position after it" };
   const { collateral, debt } = forkTotals(ctx, debtSymbol, event.blockNumber);
   if (collateral?.cents == null) return { status: "none", unpriced: [ctx.collateralSymbol] };
   const held = (symbol: string, amount: number, usd: number) => (amount > 0 ? [{ symbol, amount, usd }] : []);

@@ -18,15 +18,24 @@ export interface PlaceAt {
   to: number;
 }
 
-/** The Chart tab states the position right after the event, or a run's last;
- *  or keeps the day's close, and `why`. */
-export interface PlaceAfter {
-  why: string | null;
-  /** What the event is a part of, where the position is right after that. */
-  of?: string;
-  /** What the collateral's figure leaves out ("without MORPHO"). */
-  without?: string;
-}
+/** What the Chart tab states of the selected event, or of a run's last: the
+ *  position right after it, or the day's close, and `why`. "reading" until the
+ *  page knows which. */
+export type PlaceAfter =
+  | "reading"
+  | {
+      why: string | null;
+      /** What the event is a part of, where the position is right after that. */
+      of?: string;
+      /** What the collateral's figure leaves out ("without MORPHO"). */
+      without?: string;
+    };
+
+/** What the charts show, as a sentence under the date they stand by. `word` is
+ *  a day's, or the last point's ("Today", "As of 7 Dec '26"). */
+export const chartShows = (word: string) =>
+  `Chart shows ${word.replace(/^As of /, "").replace(/^(Today|Close|Last)\b/, (w) => (w === "Today" ? "today" : `the ${w.toLowerCase()}`))}`;
+const DAYS_CLOSE = "Chart shows the day’s close";
 
 /** Whether the event, or the whole run, is older than the first day drawn. */
 export const beforeStart = (at: PlaceAt | null, start: number) => at != null && utcDay(at.to) < start;
@@ -35,9 +44,9 @@ export const beforeStart = (at: PlaceAt | null, start: number) => at != null && 
  *  under it are one event's. The Chart and activity tabs draw the cursor's
  *  day, `word`, with `start` the first day drawn (absolute UTC); at today
  *  (`day` null, a closed position's `last` day)
- *  they keep the event's date. `note` says what the figures are
- *  where the event's own are not drawn: today's, the day's last, or, for an
- *  event before the first day, that day's. Every other tab describes the
+ *  they keep the event's date. `note` says what the chart shows where that is
+ *  not the position right after the event: today, the day's close, or, for an
+ *  event before the first day, that day. Every other tab describes the
  *  selected event, or its run. */
 export function placeWords(
   at: PlaceAt | null,
@@ -49,46 +58,36 @@ export function placeWords(
     last = null,
     after = null,
   }: { start?: number | null; last?: number | null; after?: PlaceAfter | null } = {},
-): { word: string; time: number | null; note?: string; without?: string } {
+): { word: string; time: number | null; note?: string } {
   // One transaction drawn as one card has its moment, as an event does.
   const run = at != null && at.ts == null;
   const own = at && (run ? daySpan(at.from, at.to) : dayStamp(at.ts!));
   if (tab !== "chart" && tab !== "activity") return own ? { word: own, time: at!.ts } : { word, time: null };
   if (!at || !own) return { word, time: null };
   if (tab === "chart" && after) {
-    const drawn = day == null && word === "Today" ? "figures at today" : "at the day’s close";
-    if (after.why != null) return { word: own, time: null, note: `${drawn}: ${after.why}` };
-    const without = after.without ? { without: after.without } : {};
-    return run
-      ? { word: own, time: null, note: `after its last event, ${formatTimestamp(at.to)}`, ...without }
-      : { word: own, time: at.ts, ...(after.of ? { note: `after ${after.of}` } : {}), ...without };
+    if (after === "reading") return { word: own, time: null };
+    if (after.why != null) {
+      const shown = day == null && last == null ? chartShows(word) : closeOf(run);
+      const why = run ? after.why.replace("this event", "its last event") : after.why;
+      return { word: own, time: null, note: `${shown}; ${why}` };
+    }
+    const out = after.without?.replace(/^without /, "leaves out ");
+    const part = !run && after.of ? `Chart shows the position after ${after.of}` : null;
+    const note = part ? (out ? `${part} and ${out}` : part) : out && `Chart ${out}`;
+    return { word: own, time: at.ts, ...(note ? { note } : {}) };
   }
   if (day == null) {
-    if (word === "Today") return { word: own, time: null, note: "figures at today" };
-    const closing = tab !== "activity" && !run && utcDay(at.ts!) === last;
-    return { word: own, time: null, ...(closing ? { note: "at the day’s close" } : {}) };
+    if (last == null) return { word: own, time: null, note: chartShows(word) };
+    if (tab === "activity") return { word: own, time: null };
+    return { word: own, time: null, note: utcDay(at.to) === last ? closeOf(run) : chartShows(dayStamp(last * DAY)) };
   }
   if (start != null && beforeStart(at, start))
-    return { word: own, time: null, ...(tab !== "activity" ? { note: `figures at ${dayStamp(start * DAY)}` } : {}) };
-  if (run) return { word: own, time: null };
-  const close = tab !== "activity" && utcDay(at.ts!) === day;
-  return { word, time: null, ...(close ? { note: "at the day’s close" } : {}) };
+    return { word: own, time: null, ...(tab !== "activity" ? { note: chartShows(dayStamp(start * DAY)) } : {}) };
+  const close = tab !== "activity" && utcDay(at.to) === day ? { note: closeOf(run) } : {};
+  return { word: run ? own : word, time: null, ...close };
 }
 
-/** The line under an event's date where the charts stand over its figures: the
- *  moment they show, from the Chart tab's words for it (a time there is the
- *  event's), and `pressed` the day read on them. A group's charts stand on
- *  its last day until its last event is read. */
-export function chartsNote(
-  { time, note, without }: { time: number | null; note?: string; without?: string },
-  pressed: string | null,
-  onGroupsLastDay = false,
-): string | null {
-  const said = note ?? (time != null ? "right after this event" : onGroupsLastDay ? "at its last day’s close" : null);
-  if (said == null) return null;
-  if (pressed) return `charts at ${pressed}`;
-  return `charts ${said.replace(/^figures /, "")}${without ? `, ${without}` : ""}`;
-}
+const closeOf = (run: boolean) => (run ? "Chart shows the last day’s close" : DAYS_CLOSE);
 
 /** "12 Sep – 12 Oct '25", or "17 – 20 Dec '26" in one month: a run's first
  *  and last day. */

@@ -24,7 +24,7 @@ test("a load asks for nothing, and each pressed event is asked for once", opts, 
   assert.deepEqual(await t("asked"), ["e1", "e2"]);
   assert.equal(await t("said"), "waiting");
   await t("fail");
-  assert.equal(await t("said"), "position not read");
+  assert.equal(await t("said"), "the position after this event was not read");
   assert.deepEqual(await t("asked"), ["e1", "e2"]);
   await page.close();
 });
@@ -33,7 +33,9 @@ test("the event a link landed on is not asked for until another was pressed", op
   const { page, t } = await open("e1");
   await t("show", "e1");
   assert.deepEqual(await t("asked"), []);
+  assert.equal(await t("said"), "unasked");
   await t("show", "e2");
+  assert.equal(await t("said"), "waiting");
   await t("show", "e1");
   assert.deepEqual(await t("asked"), ["e2", "e1"]);
   await page.close();
@@ -45,5 +47,6 @@ test("an event the list's scroll chooses is not asked for", opts, async () => {
   await t("show", "e1");
   await t("show", "e2");
   assert.deepEqual(await t("asked"), []);
+  assert.equal(await t("said"), "unasked");
   await page.close();
 });

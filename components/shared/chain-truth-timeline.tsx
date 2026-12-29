@@ -2677,9 +2677,9 @@ function ChainTruthTimelineBody({
     if (row.kind === "run") return { event: last(row.events) };
     const { folder } = row;
     const got = folders.stateOf(folder.responseId);
-    if (got?.status === "error") return { event: null, why: "its events not read" };
+    if (got?.status === "error") return { event: null, why: "its events were not read" };
     if (got?.status === "ready" && (got.pages?.newer || got.stale))
-      return { event: null, why: "last event not loaded" };
+      return { event: null, why: "its last event is not loaded" };
     return { event: last(membersHeld(row) ?? []), ask: () => folders.open(folder) };
   };
   const membersHeld = (row: Extract<(typeof rows)[number], { kind: "folder" }>) =>

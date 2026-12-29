@@ -15,7 +15,7 @@ import { skyTotalAfter } from "./sky-savings-sheet";
 
 /** The balance right after `event`, as its figures total it. */
 export function skyAfter(event: BaseActivityEvent): AfterRead {
-  if (!isSkySavingsEvent(event)) return { status: "none", why: "not stated by this event" };
+  if (!isSkySavingsEvent(event)) return { status: "none", why: "this event does not state the position after it" };
   const c = event.context.data;
   const total = skyTotalAfter(c);
   const amount = units(c.sharesAfter);

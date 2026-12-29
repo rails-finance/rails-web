@@ -28,7 +28,7 @@ export function spDepositAfter(
     return { usd, prov: info, assets: amount > 0 ? [{ symbol: u.symbol, amount, usd }] : [] };
   };
   if (!row || !scales.collateral || !deposit?.totalAmount?.info || !coll?.totalAmount?.info)
-    return { status: "none", why: "not stated by this event" };
+    return { status: "none", why: "this event does not state the position after it" };
   return {
     status: "ready",
     sides: {

@@ -46,7 +46,7 @@ export function frankencoinAfter(
       },
     };
   const stated = coords && frankencoinStated(ctx, coords, held);
-  if (!stated) return { status: "none", why: "not stated by this event" };
+  if (!stated) return { status: "none", why: "this event does not state the position after it" };
   return {
     status: "ready",
     sides: {

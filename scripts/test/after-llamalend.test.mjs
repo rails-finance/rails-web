@@ -41,13 +41,13 @@ test("a market in another token states the same sum in it", () => {
 });
 
 test("a read that missed or has no price leaves the day's close, never one part alone", () => {
-  assert.deepEqual(got.missed, { status: "none", why: "position not read" });
+  assert.deepEqual(got.missed, { status: "none", why: "the position after this event was not read" });
   assert.deepEqual(got.unpriced, { status: "none", unpriced: ["WETH"] });
 });
 
 test("the read is of the block's end: one transaction's events share it, an earlier transaction has none", () => {
   assert.equal(got.twice, "this transaction");
-  assert.deepEqual(got.earlier, { status: "none", why: "several transactions at once" });
+  assert.deepEqual(got.earlier, { status: "none", why: "the position has several transactions in its block" });
 });
 
 const LEFT = {

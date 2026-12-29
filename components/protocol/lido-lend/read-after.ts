@@ -48,14 +48,14 @@ export function lidoLendAfter(
   unit: FlowUnit,
   others: ReadonlySet<string>,
 ): AfterRead | null {
-  if (!isLidoLendEvent(event)) return none("not stated by this event");
+  if (!isLidoLendEvent(event)) return none("this event does not state the position after it");
   const { data: row, riders = [], held } = event.context;
   const coords = { txHash: event.txHash, blockNumber: event.blockNumber, marketId: M.id, account: event.wallet };
   const sheet = lidoLendSheet(
     { row, steps: riders.map((r) => r.data), held, m: M, coords, label: event.actionLabel },
     null,
   );
-  if (!sheet || held?.unloaded) return none("not stated by this event");
+  if (!sheet || held?.unloaded) return none("this event does not state the position after it");
   // One side's Figures state no total for a position that holds another.
   const [first, second, third] = sheet.sides;
   if (others.has(event.id) || third || (second && second.side !== "debt")) return none(NO_TOTAL);

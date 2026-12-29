@@ -7,6 +7,7 @@ import { EventPaneRoot, useEventPane, type EventPane } from "@/components/shared
 import { ListPlaceLine, PlaceLine } from "@/components/shared/pane-place-line";
 import { usePaneSelect } from "@/components/shared/pane-select";
 import type { RowAnchor } from "@/components/shared/pane-scroll";
+import type { PlaceAfter } from "@/lib/shared/place-line";
 import type { PanePart } from "@/lib/shared/pane-tabs";
 import { TodayRow } from "@/components/shared/today-row";
 
@@ -34,9 +35,10 @@ interface PageProps {
   tab?: "chart" | "activity";
   /** Beside the timeline, or over it as on a phone. */
   over?: boolean;
+  after?: PlaceAfter;
 }
 
-function Page({ ids, today, strip, hides, chart, tab = "chart", over }: PageProps) {
+function Page({ ids, today, strip, hides, chart, tab = "chart", over, after }: PageProps) {
   const at = useEventPane();
   pane = at;
   useLayoutEffect(() => {
@@ -48,6 +50,7 @@ function Page({ ids, today, strip, hides, chart, tab = "chart", over }: PageProp
     "div",
     null,
     h("div", {
+      "data-place-head": "",
       ref: (el: HTMLElement | null) =>
         pane?.set({ ...(chart ? {} : { tab: "figures" as const }), today, slots: { place: el } }),
     }),
@@ -56,6 +59,7 @@ function Page({ ids, today, strip, hides, chart, tab = "chart", over }: PageProp
         drawnBy: "strip",
         ...(strip === "day" ? { word: "15 Nov '23", day: Math.floor(NOON / 86_400) } : { word: "Today", day: null }),
         start: 0,
+        after,
         steps: h("i", null, "strip"),
       }),
     h(ListPlaceLine, { last: ids.length > 0 ? anchor(ids[0]).top : null, hides }),
@@ -81,6 +85,7 @@ function Page({ ids, today, strip, hides, chart, tab = "chart", over }: PageProp
     flushSync(() => document.querySelector<HTMLElement>(`[data-flow-step="${dir}"]`)?.click()),
   read: () => ({
     lines: document.querySelectorAll("[data-strip-place]").length,
+    head: Math.round(document.querySelector("[data-place-head]")?.getBoundingClientRect().height ?? 0),
     note: document.querySelector("[data-strip-note]")?.textContent ?? null,
     word: document.querySelector<HTMLElement>("[data-strip-place]")?.innerText.replace(/\s+/g, " ").trim(),
     at: document.querySelector<HTMLElement>("[data-pane-at]")?.dataset.paneCard ?? "today",

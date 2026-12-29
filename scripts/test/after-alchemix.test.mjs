@@ -68,16 +68,16 @@ test("on every event the balances are its Figures', and the debt over the collat
 });
 
 test("where the Figures have no reading or no price the day's close stands, with the reason", () => {
-  assert.deepEqual(got.cases.unread, none("position not read"));
+  assert.deepEqual(got.cases.unread, none("the position after this event was not read"));
   assert.deepEqual(got.cases.noPrice, { status: "none", unpriced: ["mixUSDC"] });
   assert.equal(got.cases.emptiedNoPrice.sides.collateral.usd, 0);
-  assert.deepEqual(got.cases.twoTxs, none("several transactions at once"));
-  assert.deepEqual(got.cases.v2, none("not stated by this event"));
+  assert.deepEqual(got.cases.twoTxs, none("the position has several transactions in its block"));
+  assert.deepEqual(got.cases.v2, none("this event does not state the position after it"));
 });
 
 test("an event whose Figures state no total for want of the reading before has none on the chart", () => {
   assert.equal(got.cases.firstWithNoneBefore.totals, null);
-  assert.deepEqual(got.cases.firstWithNoneBefore.after, none("not stated by this event"));
+  assert.deepEqual(got.cases.firstWithNoneBefore.after, none("this event does not state the position after it"));
   // An event before with no reading leaves the balances after this one stated.
   const { totals, after } = got.cases.beforeUnread;
   near(after.sides.debt.assets[0].amount, totals[1]);

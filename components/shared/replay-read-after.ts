@@ -33,7 +33,7 @@ export function replayAfter(
   debtMissing: boolean,
 ): AfterRead {
   const state = states.get(id);
-  if (!state || !model) return { status: "none", why: "not stated by this event" };
+  if (!state || !model) return { status: "none", why: "this event does not state the position after it" };
   const moved = txEventsOf(events, id)?.events ?? [];
   const sideOf = (side: FlowSide) => ({
     total: cellOf(replayTotals(side, state, txMoves(model.buckets, moved, side)).after),
@@ -52,7 +52,9 @@ export function replayAfterOnce(
   debtMissing: boolean,
 ): AfterRead | null {
   if (flowModelStanding(focus) === "waiting") return null;
-  return states ? replayAfter(event.id, states, focus, debtMissing) : { status: "none", why: "position not read" };
+  return states
+    ? replayAfter(event.id, states, focus, debtMissing)
+    : { status: "none", why: "the position after this event was not read" };
 }
 
 export const useReplayReadAfter = (states: ReplayStates | null, focus: FlowFocusValue): ReadAfter =>

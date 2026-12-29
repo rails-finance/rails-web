@@ -44,7 +44,7 @@ function useMapleReadAfter(flows: Flows): ReadAfter {
   const { pool } = flows;
   return useMemo(() => {
     const after = (event: BaseActivityEvent): AfterRead | null => {
-      if (!isMapleEvent(event)) return { status: "none", why: "not stated by this event" };
+      if (!isMapleEvent(event)) return { status: "none", why: "this event does not state the position after it" };
       const c = event.context.data;
       // The chart is about to draw this event's pool.
       if (!unit || c.pool !== pool) return null;

@@ -11,7 +11,7 @@ import { useLlamalendReadAfter } from "@/components/protocol/llamalend/read-afte
 import { useMorphoReadAfter } from "@/components/protocol/morpho/read-after";
 import { lidoLendPageParts } from "@/lib/lido-lend/rows";
 import { buildFxTimeline } from "@/lib/sources/api/fx-timeline";
-import type { AfterRead } from "@/lib/shared/after-event";
+import type { ReadAfter } from "@/components/shared/chart-after";
 import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import alchemix from "../fixtures/alchemix-position-page/sample.json";
@@ -24,14 +24,15 @@ import sample from "../fixtures/morpho-position-page/sample.json";
 // The withdrawal that empties the position: it needs no price.
 const event = (sample.timeline.events as unknown as BaseActivityEvent[]).findLast((e) => e.blockNumber === 25122785)!;
 const nft = (fluid.events as unknown as BaseActivityEvent[]).at(-1)!;
-let read: AfterRead | null = null;
-let fluidRead: AfterRead | null = null;
-let alchemixRead: AfterRead | null = null;
+type Answer = ReturnType<ReadAfter["useRead"]>;
+let read: Answer = null;
+let fluidRead: Answer = null;
+let alchemixRead: Answer = null;
 const opened = (alchemix.timeline.events as unknown as BaseActivityEvent[]).findLast(
   (e) => e.actionType === "deposit",
 )!;
 const LIDO_ROWS: [] = [];
-let lidoRead: AfterRead | null = null;
+let lidoRead: Answer = null;
 // The liquidation that emptied the position: it needs no price.
 const liquidated = lidoLendPageParts(
   lido.positionId.split("-")[1],
@@ -41,10 +42,10 @@ const liquidated = lidoLendPageParts(
 // A repayment, whose row holds its balances and its price.
 const fxEvents = buildFxTimeline(fx.timeline as never).events;
 const repaid = fxEvents.find((e) => e.blockNumber === 23846336)!;
-let fxRead: AfterRead | null = null;
+let fxRead: Answer = null;
 // Without its owner's address there is no read to make: the miss.
 const loanEvents = llamalend.timeline.events as unknown as BaseActivityEvent[];
-let llamalendRead: AfterRead | null = null;
+let llamalendRead: Answer = null;
 const AROUND = {
   decimals: 6,
   before: new Map(),

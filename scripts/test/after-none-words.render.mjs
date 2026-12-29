@@ -48,6 +48,6 @@ process.stdout.write(
     ),
     unitNever: noneWords(read("MORPHO"), chart({ MORPHO: [[10, Number.NaN]] }, grains)),
     notDrawn: noneWords(read("LINK"), chart(some)),
-    other: noneWords({ status: "none", why: "position not read" }, chart(some)),
+    other: noneWords({ status: "none", why: "the position after this event was not read" }, chart(some)),
   }),
 );

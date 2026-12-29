@@ -68,7 +68,7 @@ export const collUsdAfterProv = (sym: string, coll: number, price: number, block
 /** The Trove right after `event`, as its figures total it. */
 export function troveAfter(event: BaseActivityEvent): AfterRead {
   if (!isLiquityEvent(event) || !event.context.data.stateAfter)
-    return { status: "none", why: "not stated by this event" };
+    return { status: "none", why: "this event does not state the position after it" };
   const ctx = event.context.data;
   const block = event.blockNumber;
   const [sym, debtSym] = [ctx.collateralType, ctx.assetType ?? "BOLD"];

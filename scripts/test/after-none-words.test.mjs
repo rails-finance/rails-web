@@ -14,18 +14,18 @@ const got = JSON.parse(
 );
 
 test("an asset the chart values on another day has no price at this event", () => {
-  assert.equal(got.later, "no price for MORPHO at this event");
-  assert.equal(got.today, "no price for MORPHO at this event");
-  assert.equal(got.unitLater, "no price for MORPHO at this event");
-  assert.equal(got.oneOfTwo, "no price for WETH and MORPHO at this event");
+  assert.equal(got.later, "there is no price for MORPHO at this event");
+  assert.equal(got.today, "there is no price for MORPHO at this event");
+  assert.equal(got.unitLater, "there is no price for MORPHO at this event");
+  assert.equal(got.oneOfTwo, "there is no price for WETH and MORPHO at this event");
 });
 
 test("an asset the chart never values has no price", () => {
-  assert.equal(got.never, "no price for MORPHO");
-  assert.equal(got.unitNever, "no price for MORPHO");
+  assert.equal(got.never, "there is no price for MORPHO");
+  assert.equal(got.unitNever, "there is no price for MORPHO");
 });
 
 test("an asset the chart does not hold is said of the event alone, and any other reason stands as it is", () => {
-  assert.equal(got.notDrawn, "no price for LINK at this event");
-  assert.equal(got.other, "position not read");
+  assert.equal(got.notDrawn, "there is no price for LINK at this event");
+  assert.equal(got.other, "the position after this event was not read");
 });

@@ -24,7 +24,7 @@ const Answer = ({ after, event }: { after: ReadAfter; event: BaseActivityEvent }
     ? "waiting"
     : got.status === "none"
       ? "why" in got && got.why
-      : [got.sides.collateral, got.sides.debt].map((s) => s?.usd).join(" ");
+      : got.status === "ready" && [got.sides.collateral, got.sides.debt].map((s) => s?.usd).join(" ");
   return h("p", null, said);
 };
 let land: (n: number) => void = () => {};

@@ -44,12 +44,13 @@ export function blockTxs(events: readonly BaseActivityEvent[]): Map<number, Set<
 /** The position right after `event`, in the chart's unit. */
 export function alchemixAfter(event: BaseActivityEvent, around: AlchemixAround): AfterRead {
   // A V2 position's rows can stand on a V3 page.
-  if (!isAlchemistEvent(event)) return none("not stated by this event");
-  if ((around.txsAt.get(event.blockNumber)?.size ?? 1) > 1) return none("several transactions at once");
+  if (!isAlchemistEvent(event)) return none("this event does not state the position after it");
+  if ((around.txsAt.get(event.blockNumber)?.size ?? 1) > 1)
+    return none("the position has several transactions in its block");
   const { stateAtBlockFromReading: state, syntheticSymbol: sym, eventType } = event.context.data;
-  if (state?.status !== "stated") return none("position not read");
+  if (state?.status !== "stated") return none("the position after this event was not read");
   const stated = alchemixStated(state, around.before.get(event.blockNumber) ?? null, [eventType]);
-  if (!stated) return none("not stated by this event");
+  if (!stated) return none("this event does not state the position after it");
   const { atBlock, collateralRaw, debtRaw } = stated;
   const { unit, decimals, mytSymbol } = around;
   const coords = { ...around.coords, txHash: event.txHash, blockNumber: event.blockNumber };

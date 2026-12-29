@@ -8,7 +8,7 @@
 // chooses the event. The totals are its figures'.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReadAfter } from "@/components/shared/chart-after";
+import { UNASKED, type ReadAfter } from "@/components/shared/chart-after";
 import { useEventPaneState } from "@/components/shared/event-pane";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { replayAfter, replayAfterOnce, type ReplayStates } from "@/components/shared/replay-read-after";
@@ -42,14 +42,17 @@ export function useCompoundV2ReadAfter(
           read(event);
         }, [event, read, synced]);
         const got = event && stretches ? stretches.at(event.id) : null;
+        // As the effect above asks: not for a scroll's event, or the landing's.
+        const unasked =
+          event != null && stretches?.asked(event.id) === false && (synced || event.id === landed.current);
         return useMemo(() => {
           if (!event) return null;
           if (!got) return replayAfterOnce(event, states, focus, debtMissing);
-          if (got === "failed") return { status: "none", why: "position not read" };
-          if (typeof got === "string" || !got.ledger.states) return null;
+          if (got === "failed") return { status: "none", why: "the position after this event was not read" };
+          if (typeof got === "string" || !got.ledger.states) return unasked ? UNASKED : null;
           return replayAfter(event.id, got.ledger.states, got.focus, debtMissing);
           // The replay can land, or grow, with the event already chosen.
-        }, [event, got, debtMissing, states, focus]);
+        }, [event, got, unasked, debtMissing, states, focus]);
       },
     }),
     [states, focus, stretches],

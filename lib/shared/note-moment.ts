@@ -52,7 +52,7 @@ export function noteMoment(
   return on - start >= model.liveStop
     ? {
         none: "That day has not closed yet, so the page holds no balance for it.",
-        noClose: `no close yet for ${dayWord}`,
+        noClose: `No close yet for ${dayWord}`,
       }
-    : { none: "The page holds no balance for that day.", noClose: `no balance held for ${dayWord}` };
+    : { none: "The page holds no balance for that day.", noClose: `No balance held for ${dayWord}` };
 }
