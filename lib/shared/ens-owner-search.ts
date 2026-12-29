@@ -149,7 +149,7 @@ export function ownerSearchFetch<
   stored?: true;
   toParams: (filters: F, page: number) => P;
   fetch: (params: P) => Promise<R>;
-  read: (response: R) => { data: T[]; total: number };
+  read: (response: R) => { data: T[]; total: number; note?: string };
 }) {
   return {
     async fetchPage(
@@ -158,7 +158,7 @@ export function ownerSearchFetch<
       baseUrl?: string,
       signal?: AbortSignal,
       headers?: HeadersInit,
-    ): Promise<{ data: T[]; total: number }> {
+    ): Promise<{ data: T[]; total: number; note?: string }> {
       const hop = { baseUrl, signal, headers };
       const params = await ownerSearchParams(filters, cfg.param, (f) => cfg.toParams(f, page), hop);
       if (!params) return { data: [], total: 0 };

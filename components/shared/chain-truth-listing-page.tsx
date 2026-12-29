@@ -76,8 +76,9 @@ export interface ServerStrategy<T, F extends BaseListFilters, Ext = undefined> {
    *  when the driver builds the codec dims (first render, server render
    *  included), before any external state exists, so a builder must accept it. */
   dimensions: SerializableDimension<F>[] | ((filters: F, ext: Ext | undefined) => SerializableDimension<F>[]);
-  /** Map the selection + page onto a backend fetch; returns the slice + total. */
-  fetchPage: (filters: F, page: number) => Promise<{ data: T[]; total: number }>;
+  /** Map the selection + page onto a backend fetch; returns the slice + total,
+   *  and a note on the answer, for the count line and under an empty list. */
+  fetchPage: (filters: F, page: number) => Promise<{ data: T[]; total: number; note?: string }>;
   /** The total a staged selection would give, for the editors' "Show {n}"
    *  (ui-jobs 801), read with no effect on the page. Unset, the driver reads
    *  `fetchPage(draft, 1).total`, so a `fetchPage` that writes page state (a
@@ -164,6 +165,8 @@ interface ListingPageBase<T, F extends BaseListFilters, Ext = undefined> {
   initialItems?: T[];
   /** SSR total for the server tier (ignored by the memory tier). */
   initialTotal?: number;
+  /** The SSR answer's note, as `fetchPage` gives it. */
+  initialNote?: string;
   /** listKey() of the URL the server rendered `initialItems` for. On the server
    *  tier, the client skips its first fetch when the mount URL's key matches. */
   initialKey?: string;
@@ -262,6 +265,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   strategy,
   initialItems,
   initialTotal,
+  initialNote,
   initialKey,
   initialSearch,
   initialEnsOwner,
@@ -295,6 +299,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   const seeded = initialItems != null;
   const [fetched, setFetched] = useState<T[]>(initialItems ?? []);
   const [total, setTotal] = useState(initialTotal ?? 0);
+  const [answerNote, setAnswerNote] = useState(initialNote);
   const [loading, setLoading] = useState(!seeded);
   const [refreshing, setRefreshing] = useState(false);
   // Last fetch rejection — surfaced as <ListingUnavailable> (or the config's
@@ -428,12 +433,14 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
         if (cancelled) return;
         setFetched(res.data);
         setTotal(res.total);
+        setAnswerNote(res.note);
         setServerViewKey(listKey(dims, filters, defaults, page));
       })
       .catch((err) => {
         if (cancelled) return;
         setFetched([]);
         setTotal(0);
+        setAnswerNote(undefined);
         setError(err);
       })
       .finally(() => {
@@ -566,7 +573,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     strategy.kind === "server"
       ? {
           countNoun: line?.noun,
-          countNote: line?.note,
+          countNote: [line?.note, answerNote].filter(Boolean).join(" · ") || undefined,
           currentPage: page,
           totalPages: Math.max(1, Math.ceil(total / strategy.itemsPerPage)),
           totalCount: total,
@@ -653,6 +660,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
             : null) ??
           ensMiss ??
           emptyNote?.(filters) ??
+          answerNote ??
           undefined
         }
         identity={identity}
