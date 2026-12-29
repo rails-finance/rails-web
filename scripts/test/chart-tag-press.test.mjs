@@ -11,15 +11,17 @@ const [chromium, webkit] = await Promise.all([launch(), launch("webkit")]);
 test.after(() => Promise.all([chromium?.close(), webkit?.close()]));
 const some = chromium || webkit;
 const css = some ? await stylesheet(["../components", "../app", "../lib"]) : "";
-// Fluid's chart has the two sides' tags; a Liquity V2 Trove's has the price's
-// and the liquidation price's too, under a heading whose toggle draws the level.
+// Fluid's chart has the two sides' tags. The price's and the liquidation
+// price's are on a Liquity V2 Trove's saved page
+// (scripts/fixtures/liquity-v2-trove-page/sample.json), under Risk and limits,
+// below a heading whose toggle draws the level.
 const FAMILIES = ["fluid", "liquity-v2"];
 const js = {};
 const saved = {};
 for (const f of some ? FAMILIES : [])
   [js[f], saved[f]] = await Promise.all([bundle(`${f}-export.dom.tsx`), SAVED_PAGES[f].served("sample")]);
 const html = shell(css).replace("<head>", '<head><meta name="viewport" content="width=device-width">');
-const TAGS = "[data-flow-scale-label] [data-prov-pickable]";
+const TAGS = "[data-flow-scale-label] [data-prov-pickable]:visible";
 const RECEIPT = ".prov-inspect-pop";
 
 async function open(browser, viewport, hasTouch, family = "fluid") {
@@ -34,10 +36,9 @@ async function open(browser, viewport, hasTouch, family = "fluid") {
     await page.locator("[data-row-control]:visible").first().tap();
     await page.locator('[data-event-view="open"]').waitFor();
   }
-  // A Trove's page opens on its figures, its charts under a tab.
   if (family === "liquity-v2")
     await page
-      .locator('[role="tab"]:visible', { hasText: /^Chart$/ })
+      .locator('[role="tab"]:visible', { hasText: /^Risk and limits$/ })
       .first()
       .click();
   await page.locator(TAGS).first().waitFor({ state: "visible" });
