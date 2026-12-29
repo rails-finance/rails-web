@@ -329,6 +329,8 @@ test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one sta
     mixed,
     /Anyone but the borrower can repay USDT in full or up to 50% of another borrow, for collateral worth the repayment plus 8%\./,
   );
+  // Learn more follows the shortfall, whatever is warned of after it.
+  assert.match(v2Text(v2Notice(twoBorrows())), /the account is liquidatable now\. ?Learn more.*in a deprecated market/);
   const zeros = v2Notice(comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 }));
   // The stub states nothing past the line, the pause line included.
   assert.equal(behind(zeros), "");
@@ -767,6 +769,17 @@ test("908 fluid: the Ethereum page's notice past the threshold and past the max,
     behind(fluidEl(fluidChain(0.86))),
     "Anyone can liquidate the position, at a 3% penalty, until its ratio is back at 85%. Past 90% the vault can take all of it. Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.",
   );
+  // Learn more's three figures each carry a receipt.
+  const receipted = (node) =>
+    Array.isArray(node)
+      ? node.flatMap(receipted)
+      : React.isValidElement(node)
+        ? node.props.info
+          ? [node.props.children]
+          : receipted(node.props.children)
+        : [];
+  const { pastLine } = panes.FluidPositionNotice({ owes: true, chain: fluidChain(0.86), settled: true }).props;
+  assert.deepEqual(receipted(pastLine), ["3%", "85%", "90%"]);
   assert.match(fluidNotice(fluidChain(0.95)), /^The ratio is past 90%, so the vault can take the whole position now\./);
   assert.equal(fluidNotice(fluidChain(0.7)), "");
 });

@@ -24,14 +24,18 @@ export function PositionNotice({
   caution,
   lines,
   pastLine = null,
+  pastLineAfter,
 }: {
   caution: readonly NoticeSentence[];
   lines: readonly NoticeSentence[];
   /** Learn more's words after the warning: who can liquidate, how much and for what. */
   pastLine?: ReactNode;
+  /** The id of the warning they follow; the last one where it is not drawn. */
+  pastLineAfter?: string;
 }) {
   const registry = useReceiptRegistry();
   if (caution.length === 0 && lines.length === 0) return null;
+  const after = caution.find((s) => s.id === pastLineAfter) ?? caution.at(-1);
   return (
     <ProvReceiptsScope registry={registry} bounds={false}>
       <div className="space-y-3" data-position-notice="">
@@ -42,10 +46,10 @@ export function PositionNotice({
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1 text-sm leading-relaxed">
-              {caution.map((s, i) => (
+              {caution.map((s) => (
                 <p key={s.id} data-notice-line={s.id}>
                   {s.node}
-                  {pastLine && i === caution.length - 1 && (
+                  {pastLine && s === after && (
                     <>
                       {" "}
                       <PastLineMore text={pastLine} />

@@ -1,9 +1,9 @@
 "use client";
 
 // What a Compound V2 account's page states above its strip: a live read that
-// failed, a shortfall, with who may liquidate for what in Learn more, a borrow in a deprecated
-// market, collateral that backs nothing, what each supply counts for and
-// earns, and an asset with no price. The words are
+// failed, a shortfall, with who may liquidate for what in Learn more, a borrow
+// in a deprecated market, collateral that backs nothing, what each supply
+// counts for and earns, and an asset with no price. The words are
 // content/compound-v2/event-prose.yaml's `position_words`.
 
 import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
@@ -55,8 +55,7 @@ export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSenten
 
 /** Learn more's words on a shortfall: who may repay how much for what, and the
  *  pause Rails does not read. Without the close factor, the incentive or a
- *  debt, what a liquidator may do is not stated: which rule holds rests on
- *  every debt's market. */
+ *  debt, nothing is stated: which rule holds rests on every debt's market. */
 export function compoundV2PastText(chain: CompoundV2ChainResponse): string | null {
   const { borrowed, unread, deprecated } = borrows(chain);
   const { closeFactor, liquidationIncentive } = chain;
@@ -215,6 +214,7 @@ export function CompoundV2AccountNotice({ view, live }: { view: CompoundV2Positi
       caution={chain ? compoundV2PastLine(chain) : []}
       lines={lines}
       pastLine={chain ? compoundV2PastText(chain) : null}
+      pastLineAfter="shortfall"
     />
   );
 }

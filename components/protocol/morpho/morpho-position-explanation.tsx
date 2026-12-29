@@ -111,7 +111,7 @@ function pastLine(chain: MorphoChainPositionResponse): { next: ReactNode; pause:
   };
 }
 
-/** The same as one text, for the overview's Learn more. */
+/** `pastLine`'s two sentences as one text, for the overview's Learn more. */
 const pastText = (chain: MorphoChainPositionResponse): string =>
   [
     positionWords("next_anyone_any_figure", { coll_symbol: chain.collateralSymbol, lif: lifText(chain.lif) }),

@@ -54,7 +54,7 @@ test("a liquidation's row names what left the Trove, what stayed the owner's and
   const unread = await copyOf("liquidated", ({ reads }) => ({ reads: { ...reads, surplus: {} } }), "no-surplus");
   assert.match(unread, /\| -60 taken \| -100,000 cleared \|/);
   assert.match(md, /ETH[^\n]* is left over; the wallet that held the Trove can claim it/);
-  assert.match(unread, /ETH was left over for the owner; whether it was claimed could not be checked\./);
+  assert.match(unread, /ETH was left over for the owner; the page has not read whether it was claimed\./);
 });
 
 test("a liquidated Trove's overview says when its owner claimed the ETH left over", opts, async () => {
@@ -74,7 +74,7 @@ test("a liquidated Trove's overview says when its owner claimed the ETH left ove
     md,
     /The owner [^\n]*LUSD[^\n]*\. 4\.3472[^\n]* ETH was left over, and the owner claimed it on 10 Jun 2021\./,
   );
-  assert.doesNotMatch(md, /could not be checked|is left over/);
+  assert.doesNotMatch(md, /has not read|is left over/);
 });
 
 test(

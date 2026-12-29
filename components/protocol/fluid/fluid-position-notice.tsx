@@ -79,9 +79,16 @@ const pastText = (chain: FluidPositionChainResponse, past: NonNullable<ReturnTyp
   <>
     Anyone can liquidate the position, at a{" "}
     {Setting({ chain, what: "Liquidation penalty", field: "liquidationPenalty", text: past.penalty })} penalty
-    {past.full
-      ? "."
-      : `, until its ratio is back at ${past.threshold}. Past ${past.max} the vault can take all of it.`}{" "}
+    {past.full ? (
+      "."
+    ) : (
+      <>
+        , until its ratio is back at{" "}
+        {Setting({ chain, what: "Liquidation threshold", field: "liquidationThreshold", text: past.threshold })}. Past{" "}
+        {Setting({ chain, what: "Liquidation max limit", field: "liquidationMaxLimit", text: past.max })} the vault can
+        take all of it.
+      </>
+    )}{" "}
     {FLUID_PAUSE_WORDS}
   </>
 );
