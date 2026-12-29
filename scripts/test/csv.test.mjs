@@ -33,7 +33,7 @@ test("text a spreadsheet could run is marked as text", () => {
   ])
     assert.equal(csvCell(s), `'${s}`, JSON.stringify(s));
   assert.equal(csvCell("\rUSDC"), '"\'\rUSDC"');
-  assert.equal(csvCell("\n=A1"), '"\'\n=A1"');
+  assert.equal(csvCell("\n=A1"), "\"'\n'=A1\"");
 });
 
 test("a signed number stays a number, as text or as a number", () => {
@@ -48,6 +48,44 @@ test("a signed number stays a number, as text or as a number", () => {
 test("the guard goes on before the quoting", () => {
   assert.equal(csvCell("=A1,B1"), '"\'=A1,B1"');
   assert.equal(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
+});
+
+test("each part of a joined cell is marked, whichever way the spreadsheet splits", () => {
+  assert.equal(csvCell("USDC +5; =A1 -3"), "USDC +5; '=A1 -3");
+  assert.equal(csvCell("USDC;=A1"), "USDC;'=A1");
+  assert.equal(csvCell("=A1; @B1; WETH -2"), "'=A1; '@B1; WETH -2");
+  assert.equal(csvCell("USDC;  \uff1dA1"), "USDC;  '\uff1dA1");
+  assert.equal(csvCell("USDC\n=A1"), '"USDC\n\'=A1"');
+  assert.equal(csvCell("USDC\t=A1"), "USDC\t'=A1");
+  assert.equal(csvCell("USDC 5; =A1,B1"), '"USDC 5; \'=A1,B1"');
+  for (const s of ["5; -12.5; +3", "USDC +5; WETH -2", "a;", "a; b"]) assert.equal(csvCell(s), s);
+});
+
+test("a timeline's movements cell marks a second symbol that opens like a formula", async () => {
+  const { eventsToCsv } = await import("../../lib/shared/events-to-csv.ts");
+  const flow = (symbol, direction) => ({
+    token: "0xt",
+    tokenSymbol: symbol,
+    tokenDecimals: 0,
+    amount: "5",
+    amountFormatted: 5,
+    direction,
+  });
+  const text = eventsToCsv([
+    {
+      id: "0x1-1",
+      txHash: "0x1",
+      blockNumber: 1,
+      timestamp: 1741046400,
+      wallet: "0xw",
+      etherscanUrl: "",
+      actionType: "supply",
+      actionLabel: "Supply",
+      flows: [flow("USDC", "in"), flow("=A1", "out")],
+      context: { protocol: "other", data: {} },
+    },
+  ]);
+  assert.match(text, /USDC [^;]*; '=A1 /);
 });
 
 test("other cells pass as they are", () => {

@@ -20,10 +20,18 @@ const NUMBER = /^[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)(?:e[+
  *  line break. */
 const FORMULA = /^(?:[\t\r\n]|[\s\p{Cc}\p{Cf}]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/u;
 
+const marked = (s: string): string => (FORMULA.test(s) && !NUMBER.test(s) ? `'${s}` : s);
+
 /** A token's symbol is whatever its contract answers, so text a spreadsheet
  *  could run as a formula takes a leading ' and is read as text. A number keeps
- *  its sign and still adds up. */
-const guarded = (s: string): string => (FORMULA.test(s) && !NUMBER.test(s) ? `'${s}` : s);
+ *  its sign and still adds up. Each part after a semicolon, a tab or a line
+ *  break is marked too: a spreadsheet set to split on semicolons, as in much of
+ *  Europe, starts a cell there. */
+const guarded = (s: string): string =>
+  marked(s)
+    .split(/([;\t\r\n] *)/)
+    .map((part, i) => (i > 0 && i % 2 === 0 ? marked(part) : part))
+    .join("");
 
 /** One cell: the guard first, then RFC 4180 quoting where the text holds a
  *  comma, a quote or a line break. */
