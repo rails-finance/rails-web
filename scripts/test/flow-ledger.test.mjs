@@ -39,8 +39,10 @@ const { flowLeg, daysFromEvents, buildFlowModel, stateAt, livePriced, partialAt 
   ROOT + "lib/shared/flows-timeline.ts"
 );
 const { sideSumRows, wholeUsd, noPriceWords } = await import(ROOT + "lib/shared/flows-sum.ts");
-const { eventCum, eventSideSum, eventTokenSum } = await import(ROOT + "lib/shared/flow-focus.ts");
-const { tokenLedger, dollarLedger, ledgerAdds, ledgerAtPrice } = await import(ROOT + "lib/shared/event-ledger.ts");
+const { eventCum, eventSideAt, eventSideSum, eventTokenSum } = await import(ROOT + "lib/shared/flow-focus.ts");
+const { tokenLedger, ledgerMoment, dollarLedger, ledgerAdds, ledgerAtPrice } = await import(
+  ROOT + "lib/shared/event-ledger.ts"
+);
 const { flowSegmentProv, legsProv, marketMoveProv } = await import(ROOT + "lib/shared/flows-timeline-provenance.ts");
 const { shownUsd, roundAway, centsOf } = await import(ROOT + "lib/shared/shown-usd.ts");
 const { holderUsdReceipt } = await import(ROOT + "lib/shared/holder-usd-receipt.ts");
@@ -700,6 +702,77 @@ test("the event's ledger rounds a $1-face line once, its earlier part as its rec
   assert.equal(inputs.at(-1).value, "$1,990.90");
 });
 
+/** Two borrows on one day, at the $1 face or priced at $1; the second event also deposits WBTC with no price. */
+function twoBorrows({ face = true, amounts = [66239.09, 3.37] } = {}) {
+  const side = (symbol, amount, held) => ({ before: 0, after: held, amount, symbol, held });
+  const owed = [amounts[0], amounts[0] + amounts[1]];
+  const events = amounts.map((amount, i) => ({
+    ...{ id: `e${i}`, ts: T0 + 10 + i, block: 1001 + i, tick: "debt" },
+    legs: [
+      flowLeg({
+        ...{ bucket: "bor", amount, symbol: "BOLD", price: 1, block: 1001 + i, priceNote: "note" },
+        ...(face ? { face: true } : {}),
+      }),
+      ...(i ? [leg("dep", 1, null, 1002)] : []),
+    ],
+    balances: [{ asset: "bold", symbol: "BOLD", side: "debt", amount: owed[i] }],
+    prices: [{ asset: "bold", usd: 1 }],
+    sides: { collateral: side("WBTC", i, i), debt: side("BOLD", amount, owed[i]) },
+  }));
+  return { m: model(events), events };
+}
+
+/** The debt's ledger as the cards build it. */
+function debtLedger(m, events, id) {
+  const cum = eventCum(m, events, id);
+  const f = eventSideAt(m, events, "debt", cum, id);
+  const rows = eventSideSum(m, "debt", cum, f.after);
+  const usd = { lines: rows.lines, dollars: rows.total.dollars, cents: rows.total.cents, before: f.before };
+  const ev = events.find((e) => e.id === id);
+  return { cum, l: tokenLedger({ model: m, side: "debt", ev, sum: eventTokenSum(m, events, "debt", cum, id), usd }) };
+}
+
+test("another event of the day with no price leaves a card's sum at its event (ui-jobs 1307)", () => {
+  const { m, events } = twoBorrows();
+  const { cum, l } = debtLedger(m, events, "e0");
+  assert.equal(cum.exact, true, "the page holds the whole day");
+  assert.equal(ledgerMoment(cum, T0 + 10), "this event (4 Oct '24)");
+  assert.deepEqual([l.tokens.after, l.usd.cents], ["66,239.09", 66239.09]);
+  assert.ok(!l.rows.some((r) => r.role === "market"), "no price moved");
+});
+
+test("where the page lacks an event of the day, tokens and dollars both stand at its close (ui-jobs 1307)", () => {
+  const { events } = twoBorrows({ amounts: [66239.09, 3000] });
+  const lost = {
+    ...events[1],
+    ...{ id: "lost", ts: T0 + 500, legs: [events[1].legs[0]], tick: "debt" },
+    balances: [{ asset: "bold", symbol: "BOLD", side: "debt", amount: 72239.09 }],
+  };
+  const m = model([...events, lost]);
+  const { cum, l } = debtLedger(m, events, "e0");
+  assert.equal(cum.exact, false);
+  assert.equal(ledgerMoment(cum, T0 + 10), "the close of 4 Oct '24");
+  assert.deepEqual([l.tokens.after, l.usd.cents], ["69,239.09", 69239.09]);
+  assert.equal(l.usd.before ?? null, null, "a day's close states no before");
+  assert.ok(!l.rows.some((r) => r.role === "market"), "a debt at its $1 face has no price to move");
+});
+
+test("legs priced at $1 lose up to half a cent each, and that is no Market move", () => {
+  const { m, events } = twoBorrows({ face: false, amounts: [10.0045, 10.0045] });
+  const many = smallBorrows(false).map((e, i) => ({
+    ...e,
+    sides: {
+      collateral: { before: 0, after: 0, amount: 0, symbol: "WBTC", held: 0 },
+      debt: { before: 0, after: 10.0045 * (i + 1), amount: 10.0045, symbol: "BOLD", held: 10.0045 * (i + 1) },
+    },
+  }));
+  for (const [mm, ev, id] of [
+    [m, events, "e1"],
+    [model(many), many, "b199"],
+  ])
+    assert.ok(!debtLedger(mm, ev, id).l.rows.some((r) => r.role === "market"), id);
+});
+
 test("a $1-face line's receipt ends with its token total × $1, and says why its events can differ", () => {
   const legs = smallBorrows(true).flatMap((e) => e.legs);
   const prov = legsProv("Borrowed", "now", legs);
@@ -710,7 +783,10 @@ test("a $1-face line's receipt ends with its token total × $1, and says why its
   assert.equal(prov.formula, "Σ amount × $1");
   assert.ok(!prov.inputs.some((i) => i.label === "sum"));
   // One event's receipt is its amount at $1, with no total to add.
-  assert.ok(!legsProv("Borrowed", "now", legs.slice(0, 1)).inputs.some((i) => i.label.startsWith("token total")));
+  const one = legsProv("Borrowed", "now", legs.slice(0, 1));
+  assert.ok(!one.inputs.some((i) => i.label.startsWith("token total")));
+  assert.equal(one.formula, "amount × $1");
+  assert.match(one.summary, /The event's BOLD, 1 BOLD counted as \$1/);
 });
 
 test("the line breaks on each day an asset held there has no price, as the bars do", () => {

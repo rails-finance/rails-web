@@ -47,6 +47,15 @@ import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import type { FlowsStanding } from "@/lib/shared/timeline-dates";
 import { numberText } from "@/lib/utils/format";
 
+/** One side of an event as its family's replay states it (`FocusEvent.sides`). */
+export interface FocusSide {
+  before: number;
+  after: number;
+  amount: number;
+  symbol: string;
+  held: number;
+}
+
 /** One event of the page as the flow lines read it: the buckets its legs
  *  fill, each in USD at the price its event carries (null where no price). */
 export interface FocusEvent {
@@ -66,7 +75,7 @@ export interface FocusEvent {
    *  transaction's price, its token move, and the tokens held or owed once
    *  the transaction had run (`held`). The Aave family reads these
    *  from the Pool at the block instead. */
-  sides?: Record<FlowSide, { before: number; after: number; amount: number; symbol: string; held: number }>;
+  sides?: Record<FlowSide, FocusSide>;
   /** The annual rate in percent the event left in force on the debt, the
    *  batch's management fee included, where the family records one (the
    *  Liquity family): the state card between events states it. */
@@ -223,21 +232,18 @@ function daySums(model: FlowModel, events: FocusEvent[], sums: ModelSums, stop: 
   const move: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
   const run: Record<string, number> = Object.fromEntries(keys.map((k) => [k, prev[k] ?? 0]));
   const after = new Map<string, Steps<number>>();
-  let priced = true;
   for (const i of day) {
     addLegs(move, events[i]);
     addLegs(run, events[i]);
     for (const l of events[i].legs) {
-      // A sum in tokens stands without a price.
-      if (l.usd == null) priced &&= model.unit != null;
-      else if (l.bucket in run) {
+      if (l.usd != null && l.bucket in run) {
         let s = after.get(l.bucket);
         if (!s) after.set(l.bucket, (s = newSteps()));
         step(s, i, run[l.bucket]);
       }
     }
   }
-  const exact = priced && keys.every((k) => agrees(move[k], (row.cum[k] ?? 0) - (prev[k] ?? 0)));
+  const exact = keys.every((k) => agrees(move[k], (row.cum[k] ?? 0) - (prev[k] ?? 0)));
   const out = { exact, after, prev };
   sums.days.set(stop, out);
   return out;
@@ -438,8 +444,9 @@ export function onRead<K extends string, T>(o: object, key: K, make: () => T): v
 export interface EventCum {
   before: Record<string, number>;
   after: Record<string, number>;
-  /** False where the page does not hold every event of that day, or one had
-   *  no price: the totals are then the day's close, and the card says so. */
+  /** False where the page does not hold every event of that day: the totals
+   *  are then the day's close, and the card says so. A leg with no price adds
+   *  to neither, so it leaves the totals at the event (ui-jobs 1307). */
   exact: boolean;
   /** The event's day, as a stop of the model. */
   stop: number;
@@ -610,6 +617,23 @@ function lastCovered(model: FlowModel, events: FocusEvent[], at: number, cum: Ev
   if (cum.exact) return index.txEnd[at];
   const day = index.days.get(cum.stop + model.start / DAY_MS);
   return Math.max(at, day?.[day.length - 1] ?? at);
+}
+
+/** One side as of the moment the card's sum stands at, in tokens and in USD: the
+ *  event's transaction, or the last event of its day where the sum is the
+ *  day's close, which states no `before` (ui-jobs 1307). */
+export function eventSideAt(
+  model: FlowModel,
+  events: FocusEvent[],
+  side: FlowSide,
+  cum: EventCum,
+  id: string,
+): (Omit<FocusSide, "before"> & { before: number | null }) | null {
+  const at = indexOf(events).at.get(id);
+  const own = at == null ? null : events[at].sides?.[side];
+  if (at == null || !own) return null;
+  if (cum.exact) return own;
+  return { ...(events[lastCovered(model, events, at, cum)].sides?.[side] ?? own), before: null };
 }
 
 /** The decimals a side's token sum prints at once the event's transaction had

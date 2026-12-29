@@ -17,12 +17,11 @@ import {
   EventLedgerContext,
   LedgerTable,
   SIDE_NAME,
-  dayStamp,
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
 import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
-import { tokenLedger } from "@/lib/shared/event-ledger";
+import { ledgerMoment, tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 
@@ -48,7 +47,7 @@ function FrankencoinLedger({ side, eventId, eventTs }: { side: FlowSide; eventId
   if (!sum) return null;
   const f = ev.sides[side];
   const ledger = tokenLedger({ model, side, ev, sum, usd: null });
-  const at = `this event (${dayStamp(eventTs)})`;
+  const at = ledgerMoment(cum, eventTs);
   const held: FlowSegment = {
     key: `${side}-held`,
     label: side === "collateral" ? "Held" : "Owed",
