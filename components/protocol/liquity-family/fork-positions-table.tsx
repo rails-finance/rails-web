@@ -47,7 +47,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
   const { dormant } = liquityFamilyTerms(fork.family);
   return {
     caption: `${fork.name} Troves`,
-    phone: { tags: ["Collateral type", "ID"] },
+    phone: { tags: [null, "ID"] },
     owner: (t) => t.owner ?? t.lastOwner,
     tags: (t) => [t.collateralType, listingTagId(t.id)],
     sides: [

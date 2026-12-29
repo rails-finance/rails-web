@@ -39,6 +39,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
   ],
   measure: {
     label: "Challenges",
+    isCount: true,
     of: (r) => ({ text: r.challengeCount.toLocaleString("en-US") }),
   },
   status: (r) => POSITION_STATUS[r.status],

@@ -132,8 +132,8 @@ export interface PositionsTableParts<T> {
   caption: string;
   /** Under sm, one-line rows that scroll sideways in place of the cards. `tags`
    *  heads the column each of the row's tags takes there, in their order
-   *  ("Market", "LLTV"); they follow the status, or both sides with `tagsLast`. */
-  phone?: { tags: readonly string[]; tagsLast?: true };
+   *  ("Market", "LLTV"); null leaves out a tag the collateral's icon states. */
+  phone?: { tags: readonly (string | null)[] };
   /** The position's holder; null where the index names none, and the row is
    *  then named by its first tag. */
   owner: (row: T) => string | null;
@@ -156,6 +156,8 @@ export interface PositionsTableParts<T> {
     label: string;
     /** The heading on a phone, where the label is wider than its figures. */
     short?: string;
+    /** It counts events, and stands beside the transactions on a phone. */
+    isCount?: true;
     note?: ReceiptNote;
     of: (row: T) => { text: string; title?: string } | null;
   }>;

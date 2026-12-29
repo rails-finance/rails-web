@@ -97,8 +97,8 @@ const AmountIs = ({ word, says }: { word: string; says: string }) => (
   </Pressed>
 );
 
-/** One asset's icon and amount; several assets' icons, which open to the
- *  amounts. A side with no dollars has no column for "Peak", so it stands here. */
+/** One asset's icon, which opens to its name, and amount; several assets'
+ *  icons, which open to the amounts. A side with no dollars has no column for "Peak", so it stands here. */
 function amountCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>): ReactNode {
   const { held, lone, label, peakTitle, noFigure } = readFor(side, first, r);
   const is = lone ? (
@@ -128,14 +128,14 @@ function amountCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<
       </span>
     );
   }
-  const [{ amount, symbol, note }] = held;
+  const [{ amount, note }] = held;
+  const said = note ? `${heldText(held[0])}. ${note}` : heldText(held[0]);
   return (
     <span className={`flex items-center gap-1.5 ${r.status.ended ? "text-rb-500" : ""}`}>
-      <span className="flex items-center gap-1.5" title={note ? `${heldText(held[0])}. ${note}` : heldText(held[0])}>
+      <Pressed words={`${label}: ${said}`} says={said}>
         {icons}
-        {amountText(amount)}
-        <span className="sr-only">{` ${symbol}`}</span>
-      </span>
+      </Pressed>
+      <span aria-hidden>{amountText(amount)}</span>
       {is}
     </span>
   );
@@ -223,12 +223,11 @@ function PhoneTag({ tag, heading }: { tag: PositionsTableTag; heading: string })
  *  ("Passed on"). */
 function tagColumns<T>(
   tagsOf: (row: T) => (PositionsTableTag | null | undefined | false)[],
-  headings: readonly string[],
+  headings: readonly (string | null)[],
 ): PhoneColumn<T>[] {
-  return headings.map((label, i) => ({
-    id: i ? `tags-${i + 1}` : "tags",
-    label,
-    cell: ({ row }) => {
+  return headings.flatMap((label, i) => {
+    if (label === null) return [];
+    const cell = ({ row }: PhoneRow<T>) => {
       const tags = tagsOf(row)
         .slice(i, i === headings.length - 1 ? undefined : i + 1)
         .flatMap((t) => t || []);
@@ -240,8 +239,9 @@ function tagColumns<T>(
           ))}
         </span>
       );
-    },
-  }));
+    };
+    return { id: i ? `tags-${i + 1}` : "tags", label, cell };
+  });
 }
 
 /** The columns after the position's, in their order. */
@@ -278,7 +278,6 @@ export function phoneColumns<T>(
       cell: ({ row, owner }) => <PhoneName owner={owner} tag={tagsOf?.(row)[0]} />,
     },
     { id: "status", label: "Status", cell: statusCell },
-    ...(phone.tagsLast ? [] : tags),
     ...parts.sides.flatMap((side, i): (PhoneColumn<T> | false)[] => [
       { id: i ? "debt" : "supplied", label: side.label, cell: (r) => amountCell(side, i === 0, r) },
       featureOn(side.value) !== undefined && {
@@ -289,8 +288,9 @@ export function phoneColumns<T>(
       },
     ]),
     parts.risk && figure("risk", parts.risk),
-    measure && figure("measure", measure),
-    ...(phone.tagsLast ? tags : []),
+    measure && !measure.isCount && figure("measure", measure),
+    ...tags,
+    measure?.isCount && { ...figure("measure", measure), right: true },
     transactions && {
       id: "transactions",
       label: transactions.label,
