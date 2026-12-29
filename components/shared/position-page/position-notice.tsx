@@ -28,7 +28,7 @@ export function PositionNotice({
   caution: readonly NoticeSentence[];
   lines: readonly NoticeSentence[];
   /** Learn more's words after the warning: who can liquidate, how much and for what. */
-  pastLine?: string | null;
+  pastLine?: ReactNode;
 }) {
   const registry = useReceiptRegistry();
   if (caution.length === 0 && lines.length === 0) return null;

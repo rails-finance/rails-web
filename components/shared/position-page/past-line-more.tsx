@@ -1,14 +1,27 @@
 "use client";
 
 // Who can liquidate a position past its line, how much and for what, behind
-// "Learn more" after the sentence that warns of it (ui-jobs 1288). The copy
-// takes the same words from `data-past-line` (lib/shared/page-text.ts).
+// "Learn more" after the sentence that warns of it (ui-jobs 1288), its figures
+// with their receipts. The copy takes the same words from `data-past-line`
+// (lib/shared/page-text.ts).
 
+import { isValidElement, type ReactNode } from "react";
 import { PAST_LINE_TITLE } from "@/lib/aave-family/past-line";
 import { LearnMoreWords } from "@/components/shared/learn-more-modal";
 
-export const PastLineMore = ({ text, title = PAST_LINE_TITLE }: { text: string; title?: string }) => (
-  <span data-past-line={text} data-past-line-title={title}>
-    <LearnMoreWords content={{ title, intro: text }} />
-  </span>
-);
+/** The words of a node made of text, fragments and receipted figures (`Prov`);
+ *  a component that draws its words from other props reads as nothing. */
+function wordsOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(wordsOf).join("");
+  return isValidElement<{ children?: ReactNode }>(node) ? wordsOf(node.props.children) : "";
+}
+
+export function PastLineMore({ text, title = PAST_LINE_TITLE }: { text: ReactNode; title?: string }) {
+  const words = wordsOf(text);
+  return (
+    <span data-past-line={words} data-past-line-title={title}>
+      <LearnMoreWords content={{ title, intro: words }} intro={text} />
+    </span>
+  );
+}

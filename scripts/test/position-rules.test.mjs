@@ -76,7 +76,7 @@ const RULES = [
     rule: "Aave V4: a remainder under $1,000 is taken whole",
     words: said.aaveV4,
     says: /under \$1,000 of a debt or a collateral takes all of it/,
-    wired: [PAGE + "aave-v4/aave-v4-position-notice.tsx", 'positionWords("remainder_whole"'],
+    wired: [PAGE + "aave-v4/aave-v4-position-notice.tsx", 'positionNodes("remainder_whole"'],
   },
   {
     rule: "Frankencoin V1: a mint pays at least 4 weeks' interest",

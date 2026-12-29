@@ -134,9 +134,12 @@ export function LearnMoreModal({
   onClose,
   anatomy,
   extra,
+  intro,
 }: {
   content: LearnMoreContent;
   onClose: () => void;
+  /** The introduction with its figures' receipts, drawn in place of the text's. */
+  intro?: ReactNode;
   /** A section after the details drawn from the page, not the shared text
    *  (the Lifetime flows key for this position). */
   extra?: ReactNode;
@@ -207,7 +210,7 @@ export function LearnMoreModal({
 
           <div className="space-y-3 text-sm  leading-relaxed">
             <div ref={prose} className="space-y-3">
-              <p>{content.intro}</p>
+              <p>{intro ?? content.intro}</p>
 
               {content.stepsHeading && content.steps && (
                 <>
@@ -317,7 +320,16 @@ export const LearnMoreAsLinkContext = createContext(false);
 // corner of an explainer panel.
 /** "Learn more" in words, at the end of prose: the "?" where there is room for
  *  the words. */
-export function LearnMoreWords({ content, anatomy }: { content: LearnMoreContent; anatomy?: string }) {
+export function LearnMoreWords({
+  content,
+  anatomy,
+  intro,
+}: {
+  content: LearnMoreContent;
+  anatomy?: string;
+  /** Passed to the modal (`LearnMoreModal`'s `intro`). */
+  intro?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return (
@@ -333,7 +345,7 @@ export function LearnMoreWords({ content, anatomy }: { content: LearnMoreContent
       >
         Learn more
       </button>
-      {open && <LearnMoreModal content={content} onClose={close} anatomy={anatomy} />}
+      {open && <LearnMoreModal content={content} onClose={close} anatomy={anatomy} intro={intro} />}
     </>
   );
 }

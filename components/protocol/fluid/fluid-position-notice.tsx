@@ -20,7 +20,7 @@ function Setting({
 }: {
   chain: FluidPositionChainResponse;
   what: string;
-  field: "liquidationThreshold" | "liquidationMaxLimit";
+  field: "liquidationPenalty" | "liquidationThreshold" | "liquidationMaxLimit";
   text: string;
 }) {
   return (
@@ -70,15 +70,18 @@ export function FluidPositionNotice({
       position can be liquidated now.
     </>
   );
-  return <PositionNotice caution={[{ id: "next", node: next }]} lines={[]} pastLine={fluidPastText(past)} />;
+  return <PositionNotice caution={[{ id: "next", node: next }]} lines={[]} pastLine={pastText(chain, past)} />;
 }
 
 /** Learn more's words on it: who can act, how much is taken at what penalty,
  *  and the pause Rails does not read. */
-const fluidPastText = (past: NonNullable<ReturnType<typeof fluidPastLine>>): string =>
-  [
-    past.full
-      ? `Anyone can liquidate the position, at a ${past.penalty} penalty.`
-      : `Anyone can liquidate the position, at a ${past.penalty} penalty, until its ratio is back at ${past.threshold}. Past ${past.max} the vault can take all of it.`,
-    FLUID_PAUSE_WORDS,
-  ].join(" ");
+const pastText = (chain: FluidPositionChainResponse, past: NonNullable<ReturnType<typeof fluidPastLine>>) => (
+  <>
+    Anyone can liquidate the position, at a{" "}
+    {Setting({ chain, what: "Liquidation penalty", field: "liquidationPenalty", text: past.penalty })} penalty
+    {past.full
+      ? "."
+      : `, until its ratio is back at ${past.threshold}. Past ${past.max} the vault can take all of it.`}{" "}
+    {FLUID_PAUSE_WORDS}
+  </>
+);

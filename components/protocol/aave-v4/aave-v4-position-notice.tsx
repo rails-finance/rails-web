@@ -6,6 +6,7 @@
 // worked out in full, and that a position manager has acted on it. The words
 // are content/aave-v4/event-prose.yaml's `position_words`.
 
+import { Fragment, type ReactNode } from "react";
 import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
 import type { AaveV4LiveRead } from "@/components/protocol/aave-v4/aave-v4-first-view";
 import { interestBullet } from "@/components/protocol/aave-v4/aave-v4-position-lines";
@@ -13,7 +14,13 @@ import { Prov } from "@/components/shared/provenance";
 import { fmtUsd, hfProseV4 } from "@/lib/aave-v4/format";
 import { positionWords } from "@/lib/aave-v4/event-templates";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
-import { borrowRoomProv, INTEREST_AT_EVENTS_PROVS, healthFactorProv } from "@/lib/aave-v4/position-provenance";
+import {
+  borrowRoomProv,
+  INTEREST_AT_EVENTS_PROVS,
+  healthFactorProv,
+  LIQ_BONUS_PROV,
+  LIQ_DUST_PROV,
+} from "@/lib/aave-v4/position-provenance";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { liquidationBuffer, type AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
@@ -33,11 +40,11 @@ const hfLine = (spoke: AaveSpokeCardInfo): NoticeSentence => ({
  *  and the pause Rails does not read. The read carries no target health factor,
  *  so the target goes unnamed, and the bonus is said where the read carries
  *  every collateral's. */
-function pastText(spoke: AaveSpokeCardInfo): string {
+function pastText(spoke: AaveSpokeCardInfo): ReactNode {
   const terms = { who: "not_borrower", repay: "to_target", bonus: null, pause: null } as const;
-  const out = [
+  const out: ReactNode[] = [
     positionWords(sayKey(`${liquidationNext(terms).key}_unnamed`, ["next_not_borrower_to_target_unnamed"])),
-    positionWords("remainder_whole", { dust: "$1,000" }),
+    positionNodes("remainder_whole", { dust: <Prov info={LIQ_DUST_PROV}>$1,000</Prov> }),
   ];
   const bps = (spoke.heldReserves ?? []).filter((r) => r.collateral).map((r) => r.maxLiquidationBonusBps);
   if (bps.length > 0 && bps.every((b) => b != null && b > 10_000)) {
@@ -46,13 +53,23 @@ function pastText(spoke: AaveSpokeCardInfo): string {
       ...terms,
       bonus: { kind: "range", min: Math.min(...over), max: Math.max(...over) },
     });
+    const figure = (v: string) => <Prov info={LIQ_BONUS_PROV}>{v}</Prov>;
     out.push(
       vars.bonus === ""
-        ? positionWords("bonus_position_range", { bonus_min: vars.bonus_min, bonus_max: vars.bonus_max })
-        : positionWords("bonus_position_up_to", { bonus: vars.bonus }),
+        ? positionNodes("bonus_position_range", {
+            bonus_min: figure(vars.bonus_min),
+            bonus_max: figure(vars.bonus_max),
+          })
+        : positionNodes("bonus_position_up_to", { bonus: figure(vars.bonus) }),
     );
   }
-  return [...out, positionWords("pause_unread")].join(" ");
+  out.push(positionWords("pause_unread"));
+  return out.map((said, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      {said}
+    </Fragment>
+  ));
 }
 
 /** At a health factor of 1 or just over it: what takes it below. */
