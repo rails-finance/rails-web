@@ -562,6 +562,8 @@ L1_words:
     to
   t1_from: |-
     from
+  t1_surplus: |-
+    surplus
   t1_surplus_claimed: |-
     claimed
   # The Liquity V2 forks (Ebisu, Asymmetry, Basedollar) read these t1 words
@@ -1113,10 +1115,6 @@ trove_words:
     Peak debt
   first_view_tip_peak_debt: |-
     The most debt the Trove owed at any point: {debt_peak} {debt_symbol}.
-  first_view_open_for: |-
-    Open for
-  first_view_tip_open_for: |-
-    From its opening on {opened} to its last activity on {closed}.
   first_view_last_rate: |-
     Last rate
   first_view_tip_last_rate: |-
@@ -1140,7 +1138,7 @@ trove_words:
   first_view_tip_unread_history: |-
     The page has not read the Trove's whole history, so this figure is not shown.
   first_view_summary_closed: |-
-    This Trove on Liquity V2 ({coll_symbol} branch) was open from {opened} to {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
+    This Trove on Liquity V2 ({coll_symbol} branch) opened on {opened} and closed on {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
   first_view_summary_liquidated: |-
     This Trove on Liquity V2 ({coll_symbol} branch) opened on {opened} and was liquidated on {closed}. At its peak it held {coll_peak} {coll_symbol} against {debt_peak} {debt_symbol} of debt.
   # The summary as the Trove's history (FirstViewSlots.history): each fact a
@@ -2136,6 +2134,11 @@ templates:
           variant destructive, a surplus, not claimed yet
         text: |-
           The borrower can claim the {coll_surplus} {coll_symbol} of collateral left after the debt and penalty.
+      liq.surplus_unread:
+        when: |-
+          variant destructive, a surplus, its claim not read
+        text: |-
+          {coll_surplus} {coll_symbol} of collateral was left for the borrower. The page has not read whether it was claimed.
       liq.surplus_claimed:
         when: |-
           variant destructive, the surplus since claimed
@@ -2165,6 +2168,7 @@ templates:
       - liq.what
       - liq.partial
       - liq.surplus
+      - liq.surplus_unread
       - liq.surplus_claimed
       - liq.surplus_claimed_undated
       - liq.loss
@@ -2172,9 +2176,10 @@ templates:
     groups:
       happened: [liq.no_detail, liq.gain.received, liq.what, same_block]
       adds_up: [liq.gain.net_pos, liq.gain.net_neg, liq.partial]
-      leaves: [liq.gain.open, liq.surplus, liq.surplus_claimed, liq.surplus_claimed_undated, liq.loss]
+      leaves:
+        [liq.gain.open, liq.surplus, liq.surplus_unread, liq.surplus_claimed, liq.surplus_claimed_undated, liq.loss]
     alternates:
-      - [liq.surplus, liq.surplus_claimed, liq.surplus_claimed_undated]
+      - [liq.surplus, liq.surplus_unread, liq.surplus_claimed, liq.surplus_claimed_undated]
 
   - id: liquity2.apply_pending_debt
     title: |-

@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { FirstViewWithReceipts, NoAmount, openForFigure } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, LAST_OPENING, NoAmount, endedOn } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -190,11 +190,6 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
 
   const figures: FirstViewFigure[] = closed
     ? [
-        openForFigure(life, {
-          label: w.openFor,
-          tip: life?.again ? w.openForAgainTip : w.openForTip,
-          unread: w.openForUnread,
-        }),
         { label: w.withdrawn, tip: w.withdrawnTip, value: summed("withdrawn", l.withdrawn, S) },
         ...kept,
         collEarned,
@@ -291,7 +286,18 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
     const none = (closed ? l.burned : l.burned + (now?.pendingLoss ?? ZERO)) === ZERO;
     const said: ReactNode[] = [];
     if (closed && life?.to != null)
-      said.push(n(w.openedClosed, { opened: formatDate(life.from), closed: formatDate(life.to) }));
+      said.push(
+        n(w.openedClosed, {
+          opened: formatDate(life.from),
+          closed: endedOn(
+            formatDate(life.to),
+            life,
+            life.again ? w.openForAgainTip : w.openForTip,
+            life.again && LAST_OPENING,
+          ),
+        }),
+      );
+    else if (closed && !life && !pending) said.push(w.openedUnread);
     else if (!closed && life) said.push(n(w.opened, { opened: formatDate(life.from) }));
     if (behind) said.push(w.indexBehind.replace("{date}", lastDate));
     if (gone == null) {

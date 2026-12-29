@@ -429,7 +429,7 @@ export function FlowsTotalsBullets({ t, said }: { t: FlowsTotalsData; said?: "fl
       )}
       {t.turnover != null && (
         <ExplainBullet data-flow-turnover="">
-          Turned over about {count(t.turnover)} times{t.turnoverPart && ", over the days with a price"}
+          Turned over about {count(t.turnover)} times{t.turnoverPart && ", over the days with a price"}.
         </ExplainBullet>
       )}
       {t.turnoverWhy && <ExplainBullet data-flow-turnover="">{t.turnoverWhy}</ExplainBullet>}

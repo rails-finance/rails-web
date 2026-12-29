@@ -38,28 +38,22 @@ export const COMPOUND_FIRST_VIEW = {
     closedNoDebt: "This {market} account on Compound V3 was closed on {ended}. At its peak it held {coll}.",
     liquidated:
       "This {market} account on Compound V3 was liquidated on {ended}. At its peak it held {coll} against {debt} of debt.",
-    /** An account that emptied and filled again: its peaks are the whole
-     *  history's, so the sentence names none. */
-    closedLast: "This {market} account on Compound V3 was closed on {ended}, after it last started again from nothing.",
-    liquidatedLast:
-      "This {market} account on Compound V3 was liquidated on {ended}, after it last started again from nothing.",
-    /** The history not read: whether the peaks are the last life's is not
-     *  known, so the sentence names none. */
+    /** Without peaks: they are the whole history's on an account that emptied
+     *  and filled again, or the history is not read. */
     closedUnread: "This {market} account on Compound V3 was closed on {ended}.",
     liquidatedUnread: "This {market} account on Compound V3 was liquidated on {ended}.",
   },
-  /** The summary where the peaks are since the account was last opened. */
+  /** The summary where the peaks are since the account was last opened, which
+   *  the sentence before dates. */
   lastPeaks: (text: string, borrowed: boolean) =>
-    `${text} Since it was last opened, on {opened}, it held at most {coll}${borrowed ? " and owed at most {debt}" : ""}.`,
+    `${text} In that time it held at most {coll}${borrowed ? " and owed at most {debt}" : ""}.`,
   /** A liquidated account's summary where a later event emptied it. */
   thenClosed: (text: string, sameDay: boolean) =>
     text.replace(
       "was liquidated on {ended}",
       sameDay ? "was liquidated and then closed on {ended}" : "was liquidated on {liquidated} and closed on {ended}",
     ),
-  openFor: "Open for",
   openForTip: "From the event that last left the account holding something to the event that emptied it.",
-  dustLeft: "The account's events leave a balance behind, so no event emptied it.",
   paid: "Interest paid",
   paidTip: (sym: string) =>
     `The interest the ${sym} borrow balance built between the account's events, from the Comet's borrow index at each event.`,

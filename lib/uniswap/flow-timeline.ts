@@ -241,7 +241,6 @@ export function uniFlows(r: UniPositionRead, p: PoolPosition, { events, reads }:
     },
     priceSource: "the pool's price, at the position's events and once a day for the last 30 days",
     seriesCarry: true,
-    oldAfter: NEAR_DAYS,
     carriedWhy: { [BASE]: "The pool's price was not read for this day, so it keeps the last one read." },
     today,
     totalEvents: events.length,

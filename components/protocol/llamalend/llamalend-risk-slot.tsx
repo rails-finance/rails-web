@@ -31,6 +31,7 @@ import {
 import { fmtHealth } from "@/lib/llamalend/event-figures";
 import { formatExact, formatUnitsExact } from "@/lib/utils/format";
 import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
+import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { AmountText } from "@/components/shared/amount-text";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
@@ -116,8 +117,15 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
   if (pUp != null && pDown != null && price != null && pUp > 0) {
     // The band edges and the price are in the borrowed token per collateral
     // token, in Liquity V2's price form ("2.43K": two places in K below 10K),
-    // with the borrowed token's icon in place of its ticker (ui-jobs 377).
+    // with the borrowed token's icon in place of its ticker (ui-jobs 377) and
+    // the collateral's before the price, as the asset it prices (1281).
     const p = (v: number) => formatLiquidationPrice(v).replace("$", "");
+    // In the line of text, so the figure keeps the words' baseline.
+    const priced = (
+      <span className="mr-1 inline-block align-[-0.125em]">
+        <TokenChipIcon symbol={chain.collateralSymbol} size={14} filterable={false} />
+      </span>
+    );
     const converted = price <= pDown;
     const inBand = !converted && price <= pUp;
     right.push({
@@ -162,13 +170,16 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
             <PanelFigure>{chain.bands}</PanelFigure> band{chain.bands === 1 ? "" : "s"}
           </Prov>
           :{" "}
-          <Prov info={stampServerRead(llamalendBandEdgeProv("pUp", chain), serverReadOf(chain))}>
-            <PanelFigure>
-              <span title={chain.pUpRaw != null ? `${formatUnitsExact(chain.pUpRaw, 18)} (exact, 1e18)` : undefined}>
-                {p(pUp)}
-              </span>
-            </PanelFigure>
-          </Prov>{" "}
+          <span className="whitespace-nowrap">
+            {priced}
+            <Prov info={stampServerRead(llamalendBandEdgeProv("pUp", chain), serverReadOf(chain))}>
+              <PanelFigure>
+                <span title={chain.pUpRaw != null ? `${formatUnitsExact(chain.pUpRaw, 18)} (exact, 1e18)` : undefined}>
+                  {p(pUp)}
+                </span>
+              </PanelFigure>
+            </Prov>
+          </span>{" "}
           →{" "}
           <TokenFigure symbol={chain.borrowedSymbol}>
             <Prov info={stampServerRead(llamalendBandEdgeProv("pDown", chain), serverReadOf(chain))}>
@@ -194,22 +205,25 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
             : `${formatExact(price)} ${chain.borrowedSymbol}`,
       },
       value: (
-        <Prov
-          info={stampServerRead(
-            llamalendOraclePriceProv(chain.collateralSymbol, chain.borrowedSymbol, chain.borrowedIsCrvusd, chain.amm),
-            serverReadOf(chain),
-          )}
-        >
-          <span
-            title={
-              chain.priceOracleRaw != null
-                ? `${formatUnitsExact(chain.priceOracleRaw, 18)} (price_oracle, 1e18)`
-                : undefined
-            }
+        <span className="whitespace-nowrap">
+          {priced}
+          <Prov
+            info={stampServerRead(
+              llamalendOraclePriceProv(chain.collateralSymbol, chain.borrowedSymbol, chain.borrowedIsCrvusd, chain.amm),
+              serverReadOf(chain),
+            )}
           >
-            {p(price)}
-          </span>
-        </Prov>
+            <span
+              title={
+                chain.priceOracleRaw != null
+                  ? `${formatUnitsExact(chain.priceOracleRaw, 18)} (price_oracle, 1e18)`
+                  : undefined
+              }
+            >
+              {p(price)}
+            </span>
+          </Prov>
+        </span>
       ),
       tip: `The ${chain.collateralSymbol} price in ${chain.borrowedSymbol}, the AMM's price_oracle at the latest block: the price the conversion trades against.`,
     });

@@ -8,7 +8,8 @@ import { aaveV4PositionOwner } from "@/lib/aave-v4/other-owner";
 import { healthPairOf, heldHealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
 import type { AaveV4ExportPage } from "@/lib/aave-v4/spoke-to-markdown";
 import { EXPORT_SENTENCE_EVENTS, type ExportedEvent } from "@/lib/shared/export-sentences";
-import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
 import { shortAddr } from "@/lib/shared/format-event";
 import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -65,7 +66,7 @@ export function aaveV4ExportPage(tl: AaveV4HeldTimeline, older: number | null): 
   return {
     url: `${origin}${pathname}`,
     overview: overviewMarkdown(drawn) ?? [],
-    more: moreMarkdown(drawn),
+    more: underOverview(drawn),
     notes: overviewNotes(drawn),
     rows: tl.rows,
     totalEvents: older == null ? null : tl.rows.length + older,

@@ -34,6 +34,7 @@ async function open(name, cut, history, surplus) {
 
 async function copyOf(name, cut = {}) {
   const { ctx, page, tail } = await open(name, cut);
+  const notice = await page.locator("[data-trove-position-notice] p").allTextContents();
   const summary = await page
     .locator("[data-first-view-summary]")
     .evaluate((el) => el.firstChild.textContent)
@@ -44,7 +45,7 @@ async function copyOf(name, cut = {}) {
   await page.waitForFunction(() => window.probe.copied.length > 0);
   const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
   await ctx.close();
-  return { md, asked, summary, events: tail.events };
+  return { md, asked, summary, notice, events: tail.events };
 }
 
 const section = (md, heading) => md.split(/^(?=## )/m).find((s) => s.startsWith(`## ${heading}`)) ?? "";
@@ -78,6 +79,14 @@ test("a short history: every event carries its sentences", opts, async () => {
   const { md, events } = await copyOf("sample2");
   assert.match(md, /Every event listed carries its sentences from the page\./);
   assert.equal(told(md).length, events.length);
+});
+
+test("a dormant Trove's notice stands under its overview, and a table never lists a 0", opts, async () => {
+  const { md, notice } = await copyOf("dormant");
+  assert.ok(notice.length > 0);
+  const [first] = notice[0].match(/[A-Z][\w ’']{15,}/);
+  assert.ok(section(md, "Overview").includes(first), first);
+  assert.ok(!/^\| 0 \||^### 0 /m.test(md));
 });
 
 test("a history the page holds the newest part of keeps the timeline's numbers", opts, async () => {

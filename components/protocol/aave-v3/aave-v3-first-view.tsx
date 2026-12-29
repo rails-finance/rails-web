@@ -61,6 +61,7 @@ export function AaveV3FirstView({
   market,
   chain: served,
   history,
+  ended,
   ...rest
 }: {
   /** What the position card takes; the overview reads its slots. */
@@ -70,7 +71,12 @@ export function AaveV3FirstView({
   chain: AaveV3PositionChainResponse | null;
   /** The page's loaded events, which a debt the read finds is looked for in. */
   history?: LoadedHistory;
-} & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
+  /** The line for a closed account whose balances left as aToken transfers. */
+  ended?: string | null;
+} & Pick<
+  AaveFamilyFirstViewProps,
+  "life" | "openedAt" | "liquidations" | "priceAssets" | "pricesAt" | "menu" | "map"
+>) {
   // A read whose calls failed carries zeros.
   const chain = served && !served.chainStale ? served : null;
   const unlisted = aaveFamilyUnlistedDebts(chain, listed.v.borrows, history, listed.v.priceByAddress);
@@ -112,6 +118,7 @@ export function AaveV3FirstView({
       liquidated={card.v.status === "liquidated"}
       liquidationCount={card.v.liquidationCount}
       lastEventAt={card.v.lastActivityAt}
+      note={ended && card.v.status !== "open" ? <p className="text-sm text-rb-500">{ended}</p> : undefined}
       pricesPending={card.v.status === "open" && card.pricesPending}
       {...rest}
     />

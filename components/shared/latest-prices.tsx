@@ -9,9 +9,9 @@
 // prices now sit behind one trigger that states the first asset and how many
 // more there are, and the list opens over the page.
 //
-// A view whose assets are not wired yet still renders the trigger and says so
-// when it opens — the row is the same shape on every position, and an absent
-// price list is a fact about that protocol, not a missing control.
+// An empty list with no reason means the prices could not be read, and the panel
+// says so. A closed position with no price at its closing block draws no control
+// (first-view.tsx, detail-back-row.tsx).
 //
 // EVERY POSITION LISTS WHAT IT HOLDS, PRICED OR NOT (ui-jobs 56). Several
 // protocols run no USD feed of their own — Morpho and Fluid quote in the
@@ -20,7 +20,7 @@
 // protocol does not state. So an asset may arrive with no `price`: the row
 // still names it, and `reason` carries that protocol's own recorded sentence
 // (lib/shared/oracle-usd-reasons.ts, the same string the coverage matrix's
-// `oracleUsd: { why }` cell shows) in place of the generic "not yet".
+// `oracleUsd: { why }` cell shows) in its place.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ListLink } from "@/components/shared/list-link";
@@ -337,9 +337,7 @@ export function LatestPrices({
             <p className="px-4 pb-2 pt-1 text-xs leading-relaxed text-rb-500">{reason}</p>
           ) : (
             assets.length === 0 && (
-              <p className="px-4 pb-2 pt-1 text-xs leading-relaxed text-rb-500">
-                This explorer does not price the {subject}&rsquo;s assets yet.
-              </p>
+              <p className="px-4 pb-2 pt-1 text-xs leading-relaxed text-rb-500">Prices could not be read.</p>
             )
           )}
         </div>

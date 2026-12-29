@@ -6,7 +6,7 @@
 // and /saved-views read. The rows are the wallet menu's "Save wallet" row with
 // the same filled bookmark once saved.
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Bookmark, Link2 } from "lucide-react";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -22,9 +22,10 @@ import {
   type SavedLink,
 } from "@/lib/shared/sessions";
 
-/** Re-run `sync` on every saved-items change, in this tab and others. */
+/** Re-run `sync` on every saved-items change, in this tab and others. The first
+ *  is before the paint, so a menu opens with its rows in place. */
 function useSavedSync(sync: () => void, deps: unknown[]) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     sync();
     window.addEventListener(SESSIONS_CHANGED_EVENT, sync);
     window.addEventListener("storage", sync);
@@ -155,9 +156,9 @@ export function SavePositionRow({
  *  the Trove's ⋯ row. */
 export function useSavePosition(identityText: () => string, familyName?: string, ended?: SavedLink["ended"]) {
   const pathname = usePathname();
-  // Read as the control mounts.
+  // Read as the control mounts, before the paint.
   const [key, setKey] = useState<string | null>(null);
-  useEffect(() => setKey(currentPageKey()), [pathname]);
+  useLayoutEffect(() => setKey(currentPageKey()), [pathname]);
   const saved = useSavedLink("position", key);
   const toggle = () => {
     if (!key) return;
@@ -227,7 +228,7 @@ function ViewRows({
 }) {
   // The rows mount as the menu opens: the URL is read then.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => onOpen(), []);
+  useLayoutEffect(() => onOpen(), []);
   return (
     <>
       <ToolsMenuItem

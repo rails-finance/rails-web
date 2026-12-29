@@ -218,6 +218,7 @@ const POOL_AHEAD = {
   ],
 };
 const POOL_NO_DEBT = { totalDebtUsd: 0, healthFactor: null };
+const LATER = { indexBlock: 25_000_000, tailBlock: 25_000_100, tailAt: T0 };
 const aaveOpen = (o, chain = sparkChain, notCollateral = undefined, history = undefined) =>
   draw(
     h(AaveV3FirstView, {
@@ -1869,6 +1870,24 @@ process.stdout.write(
       healthy: null,
     }),
     // A debt the read finds that the events do not show, on each family.
+    // The Pool read failed, and the account has an event after the index's balances.
+    aaveLaterEvent: aaveOpen({ indexTrails: LATER, healthFactor: null, chainHfStale: true }, null),
+    aaveLaterEventClosed: aaveOpen(
+      { status: "closed", supplies: [], borrows: [], indexTrails: LATER, healthFactor: null, chainHfStale: true },
+      null,
+    ),
+    sparkLaterEvent: spark(sparkView({ indexTrails: LATER, healthFactor: null, chainHfStale: true }), null),
+    sparkLaterEventClosed: spark(
+      sparkView({
+        status: "closed",
+        supplies: [],
+        borrows: [],
+        indexTrails: LATER,
+        healthFactor: null,
+        chainHfStale: true,
+      }),
+      null,
+    ),
     aaveUnlisted: aaveOpen({ borrows: [] }, owedChain),
     aaveUnlistedSecond: aaveOpen(
       {},

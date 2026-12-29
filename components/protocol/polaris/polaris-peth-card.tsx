@@ -24,14 +24,13 @@ import { PolarisMapMenuItem } from "./polaris-map-menu-item";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName } from "@/lib/shared/position-name";
 import { positionLink } from "@/lib/shared/position-link";
-import { PETH, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
+import { PETH } from "@/lib/polaris/asset-catalog";
 import { polarisPethAccountHref } from "@/lib/polaris/routes";
-import { exactUnits, type PethHeadlines } from "@/lib/polaris/peth-ledger";
+import { exactUnits, NATIVE_ETH, type PethHeadlines } from "@/lib/polaris/peth-ledger";
 import { pethHeadProv, pethLedgerSumProv, pethValuedProv } from "@/lib/polaris/peth-provenance";
 import { RawFigure, tokenIcon } from "./polaris-sp-loan-parts";
 
-const ETH = "ETH";
-const W = POLARIS_WETH;
+const ETH = NATIVE_ETH.symbol;
 
 /** The heavy address's sentence, the same on the card, the explanation, the
  *  timeline and the refusal. */
@@ -137,7 +136,7 @@ export function polarisPethSlots(
       "ETH in",
       f.ethIn,
       ETH,
-      d.contracts.tokens.weth,
+      NATIVE_ETH.address,
       "ethIn",
       "The ETH and WETH this address paid for pETH and fpETH.",
     ),
@@ -146,7 +145,7 @@ export function polarisPethSlots(
       "ETH out",
       f.ethOut,
       ETH,
-      d.contracts.tokens.weth,
+      NATIVE_ETH.address,
       "ethOut",
       "The ETH and WETH this address received for pETH and fpETH.",
     ),
@@ -184,8 +183,7 @@ export function polarisPethSlots(
     id,
     label,
     tip,
-    asset:
-      raw != null ? { symbol: ETH, address: d.contracts.tokens.weth, figure: `${exactUnits(raw)} ${ETH}` } : undefined,
+    asset: raw != null ? { ...NATIVE_ETH, figure: `${exactUnits(raw)} ${ETH}` } : undefined,
     value:
       raw != null ? (
         <Prov info={info}>
@@ -215,10 +213,7 @@ export function polarisPethSlots(
       id: "spot-over-floor",
       label: "Spot over the floor",
       tip: "The holding's value at spot less its value at the floor.",
-      asset:
-        gap != null
-          ? { symbol: ETH, address: d.contracts.tokens.weth, figure: `${exactUnits(gap)} ${ETH}` }
-          : undefined,
+      asset: gap != null ? { ...NATIVE_ETH, figure: `${exactUnits(gap)} ${ETH}` } : undefined,
       value:
         gap != null ? (
           <Prov

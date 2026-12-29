@@ -293,7 +293,7 @@ const FAMILIES = {
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes", "positionText"],
-      readers: ["components/protocol/spark/spark-account-notice.tsx", "lib/spark/ending.ts"],
+      readers: ["components/protocol/spark/spark-account-notice.tsx", "lib/spark/ending.ts", "lib/spark/past-line.ts"],
     },
     faq: null,
     noProse: [
@@ -370,6 +370,9 @@ const FAMILIES = {
       calls: ["positionWords", "positionNodes"],
       readers: [
         "components/protocol/aave-v3/aave-v3-position-explanation.tsx",
+        "components/protocol/aave-v3/aave-v3-account-notice.tsx",
+        "lib/aave-v3/ending.ts",
+        "lib/aave-v3/past-line.ts",
         // The first view's headings and tips.
         "components/protocol/aave-v3/aave-v3-first-view.tsx",
         "components/protocol/aave-v3/aave-v3-first-view-map.tsx",

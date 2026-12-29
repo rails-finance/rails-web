@@ -41,13 +41,16 @@ export const LLAMALEND_FIRST_VIEW = {
     /** The history not read, or no listed event ends the loan. */
     closedUnread: "This position on LlamaLend ({market}) was closed on {ended}.",
     liquidatedUnread: "This position on LlamaLend ({market}) ended on {ended} after a liquidation.",
-    closedUndated: "This position on LlamaLend ({market}) is closed.",
-    liquidatedUndated: "This position on LlamaLend ({market}) was liquidated.",
+    closedUndated: "This position on LlamaLend ({market}) is closed. Its opening was not read.",
+    liquidatedUndated: "This position on LlamaLend ({market}) was liquidated. Its opening was not read.",
   },
-  /** An ended summary where the borrower had an earlier loan in the market. */
+  /** An ended summary where the borrower had an earlier loan in the market:
+   *  the sentence before says how long the last one was open, where its
+   *  opening is `dated`. */
   sinceReopened: (text: string, dated: boolean) =>
-    text.replace("The most it held", `On its last loan,${dated ? " opened on {opened}," : ""} the most it held`),
-  openFor: "Open for",
+    text.replace("The most it held", dated ? "In that time the most it held" : "On its last loan, the most it held"),
+  /** What the days count from there (`endedOn`). */
+  lastOpening: "its last loan was opened",
   openForTip: "From the event that opened the loan to the event that left no debt.",
   openForLastTip: "From the event that opened the borrower's last loan in this market to the event that left no debt.",
   paid: "Interest paid",

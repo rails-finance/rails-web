@@ -149,6 +149,12 @@ for (const name of ["sample", "position"]) {
     );
 }
 
+/** The numbers of an event the timeline does not number. */
+const unnumbered = alchemixV2ExportEvents(pages.flatMap((p) => p.events).slice(0, 1), () => 0).map((e) => [
+  e.n,
+  e.last ?? null,
+]);
+
 // One entry a card, under its events' numbers, a card at the cut whole.
 const long = pages.flatMap((p) => repaysAsRun(p.events.filter(isAlchemistEvent)).sort(byTime)).slice(0, 200);
 const spans = Array.from({ length: 40 }, (_, i) => {
@@ -171,5 +177,6 @@ report(
     several: rows.filter((r) => r.n > 1).length,
     unnamed: rows.filter((r) => !headSays(r.el, r.title)).map((r) => `${r.id}: ${r.title}`),
     spans,
+    unnumbered,
   },
 );

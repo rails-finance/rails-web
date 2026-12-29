@@ -28,7 +28,7 @@ import {
   liquityRateCooldownContent,
   type LiquityForkLearnMoreParams,
 } from "@/lib/shared/learn-more-content";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { EXPLAIN_TEXT } from "@/lib/shared/ui-grammar";
 import { LIQUITY_FAMILY_TERMS, type LiquityFamilyTerms } from "@/lib/liquity/ltv";
 import { formatTimestamp } from "@/lib/shared/format-event";
 import { useChainId } from "@/lib/shared/chain-context";
@@ -256,7 +256,7 @@ export function RateCooldownBody({
       <button
         type="button"
         onClick={onLearnMore}
-        className={`cursor-pointer focus-ring rounded-sm ${INLINE_LINK}`}
+        className={`cursor-pointer focus-ring rounded-sm ${EXPLAIN_TEXT}`}
         data-rate-cooldown-learn-more=""
       >
         Learn more
@@ -352,28 +352,30 @@ export function RateCooldownRow({
         icon="cooldown"
         label={`Rate-change cooldown, ends ${ends}, ${left} left`}
         marker={{ attr: "data-rate-cooldown", value: state.clock.row.id }}
+        spine={{ flankText: <span data-rate-cooldown-left="">{left}</span> }}
         header={
-          // Long words wrap inside their cell, so the chevron and the
-          // time left keep the row's right end.
-          <span
-            className="min-w-0 max-w-full text-sm text-rb-500 max-sm:text-center max-sm:text-xs sm:flex-1"
-            data-head-kind=""
-          >
-            Rate-change cooldown · ends{" "}
-            <Prov info={prov} value={String(state.clock.endsAt)}>
-              {ends}
-            </Prov>
-          </span>
-        }
-        meta={
-          <span className="evt-meta ml-auto inline-flex min-h-6 items-center gap-2 whitespace-nowrap">
-            <span className="text-xs text-foreground tabular-nums" data-rate-cooldown-left="">
-              {left}
+          <span className="block min-w-0 max-w-full text-sm text-rb-500 max-sm:text-xs" data-head-kind="">
+            Rate-change cooldown
+            {/* On a phone the end is in the opened row. */}
+            <span className="max-sm:hidden">
+              {" "}
+              · ends{" "}
+              <Prov info={prov} value={String(state.clock.endsAt)}>
+                {ends}
+              </Prov>
             </span>
           </span>
         }
+        meta={null}
       >
-        <div className="space-y-2.5 px-5 pb-3 pt-3 text-sm max-sm:text-xs">
+        <div className="space-y-2.5 pb-3 pr-5 pt-3 text-sm max-sm:pt-1 max-sm:text-xs">
+          <p className="sm:hidden" data-rate-cooldown-ends-line="">
+            Ends{" "}
+            <Prov info={prov} value={String(state.clock.endsAt)}>
+              {ends}
+            </Prov>
+            .
+          </p>
           <RateCooldownBody batched={batched} terms={terms} onLearnMore={() => setLearnOpen(true)} />
           <p className="text-xs text-rb-500">Not counted in this page&apos;s events.</p>
           {/* Inside the body, so its receipts open in the row's receipts scope. */}

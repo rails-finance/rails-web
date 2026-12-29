@@ -90,6 +90,57 @@ const TAKEN = [
     "WETH 2 seized; DAI 9 of debt cleared",
   ],
   [event("fx", liq({}), [COLL, flow("fxUSD", 9, "in")]), "WETH 2 seized; fxUSD 9 of debt cleared"],
+  ...[{ role: "borrower" }, {}].map((by) => [
+    event("llamalend", liq({ borrowedSymbol: "USDC", ...by }), [flow("WETH", 2, "in"), DEBT]),
+    SEIZED,
+  ]),
+  // These rows carry no flows: the amounts are the event's fields.
+  [
+    event(
+      "llamalend",
+      liq({
+        ...{ role: "borrower", collateralSymbol: "WETH", borrowedSymbol: "crvUSD" },
+        ...{ collateralDelta: "-3.9", convertedTaken: "13000", debtDelta: "-20210.4" },
+      }),
+      [],
+    ),
+    "WETH 3.9 seized; crvUSD 13000 seized; crvUSD 20210.4 of debt cleared",
+  ],
+  [
+    event(
+      "llamalend",
+      liq({
+        ...{ role: "borrower", collateralSymbol: "WETH", borrowedSymbol: "crvUSD" },
+        ...{ collateralDelta: "-3.9", convertedTaken: "0.000000000000000004", debtDelta: "-5" },
+      }),
+      [],
+    ),
+    "WETH 3.9 seized; crvUSD 5 of debt cleared",
+  ],
+  [event("dolomite", { eventType: "seize_out", marketSymbol: "WETH", weiDelta: "-3.777" }, []), "WETH 3.777 seized"],
+  [event("dolomite", liq({ marketSymbol: "USDC", weiDelta: "5377.36" }), []), "USDC 5377.36 of debt cleared"],
+  [event("dolomite", { eventType: "vaporize", marketSymbol: "USDC", weiDelta: "5" }, []), "USDC 5 of debt written off"],
+  [
+    event(
+      "polaris",
+      {
+        ...{
+          eventType: "liquidate",
+          stableSymbol: "USDp",
+          collLiquidated: "2.5",
+          debtLiquidated: "1",
+          collSurplus: "1",
+        },
+        raw: { debtLiquidated: "1000000000000000000", debtRedistributed: "500000000000000000" },
+      },
+      [],
+    ),
+    "pETH 2.5 seized; USDp 1.5 of debt cleared",
+  ],
+  ...[{ viewerRole: "borrower" }, {}].map((by) => [
+    event("pwn", { eventType: "claimed", defaulted: true, ...by }, [COLL]),
+    "WETH 2 taken by the lender",
+  ]),
   [event("lido-lend", { src: "liquidation" }, [COLL]), "WETH 2 seized"],
   [event("lido-lend", { src: "settle", role: "borrower" }, [COLL]), "WETH 2 taken in settlement"],
   [
@@ -157,6 +208,8 @@ test("what a holder or a liquidator moved keeps its sign", () => {
       event("llamalend", liq({ role: "self" }), [flow("WETH", 2, "in"), flow("crvUSD", 5, "out")]),
       "WETH +2; crvUSD -5",
     ],
+    [event("llamalend", liq({ role: "liquidator" }), [flow("WETH", 2, "in"), DEBT]), "WETH +2; USDC -3000"],
+    [event("pwn", { eventType: "claimed", defaulted: true, viewerRole: "lender" }, [flow("WETH", 2, "in")]), "WETH +2"],
     [event("lido-lend", { src: "settle", role: "lender" }, [COLL]), "WETH -2"],
     [
       event("ebisu", { collateralSymbol: "WETH" }, [flow("WETH", 2, "in"), flow("ebUSD", 5, "out")], "closeTrove"),

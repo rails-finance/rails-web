@@ -126,11 +126,11 @@ test("a closed Trove: outcome in the glance's place and its peaks", () => {
   lacks("v1Redeemed", "Collateral ratio");
 });
 
-test("a closed Trove's four lifetime figures come from its whole history", () => {
-  // Open for, last rate, redemptions, and the replay's interest: the debt
+test("a closed Trove's lifetime figures come from its whole history", () => {
+  // Last rate, redemptions, and the replay's interest: the debt
   // grew 80 BD between its events; the 20 BD fee is counted apart.
-  has("basedollarClosed", "Open for");
-  has("basedollarClosed", "10 months");
+  lacks("basedollarClosed", "Open for");
+  has("basedollarClosed", "It closed on 17 Nov 2026 , after 10 months .");
   has("basedollarClosed", "Last rate");
   has("basedollarClosed", "5.0%");
   has("basedollarClosed", "None");
@@ -147,7 +147,7 @@ test("a closed Trove's four lifetime figures come from its whole history", () =>
   has("v1Redeemed", "50 LUSD");
   // Unread, each figure keeps its place with a dash and says why.
   const unread = got.basedollarClosedUnread.text;
-  assert.equal((unread.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
+  assert.equal((unread.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 3);
 });
 
 test("a liquidation with redistribution: cleared debt from its operation row, the replay's interest", () => {
@@ -157,7 +157,6 @@ test("a liquidation with redistribution: cleared debt from its operation row, th
   assert.match(got.ebisuLiquidatedRedist.html, /data-prov[^>]*>4\.2K ebUSD/);
   // The surplus claim a year on does not lengthen the life.
   has("ebisuLiquidatedRedist", "40 days");
-  has("ebisuLiquidatedRedist", "to the event that emptied it on 2 Mar 2026");
   // The claim row is in the history but not the life.
   has("ebisuLiquidatedRedist", "Told from its 2 events up to its end, of 3 in its history.");
 });
@@ -181,7 +180,10 @@ test("the history is told from the events, with how much of it the page holds", 
   has("asymmetryLive", "Told from all 3 of its events.");
   has("basedollarClosed", "It closed on 17 Nov 2026");
   // A liquidation with no operation row: what it seized alone, no interest.
-  has("ebisuLiquidated", "It was liquidated on 2 Mar 2026 , which seized 0.08 LBTC of collateral, leaving 0.004 LBTC");
+  has(
+    "ebisuLiquidated",
+    "It was liquidated on 2 Mar 2026 , after 40 days , which seized 0.08 LBTC of collateral, leaving 0.004 LBTC",
+  );
   lacks("ebisuLiquidated", "of interest");
   assert.match(got.ebisuLiquidated.text, /Interest paid Interest paid\.[^—]*—/);
   // Liquity V1's MCR, named in the glance's tip, is listed under it with its receipt.
@@ -194,8 +196,12 @@ test("the history is told from the events, with how much of it the page holds", 
   has("v1Reopened", "This Trove on Liquity V1 opened on 22 Dec 2025 with 12.50 ETH");
   has("v1Reopened", "it had paid 25.00 LUSD of borrowing fees");
   has("v1Reopened", "Told from the one event of its last opening, of 3 in its history.");
+  has("v1ReopenedClosed", "60 days after it was last opened");
   has("basedollarUnread", "Its history is not read yet, so this tells today's figures alone.");
-  has("basedollarClosedUnread", "was closed on 17 Nov 2026. At its peak it held 0.08 WETH against 4.1K BD of debt.");
+  has(
+    "basedollarClosedUnread",
+    "was closed on 17 Nov 2026 (opening not read). At its peak it held 0.08 WETH against 4.1K BD of debt.",
+  );
   has("basedollarClosedUnread", "Its history is not read yet, so the figures that need it wait for it.");
 });
 
@@ -380,7 +386,7 @@ test("a dormant Trove says how a redemption treats it, in the queue's place", ()
 
 test("a closed Trove, a shut-down branch and a caller with no read of the queue draw no third row", () => {
   for (const state of ["v2QueueClosed", "basedollarClosed", "ebisuShut", "v2Deprecated"])
-    assert.equal(figuresOf(state).length, 4, state);
+    assert.equal(figuresOf(state).length, state.endsWith("Closed") ? 3 : 4, state);
 });
 
 test("where a delegate sets the rate, a line under it names them with their management fee", () => {
@@ -468,8 +474,8 @@ test("a Trove on a shut-down V2 branch is told so, with no yearly cost and its l
 
 test("the redemptions' net outcome names the contract's price on a shut-down branch", () => {
   const [live, shut] = got.shutOutcome;
-  assert.match(live, /\+\$275\.00 at the latest block's price$/);
-  assert.match(shut, /\+\$275\.00 at the contract's price now$/);
+  assert.match(live, /\+\$275\.00 at the latest block's price\.$/);
+  assert.match(shut, /\+\$275\.00 at the contract's price now\.$/);
 });
 
 test("a shut-down Asymmetry branch keeps its liquidation price; Ebisu's emptied pools state none", () => {

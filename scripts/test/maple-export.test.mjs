@@ -53,6 +53,8 @@ test(
     assert.match(section(md, "syrupUSDC pool"), /^- \*\*NAV vs exit rate:\*\* 1\.2001 \/ 1\.2001 — equal/m);
     assert.match(section(md, "Pool access"), /^\| syrupUSDC \| /m);
     assert.match(section(md, "Lifetime"), /17,568\.264184 USDC paid out$/m);
+    // To the token's six places.
+    assert.match(md, /^- \*\*Earned so far:\*\* [\d,.]+ USDC, 29\.369845 USDT/m);
     // The overview states these.
     assert.doesNotMatch(md, /Redeemable now|Shares held:|Interest earned:|gross flows/);
     assert.equal(md.match(/Withdrawal requests:/g).length, 1);
@@ -83,8 +85,9 @@ test("a pool read that failed: its figures read not read, never 0", opts, async 
       pools: position.pools.map((p) => ({ ...p, currentValue: null })),
     },
   }));
-  // The page draws the deposited principal where a claim was not read.
-  assert.match(section(md, "syrupUSDC pool"), /^- \*\*Pool claim:\*\* not read\./m);
+  assert.match(section(md, "Overview"), /\*\*Pool claim:\*\* not read/);
+  assert.match(section(md, "Overview"), /What they would pay out now was not read\./);
+  assert.match(section(md, "syrupUSDC pool"), /\*\*Deposited principal:\*\* /);
   assert.match(section(md, "syrupUSDC pool"), /\*\*NAV vs exit rate:\*\* not read/);
   assert.equal(section(md, "Pool access"), "");
 });

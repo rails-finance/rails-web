@@ -7,6 +7,7 @@
 // route (event/[eventId]/markdown/route.ts, served at `…/event/<id>.md`) calls
 // it; it reads nothing.
 
+import { surplusClaimOf } from "@/lib/shared/liquity-coll-surplus-claim";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { TroveSummary } from "@/types/api/trove";
@@ -77,10 +78,6 @@ export function liquityEventPageMarkdown(input: EventPageMarkdownInput): string 
   const focusEvents = liquityFocusEvents(flowEvents, collSymbol, debtSymbol);
 
   const ctx = event.context.data;
-  const claim =
-    ctx.operation === "liquidate" && surplus && surplus.creditTx.toLowerCase() === event.txHash.toLowerCase()
-      ? surplus.claimed
-      : null;
   const prose = liquityEventProse({
     ctx,
     event,
@@ -90,7 +87,7 @@ export function liquityEventPageMarkdown(input: EventPageMarkdownInput): string 
     ledger: focusEvents.find((e) => e.id === event.id) ?? null,
     collDecimals: model ? liquityEventDecimals(model, focusEvents, event.id, "collateral") : null,
     debtDecimals: model ? liquityEventDecimals(model, focusEvents, event.id, "debt") : null,
-    surplusClaimedAt: claim ? claim.timestamp : undefined,
+    surplusClaimed: ctx.operation === "liquidate" ? surplusClaimOf(surplus, event.txHash) : undefined,
     shutdownAt,
   });
   const ledgers = model

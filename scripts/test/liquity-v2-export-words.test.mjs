@@ -65,3 +65,17 @@ test("before the page's running totals are ready, the head says so", () => {
 test("a row of another family keeps its place, and says its sentences could not be copied", () => {
   assert.deepEqual(got.other, [{ n: 1, timestamp: 1, title: "Vote", sentences: null }]);
 });
+
+test("a liquidation's surplus is claimable only where its claim was read", () => {
+  assert.ok(got.surplus.length > 0);
+  for (const [claimed, open, unread] of got.surplus) {
+    for (const s of [claimed, open, unread]) assert.ok(s.headed, s.caption);
+    assert.match(claimed.caption, / claimed$/);
+    assert.match(open.caption, / claimable$/);
+    assert.match(unread.caption, / surplus$/);
+    assert.deepEqual([claimed.chip, open.chip, unread.chip], ["claimable, claimed", "claimable", "surplus"]);
+    assert.match(claimed.said, /The borrower claimed the /);
+    assert.match(open.said, /The borrower can claim the /);
+    assert.match(unread.said, /The page has not read whether it was claimed\./);
+  }
+});

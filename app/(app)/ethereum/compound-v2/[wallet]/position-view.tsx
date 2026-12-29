@@ -81,6 +81,7 @@ import { UnseenDebtProvider, unseenDebtOf } from "@/components/shared/unlisted-d
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { compoundV2PeakLines, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
+import { compoundV2ClosingPrices } from "@/lib/compound-v2/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { compoundV2PriceProv } from "@/lib/compound-v2/event-provenance";
@@ -479,9 +480,10 @@ export default function CompoundV2PositionView({
   const identityText = () => positionTitle("Compound V2", named);
   const name = positionName(named).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
+  const closing = closed ? compoundV2ClosingPrices(flows.replay, servedFolders) : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session="compound-v2"
       wallet={wallet}
       owner={{ wallet, position: {} }}
@@ -535,7 +537,8 @@ export default function CompoundV2PositionView({
               captions={captions ?? undefined}
               flows={flows}
               history={history}
-              priceAssets={stripAssets}
+              priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+              pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
               menu={
                 <DetailMenu
                   pill={{ noun }}

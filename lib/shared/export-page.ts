@@ -5,13 +5,15 @@
 
 import {
   EXPORT_SENTENCE_EVENTS,
+  fitRows,
   notesMarkdown,
   sentencesMarkdown,
   sentencesNote,
   type ExportedEvent,
 } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTotalEvents, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
-import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
 import { explanationNotLoaded, NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
 import { amt } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
@@ -34,7 +36,7 @@ export interface ExportPage {
   url: string;
   /** The overview's lines, empty where the page draws none. */
   overview: string[];
-  /** The text under its "More". */
+  /** Its notice and the text under its "More" (`underOverview`). */
   more: string[];
   /** The key of each note a marked word opens, the events' after the overview's. */
   notes: string[];
@@ -88,7 +90,7 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
   return {
     url: `${origin}${pathname}`,
     overview: overviewMarkdown(drawn) ?? [],
-    more: moreMarkdown(drawn),
+    more: underOverview(drawn),
     notes: [...notes],
     rows: tl.sortedEvents,
     numberOf: tl.eventNumberOf,
@@ -107,16 +109,9 @@ export function heldTimeline(events: BaseActivityEvent[], history: MarkdownHisto
   return { sortedEvents: events, eventNumberOf: (e) => at.get(e.id) ?? 0 };
 }
 
-/** The bytes a copy stays under. */
-const EXPORT_BYTES = 40_000;
-
-/** The copy `build` writes, its table listing fewer of the newest rows where long sentences leave no room for all. */
+/** The copy `build` writes, its table fitted (`fitRows`). */
 export function fitExportPage(page: ExportPage, build: (page: ExportPage) => string): string {
-  const bytes = (md: string) => new TextEncoder().encode(md).length;
-  let md = build(page);
-  for (let most = page.most - 10; most >= EXPORT_SENTENCE_EVENTS && bytes(md) >= EXPORT_BYTES; most -= 10)
-    md = build({ ...page, most });
-  return md;
+  return fitRows(page.most, (most) => build({ ...page, most }));
 }
 
 /** The page draws its overview, which then states the position. */

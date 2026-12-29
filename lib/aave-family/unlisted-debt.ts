@@ -89,16 +89,29 @@ export function unlistedRows(
   }));
 }
 
-/** `route`: the page's position read. */
-export const poolDebtProv = (sym: string, route: string, chain: PoolRead): Provenance =>
-  stampServerRead(
+/** A balance of the account as the Pool read gives it. `route`: the page's position read. */
+export const poolBalanceProv = (
+  side: "supply" | "debt",
+  sym: string,
+  route: string,
+  chain: Pick<PoolRead, "blockNumber" | "head">,
+): Provenance => {
+  const [what, does, token, call] =
+    side === "supply"
+      ? ["supply", "supplies", "interest-bearing token", "spToken.balanceOf"]
+      : ["debt", "owes", "variable debt token", "variableDebtToken.balanceOf"];
+  return stampServerRead(
     {
       kind: "chain",
       pclass: "state",
-      verify: { kind: "recompute", text: "To check: call balanceOf on the reserve's variable debt token on any node." },
-      summary: `${sym} debt. What this wallet owes, as the reserve's variable debt token gives it at block ${chain.blockNumber.toLocaleString("en-US")}, interest included.`,
-      via: `${route} · variableDebtToken.balanceOf @ head`,
+      verify: { kind: "recompute", text: `To check: call balanceOf on the reserve's ${token} on any node.` },
+      summary: `${sym} ${what}. What this wallet ${does}, as the reserve's ${token} gives it at block ${chain.blockNumber.toLocaleString("en-US")}, interest included.`,
+      via: `${route} · ${call} @ head`,
       source: { block: chain.blockNumber },
     },
     serverReadOf(chain),
   );
+};
+
+export const poolDebtProv = (sym: string, route: string, chain: PoolRead): Provenance =>
+  poolBalanceProv("debt", sym, route, chain);

@@ -56,16 +56,16 @@ const priceOf = (p: { usd: number } | undefined): number | undefined =>
 
 /** The stored price's source for a leg, read from its event: the legs are
  *  rails-server's mirror and carry none. */
-function legSource(ev: BaseActivityEvent, leg: AaveV4FlowLeg): string | undefined {
+function legRead(ev: BaseActivityEvent, leg: AaveV4FlowLeg): { source?: string; block?: number } | undefined {
   if (!isAaveV4Event(ev)) return undefined;
   const c = ev.context.data as {
-    price?: { source?: string };
-    collateralPrice?: { source?: string };
-    debtPrice?: { source?: string };
+    price?: { source?: string; block?: number };
+    collateralPrice?: { source?: string; block?: number };
+    debtPrice?: { source?: string; block?: number };
   };
-  return (leg === "liquidatedCollateral" ? c.collateralPrice : leg === "liquidatedDebt" ? c.debtPrice : c.price)
-    ?.source;
+  return leg === "liquidatedCollateral" ? c.collateralPrice : leg === "liquidatedDebt" ? c.debtPrice : c.price;
 }
+const legSource = (ev: BaseActivityEvent, leg: AaveV4FlowLeg) => legRead(ev, leg)?.source;
 
 /** A stored price the cards count, where it is an on-chain read: DefiLlama
  *  and the $1 face are no price (ui-jobs 743). The route's reference keeps
@@ -98,6 +98,14 @@ export function aaveV4EventLegs(ev: BaseActivityEvent): AaveV4EventLeg[] {
   else if (c.eventType === "repay") add(c.reserveSymbol, "repaid", c.amount, c.price);
   return out;
 }
+
+/** An event's legs with the on-chain price each carries, its source and the
+ *  block of the feed's row where the event names one. */
+export const aaveV4PricedLegs = (ev: BaseActivityEvent) =>
+  aaveV4EventLegs(ev).map((l) => {
+    const read = legRead(ev, l.leg);
+    return { symbol: l.symbol, price: onChain(l.price, read?.source), source: read?.source, block: read?.block };
+  });
 
 /** A snapshot's holdings per symbol: two reserves of one token summed. */
 function holdings(items: AaveV4SnapshotItem[] | undefined): Map<string, number> {

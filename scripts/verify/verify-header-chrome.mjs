@@ -231,11 +231,11 @@ const title = await page.evaluate(() => {
   };
 });
 console.log("   ", JSON.stringify(title));
-check(title.fontSize === "34px", `the protocol title is 34px from sm (${title.fontSize})`);
+check(title.fontSize === "34px", `the protocol title is 34px from md (${title.fontSize})`);
 check(title.transform === "none", `the protocol title is not upper-cased by CSS (${title.transform})`);
 check(
-  title.tracking === "normal" || title.tracking === "0px",
-  `the protocol title carries no tracking (${title.tracking})`,
+  Math.abs(parseFloat(title.tracking) + 0.02 * parseFloat(title.fontSize)) < 0.01,
+  `the protocol title is tracked at -0.02em of its size, NEW_HEADING.protocol's (${title.tracking} at ${title.fontSize})`,
 );
 check(title.text === "Liquity V2", `the protocol title reads as written, not shouted (${title.text})`);
 check(title.icon[0] === 32 && title.icon[1] === 32, `the protocol glyph is 32px square (${title.icon.join("x")})`);

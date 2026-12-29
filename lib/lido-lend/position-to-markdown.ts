@@ -191,9 +191,9 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
       (v.moves === "none" && !v.activation) || (v.eventType.startsWith("vault_transfer") && !v.vaultAssets)
         ? ""
         : v.eventType === "liquidation"
-          ? `${amt(Number(v.loanRepaid ?? 0))} ${L} repaid / ${moved} taken`
+          ? `${moved} seized / ${amt(Number(v.loanRepaid ?? 0))} ${L} repaid`
           : v.settle
-            ? `${amt(Number(v.settle.borrowAssetsCanceled))} ${L} cancelled / ${amt(Number(v.settle.seizedAssets))} ${C} taken`
+            ? `${amt(Number(v.settle.seizedAssets))} ${C} taken / ${amt(Number(v.settle.borrowAssetsCanceled))} ${L} cancelled`
             : moved;
     const cell = (x: string | undefined) => (x != null ? amt(Number(x)) : "");
     // The activation steps attached to the action, as its card states them.

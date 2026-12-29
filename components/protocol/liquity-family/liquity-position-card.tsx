@@ -809,7 +809,7 @@ export function useLiquityCardSlots({
         label: CARD_VOCAB.peakCollateral,
         value:
           v.peakCollateral > 0 ? (
-            <Prov info={ops.peakCollateralProv(v)}>
+            <Prov info={ops.peakCollateralProv(v)} value={formatExactFromString(null, v.peakCollateral)} symbol={ct}>
               <HighlightableValue
                 type="peakCollateral"
                 state="after"
@@ -830,7 +830,7 @@ export function useLiquityCardSlots({
         label: CARD_VOCAB.peakDebt,
         value:
           v.peakDebt > 0 ? (
-            <Prov info={ops.peakDebtProv(v)}>
+            <Prov info={ops.peakDebtProv(v)} value={formatExactFromString(null, v.peakDebt)} symbol={cfg.debtSymbol}>
               <HighlightableValue
                 type="peakDebt"
                 state="after"
@@ -894,7 +894,7 @@ export function useLiquityCardSlots({
         id: "collateral",
         label: CARD_VOCAB.collateral,
         value: (
-          <Prov info={fp.coll}>
+          <Prov info={fp.coll} value={exactOf(coll, lv?.entireCollRaw, collDecimals)} symbol={ct}>
             <HighlightableValue type="collateral" state="after" value={coll} className="text-foreground/80">
               <FadeNumber
                 value={coll}
@@ -945,7 +945,7 @@ export function useLiquityCardSlots({
         id: "debt",
         label: CARD_VOCAB.debt,
         value: (
-          <Prov info={fp.debt} value={exactOf(debt, lv?.entireDebtRaw, 18)}>
+          <Prov info={fp.debt} value={exactOf(debt, lv?.entireDebtRaw, 18)} symbol={cfg.debtSymbol}>
             <HighlightableValue type="debt" state="after" value={debt} className="text-foreground/80">
               <FadeNumber value={debt} formatFn={formatCompact} animateOnMount={animate} />
             </HighlightableValue>

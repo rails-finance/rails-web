@@ -134,7 +134,7 @@ test("e-mode changes the page does not hold are said to be missing", () => {
 /** The page's own rows among the events: e-mode changes, which no total counts. */
 test("an e-mode change is told in its place, and the counts are the events'", () => {
   const { document, window } = globalThis;
-  globalThis.document = { querySelector: () => null };
+  globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
   globalThis.window = { location: { origin: "http://dom.test", pathname: "/" } };
   try {
     const event = (id) => ({ id, timestamp: 1_787_000_000 });

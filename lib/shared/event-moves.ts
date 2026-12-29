@@ -10,6 +10,8 @@
 import type { AssetFlow, BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event, isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import { unreadToken } from "@/lib/shared/decimals-unread";
+import { convertedTakenOf } from "@/lib/llamalend/event-figures";
+import { shiftDecimal } from "@/lib/utils/format";
 
 /** What a liquidation or a redemption did with an amount, after its symbol. */
 export const TAKEN_WORDS = {
@@ -18,6 +20,7 @@ export const TAKEN_WORDS = {
   cleared: "of debt cleared",
   writtenOff: "of debt written off",
   settled: "taken in settlement",
+  byLender: "taken by the lender",
 } as const;
 
 export interface EventMove {
@@ -75,6 +78,16 @@ function takenBy(e: BaseActivityEvent): { words: Taken; debt: string | null | un
       return c.data.src === "settle" && c.data.role !== "lender"
         ? { words: { ...LIQUIDATED, collateral: TAKEN_WORDS.settled }, debt: null }
         : null;
+    // The loan's holder liquidating it, and a liquidator, act for themselves.
+    case "llamalend":
+      return c.data.eventType === "liquidation" && (c.data.role ?? "borrower") === "borrower" && !c.data.selfLiquidation
+        ? { words: LIQUIDATED, debt: c.data.borrowedSymbol }
+        : null;
+    // The lender's claim of a defaulted loan's collateral, where the lender is not the wallet viewed.
+    case "pwn":
+      return c.data.eventType === "claimed" && c.data.defaulted && c.data.viewerRole !== "lender"
+        ? { words: { ...LIQUIDATED, collateral: TAKEN_WORDS.byLender }, debt: null }
+        : null;
     case "liquity-v1":
       if (c.data.eventType === "liquidation") return { words: LIQUIDATED, debt: "LUSD" };
       return c.data.eventType === "redemption" ? { words: REDEEMED, debt: "LUSD" } : null;
@@ -104,8 +117,9 @@ const ofFlow = (f: AssetFlow): EventMove => ({
   ...(f.valueUsd != null ? { valueUsd: f.valueUsd } : {}),
 });
 
-/** The amounts of a taking from the event's fields, where its row can carry no
- *  flows (Liquity V1) or its fields hold more digits (Aave V3). */
+/** The amounts of a taking from the event's fields, where its row carries no
+ *  flows (Liquity V1, and a liquidated borrower's on LlamaLend, Dolomite and
+ *  Polaris) or its fields hold more digits (Aave V3). */
 function statedMoves(e: BaseActivityEvent): EventMove[] {
   const move = (symbol: string, amount: string | undefined, as: string, token = symbol): EventMove[] => {
     const digits = amount?.replace(/^-/, "");
@@ -120,6 +134,35 @@ function statedMoves(e: BaseActivityEvent): EventMove[] {
         ? move(d.collateralSymbol, d.liquidatedCollateralAmount, TAKEN_WORDS.seized, d.collateralAsset)
         : []),
       ...(d.reserveSymbol ? move(d.reserveSymbol, d.debtToCover, TAKEN_WORDS.cleared, d.reserve) : []),
+    ];
+  }
+  const c = e.context;
+  if (c?.protocol === "llamalend" && !e.flows?.length) {
+    const words = takenBy(e)?.words;
+    const { collateralSymbol: coll, borrowedSymbol: debt, collateralDelta, convertedTaken, debtDelta } = c.data;
+    return words
+      ? [
+          ...move(coll, collateralDelta, words.collateral),
+          // What the AMM had converted is taken with the collateral, dust as nothing.
+          ...(convertedTakenOf(c.data) > 0 ? move(debt, convertedTaken, words.collateral) : []),
+          ...move(debt, debtDelta, words.debt),
+        ]
+      : [];
+  }
+  if (c?.protocol === "dolomite" && !e.flows?.length) {
+    const { eventType, marketSymbol, marketToken, weiDelta } = c.data;
+    const as = { liquidation: TAKEN_WORDS.cleared, seize_out: TAKEN_WORDS.seized, vaporize: TAKEN_WORDS.writtenOff }[
+      eventType as string
+    ];
+    return as ? move(marketSymbol, weiDelta, as, marketToken) : [];
+  }
+  if (c?.protocol === "polaris" && c.data.eventType === "liquidate" && !e.flows?.length) {
+    const { stableSymbol, collLiquidated, raw } = c.data;
+    // The pool's part of the debt and the part passed to other positions.
+    const debt = BigInt(raw?.debtLiquidated ?? 0) + BigInt(raw?.debtRedistributed ?? 0);
+    return [
+      ...move("pETH", collLiquidated, TAKEN_WORDS.seized),
+      ...move(stableSymbol, shiftDecimal(debt.toString(), 18), TAKEN_WORDS.cleared),
     ];
   }
   if (isLiquityV1Event(e)) {

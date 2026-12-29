@@ -64,7 +64,8 @@ import { fluidRows } from "@/lib/fluid/rows";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { positionName, positionTitle, shortPositionId } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { atBlockOraclePriceProv } from "@/lib/fluid/event-provenance";
 import type { Provenance } from "@/components/shared/provenance";
@@ -422,11 +423,7 @@ export default function FluidPositionView({
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         // The copy lists the timeline's rows.
         history: markdownHistoryScope(historyWindow, merged.rows),
-        page: () => {
-          const said = readExportPage(tl, tellFluidEvent(siblingsByTx, merged.mintOf));
-          // A page with no flows draws no "More".
-          return poolShares ? { ...said, more: [] } : said;
-        },
+        page: () => readExportPage(tl, tellFluidEvent(siblingsByTx, merged.mintOf)),
         scopeNote: exportScopeNote(historyWindow, fluidEvents, "this position's whole history"),
       })
     : null;

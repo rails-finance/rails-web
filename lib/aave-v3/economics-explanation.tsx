@@ -4,6 +4,7 @@
 // and Seamless (a fork of the same machine) — only the label in the prose and
 // the doc links differ, threaded through `opts.label`.
 
+import { pastLineDetail } from "@/lib/aave-family/past-line";
 import type { ReactNode } from "react";
 import { Term } from "@/components/shared/term";
 import type { TowerLine, TowerSideData } from "@/lib/shared/chain-truth-economics";
@@ -26,6 +27,8 @@ const tokenList = (lines: TowerLine[]): string =>
 export interface AaveV3EconomicsOpts {
   /** How the market names itself in the prose — "Aave V3" when unstated. */
   label?: string;
+  /** What an account past its liquidation line meets (lib/aave-family/past-line.ts). */
+  pastLine?: string | null;
   /** Whose treasury takes a liquidation's fee — "Aave" (or "Seamless") when unstated. */
   treasury?: string;
   /** The modal's words where the market is not an Aave deployment: whose
@@ -414,7 +417,8 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     );
     items.push(
       <span key="unexplained">
-        This position&apos;s events leave {listWords(gaps)} unexplained, so these amounts don&apos;t add up.
+        This position&apos;s events leave {listWords(gaps)} unexplained, so {led ? "these" : "its lifetime"} amounts
+        don&apos;t add up.
       </span>,
     );
   }
@@ -427,15 +431,22 @@ export function aaveV3EconomicsExplanation(data: AaveV3TowerData, opts: AaveV3Ec
     );
   }
   if (!valued) {
-    items.push(
-      <span key="token-units">
-        {noNear
-          ? `These amounts are in tokens because ${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it.`
-          : notRead
-            ? `These amounts are in tokens because the price at an event of ${listWords(notRead)} was not read.`
-            : `These amounts are in tokens because ${label} has no on-chain price captured for one or more of the assets involved.`}
-      </span>,
-    );
+    // A side of several tokens has no one amount: the text says it left it out.
+    const left = [
+      ...(!collAdds && sideLines(data.collateral).length > 0 ? ["supply"] : []),
+      ...(!debtAdds && sideLines(data.debt).length > 0 ? ["debt"] : []),
+    ];
+    const why = noNear
+      ? `${listWords(noNear)} had an event with no price within ${NEAR_DAYS} days of it`
+      : notRead
+        ? `the price at an event of ${listWords(notRead)} was not read`
+        : `${label} has no on-chain price captured for one or more of the assets involved`;
+    const leftWords = `lifetime ${left.length > 1 ? "totals" : "total"} for ${listWords(left)} ${left.length > 1 ? "are" : "is"} left out`;
+    const unvaluedWords =
+      left.length > 0 && !led
+        ? `The ${leftWords} because ${why}.`
+        : `These amounts are in tokens because ${why}.${left.length > 0 ? ` The ${leftWords}.` : ""}`;
+    items.push(<span key="token-units">{unvaluedWords}</span>);
   }
 
   items.push(...(opts.extraItems ?? []));
@@ -480,6 +491,7 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
     ],
     detailsHeading: "Key concepts:",
     details: [
+      ...pastLineDetail(opts.pastLine),
       {
         bold: "Lifetime flows",
         text: "the bars show every supply, withdrawal, borrow and repayment over the position's life. In tokens, what came in plus interest less everything that left equals what is held now.",

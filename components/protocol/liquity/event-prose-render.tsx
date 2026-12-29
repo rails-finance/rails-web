@@ -13,7 +13,7 @@ import { addressContext, LinkedAddress, railsPageTip } from "@/components/shared
 import { LinkedValue } from "@/components/shared/linked-value";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
-import { useSurplusClaimFor } from "@/components/protocol/liquity-family/coll-surplus-context";
+import { useSurplusClaimRead } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { usePreferences } from "@/lib/shared/preferences-context";
 import type { EchoKey, LiquityEventProse, ProseSentence } from "@/lib/liquity/event-prose";
 import { liquityEventProseHeld, type LiquityEvent } from "@/lib/liquity/event-prose-held";
@@ -48,14 +48,13 @@ export function useLiquityEventProse(
 ): LiquityEventProse {
   const ctx = event.context.data;
   const focus = useFlowFocus();
-  const claim = useSurplusClaimFor(ctx.operation === "liquidate" ? event.txHash : undefined);
+  const claim = useSurplusClaimRead(ctx.operation === "liquidate" ? event.txHash : undefined);
   const model = focus?.model ?? null;
   const events = focus?.events;
-  const claimedAt = claim ? claim.timestamp : undefined;
   const shutdownAt = useContext(LiquityTroveMetaContext)?.shutdownAt ?? null;
   return useMemo(
-    () => liquityEventProseHeld(event, previousEvent, claimedAt, { model, events, currentPrice, shutdownAt }),
-    [event, previousEvent, claimedAt, model, events, currentPrice, shutdownAt],
+    () => liquityEventProseHeld(event, previousEvent, claim, { model, events, currentPrice, shutdownAt }),
+    [event, previousEvent, claim, model, events, currentPrice, shutdownAt],
   );
 }
 

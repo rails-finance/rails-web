@@ -471,10 +471,10 @@ function liquidationSlots(
   if (isSelf) {
     // The AMM held converted tokens: what the log took of them, or the read before.
     const soft = taken > 0 || (f?.convBefore ?? 0) > 0;
-    const from = soft ? " from soft-liquidation" : "";
     // A part of the debt can be cleared this way too (liquidate_extended). The
-    // lead is drawn without the read, so it says closed on the log's word
-    // alone; what the read at the block adds is a sentence of its own.
+    // lead is drawn without the read, so it says closed and soft-liquidation on
+    // the log's word alone; what the read at the block adds is a sentence of its own.
+    const from = taken > 0 ? " from soft-liquidation" : "";
     const closed = rs.closedLoan || (f != null && !f.hasLoan);
     const debtLeft = closed ? null : f?.hasLoan ? f.debtAfter : rs.debtAfter;
     const happened = rs.closedLoan ? (
@@ -494,9 +494,17 @@ function liquidationSlots(
         : closed && !rs.closedLoan
           ? clause(<>The debt is cleared and the loan closed.</>)
           : null;
+    // Of a loan that goes on: a closed one's last sentence names it.
+    const wasSoft =
+      soft && !from && !closed ? (
+        <>
+          The position was in soft-liquidation: the AMM held {formatNumber(f!.convBefore)} {debtSym} from sold
+          collateral.
+        </>
+      ) : null;
     return {
       happened: [clause(happened)],
-      changed: [selfSettlementClause(ctx), after],
+      changed: [wasSoft ? clause(wasSoft) : null, selfSettlementClause(ctx), after],
       meansNow: [
         clause(
           !closed ? (

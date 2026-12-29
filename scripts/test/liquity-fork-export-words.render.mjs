@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { as, drawnBullets, drawnText, h, headSays, report } from "./export-words.mjs";
 
+const { EventPageContext } = await import("@/components/shared/event-page-aside");
 const { EventLedgerContext } = await import("@/components/shared/event-ledger-context");
 const { LiquityForkEventCard } = await import("@/components/protocol/liquity-fork/liquity-fork-event-card");
 const { LiquityForkEventExplainer } = await import("@/components/protocol/liquity-fork/liquity-fork-event-explainer");
@@ -14,6 +15,7 @@ const { forkEventCoords, forkEventFacts, tellForkEvent } = await import("@/lib/l
 const { liquityEventDecimals } = await import("@/lib/liquity/event-ledgers");
 const { withCollDecimals } = await import("@/lib/shared/coll-figure");
 const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
+const { CollSurplusCtx } = await import("@/components/protocol/liquity-family/coll-surplus-context");
 const { collSurplusClaimEvent } = await import("@/lib/shared/liquity-coll-surplus-claim");
 const { liquityFlowTimeline, liquityFocusEvents, liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
 const { liquityForkExplainerTeaser } = await import("@/lib/shared/liquity-fork-explainer-clauses");
@@ -190,6 +192,31 @@ const claims = ["4220300000000000000", "6220300000000000000"].map((paidRaw) => {
   return { page: claimSentences(event).map((s) => drawnText(s)), words: said.sentences };
 });
 
+/** A liquidation's surplus: claimed, still in the pool, and the pool not read. */
+const surplus = [{ claimed: { timestamp: 1_797_500_000 } }, { claimed: null }, null].map((read) => {
+  const { event, fork } = drawnCards.find(({ event: e }) => Number(e.context.data.liquidation?.collSurplus) > 0);
+  const { is } = Object.values(FORKS).find((f) => f.fork === fork);
+  const held = { is, focus: null, surplus: read && { creditTx: event.txHash, ...read } };
+  const { txHash, blockNumber, timestamp, id: eventId } = event;
+  const contract = {
+    ...{ heading: "Event", title: "head", facts: [], n: 1, total: 1, blockNumber, txHash, eventId },
+    ...{ previousHref: null, nextHref: null },
+  };
+  const card = h(
+    EventPageContext.Provider,
+    { value: { title: "Event", timestamp, contract } },
+    h(CollSurplusCtx.Provider, { value: held.surplus }, h(LiquityForkEventCard, { event, fork })),
+  );
+  const said = tellForkEvent(fork, held)(event, new Set());
+  const row = h(CollSurplusCtx.Provider, { value: held.surplus }, h(LiquityForkEventCard, { event, fork }));
+  return {
+    title: said.title,
+    headed: headSays(row, said.title),
+    words: said.sentences.join(" "),
+    page: drawnText(card),
+  };
+});
+
 const cards = drawnCards.filter((_, i) => i % 7 === 0);
 report(rows, {
   unnamed: cards
@@ -197,4 +224,5 @@ report(rows, {
     .map((r) => `${r.event.context.data.eventType}: ${r.title}`),
   decimalsMoved,
   claims,
+  surplus,
 });

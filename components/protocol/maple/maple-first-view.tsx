@@ -207,14 +207,13 @@ export function MapleFirstView({
   const earnedWords =
     missing || earnedSaid.length === 0 ? "" : !open ? W.earnedClosed : since != null ? W.earnedSince : W.earnedOnly;
   const left = open ? null : (lives?.at(-1)?.to ?? null);
-  const words = (open ? W.summaryOpen : left != null ? W.summaryLeft : W.summaryClosed)
+  const claimRead = live.every((p) => p.currentValue != null);
+  const words = (open ? (claimRead ? W.summaryOpen : W.summaryUnread) : left != null ? W.summaryLeft : W.summaryClosed)
     .replace("{earned}", earnedWords)
     .replace("{queued}", queued.length > 0 ? W.queued : "");
   const values: Record<string, ReactNode> = {
     shares: plain(listWords(live.map((p) => said(p.shares + p.escrowedShares, p.symbol)))),
-    claim: live.some((p) => p.currentValue == null)
-      ? NOT_READ
-      : plain(listWords(live.map((p) => said(p.currentValue ?? 0, p.assetSymbol)))),
+    claim: plain(listWords(live.map((p) => said(p.currentValue ?? 0, p.assetSymbol)))),
     earned: plain(listWords(earnedSaid.map((r) => said(r.earned ?? 0, r.assetSymbol)))),
     since: since != null ? formatDate(since) : null,
     left: left != null ? formatDate(left) : null,

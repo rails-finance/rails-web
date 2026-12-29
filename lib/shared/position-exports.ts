@@ -11,10 +11,17 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CHAINS } from "@/lib/shared/chains";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { csvCell, isoDate } from "@/lib/shared/events-to-csv";
-import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
+import {
+  fitRows,
+  notesMarkdown,
+  sentencesMarkdown,
+  sentencesNote,
+  type ExportedEvent,
+} from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
 import { movedByEvent, type MovedAmount } from "@/lib/shared/moved-amount";
-import { moreMarkdown, NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
 import { actionCell, fmtUtc, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import { formatExactDecimal } from "@/lib/utils/format";
@@ -54,8 +61,6 @@ export interface PositionExportsInput {
   tables?: () => string[];
   /** The newest events in the page's sentences, and into `notes` the key of each note their marked words open. */
   told?: (notes: Set<string>) => ExportedEvent[];
-  /** The page keeps nothing under its overview's More. */
-  noMore?: boolean;
   /** The whole history for the CSV, where the page holds part of it and has a
    *  read that answers with all of it; rejects where that read fails. */
   whole?: () => Promise<WholeHistory>;
@@ -135,14 +140,14 @@ function wholeList(sortedEvents: BaseActivityEvent[]): Pick<PositionExportsInput
   };
 }
 
-function markdown(p: PositionExportsInput): string {
+function markdown(p: PositionExportsInput, most: number): string {
   const { tl, adds } = p;
   const moved = p.listed ?? p.moved ?? movedByEvent;
   const held = tl.sortedEvents;
   const { origin, pathname, search } = window.location;
   const block = document.querySelector("[data-first-view-block]")?.getAttribute("data-first-view-block");
   const chain = Object.values(CHAINS).find((c) => c.slug === pathname.split("/")[1]);
-  const rows = held.slice(-MARKDOWN_EVENT_ROWS);
+  const rows = held.slice(-most);
   const cut = cutSentence(p);
   const total = `${tl.olderCountIsFloor ? "at least " : ""}${n(tl.olderCount + held.length)}`;
   const listed = n(rows.length);
@@ -174,7 +179,7 @@ function markdown(p: PositionExportsInput): string {
     "## Overview",
     "",
     ...(overviewMarkdown(drawn, p.told != null) ?? ["This page does not draw an overview."]),
-    ...(p.told && !p.noMore ? ["", ...moreMarkdown(drawn)] : []),
+    ...(p.told ? ["", ...underOverview(drawn)] : []),
     ...(p.tables?.() ?? []),
     "",
     ...sentencesMarkdown(told),
@@ -196,7 +201,7 @@ function markdown(p: PositionExportsInput): string {
     out.push(`| # | Date | Action | ${head} |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
     for (const e of rows)
       out.push(
-        `| ${tl.eventNumberOf(e)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, cell(exportActionLabel(e)))} | ` +
+        `| ${tl.eventNumberOf(e) || "—"} | ${fmtUtc(e.timestamp)} | ${actionCell(e, cell(exportActionLabel(e)))} | ` +
           `${cell(amounts(e).map(amountWords).join("; ")) || "none moved"} |${txTail(e)}`,
       );
     out.push("");
@@ -232,7 +237,7 @@ export function positionExports(p: PositionExportsInput): PositionExports {
   const scopeNote = [cutSentence(p), whole && CSV_WHOLE, p.historyNotRead].filter(Boolean).join(" ");
   let got: WholeHistory | null = null;
   return {
-    buildMarkdown: () => markdown(p),
+    buildMarkdown: () => fitRows(MARKDOWN_EVENT_ROWS, (most) => markdown(p, most)),
     buildCsv: () => csv(got ? { ...p, ...wholeList(got.events), moved: got.moved ?? p.moved } : p),
     ...(whole
       ? {

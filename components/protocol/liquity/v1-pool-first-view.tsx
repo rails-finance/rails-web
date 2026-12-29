@@ -9,7 +9,7 @@
 // where the index is behind the chain they are the events' alone, with their date.
 
 import type { ReactNode } from "react";
-import { FirstViewWithReceipts, NoAmount, openForFigure } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, LAST_OPENING, NoAmount, endedOn } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -196,7 +196,7 @@ function slotsOf(
     foot: {
       readBlock: p.readBlock,
       readAt: p.readAt,
-      prices: { assets: p.priceAssets, subject: at.subject },
+      prices: { assets: p.priceAssets, pending: p.pending, subject: at.subject },
       counters: {
         lastActivityAt: Number(row.last_timestamp),
         eventCount: Number(row.tx_count),
@@ -217,10 +217,18 @@ function behindOf(live: unknown, now: unknown, last: string) {
   return { under: at(DEPOSIT_WORDS.asOf), said: at(DEPOSIT_WORDS.indexBehind) };
 }
 
-const openedOf = (life: DepositLife | null, closed: boolean, w: { opened: string; openedClosed: string }) => {
-  if (!life) return [];
+type OpenedWords = Record<"opened" | "openedClosed" | "openedUnread" | "openForTip" | "openForAgainTip", string>;
+const openedOf = (life: DepositLife | null, closed: boolean, pending: boolean, w: OpenedWords): ReactNode[] => {
+  if (!life) return closed && !pending ? [w.openedUnread] : [];
   if (!closed) return [said(w.opened, { opened: formatDate(life.from) })];
-  return life.to == null ? [] : [said(w.openedClosed, { opened: formatDate(life.from), closed: formatDate(life.to) })];
+  if (life.to == null) return [];
+  const closedOn = endedOn(
+    formatDate(life.to),
+    life,
+    life.again ? w.openForAgainTip : w.openForTip,
+    life.again && LAST_OPENING,
+  );
+  return [said(w.openedClosed, { opened: formatDate(life.from), closed: closedOn })];
 };
 
 /** `live`: the contract's figures at head; `now` the same laid over the index,
@@ -253,7 +261,7 @@ export function depositOverviewSlots(p: DepositOverviewProps): FirstViewSlots {
   const lqtyEarned = figureOf({ label: w.lqtyEarned, tip: w.lqtyEarnedTip }, lqty, pending, asOf);
   const usedFigure = figureOf({ label: w.used, tip: w.usedTip }, used, pending, asOf);
 
-  const summary: ReactNode[] = openedOf(life, closed, w);
+  const summary: ReactNode[] = openedOf(life, closed, pending, w);
   if (behind) summary.push(behind.said);
   if (!used || !eth) {
     if (!pending) summary.push(w.liquidationsUnread);
@@ -303,16 +311,7 @@ export function depositOverviewSlots(p: DepositOverviewProps): FirstViewSlots {
             ),
           ],
       figures: closed
-        ? [
-            openForFigure(life, {
-              label: w.openFor,
-              tip: life?.again ? w.openForAgainTip : w.openForTip,
-              unread: w.openForUnread,
-            }),
-            figureOf({ label: w.withdrawn, tip: w.withdrawnTip }, lusd("withdrawn"), false),
-            lqtyEarned,
-            usedFigure,
-          ]
+        ? [figureOf({ label: w.withdrawn, tip: w.withdrawnTip }, lusd("withdrawn"), false), lqtyEarned, usedFigure]
         : [
             figureOf(
               { label: w.lqtyToClaim, tip: w.lqtyToClaimTip },
@@ -354,7 +353,7 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
   const lusdEarned = { label: w.lusdEarned, tip: w.lusdEarnedTip };
   const ethEarned = figureOf({ label: w.ethEarned, tip: w.ethEarnedTip }, eth, pending, asOf);
 
-  const summary: ReactNode[] = openedOf(life, closed, w);
+  const summary: ReactNode[] = openedOf(life, closed, pending, w);
   if (behind) summary.push(behind.said);
   if (lusd && eth)
     summary.push(
@@ -393,15 +392,7 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
             ),
           ],
       figures: closed
-        ? [
-            openForFigure(life, {
-              label: w.openFor,
-              tip: life?.again ? w.openForAgainTip : w.openForTip,
-              unread: w.openForUnread,
-            }),
-            figureOf({ label: w.unstaked, tip: w.unstakedTip }, lqty("unstaked"), false),
-            ethEarned,
-          ]
+        ? [figureOf({ label: w.unstaked, tip: w.unstakedTip }, lqty("unstaked"), false), ethEarned]
         : [
             figureOf(
               { label: w.ethToClaim, tip: w.ethToClaimTip },

@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { headSays } from "./export-words.mjs";
 
 globalThis.React = React;
 const h = React.createElement;
@@ -20,6 +21,10 @@ const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
 const { collSurplusClaimEvent } = await import("@/lib/shared/liquity-coll-surplus-claim");
 const { PageFixtureProvider } = await import("@/components/shared/page-fixture");
 const { tidyLine } = await import("@/lib/shared/sentence-words");
+const { CollSurplusCtx } = await import("@/components/protocol/liquity-family/coll-surplus-context");
+const { LiquityEventCard } = await import("@/components/protocol/liquity/liquity-event-card");
+const { liquityHeadSpec } = await import("@/components/protocol/liquity/liquity-head");
+const { liquityT1Caption, liquityT1Words } = await import("@/lib/liquity/event-prose");
 
 const DIR = "scripts/fixtures/liquity-v2-trove-page/";
 const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', "#x27": "'" };
@@ -38,6 +43,7 @@ const drawn = (first, body) => [
 
 const rows = [];
 const unread = [];
+const surplus = [];
 const kinds = new Set();
 for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
   const saved = JSON.parse(readFileSync(DIR + f, "utf8"));
@@ -65,7 +71,8 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
   ])
     events.forEach((event, i) => {
       kinds.add(event.context.data.operation);
-      const prose = liquityEventProseHeld(event, events[i - 1], undefined, held);
+      if (event.context.data.liquidation?.collSurplus > 0) surplus.push(surplusSaid(event));
+      const prose = liquityEventProseHeld(event, events[i - 1], null, held);
       const at = {
         prose,
         ctx: event.context.data,
@@ -87,6 +94,26 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
         words: said.sentences,
       });
     });
+}
+
+/** A liquidation's surplus on its card, by its claim: claimed, unclaimed and not read. */
+function surplusSaid(event) {
+  return [{ timestamp: 1_797_500_000 }, null, undefined].map((claimed) => {
+    const { txHash, blockNumber } = event;
+    const ctx = event.context.data;
+    const value = claimed === undefined ? null : { creditTx: txHash, claimed };
+    const caption = liquityT1Caption(liquityT1Words(ctx, { surplusClaimed: claimed }));
+    const card = h(CollSurplusCtx.Provider, { value }, h(LiquityEventCard, { event }));
+    const held = { model: null, shutdownAt: null };
+    return {
+      caption,
+      headed: headSays(card, caption),
+      chip: liquityHeadSpec(ctx, { txHash, blockNumber }, claimed).surplus.word,
+      said: liquityEventProseHeld(event, undefined, claimed, held)
+        .L4.map((s) => s.text)
+        .join(" "),
+    };
+  });
 }
 
 /** A claim of a surplus, alone and with another Trove's. */
@@ -120,6 +147,7 @@ process.stdout.write(
     differ: rows.filter((r) => JSON.stringify(r.page) !== JSON.stringify(r.words)).slice(0, 3),
     claims,
     unread,
+    surplus,
     heads: [troveExportUnread([], null, true), troveExportUnread([], null, false)],
     other: troveExportEvents(
       [{ id: "x", timestamp: 1, txHash: "0x1", actionLabel: "Vote", context: { protocol: "other", data: {} } }],

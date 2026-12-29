@@ -22,3 +22,7 @@ test("a title reads as the card's head", () => {
 test("an event is marked where its price, its draw or the life's receipts are not read", () => {
   assert.deepEqual(got.marked, ["adjustTrove", "closeTrove", "liquidation", "openTrove", "redemption"]);
 });
+
+test("a head calls a surplus claimable only where its claim was read", () => {
+  assert.deepEqual(got.heads, ["claimed claimed", "null claimable", "unread surplus"]);
+});

@@ -5,6 +5,7 @@
 // Trove, so the words are Liquity V2's t1 entries under `L1_words` in
 // content/liquity-v2/event-prose.yaml.
 
+import { surplusWord } from "@/lib/shared/liquity-coll-surplus-claim";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
 import { getForkBatchManagerName } from "@/lib/shared/fork-batch-managers";
 import { FORK_DEBT_DUST_FLOAT, forkCollMove, forkDebtMove } from "@/lib/shared/liquity-fork-ops";
@@ -47,7 +48,7 @@ function adjustLegs(ctx: ForkContext): string | null {
 
 /** The timeline head's words. `noChange`: the transform's zero-delta adjust.
  *  `minDebt`: the branch minimum, under which a redemption leaves a zombie.
- *  `surplusClaimed`: the liquidation's surplus has since been claimed. */
+ *  `surplusClaimed`: the claim of the liquidation's surplus, null while unclaimed, undefined while not read. */
 export function liquityForkT1Words(
   ctx: ForkContext,
   opts: {
@@ -94,15 +95,17 @@ export function liquityForkT1Words(
     case "liquidate": {
       const surplus = Number(ctx.liquidation?.collSurplus ?? 0);
       if (!(surplus > 0)) return { kind: L1_WORDS.liquidated, clauses: [] };
-      const claimed = opts.surplusClaimed;
       return {
         kind: L1_WORDS.liquidated,
         clauses: [
           {
             surplus,
             symbol: ctx.collateralSymbol,
-            word: claimed ? L1_WORDS.t1_surplus_claimed : L1_WORDS.claimable,
-            claimedAt: claimed ? (claimed.timestamp ?? null) : undefined,
+            ...surplusWord(opts.surplusClaimed, {
+              unread: L1_WORDS.t1_surplus,
+              claimable: L1_WORDS.claimable,
+              claimed: L1_WORDS.t1_surplus_claimed,
+            }),
           },
         ],
       };

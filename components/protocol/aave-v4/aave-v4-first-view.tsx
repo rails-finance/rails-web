@@ -23,13 +23,14 @@ import {
 } from "@/components/shared/first-view/card-extras";
 import {
   ctokenClosedFigures,
+  ctokenClosedOn,
   ctokenLifeRead,
   ctokenOverviewSlots,
   sinceOpened,
 } from "@/components/shared/first-view/ctoken-overview";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewHeadline, FirstViewSlots } from "@/components/shared/first-view/slots";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { aaveV4FirstViewWords } from "@/lib/aave-v4/first-view-words";
 import { AAVE_V4_LIFE_PROV, aaveV4LifeOf, aaveV4Liquidations } from "@/lib/aave-v4/life";
@@ -154,6 +155,8 @@ export interface AaveV4FirstViewProps {
   /** The wallet, for the position's name. */
   owner?: string;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
@@ -166,6 +169,7 @@ export function AaveV4FirstView({
   riskPremium,
   owner,
   priceAssets,
+  pricesAt,
   menu,
 }: AaveV4FirstViewProps) {
   const chain = live && live !== "failed" && !live.chainStale ? live : null;
@@ -218,7 +222,7 @@ export function AaveV4FirstView({
       ...(!unseen && spoke.supplyingSymbols.length === 0 ? ["supplied"] : []),
       ...(spoke.borrowingSymbols.length === 0 ? ["debt"] : []),
     ],
-    words: last && r.told ? sinceOpened(W, r.told.from) : W,
+    words: last && r.told ? sinceOpened(W) : W,
     hook: "aave-v4-first-view",
     noun: POSITION_NOUN["aave-v4"],
     protocol: { icon: "aave-v4", name: "Aave V4" },
@@ -243,10 +247,12 @@ export function AaveV4FirstView({
         aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced, spoke.peakSupplyWithheld),
         aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced, spoke.peakDebtWithheld),
       ].some((s) => s != null && s.prov == null),
+    closedOn: ctokenClosedOn(r, W),
     closedFigures: ctokenClosedFigures(r, borrowedEver, W, AAVE_V4_LIFE_PROV),
     borrowedAtPeak: last ? spoke.lastLife?.borrowed === true : borrowedEver,
     liquidated: r.liquidated,
     priceAssets,
+    pricesAt,
     pricesPending: holds && prices === "pending",
     menu,
   });

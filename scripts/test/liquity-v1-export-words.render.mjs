@@ -22,6 +22,8 @@ const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
 const DIR = "scripts/fixtures/liquity-v1-trove-page/";
 const rows = [];
 const unnamed = [];
+/** What a head says of a surplus, by its claim. */
+const heads = new Set();
 let saved = 0;
 
 /** The page's replay of a life. */
@@ -105,12 +107,14 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
       for (const [i, held] of helds.entries())
         for (const read of [readOf.get(e.txHash.toLowerCase()) ?? null, null])
           compare(e, { ...held, read }, `${f} ${e.id}, held ${i}, read ${read != null}`);
-      // The card's head before and after the surplus was claimed.
-      for (const claimed of [null, { timestamp: 1_800_000_000 }, { timestamp: null }]) {
-        const surplus = { tx: e.txHash, surplusRaw: null, claimed };
+      // The card's head before and after the surplus was claimed, and with the claim not read.
+      for (const claimed of [undefined, null, { timestamp: 1_800_000_000 }, { timestamp: null }]) {
+        const surplus = claimed === undefined ? null : { tx: e.txHash, surplusRaw: null, claimed };
         const { title } = tellLiquityV1Event({ readOf: () => null, focus, ownerOutcome: null, surplus })(e, new Set());
         const card = h(LiquityV1EventCard, { event: e });
-        const value = { creditTx: e.txHash, claimed };
+        const value = claimed === undefined ? null : { creditTx: e.txHash, claimed };
+        if (/ETH/.test(title))
+          heads.add(`${claimed === undefined ? "unread" : claimed && "claimed"} ${title.replace(/.* ETH /, "")}`);
         // The head dates a claim after its word.
         if (!headSays(h(CollSurplusCtx.Provider, { value }, card), title)) unnamed.push(title);
       }
@@ -159,4 +163,9 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
   }
 }
 
-report(rows, { saved, unnamed, marked: [...new Set(rows.filter((r) => r.notLoaded).map((r) => r.kind))].sort() });
+report(rows, {
+  saved,
+  unnamed,
+  heads: [...heads].sort(),
+  marked: [...new Set(rows.filter((r) => r.notLoaded).map((r) => r.kind))].sort(),
+});

@@ -264,6 +264,8 @@ export interface TimelineRunCardProps {
   /** While a served folder's members are read, a line above the skeleton
    *  saying so ("Reading 12 deposits…"). Unset draws the skeleton alone. */
   readingLine?: boolean;
+  /** The row names each token after its amount, as the family's event rows do. */
+  namesTokens?: boolean;
 }
 
 /** True on the folder holding the event a `?at=` landing wants opened in
@@ -314,6 +316,7 @@ export function TimelineRunCard({
   membersNote,
   summedByIndex,
   readingLine,
+  namesTokens,
   eventRange,
   stateSpan,
   memberPlural: memberPluralProp,
@@ -442,6 +445,7 @@ export function TimelineRunCard({
       ? []
       : runLegs(legAggs).map(({ net, ...leg }) => ({
           ...leg,
+          ...(namesTokens ? { unit: leg.symbol } : {}),
           // Said as a net too, where the row is read aloud.
           ...(net ? { display: `net ${fmtHeaderMagnitude(leg.value, leg.symbol)}`, verb: `net ${leg.verb}` } : {}),
         }));

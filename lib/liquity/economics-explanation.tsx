@@ -103,6 +103,7 @@ export function liquityRedemptionOutcome(
             at {shutDown ? "the contract's price now" : "the latest block's price"}
           </>
         )}
+        .
       </span>
     </li>
   );

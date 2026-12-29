@@ -4,10 +4,13 @@
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
+import { fitRows } from "@/lib/shared/export-sentences";
+import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
+import { noticeMarkdown } from "@/lib/shared/page-text";
 import type { QueuedExportRequest } from "@/lib/shared/queued-export";
 import { sparkPositionToMarkdown, type SparkPositionMarkdownArgs } from "@/lib/spark/position-to-markdown";
 
-type Args = Omit<SparkPositionMarkdownArgs, "generatedAt"> & {
+type Args = Omit<SparkPositionMarkdownArgs, "generatedAt" | "notice" | "most"> & {
   /** Loads the position's whole history for the CSV, on a page that drew a
    *  window. Absent where the page already holds every event. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
@@ -31,7 +34,10 @@ export function sparkExports({
   ...markdownArgs
 }: Args): PositionCardExports {
   return {
-    buildMarkdown: () => sparkPositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const args = { ...markdownArgs, notice: noticeMarkdown(), generatedAt: new Date() };
+      return fitRows(MARKDOWN_EVENT_ROWS, (most) => sparkPositionToMarkdown({ ...args, most }));
+    },
     events: markdownArgs.events,
     fetchAllEvents,
     queued,

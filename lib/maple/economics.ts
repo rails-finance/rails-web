@@ -268,7 +268,8 @@ function lifetimeInterest(
     const p = view.pools.find((x) => x.pool === f.pool && x.shares + x.escrowedShares > 0);
     if (p && p.currentValue == null) continue;
     const held = heldIn(view, f.pool);
-    const earned = held - netPrincipal(f);
+    // To the token's smallest unit: the digits after it are the subtraction's noise.
+    const earned = Number((held - netPrincipal(f)).toFixed(maplePoolOf(f.pool).decimals));
     if (earned < DUST) continue;
     out.push({ pool: f.pool, symbol: f.assetSymbol, earned, held });
   }

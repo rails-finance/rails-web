@@ -67,6 +67,7 @@ import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { useDolomiteFlows, type DolomiteFixturePrices } from "@/hooks/useDolomiteFlows";
+import { dolomiteClosingPrices } from "@/lib/dolomite/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
@@ -318,9 +319,10 @@ export default function DolomitePositionView({
   const identityText = () => positionTitle("Dolomite", named);
   const name = positionName(named).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
+  const closing = closed ? dolomiteClosingPrices(dolomiteEvents) : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session="dolomite"
       wallet={owner}
       owner={{ wallet: owner, position: named }}
@@ -375,7 +377,8 @@ export default function DolomitePositionView({
               unlisted={unlisted}
               captions={captions ?? undefined}
               flows={flows}
-              priceAssets={stripAssets}
+              priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+              pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
               menu={
                 <DetailMenu
                   pill={{ noun }}

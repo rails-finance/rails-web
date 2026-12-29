@@ -41,6 +41,15 @@ test("an open Trove keeps what the overview does not state, and repeats none of 
   assert.doesNotMatch(md, /^## Current state/m);
 });
 
+test("each headline amount names its token, with every digit", opts, async () => {
+  const { md } = await copyOf("ebisu-sample");
+  assert.match(md, /^- \*\*Collateral:\*\* 2\.1212\d+ weETH/m);
+  assert.match(md, /^- \*\*Debt:\*\* 2,105\.109060270920327249 ebUSD/m);
+  const closed = (await copyOf("ebisu-closed")).md;
+  assert.match(closed, /^- \*\*Peak collateral:\*\* [\d.,]+ weETH/m);
+  assert.match(closed, /^- \*\*Peak debt:\*\* [\d.,]+ ebUSD/m);
+});
+
 test("a debt taken on from liquidated neighbours is named, inside the total", opts, async () => {
   const more = { redistDebtGain: 120.5, redistCollGain: 0.004 };
   const { md } = await copyOf("asymmetry-sample", (f) => ({ initialChain: { ...f.chain, ...more } }), "redist");

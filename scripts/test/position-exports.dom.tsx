@@ -1,7 +1,8 @@
 // The browser entry position-exports.test.mjs bundles: the shared exports
 // builder over an overview drawn by hand and events made here.
 import { positionExports, type PositionExportsInput } from "@/lib/shared/position-exports";
-import { exactText, moreMarkdown, overviewMarkdown } from "@/lib/shared/overview-markdown";
+import { exactText, overviewMarkdown } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
 import { thenNowMarkdown } from "@/components/shared/then-now-table";
 import { recordFigure } from "@/lib/shared/drawn-figures";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -28,7 +29,7 @@ const event = (i: number): BaseActivityEvent =>
     const at = document.createElement("div");
     at.innerHTML = html;
     document.body.append(at);
-    const said = [moreMarkdown(at).join("\n"), overviewMarkdown(at)!.join("\n")];
+    const said = [underOverview(at).join("\n"), overviewMarkdown(at)!.join("\n")];
     at.remove();
     return said;
   },
