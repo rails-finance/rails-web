@@ -76,14 +76,19 @@ export type AaveV4ListedHealth =
   | { is: "unpriced"; symbols: string[] }
   | { is: "unread" };
 
-/** RULE (ui-jobs 1324): the spoke's figure stands as read. One worked out from
- *  the row's balances is withheld where a debt, or collateral that counts
- *  towards it, has no price, since over the rest it looks safer or worse than
- *  it is. */
-export function aaveV4ListedHealth(row: AaveV4SpokePositionRow): AaveV4ListedHealth {
+/** RULE (ui-jobs 1324): the spoke's figure stands as read; only a row on
+ *  Ethereum read since its last event carries it. One worked out from the
+ *  row's balances, as Base's always is, is withheld where a debt, or
+ *  collateral that counts towards it, has no price, since over the rest it
+ *  looks safer or worse than it is. */
+export function aaveV4ListedHealth(
+  row: AaveV4SpokePositionRow,
+  session: "aave-v4" | "aave-v4-base",
+): AaveV4ListedHealth {
   const debt = (r: AaveV4SpokePositionRow["reserves"][number]) => scaleChainBalance(r.debtBalanceRaw, r.decimals);
   if (!row.reserves.some((r) => debt(r) > 0)) return { is: "none" };
-  if (row.healthFactor != null && !row.chainHfStale) return { is: "figure", hf: row.healthFactor };
+  if (session === "aave-v4" && row.healthFactor != null && !row.chainHfStale)
+    return { is: "figure", hf: row.healthFactor };
   const unpriced = row.reserves.filter(
     (r) =>
       r.usdPrice == null &&

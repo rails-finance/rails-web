@@ -35,8 +35,8 @@ const asStatus = (s: WalletSummaryRow["status"]): WalletPositionStatus => s;
 /** The risk fields of a stored row, as its card works them out; none without
  *  debt. A debt with no health factor draws a dash with its reason, and no
  *  verdict. */
-function healthOf(row: AaveV4SpokePositionRow) {
-  const health = aaveV4ListedHealth(aaveV4RowAtLastEvent(row));
+function healthOf(row: AaveV4SpokePositionRow, lane: "ethereum" | "base") {
+  const health = aaveV4ListedHealth(aaveV4RowAtLastEvent(row), lane === "base" ? "aave-v4-base" : "aave-v4");
   if (health.is === "none") return {};
   if (health.is !== "figure")
     return {
@@ -98,7 +98,7 @@ function aaveV4Lane(lane: "ethereum" | "base"): FamilyModule {
             },
           };
         }
-        return { ...base, ...healthOf(row), headRead: "stored" };
+        return { ...base, ...healthOf(row, lane), headRead: "stored" };
       });
     },
   };

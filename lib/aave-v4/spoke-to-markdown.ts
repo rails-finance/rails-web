@@ -239,6 +239,8 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
     out.push(`- **Health factor:** ${num(card.healthFactor, 2)} (liquidatable below 1.0)`);
   } else if (card.factorUnread && card.owes) {
     out.push("- **Health factor:** — (a collateral factor was not read)");
+  } else if (card.owes && card.unpricedSymbols.length > 0) {
+    out.push(`- **Health factor:** — (no price for ${card.unpricedSymbols.join(", ")})`);
   }
 
   // Liquidation buffer — single collateral → concrete liq price; multi → the
