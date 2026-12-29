@@ -64,6 +64,8 @@ export interface VaultCardProps {
   /** The read stamp in the heading row ("Read 10:12 UTC", `SectionReadStamp`),
    *  the block and the contracts read in its receipt. */
   stamp: ReactNode;
+  /** The search for an address in the vault (V4), before the ⋮. */
+  finder?: ReactNode;
   /** The stats and the table in words, for Copy, View as Markdown and
    *  Download CSV. */
   exports: VaultExportModel;
@@ -111,6 +113,7 @@ export function VaultCard({
   explanation,
   learnMore,
   stamp,
+  finder,
   exports,
   hooks,
   pillHooks,
@@ -190,7 +193,12 @@ export function VaultCard({
             ),
             exports: { none: "The ⋮'s leading rows draw View as Markdown and Download CSV.", standard: "S57" },
           },
-          stamp: <span data-vault-read-at={v.readAt.block}>{stamp}</span>,
+          stamp: (
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+              <span data-vault-read-at={v.readAt.block}>{stamp}</span>
+              {finder}
+            </span>
+          ),
           explainer: { body: explanation },
           learnMore,
         }}

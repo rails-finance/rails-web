@@ -663,10 +663,10 @@ export function SboldVaultPage({
 
   return (
     <ProvReceiptsScope registry={registry}>
-      <VaultFinder />
       <Tile id="summary" flush>
         <div className={VAULT_CARD_TILE}>
           <VaultCard
+            finder={<VaultFinder />}
             vault={{ ...v, standing: v.standing.filter((s) => s !== "paused") }}
             holdersHref={null}
             receipts={receipts}
