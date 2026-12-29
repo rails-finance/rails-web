@@ -1649,7 +1649,7 @@ L5:
     intro_usdg_syrup: |-
       USDG Syrup takes syrupUSDG as collateral and lends USDG and USDC from the Global Dollar hub. It borrows USDG from the Core hub too, over a capped credit line.
     intro_usdg_paxg: |-
-      USDG PAXG takes PAXG, Paxos Gold, as collateral and lends USDG, all on the Global Dollar hub.
+      USDG PAXG takes gold tokens, such as Paxos Gold (PAXG), as collateral and lends USDG, all on the Global Dollar hub.
     intro_mag7: |-
       Mag7 is Aave V4's one spoke on Base. Coinbase tokenized stocks are its collateral, and USDC from the Equities hub is the one asset it lends.
     detailsHeading: |-
