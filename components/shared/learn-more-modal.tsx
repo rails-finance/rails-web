@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CopyProse } from "@/components/shared/copy-prose";
 import { sentenceCase } from "@/lib/shared/sentence-case";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { provInspector } from "@/components/shared/provenance";
 import { OutArrow } from "@/components/shared/out-arrow";
 
 /** The rails.finance host, with or without www: a Quick link there is a Rails page. */
@@ -149,7 +150,8 @@ export function LearnMoreModal({
   const prose = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // A receipt open over the dialog closes first (prov-inspector.tsx).
+      if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin()) return;
       // Claimed, so nothing under the dialog closes with it.
       e.preventDefault();
       onClose();
@@ -157,6 +159,8 @@ export function LearnMoreModal({
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, [onClose]);
+  // A receipt pinned on one of the dialog's figures goes with the dialog.
+  useEffect(() => () => provInspector.unpin(), []);
 
   // Lock body scroll while the modal is open so the backdrop stays glued to
   // the card — no decoupled "page scrolls behind a fixed overlay" feel. The

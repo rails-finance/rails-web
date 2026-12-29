@@ -452,6 +452,16 @@ test("908, 916 liquity-v1: in the Recovery Mode band anyone can liquidate, with 
   assert.doesNotMatch(band, TCR_ROUTE);
 });
 
+test("1288 liquity-v1: Recovery Mode has one Learn more, on the sentence past the line where there is one", () => {
+  const opens = (o) => renderToStaticMarkup(v1El(o)).match(/aria-label="Learn more[^"]*"/g) ?? [];
+  for (const icr of [1.05, 1.2])
+    assert.deepEqual(opens({ icr, recovery: true }), ['aria-label="Learn more: Past the liquidation line"']);
+  for (const icr of [1.4, 1.6])
+    assert.deepEqual(opens({ icr, recovery: true }), ['aria-label="Learn more: How liquidation works"']);
+  assert.match(behind(v1El({ icr: 1.2, recovery: true })), /no pause\. .*Recovery Mode: while the total collateral ratio/);
+  assert.doesNotMatch(behind(v1El({ icr: 1.05, recovery: false })), /Recovery Mode/);
+});
+
 test("916 liquity-v1: from the total ratio to 150% the route is named; at 150% and over it is not", () => {
   const s = v1Notice({ icr: 1.4, recovery: true, tcr: 1.3 });
   assert.equal(s.match(TCR_ROUTE)?.[1], "140.0");

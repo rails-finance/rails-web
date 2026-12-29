@@ -10,7 +10,7 @@
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
-import { LearnMore } from "@/components/shared/learn-more-modal";
+import { LearnMoreWords } from "@/components/shared/learn-more-modal";
 import { Prov } from "@/components/shared/provenance";
 import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
 import { PastLineMore } from "@/components/shared/position-page/past-line-more";
@@ -60,6 +60,9 @@ function riskStatements(chain: Chain): ReactNode[] {
   const by = serverReadOf(chain);
   const { icr, mcr, ccr, tcr, recoveryMode } = chain;
   const recovery = recoveryMode && tcr > 0;
+  const band = recovery && icr != null && icr >= mcr && icr < tcr;
+  const past = chain.debt > 0 && icr != null && (icr < mcr || band);
+  const modal = liquityV1Modal("liquidation");
   if (recovery)
     said.push(
       <>
@@ -71,14 +74,17 @@ function riskStatements(chain: Chain): ReactNode[] {
           ),
           ccr: <Prov info={recoveryRatioProv()}>{`${Math.round(ccr * 100)}%`}</Prov>,
         })}
-        <span className="ml-1 inline-flex align-middle">
-          <LearnMore inline content={liquityV1Modal("liquidation")} />
-        </span>
+        {/* Past the line, the next sentence's Learn more explains it. */}
+        {!past && (
+          <>
+            {" "}
+            <LearnMoreWords content={modal} />
+          </>
+        )}
       </>,
     );
   if (chain.debt <= 0 || icr == null) return said;
-  const band = recovery && icr >= mcr && icr < tcr;
-  if (icr < mcr || band) {
+  if (past) {
     const next = liquidationNext({
       who: "anyone",
       repay: "all",
@@ -97,7 +103,13 @@ function riskStatements(chain: Chain): ReactNode[] {
     ].join(" ");
     said.push(
       <>
-        {positionNodes(band ? "liquidatable_recovery" : "liquidatable")} <PastLineMore text={pastLine} />
+        {positionNodes(band ? "liquidatable_recovery" : "liquidatable")} {" "}
+        <PastLineMore
+          text={pastLine}
+          also={
+            recovery ? { detailsHeading: modal.detailsHeading, details: modal.details, links: modal.links } : undefined
+          }
+        />
       </>,
     );
   } else if (recovery && icr < ccr)

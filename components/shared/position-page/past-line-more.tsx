@@ -7,7 +7,7 @@
 
 import { isValidElement, type ReactNode } from "react";
 import { PAST_LINE_TITLE } from "@/lib/aave-family/past-line";
-import { LearnMoreWords } from "@/components/shared/learn-more-modal";
+import { LearnMoreWords, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 
 /** The words of a node made of text, fragments and receipted figures (`Prov`);
  *  a component that draws its words from other props reads as nothing. */
@@ -17,11 +17,21 @@ function wordsOf(node: ReactNode): string {
   return isValidElement<{ children?: ReactNode }>(node) ? wordsOf(node.props.children) : "";
 }
 
-export function PastLineMore({ text, title = PAST_LINE_TITLE }: { text: ReactNode; title?: string }) {
+export function PastLineMore({
+  text,
+  title = PAST_LINE_TITLE,
+  also,
+}: {
+  text: ReactNode;
+  title?: string;
+  /** Terms and links under the text; the copy takes the terms. */
+  also?: Pick<LearnMoreContent, "detailsHeading" | "details" | "links">;
+}) {
   const words = wordsOf(text);
+  const copied = [words, ...(also?.details ?? []).map((d) => `${d.bold}: ${d.text}`)].join(" ");
   return (
-    <span data-past-line={words} data-past-line-title={title}>
-      <LearnMoreWords content={{ title, intro: words }} intro={text} />
+    <span data-past-line={copied} data-past-line-title={title}>
+      <LearnMoreWords content={{ title, intro: words, ...also }} intro={text} />
     </span>
   );
 }
