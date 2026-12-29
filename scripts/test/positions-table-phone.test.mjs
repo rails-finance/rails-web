@@ -36,6 +36,26 @@ const measure = () => {
 const scrolled = async () => {
   const frame = document.querySelector("[data-dt-frame]");
   const row = frame.querySelector("tbody > tr");
+  // What a dollar column holds, and the room it takes past its padding.
+  const spare = ["supplied-usd", "debt-usd"].flatMap((col) => {
+    const cells = [...frame.querySelectorAll(`td[data-phone-col=${col}]`)];
+    if (!cells.length) return [];
+    const { paddingLeft, paddingRight } = getComputedStyle(cells[0]);
+    const most = Math.max(
+      ...cells.flatMap((c) =>
+        [...c.children].map((e) => {
+          const was = e.style.width;
+          e.style.width = "max-content";
+          const w = e.getBoundingClientRect().width;
+          e.style.width = was;
+          return w;
+        }),
+      ),
+    );
+    return [
+      Math.round(cells[0].getBoundingClientRect().width - most - parseFloat(paddingLeft) - parseFloat(paddingRight)),
+    ];
+  });
   frame.scrollLeft = 1e5;
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const lefts = (els) =>
@@ -49,8 +69,14 @@ const scrolled = async () => {
     asOf: frame.querySelectorAll("[data-amount-as-of]").length,
     presses: [...frame.querySelectorAll("[data-phone-col] [data-reveal-tip]")].map((e) => e.offsetHeight),
     pinned: row.firstElementChild.getBoundingClientRect().left - frame.getBoundingClientRect().left,
-    cells: lefts(row.children),
+    // An amount's heading stands over its dollars too.
+    cells: lefts([...row.children].filter((e) => !e.dataset.phoneCol?.endsWith("-usd"))),
     labels: lefts(frame.querySelectorAll("thead th")),
+    spans: [...frame.querySelectorAll("thead th[colspan][data-phone-col]")].map((e) => {
+      const usd = row.querySelector(`[data-phone-col=${e.dataset.phoneCol}-usd]`);
+      return Math.round(e.getBoundingClientRect().right - usd.getBoundingClientRect().right);
+    }),
+    spare,
   };
   frame.scrollLeft = 0;
   return out;
@@ -104,6 +130,14 @@ test("every positions table fits a phone, with its longest names", async (t) => 
         assert.deepEqual([...new Set(s.presses)], [44], `${name} ${width}: a press as tall as the row`);
         assert.equal(s.pinned, 0, `${name} ${width}: the first column stays at the edge`);
         assert.deepEqual(s.labels, s.cells, `${name} ${width}: each heading stands over its column`);
+        assert.ok(
+          s.spans.every((d) => d === 0),
+          `${name} ${width}: an amount's heading ends with its dollars`,
+        );
+        assert.ok(
+          s.spare.every((d) => d <= 1),
+          `${name} ${width}: a dollar column as wide as its figures, ${s.spare}`,
+        );
         continue;
       }
       if (m.over > 0 || m.cut.length || m.past.length)
@@ -179,6 +213,8 @@ const headings = () => ({
       width: e.getBoundingClientRect().width,
       sort: e.getAttribute("aria-sort"),
       press: e.querySelector("button")?.offsetHeight ?? 0,
+      // An amount's press reaches over its dollars.
+      wide: e.colSpan === 1 || !e.dataset.phoneCol || e.querySelector("button")?.offsetWidth > e.offsetWidth - 28,
       shows: e.querySelector("[data-heading-sort]")?.dataset.headingSort ?? null,
       arrow: e.querySelector("[data-heading-sort] > svg:last-child")?.getBoundingClientRect().width ?? 0,
     })),
@@ -202,6 +238,11 @@ test("a heading sorts by its column's figure, and nothing moves", async (t) => {
       const sorts = rest.heads.filter((h) => h.press);
       assert.ok(sorts.length > 0, `${name} ${width}: no heading sorts`);
       assert.ok(rest.heads.every((h) => !h.sort));
+      assert.ok(
+        rest.heads.every((h) => !h.press || h.wide),
+        `${name} ${width}: a press as wide as its columns`,
+      );
+      assert.ok(!rest.heads.some((h) => h.col.endsWith("-usd")), `${name} ${width}: dollars have no heading`);
       for (const h of rest.heads) {
         assert.equal(h.shows, h.press ? "none" : null, `${name} ${width}: ${h.col} at rest`);
         assert.equal(h.arrow, h.press ? 12 : 0, `${name} ${width}: ${h.col} has an arrow only where it sorts`);
@@ -223,15 +264,9 @@ test("a heading sorts by its column's figure, and nothing moves", async (t) => {
           assert.equal(now.at, at, `${place}: the sideways place`);
           const marked = now.heads.filter((h) => h.sort);
           assert.equal(marked.length, 1, `${place}: one heading states the sort`);
-          // An amount's heading and its dollars' set one sort.
-          assert.equal(marked[0].col.replace("-usd", ""), col.replace("-usd", ""), place);
+          assert.equal(marked[0].col, col, place);
           assert.equal(marked[0].sort, `${order}ending`, place);
-          // Polaris offers its dollars or its tokens, never both as here.
-          if (name !== "polaris")
-            assert.ok(!marked[0].col.endsWith("-usd"), `${place}: the amount's heading states it`);
-          // The heading pressed shows the sort, and so does the amount's.
-          for (const c of [col, marked[0].col])
-            assert.equal(now.heads.find((h) => h.col === c).shows, order, `${place}: ${c} shows it`);
+          assert.equal(marked[0].shows, order, `${place}: the heading shows it`);
           assert.deepEqual(
             now.heads.map((h) => h.width),
             rest.heads.map((h) => h.width),
