@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 export type TimelineDisplayKey =
   | "showTickerLabels"
-  | "showInterestRates"
   | "showMarketNotes"
   | "followChart"
   | "figuresFirst"
@@ -21,9 +20,6 @@ export interface TimelineDisplayState {
   /** When true, position-snapshot rows show the asset ticker text alongside
    * the icon. Off by default — the icon alone identifies the asset. */
   showTickerLabels: boolean;
-  /** When true, event-card headers show the per-event interest-rate badge
-   * (Aave supply/borrow APR). Off by default — surfaced on demand. */
-  showInterestRates: boolean;
   /** "Market notes" in Display. When true, receipted market notes
    * (facts about the market observed between two of the account's own events)
    * stand between the events they bracket, each as its collapsed row
@@ -62,7 +58,6 @@ export interface TimelineDisplayState {
 
 const DEFAULTS = {
   showTickerLabels: false,
-  showInterestRates: false,
   showMarketNotes: true,
   rowStamp: "date" as RowStamp,
   followChart: false,
@@ -96,7 +91,8 @@ export const TimelineDisplayContext = Ctx;
  *  `flowsView` (the Lifetime flows panel draws both strips) and
  *  `showCollateralRatio` (Polaris's row ratio chip, ui-jobs 368) and
  *  `openAllMarketNotes` (every note is its row, ui-jobs 399) and
- *  `showTxHash` (the pane's foot always states the transaction). The two
+ *  `showTxHash` (the pane's foot always states the transaction) and
+ *  `showInterestRates` (Aave V4's rate is in its Figures, ui-jobs 1221). The two
  *  switches the row's stamp replaced, `showEventTimes` and `showTxHashes`,
  *  become the choice they made; with both on, the date. */
 export function migrate(
@@ -118,6 +114,7 @@ export function migrate(
     showEventTimes?: boolean;
     showTxHashes?: boolean;
     showTxHash?: boolean;
+    showInterestRates?: boolean;
   },
 ): Partial<typeof DEFAULTS> {
   /* eslint-disable @typescript-eslint/no-unused-vars */
@@ -139,6 +136,7 @@ export function migrate(
     showEventTimes,
     showTxHashes,
     showTxHash,
+    showInterestRates,
     rowStamp,
     ...rest
   } = parsed;

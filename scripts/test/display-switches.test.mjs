@@ -10,12 +10,6 @@ import { REPO } from "./dom-harness.mjs";
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
 const sources = (dir) => globSync(`${dir}/**/*.{ts,tsx}`, { cwd: REPO });
 
-/** Pages that leave their family's switch out, with the reason. */
-const LEFT_OUT = {
-  "aave-v4 showInterestRates":
-    'a timeline row states no rate (aave-v4-head.tsx, `mode === "row"`), so it changes nothing',
-};
-
 test("a family's own Display switch is on its page", () => {
   // `{ key: "…", label: "…" }`, declared as a switch.
   const declared = [...sources("components"), ...sources("lib")].flatMap((f) => {
@@ -37,12 +31,10 @@ test("a family's own Display switch is on its page", () => {
       .filter((s) => s.includes("useTimelineDisplay()"));
     for (const key of switches) {
       if (!src.some((s) => new RegExp(`\\b${key}\\b`).test(s))) continue;
-      const name = `${family} ${key}`;
-      found.push(name);
+      found.push(`${family} ${key}`);
       const passed = /\bdisplayItems\b/.test(read(page));
-      if (LEFT_OUT[name]) assert.ok(!passed, `${name} is offered now: take it off LEFT_OUT`);
-      else assert.ok(passed, `${page} does not pass ${key}'s switch as displayItems`);
+      assert.ok(passed, `${page} does not pass ${key}'s switch as displayItems`);
     }
   }
-  assert.deepEqual(found.sort(), ["aave-v4 showInterestRates", "polaris showPethAccountLinks"]);
+  assert.deepEqual(found.sort(), ["polaris showPethAccountLinks"]);
 });
