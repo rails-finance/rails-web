@@ -14,7 +14,7 @@
 // `table`: the rows of a listing drawn as one table (`table`), a hairline
 // under each. Heights measured on the settled Aave V3 table, 22 Dec 2026: 48px
 // from xl, 61px from lg, 88px as a card below it. `table="scroll"`: under
-// sm the 36px heading row and 44px rows of the table that scrolls sideways there.
+// sm the heading and rows, 44px each, of the table that scrolls sideways there.
 
 import { SkeletonBar, SkeletonBlock } from "@/components/shared/skeleton-card";
 import { LozengeRow } from "@/components/shared/detail-body-skeleton";
@@ -101,7 +101,7 @@ const PHONE_CELL = (icon: number, width: number) => (
 );
 const PHONE_TABLE = (
   <div className="sm:hidden">
-    <div className={`${PHONE_COLUMNS} h-9! border-[var(--edge-row-line)]!`}>
+    <div className={`${PHONE_COLUMNS} border-[var(--edge-row-line)]!`}>
       {[52, 34, 50, 26, 32].map((w) => (
         <SkeletonBar key={w} width={w} wait={false} />
       ))}

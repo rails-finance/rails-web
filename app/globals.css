@@ -3157,15 +3157,9 @@ table.dt-stacked.dt-compact {
     }
   }
 }
-@keyframes dt-phone-words {
-  from {
-    opacity: 0;
-  }
-}
 /* A phone's table that scrolls sideways (`DataTable phoneScroll` in a
    `PhoneScroll`): the frame runs to the screen's edges, its first column is
-   pinned, and its header row is `PhoneScroll`'s bar, which docks under the
-   page's heading. `data-moved`: columns lie under the pinned one, whose edge
+   pinned, and its header row scrolls with the rest. `data-moved`: columns lie under the pinned one, whose edge
    then shows. `data-more`: more columns to the right, which the fade says. */
 @media (width < 40rem) {
   .dt-phone-scroll {
@@ -3184,12 +3178,10 @@ table.dt-stacked.dt-compact {
     width: max-content;
     min-width: 100%;
   }
-  table.dt-scroll > thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  table.dt-scroll > thead > tr > * {
+    height: 2.75rem;
+    padding-block: 0;
+    border-bottom: 1px solid var(--edge-row-line);
   }
   table.dt-scroll > tbody > tr > * {
     height: 2.75rem;
@@ -3216,23 +3208,6 @@ table.dt-stacked.dt-compact {
   .dt-phone-scroll[data-moved] .dt-phone-pin {
     box-shadow: 1px 0 0 var(--edge-row-line);
   }
-  .dt-phone-head {
-    position: sticky;
-    top: var(--header-stuck-h, var(--site-stuck-h, 0px));
-    z-index: 5;
-    display: flex;
-    height: 2.25rem;
-    overflow-x: clip;
-    background-color: var(--background);
-    border-bottom: 1px solid var(--edge-row-line);
-  }
-  /* The heading's words wait for their places (`data-placed`), a second at most. */
-  .dt-phone-words {
-    animation: dt-phone-words 0s 1s backwards;
-  }
-  .dt-phone-scroll[data-placed] .dt-phone-words {
-    animation: none;
-  }
   .dt-phone-scroll::after {
     content: "";
     position: absolute;
@@ -3249,9 +3224,6 @@ table.dt-stacked.dt-compact {
   }
   /* An open tip stands over the pinned column and the fade. */
   .dt-phone-scroll :is(.dt-phone-pin, [data-reveal-tip]):has([data-reveal-tip-bubble]) {
-    z-index: 30;
-  }
-  .dt-phone-head:has([data-reveal-tip-bubble]) {
     z-index: 30;
   }
   .dt-phone-scroll:has([data-reveal-tip-bubble])::after {

@@ -42,6 +42,7 @@ export const morphoPositionTags = (r: MorphoPositionSummary) => [r.marketLabel, 
 export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> = {
   caption: "Morpho Blue positions",
   phone: { tags: ["Market", "LLTV"] },
+  sorts: { "last-activity": "lastActivity" },
   owner: (r) => r.owner,
   tags: morphoPositionTags,
   sides: [

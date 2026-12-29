@@ -34,6 +34,7 @@ import {
   DataTableHeader,
   DataTableRow,
   DataTableRowLink,
+  type DataTableDir,
 } from "@/components/shared/data-table/data-table";
 import { Facehash } from "@/components/shared/facehash";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
@@ -46,13 +47,13 @@ import {
   Redemptions,
   shortAddress,
 } from "@/components/shared/positions-table-marks";
-import { PHONE_CELL, phoneColumns } from "@/components/shared/positions-table-phone";
+import { CARET_FIRST, PHONE_CELL, PhoneHeading, phoneColumns } from "@/components/shared/positions-table-phone";
 import { PhoneScroll } from "@/components/shared/data-table/phone-scroll";
 import { PositionTag } from "@/components/shared/position-tag";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot, type DotTone } from "@/components/shared/status-dot";
 import type { ReceiptNote } from "@/components/shared/provenance";
-import { HeadingNotes, NotedHeading } from "@/components/shared/noted-heading";
+import { HeadingMark, HeadingNotes, NotedHeading } from "@/components/shared/noted-heading";
 import { TipLabel } from "@/components/shared/tip-label";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { markNavStart } from "@/lib/perf/settle-marks";
@@ -131,6 +132,24 @@ export interface PositionsTableStatus {
 /** A tag beside the holder: its word, or a word with a tip of its own. */
 export type PositionsTableTag = string | { word: string; tip: string };
 
+export type SortedColumn =
+  | "supplied"
+  | "supplied-usd"
+  | "debt"
+  | "debt-usd"
+  | "measure"
+  | "transactions"
+  | "last-activity";
+
+/** The listing's sort, which the headings and its Sort button both set. */
+export interface PositionsTableSort {
+  by: string;
+  order: DataTableDir;
+  /** The sorts this listing's server takes. */
+  options: readonly { value: string }[];
+  onChange: (by: string, order: DataTableDir) => void;
+}
+
 export interface PositionsTableParts<T> {
   /** Read before the table ("Aave V3 positions"). */
   caption: string;
@@ -138,6 +157,10 @@ export interface PositionsTableParts<T> {
    *  heads the column each of the row's tags takes there, in their order
    *  ("Market", "LLTV"); null leaves out a tag the collateral's icon states. */
   phone?: { tags: readonly (string | null)[] };
+  /** The listing's sort that orders by the figure a column prints: that
+   *  column's heading is then a button for it. A sort whose figure is not the
+   *  column's is left out. */
+  sorts?: Partial<Record<SortedColumn, string>>;
   /** The position's holder; null where the index names none, and the row is
    *  then named by its first tag. */
   owner: (row: T) => string | null;
@@ -320,6 +343,9 @@ function SideCells<T>({
   );
 }
 
+const SUPPLIED: SortedColumn[] = ["supplied", "supplied-usd"];
+const DEBT: SortedColumn[] = ["debt", "debt-usd"];
+
 function MeasureCell({
   label,
   figure,
@@ -447,6 +473,9 @@ export function PositionsTable<T>({
   keyFor,
   wallet = false,
   hooksFor,
+  sort,
+  bodyKey,
+  bodyClassName,
 }: {
   rows: T[];
   parts: PositionsTableParts<T>;
@@ -458,7 +487,29 @@ export function PositionsTable<T>({
   wallet?: boolean;
   /** Attributes for the row, which the verifiers read. */
   hooksFor?: (row: T) => Record<`data-${string}`, string>;
+  sort?: PositionsTableSort;
+  /** A new key draws the rows again with `bodyClassName` (the listing's fade);
+   *  the heading and the sideways place stay. */
+  bodyKey?: string;
+  bodyClassName?: string;
 }) {
+  /** The first press puts the largest or the newest first; the next turns it. */
+  const sortOf = (...columns: SortedColumn[]) => {
+    const by = columns.map((c) => parts.sorts?.[c]).find((v) => v && sort?.options.some((o) => o.value === v));
+    if (!sort || !by) return undefined;
+    const dir = sort.by === by ? sort.order : null;
+    return {
+      dir,
+      onSort: () => sort.onChange(by, dir === "desc" ? "asc" : "desc"),
+    };
+  };
+  /** A heading's words, and what opens its note or tip: the words where they
+   *  are text, a mark beside them where they sort. */
+  const heading = (label: string, { note, tip }: { note?: ReceiptNote; tip?: string }, ...columns: SortedColumn[]) => {
+    const sorted = sortOf(...columns);
+    if (sorted) return { label, sort: sorted, after: <HeadingMark text={label} note={note} tip={tip} /> };
+    return { label: note ? <NotedHeading text={label} note={note} /> : <TipLabel text={label} tip={tip} /> };
+  };
   const filled = <F,>(part: F | undefined, has: (part: F) => boolean) =>
     part !== undefined && (!wallet || has(part)) ? part : undefined;
   const tagsOf = featureOn(parts.tags);
@@ -480,7 +531,7 @@ export function PositionsTable<T>({
   const phone = !wallet && parts.phone ? phoneColumns(parts, parts.phone) : null;
   const table = (
     <>
-      <HeadingNotes notes={noted} className="lg:hidden" />
+      <HeadingNotes notes={noted} className={`lg:hidden ${phone ? "max-sm:px-4" : ""}`} />
       <DataTable
         caption={parts.caption}
         stacked
@@ -495,27 +546,42 @@ export function PositionsTable<T>({
         data-prov-exempt={wallet ? "" : undefined}
       >
         <DataTableHead>
-          <DataTableHeader label="Position" />
-          {phone?.map((c) => (
-            <DataTableHeader key={c.id} label={c.said ?? c.label} data-phone-col={c.id} />
+          <DataTableHeader
+            label={phone ? <span className="max-sm:sr-only">Position</span> : "Position"}
+            className={phone ? "dt-phone-pin" : ""}
+          />
+          {phone?.map((c, i) => (
+            <PhoneHeading
+              key={c.id}
+              column={c}
+              sort={c.sorted && sortOf(c.sorted)}
+              pairSort={c.pair && sortOf(c.pair)}
+              last={i === phone.length - 1}
+            />
           ))}
           {parts.sides.map((s) => (
-            <DataTableHeader key={s.label} label={<NotedHeading text={s.label} note={s.note} />} colSpan={2} />
+            <DataTableHeader
+              key={s.label}
+              {...heading(s.label, s, ...(s === parts.sides[0] ? SUPPLIED : DEBT))}
+              colSpan={2}
+            />
           ))}
           {risk && <DataTableHeader label={<NotedHeading text={risk.label} note={risk.note} />} />}
-          {measure && <DataTableHeader label={<NotedHeading text={measure.label} note={measure.note} />} />}
+          {measure && <DataTableHeader {...heading(measure.label, measure, "measure")} />}
           {transactions && (
             <DataTableHeader
-              label={<TipLabel text={transactions.label} tip={transactions.tip} />}
+              {...heading(transactions.label, transactions, "transactions")}
               align="right"
-              className={COUNT_FROM}
+              className={`${COUNT_FROM} ${CARET_FIRST}`}
             />
           )}
           {redemptionsOf && <DataTableHeader label={REDEMPTIONS} align="right" className={redemptionsFrom} />}
           <DataTableHeader label="Status" />
-          {activityOf && <DataTableHeader label="Last activity" align="right" />}
+          {activityOf && (
+            <DataTableHeader {...heading("Last activity", {}, "last-activity")} align="right" className={CARET_FIRST} />
+          )}
         </DataTableHead>
-        <DataTableBody>
+        <DataTableBody key={bodyKey} className={bodyClassName}>
           {rows.map((row) => {
             const href = hrefFor(row) ?? undefined;
             const status = parts.status(row);
@@ -563,8 +629,6 @@ export function PositionsTable<T>({
                     valign="middle"
                     data-phone-col={c.id}
                     data-prov-exempt=""
-                    // The docked heading stands outside the table, so its label sets the least width here.
-                    style={{ minWidth: `calc(${c.label.length / 2}em + 1rem)` }}
                     className={`${PHONE_CELL} ${c.flush ? "pl-0!" : ""} ${i === phone.length - 1 ? "pr-4" : ""}`}
                   >
                     {c.cell({ row, owner, status, past, at, movedAt, alone, recorded })}
@@ -649,5 +713,5 @@ export function PositionsTable<T>({
       </DataTable>
     </>
   );
-  return phone ? <PhoneScroll columns={phone}>{table}</PhoneScroll> : table;
+  return phone ? <PhoneScroll>{table}</PhoneScroll> : table;
 }

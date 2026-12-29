@@ -300,9 +300,24 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
                 outside the keyed div below so it does not replay the fade. */}
               {items.length > 0 && above}
               {items.length > 0 && table ? (
-                <div key={viewKey ?? "list"} className={animateEntrance ? "ct-row" : undefined}>
-                  <PositionsTable rows={items} parts={table} hrefFor={hrefFor} keyFor={keyFor} />
-                </div>
+                // The rows alone are keyed, so the table keeps its sideways place
+                // and the heading its focus.
+                <PositionsTable
+                  rows={items}
+                  parts={table}
+                  hrefFor={hrefFor}
+                  keyFor={keyFor}
+                  bodyKey={viewKey ?? "list"}
+                  bodyClassName={animateEntrance ? "ct-row" : undefined}
+                  sort={
+                    filter && {
+                      by: filter.filters.sortBy,
+                      order: filter.filters.sortOrder,
+                      options: filter.sortOptions,
+                      onChange: (sortBy, sortOrder) => filter.onChange({ ...filter.filters, sortBy, sortOrder }),
+                    }
+                  }
+                />
               ) : items.length > 0 ? (
                 // Keyed by `viewKey`: a facet/sort/page change swaps the key, React
                 // re-mounts the column, and the fresh mount replays the CSS entrance
