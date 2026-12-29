@@ -47,3 +47,28 @@ test("no file words a large health factor as ∞ by itself", () => {
     [],
   );
 });
+
+test("no file formats a position's health factor by hand", () => {
+  const root = join(import.meta.dirname, "..", "..");
+  const kept = new Set([
+    // Base and Arbitrum, until their lanes resume.
+    "lib/morpho-base/share-card.ts",
+    "lib/wallet/families/arbitrum.ts",
+    // The liquidation receipt's sum, which states six decimals.
+    "components/protocol/aave-v3/aave-v3-position-state.tsx",
+  ]);
+  const byHand =
+    /\b(?:\w+[.!?]+)*(?:hf|healthFactor|healthBefore|healthAfter)[!?]?\.toFixed\(|\bnum\((?:\w+[.!?]+)*(?:hf|healthFactor)\b/;
+  for (const line of ["hf.toFixed(2)", "chain.healthFactor!.toFixed(2)", "num(card.healthFactor, 2)"])
+    assert.match(line, byHand);
+  const found = ["app", "components", "lib"].flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true })
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((f) => `${dir}/${f}`)
+      .filter((f) => f !== "lib/shared/health-factor-text.ts" && byHand.test(readFileSync(join(root, f), "utf8"))),
+  );
+  assert.deepEqual(
+    found.filter((f) => !kept.has(f)),
+    [],
+  );
+});

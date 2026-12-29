@@ -19,7 +19,8 @@ import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { publishedText } from "./oracle-age";
 import { MORPHO_APY_FORMULA } from "./terms";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { healthFactorText } from "@/lib/shared/health-factor-text";
+import { formatExact, formatUnitsExact } from "@/lib/utils/format";
 import { priceOperand } from "@/lib/shared/price-operand";
 import { morphoPositionDigits, type MorphoPositionDigits } from "@/lib/morpho/position-digits";
 import type { MorphoChainPositionResponse, MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
@@ -157,9 +158,9 @@ export const morphoHealthFactorProv = (
         },
         {
           label: "health factor",
-          value: v.healthFactor.toFixed(4),
+          value: formatExact(v.healthFactor),
           kind: "chain-derived",
-          note: "the figure on the card",
+          note: `the card prints ${healthFactorText(v.healthFactor)}`,
         },
         ...marketInputs(c),
       ],

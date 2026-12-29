@@ -23,6 +23,7 @@ import type { WalletPosition } from "@/lib/wallet/types";
 import { amountText, bufferFromHealth, historyBase, plural, storeStamp } from "@/lib/wallet/summary-row";
 import type { FamilyModule, HeadResult } from "./module";
 import { cometHeadUsd } from "@/lib/wallet/comet-head-usd";
+import { healthFactorText } from "@/lib/shared/health-factor-text";
 
 function lane(name: "ethereum" | "base"): FamilyModule {
   const chain: ChainId = name === "ethereum" ? MAINNET_CHAIN_ID : BASE_CHAIN_ID;
@@ -107,7 +108,7 @@ function lane(name: "ethereum" | "base"): FamilyModule {
             riskFigure:
               hf != null
                 ? {
-                    value: hf >= 100 ? ">100" : hf.toFixed(2),
+                    value: healthFactorText(hf),
                     label: "Health factor",
                     limit: "Can be liquidated below 1.",
                   }
