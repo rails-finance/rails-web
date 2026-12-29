@@ -100,9 +100,10 @@ function amountWords(a: MovedAmount): string {
 const amountCsv = (a: MovedAmount): string =>
   a.exact == null ? amountWords(a) : `${a.symbol} ${a.sign ?? ""}${a.exact}${a.as ? ` ${a.as}` : ""}`;
 
-/** The amounts column's name, with the side its signs are counted from. */
-const amountsHead = (amounts: MovedAmount[], side: "position" | "wallet", minus: string): string =>
-  amounts.some((a) => a.sign) ? `Amounts (+ into the ${side}; ${minus} out of it)` : "Amounts";
+/** The amounts column's name, with the side its signs are counted from.
+ *  A CSV's has no sign after a semicolon, where a spreadsheet can start a cell. */
+const amountsHead = (amounts: MovedAmount[], side: "position" | "wallet", out: string): string =>
+  amounts.some((a) => a.sign) ? `Amounts (+ into the ${side}${out} out of it)` : "Amounts";
 
 /** What the history the page holds leaves out, and what its numbers count
  *  from; null where it holds all of it. */
@@ -194,7 +195,7 @@ function markdown(p: PositionExportsInput, most: number): string {
       const into = adds(e);
       return moved(e).map((a) => (a.sign ? { ...a, sign: into == null ? undefined : into ? "+" : "-" } : a));
     };
-    const head = amountsHead(rows.flatMap(amounts), adds ? "position" : "wallet", "−");
+    const head = amountsHead(rows.flatMap(amounts), adds ? "position" : "wallet", "; −");
     out.push(`| # | Date | Action | ${head} |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
     for (const e of rows)
       out.push(
@@ -221,7 +222,7 @@ function csv(p: PositionExportsInput): CsvFile {
     e.txHash,
     e.etherscanUrl,
   ]);
-  const amounts = amountsHead(tl.sortedEvents.flatMap(moved), "wallet", "-");
+  const amounts = amountsHead(tl.sortedEvents.flatMap(moved), "wallet", " and -");
   const head = ["#", "Date (UTC)", "Block", "Action", "Wallet", amounts, "Tx Hash", "Explorer"];
   return csvFile(head, [...lead, ...rows], "\r\n");
 }
