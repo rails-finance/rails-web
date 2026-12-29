@@ -193,8 +193,6 @@ export function LearnMoreModal({
           aria-modal="true"
           aria-label={content.title}
           tabIndex={-1}
-          // A receipt opened on one of its figures is drawn in it (prov-inspector.tsx).
-          data-receipt-host=""
           data-anatomy={anatomy}
           className="relative rounded-2xl max-w-lg w-full my-8 p-6 shadow-xl focus:outline-none"
           style={{ background: "var(--surface-overlay)" }}
