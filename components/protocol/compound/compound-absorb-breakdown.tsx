@@ -18,6 +18,7 @@
 // so the row says what moved the account over the line and what its debt's
 // interest cost a year.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import { useEffect } from "react";
 import { usePageRead } from "@/hooks/usePageRead";
 import { fetchParsed, pageRead } from "@/lib/shared/page-read";
@@ -124,6 +125,8 @@ export function CompoundAbsorbBreakdown({
     fixture || !coords.blockNumber || !addrKey
       ? null
       : `/api/chain/compound/absorb-factors?deployment=${compoundDeploymentOfChain(coords.chainId)}&market=${marketKey}&block=${coords.blockNumber}&assets=${addrKey}${prev}`,
+    false,
+    CARD_READS.compoundFactors,
   );
   const factors = read.status === "ok" ? read.value : null;
   // The factors are an archive read, which can take a few seconds cold: the

@@ -71,6 +71,7 @@ import {
 } from "@/lib/sky-savings/provenance";
 import { skySavingsSheet } from "@/components/protocol/sky-savings/sky-savings-sheet";
 import { SKY_EVENT_LABEL, SKY_T1, skyT1Caption, skyT1Party } from "@/lib/sky-savings/event-label";
+import { useEventPane } from "@/components/shared/event-pane";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useContext } from "react";
 import { skyEventContent } from "@/lib/sky-savings/learn-more";
@@ -228,6 +229,7 @@ export function SkySavingsEventCard({
   // The timeline's head is words (decision 0045); the event page's card keeps
   // the head its title states.
   const page = useContext(EventPageContext) != null;
+  const paned = useEventPane() != null;
   const t1Party = skyT1Party(c);
   const spec: ChainTruthRowSpec = page
     ? {
@@ -362,7 +364,8 @@ export function SkySavingsEventCard({
     ],
   };
   const notes = (
-    <div className="flex flex-wrap gap-x-4 px-5 pb-2 text-xs text-rb-500" data-sky-notes="">
+    // Beside the timeline the pane gives the edge the sheet and the price row stand on.
+    <div className={`flex flex-wrap gap-x-4 pb-2 text-xs text-rb-500 ${paned ? "" : "px-5"}`} data-sky-notes="">
       <span>
         Savings Rate{" "}
         <Prov info={eventRateProv(coords, c.ssr, rateText)} value={rateText}>

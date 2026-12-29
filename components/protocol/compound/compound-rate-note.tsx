@@ -6,6 +6,7 @@
 // between two events is an average of the rates in between, and these two
 // reads bracket it (app/api/chain/compound/rates).
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import { useEffect } from "react";
 import { usePageRead } from "@/hooks/usePageRead";
 import { fetchParsed, pageRead } from "@/lib/shared/page-read";
@@ -71,6 +72,8 @@ export function CompoundRateNote({
     fixture || !(prevBlock > 0) || !(readBlock >= prevBlock)
       ? null
       : `/api/chain/compound/rates?deployment=${compoundDeploymentOfChain(chainId)}&market=${marketKey}&blocks=${prevBlock},${readBlock}`,
+    false,
+    CARD_READS.compoundRates,
   );
   const rates = read.status === "ok" ? read.value : null;
 

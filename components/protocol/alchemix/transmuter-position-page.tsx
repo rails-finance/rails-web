@@ -5,6 +5,7 @@
 // architecture/position-page.md): the Transmuter's parts, from what the page
 // has read.
 
+import { copiedCards, CopiedRun, CopyTelling, type EventTelling } from "@/components/shared/event-copy-context";
 import { useMemo, type ReactNode } from "react";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { TransmuterEventCard } from "@/components/protocol/alchemix/transmuter-event-card";
@@ -28,6 +29,7 @@ export function TransmuterPositionPage({
   heading,
   overview,
   tl,
+  copies,
 }: {
   deployment: AlchemixDeployment;
   position: AlchemixTransmuterPositionSummary;
@@ -40,6 +42,8 @@ export function TransmuterPositionPage({
   early: TransmuterEarlyClaim | null;
   heading: ReactNode;
   overview: ReactNode;
+  /** An event in words, for its Copy for LLM. */
+  copies: EventTelling;
 } & Pick<PositionTimeline, "tl">) {
   // One transaction, one card: a deposit's mint and PositionCreated, a claim's
   // hop, burn and PositionClaimed.
@@ -56,14 +60,16 @@ export function TransmuterPositionPage({
             ridersByTx,
           );
           return (
-            <TransmuterEventCard
-              key={legs[0].id}
-              legs={legs}
-              mytSymbol={mytSymbol}
-              holders={holders}
-              isLast={meta.isLast}
-              early={early}
-            />
+            <CopiedRun key={legs[0].id} run={run} eventNumbers={meta.eventNumbers}>
+              {" "}
+              <TransmuterEventCard
+                legs={legs}
+                mytSymbol={mytSymbol}
+                holders={holders}
+                isLast={meta.isLast}
+                early={early}
+              />
+            </CopiedRun>
           );
         },
       },
@@ -91,7 +97,7 @@ export function TransmuterPositionPage({
         claimed: p.owner == null,
         rows: events,
       }),
-    renderCard: (event, meta) =>
+    renderCard: copiedCards(copies, (event, meta) =>
       isTransmuterEvent(event) ? (
         <TransmuterEventCard
           legs={withRiders([event as TransmuterEvent], ridersByTx)}
@@ -102,21 +108,25 @@ export function TransmuterPositionPage({
           early={early}
         />
       ) : null,
+    ),
   };
   return (
-    <PositionPage
-      heading={heading}
-      overview={overview}
-      notice={null}
-      focus={null}
-      flows={{
-        none: "A position is one deposit and one claim, and what it holds does not change between them.",
-        standard: "S70",
-      }}
-      map={{ none: "Nothing the market does moves a deposit, so there is no map of it.", standard: "S280" }}
-      activity={{ none: "Nothing the whole market does changes this position.", standard: "S87" }}
-      around={null}
-      timeline={timeline}
-    />
+    <CopyTelling value={copies}>
+      {" "}
+      <PositionPage
+        heading={heading}
+        overview={overview}
+        notice={null}
+        focus={null}
+        flows={{
+          none: "A position is one deposit and one claim, and what it holds does not change between them.",
+          standard: "S70",
+        }}
+        map={{ none: "Nothing the market does moves a deposit, so there is no map of it.", standard: "S280" }}
+        activity={{ none: "Nothing the whole market does changes this position.", standard: "S87" }}
+        around={null}
+        timeline={timeline}
+      />
+    </CopyTelling>
   );
 }

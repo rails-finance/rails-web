@@ -7,6 +7,7 @@
 // (`historyPlaced`); any other keeps balancer-position-page.tsx's card and
 // table.
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo, type ComponentProps } from "react";
 import { BookOpen } from "lucide-react";
 import { DetailMenu } from "@/components/shared/position-card";
@@ -164,7 +165,7 @@ export function BalancerPosition({
       : { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: `${session}:${pool}:${wallet}`,
     emptyLabel: "This wallet has never held BPT of this pool.",
-    renderCard: (event, at) => {
+    renderCard: copiedCards({ position: identityText }, (event, at) => {
       const e = byId.get(event.id);
       return e ? (
         <BalancerEventCard
@@ -176,7 +177,7 @@ export function BalancerPosition({
           eventNumber={at.eventNumber}
         />
       ) : null;
-    },
+    }),
   };
   return (
     <PositionReadProvider read={{ kind: "chain", block: r.head.block, at: r.head.time }}>

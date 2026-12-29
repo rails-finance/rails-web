@@ -29,7 +29,6 @@
 // the side it accrued on; the rates behind it stay in the explanation.
 
 import { useLanesBefore } from "./use-lanes-before";
-import { assetsMovedTo, focusIndexOf } from "@/lib/shared/flow-focus";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { ReactNode } from "react";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
@@ -87,7 +86,7 @@ import {
 } from "@/components/shared/liquidation-forensics";
 import { signedAmountRaw } from "./aave-v3-ct-event-header";
 import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
-import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet, balanceUnknown, rowSheetUnseen } from "./aave-family-sheet";
+import { aaveFamilySheet, assetsHeld, aaveGroupLanes, aaveRowSheet, rowSheetUnseen } from "./aave-family-sheet";
 import type { GroupLane } from "@/components/shared/group-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -96,7 +95,7 @@ import { exactAbs, exactNumber, formatNumber, formatUsdValue } from "@/lib/utils
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
-import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
+import { useAaveV3PositionState, useAccountReads } from "@/hooks/useAaveV3PositionState";
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import {
   findReserve,
@@ -252,6 +251,7 @@ export function useAaveV3EventBody({
     block: previous?.blockNumber,
     txHash: previous?.txHash,
   });
+  useAccountReads(state, prevState, !active && !!market && !feeOf);
   const prevReady = prevState?.status === "ready" ? prevState.data : undefined;
   // A token in scope whose decimals did not load: the event's amounts carry the
   // 18-decimal stand-in, so no line below states or derives a figure from them.
@@ -848,22 +848,6 @@ export function useAaveV3EventBody({
   const rowOnly = !waiting && !(ready && risk) && !unread && balanceStats.length > 0;
   let sheet: EventSheet | null | undefined = readLane && !rowOnly ? null : undefined;
   if (readLane && ready && risk) {
-    const past: Partial<Record<FlowSide, string[]>> = {};
-    const order: Record<FlowSide, string[]> = { collateral: [], debt: [] };
-    const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
-    const buckets = focus?.kinds ?? focus?.model?.buckets;
-    if (focus && buckets && at >= 0) {
-      for (const side of ["collateral", "debt"] as const) {
-        const leg = side === "debt" ? "debt" : "supply";
-        const holds = new Set(
-          ready.reserves
-            .filter((r) => BigInt(r[leg].after || "0") > BigInt(0) || balanceUnknown(ready, r, leg))
-            .map(reserveSymbol),
-        );
-        past[side] = assetsMovedTo({ buckets }, focus.events, side, at).filter((s) => !holds.has(s));
-        order[side] = assetsMovedTo({ buckets }, focus.events, side, focus.events.length - 1);
-      }
-    }
     sheet = aaveFamilySheet({
       unlisted,
       state: ready,
@@ -872,9 +856,7 @@ export function useAaveV3EventBody({
       label: aaveV3CtLabel(ctx, false, coords.chainId, wallet),
       eventType: ctx.eventType,
       eventTs,
-      repaid: past.debt,
-      gone: past.collateral,
-      order,
+      ...assetsHeld(ready, focus, eventId),
       balancesOnly,
       focus,
       eventId,

@@ -234,27 +234,18 @@ export default function LlamalendPositionView({
   const exports: PositionCardExports | null = liveView
     ? {
         buildMarkdown: () =>
-          fitExportPage(
-            readExportPage(
-              tl,
-              tellLlamalendEvent({
-                loanMarks,
-                next: nextRows,
-                marketDiscount: chain?.marketLiquidationDiscount ?? null,
-              }),
-            ),
-            (page) =>
-              llamalendPositionToMarkdown({
-                controller,
-                user,
-                view: liveView,
-                chain,
-                events: llamalendEvents,
-                lastLoan,
-                history: markdownHistoryScope(historyWindow, llamalendEvents),
-                page,
-                generatedAt: new Date(),
-              }),
+          fitExportPage(readExportPage(tl, tell), (page) =>
+            llamalendPositionToMarkdown({
+              controller,
+              user,
+              view: liveView,
+              chain,
+              events: llamalendEvents,
+              lastLoan,
+              history: markdownHistoryScope(historyWindow, llamalendEvents),
+              page,
+              generatedAt: new Date(),
+            }),
           ),
         events: llamalendEvents,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
@@ -280,6 +271,11 @@ export default function LlamalendPositionView({
 
   const noun = POSITION_NOUN.llamalend;
   const named = { noun, id: user, market: liveView?.marketLabel };
+  const tell = tellLlamalendEvent({
+    loanMarks,
+    next: nextRows,
+    marketDiscount: chain?.marketLiquidationDiscount ?? null,
+  });
   const identityText = () => positionTitle("LlamaLend", named);
   const name = positionName(named).text;
   const historyComplete = historyWindow.state === "whole";
@@ -333,6 +329,7 @@ export default function LlamalendPositionView({
   }
   return (
     <LlamalendPositionPage
+      copies={{ tell, position: identityText }}
       controller={controller}
       user={user}
       view={liveView}

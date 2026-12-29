@@ -547,6 +547,7 @@ export default function MakerVaultDetailView({
   );
 
   const exportScope = markdownHistoryScope(historyWindow, sortedMaker, servedFolders);
+  const tell = tellMakerEvent({ history: vaultHistory, ilkAt: heldMakerIlkAt, txContext: heldMakerTxContext });
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports = view
     ? makerdaoExports({
@@ -561,11 +562,7 @@ export default function MakerVaultDetailView({
         // reads the whole history for the CSV as a windowed one does.
         fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
         history: exportScope,
-        page: () =>
-          readExportPage(
-            heldTimeline(sortedMaker, exportScope),
-            tellMakerEvent({ history: vaultHistory, ilkAt: heldMakerIlkAt, txContext: heldMakerTxContext }),
-          ),
+        page: () => readExportPage(heldTimeline(sortedMaker, exportScope), tell),
         scopeNote: exportScopeNote(historyWindow, makerEvents, "this vault's whole history", servedFolders),
       })
     : null;
@@ -673,6 +670,7 @@ export default function MakerVaultDetailView({
   return (
     <MakerdaoPositionPage
       liveOut={!chainSettled}
+      copies={{ tell, position: identityText }}
       vault={vault}
       ilk={ilk}
       view={cardView}

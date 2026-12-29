@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx; rails-ops
 // architecture/position-page.md): its parts, from what the page has read.
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo, type ReactNode } from "react";
 import {
   PositionPage,
@@ -25,6 +26,8 @@ export interface SpDepositPositionPageProps
   dep: SpDeployment;
   branch: string;
   depositor: string;
+  /** The deposit's name, for an event's copy. */
+  identityText: () => string;
   heading: ReactNode;
   overview: ReactNode;
   /** The liquidations read gave none. */
@@ -37,6 +40,7 @@ export function SpDepositPositionPage({
   dep,
   branch,
   depositor,
+  identityText,
   heading,
   overview,
   positionNotice,
@@ -57,12 +61,12 @@ export function SpDepositPositionPage({
     eventPage: (slot) =>
       liquityV2DepositEventPage({ ...slot, branch, depositor, row: rowById.get(slot.event.id), dep }),
     emptyLabel: "No operations recorded for this deposit",
-    renderCard: (event, meta) => {
+    renderCard: copiedCards({ position: identityText }, (event, meta) => {
       const row = rowById.get(event.id);
       return row ? (
         <LiquityV2DepositEventCard row={row} isLast={meta.isLast} eventNumber={meta.eventNumber} dep={dep} />
       ) : null;
-    },
+    }),
   };
   return (
     <PositionPage

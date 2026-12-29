@@ -573,6 +573,12 @@ export default function SparkPositionDetail({
       servedRows ?? timelineEvents.map((event) => ({ kind: "event" as const, event })),
       (opening?.totalEvents ?? 0) + 1,
     );
+  const tell = tellSparkEvent({
+    neighbours: read.neighbours,
+    sharedBlocks: read.sharedBlocks,
+    readBefore: read.readBefore,
+    unlisted: unseenDebtOf(unlisted),
+  });
   const exportPage = () =>
     readExportPage(
       {
@@ -581,12 +587,7 @@ export default function SparkPositionDetail({
         drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
         missing: emodeChangesMissing(read.switchesRead),
       },
-      tellSparkEvent({
-        neighbours: read.neighbours,
-        sharedBlocks: read.sharedBlocks,
-        readBefore: read.readBefore,
-        unlisted: unseenDebtOf(unlisted),
-      }),
+      tell,
     );
   const exports = view
     ? sparkExports({
@@ -643,6 +644,7 @@ export default function SparkPositionDetail({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <SparkPositionPage
+        copies={{ tell, position: identityText }}
         wallet={wallet}
         heading={topRow}
         overview={

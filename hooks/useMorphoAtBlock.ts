@@ -8,6 +8,7 @@
 
 import { useMemo } from "react";
 import { usePageRead } from "@/hooks/usePageRead";
+import type { ReadWords } from "@/lib/shared/card-reads";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import type { MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
 import { fetchParsed, pageRead } from "@/lib/shared/page-read";
@@ -50,11 +51,12 @@ export function useMorphoAtBlock(
   block: number | undefined,
   chainId: number,
   rest = true,
+  words?: ReadWords,
 ): MorphoAtBlock {
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture();
   const url = !marketId || block == null || fixture ? null : urlOf(marketId, block, chainId);
-  const state = usePageRead(reads, url, rest);
+  const state = usePageRead(reads, url, rest, words);
   const saved = block == null ? undefined : fixture?.morphoBlocks?.[block];
   return useMemo(
     () => (saved ? { status: "ok", ...saved } : state.status === "ok" ? { status: "ok", ...state.value } : state),

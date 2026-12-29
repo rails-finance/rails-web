@@ -570,6 +570,7 @@ export default function MaplePositionView({
 
   return (
     <MaplePositionPage
+      copies={{ tell: tellMapleEvent, position: identityText }}
       wallet={wallet}
       heading={topRow}
       overview={

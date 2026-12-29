@@ -9,6 +9,7 @@
 // after and the health factor either side, read at blocks N−1 and N like every
 // other row (ui-jobs 309).
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import type { BaseActivityEvent, EmodeSwitchFields, SparkContext } from "@/lib/shared/types/event-shape";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
@@ -21,7 +22,7 @@ import { bpsPct } from "@/lib/aave-v3/position-state";
 import { hfLabelV4 } from "@/lib/aave-v4/format";
 import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import type { V3PoolIdentity } from "@/lib/aave-v3/pool-context";
-import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
+import { useAaveV3PositionState, useAccountReads } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import { sparkEventState } from "@/lib/spark/event-state";
 import { EventPageContext } from "@/components/shared/event-page-aside";
@@ -134,6 +135,7 @@ export function AaveFamilyEmodeSwitchCard({
   // entry its transaction's other rows declare (anatomy P3.1.1).
   useTimelineEntry(event.id, { wallet: event.wallet, txHash: event.txHash });
   const here = useAaveV3PositionState({ wallet: event.wallet, market, block: event.blockNumber, txHash: event.txHash });
+  useAccountReads(here, null, false, CARD_READS.aaveSwitch);
   const read =
     here?.status === "ready"
       ? {

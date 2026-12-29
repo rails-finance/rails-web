@@ -24,6 +24,7 @@
 // ctoken-event-ledger.tsx, over lib/dolomite/flows.ts); the market's own
 // balance cell stays, since it carries the interest since the previous row.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import type { ReactNode } from "react";
 import { accountLabel, formatDolomitePrice, otherAccountName } from "@/lib/dolomite/asset-catalog";
 import { LinkedValue } from "@/components/shared/linked-value";
@@ -167,6 +168,8 @@ function useLiqPricesAtBlock(
     !enabled || blockNumber == null || heldMarketId == null || owedMarketId == null
       ? null
       : `/api/chain/dolomite/liq-price?block=${blockNumber}&held=${heldMarketId}&owed=${owedMarketId}${acct}`,
+    false,
+    CARD_READS.dolomitePrices,
   );
   return read.status === "ok" ? read.value : undefined;
 }

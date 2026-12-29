@@ -489,13 +489,17 @@ export function useCompoundV2Sheet({
     // does not read.
     const unread = { none: W.sheet_unread };
     const againstDebt = unseen ? restsOnUnseen(unseen.why) : owes ? unread : { none: W.sheet_no_debt };
+    // The tip says why a past event has no figure; the event's copy says it once for the rows it holds for.
+    const told = (tip: string, value: SheetStat["value"]) => ({
+      tip: `${tip} ${W.sheet_unread_why}`,
+      value,
+      ...(value === unread && { absent: W.sheet_unread_why }),
+    });
     // Compound's docs name no ratio for the account: no health factor row (ui-jobs 631).
-    const risk: SheetStat[] = [
-      { key: "collateral-can-fall", label: W.sheet_fall, tip: W.tip_fall, value: againstDebt },
-    ];
+    const risk: SheetStat[] = [{ key: "collateral-can-fall", label: W.sheet_fall, ...told(W.tip_fall, againstDebt) }];
     const limits: SheetStat[] = [
-      { key: "limit-used", label: W.sheet_limit_used, tip: W.tip_limit_used, value: againstDebt },
-      { key: "borrowable", label: W.sheet_borrowable, tip: W.tip_borrowable, value: unseen ? againstDebt : unread },
+      { key: "limit-used", label: W.sheet_limit_used, ...told(W.tip_limit_used, againstDebt) },
+      { key: "borrowable", label: W.sheet_borrowable, ...told(W.tip_borrowable, unseen ? againstDebt : unread) },
     ];
     const params: SheetStat[] = state.balances.collateral
       .filter((b) => b.amount > DUST)

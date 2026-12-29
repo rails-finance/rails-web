@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { copies, section, told } from "./export-page.mjs";
 
-const { opts, copyOf: copy, close } = await copies("pendle-export.dom.tsx", "pendle");
+const family = await copies("pendle-export.dom.tsx", "pendle");
+const { opts, copyOf: copy, close } = family;
 test.after(close);
 
 const DIR = new URL("../fixtures/pendle-position-page/", import.meta.url);
@@ -79,4 +80,9 @@ test("what the page's note rows say of moves outside its list is under the overv
   const left = section(md, "What the list of events leaves out");
   assert.match(left, /^- Router record reaches block 26,731,199: 55 newer blocks not read yet\.$/m);
   assert.match(left, /^- YT moved outside the routers: [\d.]+ YT-stETH-24JUN2027 (in|out)\.$/m);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

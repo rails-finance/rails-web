@@ -410,6 +410,15 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
       aggregates: [{ verb: "Repaid", value: 2.5, digits: "2.5e0", symbol: "GHO", provWhat: "Debt repaid" }],
     }),
   ).map(said);
+  // A SparkLend run of transfers with a liquidation's fee among them.
+  const withFee = {
+    ...{ ...card, count: 6, memberNoun: "transfer", spineIcon: "custody", tone: "neutral" },
+    named: { n: 5, also: { n: 1, noun: "liquidation fee" }, other: 0 },
+  };
+  out.withFee = receiptsOf(h(TimelineRunCard, withFee))[0].info;
+  out.withFeeAndOther = receiptsOf(
+    h(TimelineRunCard, { ...withFee, count: 8, named: { ...withFee.named, other: 2 } }),
+  )[0].info;
   out.rule = {
     said: receiptsOf(h(TimelineRunCard, card))[0].info.summary,
     one,

@@ -20,6 +20,7 @@
     "check:shared-pages": "node --experimental-strip-types --no-warnings scripts/check-shared-pages.mjs",
     "check:routes": "node scripts/check-explorer-routes.mjs",
     "check:focus": "node scripts/check-focus.mjs",
+    "check:event-copy": "node scripts/check-event-copy.mjs",
     "check:errors": "node scripts/check-error-bodies.mjs",
     "check:locale": "node scripts/check-locale.mjs",
     "check:learn-more": "node scripts/check-learn-more-titles.mjs",
@@ -40,7 +41,7 @@
     "verify:ts": "tsx --import ./scripts/verify/lib/server-only-hook.mjs --test",
     "og": "tsx scripts/generate-og.mjs",
     "exports:liquity-v2": "node scripts/exports-liquity-v2.mjs",
-    "check": "npm run check:prov && npm run check:register && npm run check:prose-limits -- --summary && npm run check:receipts && npm run check:operands && npm run check:parties && npm run check:routes && npm run check:inspector && npm run check:shared-pages && npm run check:focus && npm run check:errors && npm run check:locale && npm run check:learn-more && npm run check:exponent && npm run check:page-has && npm run check:csv && npm run check:percent && npm run check:og && npm run check:prose && npm run check:dead && npm run check:anatomy && npm run check:card-caps && npm run check:router-names && npm run check:polaris-reads && npm run check:standard && npm run format:check && npm run typecheck"
+    "check": "npm run check:prov && npm run check:register && npm run check:prose-limits -- --summary && npm run check:receipts && npm run check:operands && npm run check:parties && npm run check:routes && npm run check:inspector && npm run check:shared-pages && npm run check:focus && npm run check:event-copy && npm run check:errors && npm run check:locale && npm run check:learn-more && npm run check:exponent && npm run check:page-has && npm run check:csv && npm run check:percent && npm run check:og && npm run check:prose && npm run check:dead && npm run check:anatomy && npm run check:card-caps && npm run check:router-names && npm run check:polaris-reads && npm run check:standard && npm run format:check && npm run typecheck"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

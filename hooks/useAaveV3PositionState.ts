@@ -23,9 +23,12 @@
 // run at once and the rest queue, which keeps the chain reads under the RPC's
 // rate limit. A queued read no card asks for any longer never starts.
 
+import { CARD_READS, type ReadWords } from "@/lib/shared/card-reads";
 import { useEffect, useState } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import { usePageFixture, type PageFixture } from "@/components/shared/page-fixture";
+import { useCardRead } from "@/lib/shared/told-reads";
+import type { CardRead } from "@/lib/shared/event-copy";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import type { GroupedReads } from "@/lib/shared/level-reads";
 
@@ -33,6 +36,21 @@ export type AaveV3PositionStateResult =
   | { status: "loading" }
   | { status: "ready"; data: AaveV3PositionState }
   | { status: "unavailable"; code: string; /** A refusal a reload cannot change (400, 404). */ lasting: boolean };
+
+const copyState = (read: AaveV3PositionStateResult | null): CardRead["state"] | null =>
+  read && (read.status === "loading" ? "out" : read.status === "ready" ? "held" : "failed");
+
+/** Tells the card's copy of its reads of the account. `toCome`: the first is
+ *  made once the card opens. `words`: what the card states from it. */
+export function useAccountReads(
+  here: AaveV3PositionStateResult | null,
+  previous: AaveV3PositionStateResult | null,
+  toCome = false,
+  words: ReadWords = CARD_READS.aaveAccount,
+): void {
+  useCardRead(words, copyState(here) ?? (toCome ? "out" : null));
+  useCardRead(CARD_READS.aavePrevious, copyState(previous));
+}
 
 type Settled = Exclude<AaveV3PositionStateResult, { status: "loading" }>;
 
