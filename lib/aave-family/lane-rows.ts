@@ -45,6 +45,11 @@ const big = (s: string | null | undefined) => (s != null && /^-?\d+$/.test(s) ? 
 export const laneSymbol = (row: LaneRow, side: LaneSide): string | undefined =>
   row.eventType === "liquidation" && side === "supply" ? row.collateralSymbol : row.reserveSymbol;
 
+/** A row whose balance before is exactly zero opens the lane: "before" reads 0.
+ *  After − change can come to a unit or two of the token's rounding there. */
+export const opensLane = (before: string | null | undefined): boolean =>
+  before != null && before !== "" && Number(before) === 0;
+
 /** The previous row's scaled balance, where it comes to this row's stored
  *  balance before at this row's index (a wei or two of rounding apart). A row
  *  between the two that stores no scaled balance fails that test. */

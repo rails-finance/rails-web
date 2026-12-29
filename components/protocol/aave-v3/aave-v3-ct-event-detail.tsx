@@ -62,6 +62,7 @@ import {
   debtRepaidProv,
   writtenOffDebtProv,
   supplyBeforeProv,
+  zeroBeforeProv,
   debtBeforeProv,
   atBlockPriceProv,
   snapshotUsdProv,
@@ -111,6 +112,7 @@ import { AmountText, ExactTip } from "@/components/shared/amount-text";
 import { AfterFigure, tickerWord } from "@/components/shared/in-sentence";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { fmt2 } from "@/lib/aave-v3/liquidation-fee";
+import { opensLane } from "@/lib/aave-family/lane-rows";
 import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
 import type { CowCoords } from "@/lib/cow/surplus-provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -207,6 +209,8 @@ interface Axis {
    *  balance when `chain` is set, else the principal replay. */
   principalAfter?: string;
   principalRawAfter?: string;
+  /** A swap leg the chain valued at zero before the swap. */
+  zeroBefore?: boolean;
   /** The row's figures are the chain balance (ctx.balanceBasis): the before
    *  figure, the scaled balance and index behind the after figure, and the
    *  interest since the lane's previous move. */
@@ -318,39 +322,44 @@ export function useAaveV3EventBody({
   });
 
   /** The row's own balance, before → after (the chain's where the index valued it). */
-  const rowStat = (a: Axis): ChainTruthStat => ({
-    label: a.label,
-    // The exact decimal: the cell compacts it, and its USD reads a unit price from it.
-    value: a.principalAfter == null ? "—" : unsigned(a.principalAfter),
-    symbol: a.symbol,
-    ...(a.chain ? { address: a.reserve } : {}),
-    prov: a.chain
-      ? rowChainBalanceProv(a.symbol, a.side, "after", coords, {
-          raw: a.principalRawAfter,
-          scaled: a.chain.scaled,
-          index: a.chain.index,
-          stated: a.principalAfter,
-          other: beforeOf(a),
-          change: a.change,
-        })
+  const rowStat = (a: Axis): ChainTruthStat => {
+    const beforeProv = a.chain
+      ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain))
       : a.side === "supply"
-        ? supplyAfterProv(a.symbol, coords, a.principalRawAfter)
-        : debtAfterProv(a.symbol, coords, a.principalRawAfter),
-    usd: usdOf(a.principalAfter, a.price, (amount, priceUsd) =>
-      snapshotUsdProv(a.symbol, a.side, coords, { amount, priceUsd }),
-    ),
-    transition: reconstructTransition({
-      after: a.principalAfter,
-      change: a.change,
-      changeProv: a.changeProv,
-      beforeProv: a.chain
-        ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain))
+        ? supplyBeforeProv(a.symbol, coords)
+        : debtBeforeProv(a.symbol, coords);
+    const zero = a.zeroBefore ? zeroBeforeProv(a.symbol, a.side, coords) : undefined;
+    return {
+      label: a.label,
+      // The exact decimal: the cell compacts it, and its USD reads a unit price from it.
+      value: a.principalAfter == null ? "—" : unsigned(a.principalAfter),
+      symbol: a.symbol,
+      ...(a.chain ? { address: a.reserve } : {}),
+      prov: a.chain
+        ? rowChainBalanceProv(a.symbol, a.side, "after", coords, {
+            raw: a.principalRawAfter,
+            scaled: a.chain.scaled,
+            index: a.chain.index,
+            stated: a.principalAfter,
+            other: beforeOf(a),
+            change: a.change,
+          })
         : a.side === "supply"
-          ? supplyBeforeProv(a.symbol, coords)
-          : debtBeforeProv(a.symbol, coords),
-    }),
-    interestSincePrevious: interestOf(a),
-  });
+          ? supplyAfterProv(a.symbol, coords, a.principalRawAfter)
+          : debtAfterProv(a.symbol, coords, a.principalRawAfter),
+      usd: usdOf(a.principalAfter, a.price, (amount, priceUsd) =>
+        snapshotUsdProv(a.symbol, a.side, coords, { amount, priceUsd }),
+      ),
+      transition: reconstructTransition({
+        after: a.principalAfter,
+        change: a.change,
+        changeProv: a.changeProv,
+        beforeProv: zero ?? beforeProv,
+        before: zero ? "0" : beforeProv.formula === "after − change" ? undefined : beforeOf(a),
+      }),
+      interestSincePrevious: interestOf(a),
+    };
+  };
 
   /** Each balance stat's side, for its cell. */
   const sideOf = new Map<ChainTruthStat, FlowSide>();
@@ -514,6 +523,7 @@ export function useAaveV3EventBody({
       symbol: string,
       reserve: string | undefined,
       action: AaveV3SwapLegAction,
+      before: string | undefined,
       after: string | undefined,
       rawAfter: string | undefined,
       amount: string | undefined,
@@ -531,6 +541,7 @@ export function useAaveV3EventBody({
         changeProv,
         principalAfter: after,
         principalRawAfter: rawAfter,
+        zeroBefore: ctx.balanceBasis === "chain" && opensLane(before),
         price,
       });
     };
@@ -539,6 +550,7 @@ export function useAaveV3EventBody({
       sym,
       ctx.reserve,
       s.givenAction,
+      givenDebt ? ctx.debtBefore : ctx.supplyBefore,
       givenDebt ? ctx.debtAfter : ctx.supplyAfter,
       givenDebt ? ctx.raw?.debtAfter : ctx.raw?.supplyAfter,
       ctx.amount,
@@ -571,6 +583,7 @@ export function useAaveV3EventBody({
             rSym,
             s.receivedAsset,
             s.receivedAction,
+            receivedDebt ? s.receivedDebtBefore : s.receivedSupplyBefore,
             receivedDebt ? s.receivedDebtAfter : s.receivedSupplyAfter,
             receivedDebt ? s.raw.receivedDebtAfter : s.raw.receivedSupplyAfter,
             s.receivedAmount,

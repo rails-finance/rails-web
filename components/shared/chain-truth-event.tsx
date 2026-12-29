@@ -597,8 +597,11 @@ export function reconstructTransition(args: {
    *  inverse would otherwise carry the protocol's rounding on the opening
    *  amount into "before" (Fluid #7003 read 0.000744 USDT there). */
   opening?: boolean;
+  /** The balance before as the chain valued it, where `beforeProv` works it
+   *  that way: after − change can stand a unit of the token's rounding off it. */
+  before?: string | null;
 }): ChainTruthTransition | undefined {
-  const { after, change, changeProv, beforeProv, opening = false } = args;
+  const { after, change, changeProv, beforeProv, opening = false, before } = args;
   if (after == null || change == null) return undefined;
   const changeN = Number(change);
   const afterN = Number(after);
@@ -606,7 +609,7 @@ export function reconstructTransition(args: {
   // The before figure from the two decimal strings exactly, where both are
   // plain decimals: a float subtraction leaves noise in the last places
   // ("-5,205.714980000001") that the exact reveal would print.
-  const beforeStr = opening ? "0" : decimalSub(after, change);
+  const beforeStr = opening ? "0" : (before ?? decimalSub(after, change));
   const beforeN = beforeStr != null ? Number(beforeStr) : afterN - changeN;
   const beforeExact = beforeStr != null ? formatExactDecimal(beforeStr) : formatExact(beforeN);
   const sign = changeN >= 0 ? "+" : "−";

@@ -1609,6 +1609,16 @@ export const rowChainBalanceProv = (
   };
 };
 
+/** A balance of zero before the event, on a row that states no index for it. */
+export const zeroBeforeProv = (sym: string, side: "supply" | "debt", coords: V3Coords): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} before this event. It is 0: the scaled amounts of the position's logs on this reserve summed to zero until then.`,
+  contract: poolOf(coords),
+  via: `${captureVia(coords)} · scaled balance = 0`,
+  inputs: eventInputs(coords),
+});
+
 /** Interest a row's lane accrued between the transaction that last moved it
  *  and this event. */
 export const rowInterestProv = (
