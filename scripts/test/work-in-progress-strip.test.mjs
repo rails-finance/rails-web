@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const { paused, unlaunched } = JSON.parse(
+const { paused, gates, shown, unlaunched } = JSON.parse(
   execFileSync(
     process.execPath,
     ["node_modules/tsx/dist/cli.mjs", "--tsconfig", "tsconfig.json", "scripts/test/work-in-progress-strip.render.mjs"],
@@ -16,6 +16,12 @@ const { paused, unlaunched } = JSON.parse(
 
 test("a paused chain's page has no strip at either path", () => {
   for (const [path, browser, server] of paused) assert.deepEqual([browser, server], [null, null], path);
+});
+
+test("the focus gate leaves a paused chain's page alone at either path", () => {
+  assert.ok(gates.length);
+  for (const [path, browser, server] of gates) assert.deepEqual([browser, server], ["page", "page"], path);
+  assert.match(shown, /data-chain-gate/);
 });
 
 test("an unlaunched explorer on a shown chain keeps its strip", () => {
