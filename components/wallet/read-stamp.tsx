@@ -98,16 +98,8 @@ export function ReadStamp({
       }
     >
       <Icon size={bar ? 14 : 12} aria-hidden />
-      <span
-        key={mounted ? "here" : "served"}
-        aria-hidden
-        suppressHydrationWarning
-        className={bar ? "grid text-left" : undefined}
-      >
+      <span key={mounted ? "here" : "served"} aria-hidden suppressHydrationWarning>
         {text}
-        {/* The widest reading holds the place, so neither the kept choice nor
-            a press moves the prices beside it. */}
-        {bar && at != null && <span className="invisible h-0 overflow-hidden">{stampTime(at)}</span>}
       </span>
     </button>
   );

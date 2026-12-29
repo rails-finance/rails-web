@@ -26,7 +26,8 @@ const STATES: Record<string, FirstViewFoot["prices"]> = {
 const root = createRoot(document.getElementById("root")!);
 (window as unknown as { probe: unknown }).probe = {
   states: Object.keys(STATES),
-  render: (state: string, readBlock: number | null) => {
+  // `now`: the block's time and the counters too, as a position read a minute ago draws them.
+  render: (state: string, readBlock: number | null, now = false) => {
     const slots = {
       hook: "test-first-view",
       noun: "Position",
@@ -39,7 +40,16 @@ const root = createRoot(document.getElementById("root")!);
       glance: null,
       headlines: [],
       figures: [],
-      foot: { readBlock, prices: STATES[state], counters: null },
+      foot: {
+        readBlock,
+        prices: STATES[state],
+        ...(now
+          ? {
+              readAt: Math.floor(Date.now() / 1000) - 90,
+              counters: { eventCount: 50, lastActivityAt: Math.floor(Date.now() / 1000) - 90_000, order: "age-last" },
+            }
+          : { counters: null }),
+      },
       map: null,
     } as unknown as FirstViewSlots;
     flushSync(() => root.render(h("div", null, h(FirstView, { slots }), h("div", { id: "below" }, "below"))));
