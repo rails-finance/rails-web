@@ -63,6 +63,19 @@ const indexBasis = (view: FluidPositionView): string =>
       ? "not read since the last transaction"
       : "the Σ replay (interest-blind between events)";
 
+/** What the vault's positions hold and owe together; a total that was not read says so. */
+function vaultTotals(live: FluidPositionChainResponse, colSym: string, debtSym: string, where: string): string {
+  const totals = [
+    { v: live.vaultTotalSupply, what: `${colSym} supplied` },
+    { v: live.vaultTotalBorrow, what: `${debtSym} borrowed` },
+  ];
+  const read = totals.flatMap(({ v, what }) => (v == null ? [] : [`${amt(v)} ${what}`]));
+  return [
+    ...(read.length > 0 ? [`${read.join(" and ")} ${where}`] : []),
+    ...totals.flatMap(({ v, what }) => (v == null ? [`the ${what} was not read`] : [])),
+  ].join("; ");
+}
+
 /** What the vault and the index state of the position and its page's overview does not. */
 function besideOverview(
   page: ExportPage,
@@ -121,7 +134,7 @@ function besideOverview(
   if (rates.length > 0) out.push(`- **Vault rates (annual, floating):** ${rates.join(" · ")}`);
   if (live.vaultTotalPositions != null)
     out.push(
-      `- **Vault:** ${live.vaultTotalPositions.toLocaleString("en-US")} position${live.vaultTotalPositions === 1 ? "" : "s"} opened in it, open or closed; ${amt(live.vaultTotalSupply ?? 0)} ${colSym} supplied and ${amt(live.vaultTotalBorrow ?? 0)} ${debtSym} borrowed across them`,
+      `- **Vault:** ${live.vaultTotalPositions.toLocaleString("en-US")} position${live.vaultTotalPositions === 1 ? "" : "s"} opened in it, open or closed; ${vaultTotals(live, colSym, debtSym, "across them")}`,
     );
   return out.length ? [`## Balances and vault (at block ${live.blockNumber})`, "", ...out, ""] : [];
 }
@@ -210,7 +223,7 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
       if (rates.length > 0) lines.push(`- **Vault rates (annual, floating):** ${rates.join(" · ")}`);
       if (live.vaultTotalPositions != null)
         lines.push(
-          `- **Vault context:** one of ${live.vaultTotalPositions} positions opened in the vault, open or closed (${amt(live.vaultTotalSupply ?? 0)} ${colSym} supplied / ${amt(live.vaultTotalBorrow ?? 0)} ${debtSym} borrowed vault-wide)`,
+          `- **Vault context:** one of ${live.vaultTotalPositions} positions opened in the vault, open or closed (${vaultTotals(live, colSym, debtSym, "vault-wide")})`,
         );
       if (live.isSmartCol || live.isSmartDebt)
         lines.push(
