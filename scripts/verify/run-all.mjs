@@ -382,10 +382,6 @@ const SKIPS = {
     "live only: requests queued exports from the deployed site and the onboarding box " +
     "(BASE=https://rails.finance), spends test readers' daily quota, and with " +
     "RESTART_CMD redeploys the api. Run it by hand.",
-  "verify-cards-in-place.mjs":
-    "needs a page whose cards open in place on a shown chain: every Ethereum position page stands a pane, " +
-    "and the Base pages, which have none, wait in PAUSED_CHAINS. Repoint its subject to a Base page when " +
-    "Base comes back, then take it out of this list.",
   "verify-list-prefetch.mjs":
     "loads a production build started with its api at the script's own proxy; a dev server prefetches nothing",
   "verify-timeline-429.mjs":

@@ -2,6 +2,10 @@
 // pointed at the real backend, with the chain reads the page makes.
 //   BASE=http://localhost:3903 node scripts/verify/verify-fx-frontend.mjs
 //
+// Page views: 11. The six positions, the listing, the pools roster and the info
+// page once each, and a pool's old link, which loads the roster and then the
+// pool's page. Script reads (hostFetch): 30.
+//
 // Fixtures are positions whose history is fixed (every block below is years
 // old); the head figures they check are read at run time, never pinned.
 //   wsteth-249 — six rebalance hits on 3 Feb 2025, one of them (block
@@ -24,6 +28,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
 import { hostFetch } from "./lib/host.mjs";
+import { openTimelineDisplay } from "./lib/timeline-display.mjs";
 import {
   figuresText,
   firstPaneRow,
@@ -100,10 +105,10 @@ const KEY = {
   21763753: [1.077919, 1.042631, 2328.764, 2244.544, null, 0.879],
 };
 let sumDebt = 0;
+const st249 = await json(`/api/chain/fx/event-state?pool=wsteth&id=249&blocks=${Object.keys(KEY).join(",")}`);
 for (const [block, k] of Object.entries(KEY)) {
-  const st = await json(`/api/chain/fx/event-state?pool=wsteth&id=249&blocks=${block}`);
-  const b = st.reads[String(Number(block) - 1)];
-  const a = st.reads[block];
+  const b = st249.reads[String(Number(block) - 1)];
+  const a = st249.reads[block];
   const ok =
     near(W(b.colls), k[0], 0.00001) &&
     near(W(a.colls), k[1], 0.00001) &&
@@ -117,7 +122,6 @@ for (const [block, k] of Object.entries(KEY)) {
     ok,
     `${W(b.colls).toFixed(6)} → ${W(a.colls).toFixed(6)} stETH, ${W(b.debts).toFixed(3)} → ${W(a.debts).toFixed(3)} fxUSD, ratio ${(W(b.ratio) * 100).toFixed(1)}% → ${(W(a.ratio) * 100).toFixed(1)}%`,
   );
-  await wait(300);
 }
 check("the six hits cleared 1,713.04 fxUSD", near(sumDebt, 1713.044, 0.01), sumDebt.toFixed(3));
 
@@ -163,8 +167,10 @@ const terms = await json("/api/chain/fx/terms?pool=wsteth");
 
 // ── browser ─────────────────────────────────────────────────────────────────
 const browser = await chromium.launch();
-const newPage = async (path) => {
+/** Open `path`; `before` runs on the page first. */
+const newPage = async (path, before) => {
   const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await before?.(pg);
   const errors = [];
   pg.on("pageerror", (e) => errors.push(String(e)));
   await pg.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180000 });
@@ -184,10 +190,12 @@ const oneLine = (t) => (t ?? "").replace(/\s+/g, " ").trim();
  *  asks for 30 /api requests at most). */
 const OPEN_MAX = 5;
 
-/** A page with no pane: up to OPEN_MAX buttons that open something pressed, then read. */
-async function readPage(path) {
+/** A page with no pane: up to OPEN_MAX buttons that open something pressed,
+ *  then read. `look` reads the page before the presses, as `looked`. */
+async function readPage(path, look) {
   const { pg, errors } = await newPage(path);
   await pg.waitForTimeout(9000);
+  const looked = await look?.(pg);
   // Each card opened reads its own state at its block
   // (/api/chain/fx/event-state), so a page opens at most OPEN_MAX of them,
   // the newest first, and says how many it left shut.
@@ -198,26 +206,51 @@ async function readPage(path) {
   await pg.waitForTimeout(4000);
   const text = `${await pg.evaluate(() => document.body.innerText)}\n${await wholeText(pg)}`;
   await pg.close();
-  return { text, errors };
+  return { text, errors, looked };
 }
 
-/** A position's page. `closed` is the visible text with its runs shut;
+/** Each group's row with the list grouped, as a reader sees it: the name
+ *  beside the drawing and the figures on it. The row's older header is in the
+ *  page at opacity 0 (`.spine-head-pad`), so it is left out. */
+const groupRows = (pg) =>
+  pg.evaluate(() =>
+    [...document.querySelectorAll("[data-pane-card]")]
+      .filter((el) => !el.closest("[data-event-id]"))
+      .map((el) => ({
+        name: el.querySelector("[data-pane-title]")?.innerText.trim() ?? "",
+        figures: (el.querySelector(".spine-cell")?.innerText ?? "").split("\n").map((t) => t.trim()),
+      })),
+  );
+/** Turn "Group like events" off on the page as it stands, so its events are
+ *  rows without a second load. */
+async function ungroupHere(pg) {
+  const display = await openTimelineDisplay(pg);
+  if (!display) return false;
+  const item = display.item("Group like events");
+  if (await display.isOn(item)) await item.click({ timeout: 5000 });
+  const off = !(await display.isOn(item));
+  await display.close();
+  return off;
+}
+
+/** A position's page. `groups` is each group's row, read where asked for;
  *  `overview` the text over the timeline, less the position today in full;
  *  `rows` each selected event's explanation and figures; `flows` the pane's
  *  Chart, where the flows stand, with the position today in full. `wanted`
  *  picks the event ids to select, all of them unless given. A row the page
  *  never selected, or whose explanation stayed empty, is in `missed`. */
-/** Read a position page: its overview, its chart, and up to OPEN_MAX of its
- *  rows in the pane, those whose head matches `first` before the rest. Each
- *  row selected reads its own state at its block, so the rows left are named. */
-/** `first`: a pattern, or patterns in order, for the row heads to select
+/** Read a position page in one view: its overview, its chart, and up to
+ *  OPEN_MAX of its rows in the pane, those whose head matches `first` before
+ *  the rest. Each row selected reads its own state at its block, so the rows
+ *  left are named.
+ *  `first`: a pattern, or patterns in order, for the row heads to select
  *  before the rest; `max`: the rows selected (OPEN_MAX unless a check needs
- *  more). */
-async function readPosition(path, wanted = () => true, first = null, max = OPEN_MAX) {
-  const { pg, errors } = await newPage(path);
+ *  more); `grouped`: open the list grouped and read its groups' rows first. */
+async function readPosition(path, { wanted = () => true, first = null, max = OPEN_MAX, grouped = false } = {}) {
+  const { pg, errors } = await newPage(path, grouped ? undefined : ungroupBesidePane);
   await firstPaneRow(pg);
   await pg.waitForTimeout(6000);
-  const closed = await pg.evaluate(() => document.body.innerText);
+  const groups = grouped ? await groupRows(pg) : [];
   const overview = oneLine(
     await pg.evaluate(() => {
       const page = document.querySelector("[data-position-page]");
@@ -241,12 +274,11 @@ async function readPosition(path, wanted = () => true, first = null, max = OPEN_
       return [chart?.textContent, ...labels, document.querySelector(STANDING)?.textContent].join(" ");
     }, STANDING),
   );
-  // Beside a pane a shut run is one row, so the page is loaded again with each
-  // event on its own row.
-  await ungroupBesidePane(pg);
-  await pg.reload({ waitUntil: "domcontentloaded", timeout: 180000 });
-  await firstPaneRow(pg);
-  await pg.waitForTimeout(3000);
+  // Beside a pane a shut run is one row, so the list is ungrouped for its events' rows.
+  if (grouped) {
+    check(`${path}: the list ungroups in place`, await ungroupHere(pg));
+    await pg.waitForTimeout(1000);
+  }
   // Beside a pane a long list draws only the rows near the window: the rows to
   // choose from are read off the whole list.
   const whole = await drawWholeList(pg);
@@ -311,7 +343,7 @@ async function readPosition(path, wanted = () => true, first = null, max = OPEN_
   const said = Object.values(rows);
   return {
     errors,
-    closed,
+    groups,
     overview,
     flows,
     rows,
@@ -343,11 +375,20 @@ const fallsAgree = (overview, t) => {
 };
 
 // 249's checks read its six rebalances and two deposits (the open and a 2026
-// one): eight rows, its own cap. Its view read 10 /api before any row and 27
-// with every row opened on 24 Dec 2026, so eight stay inside the 30.
-const p249 = await readPosition("/ethereum/fx/wsteth-249", () => true, [/Rebalanc/, /Deposit/, /Borrow|Repa/], 8);
+// one): eight rows, its own cap. On 29 Dec 2026 its two views, which are one
+// now, read 5 and 13 /api: inside the 30.
+const p249 = await readPosition("/ethereum/fx/wsteth-249", {
+  first: [/Rebalanc/, /Deposit/, /Borrow|Repa/],
+  max: 8,
+  grouped: true,
+});
 sound("249", p249);
-check("249: the run row says what it holds", /6 tick rebalances/.test(p249.closed));
+const named = (p) => p.groups.map((g) => [g.name, ...g.figures].join(" | ")).join("; ") || "no group's row";
+check(
+  "249: the run row says what it holds",
+  p249.groups.some((g) => g.name === "6 rebalances"),
+  named(p249),
+);
 // Each member's Explanation states this position's own change.
 const own249 =
   p249.text.match(/This position: its debt fell by [\d,.]+ fxUSD to [\d,.]+, and its collateral by/g) ?? [];
@@ -387,7 +428,7 @@ checkRows(
 );
 
 // ── round 2: one price on the card, the position's own figures first ────────
-const p484 = await readPosition("/ethereum/fx/wbtc-484");
+const p484 = await readPosition("/ethereum/fx/wbtc-484", { grouped: true });
 sound("484", p484);
 const wbtc = await json("/api/chain/fx/terms?pool=wbtc");
 {
@@ -415,9 +456,11 @@ check(
   `fundingRatio ${wbtc.fundingRatio}`,
 );
 check(
-  "484: the run header states this position's total",
-  /279K\n3\.54\d*\n(7 events\n)?7 pool-wide rebalances/.test(p484.closed),
-  (p484.closed.match(/.*\n.*\n.*\n7 pool-wide rebalances/) ?? [""])[0].replace(/\n/g, " | "),
+  "484: the run row states this position's total",
+  p484.groups.some(
+    (g) => g.name === "7 rebalances" && g.figures.includes("279K") && g.figures.some((t) => /^3\.54\d*$/.test(t)),
+  ),
+  named(p484),
 );
 checkRows(
   p484,
@@ -462,7 +505,7 @@ checkRows(
   }
   check("the pool-wide Liquidate is a row on its twelve positions", got.length === 12, got.join(","));
 }
-const p154 = await readPosition("/ethereum/fx/wsteth-154", () => true, /Liquidat|written off/i);
+const p154 = await readPosition("/ethereum/fx/wsteth-154", { first: /Liquidat|written off/i });
 sound("154", p154);
 checkRows(
   p154,
@@ -509,7 +552,10 @@ const want243 = new Set(
     .filter((e) => e.context.data.eventType !== "tickRebalance" || e.blockNumber === shared243)
     .map((e) => e.id),
 );
-const p243 = await readPosition("/ethereum/fx/wsteth-243", (id) => want243.has(id), /Liquidat|Rebalanced/);
+const p243 = await readPosition("/ethereum/fx/wsteth-243", {
+  wanted: (id) => want243.has(id),
+  first: /Liquidat|Rebalanced/,
+});
 sound("243", p243);
 check(
   "243 r3: two liquidations counted, the rule in the tip",
@@ -557,7 +603,15 @@ checkRows(p243, "243 r3: rebalance rows read Rebalanced", /Rebalanced/.test(p243
 checkAbsent(p243, "243 r3: no tick or pool total in a row's head", !/Pool cleared|Tick cleared/.test(p243.text));
 
 // ── the listing: a table of stored values ───────────────────────────────────
-const pList = await readPage("/ethereum/fx");
+const pList = await readPage("/ethereum/fx", async (pg) => {
+  await pg.waitForSelector("tr[data-position-row]");
+  return pg.$$eval("tr[data-position-row]", (trs) =>
+    trs.slice(0, 6).map((tr) => ({
+      held: tr.querySelector('[data-col="supplied"] [title*=" "]')?.getAttribute("title") ?? "",
+      usd: Number(tr.querySelector("[data-stored-usd]")?.getAttribute("data-stored-usd")),
+    })),
+  );
+});
 {
   // The pool header names its stored price and block; a row's stored dollars are
   // its collateral at that price, to the figures the cell prints.
@@ -567,16 +621,7 @@ const pList = await readPage("/ethereum/fx");
       Number(m[2].replace(/,/g, "")),
     ]),
   );
-  const probe = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await probe.goto(`${BASE}/ethereum/fx`, { waitUntil: "domcontentloaded" });
-  await probe.waitForSelector("tr[data-position-row]");
-  const rows = await probe.$$eval("tr[data-position-row]", (trs) =>
-    trs.slice(0, 6).map((tr) => ({
-      held: tr.querySelector('[data-col="supplied"] [title*=" "]')?.getAttribute("title") ?? "",
-      usd: Number(tr.querySelector("[data-stored-usd]")?.getAttribute("data-stored-usd")),
-    })),
-  );
-  await probe.close();
+  const rows = pList.looked;
   const scale = { K: 1e3, M: 1e6, B: 1e9 };
   const off = rows.filter((r) => {
     const m = r.held.match(/^([\d.,]+)([KMB]?) (WBTC|stETH)$/);
@@ -604,7 +649,7 @@ const pList = await readPage("/ethereum/fx");
   check("177: the March 2025 redemptions are rows", red.length === 3, `${red.length}`);
 }
 
-const p137 = await readPosition("/ethereum/fx/wsteth-137", () => true, /Liquidat|Reopened/);
+const p137 = await readPosition("/ethereum/fx/wsteth-137", { first: /Liquidat|Reopened/ });
 sound("137", p137);
 checkRows(
   p137,
@@ -622,7 +667,31 @@ checkAbsent(p137, "137: 'seizure is quoted' copy is gone", !/quoted in the pool/
 
 // The pools roster (A1) and a pool's page (A2), ui-jobs 549/550.
 const pPools = await readPage("/ethereum/fx/pools");
-const pPool = await readPage("/ethereum/fx/pools/wsteth");
+// wsteth-243's tick as its page states it today; a rebalance of the tick
+// moves the position to another one.
+const tick243 = p243.overview.match(/the pool's tick #(\d+)\./)?.[1];
+check("pools r3: wsteth-243's page names its tick", tick243 != null);
+// The pool's page is opened by a link from before the pool pages, which lands
+// on it at the tick; opened straight where the link does not land.
+const POOL = "/ethereum/fx/pools/wsteth";
+const pPool = await readPage(`/ethereum/fx/pools?pool=wsteth&tick=${tick243}`, async (pg) => {
+  const landed = new URL(pg.url()).pathname;
+  if (landed !== POOL) {
+    await pg.goto(`${BASE}${POOL}?tick=${tick243}`, { waitUntil: "domcontentloaded", timeout: 180000 });
+    await pg.waitForTimeout(3000);
+  }
+  const row = await pg
+    .locator(`#tick-wsteth-${tick243}`)
+    .innerText({ timeout: 5000 })
+    .catch(() => "");
+  return { landed, row };
+});
+check("pools r3: an old ?pool=&tick= link opens the pool's page", pPool.looked.landed === POOL, pPool.looked.landed);
+check(
+  "pools r3: a linked tick is marked",
+  /the position’s tick/.test(pPool.looked.row),
+  pPool.looked.row.split("\n").join(" "),
+);
 check(
   "pools: redemption state follows isRedeemAllowed, on the roster and the pool page",
   [pPools.text, pPool.text].every((t) =>
@@ -643,29 +712,6 @@ check(
   "pool page: no contract or feed names on the surface",
   !/Chainlink|AaveFundingPool|getPrice|tickBitmap/.test(pPool.text),
 );
-{
-  // wsteth-243's tick as its page states it today; a rebalance of the tick
-  // moves the position to another one.
-  const tick243 = p243.overview.match(/the pool's tick #(\d+)\./)?.[1];
-  check("pools r3: wsteth-243's page names its tick", tick243 != null);
-  const pg = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-  await pg.goto(BASE + `/ethereum/fx/pools/wsteth?tick=${tick243}`, { waitUntil: "networkidle", timeout: 120000 });
-  await pg.waitForTimeout(3000);
-  const t = await pg
-    .locator(`#tick-wsteth-${tick243}`)
-    .innerText()
-    .catch(() => "");
-  check("pools r3: a linked tick is marked", /the position’s tick/.test(t), t.split("\n").join(" "));
-  // A link from before the pool pages opens the pool's page at the tick.
-  await pg.goto(BASE + `/ethereum/fx/pools?pool=wsteth&tick=${tick243}`, { waitUntil: "networkidle", timeout: 120000 });
-  await pg.waitForTimeout(3000);
-  check(
-    "pools r3: an old ?pool=&tick= link opens the pool's page",
-    new URL(pg.url()).pathname === "/ethereum/fx/pools/wsteth",
-    pg.url(),
-  );
-  await pg.close();
-}
 {
   const info = await readPage("/ethereum/fx/info");
   check("info: shorts are named as not covered", /short positions live in a separate part/.test(info.text));
@@ -739,7 +785,7 @@ check(
     `${rd.tick}, ${rd.ticksAbove} above`,
   );
 
-  const p = await readPosition("/ethereum/fx/wsteth-1801", () => true, /Transferred|Borrow|Repa/);
+  const p = await readPosition("/ethereum/fx/wsteth-1801", { first: /Transferred|Borrow|Repa/ });
   sound("1801 r4", p);
   const took = Number(/the pool took ([\d.]+) stETH of its collateral\./.exec(p.overview)?.[1]);
   check(
