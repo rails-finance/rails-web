@@ -140,7 +140,7 @@ function New() {
 
 const LAYERS: Record<string, () => ReactNode> = {
   view: View,
-  sheet: Sheet,
+  sheet: () => <Sheet />,
   live: () => <Sheet live />,
   full: Full,
   new: New,
