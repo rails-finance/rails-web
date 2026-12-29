@@ -7,6 +7,7 @@ import { sentenceCase } from "@/lib/shared/sentence-case";
 import { EXPLAIN_TEXT, EXPLAIN_TEXT_IN_NOTICE, INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { provInspector } from "@/components/shared/provenance";
 import { OutArrow } from "@/components/shared/out-arrow";
+import { useModalFocus } from "@/components/shared/use-modal-focus";
 
 /** The rails.finance host, with or without www: a Quick link there is a Rails page. */
 const RAILS_HOST = /^https?:\/\/(www\.)?rails\.finance(?=[/?#]|$)/i;
@@ -148,6 +149,8 @@ export function LearnMoreModal({
   anatomy?: string;
 }) {
   const prose = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus(dialog);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       // A receipt open over the dialog closes first (prov-inspector.tsx).
@@ -185,11 +188,15 @@ export function LearnMoreModal({
       <div className="fixed inset-0 pointer-events-none" style={{ background: "var(--backdrop-bg)" }} />
       <div className="relative min-h-full flex items-start sm:items-center justify-center p-4">
         <div
+          ref={dialog}
           role="dialog"
           aria-modal="true"
           aria-label={content.title}
+          tabIndex={-1}
+          // A receipt opened on one of its figures is drawn in it (prov-inspector.tsx).
+          data-receipt-host=""
           data-anatomy={anatomy}
-          className="relative rounded-2xl max-w-lg w-full my-8 p-6 shadow-xl"
+          className="relative rounded-2xl max-w-lg w-full my-8 p-6 shadow-xl focus:outline-none"
           style={{ background: "var(--surface-overlay)" }}
           onClick={(e) => e.stopPropagation()}
         >

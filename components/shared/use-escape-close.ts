@@ -18,6 +18,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { provInspector } from "@/components/shared/provenance";
+import { layerClosed } from "@/components/shared/use-modal-focus";
 
 interface Entry {
   close: () => void;
@@ -29,20 +30,12 @@ let listening = false;
 
 const LAYER = '[aria-modal="true"], [role="dialog"], [role="menu"], [role="listbox"]';
 
-function isClosed(layer: Element): boolean {
-  return (
-    layer.getAttribute("aria-hidden") === "true" ||
-    layer.hasAttribute("inert") ||
-    getComputedStyle(layer).display === "none"
-  );
-}
-
 /** Whether a modal, dialog, menu or listbox stands open on the page: the
  *  layer test above, for another Escape owner (the new-focus row on
  *  /saved-views, `NewFocusRow` in bookmark-list.tsx). `but`: the owner, where it
  *  is such a layer. */
 export function otherLayerOpen(but?: Element): boolean {
-  for (const layer of document.querySelectorAll(LAYER)) if (layer !== but && !isClosed(layer)) return true;
+  for (const layer of document.querySelectorAll(LAYER)) if (layer !== but && !layerClosed(layer)) return true;
   return false;
 }
 
@@ -53,7 +46,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (provInspector.getArmed()) return;
   const target = top.focusTarget();
   for (const layer of document.querySelectorAll(LAYER)) {
-    if (isClosed(layer)) continue;
+    if (layerClosed(layer)) continue;
     if (!target || !layer.contains(target)) return;
   }
   e.preventDefault();

@@ -152,6 +152,20 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [sheet, setSheet] = useState(false);
+  // A modal hides the rest of the page from a screen reader and keeps Tab
+  // inside it, so a figure in one that hosts receipts (learn-more-modal.tsx)
+  // has its receipt drawn there. The receipt takes the focus and is read out;
+  // closing it gives the figure the focus back.
+  const [host] = useState(() => pin.el.closest<HTMLElement>("[data-receipt-host]"));
+  const placed = sheet || pos != null;
+  useEffect(() => {
+    if (!host || !placed) return;
+    ref.current?.focus({ preventScroll: true });
+    return () => {
+      const at = document.activeElement;
+      if (pin.el.isConnected && (!at || at === document.body)) pin.el.focus({ preventScroll: true });
+    };
+  }, [host, placed, pin]);
 
   // While pinned, the figure holds the locator pill on every rendered
   // instance — the value and its popover read as the two ends of one
@@ -238,10 +252,11 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
       role="dialog"
       aria-label={`Provenance: ${receiptLabel(pin.entry.info)}`}
       data-prov-chrome=""
+      tabIndex={host ? -1 : undefined}
     >
       <ReceiptCard entry={pin.entry} onClose={() => provInspector.unpin()} />
     </div>,
-    document.body,
+    host ?? document.body,
   );
 }
 
