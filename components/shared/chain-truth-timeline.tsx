@@ -307,13 +307,17 @@ function EventReadFailedNotice({ again, wait }: { again?: () => void; wait?: Rea
   );
 }
 
-/** Why what the list is being read for is not here yet, in the space over the
- *  rows that stand, which it does not move. */
+/** Why what the list is being read for is not here yet: over the rows, in the
+ *  space above them, or a line of its own where a notice stands there. */
 function ListWait({ wait, ask, children }: { wait: ReadWait; ask: () => void; children: ReactNode }) {
   return (
-    <div className="relative z-20 h-0" data-prov-exempt="" data-timeline-wait="">
+    <div
+      className="pointer-events-none relative z-20 h-0 not-first:h-auto not-first:[&>p]:static"
+      data-prov-exempt=""
+      data-timeline-wait=""
+    >
       <p className="absolute inset-x-0 bottom-1.5 text-center text-sm text-rb-500 max-sm:text-xs">
-        <span className="rounded bg-[var(--spine-ground,var(--background))] px-2">
+        <span className="pointer-events-auto rounded bg-[var(--spine-ground,var(--background))] px-2">
           <WaitLine wait={wait} ask={ask}>
             {children}
           </WaitLine>
