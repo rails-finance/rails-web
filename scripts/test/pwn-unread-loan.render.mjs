@@ -62,10 +62,70 @@ const figures = (over, closedAt = loan.repaidAt) => {
   );
 };
 const open = { status: "open", repaidAt: null };
+
+// A made-up answer: a saved v1.1 loan whose terms came back with no repay
+// total, beside the same loan as saved. What the panel reads, the loan's
+// creation in cells, and its replay.
+const { FlowFocusContext } = await import("../../components/shared/flow-focus-context.tsx");
+const { usePwnCells } = await import("../../components/protocol/pwn/pwn-cells.tsx");
+const { usePwnFlows, pwnFlowLoan } = await import("../../hooks/usePwnFlows.ts");
+const { viewFromSummary } = await import("../../lib/pwn/economics.ts");
+const { pwnFlowEvents, pwnFlowReplay, pwnOwedRaw } = await import("../../lib/pwn/flows.ts");
+const saved = JSON.parse(readFileSync(new URL("../verify/fixtures/pwn-flows.json", import.meta.url), "utf8"));
+const debtOf = (without) => {
+  const f = structuredClone(saved.fixtures.find((x) => x.name === "repaid-fixed-erc20"));
+  if (without) {
+    f.summary.repayAmountRaw = null;
+    for (const e of f.events) delete e.context.data.loanRepayAmount;
+  }
+  const view = viewFromSummary(f.summary);
+  const flowLoan = pwnFlowLoan(view);
+  const rows = pwnFlowEvents(f.events, f.loanId);
+  const out = {
+    owed: String(pwnOwedRaw(flowLoan, flowLoan.createdAt)),
+    fixedPart: String(pwnOwedRaw({ ...flowLoan, repayRaw: null, fixedRaw: "0" }, flowLoan.createdAt)),
+    principal: flowLoan.principalRaw,
+    replayed: pwnFlowReplay(flowLoan, rows, { now: NOW }) != null,
+    cells: [],
+  };
+  const Panel = () => {
+    const { read, unread } = usePwnFlows({ wholeEvents: f.events, fetchAll: null, view, now: NOW });
+    out.read = read;
+    out.unread = unread ?? null;
+    return null;
+  };
+  renderToString(React.createElement(Panel));
+  const Cells = ({ e }) => {
+    const { cells, sheet } = usePwnCells({
+      ctx: e.context.data,
+      txHash: e.txHash,
+      blockNumber: e.blockNumber,
+      timestamp: e.timestamp,
+      eventId: e.id,
+    });
+    out.cells.push({
+      event: e.context.data.eventType,
+      sheet: sheet !== undefined,
+      cells: cells.map((c) => [c.label, c.value.none ?? null]),
+    });
+    return null;
+  };
+  for (const e of f.events.filter((x) => ["created", "paid_back"].includes(x.context.data.eventType)))
+    renderToString(
+      React.createElement(
+        FlowFocusContext.Provider,
+        { value: { model: null, events: [], read: "failed" } },
+        React.createElement(Cells, { e }),
+      ),
+    );
+  return out;
+};
 const fixed = { accruingInterestApr: null, repayAmount: 1100, repayAmountRaw: "1100000000", fixedInterest: 100 };
 
 console.log(
   JSON.stringify({
+    debt: debtOf(false),
+    noRepayTotal: debtOf(true),
     read: figures({}),
     noRepaidAt: figures({ repaidAt: null }, null),
     noCredit: figures({ credit: null }),

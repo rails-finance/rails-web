@@ -64,3 +64,27 @@ test("a bundle's contents are a line for each contract", () => {
   assert.match(shown.bundle.bundle.text, /PIRATE 2×/);
   assert.equal(shown.read.bundle, undefined);
 });
+
+test("a loan whose repay total was not read never states its principal as the debt", () => {
+  const { debt, noRepayTotal: none } = shown;
+  assert.equal(debt.replayed, true);
+  assert.notEqual(debt.owed, debt.principal);
+  assert.equal(none.owed, "null");
+  assert.equal(none.replayed, false);
+  assert.equal(none.read, "failed");
+  assert.equal(none.unread, "the loan's repay total was");
+  // Interest read as zero is a figure: the principal is the whole debt.
+  assert.equal(none.fixedPart, none.principal);
+});
+
+test("the creation and the repayment say the repay total was not read", () => {
+  const total = (x) => x.cells.map((e) => [e.event, e.sheet, e.cells.find(([l]) => l === "Repay · total")?.[1]]);
+  assert.deepEqual(total(shown.noRepayTotal), [
+    ["created", false, "Not read"],
+    ["paid_back", false, "Not read"],
+  ]);
+  assert.deepEqual(total(shown.debt), [
+    ["created", false, null],
+    ["paid_back", false, null],
+  ]);
+});
