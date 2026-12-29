@@ -1096,12 +1096,12 @@ const heldSeg = (side: FlowSide): FlowSegment => ({
   value: 0,
 });
 
-/** Where the page lacks an event of the day (`EventCum.exact`). */
+/** Where the page lacks an event of the day, or its price (`EventCum.exact`). */
 export function DayCloseNote({ cum, eventTs }: { cum: EventCum; eventTs?: number }) {
   if (cum.exact) return null;
   return (
     <p className="mt-2 text-sm text-rb-500" data-ledger-day-close="">
-      {dayCloseNote(eventTs)}
+      {dayCloseNote(cum, eventTs)}
     </p>
   );
 }

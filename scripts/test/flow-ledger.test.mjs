@@ -40,7 +40,9 @@ const { flowLeg, daysFromEvents, buildFlowModel, stateAt, livePriced, partialAt 
 );
 const { sideSumRows, wholeUsd, noPriceWords } = await import(ROOT + "lib/shared/flows-sum.ts");
 const { eventCum, eventSideSum, eventTokenSum } = await import(ROOT + "lib/shared/flow-focus.ts");
-const { tokenLedger, dollarLedger, ledgerAdds, ledgerAtPrice } = await import(ROOT + "lib/shared/event-ledger.ts");
+const { tokenLedger, dollarLedger, ledgerAdds, ledgerAtPrice, dayCloseNote } = await import(
+  ROOT + "lib/shared/event-ledger.ts"
+);
 const { flowSegmentProv, legsProv, marketMoveProv } = await import(ROOT + "lib/shared/flows-timeline-provenance.ts");
 const { shownUsd, roundAway, centsOf } = await import(ROOT + "lib/shared/shown-usd.ts");
 const { holderUsdReceipt } = await import(ROOT + "lib/shared/holder-usd-receipt.ts");
@@ -805,6 +807,36 @@ test("on the page's first day, a later event with a price in the row alone leave
   // With no price in the row either, nothing of it is in the total.
   const both = eventCum(model([older, ...page]), page, "e0");
   assert.deepEqual([both.exact, both.after.bor], [true, 1500]);
+});
+
+test("on the page's first day, a later event the row counts at other dollars leaves the card's sum not exact (ui-jobs 1308)", () => {
+  const { events } = twoBorrows({ face: false, amounts: [500, 70] });
+  const [e0, e1] = events;
+  const older = { ...e0, id: "older", ts: T0 + 1, legs: [{ ...e0.legs[0], amount: 1000, usd: 1000 }] };
+  const at = (usd) => ({ ...e1, legs: e1.legs.map((l) => ({ ...l, usd, ...(usd == null ? { price: null } : {}) })) });
+  for (const usd of [null, 40]) {
+    const cum = eventCum(model([older, e0, at(usd)]), events, "e0");
+    assert.deepEqual([cum.exact, cum.after.bor], [false, 500], `the row counts it at ${usd}`);
+    assert.equal(cum.noPrice, undefined, "the page has its price");
+  }
+});
+
+test("a page that holds the whole day and lacks a price names the asset, and says no event is missing (ui-jobs 1308)", () => {
+  const { events } = twoBorrows({ face: false, amounts: [500, 70] });
+  const { symbol } = events[1].legs[0];
+  const bare = (e) => ({ ...e, legs: e.legs.map((l) => ({ ...l, usd: null, price: null })) });
+  const page = [events[0], bare(events[1])];
+  const cum = eventCum(model(events), page, "e0");
+  assert.deepEqual([cum.exact, cum.noPrice], [false, [symbol]]);
+  assert.match(
+    dayCloseNote(cum, T0),
+    new RegExp(`^The page has no price for ${symbol} at an event of .*, so these rows can leave some out\\.$`),
+  );
+  // An event missing as well: that is what the note says.
+  const older = { ...events[0], id: "older", ts: T0 + 1, legs: [{ ...events[0].legs[0], amount: 1000, usd: 1000 }] };
+  const both = eventCum(model([older, ...events]), page, "e0");
+  assert.deepEqual([both.exact, both.noPrice], [false, undefined]);
+  assert.match(dayCloseNote(both, T0), /^The page does not hold every event of /);
 });
 
 test("legs priced at $1 may lose half a cent each, and that is no Market move", () => {
