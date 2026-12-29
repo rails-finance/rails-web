@@ -458,7 +458,10 @@ test("1288 liquity-v1: Recovery Mode has one Learn more, on the sentence past th
     assert.deepEqual(opens({ icr, recovery: true }), ['aria-label="Learn more: Past the liquidation line"']);
   for (const icr of [1.4, 1.6])
     assert.deepEqual(opens({ icr, recovery: true }), ['aria-label="Learn more: How liquidation works"']);
-  assert.match(behind(v1El({ icr: 1.2, recovery: true })), /no pause\. .*Recovery Mode: while the total collateral ratio/);
+  assert.match(
+    behind(v1El({ icr: 1.2, recovery: true })),
+    /no pause\. .*Recovery Mode: while the total collateral ratio/,
+  );
   assert.doesNotMatch(behind(v1El({ icr: 1.05, recovery: false })), /Recovery Mode/);
 });
 

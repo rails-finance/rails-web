@@ -103,7 +103,7 @@ function riskStatements(chain: Chain): ReactNode[] {
     ].join(" ");
     said.push(
       <>
-        {positionNodes(band ? "liquidatable_recovery" : "liquidatable")} {" "}
+        {positionNodes(band ? "liquidatable_recovery" : "liquidatable")}{" "}
         <PastLineMore
           text={pastLine}
           also={
