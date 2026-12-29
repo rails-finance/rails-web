@@ -3172,8 +3172,12 @@ table.dt-stacked.dt-compact {
     clip-path: inset(50%);
   }
   table.dt-scroll > tbody > tr > * {
-    height: 3.5rem;
+    height: 2.75rem;
     padding-block: 0;
+  }
+  /* The phone's cells stand in the wide table's rows, in place of its own. */
+  table.dt-scroll > :is(thead, tbody) > tr > :not(:first-child, [data-phone-col]) {
+    display: none;
   }
   /* The row runs to the screen's edges, and so does its hover block. */
   table.dt-scroll > tbody > tr > :is(:first-child, :last-child)::before,
@@ -3181,9 +3185,6 @@ table.dt-stacked.dt-compact {
     inset-inline: 0;
     border-inline: 0;
     border-radius: 0;
-  }
-  table.dt-scroll > tbody > tr > :last-child {
-    padding-right: 1rem;
   }
   .dt-phone-pin {
     position: sticky;
@@ -3228,6 +3229,11 @@ table.dt-stacked.dt-compact {
   }
   .dt-phone-scroll:has([data-reveal-tip-bubble])::after {
     opacity: 0;
+  }
+}
+@media (width >= 40rem) {
+  table.dt-scroll > :is(thead, tbody) > tr > [data-phone-col] {
+    display: none;
   }
 }
 /* A table that stacks below lg has room for three figures a line from sm. */

@@ -14,7 +14,7 @@
 // `table`: the rows of a listing drawn as one table (`table`), a hairline
 // under each. Heights measured on the settled Aave V3 table, 22 Dec 2026: 48px
 // from xl, 61px from lg, 88px as a card below it. `table="scroll"`: under
-// sm the 36px heading row and 56px rows of the table that scrolls sideways there.
+// sm the 36px heading row and 44px rows of the table that scrolls sideways there.
 
 import { SkeletonBar, SkeletonBlock } from "@/components/shared/skeleton-card";
 import { LozengeRow } from "@/components/shared/detail-body-skeleton";
@@ -90,26 +90,29 @@ const TABLE_ROW = (
   </div>
 );
 
-/** The table that scrolls sideways, under sm (`phoneScroll`, positions-table.tsx). */
-const PHONE_COLUMNS = "-mx-4 grid grid-cols-[132px_140px_1fr] items-center overflow-hidden border-b";
-const PHONE_CELL = (width: number) => (
-  <span className="flex items-center gap-2">
-    <SkeletonBar width={20} height={20} wait={false} />
-    <SkeletonBar width={width} wait={false} />
+/** The table that scrolls sideways, under sm (positions-table-phone.tsx). */
+const PHONE_COLUMNS =
+  "-mx-4 grid h-11 grid-cols-[140px_58px_100px_76px_84px] items-center overflow-hidden border-b border-[var(--edge-row-line)] pl-4";
+const PHONE_CELL = (icon: number, width: number) => (
+  <span className="flex items-center gap-1.5">
+    <SkeletonBar width={icon} height={icon} wait={false} />
+    {width > 0 && <SkeletonBar width={width} wait={false} />}
   </span>
 );
 const PHONE_TABLE = (
   <div className="sm:hidden">
-    <div className={`${PHONE_COLUMNS} h-9 border-[var(--edge-row-line)] pl-4`}>
-      {[52, 50, 32].map((w) => (
+    <div className={`${PHONE_COLUMNS} h-9!`}>
+      {[52, 34, 50, 26, 32].map((w) => (
         <SkeletonBar key={w} width={w} wait={false} />
       ))}
     </div>
     {Array.from({ length: TABLE_ROWS }, (_, i) => (
-      <div key={i} className={`${PHONE_COLUMNS} h-14 border-[var(--edge-row-line)] pl-4`}>
-        {PHONE_CELL(76)}
-        {PHONE_CELL(84)}
-        {PHONE_CELL(76)}
+      <div key={i} className={PHONE_COLUMNS}>
+        {PHONE_CELL(20, 84)}
+        {PHONE_CELL(10, 0)}
+        {PHONE_CELL(20, 40)}
+        <SkeletonBar width={52} wait={false} />
+        {PHONE_CELL(20, 40)}
       </div>
     ))}
   </div>

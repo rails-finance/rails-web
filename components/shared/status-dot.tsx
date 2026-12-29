@@ -13,6 +13,20 @@ const DOT_TONE: Record<DotTone, string> = {
   caution: "bg-caution-500",
 };
 
-export function StatusDot({ tone, size = "size-[7px]" }: { tone: DotTone; size?: string }) {
-  return <span className={`block ${size} shrink-0 rounded-full ${DOT_TONE[tone]}`} aria-hidden="true" />;
+export function StatusDot({
+  tone,
+  size = "size-[7px]",
+  square = false,
+}: {
+  tone: DotTone;
+  size?: string;
+  /** An ended position's, where no word stands beside the mark. */
+  square?: boolean;
+}) {
+  return (
+    <span
+      className={`block ${size} shrink-0 ${square ? "rounded-[2px]" : "rounded-full"} ${DOT_TONE[tone]}`}
+      aria-hidden="true"
+    />
+  );
 }

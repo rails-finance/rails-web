@@ -13,7 +13,8 @@ export function PhoneScroll({
   columns,
   children,
 }: {
-  columns: { label: string; tip?: string; right?: boolean }[];
+  /** The columns after the pinned one, which has no label. */
+  columns: { id: string; label: string; tip?: string; right?: boolean; flush?: true }[];
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -49,17 +50,18 @@ export function PhoneScroll({
     };
     // Every render: a new page of rows can move the columns inside one width.
   });
-  const [first, ...rest] = columns;
-  const LABEL = "flex shrink-0 items-center px-2 text-xs font-semibold whitespace-nowrap text-rb-500";
+  const LABEL = "flex shrink-0 items-center px-2 last:pr-4 text-xs font-semibold whitespace-nowrap text-rb-500";
   return (
     <div ref={root} className="dt-phone-scroll" data-more="">
       <div className="dt-phone-head sm:hidden" aria-hidden data-dt-phone-head="">
-        <div className={`dt-phone-pin ${LABEL} w-34 pl-4`} data-dt-phone-label="">
-          {first.label}
-        </div>
+        <div className="dt-phone-pin w-11 shrink-0" data-dt-phone-label="" />
         <div ref={moving} className="flex">
-          {rest.map(({ label, tip, right }) => (
-            <div key={label} className={`${LABEL} ${right ? "justify-end" : ""}`} data-dt-phone-label="">
+          {columns.map(({ id, label, tip, right, flush }) => (
+            <div
+              key={id}
+              className={`${LABEL} ${flush ? "pl-0!" : ""} ${right ? "justify-end" : ""}`}
+              data-dt-phone-label=""
+            >
               {tip ? (
                 <RevealTip tip={tip} wrap side="below" align={right ? "end" : "start"}>
                   <span className="tip-underline">{label}</span>

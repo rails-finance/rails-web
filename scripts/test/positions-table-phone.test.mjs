@@ -1,5 +1,5 @@
 // A phone never scrolls a positions table sideways, and cuts no word of a row,
-// save the ones on trial as a table that scrolls (`phoneScroll`, SCROLLS):
+// save the ones on trial as a table that scrolls (`phone`, SCROLLS):
 // every family's table (positions-table-phone.dom.tsx) is drawn in a browser
 // with the app's stylesheet at 360 and 390 and measured. Skipped without a
 // launchable Chromium, a failure with REQUIRE_BROWSER=1.
@@ -92,7 +92,7 @@ test("every positions table fits a phone, with its longest names", async (t) => 
         const s = await page.evaluate(scrolled);
         assert.equal(m.over, 0, `${name} ${width}: the page is as wide as the screen`);
         assert.ok(s.more > 0, `${name} ${width}: the table has more to its right`);
-        assert.deepEqual([...new Set(s.heights)], [56], `${name} ${width}: rows of one height`);
+        assert.deepEqual([...new Set(s.heights)], [44], `${name} ${width}: rows of one height`);
         assert.equal(s.pinned, 0, `${name} ${width}: the first column stays at the edge`);
         assert.deepEqual(s.labels, s.cells, `${name} ${width}: each heading stands over its column`);
         continue;
