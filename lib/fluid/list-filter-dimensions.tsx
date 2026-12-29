@@ -17,14 +17,19 @@
 //     thing to a server that predates the unit bounds.
 //   • History    — Liquidated before / Never liquidated (wasLiquidated).
 //   • Vault kind — Standard pairs (T1) / Smart vaults (DEX-share legs).
-//   • Supplying  — the vault's supply token by symbol (`supply` → supplyAssets,
-//     matched without case). Fluid has no fixed vault list, so the facet offers
-//     only what the URL selected (/start's Borrowing results link here) and
-//     shows only while something is.
+//   • Supplying / Borrowing — the vault's token on each side by symbol
+//     (`supply` → supplyAssets, `borrow` → borrowAssets, matched without case).
+//     The options are the tokens the vaults with a position hold
+//     (lib/api/fetch-fluid-tokens.ts); without that list a facet offers only
+//     what the URL selected, and shows only while something is. A smart side's
+//     pool shares are no token, so either filter leaves them out.
 //   • Transactions — a range over the position's distinct transactions
 //     (`minTx` / `maxTx`, inclusive; lib/shared/transactions-dimension.ts).
 //   • Owner search (address → the `wallet` param; a bare integer → the `nft`
-//     param — positions are NFTs) and the four sort orders.
+//     param — positions are NFTs).
+//   • Sort — recent activity and event count always; the debt and the
+//     collateral while the list is filtered to one token on that side
+//     (lib/shared/one-token-sorts.ts).
 
 import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
@@ -33,6 +38,9 @@ import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
 import { RECENT_ACTIVITY_LABEL, type SortOption } from "@/components/shared/filter-bar/sort-control";
 import type { FetchFluidPositionsParams } from "@/lib/api/fetch-fluid-positions";
+import type { FluidToken, FluidTokens } from "@/lib/api/fetch-fluid-tokens";
+import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { withoutAmountSort, type OneTokenSides } from "@/lib/shared/one-token-sorts";
 import { defaultStatusChoice, fluidStatusBuckets, statusChoice } from "@/lib/fluid/listing-visibility";
 import { setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
@@ -65,6 +73,8 @@ export interface FluidListFilters extends BaseListFilters {
   tx: string[];
   /** Supply-token symbols (multi, OR). URL param `supply`. */
   supplying: string[];
+  /** Borrow-token symbols (multi, OR). URL param `borrow`. */
+  borrowing: string[];
 }
 
 // No status is written into the page defaults: an empty `status` is "no opinion", and
@@ -80,14 +90,72 @@ export const FLUID_LIST_DEFAULTS: FluidListFilters = {
   vaultKind: [],
   tx: [],
   supplying: [],
+  borrowing: [],
 };
 
+/** The two filters' tokens, and whether they ever arrive. */
+export type FluidTokensState =
+  | { status: "loading" | "unavailable"; tokens: null }
+  | { status: "ready"; tokens: FluidTokens };
+
+export const FLUID_TOKENS_LOADING: FluidTokensState = { status: "loading", tokens: null };
+
+const sameSymbol = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
+
+/** One side's options, a symbol once, with any the URL names besides. */
+function tokenOptions(tokens: FluidToken[] | undefined, selected: string[]): FilterOptionDef[] {
+  const seen = new Set<string>();
+  const out: FilterOptionDef[] = [];
+  // The selection first, so an option's value is spelled as the URL has it.
+  const spelled = (s: string) => selected.find((x) => sameSymbol(x, s)) ?? s;
+  for (const t of tokens ?? []) {
+    if (seen.has(t.symbol.toUpperCase())) continue;
+    seen.add(t.symbol.toUpperCase());
+    out.push({
+      value: spelled(t.symbol),
+      label: t.symbol,
+      icon: <TokenChipIcon symbol={t.symbol} address={t.address} size={16} filterable={false} />,
+    });
+  }
+  for (const s of selected) if (!seen.has(s.toUpperCase())) out.push({ value: s, label: s });
+  return out;
+}
+
+/** The sides filtered to one token. While the list of tokens loads, one symbol
+ *  stands as one. */
+export function fluidOneToken(filters: FluidListFilters, state: FluidTokensState | undefined): OneTokenSides {
+  const one = (selected: string[], side: "supply" | "borrow") => {
+    if (selected.length !== 1) return false;
+    if (!state || state.status === "loading") return true;
+    return state.tokens?.[side].filter((t) => sameSymbol(t.symbol, selected[0])).length === 1;
+  };
+  return { debt: one(filters.borrowing, "borrow"), coll: one(filters.supplying, "supply") };
+}
+
+/** The selection back on recent activity where its amount sort has no one
+ *  token; null where it stands. */
+export const settleFluidSort = (
+  filters: FluidListFilters,
+  state: FluidTokensState | undefined,
+): FluidListFilters | null =>
+  withoutAmountSort(filters, fluidOneToken(filters, state), { debt: "debt", coll: "collateral" }, FLUID_LIST_DEFAULTS);
+
+/** The sorts offered whatever the filters. */
 export const FLUID_SORT_OPTIONS: SortOption[] = [
   { value: "lastActivity", label: RECENT_ACTIVITY_LABEL },
-  { value: "debt", label: "Debt size" },
-  { value: "collateral", label: "Collateral size" },
   { value: "events", label: "Event count" },
 ];
+
+export function fluidSortOptions(filters: FluidListFilters, state: FluidTokensState | undefined): SortOption[] {
+  const one = fluidOneToken(filters, state);
+  const [recent, ...rest] = FLUID_SORT_OPTIONS;
+  return [
+    recent,
+    ...(one.debt ? [{ value: "debt", label: "Debt" }] : []),
+    ...(one.coll ? [{ value: "collateral", label: "Collateral" }] : []),
+    ...rest,
+  ];
+}
 
 const LIQUIDATION_OPTIONS: FilterOptionDef[] = [
   { value: "liquidated", label: "Liquidated before" },
@@ -101,6 +169,7 @@ const VAULT_KIND_OPTIONS: FilterOptionDef[] = [
 
 export function fluidListDimensions(
   filters: FluidListFilters = FLUID_LIST_DEFAULTS,
+  state?: FluidTokensState,
 ): SerializableDimension<FluidListFilters>[] {
   return [
     {
@@ -143,10 +212,21 @@ export function fluidListDimensions(
       group: "Assets",
       cardinality: "multi",
       param: "supply",
-      options: filters.supplying.map((s) => ({ value: s, label: s })),
+      options: tokenOptions(state?.tokens?.supply, filters.supplying),
       get: (f) => f.supplying,
       set: (f, v) => ({ ...f, supplying: v }),
-      available: (f) => f.supplying.length > 0,
+      available: (f) => state?.tokens != null || f.supplying.length > 0,
+    },
+    {
+      id: "borrowing",
+      label: "Borrowing",
+      group: "Assets",
+      cardinality: "multi",
+      param: "borrow",
+      options: tokenOptions(state?.tokens?.borrow, filters.borrowing),
+      get: (f) => f.borrowing,
+      set: (f, v) => ({ ...f, borrowing: v }),
+      available: (f) => state?.tokens != null || f.borrowing.length > 0,
     },
     {
       id: "liquidations",
@@ -166,10 +246,11 @@ export function fluidListDimensions(
   ];
 }
 
-const SORT_VALUES = new Set(FLUID_SORT_OPTIONS.map((o) => o.value));
+const SORT_VALUES = new Set(["debt", "collateral", ...FLUID_SORT_OPTIONS.map((o) => o.value)]);
 
 /** Map the decoded selection + page onto the fetch params — the server-driven
- *  counterpart of the in-memory tier's ApplyConfig. */
+ *  counterpart of the in-memory tier's ApplyConfig. The selection's sort has
+ *  been settled (`settleFluidSort`). */
 export function fluidFiltersToFetchParams(filters: FluidListFilters, page: number): FetchFluidPositionsParams {
   const liq = filters.liquidations[0];
   const kind = filters.vaultKind[0];
@@ -188,6 +269,7 @@ export function fluidFiltersToFetchParams(filters: FluidListFilters, page: numbe
     wasLiquidated: liq === "liquidated" ? true : liq === "never" ? false : undefined,
     vaultKind: kind === "t1" || kind === "smart" ? kind : undefined,
     supplyAssets: filters.supplying.length > 0 ? filters.supplying : undefined,
+    borrowAssets: filters.borrowing.length > 0 ? filters.borrowing : undefined,
     ...transactionBounds(filters.tx),
     sortBy: SORT_VALUES.has(filters.sortBy)
       ? (filters.sortBy as NonNullable<FetchFluidPositionsParams["sortBy"]>)

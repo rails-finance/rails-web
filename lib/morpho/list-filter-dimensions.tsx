@@ -23,8 +23,10 @@
 //     (CSV of market ids, capped — see MORPHO_MARKET_CSV_CAP).
 //   • Loan / Collateral → `loan` / `coll` (CSV of ERC-20 ADDRESSES). Not market
 //     ids: USDC alone is the loan token of ~503 markets, and a market-id CSV for
-//     it would be a 33 KB query string. A symbol can name more than one
-//     contract, so every address under it is sent.
+//     it would be a 33 KB query string. Where contracts share a symbol each is
+//     its own option, by address; a bare symbol sends every address under it.
+//   • Debt and Collateral sorts → while the list is filtered to one address on
+//     that side (lib/shared/one-token-sorts.ts).
 //   • Size: Debt        → `minDebt` / `maxDebt`, inclusive bounds on the
 //     position's debt in whole units of its market's loan token
 //     (lib/shared/size-dimensions.ts). There is no Collateral range: the `coll`
@@ -52,6 +54,7 @@ import type { MorphoMarketRosterEntry, MorphoMarketRosterResponse } from "@/lib/
 import { shortMarketId } from "@/lib/morpho/asset-catalog";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeBounds, sizeDimensions } from "@/lib/shared/size-dimensions";
+import { withoutAmountSort, type OneTokenSides } from "@/lib/shared/one-token-sorts";
 import { parseListingSearch } from "@/lib/shared/listing-search";
 import {
   defaultStatusChoice,
@@ -92,9 +95,10 @@ export interface MorphoListFilters extends BaseListFilters {
   ended: string[];
   /** 0x-prefixed market ids, as a position row carries them. */
   markets: string[];
-  /** Loan token SYMBOLS; mapped to addresses through the roster. */
+  /** Loan tokens: a symbol, mapped to its addresses through the roster, or one
+   *  address where contracts share the symbol. */
   loanAssets: string[];
-  /** Collateral token symbols; mapped the same way. */
+  /** Collateral tokens, the same way. */
   collateralAssets: string[];
   /** Debt range in the loan token, one encodeRange value or [] for no bound. */
   debt: string[];
@@ -118,10 +122,8 @@ export const MORPHO_LIST_DEFAULTS: MorphoListFilters = {
   tx: [],
 };
 
-// Only the orderings rails-server actually applies. The retired in-memory tier
-// also offered Collateral / Borrowed / LLTV; those sorted the 500-row slice in
-// the browser and the route has no equivalent, so offering them against a paged
-// index would order one page rather than the index it claims to order.
+/** The sorts offered whatever the filters. The debt and the collateral join them
+ *  within one token on that side (`morphoSortOptions`). */
 export const MORPHO_SORT_OPTIONS: SortOption[] = [
   { value: "lastActivity", label: RECENT_ACTIVITY_LABEL },
   { value: "created", label: "First seen" },
@@ -139,20 +141,41 @@ export interface MorphoRosterState {
 
 export const MORPHO_ROSTER_LOADING: MorphoRosterState = { status: "loading", roster: null };
 
-/** Distinct symbols on one side of the roster, in first-seen order. */
-function symbolOptions(markets: MorphoMarketRosterEntry[], side: "loan" | "collateral"): FilterOptionDef[] {
-  const seen = new Map<string, FilterOptionDef>();
+type Side = "loan" | "collateral";
+const symbolOf = (m: MorphoMarketRosterEntry, side: Side) => (side === "loan" ? m.loanSymbol : m.collateralSymbol);
+const tokenOf = (m: MorphoMarketRosterEntry, side: Side) =>
+  (side === "loan" ? m.loanToken : m.collateralToken)?.toLowerCase();
+const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+/** One side's tokens, a symbol once, in the roster's order. Where contracts share
+ *  a symbol each is its own option, by address, the one with the most positions
+ *  first; an old link's bare symbol still means all of them. */
+function tokenOptions(markets: MorphoMarketRosterEntry[], side: Side, selected: string[]): FilterOptionDef[] {
+  const bySymbol = new Map<string, Map<string, number>>();
   for (const m of markets) {
-    const symbol = side === "loan" ? m.loanSymbol : m.collateralSymbol;
+    const symbol = symbolOf(m, side);
     // An idle market's collateral side is null — never offered as a chip.
-    if (!symbol || seen.has(symbol)) continue;
-    seen.set(symbol, {
-      value: symbol,
-      label: symbol,
-      icon: <TokenChipIcon symbol={symbol} size={16} filterable={false} />,
-    });
+    if (!symbol) continue;
+    const held = bySymbol.get(symbol) ?? new Map<string, number>();
+    bySymbol.set(symbol, held);
+    const token = tokenOf(m, side);
+    if (token) held.set(token, (held.get(token) ?? 0) + m.positions);
   }
-  return [...seen.values()];
+  return [...bySymbol].flatMap(([symbol, held]) => {
+    const icon = <TokenChipIcon symbol={symbol} size={16} filterable={false} />;
+    if (held.size < 2) return [{ value: symbol, label: symbol, icon }];
+    return [
+      ...(selected.includes(symbol) ? [{ value: symbol, label: `${symbol} (${held.size} contracts)` }] : []),
+      ...[...held]
+        .sort((a, b) => b[1] - a[1])
+        .map(([address, positions]) => ({
+          value: address,
+          label: `${symbol} ${shortAddress(address)}`,
+          icon: <TokenChipIcon symbol={symbol} address={address} size={16} filterable={false} />,
+          meta: positions.toLocaleString("en-US"),
+        })),
+    ];
+  });
 }
 
 /** Options standing in for a selection made before the roster landed (or made
@@ -161,6 +184,8 @@ function symbolOptions(markets: MorphoMarketRosterEntry[], side: "loan" | "colla
 function selectionOptions(values: string[], label: (v: string) => string): FilterOptionDef[] {
   return values.map((v) => ({ value: v, label: label(v) }));
 }
+
+const pickLabel = (pick: string) => (WALLET_RE.test(pick) ? shortAddress(pick) : pick);
 
 /**
  * The registry as a function of the roster. Always returns all four dimensions —
@@ -230,7 +255,9 @@ export function morphoListDimensions(
       group: "Asset",
       cardinality: "multi",
       param: "loan",
-      options: offered ? symbolOptions(markets, "loan") : selectionOptions(filters.loanAssets, (s) => s),
+      options: offered
+        ? tokenOptions(markets, "loan", filters.loanAssets)
+        : selectionOptions(filters.loanAssets, pickLabel),
       get: (f) => f.loanAssets,
       set: (f, v) => ({ ...f, loanAssets: v }),
       available: (f) => offered || f.loanAssets.length > 0,
@@ -241,7 +268,9 @@ export function morphoListDimensions(
       group: "Asset",
       cardinality: "multi",
       param: "coll",
-      options: offered ? symbolOptions(markets, "collateral") : selectionOptions(filters.collateralAssets, (s) => s),
+      options: offered
+        ? tokenOptions(markets, "collateral", filters.collateralAssets)
+        : selectionOptions(filters.collateralAssets, pickLabel),
       get: (f) => f.collateralAssets,
       set: (f, v) => ({ ...f, collateralAssets: v }),
       available: (f) => offered || f.collateralAssets.length > 0,
@@ -312,12 +341,51 @@ function marketsMatchingText(roster: MorphoMarketRosterResponse, text: string): 
   return roster.markets.filter((m) => m.label.toLowerCase().includes(text));
 }
 
-/** Every ERC-20 address the roster has seen under these symbols. */
-function addressesForSymbols(roster: MorphoMarketRosterResponse, symbols: string[]): string[] {
-  const out: string[] = [];
-  for (const s of symbols) for (const a of roster.tokens[s] ?? []) if (!out.includes(a)) out.push(a);
-  return out;
+/** Every address these picks name on one side: a symbol's contracts there, or the
+ *  one address picked. */
+function sideAddresses(roster: MorphoMarketRosterResponse, side: Side, picks: string[]): string[] {
+  const out = new Set<string>();
+  for (const m of roster.markets) {
+    const symbol = symbolOf(m, side);
+    const token = tokenOf(m, side);
+    if (symbol == null) continue;
+    if (token) {
+      if (picks.includes(symbol) || picks.includes(token)) out.add(token);
+    } else if (picks.includes(symbol)) for (const a of roster.tokens[symbol] ?? []) out.add(a.toLowerCase());
+  }
+  return [...out];
 }
+
+/** The sides filtered to one token's address. While the roster loads, one pick
+ *  stands as one. */
+export function morphoOneToken(filters: MorphoListFilters, state: MorphoRosterState | undefined): OneTokenSides {
+  const one = (picks: string[], side: Side) => {
+    if (picks.length !== 1) return false;
+    if (!state || state.status === "loading") return true;
+    return state.roster != null && sideAddresses(state.roster, side, picks).length === 1;
+  };
+  return { debt: one(filters.loanAssets, "loan"), coll: one(filters.collateralAssets, "collateral") };
+}
+
+export function morphoSortOptions(filters: MorphoListFilters, state: MorphoRosterState | undefined): SortOption[] {
+  const one = morphoOneToken(filters, state);
+  const [recent, ...rest] = MORPHO_SORT_OPTIONS;
+  return [
+    recent,
+    ...(one.debt ? [{ value: "debt", label: "Debt" }] : []),
+    ...(one.coll ? [{ value: "coll", label: "Collateral" }] : []),
+    ...rest,
+  ];
+}
+
+/** The selection back on recent activity where its amount sort has no one
+ *  token; null where it stands. */
+export const settleMorphoSort = (filters: MorphoListFilters, sides: OneTokenSides): MorphoListFilters | null =>
+  withoutAmountSort(filters, sides, { debt: "debt", coll: "coll" }, MORPHO_LIST_DEFAULTS);
+
+/** On a market's own page, which has no token filter: no amount sort. */
+export const settleMorphoMarketSort = (filters: MorphoListFilters): MorphoListFilters | null =>
+  settleMorphoSort(filters, { debt: false, coll: false });
 
 /** A free-text search that names one SIDE of every market it matched can be
  *  asked of the backend exactly, by token address, however many markets that is
@@ -332,10 +400,10 @@ function textAsTokenSide(
 ): { loan?: string[]; coll?: string[] } | null {
   const hits = (s: string | null) => s != null && s.toLowerCase().includes(text);
   if (matched.every((m) => hits(m.loanSymbol))) {
-    return { loan: addressesForSymbols(roster, [...new Set(matched.map((m) => m.loanSymbol))]) };
+    return { loan: sideAddresses(roster, "loan", [...new Set(matched.map((m) => m.loanSymbol))]) };
   }
   if (matched.every((m) => hits(m.collateralSymbol))) {
-    return { coll: addressesForSymbols(roster, [...new Set(matched.map((m) => m.collateralSymbol!))]) };
+    return { coll: sideAddresses(roster, "collateral", [...new Set(matched.map((m) => m.collateralSymbol!))]) };
   }
   return null;
 }
@@ -386,6 +454,7 @@ export function morphoFiltersToFetchParams(
   state: MorphoRosterState | undefined,
 ): FetchMorphoPositionsParams | null {
   const roster = state?.status === "ready" ? state.roster : null;
+  filters = settleMorphoSort(filters, morphoOneToken(filters, state)) ?? filters;
   const target = morphoSearchTarget(filters.q);
   // A name the listing has not resolved names no borrower yet.
   if (target.ens) return null;
@@ -418,8 +487,8 @@ export function morphoFiltersToFetchParams(
     return facetsActive ? null : base;
   }
 
-  let loan = filters.loanAssets.length > 0 ? addressesForSymbols(roster, filters.loanAssets) : null;
-  let coll = filters.collateralAssets.length > 0 ? addressesForSymbols(roster, filters.collateralAssets) : null;
+  let loan = filters.loanAssets.length > 0 ? sideAddresses(roster, "loan", filters.loanAssets) : null;
+  let coll = filters.collateralAssets.length > 0 ? sideAddresses(roster, "collateral", filters.collateralAssets) : null;
   // A symbol the roster no longer carries has no address to filter by; asking
   // anyway would drop the constraint.
   if ((loan && loan.length === 0) || (coll && coll.length === 0)) return null;
@@ -458,27 +527,30 @@ export function morphoFiltersToFetchParams(
 }
 
 /** Drop any facet value the loaded roster does not offer — else it would sit in
- *  the URL as an invisible predicate no chip can clear. Only ever runs against a
- *  READY roster: pruning while the fetch is in flight, or because it failed,
- *  would wipe a selection a shared link legitimately carried. */
+ *  the URL as an invisible predicate no chip can clear — and an amount sort the
+ *  filters don't allow. A facet is dropped only against a READY roster: pruning
+ *  while the fetch is in flight, or because it failed, would wipe a selection a
+ *  shared link legitimately carried. */
 export function reconcileMorphoFacets(
   filters: MorphoListFilters,
   state: MorphoRosterState | undefined,
 ): MorphoListFilters | null {
-  if (state?.status !== "ready" || !state.roster) return null;
+  const settled = settleMorphoSort(filters, morphoOneToken(filters, state));
+  if (state?.status !== "ready" || !state.roster) return settled;
   const roster = state.roster;
   const ids = new Set(roster.markets.map((m) => m.marketId));
-  const loanSymbols = new Set(roster.markets.map((m) => m.loanSymbol));
-  const collSymbols = new Set(roster.markets.map((m) => m.collateralSymbol).filter((s): s is string => s != null));
+  const known = (side: Side) => new Set(roster.markets.flatMap((m) => [symbolOf(m, side), tokenOf(m, side)]));
+  const loans = known("loan");
+  const collaterals = known("collateral");
 
   const markets = filters.markets.filter((m) => ids.has(m));
-  const loanAssets = filters.loanAssets.filter((s) => loanSymbols.has(s));
-  const collateralAssets = filters.collateralAssets.filter((s) => collSymbols.has(s));
+  const loanAssets = filters.loanAssets.filter((s) => loans.has(s));
+  const collateralAssets = filters.collateralAssets.filter((s) => collaterals.has(s));
   const same =
     markets.length === filters.markets.length &&
     loanAssets.length === filters.loanAssets.length &&
     collateralAssets.length === filters.collateralAssets.length;
-  return same ? null : { ...filters, markets, loanAssets, collateralAssets };
+  return same ? settled : { ...(settled ?? filters), markets, loanAssets, collateralAssets };
 }
 
 // ── fixed to one market ──────────────────────────────────────────────────────
@@ -503,6 +575,7 @@ export function morphoMarketFetchParams(
   page: number,
   marketId: string,
 ): FetchMorphoPositionsParams | null {
+  filters = settleMorphoMarketSort(filters) ?? filters;
   const target = morphoSearchTarget(filters.q);
   const id = marketId.toLowerCase().replace(/^0x/, "");
   if (target.text || target.ens || (target.market && target.market !== id)) return null;
