@@ -180,9 +180,6 @@ export function AlchemixV2PositionView({
   return (
     <AlchemixV2PositionPage
       copies={{ tell: tellAlchemixV2Event, position: identityText }}
-      deployment={deployment}
-      position={p}
-      events={events}
       tl={tl}
       heading={
         <DetailTopRow

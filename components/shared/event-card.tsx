@@ -1268,7 +1268,10 @@ function EventCardView(props: EventCardProps) {
                 // The row's word, first on T1's line,
                 // with the actor's badge; a group's or run's header states
                 // its own.
-                <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-t1-head="">
+                <span
+                  className="flex min-h-6 min-w-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden lg:h-6 lg:shrink-0"
+                  data-t1-head=""
+                >
                   {!pane && wordEl}
                 </span>
               )}

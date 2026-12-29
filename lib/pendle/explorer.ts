@@ -1,16 +1,14 @@
-// Pendle's explorer adapter: the contracts the shared units read. A router
-// event as the shared timeline's record, and the event page's title and rows.
-// Server-safe: the event page's metadata reads the title.
+// A Pendle router event as the shared timeline's record, its title, and the
+// description its address gives the page. Server-safe: the event route's
+// metadata reads the title.
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
 import { formatDateLong } from "@/lib/date";
 import { explorerUrl } from "@/lib/shared/chains";
-import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
+import { makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import { movedSigned, type MovedAmount } from "@/lib/shared/moved-amount";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventId, eventLabel } from "./event-label";
-import { PENDLE_CHAIN_ID, legToken, marketName, shortAddress, symbolOf, units } from "./format";
-import { pendleMarketHref, pendleWalletHref } from "./routes";
+import { PENDLE_CHAIN_ID, legToken, shortAddress, symbolOf, units } from "./format";
 import type { PendleMarketTokens, PendleTimelineRow, PendleTokenMeta } from "./types";
 
 /** A router event as the timeline reads it: its place and its kind. The card
@@ -67,38 +65,3 @@ export function pendleEventTitle(
 
 export const pendleEventDescription = (wallet: string, market: string, timestamp: number): string =>
   `One Pendle router event of ${shortAddress(wallet)} in the ${market} market, on ${formatDateLong(timestamp)}. See the whole history in the timeline.`;
-
-export interface PendleEventPageInput extends EventPageSlot {
-  row: PendleTimelineRow;
-  wallet: string;
-  tokens: PendleMarketTokens;
-  meta: Record<string, PendleTokenMeta>;
-}
-
-export const pendleExplorer: ExplorerAdapter<PendleEventPageInput> = {
-  eventPage: ({ row, wallet, tokens, meta, event, ...slot }) => {
-    const title = pendleEventTitle(row, tokens, meta, wallet);
-    const market = marketName(tokens);
-    return {
-      heading: eventTitleWords(title),
-      title,
-      facts: [
-        { key: "market", label: "Market", value: market, href: pendleMarketHref(tokens.market.address) },
-        {
-          key: "wallet",
-          label: "Wallet",
-          value: wallet,
-          mono: true,
-          copy: "Copy the wallet's address",
-          href: pendleWalletHref(wallet),
-        },
-      ],
-      ...slot,
-      blockNumber: event.blockNumber,
-      txHash: event.txHash,
-      eventId: event.id,
-      description: pendleEventDescription(wallet, market, event.timestamp),
-    };
-  },
-  eventMarkdown: "copy",
-};

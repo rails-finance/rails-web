@@ -11,10 +11,6 @@
 // with the waiting cue over the skeleton (ui-jobs 333); where that read fails,
 // that it was not read. A life the one-day rule gives nothing to draw
 // (`flowsLife`) hides the panel; the scrubber stays mounted to say so.
-//
-// Mounted by the position views directly, with no <ChainTruthTower>, so the
-// towers can be removed without removing the scrubber (rails-ops
-// TO-DO-ui-jobs §206).
 
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { FLOWS_PARTS, failedParts, withRetry, type PaneParts } from "@/lib/shared/pane-tabs";
@@ -59,7 +55,7 @@ import {
 } from "@/components/shared/learn-more-modal";
 import { lifetimeFlowsBarsContent } from "@/lib/shared/learn-more-content";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
-import { CARD_PAD_X, CTRL_GHOST, CTRL_OFF, SECTION_HEADING } from "@/lib/shared/ui-grammar";
+import { CARD_PAD_X, CTRL_GHOST, CTRL_FILLED, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { flowsCollapseKeyForPathname, isFlowsCollapsed } from "@/lib/shared/flows-collapse-store";
 import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
 import { AgainstHoldingBullet, AgainstHoldingLine } from "@/components/shared/against-holding-line";
@@ -229,7 +225,7 @@ export function useFlowsView(bodyId: string): { compact: boolean; toggle: (label
       onClick={flip}
       aria-expanded={!compact}
       aria-controls={bodyId}
-      className={`${CTRL_GHOST} ${CTRL_OFF} h-8 shrink-0 gap-1.5 rounded-lg bg-sunken px-2.5 text-xs font-medium pointer-coarse:h-11`}
+      className={`${CTRL_GHOST} ${CTRL_FILLED} h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs font-medium pointer-coarse:h-11`}
       data-flows-view-toggle={compact ? "compact" : "full"}
       data-anatomy="F21"
     >

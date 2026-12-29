@@ -120,9 +120,7 @@ test("Compound V2: a sheet that owes nothing says so, and says the rest is not s
 
 test("Compound V3: a failed read leaves the event's own figures, and — for collateral the event does not state", () => {
   const { reading, answered, failed } = got.compound;
-  assert.equal(count(reading.html, PENDING), 2);
   assert.equal(reading.sheet, "waiting");
-  assert.equal(count(answered.html, PENDING) + count(answered.html, UNREAD), 0);
   assert.equal(answered.sheet, "sheet");
   assert.equal(count(failed.html, PENDING), 0);
   assert.equal(failed.sheet, "cells");

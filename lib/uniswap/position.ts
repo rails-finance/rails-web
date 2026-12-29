@@ -262,6 +262,8 @@ export interface PoolPosition {
   /** Null where the position or the pool did not exist 30 days back. */
   liquidityChanged: boolean | null;
   opened: BlockRef | null;
+  /** The NFT's burn; `holder` is then who held it last. */
+  burned: BlockRef | null;
   /** Opened after the window's start. */
   openedInWindow: boolean;
   daysInRange: { inRange: number; read: number; from: number; to: number } | null;
@@ -445,6 +447,7 @@ export function poolPosition(r: UniPositionRead, protocol: UniProtocol = "uniswa
     againstHoldingWithFees,
     liquidityChanged,
     opened: r.opened,
+    burned: r.burned ?? null,
     // A position missing at `then` (its past liquidity null) opened inside the window.
     openedInWindow:
       (r.opened !== null && r.opened.time > r.then.time) || (past !== null && past.positionLiquidity === null),

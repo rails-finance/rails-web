@@ -43,7 +43,7 @@ import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared
 import { ProvenanceInfoTabs } from "@/components/shared/provenance-info-tabs";
 import { RatioBar, type RatioBarTick } from "@/components/shared/ratio-bar";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
-import { LearnMore } from "@/components/shared/learn-more-modal";
+import { LearnMoreWords } from "@/components/shared/learn-more-modal";
 import { liquityForkRedemptionContent, type LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
 import { forkLiveVocab, forkReadBy } from "@/lib/shared/liquity-fork-live-provenance";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -558,7 +558,7 @@ export function LiquityForkBranchesView({
         <section className="mt-8">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold text-foreground">Redemption</h2>
-            <LearnMore content={liquityForkRedemptionContent(learnMore)} inline />
+            <LearnMoreWords content={liquityForkRedemptionContent(learnMore)} />
           </div>
           {allShut ? (
             <ShutDownRedemption data={data} protocolName={protocolName} learnMore={learnMore} />

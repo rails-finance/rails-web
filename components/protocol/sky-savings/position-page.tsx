@@ -16,7 +16,6 @@ import { SKY_READ_AFTER } from "@/components/protocol/sky-savings/read-after";
 import { SkySavingsEventCard } from "@/components/protocol/sky-savings/sky-savings-event-card";
 import { isSkySavingsEvent } from "@/lib/shared/types/event-shape";
 import type { SkyPreviousEvent } from "@/lib/sky-savings/explainer-clauses";
-import { skySavingsExplorer } from "@/lib/sky-savings/explorer";
 import type { SkyLifetimeTotals } from "@/lib/sky-savings/flows";
 import { skyFlowsExplanation } from "@/lib/sky-savings/flows-explanation";
 import { skyFlowsContent } from "@/lib/sky-savings/learn-more";
@@ -57,7 +56,6 @@ export function SkySavingsPositionPage({
     liveWindow: { none: "Sky Savings has no rate-change cooldown.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: "sky-savings",
-    eventPage: (slot) => skySavingsExplorer.eventPage({ ...slot, holder: position.holder }),
     emptyLabel: "No sUSDS event names this address.",
     renderCard: copiedCards(copies, (event, meta) =>
       isSkySavingsEvent(event) ? (

@@ -23,6 +23,7 @@ import {
   CARD_WORDS,
   cardExplainer,
   cardStatus,
+  closedTip,
   isClosed,
   num,
   rangeTrack,
@@ -181,7 +182,7 @@ function slots(r: UniPositionRead, protocol: UniProtocol, surface: "detail" | "l
   if (listing)
     return {
       surface: "listing",
-      status: closed ? { word: CARD_WORDS.closed, tone: "muted", tip: CARD_WORDS.closedTip } : null,
+      status: closed ? { word: CARD_WORDS.closed, tone: "muted", tip: closedTip(p) } : null,
       name,
       tag,
       identity,

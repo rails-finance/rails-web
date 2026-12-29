@@ -27,7 +27,7 @@ import {
 } from "@/lib/lido/history";
 import type { LidoStakes } from "@/lib/lido/stake-after";
 import { HISTORY } from "@/lib/lido/words";
-import { lidoEventHref, lidoExplorer } from "@/lib/lido/explorer";
+import { lidoEventHref } from "@/lib/lido/explorer";
 
 const NO_ROWS: LidoHistoryRow[] = [];
 
@@ -75,16 +75,6 @@ export function useLidoTimeline({
     displayItems: CHAIN_TRUTH_DISPLAY_ITEMS,
     emptyLabel: HISTORY.empty,
     eventHref: (id) => (byId.has(id) ? lidoEventHref(wallet, id, fixture) : null),
-    eventPage: (slot) => {
-      const found = byId.get(slot.event.id)!;
-      return lidoExplorer.eventPage({
-        ...slot,
-        wallet,
-        row: found.row,
-        kind: found.kind,
-        place: found.row === older ? "unplaced" : capped ? "unnumbered" : "numbered",
-      });
-    },
     notice:
       capped || before ? (
         <div className="space-y-1">

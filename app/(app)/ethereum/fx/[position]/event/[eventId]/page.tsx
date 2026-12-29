@@ -44,12 +44,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent position page's
-// server half, same params; its client half (`FxPositionView`) reads
-// `eventId` from the route and draws the sub-nav and the event's card in page
-// mode with the shared column (`ChainTruthTimeline`'s `eventPage`). `params`
-// carries an extra `eventId` key the parent's `Props` does not declare;
-// passing the same promise through is structurally valid.
+// An event's address (ui-jobs 236, 1204): the parent position page's server
+// half, same params; its client half (`FxPositionView`) reads `eventId` from
+// the route and opens the position with that event chosen
+// (lib/shared/event-landing.ts). `params` carries an extra `eventId` key the
+// parent's `Props` does not declare; passing the same promise through is
+// structurally valid.
 export default async function FxEventPage({ params, searchParams }: Props) {
   return FxPositionPage({ params, searchParams });
 }

@@ -49,10 +49,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent position page's
-// server half, same params; its client half (`CompoundV2PositionView`) reads
-// `eventId` from the route and draws the sub-nav and the event's card in page
-// mode with the shared column (`ChainTruthTimeline`'s `eventPage`).
+// An event's address (ui-jobs 236, 1204): the parent position page's server
+// half, same params; its client half (`CompoundV2PositionView`) reads `eventId`
+// from the route and opens the position with that event chosen
+// (lib/shared/event-landing.ts).
 export default async function CompoundV2EventPage({ params, searchParams }: Props) {
   return CompoundV2PositionPage({ params, searchParams });
 }

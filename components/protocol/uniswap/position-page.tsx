@@ -15,6 +15,7 @@ import { useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-fo
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { thenNowMarkdown } from "@/components/shared/then-now-table";
+import { lastHeldBy } from "@/components/protocol/uniswap/last-held-by";
 import { useUniReadAfter } from "@/components/protocol/uniswap/read-after";
 import { UniswapEventCard } from "@/components/protocol/uniswap/uniswap-event-card";
 import { UniswapFirstView } from "@/components/protocol/uniswap/uniswap-first-view";
@@ -26,7 +27,7 @@ import { positionExports } from "@/lib/shared/position-exports";
 import { marketPair, positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { uniExplorer } from "@/lib/uniswap/deployments";
-import { uniActivity, uniMoved, uniswapExplorer } from "@/lib/uniswap/explorer";
+import { uniActivity, uniMoved } from "@/lib/uniswap/explorer";
 import { uniFlows } from "@/lib/uniswap/flow-timeline";
 import { poolPosition } from "@/lib/uniswap/position";
 import { exportCut, uniHistory, type UniEvent } from "@/lib/uniswap/position-events";
@@ -118,7 +119,6 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
     liveWindow: { none: "A Uniswap position has no rate-change cooldown.", standard: "S106" },
     loadOlder: { none: "The answer holds every event of the position that was read.", standard: "S109" },
     persistKeyPrefix: `${session}:${p.id}`,
-    eventPage: (slot) => uniswapExplorer.eventPage({ ...slot, e: byId.get(slot.event.id)!, p }),
     emptyLabel: "This position has no event.",
     renderCard: copiedCards({ position: identityText }, (event, at) => {
       const e = byId.get(event.id);
@@ -142,7 +142,13 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
               session={session}
               fallbackHref={holderHref}
               wallet={p.holder}
-              owner={{ wallet: p.holder, filterProtocol: null, href: holderHref, position: { market, noun } }}
+              owner={{
+                prefix: lastHeldBy(c),
+                wallet: p.holder,
+                filterProtocol: null,
+                href: holderHref,
+                position: { market, noun },
+              }}
               assets={[]}
               tools={false}
               showPrices={false}

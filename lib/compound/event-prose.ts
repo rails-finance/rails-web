@@ -72,14 +72,14 @@ function pick(ctx: CompoundContext, market: CometMarket): { id: string; variant:
   switch (ctx.eventType) {
     case "supply": {
       if (isZeroAmount(ctx)) return { id: "compound3.supply", variant: "zero" };
-      if (ctx.baseUnsettled) return { id: "compound3.supply", variant: "unsettled" };
+      if (ctx.baseUnsettled || ctx.baseAfter == null) return { id: "compound3.supply", variant: "unsettled" };
       const s = supplySides(ctx, market.baseDecimals);
       if (s.repaid > EPS && s.lent > EPS) return { id: "compound3.supply", variant: "split" };
       return { id: "compound3.supply", variant: s.repaid > EPS ? "repay" : "lend" };
     }
     case "withdraw": {
       if (isZeroAmount(ctx)) return { id: "compound3.withdraw", variant: "zero" };
-      if (ctx.baseUnsettled) return { id: "compound3.withdraw", variant: "unsettled" };
+      if (ctx.baseUnsettled || ctx.baseAfter == null) return { id: "compound3.withdraw", variant: "unsettled" };
       const s = withdrawSides(ctx, market.baseDecimals);
       if (s.borrowed > EPS && s.fromSavings > EPS) return { id: "compound3.withdraw", variant: "split" };
       return { id: "compound3.withdraw", variant: s.borrowed > EPS ? "borrow" : "savings" };
@@ -142,7 +142,7 @@ export function compoundEventProse(input: CompoundProseInput): CompoundEventPros
   // after-balance. `skip` leaves out the state the lead sentence already states.
   const sayBase = (skip: "lends" | "owes" | null) => {
     if (ctx.baseUnsettled) return sp.say("base.unsettled");
-    if (ctx.baseAfter == null) return;
+    if (ctx.baseAfter == null) return sp.say("base.unread");
     const a = Number(ctx.baseAfter);
     const state = a > EPS ? "lends" : a < -EPS ? "owes" : "flat";
     if (state === skip) return;

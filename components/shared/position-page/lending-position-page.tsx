@@ -3,10 +3,9 @@
 // The position page of a lending or CDP family that has no more than the
 // shared parts (components/shared/position-page/position-page.tsx; rails-ops
 // architecture/position-page.md). It answers once for what none of them draws
-// yet, and draws one event at the event's address. A family's file hands it
-// what the page read, its cards and its flows. A family that draws one of the
-// parts answered here (Liquity V2's redemptions, its rate cooldown) hands
-// `PositionPage` its parts instead.
+// yet. A family's file hands it what the page read, its cards and its flows. A
+// family that draws one of the parts answered here (Liquity V2's redemptions,
+// its rate cooldown) hands `PositionPage` its parts instead.
 
 import type { ReactNode } from "react";
 import {

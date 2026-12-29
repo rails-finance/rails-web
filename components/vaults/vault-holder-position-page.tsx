@@ -43,7 +43,6 @@ import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { HOLDING_NOUN } from "@/lib/shared/protocols";
 import { boundaryFromVaultDrawn } from "@/lib/shared/timeline-boundary";
 import type { VaultHolderEvent, VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
-import { vaultExplorer } from "@/lib/vaults/explorer";
 import {
   unpackEvents,
   type VaultHolderData,
@@ -224,15 +223,6 @@ export function VaultHolderPositionPage({
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     // The card-open memory's namespace, as the row spells it.
     persistKeyPrefix: `${terms.persistPrefix}:${vault.address}`,
-    eventPage: (slot) =>
-      vaultExplorer.eventPage({
-        ...slot,
-        family: terms.session,
-        deployment: "ethereum",
-        vaultName: vault.name,
-        vault: vault.address,
-        holder,
-      }),
     emptyLabel: life.unread == null && life.coverage.logCount === 0 ? HOLDER_WORDS.neverHeld : HOLDER_WORDS.noEvent,
     renderCard: copiedCards({ position: identityText }, (row, meta) => {
       const event = byId.get(row.id);

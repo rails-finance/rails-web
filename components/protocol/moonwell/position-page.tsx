@@ -14,7 +14,6 @@ import { type TextPageServed, LendingPositionPage } from "@/components/shared/po
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { MoonwellEventCard } from "@/components/protocol/moonwell/moonwell-event-card";
 import { MoonwellFlowsNote, moonwellFlowsContent } from "@/components/protocol/moonwell/moonwell-flows-note";
-import { moonwellExplorer } from "@/lib/moonwell/explorer";
 import { MOONWELL_ACTIVITY_RUNS } from "@/lib/moonwell/timeline-runs";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 
@@ -56,7 +55,6 @@ export function MoonwellPositionPage({ wallet, read, flows, levels, liveOut, ...
       around={around}
       csvExportCeiling={INDEX_ROW_CEILING}
       persistKeyPrefix="moonwell"
-      eventPage={(slot) => moonwellExplorer.eventPage({ ...slot, wallet, deployment: "ethereum" })}
       runs={MOONWELL_ACTIVITY_RUNS}
       renderCard={(event, meta) =>
         isMoonwellEvent(event) ? (

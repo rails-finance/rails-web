@@ -462,6 +462,11 @@ shared_sentences:
       the row has no balance before it, so the balance after is still being read
     text: |-
       The balance after it, with interest, is still being read.
+  base.unread:
+    when: |-
+      the row states no balance after it, and none is on its way
+    text: |-
+      The account's base balance after it was not read.
   coll.backs_debt:
     when: |-
       collateral was added or received, and the account owes base afterwards
@@ -580,6 +585,7 @@ templates:
       - base.owes
       - base.flat
       - base.unsettled
+      - base.unread
     groups:
       happened:
         - supply.zero
@@ -598,11 +604,12 @@ templates:
         - base.owes
         - base.flat
         - base.unsettled
+        - base.unread
     alternates:
       - [supply.zero, supply.what_lend, supply.what_repay, supply.what]
       - [actor.sent_funded, actor.sent, actor.bundler]
       - [actor.tokens_from, actor.tokens_bulker]
-      - [base.lends, base.owes, base.flat, base.unsettled]
+      - [base.lends, base.owes, base.flat, base.unsettled, base.unread]
 
   - id: compound3.withdraw
     title: |-
@@ -656,6 +663,7 @@ templates:
       - base.lends
       - base.flat
       - base.unsettled
+      - base.unread
     groups:
       happened:
         - withdraw.zero
@@ -668,9 +676,10 @@ templates:
         - base.lends
         - base.flat
         - base.unsettled
+        - base.unread
     alternates:
       - [withdraw.zero, withdraw.what_savings, withdraw.what_borrow, withdraw.what]
-      - [base.lends, base.flat, base.unsettled]
+      - [base.lends, base.flat, base.unsettled, base.unread]
 
   - id: compound3.supply_collateral
     title: |-
@@ -873,6 +882,7 @@ templates:
       - base.owes
       - base.flat
       - base.unsettled
+      - base.unread
     groups:
       happened:
         - xfer.in
@@ -882,9 +892,10 @@ templates:
         - base.owes
         - base.flat
         - base.unsettled
+        - base.unread
     alternates:
       - [xfer.in, xfer.out]
-      - [base.lends, base.owes, base.flat, base.unsettled]
+      - [base.lends, base.owes, base.flat, base.unsettled, base.unread]
 
   - id: compound3.transfer_collateral
     title: |-

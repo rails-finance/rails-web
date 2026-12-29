@@ -367,22 +367,6 @@ export const cometPriceProv = (sym: string, coords?: CompoundCoords): Provenance
   via: "Comet · getAssetInfoByAddress(asset).priceFeed → getPrice",
 });
 
-/** A side's figure at an event from the position's replay: an asset this
- *  event left alone, or the side's dollars where it holds several. */
-export const replayHeldProv = (
-  side: "collateral" | "debt",
-  before: boolean,
-  coords: CompoundCoords,
-  sym?: string,
-): Provenance => ({
-  kind: "chain-derived",
-  pclass: "state",
-  summary: `${side === "collateral" ? "Collateral" : "Debt"} ${before ? "before" : "after"} this event${sym ? ` in ${sym}` : ", in USD"} — what the account ${side === "collateral" ? "held" : "owed"} ${before ? "just before the transaction ran" : "once the transaction had run"}, from the position's replay of its rows${sym ? "" : ": each asset's balance at the Comet's price at its latest priced row"}.`,
-  contract: cometContract(coords),
-  via: "the position's replay of its rows (lib/compound/flows.ts)",
-  inputs: eventInputs(coords),
-});
-
 // ── balances after an event (replay) ─────────────────────────────────────────
 
 /** Signed BASE balance AFTER this event. Ethereum (the index): the chain's

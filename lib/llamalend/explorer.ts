@@ -1,9 +1,7 @@
-// LlamaLend's explorer adapter (rails-ops TO-DO-ui-jobs 307): the contracts the
-// shared units read. For now the event page's (ui-jobs 236): the market and the
-// account, then the shared rows.
+// The words for one LlamaLend event: its title, and the name and description
+// its address gives the page. An event's address opens the position with that
+// event chosen (lib/shared/event-landing.ts).
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
-import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
 import { isLlamalendEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, kindTitle, type EventTitle } from "@/lib/shared/event-title";
@@ -14,10 +12,7 @@ import type { LlamalendLoanMark } from "@/lib/llamalend/event-figures";
 
 const WORDS = {
   timeline_link: "See the whole history in the timeline.",
-  market: "Market",
-  copy_market: "Copy the market's controller address",
-  account: "Account",
-  copy_account: "Copy the account's address",
+
   description: (market: string, account: string, day: string) =>
     `One transaction from the LlamaLend ${market} market, account ${account}, on ${day}.`,
 };
@@ -29,15 +24,6 @@ function marketOf(event: BaseActivityEvent): string | null {
   if (!isLlamalendEvent(event)) return null;
   const { collateralSymbol, borrowedSymbol } = event.context.data;
   return collateralSymbol && borrowedSymbol ? `${collateralSymbol} / ${borrowedSymbol}` : null;
-}
-
-export interface LlamalendEventPageInput extends EventPageSlot {
-  controller: string;
-  user: string;
-  /** The position card's market label; unset, the event's symbols name it. */
-  marketLabel?: string | null;
-  /** The page's read of whether this row opens or closes a loan. */
-  loanMark?: LlamalendLoanMark | null;
 }
 
 /** The event's title where the card has no teaser: T1's words (rails-ops
@@ -71,33 +57,3 @@ export function llamalendEventPageDescription(event: BaseActivityEvent, user: st
   const market = marketOf(event) ?? "loan";
   return `${WORDS.description(market, short(user), formatDateLong(event.timestamp))} ${WORDS.timeline_link}`;
 }
-
-export const llamalendExplorer: ExplorerAdapter<LlamalendEventPageInput> = {
-  eventPage: ({ controller, user, marketLabel, loanMark, event, ...slot }) => ({
-    heading: llamalendEventHeading(event, loanMark),
-    title: llamalendEventTitle(event, loanMark),
-    facts: [
-      {
-        key: "market",
-        label: WORDS.market,
-        value: marketLabel ?? marketOf(event) ?? short(controller),
-        full: controller,
-        copy: WORDS.copy_market,
-      },
-      {
-        key: "account",
-        label: WORDS.account,
-        value: user,
-        mono: true,
-        copy: WORDS.copy_account,
-        href: listingHrefForWallet("llamalend", user) ?? undefined,
-      },
-    ],
-    ...slot,
-    blockNumber: event.blockNumber,
-    txHash: event.txHash,
-    eventId: event.id,
-    description: llamalendEventPageDescription(event, user),
-  }),
-  eventMarkdown: "copy",
-};

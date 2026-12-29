@@ -1,9 +1,8 @@
 // A side's sum in the Lifetime flows panel (components/shared/
 // lifetime-flows-tip.tsx; rails-ops reference/lifetime-flows-scrubber.md):
 // one signed line per component, in whole dollars, landing on what the side
-// holds or owes at the cursor's date. The grammar is the retired towers' key
-// (components/shared/flows-ledger.tsx): the first line unsigned, each later
-// line signed, the total under a rule.
+// holds or owes at the cursor's date: the first line unsigned, each later line
+// signed, the total under a rule.
 //
 // Order: what was held when the bars' window opens (where it opens after the
 // first event), each inflow, each outflow in the bar's order, then the

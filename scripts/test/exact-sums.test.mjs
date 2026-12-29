@@ -1,4 +1,4 @@
-// A timeline group's sums and the Economics lists state every digit the
+// A timeline group's sums and Alchemix's lifetime figures state every digit the
 // amounts they add up hold. Each family's saved histories
 // (scripts/verify/fixtures) are drawn as groups, and the card's receipts are
 // read against the sums of the events' integers.
@@ -35,7 +35,7 @@ const HELD = {
   liquityV2: 2,
   maple: 8,
   aaveV3: 14,
-  sparkLend: 13,
+  sparkLend: 12,
   frankencoin: 4,
   compoundV3: 8,
   liquityV1: 2,
@@ -102,17 +102,17 @@ test("digits that are no plain decimal leave the receipt to the number", () => {
   );
 });
 
-test("the Economics lists state the integers' sums", () => {
+test("Alchemix V2's and the Transmuter's lifetime figures state the integers' sums", () => {
   assert.deepEqual(lists.alchemixV2, [
-    ["Deposited (all time)", "2469.135780246913578024"],
+    ["in", "2469.135780246913578024"],
     ["DAI", "2469.135780246913578024"],
-    ["Minted (all time)", "4000.000000000000000008"],
+    ["in", "4000.000000000000000008"],
     ["Burned", "2000.000000000000000004"],
     ["Repaid", "1000.000000000000000001"],
     ["alUSD", "1000.000000000000000003"],
   ]);
   assert.deepEqual(lists.transmuter, [
-    ["Deposited (all time)", "5000.000000000000000009"],
+    ["in", "5000.000000000000000009"],
     ["Vested", "4000.000000000000000007"],
     ["Returned", "1000.000000000000000002"],
     ["myt", "4000.000000000000000005"],

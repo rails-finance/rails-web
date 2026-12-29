@@ -595,7 +595,6 @@ export default function MorphoPositionView({
       <MorphoPositionPage
         copies={{ tell, position: identityText }}
         liveOut={!chainSettled}
-        positionId={positionId}
         market={
           liveView && {
             label: liveView.marketLabel,
