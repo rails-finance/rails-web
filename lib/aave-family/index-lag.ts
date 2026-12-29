@@ -4,7 +4,7 @@
 // events are at the head. A later event is one the row's balances leave out, a
 // fresh borrow among them, so the page never states those balances alone.
 
-import { asOfWords } from "@/lib/shared/as-of";
+import { asOfWords, type AsOf } from "@/lib/shared/as-of";
 
 /** The events' lead over the index row. */
 export interface IndexLag {
@@ -24,9 +24,9 @@ export interface LagStated {
   /** The Pool read failed, so the balances are the index's, and leave out the
    *  account's events after `indexBlock`. */
   indexTrails?: Omit<IndexLag, "liquidatedSince">;
-  /** The Pool read failed, so the balances are the index's, their interest
-   *  counted to this block. */
-  balancesAsOf?: { block: number };
+  /** The Pool read failed, so the balances are the index's: read at this block,
+   *  or counting the account's events to its last one. */
+  balancesAsOf?: AsOf;
 }
 
 interface TailEvent {
@@ -69,10 +69,16 @@ export function viewWithoutRead<
     supplies: readonly unknown[];
     borrows: readonly unknown[];
     atBlock?: number | null;
+    indexBlock?: number;
+    lastActivityAt?: number;
   },
 >(view: V, settled: boolean, lag: IndexLag | null): V {
-  const dated: V =
-    settled && view.status === "open" && view.atBlock ? { ...view, balancesAsOf: { block: view.atBlock } } : view;
+  const asOf: AsOf | null = view.atBlock
+    ? { block: view.atBlock }
+    : view.indexBlock
+      ? { ...(view.lastActivityAt ? { at: view.lastActivityAt } : {}), block: view.indexBlock, events: true }
+      : null;
+  const dated: V = settled && view.status === "open" && asOf ? { ...view, balancesAsOf: asOf } : view;
   if (!lag) return dated;
   if (!settled) return { ...view, status: "open", supplies: [], borrows: [], figuresHeld: true };
   const { indexBlock, tailBlock, tailAt } = lag;
@@ -91,7 +97,9 @@ export function laterEventLine({ figuresHeld, indexTrails, balancesAsOf }: LagSt
   if (figuresHeld) return ["- **Balances:** not read yet when this was copied"];
   if (!indexTrails)
     return balancesAsOf
-      ? [`- **Balances:** ${asOfWords(balancesAsOf)}; the Pool was not read, so later interest is left out`]
+      ? [
+          `- **Balances:** ${asOfWords(balancesAsOf)}; the Pool was not read, so ${balancesAsOf.events ? "the latest interest may be" : "later interest is"} left out`,
+        ]
       : [];
   return [`- **Balances:** ${laterEventWords("they", indexTrails)}`];
 }

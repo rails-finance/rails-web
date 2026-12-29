@@ -5,11 +5,14 @@ import { formatDate } from "@/lib/date";
 
 /** What the balance rests on: its time (unix seconds), its block, or both,
  *  as far as the page knows. */
-export type AsOf = { at: number; block?: number } | { at?: number; block: number };
+export type AsOf = ({ at: number; block?: number } | { at?: number; block: number }) & {
+  /** The date is the account's last event; the balance's interest runs later. */
+  events?: true;
+};
 
-/** "as of 7 Dec 2026, block 23,456,789". */
+/** "as of 7 Dec 2026, block 23,456,789", or "events counted to" the same. */
 export const asOfWords = (a: AsOf): string =>
-  `as of ${[
+  `${a.events ? "events counted to" : "as of"} ${[
     ...(a.at == null ? [] : [formatDate(a.at)]),
     ...(a.block == null ? [] : [`block ${a.block.toLocaleString("en-US")}`]),
   ].join(", ")}`;
