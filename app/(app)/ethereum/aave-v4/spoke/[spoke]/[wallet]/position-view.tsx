@@ -183,6 +183,7 @@ export default function AaveV4PositionView({
   return (
     <UnseenDebtProvider debts={aaveV4UnlistedDebts(p.positionEvents, chainPosition)} noun="position">
       <AaveV4PositionPage
+        copies={{ tell: p.tell, position: identityText }}
         wallet={wallet}
         spokeName={spokeName}
         heading={topRow}

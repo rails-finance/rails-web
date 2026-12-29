@@ -10,6 +10,7 @@
 // charter), and a liquidation's forensics under the grid. Each value traces
 // via <Prov>; the side this event didn't touch is muted.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import type { ReactNode } from "react";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
@@ -57,12 +58,12 @@ import {
   morphoLiquidationPrice,
   fmtMorphoAmount,
   fmtMorphoPart,
-  fmtMorphoHf,
   fmtMorphoPrice,
   atBlockText,
   subDecimal,
   type MorphoAtBlock,
 } from "@/lib/morpho/use-market-at-block";
+import { healthFactorText } from "@/lib/shared/health-factor-text";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { formatNumber } from "@/lib/utils/format";
 
@@ -362,7 +363,7 @@ export function useMorphoOpened(
   price: EventCardPrice | undefined,
   label: string,
 ): EventCardOpened {
-  const read = useMorphoAtBlock(ctx.marketId, coords.blockNumber, coords.chainId ?? 1);
+  const read = useMorphoAtBlock(ctx.marketId, coords.blockNumber, coords.chainId ?? 1, true, CARD_READS.morphoMarket);
   const unlisted = useUnseenDebt();
   const lender = ctx.eventType === "supply" || ctx.eventType === "withdraw";
   const debtSide = ctx.eventType === "borrow" || ctx.eventType === "repay";
@@ -396,7 +397,7 @@ export function useMorphoOpened(
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
     });
-    const hfText = (hf: number | null) => (hf == null ? "no debt" : fmtMorphoHf(hf));
+    const hfText = (hf: number | null) => (hf == null ? "no debt" : healthFactorText(hf));
     const ltvText = (l: number | null) =>
       l == null ? "no debt" : l > 0 && l < 0.001 ? "<0.1%" : `${(l * 100).toFixed(1)}%`;
     const pair = (

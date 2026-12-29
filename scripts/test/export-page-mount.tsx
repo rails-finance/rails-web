@@ -9,34 +9,51 @@ import {
   PathParamsContext,
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { PageFixtureProvider, type PageFixture } from "@/components/shared/page-fixture";
 import { PositionCardStripProvider } from "@/components/shared/position-card-strip";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 
 /** `page` answers the fixture's page: its element, its address and its route's params. */
 export function probeCopy<Saved>(
-  page: (saved: Saved) => { element: ReactElement; path: string; params: Record<string, string> },
+  page: (saved: Saved) => {
+    element: ReactElement;
+    path: string;
+    params: Record<string, string>;
+    /** The position reads its cards ask for, by transaction. */
+    positionStates?: PageFixture["positionStates"];
+  },
 ) {
   const asked: string[] = [];
   const copied: string[] = [];
-  Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => void copied.push(t) } });
+  // `?clipboard`: the browser's.
+  if (!location.search.includes("clipboard"))
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (t: string) => {
+          if (probe.refuse) throw new Error("refused");
+          copied.push(t);
+        },
+      },
+    });
   window.fetch = async (input) => {
     asked.push(String(input));
     return new Response("", { status: 404 });
   };
-  (window as unknown as { probe: unknown }).probe = {
+  const probe = {
+    /** The clipboard takes nothing while set. */
+    refuse: false,
     asked,
     copied,
     mount(saved: Saved) {
-      const { element, path, params } = page(saved);
+      const { element, path, params, positionStates } = page(saved);
       history.replaceState(null, "", path);
       const within = [
         [AppRouterContext.Provider, router],
         [PathnameContext.Provider, path],
         [SearchParamsContext.Provider, new URLSearchParams()],
         [PathParamsContext.Provider, params],
-        [PageFixtureProvider, { name: "sample" }],
+        [PageFixtureProvider, { name: "sample", positionStates }],
         [PositionCardStripProvider, undefined],
       ] as [never, unknown][];
       flushSync(() =>
@@ -46,4 +63,5 @@ export function probeCopy<Saved>(
       );
     },
   };
+  (window as unknown as { probe: unknown }).probe = probe;
 }

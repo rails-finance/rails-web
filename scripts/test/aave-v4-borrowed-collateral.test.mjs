@@ -152,6 +152,14 @@ const markdown = (spoke) =>
     generatedAt: new Date(0),
   });
 
+test("the copy words the health factor as the page does", () => {
+  const c = cardOf({ coll: { WETH: 10 }, debt: { USDC: 8000 } });
+  const said = (healthFactor) => /Health factor:\*\* (\S+)/.exec(markdown({ ...c, healthFactor }))?.[1];
+  assert.equal(said(316.44), ">100");
+  assert.equal(said(0.99997), "0.9999");
+  assert.equal(said(1.62), "1.62");
+});
+
 test("one collateral, another asset owed: the price and the drop stand", () => {
   const c = cardOf({ coll: { WETH: 10 }, debt: { USDC: 8000 } });
   const b = P.liquidationBuffer(c);
@@ -269,4 +277,18 @@ test("a collateral owed beyond its factor has no level: its fall raises the heal
     debts: [{ symbol: "WETH", amount: 5, price: 2000 }],
   });
   assert.equal(r.assetLiqPrices[0].liqPrice, 0);
+});
+
+test("the export names only the unpriced assets the health factor counts (ui-jobs 1324)", () => {
+  const c = {
+    ...cardOf({ coll: { WETH: 10 }, debt: { USDC: 8000 } }),
+    owes: true,
+    healthFactor: null,
+    unpricedHoldings: [
+      { symbol: "GHO", side: "debt", collateralEnabled: false },
+      { symbol: "RLUSD", side: "supply", collateralEnabled: true },
+      { symbol: "ODD", side: "supply", collateralEnabled: false },
+    ],
+  };
+  assert.match(markdown(c), /Health factor:\*\* — \(no price for GHO, RLUSD\)/);
 });

@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { copies, longer, section, told } from "./export-page.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/dolomite-position-page");
-const { opts, close, copyOf: copy } = await copies("dolomite-export.dom.tsx", "dolomite");
+const family = await copies("dolomite-export.dom.tsx", "dolomite");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -110,4 +111,9 @@ test("long sentences and long links: the table lists fewer rows and the head cou
   assert.match(md, new RegExp(`last ${listed} of 120 events`));
   assert.match(md, /^\| 120 \| /m);
   assert.equal(told(md).length, 20);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

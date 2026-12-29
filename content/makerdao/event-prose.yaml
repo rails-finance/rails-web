@@ -269,7 +269,7 @@ words:
   tip_stability_fee: |-
     The yearly rate the ilk's debt accrues, set by Maker governance in the Jug.
   tip_minimum_ratio: |-
-    The collateral ratio below which a {ilk} vault can be liquidated, the Spotter's value at this block.
+    The collateral ratio below which a vault of type {ilk} can be liquidated, the Spotter's value at this block.
   tip_minimum_debt: |-
     The least {debt_symbol} a vault of this ilk may owe while it owes anything, set by Maker governance.
 

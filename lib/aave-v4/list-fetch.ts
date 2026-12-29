@@ -12,9 +12,14 @@ import {
   type FetchAaveV4SpokePositionsParams,
 } from "@/lib/api/fetch-aave-v4-spoke-positions";
 import { namesNoHolder } from "@/lib/aave-v4/search";
+import { numberText } from "@/lib/utils/format";
 import { tablePage } from "@/lib/shared/positions-table-words";
 import { ownerSearchFetch, ownerSearchParams, type ListingHop } from "@/lib/shared/ens-owner-search";
 import { aaveV4FiltersToFetchParams, type AaveV4ListFilters } from "./list-filter-dimensions";
+
+/** What a Liquidatable list says of the positions it could not judge. */
+export const aaveV4LeftOutNote = (n: number | undefined): string | undefined =>
+  n ? `${numberText(n)} left out: a price is missing` : undefined;
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "wallet",
@@ -22,9 +27,14 @@ const { fetchPage, count } = ownerSearchFetch({
   toParams: (filters: AaveV4ListFilters, page: number) => ({
     ...aaveV4FiltersToFetchParams(filters, page),
     ...tablePage(page),
+    missingHealth: "last" as const,
   }),
   fetch: fetchAaveV4SpokePositions,
-  read: (r): { data: AaveV4SpokePositionRow[]; total: number } => ({ data: r.rows, total: r.total }),
+  read: (r): { data: AaveV4SpokePositionRow[]; total: number; note?: string } => ({
+    data: r.rows,
+    total: r.total,
+    note: aaveV4LeftOutNote(r.missingHealth),
+  }),
 });
 
 /** One page of the listing, read through this deployment's proxy. */
@@ -46,7 +56,12 @@ export function aaveV4SearchParams(
   return ownerSearchParams(
     filters,
     "wallet",
-    (f) => ({ ...aaveV4FiltersToFetchParams(f, page), ...tablePage(page), stored: true }),
+    (f) => ({
+      ...aaveV4FiltersToFetchParams(f, page),
+      ...tablePage(page),
+      missingHealth: "last" as const,
+      stored: true,
+    }),
     hop,
   );
 }

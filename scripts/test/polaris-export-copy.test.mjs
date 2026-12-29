@@ -14,7 +14,8 @@ const { POLARIS_2026_08 } = await import("../../lib/polaris/deployments.ts");
 const { polarisSummaryFromEvents } = await import("../../lib/polaris/summary-from-events.ts");
 const { buildPolarisTimeline } = await import("../../lib/sources/api/polaris-timeline.ts");
 
-const { opts, copyOf: copy, close } = await copies("polaris-export.dom.tsx", "polaris");
+const family = await copies("polaris-export.dom.tsx", "polaris");
+const { opts, copyOf: copy, close } = family;
 test.after(close);
 
 const DIR = new URL("../fixtures/polaris-position-page/", import.meta.url);
@@ -91,4 +92,9 @@ test("a long history: 20 events told, the newest rows listed, under the timeline
   assert.match(md, /^\| 120 \| /m);
   assert.doesNotMatch(md, /^\| 70 \| /m);
   assert.match(section(md, "Activity"), /\*\*Events:\*\* 120/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("settled");
+  await family.sameEvents("settled");
 });

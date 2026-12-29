@@ -15,6 +15,7 @@ import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim
 import { transmuterExplainerLines, type TransmuterEvent } from "@/lib/alchemix/transmuter-lines";
 import { movedAmount as v2Moved, SYNTHETIC_DECIMALS, v2Sentence, type AlchemixV2Event } from "@/lib/alchemix/v2-lines";
 import { EXPORT_SENTENCE_EVENTS, type ExportedEvent } from "@/lib/shared/export-sentences";
+import type { TellEvent } from "@/lib/shared/export-page";
 import { movedAmount, type MovedAmount } from "@/lib/shared/moved-amount";
 import { clauseWords } from "@/lib/shared/sentence-words";
 import {
@@ -72,6 +73,32 @@ export interface AlchemistHeld extends Pick<AlchemixCardFacts, "mytSymbol" | "un
   underlyingUnit: AlchemixCardFacts["unit"];
 }
 
+/** One card's legs, in log order, in the words of its explanation. */
+function tellLegs(legs: AlchemistEvent[], held: AlchemistHeld, notes: Set<string>): Told {
+  const siblings = held.siblingsByTx.get(legs[0].txHash) ?? legs;
+  const prose = alchemixCardProse(legs[0], {
+    mytSymbol: held.mytSymbol,
+    underlyingDecimals: held.underlyingDecimals,
+    before: held.beforeByBlock.get(legs[0].context.data.stateAtBlockFromReading?.blockNumber ?? -1) ?? null,
+    unit: held.underlyingUnit,
+    lineEventInBlock: held.lineBlocks.has(legs[0].blockNumber),
+  });
+  return {
+    title: alchemixLegsLabel(legs, siblings),
+    sentences: clauseWords(alchemixCardClauses(legs, siblings, prose), notes),
+  };
+}
+
+/** One of an Alchemist position's rows, as its card tells it. */
+export const tellAlchemistEvent =
+  (held: AlchemistHeld): TellEvent =>
+  (e, notes, legs = [e]) =>
+    isAlchemixV2Event(e)
+      ? tellV2(e as AlchemixV2Event, true)
+      : isAlchemistEvent(e)
+        ? tellLegs(withRiders(inLogOrder(legs.filter(isAlchemistEvent)), held.ridersByTx), held, notes)
+        : null;
+
 /** An Alchemist position's, `events` oldest first, with the V2 account's among them. */
 export function alchemistExportEvents(
   events: readonly BaseActivityEvent[],
@@ -84,19 +111,7 @@ export function alchemistExportEvents(
     const [first] = card;
     if (isAlchemixV2Event(first)) return tellV2(first as AlchemixV2Event, true);
     if (!isAlchemistEvent(first)) return { title: first.actionLabel, sentences: null };
-    const legs = withRiders(inLogOrder(card as AlchemistEvent[]), held.ridersByTx);
-    const siblings = held.siblingsByTx.get(first.txHash) ?? legs;
-    const prose = alchemixCardProse(legs[0], {
-      mytSymbol: held.mytSymbol,
-      underlyingDecimals: held.underlyingDecimals,
-      before: held.beforeByBlock.get(legs[0].context.data.stateAtBlockFromReading?.blockNumber ?? -1) ?? null,
-      unit: held.underlyingUnit,
-      lineEventInBlock: held.lineBlocks.has(legs[0].blockNumber),
-    });
-    return {
-      title: alchemixLegsLabel(legs, siblings),
-      sentences: clauseWords(alchemixCardClauses(legs, siblings, prose), notes),
-    };
+    return tellLegs(withRiders(inLogOrder(card as AlchemistEvent[]), held.ridersByTx), held, notes);
   });
 }
 
@@ -139,16 +154,42 @@ export const alchemixV2ExportEvents = (events: readonly BaseActivityEvent[], num
     ([e]) => (isAlchemixV2Event(e) ? tellV2(e as AlchemixV2Event, false) : { title: e.actionLabel, sentences: null }),
   );
 
+/** One of a V2 account's rows, as its card tells it. */
+export const tellAlchemixV2Event: TellEvent = (e) =>
+  isAlchemixV2Event(e) ? tellV2(e as AlchemixV2Event, false) : null;
+
+/** What a Transmuter position's page holds of its timeline. */
+interface TransmuterHeld {
+  mytSymbol: string;
+  ridersByTx: Map<string, TransmuterEvent[]>;
+  early: TransmuterEarlyClaim | null;
+}
+
+function tellTransmuterLegs(legs: TransmuterEvent[], held: TransmuterHeld): Told {
+  const claimed = legs.some((l) => l.context.data.eventType === "transmuter_position_claimed");
+  const said = transmuterExplainerLines(legs, held.mytSymbol, claimed ? held.early : null);
+  return { title: transmuterLegsLabel(legs), sentences: said.length > 0 ? said : null };
+}
+
+/** One of a Transmuter position's rows, as its card tells it. */
+export const tellTransmuterEvent =
+  (held: TransmuterHeld): TellEvent =>
+  (e, _, legs = [e]) =>
+    isTransmuterEvent(e)
+      ? tellTransmuterLegs(
+          withRiders(inLogOrder(legs.filter(isTransmuterEvent) as TransmuterEvent[]), held.ridersByTx),
+          held,
+        )
+      : null;
+
 /** A Transmuter position's, oldest first. */
 export const transmuterExportEvents = (
   events: readonly BaseActivityEvent[],
   numberOf: NumberOf,
-  held: { mytSymbol: string; ridersByTx: Map<string, TransmuterEvent[]>; early: TransmuterEarlyClaim | null },
+  held: TransmuterHeld,
 ): ExportedEvent[] =>
-  byCard(events, numberOf, isTransmuterEvent, (card) => {
-    if (!isTransmuterEvent(card[0])) return { title: card[0].actionLabel, sentences: null };
-    const legs = withRiders(inLogOrder(card as TransmuterEvent[]), held.ridersByTx);
-    const claimed = legs.some((l) => l.context.data.eventType === "transmuter_position_claimed");
-    const said = transmuterExplainerLines(legs, held.mytSymbol, claimed ? held.early : null);
-    return { title: transmuterLegsLabel(legs), sentences: said.length > 0 ? said : null };
-  });
+  byCard(events, numberOf, isTransmuterEvent, (card) =>
+    isTransmuterEvent(card[0])
+      ? tellTransmuterLegs(withRiders(inLogOrder(card as TransmuterEvent[]), held.ridersByTx), held)
+      : { title: card[0].actionLabel, sentences: null },
+  );

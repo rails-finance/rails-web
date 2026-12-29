@@ -188,7 +188,10 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
         </MakerLedgerProvider>
       ),
     },
-    useOpened: () => ({ ...useMakerOpened(ctx, coords, event.id, undefined), sheet: useMakerSheet(ctx, coords, true) }),
+    useOpened: () => ({
+      ...useMakerOpened(ctx, coords, event.id, undefined),
+      sheet: useMakerSheet(ctx, coords, true),
+    }),
     // The event page's title is the Explanation's first sentence (rails-ops
     // decision 0045, "Ruled since"); the pane there opens on the second.
     explainer: {

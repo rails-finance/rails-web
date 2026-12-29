@@ -14,6 +14,7 @@ const { aaveV4FlowSeriesTimeline } = await import("../../lib/aave-v4/flows-timel
 const { computeAaveV3Economics } = await import("../../lib/aave-v3/chain-truth-tower.ts");
 const { aaveV4Held, aaveV4LastBalances, aaveV4Owed } = await import("../../lib/aave-v4/last-balances.ts");
 const { groupBySpoke, buildSpokeCards } = await import("../../lib/aave-v4/spoke-cards.ts");
+const { TOKEN_ADDR } = await import("../../lib/aave/prices.ts");
 
 const { laterEventLine, viewWithoutRead } = await import("../../lib/aave-family/index-lag.ts");
 
@@ -182,4 +183,26 @@ test("the debt a liquidation wrote off is not owed", () => {
     allDebts: [{ symbol: "USDC", amount: "9" }],
   });
   assert.equal(aaveV4LastBalances([supply, borrow, liq]).stated.borrowed.size, 0);
+});
+
+test("Aave V4's card before its live read has no health factor where a counted asset has no price (ui-jobs 1324)", () => {
+  const two = ev(2, {
+    eventType: "borrow",
+    reserveSymbol: "GHO",
+    amount: "50",
+    allSupplies: [{ symbol: "WETH", amount: "1" }],
+    allDebts: [
+      { symbol: "USDC", amount: "100" },
+      { symbol: "GHO", amount: "50" },
+    ],
+  });
+  const hf = (bySymbol) => {
+    const prices = Object.fromEntries(Object.entries(bySymbol).map(([s, usd]) => [TOKEN_ADDR[s], usd]));
+    const groups = groupBySpoke([supply, borrow, two], undefined, prices);
+    for (const r of groups[0].result.reserves) r.lt = 0.8;
+    return buildSpokeCards(groups, prices)[0].healthFactor;
+  };
+  assert.equal(hf({ WETH: 300, USDC: 1, GHO: 1 }), 1.6);
+  assert.equal(hf({ WETH: 300, USDC: 1 }), null);
+  assert.equal(hf({ USDC: 1, GHO: 1 }), null);
 });

@@ -54,6 +54,8 @@ export interface ListToolbarProps<F extends BaseListFilters> {
   filters: F;
   onChange: (next: F) => void;
   sortOptions: SortOption[];
+  /** A line under the Sort menu's options (`SortPill`'s `note`). */
+  sortNote?: string | null;
   /** Placeholder for the search input (e.g. "Search wallet or vault #"). */
   searchPlaceholder?: string;
   /** Result count, drawn under the pills (N1.6). */
@@ -104,6 +106,7 @@ export function ListToolbar<F extends BaseListFilters>({
   filters,
   onChange,
   sortOptions,
+  sortNote,
   searchPlaceholder = "Search wallet or id",
   count,
   countNode,
@@ -240,7 +243,7 @@ export function ListToolbar<F extends BaseListFilters>({
         >
           <div
             ref={rowRef}
-            className={`flex items-center gap-2 overflow-x-auto ${oneLine ? "pl-4 pr-px" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
+            className={`flex items-center gap-2 overflow-x-auto max-sm:-my-1 max-sm:py-1 ${oneLine ? "pl-4 pr-px" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
             data-pill-row=""
             data-anatomy="N1.2"
           >
@@ -362,6 +365,7 @@ export function ListToolbar<F extends BaseListFilters>({
           {sortOptions.length > 0 && (
             <SortPill
               options={sortOptions}
+              note={sortNote}
               sortBy={filters.sortBy}
               sortOrder={filters.sortOrder}
               onChange={(sortBy, sortOrder) => onChange({ ...filters, sortBy, sortOrder })}

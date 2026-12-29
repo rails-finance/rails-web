@@ -15,7 +15,8 @@ registerAppResolver();
 const { readMoonwellPageFixture } = await import("../../lib/moonwell/position-page-fixture.ts");
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/moonwell-position-page");
-const { opts, close, copyOf: copy } = await copies("moonwell-export.dom.tsx", "moonwell");
+const family = await copies("moonwell-export.dom.tsx", "moonwell");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -98,4 +99,9 @@ test("long links: the table lists fewer rows and the head counts them", opts, as
   assert.match(md, new RegExp(`last ${listed} of 120 events`));
   assert.match(md, /^\| 120 \| /m);
   assert.equal(told(md).length, 20);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { copies, section, told } from "./export-page.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/fluid-position-page");
-const { opts, close, copyOf: copy } = await copies("fluid-export.dom.tsx", "fluid");
+const family = await copies("fluid-export.dom.tsx", "fluid");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -134,4 +135,9 @@ test("a page holding the newest part numbers its events in the whole history", o
     /The newest 20 events carry their sentences from the page; the table lists \d+ of 9\d\d\. The rest /,
   );
   assert.match(md, /the CSV holds every event/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

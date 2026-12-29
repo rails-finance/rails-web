@@ -102,7 +102,7 @@ test("SparkLend: an account opened again tells its last life, an earlier liquida
   has("sparkLiquidatedThenClosed", "Outcome Liquidated 16 Jan 2026");
   has("sparkLiquidatedThenClosed", "was liquidated on 16 Jan 2026 and closed on 21 Jan 2026, after 3 months .");
   assert.doesNotMatch(got.sparkLiquidatedThenClosed.html, /data-aave-liquidation-note/);
-  has("sparkReopenedOpen", "It was last liquidated on 27 Mar 2025.");
+  has("sparkReopenedOpen", "It has been liquidated once, on 27 Mar 2025.");
 });
 
 test("SparkLend: with its lives not read, a closed account's liquidations are told once", () => {
@@ -155,6 +155,7 @@ test("Morpho: a year's cost of the debt is in the borrow rate's tip, its arithme
 
 test("Morpho: an open position liquidated before says how often", () => {
   has("morphoPast", "Liquidators seized collateral from this position 2 times.");
+  has("morphoPastDated", "Liquidators seized collateral from this position 3 times, last on 5 Jul 2025.");
   has("morphoOnceLiquidated", "Liquidators seized collateral from this position at least once.");
   for (const state of ["morphoLive", "morphoNoDebt", "morphoClosed"])
     lacks(state, "Liquidators seized collateral from this position");
@@ -857,7 +858,7 @@ test("Compound V3: an account an absorb left lending reads open, its note says h
   );
   assert.doesNotMatch(got.compoundLender.html, /data-first-view-note/);
   for (const k of ["compoundSurvivorRepaid", "compoundSurvivorUnread"]) {
-    has(k, "It was last liquidated on 22 Dec 2025.");
+    has(k, "It has been liquidated once, on 22 Dec 2025.");
     lacks(k, "Its borrowing ended");
   }
 });
@@ -1138,7 +1139,7 @@ test("Dolomite: the open overview draws the core's adjusted values against the a
   // No debt: no ratio and no glance.
   lacks("dlSupplier", "Margin ratio");
   lacks("dlSupplier", "At a glance");
-  has("dlSurvivor", "It was last liquidated on 8 Apr 2026.");
+  has("dlSurvivor", "It has been liquidated 3 times, last on 8 Apr 2026.");
 });
 
 test("Dolomite: a side with no dollar total is said in one run, whatever its headline stacks", () => {
@@ -1260,7 +1261,10 @@ test("Aave V4: a price never decides whether the position is open or owes", () =
   has("v4Supplier", "This position on Aave V4 (Main spoke) supplies 1.00 WETH and owes nothing.");
   lacks("v4Supplier", "At a glance");
   has("v4Survivor", "Its borrowing ended in a liquidation on 6 Jan 2026.");
-  has("v4SurvivorRepaid", "It was last liquidated on 6 Jan 2026.");
+  has("v4SurvivorRepaid", "It has been liquidated once, on 6 Jan 2026.");
+  // The page holds the newest events alone, so how many times is not known.
+  has("v4SurvivorWindow", "It was last liquidated on 6 Jan 2026.");
+  lacks("v4SurvivorWindow", "It has been liquidated");
 });
 
 test("Aave V4: a peak the events do not settle stands as a dash with its reason", () => {
@@ -1305,7 +1309,7 @@ test("Aave V4: a closed position states its last life", () => {
 test("Aave V4: a closed position whose life or prices are not known says why and names no peak", () => {
   has("v4Window", "has not read the position's whole history");
   has("v4WindowClosed", "Outcome Closed 21 Jan 2026");
-  has("v4WindowClosed", "It has been liquidated once.");
+  has("v4WindowClosed", "It was last liquidated on 6 Jan 2026.");
   has("v4WindowTaken", "Outcome Liquidated 6 Jan 2026");
   lacks("v4WindowTaken", "It has been liquidated");
   has("v4Unstated", "The index has not read the hub at one of the position's events");

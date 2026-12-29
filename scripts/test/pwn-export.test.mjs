@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { copies, longer, section, told, wordRows } from "./export-page.mjs";
 
 const tails = wordRows("pwn-export-tails.render.mjs", "--conditions=react-server");
-const { opts, close, copyOf: copy } = await copies("pwn-export.dom.tsx", "pwn");
+const family = await copies("pwn-export.dom.tsx", "pwn");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -122,4 +123,9 @@ test("a long history the page holds the newest part of keeps its numbers", opts,
   );
   assert.match(md, /The newest 20 events carry their sentences from the page; the table lists 50 of /);
   assert.equal(told(md).length, 20);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("repaid");
+  await family.sameEvents("repaid");
 });

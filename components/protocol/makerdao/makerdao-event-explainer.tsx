@@ -10,6 +10,7 @@
 // first sentence as its title (`MakerExplainerLead`, rails-ops decision 0045,
 // "Ruled since") and the pane opens on the second (`leadOnTitle`).
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import { useMemo } from "react";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
@@ -23,7 +24,9 @@ import type { MakerRowExtras } from "@/lib/makerdao/event-figures";
 import { resultingState } from "@/lib/makerdao/event-figures";
 import { makerRowExtras, makerRowTx } from "@/lib/makerdao/row-extras";
 import { ownContextTx, useMakerVaultHistory } from "@/lib/makerdao/vault-history";
-import { useMakerTxContexts } from "@/lib/makerdao/use-chain-history";
+import { useMakerFixtureReads } from "@/lib/makerdao/fixture-reads";
+import { useCardRead } from "@/lib/shared/told-reads";
+import { txContextsOut, useMakerTxContexts } from "@/lib/makerdao/use-chain-history";
 import { useIlkAtRow } from "./makerdao-cells";
 
 export interface MakerDAOEventExplainerProps {
@@ -54,6 +57,11 @@ export function useMakerRowExtras(
   const ownTx = readOwn ? ownContextTx(tx, tx ? history.txRows.get(tx) : undefined) : null;
   const ownRequest = useMemo(() => (ownTx ? [{ txHash: ownTx, addresses: [] }] : []), [ownTx]);
   const ownContext = useMakerTxContexts(ownRequest);
+  const fixture = useMakerFixtureReads() != null;
+  useCardRead(
+    CARD_READS.makerTx,
+    !ownTx || fixture ? null : ownContext.has(ownTx) ? "held" : txContextsOut(ownContext) ? "out" : "failed",
+  );
   return makerRowExtras(ctx, eventId, tx, history, { ilkAt, txContext: tx ? ownContext.get(tx) : undefined });
 }
 

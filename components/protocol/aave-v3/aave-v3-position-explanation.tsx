@@ -18,7 +18,6 @@ import type { ReactNode } from "react";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import type { AaveV3PositionView, AaveV3ReserveAmount } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import { aaveV3LiquidationRead, isWethGateway, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
-import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { fmtUsd, fmtLiqPrice } from "@/lib/aave-v4/format";
 import { formatUsd } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
@@ -42,6 +41,7 @@ import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
 import { aaveV3LiquidationTerms, aaveV3PastLine, type AaveV3LiquidationRules } from "@/lib/aave-v3/liquidation-terms";
 import { aaveV3PriceOf } from "@/lib/aave-v3/usd-receipt";
 import { scaleV3ChainBalance } from "@/lib/api/fetch-aave-v3-position";
+import { healthFactorProse } from "@/lib/shared/health-factor-text";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -114,7 +114,7 @@ export function AaveV3PositionExplanation({
   const lead = !hasDebt
     ? positionNodes("lead_no_debt")
     : hf != null
-      ? positionNodes("lead_hf", { hf: <H>{hf >= 100 ? "∞" : hfLabelV3(hf)}</H> })
+      ? positionNodes("lead_hf", { hf: <H>{healthFactorProse(hf)}</H> })
       : positionNodes("lead_debt");
 
   const bullets: Bullet[] = [];

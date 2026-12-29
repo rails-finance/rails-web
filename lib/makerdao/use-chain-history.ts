@@ -286,6 +286,9 @@ export function useMakerTxContexts(
   return state?.key === key ? state.map : EMPTY_TX;
 }
 
+/** Whether transactions asked for are still on their way. */
+export const txContextsOut = (map: ReadonlyMap<string, MakerTxContext>): boolean => map === EMPTY_TX;
+
 const EMPTY_TX = new Map<string, MakerTxContext>();
 
 /** The changes in one block span, both ends included. A span inside one this

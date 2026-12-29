@@ -4777,6 +4777,11 @@ html[data-dock-at="in"]:not([data-page-waits]) [data-feedback-button] {
 [data-event-pane] [data-under-topline="alone"]:not(:empty) {
   margin-top: 0;
 }
+/* A sheet of one part has no tabs, so its lines follow it with no frame: they
+   start where its figures do. */
+[data-event-pane] [data-sheet] ~ [data-event-notes] {
+  padding-inline: 0;
+}
 [data-event-pane] :is([data-anatomy="T3"], [data-sheet]) {
   padding-left: 0;
   padding-right: 0;

@@ -15,7 +15,8 @@ registerAppResolver();
 const { readLlamalendPageFixture } = await import("../../lib/llamalend/position-page-fixture.ts");
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/llamalend-position-page");
-const { opts, close, copyOf: copy } = await copies("llamalend-export.dom.tsx", "llamalend");
+const family = await copies("llamalend-export.dom.tsx", "llamalend");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -83,4 +84,9 @@ test("older events not counted: the copy gives no total and no first date", opts
   const { md } = await copyOf("closed", cut, "cut");
   assert.match(md, /Earlier events are left out here/);
   assert.doesNotMatch(md, /\*\*First captured activity/);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

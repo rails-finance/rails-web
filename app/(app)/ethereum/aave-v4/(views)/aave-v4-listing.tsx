@@ -42,6 +42,7 @@ import { parseAaveV4Search } from "@/lib/aave-v4/search";
 export interface AaveV4ListingProps {
   initialItems?: AaveV4SpokePositionRow[];
   initialTotal?: number;
+  initialNote?: string;
   initialKey?: string;
   initialSearch?: string;
 }
@@ -75,7 +76,13 @@ function useAaveV4AssetUniverse(filters: AaveV4ListFilters): AaveV4AssetUniverse
   return universe;
 }
 
-export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialSearch }: AaveV4ListingProps) {
+export function AaveV4Listing({
+  initialItems,
+  initialTotal,
+  initialNote,
+  initialKey,
+  initialSearch,
+}: AaveV4ListingProps) {
   // Wallet-view dispatch: surface the searched wallet in the header pill + recents.
   // Guarded by the last identity so a page/sort change doesn't re-dispatch/re-resolve.
   const { setWallets } = useWalletContext();
@@ -131,6 +138,7 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
       onFilters={onFilters}
       initialItems={initialItems}
       initialTotal={initialTotal}
+      initialNote={initialNote}
       initialKey={initialKey}
       initialSearch={initialSearch}
     />

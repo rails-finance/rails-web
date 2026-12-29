@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx; rails-ops
 // architecture/position-page.md): PWN's parts, from what the page has read.
 
+import { copiedCards, type EventTelling } from "@/components/shared/event-copy-context";
 import { useMemo, type ReactNode } from "react";
 import {
   PositionPage,
@@ -73,9 +74,20 @@ export interface PwnPositionPageProps extends Pick<PositionTimeline, "tl" | "clo
   view: PwnPositionView | null;
   events: PwnEvent[];
   flows: Flows;
+  /** An event in words, for its Copy for LLM. */
+  copies: EventTelling;
 }
 
-export function PwnPositionPage({ wallet, heading, overview, view, events, flows, ...served }: PwnPositionPageProps) {
+export function PwnPositionPage({
+  wallet,
+  heading,
+  overview,
+  view,
+  events,
+  flows,
+  copies,
+  ...served
+}: PwnPositionPageProps) {
   const after = usePwnReadAfter(flows);
   const siblings = useMemo(() => groupEventsByTx(events), [events]);
   // Each loan's creation: the deadline its repayment or claim stands under.
@@ -94,7 +106,7 @@ export function PwnPositionPage({ wallet, heading, overview, view, events, flows
     persistKeyPrefix: "pwn",
     csvExportCeiling: INDEX_ROW_CEILING,
     emptyLabel: "PWN has recorded no event for this loan.",
-    renderCard: (event, meta) =>
+    renderCard: copiedCards(copies, (event, meta) =>
       isPwnEvent(event) ? (
         <PwnEventCard
           event={event}
@@ -104,6 +116,7 @@ export function PwnPositionPage({ wallet, heading, overview, view, events, flows
           siblings={siblings.get(event.txHash) ?? [event]}
         />
       ) : null,
+    ),
   };
   const over: PositionFlows["over"] = () => undefined;
   return (

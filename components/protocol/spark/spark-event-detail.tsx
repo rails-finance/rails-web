@@ -26,7 +26,6 @@
 // as the Aave family's balance sheet (aave-family-sheet.tsx; ui-jobs 330) and
 // the cells stand for the rows the sheet leaves out.
 
-import { assetsMovedTo, focusIndexOf } from "@/lib/shared/flow-focus";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
 import type { SparkContext, SparkSnapshotItem } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
@@ -63,6 +62,7 @@ import { sparkRiskCells } from "./spark-account-state";
 import { TRANSFER_LABEL } from "@/lib/spark/event-label";
 import {
   aaveFamilySheet,
+  assetsHeld,
   aaveGroupLanes,
   aaveRowSheet,
   rowSheetUnseen,
@@ -193,6 +193,7 @@ export function useSparkEventBody({
     ctx,
     wallet,
     market: active ? market : undefined,
+    toCome: !active && !!market,
     blockNumber,
     txHash,
     reserveAddress,
@@ -544,22 +545,14 @@ export function useSparkEventBody({
           ),
         ];
   // The sheet (ui-jobs 330), on the read lane once the read has landed: the
-  // Aave family's builder over the same position reads. The assets repaid in
-  // full: the debt assets the page's flows moved up to this event that the
-  // account owes none of after it.
+  // Aave family's builder over the same position reads. Both sides
+  // list what they hold.
   // A fixture page makes no read, and a read can fail: the row's own balances
   // make the sheet then, as on a row with no read.
   const own = lanes.filter((l) => l != null);
   const rowOnly = !waiting && !(ready && risk) && own.length > 0;
   let sheet: EventSheet | null | undefined = market && !rowOnly ? null : undefined;
   if (market && ready && risk) {
-    let repaid: string[] | undefined;
-    const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
-    const buckets = focus?.kinds ?? focus?.model?.buckets;
-    if (focus && buckets && at >= 0) {
-      const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
-      repaid = assetsMovedTo({ buckets }, focus.events, "debt", at).filter((s) => !owes.has(s));
-    }
     // A block the owner has other transactions in is not read (`market` is unset
     // there, components/protocol/spark/position-page.tsx), so the sheet never
     // states one.
@@ -570,7 +563,7 @@ export function useSparkEventBody({
       label: word,
       eventType: ctx.eventType,
       eventTs,
-      repaid,
+      ...assetsHeld(ready, focus, eventId),
       focus,
       eventId,
       own,

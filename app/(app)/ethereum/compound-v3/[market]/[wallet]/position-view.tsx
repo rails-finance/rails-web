@@ -326,7 +326,7 @@ export default function CompoundPositionView({
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
         history: exportScope,
-        page: () => readExportPage(heldTimeline(compoundEvents, exportScope), tellCompoundEvent(siblingsByTx)),
+        page: () => readExportPage(heldTimeline(compoundEvents, exportScope), tell),
         scopeNote: exportScopeNote(
           historyWindow,
           compoundEvents,
@@ -386,6 +386,7 @@ export default function CompoundPositionView({
 
   const noun = POSITION_NOUN.compound;
   const named = { noun, id: wallet, market: marketLabel };
+  const tell = tellCompoundEvent(siblingsByTx);
   const identityText = () => positionTitle("Compound V3", named);
   const name = positionName(named).text;
   const closed = view ? view.status !== "open" : undefined;
@@ -440,6 +441,7 @@ export default function CompoundPositionView({
   return (
     <UnseenDebtProvider debts={cardView == null ? [] : unlistedOf(cardView, live, history, compoundLifeOf(flows))}>
       <CompoundV3PositionPage
+        copies={{ tell, position: identityText }}
         liveOut={!chainSettled}
         wallet={wallet}
         market={cometMarket}

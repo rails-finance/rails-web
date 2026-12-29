@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx; rails-ops
 // architecture/position-page.md): Sky's parts, from what the page has read.
 
+import { copiedCards, type EventTelling } from "@/components/shared/event-copy-context";
 import type { ReactNode } from "react";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import {
@@ -32,6 +33,8 @@ export interface SkySavingsPositionPageProps extends Pick<PositionTimeline, "tl"
   flowTimeline: FlowTimeline | null;
   flowsRead: boolean;
   over: PositionFlows["over"];
+  /** An event in words, for its Copy for LLM. */
+  copies: EventTelling;
 }
 
 export function SkySavingsPositionPage({
@@ -44,6 +47,7 @@ export function SkySavingsPositionPage({
   flowTimeline,
   flowsRead,
   over,
+  copies,
   ...served
 }: SkySavingsPositionPageProps) {
   const timeline: PositionTimeline = {
@@ -53,7 +57,7 @@ export function SkySavingsPositionPage({
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: "sky-savings",
     emptyLabel: "No sUSDS event names this address.",
-    renderCard: (event, meta) =>
+    renderCard: copiedCards(copies, (event, meta) =>
       isSkySavingsEvent(event) ? (
         <SkySavingsEventCard
           event={event}
@@ -62,6 +66,7 @@ export function SkySavingsPositionPage({
           previous={previousOf.get(event.id)}
         />
       ) : null,
+    ),
   };
   return (
     <PositionPage

@@ -48,3 +48,41 @@ test("the wallet's table words a stale row by its chain", () => {
   assert.deepEqual(got.walletTable.ethereum, ["interest left out", "interest left out"]);
   assert.deepEqual(got.walletTable.base, ["as of block 38,000,000", "as of block 38,000,000"]);
 });
+
+test("a debt with no price gives a dash and its reason, whether or not the server sent a figure (ui-jobs 1324)", () => {
+  for (const face of [got.unpriced.figure, got.unpriced.empty, got.unpriced.collateral]) {
+    assert.match(face, /Health factor — price missing/, face);
+    assert.doesNotMatch(face, /∞|liquidatable|0\.9000/);
+  }
+  assert.match(got.unpriced.chain, /Health factor 1\.40/, "the spoke's figure counts every asset");
+  assert.match(got.unpriced.idle, /~ ?1\.60/);
+  assert.match(got.unpriced.chainEmpty, /Not read/);
+  for (const face of [...Object.values(got.unpriced), ...Object.values(got.card)]) assert.doesNotMatch(face, /∞/);
+});
+
+test("the wallet page says the same, with no verdict on a figure it lacks", () => {
+  const { figure, chain, dated, unread, debtFree } = got.walletRisk;
+  assert.equal(figure.risk.value, "—");
+  assert.match(figure.risk.limit, /USDT has no price/);
+  assert.deepEqual([figure.buffer, figure.liquidatable], [null, null]);
+  assert.equal(chain.risk.value, "1.40");
+  assert.equal(dated.risk.value, "~1.60", "as the card works it out");
+  assert.equal(unread.risk.value, "—");
+  assert.match(unread.risk.limit, /Not read/);
+  assert.equal(debtFree.risk, null);
+});
+
+test("on Base a fresh row's figure leaves an unpriced asset out, so it is withheld too", () => {
+  for (const face of [got.base.debt, got.base.collateral]) {
+    assert.match(face, /Health factor — price missing/, face);
+    assert.doesNotMatch(face, /∞|liquidatable|16\.00|0\.4000/);
+  }
+  assert.match(got.base.priced, /Health factor 1\.60/);
+  const { baseDebt, baseCollateral, basePriced } = got.walletRisk;
+  for (const r of [baseDebt, baseCollateral]) {
+    assert.equal(r.risk.value, "—");
+    assert.deepEqual([r.buffer, r.liquidatable], [null, null]);
+  }
+  assert.match(baseDebt.risk.limit, /USDT has no price/);
+  assert.equal(basePriced.risk.value, "1.60");
+});

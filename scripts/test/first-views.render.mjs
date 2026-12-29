@@ -1559,6 +1559,9 @@ process.stdout.write(
       [...v4Taken(0).slice(0, 3), v4Debt(10, "borrow", 100, [0.5, 100]), v4Debt(12, "repay", 100, [0.5, 0])],
       v4Chain(0.5, 0),
     ),
+    v4SurvivorWindow: v4([...v4Taken(0).slice(1, 3), v4Debt(10, "borrow", 100, [0.5, 100])], v4Chain(0.5, 100), {
+      whole: false,
+    }),
     v4Repaid: v4(v4Repaid(0), v4Chain(0, 0)),
     // The hub was not read at the repayment: its amount leaves interest out.
     v4Unsettled: v4(
@@ -2553,6 +2556,13 @@ process.stdout.write(
       },
       null,
       { liquidationCount: 2 },
+    ),
+    // The whole history read: the last one is dated.
+    morphoPastDated: morpho(
+      morphoView({ everLiquidated: true }),
+      morphoLive,
+      morphoLife({ from: T0 - 86400 * 400, to: null, seizures: 3, seizedAt: T0 - 86400 * 200 }),
+      { liquidationCount: 3 },
     ),
     // Liquidated before, on a page that does not hold the whole history.
     morphoOnceLiquidated: morpho(morphoView({ everLiquidated: true }), undefined),

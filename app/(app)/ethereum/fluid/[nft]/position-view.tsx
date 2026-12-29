@@ -423,7 +423,7 @@ export default function FluidPositionView({
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
         // The copy lists the timeline's rows.
         history: markdownHistoryScope(historyWindow, merged.rows),
-        page: () => readExportPage(tl, tellFluidEvent(siblingsByTx, merged.mintOf)),
+        page: () => readExportPage(tl, tell),
         scopeNote: exportScopeNote(historyWindow, fluidEvents, "this position's whole history"),
       })
     : null;
@@ -462,6 +462,7 @@ export default function FluidPositionView({
       ),
     );
 
+  const tell = tellFluidEvent(siblingsByTx, merged.mintOf);
   const identityText = () => positionTitle("Fluid", named);
   const name = positionName(named).text;
   const status: FluidStatusWord = !closed ? "open" : view && fluidEndedLiquidated(view, life) ? "liquidated" : "closed";
@@ -469,6 +470,7 @@ export default function FluidPositionView({
   return (
     <LandingRowContext.Provider value={landingRow}>
       <FluidPositionPage
+        copies={{ tell, position: identityText }}
         liveOut={!chainSettled}
         nftId={nftId}
         view={view}
