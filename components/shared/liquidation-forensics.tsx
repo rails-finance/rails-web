@@ -38,8 +38,9 @@ import { formatUsdValue, formatPrice } from "@/lib/utils/format";
 export interface LiquidationForensicsLeg {
   /** The leg's value at the event's block in the protocol's own denomination
    *  (USD everywhere it exists; the market's loan token on Morpho), computed
-   *  by the adapter (the compute site owns the numbers). */
-  usd: number;
+   *  by the adapter (the compute site owns the numbers); null where a figure
+   *  it is worked out from was not read, and the cell then says so. */
+  usd: number | null;
   usdProv: Provenance;
   /** The leg's asset, when it is a single asset. */
   symbol?: string;
@@ -79,8 +80,8 @@ export interface AtBlockPricePill {
 export interface LiquidationForensicsProps {
   seized: LiquidationForensicsLeg;
   cleared: LiquidationForensicsLeg;
-  /** seized ÷ cleared − 1, as a fraction (0.045 = +4.5%). */
-  premium: number;
+  /** seized ÷ cleared − 1, as a fraction (0.045 = +4.5%); null where a leg is. */
+  premium: number | null;
   premiumProv: Provenance;
   /** The two legs' captions — default "Seized, at liquidation" / "Cleared, at liquidation". */
   seizedLabel?: string;
@@ -148,7 +149,7 @@ export function buildLiquidationForensics(
   },
   coords: ForensicsCoords,
   provs: ForensicsProvs,
-): LiquidationForensicsProps | undefined {
+): (LiquidationForensicsProps & { premium: number }) | undefined {
   const seizedAmt = Number(ctx.liquidatedCollateralAmount);
   const clearedAmt = Number(ctx.debtToCover);
   const cp = ctx.collateralPrice;
@@ -187,6 +188,12 @@ export function buildLiquidationForensics(
   };
 }
 
+const NotRead = ({ info }: { info: Provenance }) => (
+  <Prov info={info} value="not read">
+    <span className="text-sm text-rb-500">not read</span>
+  </Prov>
+);
+
 function LegStat({
   label,
   leg,
@@ -196,6 +203,12 @@ function LegStat({
   leg: LiquidationForensicsLeg;
   formatValue: (n: number) => string;
 }) {
+  if (leg.usd == null)
+    return (
+      <StatCard label={label}>
+        <NotRead info={leg.usdProv} />
+      </StatCard>
+    );
   return (
     <StatCard label={label}>
       <StateTransition>
@@ -244,10 +257,12 @@ export function LiquidationForensics({
   // converted with them): with any token in scope unread, none is stated.
   const unread = useUnreadTokens();
   if (unread) return <LiquidationFiguresNotLoaded tokens={unread} />;
-  const sign = premium >= 0 ? "+" : "−";
-  const premiumPct = premiumAsRatio
-    ? `${((1 + premium) * 100).toFixed(2)}%`
-    : `${sign}${(Math.abs(premium) * 100).toFixed(2)}%`;
+  const premiumPct =
+    premium == null
+      ? null
+      : premiumAsRatio
+        ? `${((1 + premium) * 100).toFixed(2)}%`
+        : `${premium >= 0 ? "+" : "−"}${(Math.abs(premium) * 100).toFixed(2)}%`;
   return (
     <EventLedgerContext.Provider value={rowCells ? ROW_CELLS : null}>
       <div className="px-5 pb-2">
@@ -255,11 +270,15 @@ export function LiquidationForensics({
           <LegStat label={seizedLabel ?? "Seized, at liquidation"} leg={seized} formatValue={fmtValue} />
           <LegStat label={clearedLabel ?? "Cleared, at liquidation"} leg={cleared} formatValue={fmtValue} />
           <StatCard label={premiumLabel ?? "Realized premium"}>
-            <StateTransition>
-              <Prov info={premiumProv} value={premiumPct}>
-                <span className="text-sm font-semibold tabular-nums">{premiumPct}</span>
-              </Prov>
-            </StateTransition>
+            {premiumPct == null ? (
+              <NotRead info={premiumProv} />
+            ) : (
+              <StateTransition>
+                <Prov info={premiumProv} value={premiumPct}>
+                  <span className="text-sm font-semibold tabular-nums">{premiumPct}</span>
+                </Prov>
+              </StateTransition>
+            )}
             {premiumReference && (
               <div className="mt-1 text-xs text-rb-500">
                 <Prov info={premiumReference.prov} value={premiumReference.value}>

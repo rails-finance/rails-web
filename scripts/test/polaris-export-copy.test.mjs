@@ -64,6 +64,12 @@ test("a liquidator's compensation that was not read says so, and never 0", opts,
   });
   const { md } = await copyOf("liquidated", cut, "no-comp");
   assert.match(md, /liquidator's collateral compensation \(not read\)/);
+  // The pool's share is worked out from it (ui-jobs 1299).
+  const liq = section(md, "Liquidation");
+  assert.match(liq, /^- \*\*Collateral to the Earn Pool:\*\* not read — /m);
+  assert.match(liq, /^- \*\*That leg valued at the block:\*\* not read$/m);
+  assert.match(liq, /^- \*\*Premium:\*\* not read — /m);
+  assert.match(liq, /^- \*\*Collateral ratio at liquidation:\*\* \d/m);
 });
 
 test("a liquidation's row names the pETH taken and the debt cleared", opts, async () => {

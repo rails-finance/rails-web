@@ -382,13 +382,15 @@ function liquidationForensicsSection(
     rows.push("");
     if (!drawn) rows.push(`- **Collateral seized (entire):** ${peth(d.collLiquidated)}`);
     rows.push(
-      `- **Collateral to the ${holder}:** ${amt(f.leg)} pETH — the seized total less the owner's surplus (${peth(d.collSurplus)}) and the liquidator's collateral compensation (${peth(d.collateralComp)})`,
+      `- **Collateral to the ${holder}:** ${f.leg == null ? "not read" : `${amt(f.leg)} pETH`} — the seized total less the owner's surplus (${peth(d.collSurplus)}) and the liquidator's collateral compensation (${peth(d.collateralComp)})`,
     );
     rows.push(`- **pETH price at that block:** ${value(f.priceInDebt)} ${stable} (the market's own feed)`);
-    rows.push(`- **That leg valued at the block:** ${value(f.legValue)} ${stable}`);
+    rows.push(
+      `- **That leg valued at the block:** ${f.legValue == null ? "not read" : `${value(f.legValue)} ${stable}`}`,
+    );
     if (!drawn) rows.push(`- **Debt cleared:** ${value(f.cleared)} ${stable} at face`);
     rows.push(
-      `- **Premium:** ${pct2(f.premium)} — the leg's value over the debt it cleared, minus one; the cdpManager's own \`${constant.fn}\` is ${constant.label}`,
+      `- **Premium:** ${f.premium == null ? "not read" : pct2(f.premium)} — the leg's value over the debt it cleared, minus one; the cdpManager's own \`${constant.fn}\` is ${constant.label}`,
     );
     rows.push(
       `- **Collateral ratio at liquidation:** ${pct2(f.icrAtFire)} — the ENTIRE seized collateral at the same price over the same debt, against the market's minimum of ${POLARIS_LIQ_CONSTANTS.mcr.label}`,
