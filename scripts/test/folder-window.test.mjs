@@ -1090,3 +1090,28 @@ test("a new history's reads do not wait for one still out from the old", { skip 
   assert.deepEqual(await page.evaluate(() => window.t.twoTips()), ["first", "second"]);
   await ctx.close();
 });
+
+test("a changed history stops a group's read, and leaving the page a link's too", { skip }, async () => {
+  const { ctx, page } = await open({ count: 300 });
+  const { changed, linked, left } = await page.evaluate(() => window.t.stops());
+  assert.deepEqual([changed, linked], [["a"], ["a"]]);
+  // The link's read was let go of with its history, and still has its answer to give.
+  assert.deepEqual(left, ["a", "e"]);
+  await ctx.close();
+});
+
+test("a day in a group still being read is said to be, until that read has ended", { skip }, async () => {
+  const { ctx, page, hang, hurry, seek, show, until } = await open({ paged: true, count: 900 });
+  await show();
+  await hurry(400, 1500);
+  await hang(true);
+  const before = () => page.evaluate(() => window.t.pane().get().before);
+  await seek(1);
+  await until((r) => r.part);
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.t.part().dataset.groupPage), "waiting");
+  assert.equal(await before(), "reading");
+  await page.waitForFunction(() => window.t.part().dataset.groupPage === "failed");
+  assert.equal(await before(), "failed");
+  await ctx.close();
+});

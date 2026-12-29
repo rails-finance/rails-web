@@ -1143,6 +1143,7 @@ function GroupWait({
   onRead: (pressed: boolean, wanted?: () => boolean) => void;
   onLate: () => void;
 }) {
+  const page = status === "failed" ? waitHook(wait) : status;
   const box = useRef<HTMLDivElement>(null);
   const late = useGroupLate(onLate);
   const near = useRef(false);
@@ -1178,7 +1179,7 @@ function GroupWait({
   useEffect(ask, [ask, status]);
   useLayoutEffect(() => {
     box.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true }));
-  }, [status, count]);
+  }, [page, count]);
   const n = (x: number) => x.toLocaleString("en-US");
   const events = range
     ? range[0] === range[1]
@@ -1198,7 +1199,7 @@ function GroupWait({
       data-prov-exempt=""
       data-anatomy="L6.1"
       data-group-wait=""
-      data-group-page={status === "failed" ? waitHook(wait) : status}
+      data-group-page={page}
       data-group-page-side={side}
       data-group-page-of={name}
       data-group-page-left={side ? count : undefined}
@@ -1280,12 +1281,13 @@ function GroupPageRow({
   /** A step or a jump gave up waiting for them. */
   onLate: () => void;
 }) {
+  const page = status === "failed" ? waitHook(wait) : status;
   const row = useRef<HTMLParagraphElement>(null);
   const late = useGroupLate(onLate);
   // A step or a jump can wait for these members.
   useLayoutEffect(() => {
     row.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true }));
-  }, [status, left]);
+  }, [page, left]);
   return (
     <p
       ref={(el) => {
@@ -1296,7 +1298,7 @@ function GroupPageRow({
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-prov-exempt=""
       data-anatomy="L6.1"
-      data-group-page={status === "failed" ? waitHook(wait) : status}
+      data-group-page={page}
       data-group-page-side={side}
       data-group-page-of={name}
       data-group-page-left={left}

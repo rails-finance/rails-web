@@ -26,8 +26,8 @@ const wire = (from: number, to: number) =>
   ({
     tip: "tip",
     totalEvents: 100,
-    events: Array.from({ length: to - from + 1 }, (_, i) => row(to - i)),
-    plan: Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "event", ordinal: to - i })),
+    events: Array.from({ length: to - from + 1 }, (_, i) => row(from + i)),
+    plan: Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "event", ordinal: from + i })),
     firstAt: T0 + 60,
     lastAt: null,
   }) as unknown as TimelinePlaceResult;
@@ -84,11 +84,15 @@ function Before() {
   );
 }
 
+let root: ReturnType<typeof createRoot>;
 const PAGES: Record<string, () => ReactNode> = { Sum, Account, Before };
 (window as unknown as { t: unknown }).t = {
   wire,
   mount: (name: string) =>
     flushSync(() =>
-      createRoot(document.getElementById("root")!).render(h(EventPaneRoot, null, h(PAGES[name] as () => ReactNode))),
+      (root = createRoot(document.getElementById("root")!)).render(
+        h(EventPaneRoot, null, h(PAGES[name] as () => ReactNode)),
+      ),
     ),
+  leave: () => flushSync(() => root.render(null)),
 };

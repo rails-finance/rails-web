@@ -85,3 +85,15 @@ test("rows drawn while the opening is being read do not end the wait for it", op
   assert.equal(await run("reads"), 1);
   await ctx.close();
 });
+
+test("a day still being read is said to be, and not loaded only once its read has ended", opts, async () => {
+  const { ctx, run } = await open({ lo: 1, hi: 5, slow: true });
+  await run("seek", 15);
+  assert.equal(await run("before"), "reading");
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(await run("before"), "reading", "the step gave up, the read has not");
+  assert.equal(await run("say", { is: "failed", wait: { why: "busy", ended: true } }), "failed");
+  assert.equal(await run("say", { is: "reading" }), "reading", "asked for again");
+  assert.equal(await run("say", { is: "failed", wait: { why: "failed" } }), "failed");
+  await ctx.close();
+});

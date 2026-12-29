@@ -214,7 +214,9 @@ const waiting = async (slow, most = 60_000) => {
     window.asks = 0;
     setInterval(async () => (window.asks = await window.countAsks()), 20);
   });
-  return { page, asked, asks, wire, gap };
+  const stopped = [];
+  page.on("requestfailed", (r) => stopped.push(new URL(r.url()).searchParams));
+  return { page, asked, asks, wire, gap, stopped };
 };
 const LATER = (s) => ({ status: 429, headers: { "Retry-After": String(s) }, json: { error: "wait" } });
 
@@ -229,8 +231,8 @@ test("a gap's slow read says so, goes on, and lands", opts, async () => {
   assert.match(await row.innerText(), /Not read yet: the server is slow\. Try again/);
   assert.equal(await row.getAttribute("data-timeline-gap-status"), "waiting");
   assert.equal(await found(page), "false", "a step that waits is let go");
-  await asked[0].fulfill({ json: await wire(31, 80) });
-  await page.waitForFunction(() => window.t.gap().held === 70);
+  await asked[0].fulfill({ json: await wire(21, 80) });
+  await page.waitForFunction(() => window.t.gap().held === 80);
   assert.equal((await gap()).status, "idle");
   assert.equal(asked.length, 1);
   await page.context().close();
@@ -328,5 +330,59 @@ test("a read with no answer by its end has failed, and a press starts another", 
   assert.match(await page.locator("[data-timeline-gap]").innerText(), /They did not load\. Try again/);
   await page.evaluate(() => window.t.retryGap());
   await asks(2);
+  await page.context().close();
+});
+
+test("the event before a card keeps to the wait that ended the read it waited for", opts, async () => {
+  const { page, asked, asks } = await waiting(5000);
+  await page.evaluate(() => window.t.readOn());
+  await asks(1);
+  await page.evaluate(() => window.t.card(81));
+  await asked[0].fulfill(LATER(3600));
+  await page.waitForFunction(() => window.t.cardAt().done === false);
+  await page.waitForTimeout(200);
+  const { why, ended } = (await page.evaluate(() => window.t.cardAt())).wait;
+  assert.deepEqual([why, ended], ["spent", true]);
+  // Nor does a card opened later.
+  await page.evaluate(() => window.t.card(81));
+  await page.waitForTimeout(200);
+  assert.equal((await page.evaluate(() => window.t.cardAt())).wait.why, "spent");
+  assert.equal(asked.length, 1);
+  await page.context().close();
+});
+
+test("another list stops the gap's read, but not one a card waits for", opts, async () => {
+  for (const card of [false, true]) {
+    const { page, asked, asks, wire, stopped } = await waiting(5000);
+    await page.evaluate(() => window.t.readOn());
+    await asks(1);
+    if (card) await page.evaluate(() => window.t.card(81));
+    await page.evaluate(() => window.t.type("a"));
+    await asks(2);
+    assert.equal(stopped.length, 0, "the gap is still on the page");
+    await asked[1].fulfill({ json: await wire(30, 50, { matching: { events: 21, before: 0 } }) });
+    await page.waitForFunction(() => window.t.shows().reach === "life");
+    await page.waitForTimeout(100);
+    assert.equal(stopped.length, card ? 0 : 1);
+    if (card) {
+      await page.evaluate(() => window.t.cardLeaves());
+      await page.waitForTimeout(100);
+      assert.equal(stopped.length, 1, "the last to wait has left");
+    }
+    await page.context().close();
+  }
+});
+
+test("leaving the page stops every read it made", opts, async () => {
+  const { page, asks, stopped } = await waiting(5000);
+  await page.evaluate(() => window.t.readOn());
+  await asks(1);
+  await page.evaluate(() => window.t.find("e40"));
+  await asks(2);
+  await page.evaluate(() => window.t.type("a"));
+  await asks(3);
+  await page.evaluate(() => window.t.leave());
+  await page.waitForTimeout(200);
+  assert.equal(stopped.length, 3);
   await page.context().close();
 });

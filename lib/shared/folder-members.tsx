@@ -52,6 +52,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderResponseId, ServedFolder } from "@/lib/shared/timeline-folder";
 import { mergeMembers } from "@/lib/shared/timeline-place";
 import { TRIES, type Asking } from "@/lib/api/fetch-patiently";
+import { useOnLeave } from "@/hooks/useOnLeave";
 import type { ReadWait } from "@/lib/shared/read-wait";
 import { canReplace, failedOf, MOST_MS, waitOf, type OutRead } from "@/lib/shared/waited-read";
 import { FolderRefusal, type FolderPageResult, type FolderPages } from "@/lib/api/fetch-timeline-folder";
@@ -192,8 +193,8 @@ const outNow = (asks = 0): Out => ({
 });
 
 /** Why a group's read is out: its turn is to come, until it has a reason of its own. */
-const whyOut = (r: Out | undefined): ReadWait =>
-  r && !r.slow && r.until <= Date.now() ? { why: "queued", asked: true } : waitOf(r);
+const whyOut = (r: Out | undefined, own: boolean): ReadWait =>
+  r && !r.slow && r.until <= Date.now() ? { why: "queued", asked: true, ...(own ? { own } : {}) } : waitOf(r);
 /** Whether a press now may ask in place of the read. */
 const replaceable = (r: Out) => r.begun && canReplace(r);
 
@@ -264,14 +265,25 @@ export function FolderMembersProvider({
   const byId = useRef(new Map<string, FolderMembersState>());
   /** The reads not answered yet. */
   const out = useRef(new Map<string, Out>());
+  /** The links' reads that a history before this one was asked for. */
+  const links = useRef(new Set<Out>());
   const tipRef = useRef(tip);
   if (tipRef.current !== tip) {
     tipRef.current = tip;
     byId.current = new Map();
     // The new history's reads do not wait for the old one's.
-    for (const r of out.current.values()) r.pass();
+    // A link's event is still looked for.
+    for (const [key, r] of out.current) {
+      r.pass();
+      if (key.startsWith("event:")) links.current.add(r);
+      else r.stop.abort();
+    }
     out.current = new Map();
   }
+
+  useOnLeave(() => {
+    for (const r of [...out.current.values(), ...links.current]) r.stop.abort();
+  });
 
   const stay = useRef<{ el: Element; top: number } | null>(null);
   const set = useCallback((id: string, state: FolderMembersState) => {
@@ -316,7 +328,9 @@ export function FolderMembersProvider({
       const had = byId.current.get(id);
       if (!had || (side ? had.more?.side !== side : had.status === "ready")) return;
       const r = out.current.get(`${id} ${side ?? "first"}`);
-      const wait = whyOut(r);
+      // Its group's other end can be the read under way.
+      const own = [...out.current].some(([key, o]) => o !== r && o.begun && key.startsWith(`${id} `));
+      const wait = whyOut(r, own);
       set(
         id,
         side

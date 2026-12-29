@@ -193,6 +193,33 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     await rest(600);
     return { slow, begun, then: why("b") };
   },
+  /** Reads out as the history changes, and as the page is left: those stopped. */
+  async stops() {
+    const stopped: string[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const group = { ...folderOf([member(1), member(2)]), responseId: "a" as never };
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = ({ folder, event, signal }: { folder?: string; event?: string; signal?: AbortSignal }) =>
+      new Promise<never>(() => signal?.addEventListener("abort", () => stopped.push(folder ?? event!)));
+    const draw = (tip: string | null) =>
+      flushSync(() => root.render(tip && h(FolderMembersProvider, { readMembers, tip, children: h(Row) } as never)));
+    const rest = () => new Promise((r) => setTimeout(r, 50));
+    draw("one");
+    api!.open(group);
+    await rest();
+    draw("two");
+    await rest();
+    const changed = [...stopped];
+    void api!.resolveEventKey("e");
+    await rest();
+    draw("three");
+    await rest();
+    const linked = [...stopped];
+    draw(null);
+    await rest();
+    return { changed, linked, left: stopped };
+  },
   /** Three groups asked for at once, the second left before its turn and asked
    *  for again: the order they were read in, and the most read at one time. */
   async turns() {

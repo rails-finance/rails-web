@@ -67,6 +67,14 @@ for (const [name, { lands, not }] of Object.entries(READS)) {
     await page.context().close();
   });
 
+  test(`${name}: leaving the page stops it`, opts, async () => {
+    const { page } = await opened(name);
+    const stopped = page.waitForEvent("requestfailed", { timeout: 2000 });
+    await page.evaluate(() => window.t.leave());
+    await stopped;
+    await page.context().close();
+  });
+
   test(`${name}: an error is said as one, and can be asked for again`, opts, async () => {
     const { page, asked, asks, text } = await opened(name);
     await asked[0].fulfill({ status: 500, json: {} });

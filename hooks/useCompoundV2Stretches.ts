@@ -31,6 +31,7 @@ import {
 } from "@/lib/shared/ctoken-flows";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { flowModelOf } from "@/lib/shared/flows-timeline";
+import { useOnLeave } from "@/hooks/useOnLeave";
 import { notYet, type ReadWait } from "@/lib/shared/read-wait";
 import { owes, stillOut, waitedRead, type ReadTerms, type WaitedRead } from "@/lib/shared/waited-read";
 import type { FlowsRead } from "@/lib/shared/flows-read";
@@ -127,6 +128,9 @@ export function useCompoundV2Stretches({
   const [landed, setLanded] = useState(0);
   const got = useRef(new Map<string, Stretch | Unread>());
 
+  const [gone] = useState(() => new AbortController());
+  useOnLeave(() => gone.abort());
+
   const { askDaily } = basis;
   const read = useCallback(
     (event: BaseActivityEvent, pressed = false) => {
@@ -165,6 +169,7 @@ export function useCompoundV2Stretches({
         (terms) => load(round, terms),
         (wait) =>
           mark(round, wait ? { is: "failed", press: one.press, ...(notYet(wait) ? { wait } : {}) } : { is: "reading" }),
+        gone.signal,
       );
       mark(round, { is: "reading" });
       one.done
@@ -174,10 +179,10 @@ export function useCompoundV2Stretches({
           ask();
         })
         .catch((err) => {
-          console.warn("The account at an event was not read:", err);
+          if (!gone.signal.aborted) console.warn("The account at an event was not read:", err);
         });
     },
-    [wallet, held, askDaily, ask, pricedEvent],
+    [wallet, held, askDaily, ask, pricedEvent, gone],
   );
 
   const { opts, settled, borrower } = basis;

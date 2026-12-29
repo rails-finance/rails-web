@@ -2,7 +2,7 @@
 // rounded up, and goes once it has passed. Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { waitHook, waitUntil, waitWords } from "../../lib/shared/read-wait.ts";
+import { rowWaitWords, waitHook, waitUntil, waitWords } from "../../lib/shared/read-wait.ts";
 
 const at = (s) => Date.parse(`2026-12-29T${s}Z`);
 
@@ -20,6 +20,13 @@ test("a wait that has passed is no longer said", () => {
     assert.equal(waitWords({ why, until }, until), "");
   }
   assert.notEqual(waitWords({ why: "slow" }, until), "");
+});
+
+test("the group being read is called another one only where it is", () => {
+  assert.match(waitWords({ why: "queued" }, 0), /^Another group is/);
+  assert.match(waitWords({ why: "queued", own: true }, 0), /^Other events of this group are/);
+  assert.match(rowWaitWords({ why: "queued" }, 0), /another group is/);
+  assert.match(rowWaitWords({ why: "queued", own: true }, 0), /other events of this group are/);
 });
 
 test("a read is marked by whether it is out, may be asked again later, or failed", () => {

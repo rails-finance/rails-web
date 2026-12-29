@@ -21,6 +21,7 @@ import {
 } from "@/lib/api/fetch-timeline-place";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { GroupedTimelineFields, ServedTimelineRow } from "@/lib/shared/timeline-folder";
+import { useOnLeave } from "@/hooks/useOnLeave";
 import type { ReadWait } from "@/lib/shared/read-wait";
 import { inStep, owes, SLOW_MS, stillOut, waitedRead, type ReadTerms, type WaitedRead } from "@/lib/shared/waited-read";
 import { actionHidden } from "@/lib/shared/event-filter-helpers";
@@ -152,6 +153,12 @@ interface GapRead {
   status: GapStatus;
   ask: PlaceAsk;
   done: Promise<boolean>;
+  name: string;
+  /** The filter of the list it is for, and what stops it. */
+  key: string | null;
+  stop: AbortController;
+  /** The cards that wait for it too, whatever list is shown. */
+  others: number;
   one?: WaitedRead<PlaceAnswer<BaseActivityEvent> | null>;
   wait?: ReadWait;
 }
@@ -341,6 +348,13 @@ export function usePlacedTimeline({
   const beforeWaits = useRef(new Map<number, ReadWait>());
   const counted = useRef(new Map<string, Promise<PlaceCount[] | null>>());
   const beforeRows = useRef<(() => void) | null>(null);
+  /** Stops the reads that no list or card owns. */
+  const [gone] = useState(() => new AbortController());
+  useOnLeave(() => {
+    gone.abort();
+    stop.current?.abort();
+    for (const r of [...out.current.values(), ...befores.current.values()]) r.stop.abort();
+  });
   const paramsKey = JSON.stringify(params);
   const added = useRef({ extra, waiting: [] as (() => void)[] });
   useEffect(() => {
@@ -366,6 +380,7 @@ export function usePlacedTimeline({
   const swap = useCallback((next: typeof view) => {
     beforeRows.current?.();
     reads.current.clear();
+    for (const r of out.current.values()) if (r.key !== (next?.key ?? null) && !r.others) r.stop.abort();
     setView(next);
   }, []);
   /** The backend refuses the history: a filter then narrows the rows held. */
@@ -381,8 +396,17 @@ export function usePlacedTimeline({
       const before = out.current.get(name);
       if (before && JSON.stringify(before.ask) === JSON.stringify(near)) return inStep(before.done);
       if (!before && owes(reads.current.get(gap)?.wait)) return Promise.resolve(false);
-      const mine: GapRead = { status: "reading", ask: near, done: Promise.resolve(false) };
+      const mine: GapRead = {
+        status: "reading",
+        ask: near,
+        done: Promise.resolve(false),
+        name: gap,
+        key,
+        stop: new AbortController(),
+        others: 0,
+      };
       const go = async () => {
+        if (mine.stop.signal.aborted) return false;
         reads.current.set(gap, mine);
         tell();
         /** The gap's row, unless another list or read has it now. */
@@ -397,6 +421,7 @@ export function usePlacedTimeline({
           mine.one = waitedRead(
             (terms) => ask(near, filter, terms),
             (wait) => say(wait ? "failed" : "reading", wait ?? undefined),
+            mine.stop.signal,
           );
           const got = await mine.one.done;
           const held = now.current.view?.held ?? now.current.base;
@@ -406,7 +431,7 @@ export function usePlacedTimeline({
           say(stuck ? "failed" : "idle");
           return got != null && !stuck;
         } catch (err) {
-          console.warn("Timeline rows not read:", err);
+          if (!mine.stop.signal.aborted) console.warn("Timeline rows not read:", err);
           if (err instanceof HistoryTooLong) refused();
           return false;
         }
@@ -466,7 +491,14 @@ export function usePlacedTimeline({
         const rows = round(now.current.base).catch(() => null);
         // The rows held stand after as long as a step waits; the ones read for
         // join them when they come.
-        const got = await Promise.race([rows, new Promise<null>((go) => setTimeout(() => go(null), SLOW_MS))]);
+        let late: ReturnType<typeof setTimeout> | undefined;
+        const got = await Promise.race([
+          rows,
+          new Promise<null>((go) => {
+            late = setTimeout(() => go(null), SLOW_MS);
+          }),
+        ]);
+        clearTimeout(late);
         if (wanted.current.n !== n) return false;
         if (!got) void rows.then((late) => late && land(null, late));
         if (got) setBase(got);
@@ -545,6 +577,7 @@ export function usePlacedTimeline({
                 mine.wait = wait ?? undefined;
                 tell();
               },
+              gone.signal,
             ),
           } as { one: WaitedRead<PlaceAnswer<BaseActivityEvent> | null>; wait?: ReadWait };
           events.current.set(id, mine);
@@ -556,7 +589,7 @@ export function usePlacedTimeline({
           if (row) return row;
           return got.rows.flatMap((r) => (r.kind === "event" && r.event.id === id ? [r.event] : []))[0] ?? "group";
         } catch (err) {
-          console.warn("Timeline rows not read:", err);
+          if (!gone.signal.aborted) console.warn("Timeline rows not read:", err);
           return "failed" as const;
         }
       },
@@ -584,20 +617,40 @@ export function usePlacedTimeline({
           const go = async () => {
             // A read of the gap under way holds these rows too.
             const gap = now.current.base && gapsIn(now.current.base).find((g) => g.hi === number - 1);
-            const over = gap && out.current.get(` ${keyOf(gap)}`);
+            // The rows a page adds are counted in its gaps' names, and in no ask.
+            const holds = (r: GapRead) =>
+              r.key == null &&
+              (("ordinal" in r.ask && r.ask.ordinal === number && !!r.ask.older) ||
+                (gap != null && r.name === keyOf(gap)));
+            const over = [...out.current.values()].find(holds);
+            const read = over ?? [...reads.current.values()].find(holds);
             const say = (wait: ReadWait | undefined) => {
               one.wait = wait;
               for (const h of one.heard) h();
             };
             if (over) {
+              over.others++;
+              const left = () => {
+                one.stop.signal.removeEventListener("abort", left);
+                over.others--;
+                // The list it is for is no longer the one shown.
+                if (!over.others && over.key !== (now.current.view?.key ?? null)) over.stop.abort();
+              };
+              one.stop.signal.addEventListener("abort", left);
               const follow = () => one.wait !== over.wait && say(over.wait);
               one.one = { press: () => over.one?.press() };
               heard.current.add(follow);
               follow();
-              const read = await over.done;
+              const landed = await over.done;
               heard.current.delete(follow);
-              if (read) return true;
-              say(undefined);
+              if (!one.stop.signal.aborted) left();
+              if (landed) return true;
+            }
+            // The server's wait at the end of that read holds for this one.
+            say(owes(read?.wait) ? read?.wait : undefined);
+            if (one.wait) {
+              beforeWaits.current.set(number, one.wait);
+              return false;
             }
             try {
               one.stop.signal.throwIfAborted();
@@ -648,8 +701,10 @@ export function usePlacedTimeline({
         const name = `${tip} ${dates?.join("-") ?? ""}`;
         const had = counted.current.get(name);
         if (had) return had;
-        const got = waitedRead((terms) =>
-          reader.counts(path, JSON.parse(paramsKey) as Record<string, string>, dates, terms),
+        const got = waitedRead(
+          (terms) => reader.counts(path, JSON.parse(paramsKey) as Record<string, string>, dates, terms),
+          undefined,
+          gone.signal,
         ).done;
         counted.current.set(name, got);
         got.catch(() => counted.current.delete(name));
@@ -657,7 +712,7 @@ export function usePlacedTimeline({
       },
       beforeRows,
     }),
-    [read, ask, land, tell, narrow, awaitFilter, refused, reader, path, paramsKey, tip],
+    [read, ask, land, tell, narrow, awaitFilter, refused, reader, path, paramsKey, tip, gone],
   );
 
   return useMemo(() => {
