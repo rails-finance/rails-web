@@ -36,7 +36,7 @@ test("a liquidation says its surplus was claimed, waits to be, or that the page 
   const says = [
     /share, and the owner claimed it from the branch.s surplus pool on 17 Dec 2026\./,
     /share: it is claimable by the owner from the branch.s surplus pool\./,
-    /share and went to the branch.s surplus pool for the owner to claim\. This page hasn.t read whether it was claimed\./,
+    /share and went to the branch.s surplus pool for the owner to claim\. The page has not read whether it was claimed\./,
   ];
   assert.equal(got.surplus.length, 3);
   const heads = [/ claimed$/, / claimable$/, / surplus$/];

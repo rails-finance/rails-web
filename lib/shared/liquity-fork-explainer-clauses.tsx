@@ -1507,8 +1507,8 @@ function liquidationSurplus(
           ) : (
             <>
               {" "}
-              and went to the branch&rsquo;s surplus pool for the owner to claim. This page hasn&rsquo;t read whether it
-              was claimed.
+              and went to the branch&rsquo;s surplus pool for the owner to claim. The page has not read whether it was
+              claimed.
             </>
           )}
         </>,
