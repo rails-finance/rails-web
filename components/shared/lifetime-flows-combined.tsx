@@ -334,7 +334,7 @@ export function FlowPip({
 /** What a press on or beside a chart keeps for itself: links, buttons, fields
  *  and text to read. A mark on the bars is a button that scrubs. */
 const PRESS_OWN =
-  "a, button:not([data-flow-change-button]), input, select, textarea, p, [role=tooltip], [data-flow-price-tip], [data-price-heading], [data-flow-scale-label]";
+  "a, button:not([data-flow-change-button]), input, select, textarea, p, [role=tooltip], [data-flow-price-tip], [data-price-heading]";
 
 /** Keeps a drag from selecting the page's text, which Safari starts from
  *  unselectable ground too. A selection made before is let go, as a press on
@@ -1473,6 +1473,7 @@ export function CombinedFlows({
         data-value-readout={side}
       >
         <Prov
+          className="block"
           info={
             afterSides?.[side]?.prov ??
             flowSegmentProv(st.bar[0], side, readWhen, readLive, model.daily, unit, (u) => formatFlowUsd(u, unit))
@@ -2071,7 +2072,8 @@ export type LineScale = ReturnType<typeof flowLineScale>;
  *  press moves the cursor, a drag carries it (held by pointer capture off the
  *  chart until release), and hovering moves nothing. Where a press started
  *  tells a click or a tap (which freezes, where the page has `freeze`) from a
- *  drag (which scrubs). */
+ *  drag (which scrubs). A figure's tag keeps its click or tap, which opens its
+ *  receipt; a drag from it scrubs as one beside it does. */
 function StripSlider({
   stops,
   at,
@@ -2124,6 +2126,8 @@ function StripSlider({
   };
   const pressX = useRef<number | null>(null);
   const dragged = useRef(false);
+  /** The press began on a figure's tag. */
+  const onTag = useRef(false);
   const [grabbing, setGrabbing] = useState(false);
   // Fingers down: a second one is a pinch (the chart's zoom), which ends the
   // drag where it stands and freezes nothing.
@@ -2148,7 +2152,9 @@ function StripSlider({
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // A press on the tip is the tip's (its asset list, its toggle, its
     // receipts), not the strip's.
-    if ((e.target as Element).closest?.("[data-flow-price-tip], [data-price-heading], [data-flow-scale-label]")) return;
+    const on = e.target as Element;
+    if (on.closest?.("[data-flow-price-tip], [data-price-heading]")) return;
+    onTag.current = on.closest?.("[data-flow-scale-label]") != null;
     if (e.pointerType === "touch") {
       fingers.current.add(e.pointerId);
       if (fingers.current.size > 1) {
@@ -2164,7 +2170,9 @@ function StripSlider({
     pressX.current = e.clientX;
     dragged.current = false;
     if (hand === "read") return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    // Held by the tag until the press drags, so a click stays the tag's.
+    (onTag.current ? on : e.currentTarget).setPointerCapture?.(e.pointerId);
+    if (onTag.current) return;
     if (!freeze && !(hand && e.pointerType === "touch")) onPick(i);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -2174,7 +2182,10 @@ function StripSlider({
     lastX.current = e.clientX;
     const i = nearest(e.clientX);
     if (i == null) return;
-    if (freeze && !dragged.current && Math.abs(e.clientX - (pressX.current ?? e.clientX)) < 5) return;
+    // A finger tapping a small tag moves more than a pointer clicking it.
+    const slack = onTag.current ? (e.pointerType === "touch" ? 8 : 5) : freeze ? 5 : 0;
+    if (!dragged.current && Math.abs(e.clientX - (pressX.current ?? e.clientX)) < slack) return;
+    if (onTag.current && !dragged.current) e.currentTarget.setPointerCapture?.(e.pointerId);
     // The hand closes only once the press drags: at rest the strip shows a
     // crosshair (Miles, 1 Oct 2026).
     if (!dragged.current) setGrabbing(true);
@@ -2186,7 +2197,7 @@ function StripSlider({
     const wasPress = dragging.current && !dragged.current;
     dragging.current = false;
     setGrabbing(false);
-    if (!wasPress) return;
+    if (!wasPress || onTag.current) return;
     const i = nearest(e.clientX);
     if (i == null) return;
     if (freeze) freeze.onTap(i);
@@ -2260,7 +2271,17 @@ function StripSlider({
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onCancel}
-      onLostPointerCapture={onCancel}
+      onLostPointerCapture={(e) => {
+        // A drag from a tag passes the pointer from the tag to the strip.
+        if (e.target === e.currentTarget) onCancel(e);
+      }}
+      onClickCapture={(e) => {
+        // The end of a drag from a tag is no click on it.
+        if (!onTag.current || !dragged.current || e.detail === 0) return;
+        onTag.current = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }}
       onKeyDownCapture={(e) => e.currentTarget.removeAttribute("data-pressed")}
       onBlur={(e) => e.currentTarget.removeAttribute("data-pressed")}
       onKeyDown={mirror ? undefined : onKey}
@@ -2399,6 +2420,8 @@ const scaleText = (s: FlowPriceSeries, v: number) => {
   return s.unitLabel && s.unitLabel !== "USD" ? text.replace(` ${s.unitLabel}`, "") : text;
 };
 
+/** A figure's tag on the chart's scale. The figure in it is a block, so the
+ *  whole tag takes the press that opens its receipt. */
 const SCALE_LABEL =
   "rounded-sm px-1 text-[11px] font-semibold leading-[18px] tabular-nums whitespace-nowrap text-white";
 
@@ -2427,6 +2450,7 @@ function PriceScaleLabel({
       data-anatomy="F19.2"
     >
       <Prov
+        className="block"
         info={s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)}
         value={String(r.point[1])}
       >
@@ -2449,7 +2473,11 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
       data-liq-value={lv[1]}
       data-anatomy="F19.3"
     >
-      <Prov info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400))} value={String(lv[1])}>
+      <Prov
+        className="block"
+        info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400))}
+        value={String(lv[1])}
+      >
         {scaleText(s, lv[1])}
       </Prov>
     </span>
