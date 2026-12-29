@@ -141,19 +141,52 @@ async function sweep(page, press, where) {
   return { count, dead };
 }
 
-/** The event view, opened from the page's first row. */
+/** Opens the rows that open in place: a loan's deadline, a maturity, what has
+ *  happened since the last event. They have no event view. */
+async function openInPlace(page) {
+  const opened = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll("[data-note-shell]:not([data-pane-card]) [data-row-control]")].filter(
+      (r) => r.checkVisibility() && r.getAttribute("aria-expanded") === "false",
+    );
+    rows.forEach((r) => r.click());
+    return rows.length;
+  });
+  if (opened) await page.waitForTimeout(400);
+  return opened;
+}
+
+/** The event view, opened from the page's first event: a press on a part of its
+ *  row that is no figure and no other control, as those take their own presses. */
 async function openView(page, press) {
-  const at = await page.evaluate(async () => {
-    const row = [...document.querySelectorAll("[data-row-control]")].find((r) => r.checkVisibility());
-    if (!row) return null;
+  const { at, on } = await page.evaluate(async () => {
+    const row = [...document.querySelectorAll("[data-pane-card] [data-row-control]")].find((r) => r.checkVisibility());
+    if (!row) return {};
     row.scrollIntoView({ block: "center", behavior: "instant" });
     await new Promise((r) => setTimeout(r, 300));
     const box = row.getBoundingClientRect();
-    return [box.left + box.width / 2, box.top + box.height - 6];
+    const on = [];
+    for (const y of [box.height - 6, box.height / 2, 6])
+      for (const x of [0.5, 0.75, 0.25, 0.95]) {
+        const at = [box.left + box.width * x, box.top + y];
+        const el = document.elementFromPoint(...at);
+        const own = el?.closest("[data-prov-pickable], a, button, [role=button]");
+        if (el && (row.contains(el) || el.contains(row)) && (!own || own === row || own.contains(row))) return { at };
+        on.push(own?.getAttribute("aria-label") ?? el?.tagName ?? "outside the window");
+      }
+    return { on };
   });
-  if (!at) throw new Error("no row opens the event view");
+  if (!at)
+    throw new Error(on ? `the first event's row is covered: ${on.join(", ")}` : "no event's row opens the event view");
   await press(at);
-  await page.locator(VIEW).waitFor({ timeout: 3000 });
+  await page
+    .locator(VIEW)
+    .waitFor({ timeout: 3000 })
+    .catch(async (e) => {
+      const under = await page.evaluate((p) => document.elementFromPoint(...p)?.outerHTML.slice(0, 300), at);
+      throw new Error(
+        `a press on the first event's row opened no event view; under it now: ${under}; ${e.message.split("\n")[0]}`,
+      );
+    });
   await page.waitForTimeout(1200);
 }
 
@@ -173,6 +206,7 @@ for (const engine of asked(ENGINES)) {
         try {
           const it = await open(browser, device, family, name);
           ctx = it.ctx;
+          await openInPlace(it.page);
           take(await sweep(it.page, it.press, "page"));
           if (!counts[0]) dead.push("the page marks no figure");
           if (device === "phone") {
