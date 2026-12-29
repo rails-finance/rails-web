@@ -53,6 +53,28 @@ test("a liquidation's row names what left the Trove, what stayed the owner's and
   assert.match(md, /\| -60 left the Trove, 4\.347193 of it the owner's to claim \| -100,000 cleared \|/);
   const unread = await copyOf("liquidated", ({ reads }) => ({ reads: { ...reads, surplus: {} } }), "no-surplus");
   assert.match(unread, /\| -60 taken \| -100,000 cleared \|/);
+  assert.match(md, /ETH[^\n]* is left over; the wallet that held the Trove can claim it/);
+  assert.match(unread, /ETH was left over for the owner; whether it was claimed could not be checked\./);
+});
+
+test("a liquidated Trove's overview says when its owner claimed the ETH left over", opts, async () => {
+  const md = await copyOf(
+    "liquidated",
+    ({ reads }) => {
+      const [[tx, read]] = Object.entries(reads.surplus);
+      const claimed = { block: 12_600_000, txHash: `0x${"c".repeat(64)}`, timestamp: 1_623_300_000 };
+      const surplus = {
+        [tx]: { ...read, balanceRaw: "0", claimableRaw: "0", claimed: { ...claimed, paidRaw: read.surplusRaw } },
+      };
+      return { reads: { ...reads, surplus } };
+    },
+    "surplus-claimed",
+  );
+  assert.match(
+    md,
+    /The owner [^\n]*LUSD[^\n]*\. 4\.3472[^\n]* ETH was left over, and the owner claimed it on 10 Jun 2021\./,
+  );
+  assert.doesNotMatch(md, /could not be checked|is left over/);
 });
 
 test("a live read that failed: no figure is of a block", opts, async () => {

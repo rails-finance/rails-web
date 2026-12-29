@@ -3,8 +3,8 @@
 // What a reader of a Liquity V1 Trove is warned of: a Trove the chain has
 // closed and the index has open, Recovery Mode, a Trove that can be liquidated
 // now or once the system's ratio rises over its own, redistribution not yet
-// recorded, and ETH an ending left
-// waiting for its owner. The words are content/liquity-v1/event-prose.yaml's
+// recorded, and ETH an ending left waiting for its owner, or may have where
+// that is not read. The words are content/liquity-v1/event-prose.yaml's
 // `position_words`.
 
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -21,6 +21,7 @@ import { recoveryRatioProv, surplusClaimableProv, surplusUsdProv } from "@/lib/l
 import { liquityV1Modal, positionText } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
 import { entireCollateralProv, entireDebtProv, icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
+import type { LiquityV1SurplusUnread } from "@/lib/liquity-v1/surplus-unread";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { H } from "@/lib/shared/explainer-prose";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
@@ -110,12 +111,15 @@ function riskStatements(chain: Chain): ReactNode[] {
 export function LiquityV1PositionNotice({
   chain,
   surplus,
+  surplusUnread = null,
   priceUsd,
 }: {
   /** The live read, on an open life. */
   chain: Chain | null;
   /** What the life's ending left in the surplus pool. */
   surplus: LiquityV1Surplus | null;
+  /** What it may have left, where that read failed. */
+  surplusUnread?: LiquityV1SurplusUnread | null;
   /** The PriceFeed price now, for the surplus's dollar value. */
   priceUsd: number | null;
 }) {
@@ -155,24 +159,26 @@ export function LiquityV1PositionNotice({
             ),
           }),
         ]
-      : chain == null || chain.chainStale
-        ? []
-        : chain.troveStatus === "active"
-          ? [
-              ...riskStatements(chain),
-              ...redistributionWaiting(
-                {
-                  amount: chain.pendingEthReward,
-                  symbol: "ETH",
-                  read: entireCollateralProv(chain.blockNumber, serverReadOf(chain)),
-                },
-                {
-                  amount: chain.pendingLusdReward,
-                  symbol: "LUSD",
-                  read: entireDebtProv(chain.blockNumber, serverReadOf(chain)),
-                },
-              ),
-            ]
-          : supersededStatements(chain);
+      : surplusUnread
+        ? [positionNodes(surplusUnread === "left" ? "surplus_unchecked" : "surplus_unknown")]
+        : chain == null || chain.chainStale
+          ? []
+          : chain.troveStatus === "active"
+            ? [
+                ...riskStatements(chain),
+                ...redistributionWaiting(
+                  {
+                    amount: chain.pendingEthReward,
+                    symbol: "ETH",
+                    read: entireCollateralProv(chain.blockNumber, serverReadOf(chain)),
+                  },
+                  {
+                    amount: chain.pendingLusdReward,
+                    symbol: "LUSD",
+                    read: entireDebtProv(chain.blockNumber, serverReadOf(chain)),
+                  },
+                ),
+              ]
+            : supersededStatements(chain);
   return <PositionNoticeBox said={said} />;
 }
