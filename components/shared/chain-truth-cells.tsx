@@ -287,7 +287,11 @@ export function NoteLine({ label, children }: { label: ReactNode; children: Reac
 
 /** The `notes` slot's frame: short lines under the grid. */
 export function EventNotes({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-1 px-5 py-2">{children}</div>;
+  return (
+    <div className="flex flex-col gap-1 px-5 py-2" data-event-notes="">
+      {children}
+    </div>
+  );
 }
 
 /** Stats a family states as notes in place of cells (an event's terms it did
