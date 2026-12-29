@@ -29,6 +29,7 @@ import {
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { OutOfSentence } from "@/components/shared/in-sentence";
+import { modalOver } from "@/components/shared/use-modal-focus";
 import { OVERLAY_HEADING, RESET_LINK } from "@/lib/shared/ui-grammar";
 
 type MobileSheetMode = "modal" | "live";
@@ -217,6 +218,8 @@ export function MobileSheet({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // A Learn more or another modal opened from the sheet takes its own keys.
+      if (panelRef.current && modalOver(panelRef.current)) return;
       // A press already spent closing an (i) panel inside the sheet
       // (use-escape-close.ts) leaves the sheet open.
       // Only the topmost sheet takes it: a sheet opened from inside another

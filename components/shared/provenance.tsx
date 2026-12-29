@@ -43,6 +43,7 @@ import { LinkedValue } from "@/components/shared/linked-value";
 import { explorerPageOf } from "@/lib/shared/chains";
 import { recordFigure } from "@/lib/shared/drawn-figures";
 import { DustToggle } from "@/components/shared/dust-reserves";
+import { useModalFocus } from "@/components/shared/use-modal-focus";
 import { untracedInputs } from "@/lib/shared/prov-untraced";
 import { notationApplies } from "@/lib/shared/prov-notation";
 import { resolveClass, weakestClass } from "@/lib/shared/prov-class";
@@ -629,6 +630,8 @@ function LadderRung({ cls, name, children }: { cls: ProvClass; name: string; chi
  *  the inspector's own Escape rungs (a modal opened from the popover must not
  *  close the popover with it). */
 function ProvModal({ ariaLabel, onClose, children }: { ariaLabel: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus(dialog);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -650,7 +653,9 @@ function ProvModal({ ariaLabel, onClose, children }: { ariaLabel: string; onClos
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[var(--z-modal-over-popover)] overflow-y-auto"
+      ref={dialog}
+      tabIndex={-1}
+      className="fixed inset-0 z-[var(--z-modal-over-popover)] overflow-y-auto focus:outline-none"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
