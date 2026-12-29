@@ -1,8 +1,8 @@
 /** An event's noun for more than one: "repayments", "supplies". */
 export const pluralNoun = (noun: string): string => (/[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`);
 
-/** The counts a group's name states: the events of its own kind, those of a
- *  second kind it names too, and the rest. */
+/** The counts a group's name states: the events of the kind it is named
+ *  for, those of a second kind it names, and the rest. */
 export interface GroupCounts {
   n: number;
   also?: { n: number; noun: string };

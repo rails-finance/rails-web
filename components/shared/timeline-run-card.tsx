@@ -372,7 +372,7 @@ export function TimelineRunCard({
 
   const memberPlural = memberPluralProp ?? pluralNoun(memberNoun);
   // Its members in words, a second named kind counted by its noun.
-  const countText = groupName(named?.also ? { ...named, other: 0 } : { n: count, other: 0 }, memberNoun, memberPlural);
+  const countText = groupName(named?.also ? named : { n: count, other: 0 }, memberNoun, memberPlural);
 
   // The summed figures are chain-derived aggregates: every addend is a member
   // event's own chain delta, each carrying its own receipt once the run is

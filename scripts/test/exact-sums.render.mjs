@@ -416,6 +416,9 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
     named: { n: 5, also: { n: 1, noun: "liquidation fee" }, other: 0 },
   };
   out.withFee = receiptsOf(h(TimelineRunCard, withFee))[0].info;
+  out.withFeeAndOther = receiptsOf(
+    h(TimelineRunCard, { ...withFee, count: 8, named: { ...withFee.named, other: 2 } }),
+  )[0].info;
   out.rule = {
     said: receiptsOf(h(TimelineRunCard, card))[0].info.summary,
     one,
