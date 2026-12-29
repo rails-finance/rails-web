@@ -501,8 +501,7 @@ export interface MorphoFlowOptions {
   /** The days the page did not ask the oracle about, and those whose read
    *  failed. */
   missed?: ReadonlyMap<number, MorphoDayMiss>;
-  /** No past row's price stands for today's, and one carried between events is
-   *  old after `NEAR_DAYS` (Morpho on Ethereum, Lido Lend). */
+  /** No past row's price stands for today's (Morpho on Ethereum, Lido Lend). */
   nearOnly?: boolean;
 }
 
@@ -884,7 +883,6 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
     dailyPrices,
     ...(roles.borrower && stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
-    ...(o.nearOnly ? { oldAfter: NEAR_DAYS } : {}),
     ...(roles.borrower
       ? {
           priceSource: closes

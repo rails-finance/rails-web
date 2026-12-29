@@ -1130,6 +1130,7 @@ export function Prov({
   symbol,
   echo,
   icon: towed,
+  iconFirst = false,
   className,
   unscoped,
   children,
@@ -1148,6 +1149,9 @@ export function Prov({
    *  tucking under a sibling icon). Rendered after the children behind
    *  data-prov-hidden — decoration, never part of the text capture. */
   icon?: ReactNode;
+  /** The glyph stands before the figure: a price leads with its asset's
+   *  icon, where an amount's follows it. */
+  iconFirst?: boolean;
   /** Extra classes on the wrapper span itself. The load-bearing use is a
    *  responsive hide (header values hand off to the spine at ≥sm): hiding
    *  must land ON this span, not a child — a hidden child leaves the pill
@@ -1248,6 +1252,18 @@ export function Prov({
       <AfterFigure>{towed}</AfterFigure>
     </span>
   ) : null;
+  const drawn =
+    icon && iconFirst ? (
+      <>
+        {iconNode}
+        {children}
+      </>
+    ) : (
+      <>
+        {children}
+        {iconNode}
+      </>
+    );
   // Inside a receipts scope the value is pure content — no click, no underline,
   // no affordance — EXCEPT while the inspector is armed: then the span is a
   // click target that pins its receipt into the popover at the value. Disarmed,
@@ -1305,28 +1321,10 @@ export function Prov({
         {...(DEV ? { "data-prov-covered": "" } : {})}
         {...pickProps}
       >
-        {children}
-        {iconNode}
+        {drawn}
       </span>
     );
-  if (icon)
-    return (
-      <span className={"inline-flex items-center gap-1" + extra}>
-        {children}
-        {iconNode}
-      </span>
-    );
-  if (className)
-    return (
-      <span className={className}>
-        {children}
-        {iconNode}
-      </span>
-    );
-  return (
-    <>
-      {children}
-      {iconNode}
-    </>
-  );
+  if (icon) return <span className={"inline-flex items-center gap-1" + extra}>{drawn}</span>;
+  if (className) return <span className={className}>{drawn}</span>;
+  return <>{drawn}</>;
 }

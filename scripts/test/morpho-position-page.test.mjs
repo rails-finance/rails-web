@@ -315,9 +315,9 @@ test("the samples' lifetime flows are the figures they were", () => {
     return createHash("sha256").update(figures).digest("hex").slice(0, 12);
   };
   assert.deepEqual(Object.fromEntries(["sample", "closed", "repaid", "supply"].map((n) => [n, digest(n)])), {
-    sample: "343b3289aa7d",
-    closed: "9da85c1a568a",
-    repaid: "d875f1a14169",
+    sample: "906f64d4a1f3",
+    closed: "a70bcc3c89df",
+    repaid: "8b81126f3601",
     supply: "95cb9b4f84ce",
   });
 });
