@@ -75,9 +75,9 @@ test("psm: the gold market names its token and its target", { skip }, async () =
   );
 });
 
-test("psm: the swaps are since the last event, and across the events of a run", { skip }, async () => {
+test("psm: the swaps are between the two events, and across the events of a run", { skip }, async () => {
   for (const [id, label] of [
-    ["psm", "Swaps since the last event"],
+    ["psm", "Swaps between the two events"],
     ["psmRun", "Swaps across these events"],
   ]) {
     if ((await page.locator(`#${id} [data-psm-gap]`).count()) === 0) await body(id, "[data-psm-gap]");

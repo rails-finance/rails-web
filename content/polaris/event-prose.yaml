@@ -503,7 +503,7 @@ words:
   psm_gap_net: |-
     Net, at the event's feed
   psm_gap_trades: |-
-    Swaps since the last event
+    Swaps between the two events
   psm_gap_trades_run: |-
     Swaps across these events
   psm_gap_swap: |-
