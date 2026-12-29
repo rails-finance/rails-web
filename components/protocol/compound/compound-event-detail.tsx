@@ -141,6 +141,8 @@ export function useCompoundCells({
     ...(ctx.quoteUsd != null ? { quoteUsd: ctx.quoteUsd } : {}),
   };
   const balanceRead = useCompoundBalanceRead();
+  // A row that states no balance after it has none on its way.
+  const unreadText = ctx.baseUnsettled ? unreadBalanceText(balanceRead) : "Not read";
   const baseSym = m.baseSymbol;
   const at = `this event`;
 
@@ -294,6 +296,8 @@ export function useCompoundCells({
       if (chain[1]) lines[side] = chain[1];
       continue;
     }
+    // Without the base's balance, neither a debt nor a lent balance is ruled out.
+    const unreadBase = baseAfter == null;
     direct[side] = {
       kind: "ledger",
       side,
@@ -305,7 +309,10 @@ export function useCompoundCells({
       value:
         side === "collateral" && ledgerState === "absent"
           ? { unread: unreadBalanceTip(flowsRead, settled, unscaled) }
-          : { none: side === "debt" && ctx.baseUnsettled ? unreadBalanceText(balanceRead) : "None" },
+          : { none: unreadBase ? unreadText : "None" },
+      ...(unreadBase && !ctx.baseUnsettled && side === "debt"
+        ? { sub: [{ content: "The event states no balance after it.", changed: false }] }
+        : {}),
     };
   }
   const statCells = useStatCells(chainStats);
@@ -408,7 +415,7 @@ export function useCompoundCells({
               : { info: collChangeProv({ ...coords, asset: undefined }), delta: ctx.assetsDelta },
             rates,
             absorb: absorbRead,
-            unsettled: unreadBalanceText(balanceRead),
+            unsettled: unreadText,
             unlisted,
           })
         : undefined;
