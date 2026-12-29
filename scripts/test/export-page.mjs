@@ -126,8 +126,9 @@ export async function copies(entry, prefix, engine = "chromium") {
     /** The copy of the event `id` on the page `saved` mounts, taken from its
      *  menu beside the open pane, its rules checked, with the words the row
      *  says from the press on. The pane opens on its chart, so the press makes
-     *  the reads Figures makes; `figures` opens Figures first. */
-    async eventCopyOf(name, saved, id, { figures = false } = {}) {
+     *  the reads Figures makes; `figures` opens Figures first; `refused`: the
+     *  clipboard refuses the first press. */
+    async eventCopyOf(name, saved, id, { figures = false, refused = false } = {}) {
       const { ctx, page } = await openPage(browser, { html: shell(css), js });
       page.setDefaultTimeout(20_000);
       await page.evaluate((x) => window.probe.mount(x), saved);
@@ -143,6 +144,12 @@ export async function copies(entry, prefix, engine = "chromium") {
       }
       await menu.click();
       const item = page.locator('[data-menu-item="copy-for-llm"]').first();
+      if (refused) {
+        await page.evaluate(() => (window.probe.refuse = true));
+        await item.click();
+        await item.getByText("Not copied. Press again.").waitFor();
+        await page.evaluate(() => (window.probe.refuse = false));
+      }
       await item.click();
       const says = [await item.innerText()];
       const early = await page.evaluate(() => window.probe.copied.length);

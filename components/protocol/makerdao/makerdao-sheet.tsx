@@ -170,7 +170,13 @@ export function useMakerReads(ctx: MakerDAOContext, block: number | undefined, o
   const own = useMakerIlkAt(ask ? ctx.ilk : null, ask ? [block] : []);
   if (block == null || !statesVault(ctx)) return [];
   const state = heldPage || own?.reads.has(block) ? "held" : own ? "failed" : "out";
-  return [{ what: `${ctx.ilk}'s price, minimum ratio and minimum debt at this block`, state }];
+  return [
+    {
+      what: `${ctx.ilk}'s price, minimum ratio and minimum debt at this block`,
+      gives: "the collateral's dollars, the collateral ratio, the liquidation price and the limits",
+      state,
+    },
+  ];
 }
 
 /** The debt before the event, and after the previous one, in every digit. */

@@ -43,8 +43,20 @@ export function useSparkEventState(a: SparkStateArgs): {
   });
   if (!here) return { status: "off", reads: [] };
   const reads: CardRead[] = [
-    { what: "the account's position at this event", state: aaveReadState(here) },
-    ...(prev ? [{ what: "the account's position at the previous event", state: aaveReadState(prev) }] : []),
+    {
+      what: "the account's position at this event",
+      gives: "its dollar totals, health factor and limits",
+      state: aaveReadState(here),
+    },
+    ...(prev
+      ? [
+          {
+            what: "the account's position at the previous event",
+            gives: "the interest and price changes since then",
+            state: aaveReadState(prev),
+          },
+        ]
+      : []),
   ];
   if (here.status === "unavailable") return { status: "unavailable", lasting: here.lasting, reads };
   if (here.status !== "ready") return { status: here.status, reads };

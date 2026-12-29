@@ -215,7 +215,9 @@ export function AaveFamilyEmodeSwitchCard({
   const sep = (protocol === "spark" ? SPARK_HEAD_WORDS : V3_HEAD_WORDS).sep;
 
   const slots: EventCardSlots = {
-    reads: here ? [{ what: "the account's position at this event", state: aaveReadState(here) }] : [],
+    reads: here
+      ? [{ what: "the account's position at this event", gives: "its health factors", state: aaveReadState(here) }]
+      : [],
     event: {
       id: event.id,
       family: persistPrefix,

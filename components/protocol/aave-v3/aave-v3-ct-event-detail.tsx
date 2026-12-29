@@ -1019,9 +1019,19 @@ export function useAaveV3EventBody({
       !market || feeOf || (active && state == null)
         ? []
         : [
-            { what: "the account's position at this event", state: aaveReadState(state) },
+            {
+              what: "the account's position at this event",
+              gives: "its dollar totals, health factor and limits",
+              state: aaveReadState(state),
+            },
             ...(previous
-              ? [{ what: "the account's position at the previous event", state: aaveReadState(prevState) }]
+              ? [
+                  {
+                    what: "the account's position at the previous event",
+                    gives: "the interest and price changes since then",
+                    state: aaveReadState(prevState),
+                  },
+                ]
               : []),
           ],
     prices: priceChips(pricePills),

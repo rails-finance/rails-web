@@ -92,7 +92,8 @@ import {
 } from "@/components/shared/event-sheet";
 import { sentByOther, type SentFacts } from "@/lib/shared/external-actor";
 import { ExplainerLeadOnTitleContext } from "@/components/shared/explainer-lead-context";
-import { COPY_WAIT_SECONDS, eventCopy, eventCount, type CardRead } from "@/lib/shared/event-copy";
+import { eventCopy, eventCount, type CardRead } from "@/lib/shared/event-copy";
+import { wholeCopy } from "@/lib/shared/whole-copy";
 import { useCopiedEvent } from "@/components/shared/event-copy-context";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { splitFirstSentence } from "@/lib/shared/explainer-prose";
@@ -281,17 +282,6 @@ function NoParts() {
 
 /** A card with no figures but its notes: a group while its sheet is read. */
 const notesAlone = (sheet: EventSheet | null | undefined, cells: EventCells) => sheet === undefined && "none" in cells;
-
-/** The event's copy once its reads have answered, or as it stands when the
- *  wait is up. */
-async function wholeCopy(now: { readonly current: () => { text: string; whole: boolean } }): Promise<string> {
-  const until = Date.now() + COPY_WAIT_SECONDS * 1000;
-  for (;;) {
-    await new Promise((go) => setTimeout(go, 100));
-    const { text, whole } = now.current();
-    if (whole || Date.now() >= until) return text;
-  }
-}
 
 /** The slots an opened card states: one it leaves undefined is the closed card's. */
 const definedOf = (opened: EventCardOpened | null): EventCardOpened =>

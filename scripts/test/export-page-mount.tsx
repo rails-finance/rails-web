@@ -28,12 +28,21 @@ export function probeCopy<Saved>(
   const copied: string[] = [];
   // `?clipboard`: the browser's.
   if (!location.search.includes("clipboard"))
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => void copied.push(t) } });
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (t: string) => {
+          if (probe.refuse) throw new Error("refused");
+          copied.push(t);
+        },
+      },
+    });
   window.fetch = async (input) => {
     asked.push(String(input));
     return new Response("", { status: 404 });
   };
-  (window as unknown as { probe: unknown }).probe = {
+  const probe = {
+    /** The clipboard takes nothing while set. */
+    refuse: false,
     asked,
     copied,
     mount(saved: Saved) {
@@ -54,4 +63,5 @@ export function probeCopy<Saved>(
       );
     },
   };
+  (window as unknown as { probe: unknown }).probe = probe;
 }

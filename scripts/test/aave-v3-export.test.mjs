@@ -176,11 +176,11 @@ test("an e-mode change is told in its place, and the counts are the events'", ()
 });
 
 /** The copy of the fixture's `at`th event, its position read answered or out. */
-async function eventAt(at, { read = true, figures } = {}) {
+async function eventAt(at, { read = true, figures, refused } = {}) {
   const { saved, read: page } = await served("sample");
   const positionStates = read ? fixtureStates(page.events, page.chain, page.flows, []) : {};
   const name = `sample-${at}${read ? "" : "-unread"}${figures ? "-open" : ""}`;
-  return eventCopyOf(name, { ...saved, positionStates }, page.events[at].id, { figures });
+  return eventCopyOf(name, { ...saved, positionStates }, page.events[at].id, { figures, refused });
 }
 
 test("one event's copy makes the reads Figures makes, and is the same once they are held", opts, async () => {
@@ -200,9 +200,18 @@ test("one event's copy makes the reads Figures makes, and is the same once they 
   }
 });
 
+test("a press after one the clipboard refused copies at once what is held", opts, async () => {
+  const { md, waited } = await eventAt(6, { refused: true });
+  assert.equal(waited, false);
+  assert.match(md, /\*\*Health factor:\*\* 2\.15/);
+});
+
 test("one event whose position reads failed names them, and states no total as 0", opts, async () => {
   const { md } = await eventAt(6, { read: false });
-  assert.match(md, /The read of the account's position at this event failed/);
+  assert.match(
+    md,
+    /The read of the account's position at this event failed, so its dollar totals, health factor and limits are missing here\./,
+  );
   assert.match(md, /The read of the account's position at the previous event failed/);
   assert.doesNotMatch(section(md, "Figures"), /\*\* 0\b/);
 });

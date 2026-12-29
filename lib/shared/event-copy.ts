@@ -15,6 +15,7 @@ import { notesMarkdown, type ExportedNote } from "@/lib/shared/export-sentences"
 import type { TellEvent } from "@/lib/shared/export-page";
 import { fmtUtc } from "@/lib/shared/position-markdown";
 import { sheetMarkdown } from "@/lib/shared/sheet-markdown";
+import { COPY_WAIT_SECONDS } from "@/lib/shared/whole-copy";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -81,9 +82,11 @@ export function eventCopyMarkdown(
 }
 
 /** A read an event's figures or sentences need: what it reads, as a noun
- *  ("the account's position at this event"), and how it stands. */
+ *  ("the account's position at this event"), what of the copy comes from it
+ *  ("its dollar totals, health factor and limits"), and how it stands. */
 export interface CardRead {
   what: string;
+  gives: string;
   state: "out" | "held" | "failed";
 }
 
@@ -91,14 +94,11 @@ export interface CardRead {
 export const eventCount = (pane: { total: number; at: { uncounted?: true } | null } | undefined): number | undefined =>
   pane && !pane.at?.uncounted && pane.total > 0 ? pane.total : undefined;
 
-/** How long a copy waits for an event's reads. */
-export const COPY_WAIT_SECONDS = 15;
-
-const missing = ({ what, state }: CardRead): string[] =>
+const missing = ({ what, gives, state }: CardRead): string[] =>
   state === "held"
     ? []
     : [
-        `${state === "failed" ? `The read of ${what} failed` : `The read of ${what} had not answered after ${COPY_WAIT_SECONDS} seconds`}, so what it states is missing here.`,
+        `${state === "failed" ? `The read of ${what} failed` : `The read of ${what} had not answered after ${COPY_WAIT_SECONDS} seconds`}, so ${gives} are missing here.`,
       ];
 
 type Card = Pick<EventCopyInput, "of" | "url" | "sheet" | "cells" | "learnMore"> & { reads: readonly CardRead[] };
