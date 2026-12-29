@@ -30,6 +30,16 @@ process.stdout.write(
       row("C", { none: "—", why: "One reason." }),
       row("D", { none: "—" }),
     ]),
+    unstated: copied([
+      row("A", { none: "Not shown for past events" }, { absent: NEEDS }),
+      row("B", { none: "Not shown for past events" }),
+      row("C", { none: "Not shown for past events" }, { absent: NEEDS }),
+      row("D", { none: "Not shown for past events" }),
+    ]),
+    pair: copied([
+      row("A", { none: "Not shown for past events" }, { absent: NEEDS }),
+      row("B", { none: "Not shown for past events" }),
+    ]),
     comma: copied([row("Penalty, Earn Pool", { none: "Not read" }), row("B", { none: "Not read" })]),
   }),
 );

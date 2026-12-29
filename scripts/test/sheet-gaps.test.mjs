@@ -45,6 +45,17 @@ test("a reason goes only with the rows that give it", () => {
   ]);
 });
 
+test("a row with no stated reason joins only others with none, and is given no other row's", () => {
+  assert.deepEqual(got.unstated, [
+    "- **Not shown for past events:** A, C. They need the factor at the event's block, which this page does not read.",
+    "- **Not shown for past events:** B, D.",
+  ]);
+  assert.deepEqual(got.pair, [
+    "- **A:** Not shown for past events — What A measures.",
+    "- **B:** Not shown for past events — What B measures.",
+  ]);
+});
+
 test("a name with a comma in it is told from the next", () => {
   assert.deepEqual(got.comma, ["- **Not read:** Penalty, Earn Pool; B."]);
 });

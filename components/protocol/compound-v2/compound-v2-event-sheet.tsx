@@ -507,7 +507,6 @@ export function useCompoundV2Sheet({
         key: `collateral-factor-${b.symbol}`,
         label: fillText(COMPOUND_V2_WORDS.sheet_collateral_factor, { market_symbol: b.symbol }),
         tip: fillText(COMPOUND_V2_WORDS.tip_collateral_factor, { market_symbol: b.symbol }),
-        absent: W.sheet_unread_why,
         value: unread,
       }));
     return {
