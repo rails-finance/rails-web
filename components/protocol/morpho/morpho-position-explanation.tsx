@@ -130,7 +130,7 @@ export function morphoLiquidationSaid(
 ): { title: string; text: string } | null {
   if (!chain || !(chain.currentDebt > 0)) return null;
   if (pastLiquidationLine(chain.healthFactor)) return { title: PAST_LINE_TITLE, text: pastText(chain) };
-  return ltvLine(chain) ? { title: positionWords("penalty_title"), text: penaltyText(chain) } : null;
+  return hasLtv(chain) ? { title: positionWords("penalty_title"), text: penaltyText(chain) } : null;
 }
 
 /** The events another account ran. `leadName`: the leading actor's ENS name. */
@@ -453,10 +453,14 @@ export function MorphoClosedPositionExplanation({
 
 // ── the overview's note: the lines the position page keeps under its summary ──
 
+/** The live read has a loan-to-value to state. */
+const hasLtv = (chain: MorphoChainPositionResponse): boolean =>
+  chain.currentDebt > 0 && chain.maxBorrow > 0 && chain.ltv != null && chain.ltv > 0;
+
 /** The loan-to-value against the market's LLTV; null where the read gives
  *  none. */
 function ltvLine(chain: MorphoChainPositionResponse): ReactNode | null {
-  if (!(chain.currentDebt > 0 && chain.maxBorrow > 0 && chain.ltv != null && chain.ltv > 0)) return null;
+  if (!hasLtv(chain) || chain.ltv == null) return null;
   const coords = {
     marketId: chain.marketId,
     marketLabel: marketLabel(chain.loanSymbol, chain.collateralSymbol, chain.lltv === 0),
