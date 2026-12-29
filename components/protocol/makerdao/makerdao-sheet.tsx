@@ -64,7 +64,7 @@ import {
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
-import { numberText } from "@/lib/utils/format";
+import { decimalSub, exactAbs, numberText } from "@/lib/utils/format";
 
 /** The events whose row states the vault's balances. */
 const STATED = new Set<MakerDAOContext["eventType"]>(["frob", "grab", "fork-in", "fork-out", "give"]);
@@ -173,6 +173,13 @@ export function useMakerReads(ctx: MakerDAOContext, block: number | undefined, o
   return [{ what: `${ctx.ilk}'s price, minimum ratio and minimum debt at this block`, state }];
 }
 
+/** The debt before the event, and after the previous one, in every digit. */
+function debtSteps(ctx: MakerDAOContext, before: number, last: number) {
+  const b = decimalSub(ctx.debtAfter!, ctx.debtChange ?? "0");
+  const l = b && decimalSub(b, ctx.interestSincePrevious ?? "0");
+  return { debtBefore: exactAbs(b, before), debtLast: exactAbs(l, last) };
+}
+
 /** The sheet; undefined where the cells stand: an auction marker, or a row whose
  *  running figures did not load, or the ilk read at its block is not on hand.
  *  The page reads the ilk for each row of a short history. A row of a longer
@@ -215,6 +222,13 @@ export function useMakerSheet(
     const debtMove = Number(ctx.debtChange) || 0;
     const debtBefore = debtAfter - debtMove;
     const interest = Number(ctx.interestSincePrevious) || 0;
+    // Each balance in every digit of the decimal strings it is worked out from.
+    const exact = {
+      inkAfter: exactAbs(ctx.inkAfter),
+      inkBefore: exactAbs(decimalSub(ctx.inkAfter!, ctx.dink ?? "0"), inkBefore),
+      debtAfter: exactAbs(ctx.debtAfter),
+      ...debtSteps(ctx, debtBefore, debtBefore - interest),
+    };
     const hasPrev = !ctx.isOpen;
 
     const TIP = {
@@ -293,7 +307,7 @@ export function useMakerSheet(
       collCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo },
+        amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo, value: exact.inkBefore },
         tip: TIP.collLast,
       });
     const collSide: SheetSide = {
@@ -305,7 +319,7 @@ export function useMakerSheet(
           ? {
               key: "before",
               label: SHEET_WORDS.before,
-              amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo },
+              amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo, value: exact.inkBefore },
               usd:
                 price != null
                   ? usdCell(collUsdAt("Collateral just before this event", inkBefore, price, coords))
@@ -315,7 +329,7 @@ export function useMakerSheet(
           : undefined,
       rows: collRows,
       total: totals.collateral,
-      totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterInfo },
+      totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterInfo, value: exact.inkAfter },
       totalTip: TIP.collTotal,
     };
 
@@ -349,6 +363,7 @@ export function useMakerSheet(
           text: fmtDai(debtLast),
           symbol: debtSym,
           info: debtLastProv(debtSym, coords, ctx),
+          value: exact.debtLast,
         },
         usd: usdCell(faceUsd(debtSym, "Debt after the previous event", debtLast)),
         tip: TIP.debtLast,
@@ -367,6 +382,7 @@ export function useMakerSheet(
               amount: {
                 text: fmtDai(interest),
                 symbol: debtSym,
+                value: exactAbs(ctx.interestSincePrevious),
                 info: interestSincePreviousProv(debtSym, coords, ctx),
               },
               usd: { ...faceParts(interest), info: interestSincePreviousProv(debtSym, coords, ctx) },
@@ -384,14 +400,14 @@ export function useMakerSheet(
           ? {
               key: "before",
               label: SHEET_WORDS.before,
-              amount: { text: fmtDai(debtBefore), symbol: debtSym, info: debtBeforeInfo },
+              amount: { text: fmtDai(debtBefore), symbol: debtSym, info: debtBeforeInfo, value: exact.debtBefore },
               usd: usdCell(faceUsd(debtSym, "Debt just before this event", debtBefore)),
               tip: TIP.debtBefore,
             }
           : undefined,
       rows: debtRows,
       total: totals.debt,
-      totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterInfo },
+      totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterInfo, value: exact.debtAfter },
       totalTip: TIP.debtTotal,
     };
 

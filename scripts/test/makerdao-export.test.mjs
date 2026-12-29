@@ -108,6 +108,11 @@ test("one event's copy: the words the page's copy gives it, its figures and its 
   for (const at of [1, 2, 5]) sameEvent((await event(at)).md, page[at]);
 });
 
+test("one event's balances keep every digit", opts, async () => {
+  const debt = section((await event(5)).md, "Figures").split("### Debt")[1];
+  assert.match(debt, /\*\*Before this event:\*\* 104,334\.\d{6,} DAI/);
+});
+
 test("one event whose read failed names it", opts, async () => {
   const { md } = await event(
     -1,
