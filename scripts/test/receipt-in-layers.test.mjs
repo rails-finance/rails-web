@@ -11,7 +11,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
-const [chromium, webkit, js, css] = await Promise.all([
+const [chromium, webkit, SCRIPT, css] = await Promise.all([
   launch(),
   launch("webkit"),
   bundle("receipt-in-layers.dom.tsx"),
@@ -40,7 +40,7 @@ const press = async (page, key) => {
   await page.keyboard.press(key);
   await settle(page);
 };
-const open = async (engine, name) => {
+const open = async (engine, name, js = SCRIPT) => {
   const { layer, viewport } = LAYERS[name];
   const { ctx, page } = await openPage(engine, { html: shell(css), js, viewport });
   await page.evaluate((n) => window.t.mount(n), name);
@@ -80,6 +80,28 @@ const read = (page, layer) =>
     },
     [RECEIPT, layer],
   );
+/** The place among the layer's stops, by the page's order, each Tab lands on:
+ *  once round from the first, and once back. */
+const walk = async (page, layer, press) => {
+  const at = () =>
+    page.evaluate((layer) => {
+      const el = document.querySelector(layer);
+      const stops = [...el.querySelectorAll("button, [href], input, [tabindex]")].filter(
+        (f) =>
+          !f.disabled && f.tabIndex >= 0 && f.getClientRects().length && getComputedStyle(f).visibility !== "hidden",
+      );
+      return [stops.length, stops.indexOf(document.activeElement)];
+    }, layer);
+  await page.focus(".prov-inspect-pop");
+  // On from the receipt to the layer's first stop.
+  const [count] = await at();
+  for (let i = 0; i <= count && (await at())[1] !== 0; i++) await press(page, "Tab");
+  const forward = [(await at())[1]];
+  for (let i = 0; i < count; i++) forward.push((await press(page, "Tab"), (await at())[1]));
+  const back = [];
+  for (let i = 0; i < count; i++) back.push((await press(page, "Shift+Tab"), (await at())[1]));
+  return { count, forward, back };
+};
 /** A finger down on `on`, moved by each step, and lifted unless `hold`. */
 const drag = (page, on, steps, hold = false) =>
   page.evaluate(
@@ -112,18 +134,31 @@ for (const [engineName, engine] of [
   const opts = { skip: engine ? false : `no ${engineName}` };
   for (const name of Object.keys(LAYERS))
     test(
-      `${engineName}, ${name}: the receipt is in the layer, whole, and Tab and Escape keep to it`,
+      `${engineName}, ${name}: the receipt is in the layer, whole, and Tab and Escape go round it`,
       opts,
       async () => {
         const { ctx, page, layer, figure } = await open(engine, name);
         await openReceipt(page, figure);
         const at = await read(page, layer);
         assert.deepEqual([at.inLayer, at.whole, at.focus], [true, true, "receipt"], JSON.stringify(at));
-        for (const key of ["Tab", "Shift+Tab"])
-          for (let i = 0; i < 10; i++) {
-            await press(page, key);
-            assert.notEqual((await read(page, layer)).focus, "out", `${key} ${i + 1}`);
+        // Round a modal, every stop once, in order and back. A live sheet leaves
+        // Tab to the browser, which goes on out of it.
+        if (name !== "live") {
+          const { count, forward, back } = await walk(page, layer, press);
+          assert.ok(count > 3, `${count} stops`);
+          const all = [...Array(count).keys()];
+          assert.deepEqual(forward, [...all, 0]);
+          assert.deepEqual(back, [...all].reverse());
+        } else if (engineName === "Chromium") {
+          await press(page, "Tab");
+          assert.equal((await read(page, layer)).focus, "layer", "the receipt's first control");
+          let out = false;
+          for (let i = 0; i < 20 && !out; i++) {
+            await press(page, "Tab");
+            out = (await read(page, layer)).focus === "out";
           }
+          assert.ok(out, "Tab leaves a sheet the page stays in use behind");
+        }
         // The class modal opens over the receipt.
         await page.focus(`${RECEIPT} .prov-rrow-dots`);
         await press(page, "Enter");
@@ -301,6 +336,19 @@ for (const [engineName, engine] of [
     );
     await press(page, "Escape");
     assert.equal(await page.$(RECEIPT), null);
+    await ctx.close();
+  });
+
+  // Safari before 17: a layer that slides would take the receipt with it.
+  test(`${engineName}: without a top layer, a sliding layer's receipt is drawn on the page, whole`, opts, async () => {
+    const { ctx, page, layer, figure } = await open(
+      engine,
+      "new",
+      `delete HTMLElement.prototype.showPopover;${SCRIPT}`,
+    );
+    await openReceipt(page, figure);
+    const at = await read(page, layer);
+    assert.deepEqual([at.inLayer, at.whole], [false, true]);
     await ctx.close();
   });
 }

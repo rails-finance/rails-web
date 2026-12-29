@@ -111,6 +111,29 @@ for (const engine of ["chromium", "webkit"])
           await ctx.close();
         });
 
+      // Safari before 17 has no `showPopover`.
+      await t.test("without a top layer, the receipt is in the panel and over it", async () => {
+        const { ctx, page } = await openPage(browser, { html, js: `delete HTMLElement.prototype.showPopover;${js}` });
+        await page.evaluate(() => window.probe.arm());
+        await page.click(link("page"));
+        await page.click(FIGURE);
+        await settle(page);
+        const seen = await page.evaluate(
+          ([RECEIPT, PANEL]) => {
+            const el = document.querySelector(RECEIPT);
+            const r = el.getBoundingClientRect();
+            return [
+              el.closest(PANEL) != null,
+              el.contains(document.elementFromPoint(r.left + 12, r.top + 12)),
+              document.activeElement === el,
+            ];
+          },
+          [RECEIPT, PANEL],
+        );
+        assert.deepEqual(seen, [true, true, true]);
+        await ctx.close();
+      });
+
       await t.test("the panel closed with its receipt open takes the receipt with it", async () => {
         const { ctx, page } = await openPage(browser, { html, js });
         await page.evaluate(() => window.probe.arm());
