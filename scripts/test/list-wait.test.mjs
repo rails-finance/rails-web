@@ -1,0 +1,136 @@
+// The line that says why a list's filter has no answer yet
+// (components/shared/list-wait.tsx) has room of its own: it meets no control
+// and no card, and the rows move once, as the wait begins. Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, stylesheet } from "./dom-harness.mjs";
+
+const [browser, webkit, js, css] = await Promise.all([
+  launch(),
+  launch("webkit"),
+  bundle("list-wait.dom.tsx"),
+  stylesheet(["../components", "../lib"]),
+]);
+test.after(() => Promise.all([browser?.close(), webkit?.close()]));
+const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+const SLOW = { why: "slow" };
+const BUSY = () => ({ why: "busy", until: Date.now() + 60_000 });
+const QUEUED = { why: "queued", own: true };
+
+async function open(on, { width, pane, notice = false }) {
+  const { page, ctx } = await openPage(on, { html, js, viewport: { width, height: 900 } });
+  await page.evaluate(([p, n]) => window.t.mount(p, n), [pane, notice]);
+  await page.waitForSelector("[data-event-id]");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.t.filter("borrow"));
+  await page.waitForTimeout(700);
+  return { page, ctx };
+}
+/** Each control and card the line's box meets, and each control over which it
+ *  is the thing pressed. */
+const met = (page) =>
+  page.evaluate(() => {
+    const line = document.querySelector("[data-timeline-wait]");
+    const box = line.getBoundingClientRect();
+    const others = [
+      ...document.querySelectorAll("button, a, input, #notice, [data-event-id], [data-spine-list]"),
+    ].filter((e) => !line.contains(e) && e.checkVisibility({ visibilityProperty: true }));
+    const over = others.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return (
+        r.width && r.height && r.top < box.bottom && r.bottom > box.top && r.left < box.right && r.right > box.left
+      );
+    });
+    const taken = others.filter((e) => {
+      const r = e.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return top && line.contains(top);
+    });
+    return {
+      over: over.map((e) => e.outerHTML.slice(0, 80)),
+      taken: taken.length,
+      controls: others.filter((e) => e.matches("button")).length,
+      spills: line.scrollHeight > line.offsetHeight || line.scrollWidth > line.offsetWidth,
+    };
+  });
+const cardTop = (page, id = "e37") =>
+  page.evaluate((x) => document.querySelector(`[data-event-id="${x}"]`).getBoundingClientRect().top, id);
+
+for (const pane of [true, false])
+  for (const width of [360, 390, 768, 1280])
+    test(
+      `the wait's line meets nothing at ${width}, ${pane ? "beside a pane" : "with no pane"}`,
+      { skip: !browser },
+      async () => {
+        for (const notice of [false, true]) {
+          const { page, ctx } = await open(browser, { width, pane, notice });
+          const was = await cardTop(page);
+          await page.evaluate((w) => window.t.wait(w), SLOW);
+          const moved = await cardTop(page);
+          assert.ok(moved > was, "the rows make room");
+          for (const [wait, wide] of [
+            [SLOW, 0],
+            [BUSY(), 0],
+            [QUEUED, 0],
+            // Three lines and more.
+            [QUEUED, 150],
+          ]) {
+            await page.evaluate(
+              ([w, px]) => {
+                window.t.wait(w);
+                document.querySelector("[data-timeline-wait]").style.width = px ? `${px}px` : "";
+              },
+              [wait, wide],
+            );
+            const at = await met(page);
+            assert.deepEqual([at.over, at.taken, at.spills], [[], 0, false], `${wait.why} ${wide} ${notice}`);
+            assert.ok(at.controls > 0);
+            if (!wide) assert.equal(await cardTop(page), moved, `${wait.why}: the rows stand`);
+          }
+          await page.evaluate((w) => {
+            document.querySelector("[data-timeline-wait]").style.width = "";
+            window.t.wait(w);
+          }, SLOW);
+          await page.locator("[data-timeline-wait] button").click();
+          assert.equal(await page.evaluate(() => window.t.presses()), 1);
+          // The answer lands: the room stays until the filter changes.
+          await page.evaluate(() => window.t.wait(null));
+          assert.equal(await cardTop(page), moved);
+          assert.equal(await page.locator("[data-timeline-wait] button").count(), 0);
+          await page.evaluate(() => window.t.filter("borrow"));
+          assert.equal(await page.locator("[data-timeline-wait]").count(), 0);
+          await ctx.close();
+        }
+      },
+    );
+
+for (const [name, on] of [
+  ["Chromium", browser],
+  ["WebKit", webkit],
+])
+  for (const pane of [true, false])
+    test(
+      `${name}: a reader who scrolled keeps their rows as the wait begins, ${pane ? "beside a pane" : "with no pane"}`,
+      { skip: !on },
+      async () => {
+        for (const by of [60, 900]) {
+          const { page, ctx } = await open(on, { width: 390, pane });
+          await page.mouse.move(200, 600);
+          await page.mouse.wheel(0, by);
+          await page.waitForTimeout(500);
+          const id = await page.evaluate(
+            () =>
+              [...document.querySelectorAll("[data-event-id]")].find((e) => e.getBoundingClientRect().top > 300).dataset
+                .eventId,
+          );
+          const was = await cardTop(page, id);
+          await page.evaluate((w) => window.t.wait(w), SLOW);
+          await page.waitForTimeout(400);
+          assert.ok(Math.abs((await cardTop(page, id)) - was) <= 1, `${by}: ${was} to ${await cardTop(page, id)}`);
+          await page.evaluate(() => window.t.wait(null));
+          await page.waitForTimeout(400);
+          assert.ok(Math.abs((await cardTop(page, id)) - was) <= 1, `${by}: after`);
+          await ctx.close();
+        }
+      },
+    );

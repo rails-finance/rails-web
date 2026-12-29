@@ -214,6 +214,7 @@ import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-met
 import { TryAgain } from "@/components/shared/try-again";
 import { AskAgain, WaitLine, WaitWords } from "@/components/shared/ask-again";
 import { stillOut } from "@/lib/shared/waited-read";
+import { ListWait } from "@/components/shared/list-wait";
 import { notYet, rowWaitWords, waitHook, type ReadWait } from "@/lib/shared/read-wait";
 
 // The small-print register a pinned/not-found notice draws in — the same
@@ -303,26 +304,6 @@ function EventReadFailedNotice({ again, wait }: { again?: () => void; wait?: Rea
           <span className="text-foreground">This event could not be read.</span> Reload to try again.
         </p>
       )}
-    </div>
-  );
-}
-
-/** Why what the list is being read for is not here yet: over the rows, in the
- *  space above them, or a line of its own where a notice stands there. */
-function ListWait({ wait, ask, children }: { wait: ReadWait; ask: () => void; children: ReactNode }) {
-  return (
-    <div
-      className="pointer-events-none relative z-20 h-0 not-first:h-auto not-first:[&>p]:static"
-      data-prov-exempt=""
-      data-timeline-wait=""
-    >
-      <p className="absolute inset-x-0 bottom-1.5 text-center text-sm text-rb-500 max-sm:text-xs">
-        <span className="pointer-events-auto rounded bg-[var(--spine-ground,var(--background))] px-2">
-          <WaitLine wait={wait} ask={ask}>
-            {children}
-          </WaitLine>
-        </span>
-      </p>
     </div>
   );
 }
@@ -1799,6 +1780,7 @@ function ChainTruthTimelineBody({
   // A history that was not read cannot say the event is not in it, however the
   // landing ended.
   const landingWait = useEventWait(placed, landingFailedId ?? landingWantedId);
+  const eventWaits = landingWantedId != null && stillOut(landingWait);
   const pinWait = useEventWait(placed, pinnedId);
   const unreadLanding = landingFailedId ?? (retryHistory ? landingNotFoundId : null);
 
@@ -3336,8 +3318,12 @@ function ChainTruthTimelineBody({
   // — a pinned page has nothing in common with it: no toolbar (nothing to
   // filter), no runs (the spec is bypassed), no window.
   if (pinnedId) {
-    const pinnedWaits = pinWait && stillOut(pinWait) && (
-      <ListWait wait={pinWait} ask={() => placed?.pressEvent(pinnedId)}>
+    const pinnedWaits = (
+      <ListWait
+        wait={pinWait && stillOut(pinWait) ? pinWait : null}
+        ask={() => placed?.pressEvent(pinnedId)}
+        asked={pinnedId}
+      >
         This event is not read yet.
       </ListWait>
     );
@@ -3640,15 +3626,13 @@ function ChainTruthTimelineBody({
                 }}
               />
             )}
-            {landingWantedId && landingWait && stillOut(landingWait) ? (
-              <ListWait wait={landingWait} ask={() => placed?.pressEvent(landingWantedId)}>
-                The event this page opens on is not read yet.
-              </ListWait>
-            ) : tl.reach === "reading" && placed?.filterWait ? (
-              <ListWait wait={placed.filterWait} ask={placed.retryFilter}>
-                The filtered events are not read yet.
-              </ListWait>
-            ) : null}
+            <ListWait
+              wait={eventWaits ? landingWait! : tl.reach === "reading" ? (placed?.filterWait ?? null) : null}
+              ask={() => (eventWaits ? placed?.pressEvent(landingWantedId!) : placed?.retryFilter())}
+              asked={tl.filterKey}
+            >
+              {eventWaits ? "The event this page opens on is not read yet." : "The filtered events are not read yet."}
+            </ListWait>
             {/* The month being loaded: a skeleton sized from its days, under its
           label, in place of the rows (0019, amendment 2026-09-24, rule 3). */}
             {segments?.loading != null ? (
