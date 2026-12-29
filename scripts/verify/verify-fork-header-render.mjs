@@ -280,7 +280,7 @@ const asymmetryFolder = async (page) => {
   const figures = page.locator(`[data-event-pane] [data-pane-slot="figures"] [data-pane-body="${key}"]`).first();
   const from = Date.now();
   const landed = await figures
-    .and(page.locator(":not(:has([data-sheet-skeleton], [data-pending-bar]))"))
+    .and(page.locator(":not(:has([aria-busy='true'], [data-pending-bar]))"))
     .waitFor({ state: "attached", timeout: 15_000 })
     .then(() => true)
     .catch(() => false);
