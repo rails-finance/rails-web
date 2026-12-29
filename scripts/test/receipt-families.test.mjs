@@ -42,6 +42,10 @@ const ALLOW_LABELS = {
     "the collateral before and the ETH left over, a dust redemption apart: two figures whose dollars agree to the cent",
   "liquity-v1-two-draws-open-cells:Collateral after this event, in USD: the amount times the price, each p… / ETH moved, in USD: the amount times the price, each price at the block …":
     "an open's ETH deposited and the ETH the Trove holds after it: two figures, equal on an open",
+  "liquity-v2-sp-compound:Deposit after / Deposit before this event":
+    "the deposit before a compound, its yield in, and after it: two figures, equal where nothing is added or withdrawn",
+  "liquity-v2-sp-compound:Collateral before this event / Collateral stashed after":
+    "the stash before a compound and after it: two figures, equal where nothing is claimed",
 };
 
 const PLAIN = /^\d+(\.\d+)?$/;
