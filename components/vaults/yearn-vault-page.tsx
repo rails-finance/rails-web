@@ -451,10 +451,10 @@ export function YearnVaultPage({
 
   return (
     <ProvReceiptsScope registry={registry}>
-      <VaultFinder />
       <Tile id="summary" flush>
         <div className={VAULT_CARD_TILE}>
           <VaultCard
+            finder={<VaultFinder />}
             vault={v}
             yieldFigure={yieldFigure}
             holdersHref={null}

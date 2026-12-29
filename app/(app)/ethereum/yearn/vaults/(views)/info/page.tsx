@@ -225,8 +225,8 @@ export default async function YearnVaultsInfoPage() {
             </li>
           )}
           <li>
-            To see one address&rsquo;s holding and its history, open the vault&rsquo;s page and enter the address under
-            &ldquo;Find an address in this vault&rdquo;.
+            To see one address&rsquo;s holding and its history, open the vault&rsquo;s page, press the search beside its
+            name and enter the address.
           </li>
         </ul>
       ),

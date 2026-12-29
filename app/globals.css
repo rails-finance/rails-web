@@ -1097,14 +1097,15 @@ body {
     .spine-head-pad :has(> [data-t1-head]) {
       flex-wrap: wrap;
     }
-    .spine-head-pad [data-t1-head] {
-      height: auto;
-      min-width: 0;
-      min-height: 24px;
-      flex-shrink: 1;
-    }
     .spine-head-pad .spine-pill-word {
       white-space: normal;
+    }
+    /* A head of two clauses or more takes the line under its word, below the
+       stamp and the ⋮, so it has the row's whole width. */
+    .spine-head-pad [data-t1-head]:has([data-t1-word]) + :has(> [data-head-clause] ~ [data-head-clause]) {
+      flex: none;
+      width: calc(100% + var(--row-cols-w));
+      margin-right: calc(-1 * var(--row-cols-w));
     }
     .spine-cols {
       display: flex;

@@ -575,8 +575,6 @@ export function MorphoBaseVaultPage({
 
   return (
     <ProvReceiptsScope registry={registry}>
-      <VaultFinder />
-
       {/* A stat the compact form does not cover (Shares issued on an asset
           whose decimals disagree) breaks across lines at phone width instead
           of running past the card's edge. The card stands as a tile, with no
@@ -584,6 +582,7 @@ export function MorphoBaseVaultPage({
       <Tile id="summary" flush>
         <div className={`${VAULT_CARD_TILE} [&_[data-panel-figure]]:max-w-full [&_dd]:break-all`}>
           <VaultCard
+            finder={<VaultFinder />}
             heads={heads}
             vault={v}
             yieldFigure={yieldFigure}
