@@ -5,6 +5,7 @@
 // better over exact values). Pure: the unit tests import it.
 
 import { shiftDecimal } from "../utils/format";
+import { csvFile, type CsvFile } from "../shared/csv";
 import { executedRatio } from "./price";
 import { cowSwapEventHref, COW_AAVE_FAMILY_NAME, swapKindText } from "./aave-totals";
 import { cowTradeEventPath } from "./landing";
@@ -174,18 +175,11 @@ export function cowWalletMarkdown(input: CowExportInput): string {
   return lines.join("\n");
 }
 
-/** A CSV cell: a text opening like a formula (= + - @, a tab or a carriage return) takes a leading ' so a
- *  spreadsheet reads it as text; a cell holding a quote, comma or line break is quoted. Numbers pass as they are. */
-export const csvCell = (v: string | number) => {
-  const t = typeof v === "number" ? String(v) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
-  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
 /** The CSV's file name: it names the loaded trades and the block. */
 export const cowTradesCsvName = (wallet: string, loaded: number, block: number) =>
   `cow-${wallet.slice(0, 10)}-loaded-${loaded}-trades-block-${block}.csv`;
 
-export function cowTradesCsv(input: CowExportInput): string {
+export function cowTradesCsv(input: CowExportInput): CsvFile {
   const head = [
     "time_utc",
     "block",
@@ -225,9 +219,7 @@ export function cowTradesCsv(input: CowExportInput): string {
       f.aave ? f.aave.words : f.adapter ? "placed by Aave's adapter" : "",
       f.aave?.url ?? "",
       f.eventUrl,
-    ]
-      .map(csvCell)
-      .join(",");
+    ];
   });
-  return [head.join(","), ...rows].join("\n");
+  return csvFile(head, rows);
 }

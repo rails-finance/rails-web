@@ -17,6 +17,7 @@
 // the head; a row carries only what sets it apart.
 
 import { marketTotals, noPriceWords, sideText, usageNote, usageText, withoutOf } from "@/lib/shared/left-out";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { Without } from "@/components/shared/product/left-out";
 import { readSum, whenRead } from "@/lib/shared/read-digits";
 import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
@@ -509,11 +510,6 @@ function UtilBar({ m, value }: { m: ComptrollerMarket; value: ReactNode }) {
 
 // ── Exports ──────────────────────────────────────────────────────────────────
 
-const csvCell = (v: string | number | null | undefined) => {
-  const t = v == null ? "" : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
 /** The CSV's rate: the stored per-period rate as a simple year, as Morpho and
  *  Aave V4 export it (Compound V2 on 2,628,000 blocks, Moonwell on 31,536,000
  *  seconds); the page carries the APY. */
@@ -525,7 +521,7 @@ function storedYear(x: Ctx, m: ComptrollerMarket, side: "supply" | "borrow"): nu
   return apy != null ? yearOfApy(apy, x.f.apy.steps) : null;
 }
 
-function marketsCsv(x: Ctx): string {
+function marketsCsv(x: Ctx): CsvFile {
   const head = [
     "market",
     "market_symbol",
@@ -546,31 +542,27 @@ function marketsCsv(x: Ctx): string {
     "supply_paused",
     "borrow_paused",
   ];
-  const rows = x.read.markets.map((m) =>
-    [
-      m.market,
-      m.marketSymbol,
-      m.underlying ?? "",
-      m.symbol,
-      m.priceUsd,
-      m.supplied,
-      m.borrowed,
-      m.cash,
-      m.reserves,
-      storedYear(x, m, "supply"),
-      storedYear(x, m, "borrow"),
-      m.collateralFactor ?? 0,
-      m.reserveFactor,
-      utilisationOf(m),
-      m.supplyCapOneUnit ? "one base unit" : m.supplyCap,
-      m.borrowCapOneUnit ? "one base unit" : m.borrowCap,
-      m.mintPaused ? "yes" : "",
-      m.borrowPaused ? "yes" : "",
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  return [head.join(","), ...rows].join("\n");
+  const rows = x.read.markets.map((m) => [
+    m.market,
+    m.marketSymbol,
+    m.underlying ?? "",
+    m.symbol,
+    m.priceUsd,
+    m.supplied,
+    m.borrowed,
+    m.cash,
+    m.reserves,
+    storedYear(x, m, "supply"),
+    storedYear(x, m, "borrow"),
+    m.collateralFactor ?? 0,
+    m.reserveFactor,
+    utilisationOf(m),
+    m.supplyCapOneUnit ? "one base unit" : m.supplyCap,
+    m.borrowCapOneUnit ? "one base unit" : m.borrowCap,
+    m.mintPaused ? "yes" : "",
+    m.borrowPaused ? "yes" : "",
+  ]);
+  return csvFile(head, rows);
 }
 
 const sizeText = (m: ComptrollerMarket, n: number | null) =>

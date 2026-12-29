@@ -21,6 +21,7 @@
 // the head read; a read that fails leaves its section one muted line.
 
 import type { Provenance } from "@/components/shared/provenance";
+import { csvFile } from "@/lib/shared/csv";
 import { decimalSub, shiftDecimal } from "@/lib/utils/format";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
@@ -180,9 +181,6 @@ function gapLines(h: ReserveHistory, label: string, symbol: string, t: AaveFamil
   if (full) out.push(`${days(full)} no ${u}: the reserve factor was 100%.`);
   return out;
 }
-
-const csvRows = (head: string[], rows: (string | number | null)[][]) =>
-  [head, ...rows].map((r) => r.map((v) => (v == null ? "" : String(v))).join(",")).join("\n");
 
 /** The curve's constants from the reserve's strategy, or why there are none. */
 function curveOf(r: MarketReserveRow, vocab: AaveMarketVocab): RateCurveModel | Missing {
@@ -609,7 +607,7 @@ function indexedSections(
             csv: {
               filename: `${m.key}-${r.symbol}-history.csv`,
               build: () =>
-                csvRows(
+                csvFile(
                   ["date", "close_block", "borrow_apr", "supply_apr", "utilisation"],
                   h.points.map((p) => [p.date, p.closeBlock, p.borrowApr, p.supplyApr, p.utilisation]),
                 ),
@@ -653,15 +651,9 @@ function indexedSections(
               csv: {
                 filename: `${m.key}-${r.symbol}-changes.csv`,
                 build: () =>
-                  csvRows(
+                  csvFile(
                     ["timestamp", "block", "transaction", "kind", "change"],
-                    changes.map(({ row, words }) => [
-                      row.timestamp,
-                      row.block,
-                      row.txHash,
-                      row.kind,
-                      `"${words.replace(/"/g, '""')}"`,
-                    ]),
+                    changes.map(({ row, words }) => [row.timestamp, row.block, row.txHash, row.kind, words]),
                   ),
                 subtitle: "Every change held, newest first",
               },
@@ -702,7 +694,7 @@ function indexedSections(
                 csv: {
                   filename: `${m.key}-${r.symbol}-${side}.csv`,
                   build: () =>
-                    csvRows(
+                    csvFile(
                       ["rank", "wallet", "amount_raw", "decimals"],
                       rows.map((x) => [x.rank, x.wallet, x.amount, r.decimals]),
                     ),

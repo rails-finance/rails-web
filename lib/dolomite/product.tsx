@@ -14,6 +14,7 @@
 // on the info page ("How Rails reads it").
 
 import { marketTotals, noPriceWords, sideText, usageNote, usageText, withoutOf } from "@/lib/shared/left-out";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { Without } from "@/components/shared/product/left-out";
 import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
 import type { ReactNode } from "react";
@@ -339,12 +340,7 @@ function marketRow(
 
 // ── Exports ──────────────────────────────────────────────────────────────────
 
-const csvCell = (v: string | number | null | undefined) => {
-  const t = v == null ? "" : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
-function marketsCsv(data: DolomiteMarketsResponse): string {
+function marketsCsv(data: DolomiteMarketsResponse): CsvFile {
   const head = [
     "market_id",
     "symbol",
@@ -364,30 +360,26 @@ function marketsCsv(data: DolomiteMarketsResponse): string {
     "closing",
     "priced_as",
   ];
-  const rows = data.markets.map((m) =>
-    [
-      m.marketId,
-      m.symbol,
-      m.token,
-      m.minCollateralization,
-      m.marginPremium,
-      m.priceUsd,
-      m.totalSupplyUnderlying,
-      m.totalSupplyUsd,
-      m.totalBorrowUnderlying,
-      m.totalBorrowUsd,
-      m.borrowAprPct,
-      m.supplyAprPct,
-      m.liquidationSpread,
-      m.spreadPremium,
-      m.utilisation,
-      m.isClosing == null ? "not read" : m.isClosing ? "yes" : "",
-      m.priceAliasOf?.symbol ?? "",
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  return [head.join(","), ...rows].join("\n");
+  const rows = data.markets.map((m) => [
+    m.marketId,
+    m.symbol,
+    m.token,
+    m.minCollateralization,
+    m.marginPremium,
+    m.priceUsd,
+    m.totalSupplyUnderlying,
+    m.totalSupplyUsd,
+    m.totalBorrowUnderlying,
+    m.totalBorrowUsd,
+    m.borrowAprPct,
+    m.supplyAprPct,
+    m.liquidationSpread,
+    m.spreadPremium,
+    m.utilisation,
+    m.isClosing == null ? "not read" : m.isClosing ? "yes" : "",
+    m.priceAliasOf?.symbol ?? "",
+  ]);
+  return csvFile(head, rows);
 }
 
 /** Both totals, what each leaves out, and borrowed over supplied. */

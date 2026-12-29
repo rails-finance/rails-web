@@ -22,6 +22,7 @@
 // from two hubs needs `?hub=`, and without it the page asks which.
 
 import { shiftDecimal } from "@/lib/utils/format";
+import { csvFile } from "@/lib/shared/csv";
 import { whenRead } from "@/lib/shared/read-digits";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
@@ -100,9 +101,6 @@ const NOTE = "text-[13px] text-rb-500";
 const SUB = "block text-[11px] font-normal text-rb-500";
 /** A deficit at or above this share of the hub's supply is shown under Available. */
 const DEFICIT_SHOWN_SHARE = 0.0001;
-
-const csvRows = (head: string[], rows: (string | number | null)[][]) =>
-  [head, ...rows].map((r) => r.map((v) => (v == null ? "" : String(v))).join(",")).join("\n");
 
 /** "of 340M on Core": the hub's total under a spoke figure. */
 function hubTotal(f: V4ReserveFigures, k: HeadAmount, names: V4Names) {
@@ -497,7 +495,7 @@ function indexedSections(
             csv: {
               filename: `aave-v4-${l.hub}-${names.symbol}-drawn-rate.csv`,
               build: () =>
-                csvRows(
+                csvFile(
                   ["date", "close_block", "update_block", "drawn_apr"],
                   h.points.map((p) => [p.date, p.closeBlock, p.update.block, p.drawnApr]),
                 ),
@@ -562,7 +560,7 @@ function indexedSections(
                 csv: {
                   filename: `aave-v4-${sp.slug}-${names.symbol}-${side}.csv`,
                   build: () =>
-                    csvRows(
+                    csvFile(
                       ["rank", "wallet", "amount_raw", "decimals", "read_block"],
                       rows.map((r) => [r.rank, r.wallet, r.amount, l.decimals, r.readBlock]),
                     ),
@@ -725,7 +723,7 @@ function changesSection(
         csv: {
           filename: `aave-v4-${sp.slug}-${names.symbol}-changes.csv`,
           build: () =>
-            csvRows(
+            csvFile(
               ["timestamp", "block", "transaction", "log_index", "set_on", "kind", "change"],
               changes.map(({ row, words, side }) => [
                 row.timestamp,
@@ -734,7 +732,7 @@ function changesSection(
                 row.logIndex,
                 sideName(side),
                 row.kind,
-                `"${words.replace(/"/g, '""')}"`,
+                words,
               ]),
             ),
           subtitle: "Every change held, newest first",
@@ -923,7 +921,7 @@ export function AaveV4ReservePage({
                 csv: {
                   filename: `aave-v4-${sp.slug}-${names.symbol}-parameters.csv`,
                   build: () =>
-                    csvRows(
+                    csvFile(
                       ["side", "parameter", "value"],
                       [
                         ["spoke", "collateral_factor", f.collateralFactor],
