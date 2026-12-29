@@ -11,8 +11,17 @@ test("∞ is no debt; a debt's factor is capped", () => {
   assert.equal(healthFactorText(null), "∞");
   for (const hf of [HF_CAP, 100.4, 1e9, Infinity]) assert.equal(healthFactorText(hf), ">100");
   assert.equal(healthFactorText(99.99), "99.99");
+  for (const hf of [99.995, 99.9999]) assert.equal(healthFactorText(hf), ">100", "never 100.00");
+  assert.equal(healthFactorText(NaN), "—");
   assert.equal(healthFactorProse(250), "over 100");
+  assert.equal(healthFactorProse(99.9999), "over 100");
+  assert.equal(healthFactorProse(null), "∞");
   assert.equal(healthFactorProse(1.62), "1.62");
+});
+
+test("Aave V3's sentence reads right for a capped figure and a plain one", () => {
+  const yaml = readFileSync(join(import.meta.dirname, "..", "..", "content/aave-v3/event-prose.yaml"), "utf8");
+  assert.match(yaml, /borrows against its collateral with a health factor of \{hf\}\./);
 });
 
 test("near the line it keeps four decimals and never rounds up to it", () => {

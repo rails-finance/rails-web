@@ -334,7 +334,8 @@ function borrowRate(captions: AaveV3CardCaptions | null): string[] {
 /** The open position as the card states it, where the page draws no overview. */
 function headlines({ view, chain, captions }: AaveV3PositionMarkdownArgs): string[] {
   const lines = ["## Headlines"];
-  const hf = chain?.healthFactor ?? view.healthFactor;
+  // A read that found no debt has none; the indexed figure stands in only where there is no read.
+  const hf = chain && !chain.chainStale ? chain.healthFactor : view.healthFactor;
   if (hf != null) {
     lines.push(`- **Health factor:** ${healthFactorText(hf)} (Aave liquidates at 1.0)`);
   }
