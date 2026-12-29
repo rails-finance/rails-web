@@ -15,7 +15,7 @@ const held = (symbol: string, amount: number | null): HeldAsset[] =>
 export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
   caption: "f(x) positions",
   phone: { tags: ["ID", "Pool"] },
-  sorts: { supplied: "collateral", debt: "debt", measure: "debtRatio", "last-activity": "lastActivity" },
+  sorts: { debt: "debt", measure: "debtRatio", "last-activity": "lastActivity" },
   owner: (r) => r.owner,
   tags: (r) => [r.positionId, r.poolSymbol],
   sides: [

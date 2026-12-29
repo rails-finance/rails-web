@@ -22,16 +22,19 @@ const listings = JSON.parse(
   ),
 );
 
-/** No column prints the figure the server orders by. */
+/** The sorts with no heading: no column prints the figure, or the order is not the figure's. */
 const NO_HEADING = {
   "aave-v4": ["healthFactor"],
   // The amounts' order is of raw units, unscaled by decimals; the count is of events, the column of transactions.
   fluid: ["collateral", "debt", "events"],
   // The value at the owner's price.
   frankencoin: ["coll"],
-  // The count has liquidations in it, the column none.
-  fx: ["created", "events"],
+  // The collateral's order is by the number of tokens, across different tokens (ui-jobs 1318); the count has
+  // liquidations in it, the column none.
+  fx: ["collateral", "created", "events"],
   "liquity-v1": ["ratio"],
+  // By the number of tokens, across different tokens (ui-jobs 1318).
+  "liquity-v2": ["coll"],
   morpho: ["created", "events"],
   polaris: ["ratio"],
 };
