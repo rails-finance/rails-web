@@ -815,21 +815,23 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                 )}
               </div>
               {outcome && slots.more && <div data-first-view-more-table="">{slots.more}</div>}
-              {/* The info bar, on a raised lozenge (Miles, 14 Dec 2026): the
+              {/* The info bar, on a raised bar (Miles, 14 and 29 Dec 2026): the
               read's block and the price strip at the left, the activity
-              counters at the right. */}
+              counters at the right, each value one gap after the last. On a
+              phone they are one row that wraps only where they do not fit
+              (Miles, 29 Dec 2026). */}
               <div
-                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-full bg-raised px-4 py-1.5 text-xs text-rb-500"
+                className="relative flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-raised px-2.5 py-1.5 text-xs text-rb-500 sm:static sm:justify-between sm:gap-x-6"
                 data-first-view-foot=""
                 data-first-view-block={foot.readBlock ?? undefined}
               >
-                <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <span className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1.5">
                   {foot.readBlock != null && (
                     <FootBlock block={foot.readBlock} at={foot.readAt} takenAt={foot.takenAt} />
                   )}
                   {/* A closed position with no price at its closing block draws no control. */}
                   {!(outcome && foot.prices.assets.length === 0 && foot.prices.reason == null) && (
-                    <span className="flex items-center" data-position-strip="">
+                    <span className="contents sm:flex sm:items-center" data-position-strip="">
                       <LatestPrices
                         assets={foot.prices.assets}
                         reason={foot.prices.reason}
@@ -843,7 +845,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                     </span>
                   )}
                 </span>
-                {foot.counters && <PositionCardMeta {...foot.counters} />}
+                {foot.counters && <PositionCardMeta {...foot.counters} bar />}
               </div>
             </div>
 

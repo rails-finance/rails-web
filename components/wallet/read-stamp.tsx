@@ -24,6 +24,12 @@ export function compactAge(seconds: number): string {
   return `${Math.floor(hr / 24)} d`;
 }
 
+const SERVED = [
+  ["age", BlockClockIcon],
+  ["block", Box],
+  ["time", CalendarClock],
+] as const;
+
 export function ReadStamp({
   block,
   at,
@@ -97,18 +103,24 @@ export function ReadStamp({
         }`
       }
     >
-      <Icon size={bar ? 14 : 12} aria-hidden />
-      <span
-        key={mounted ? "here" : "served"}
-        aria-hidden
-        suppressHydrationWarning
-        className={bar ? "grid text-left" : undefined}
-      >
-        {text}
-        {/* The widest reading holds the place, so neither the kept choice nor
-            a press moves the prices beside it. */}
-        {bar && at != null && <span className="invisible h-0 overflow-hidden">{stampTime(at)}</span>}
-      </span>
+      {bar && !mounted && block != null && at != null ? (
+        // The server cannot know the reading kept in the browser, so its render
+        // holds all three and the root's `data-recency`, set before the first
+        // paint (app/layout.tsx), shows one: nothing beside it moves.
+        SERVED.map(([r, Glyph]) => (
+          <span key={r} data-served-reading={r} aria-hidden>
+            <Glyph size={14} />
+            <span suppressHydrationWarning>{r === "age" ? age : r === "block" ? blockText : stampTime(at)}</span>
+          </span>
+        ))
+      ) : (
+        <>
+          <Icon size={bar ? 14 : 12} aria-hidden />
+          <span key={mounted ? "here" : "served"} aria-hidden suppressHydrationWarning>
+            {text}
+          </span>
+        </>
+      )}
     </button>
   );
 }

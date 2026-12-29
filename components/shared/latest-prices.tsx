@@ -68,6 +68,12 @@ export interface PricesAt {
   timestamp: number;
 }
 
+/** The info bar's button on a phone: a press area 44px each way. It stops at
+ *  the price before it and the row above, and the counters, which come later
+ *  and are `relative`, stand over it on the row below. */
+const PRESS_AREA =
+  "relative after:absolute after:-left-1.5 after:-right-3 after:-top-0.5 after:-bottom-3.5 after:content-[''] sm:after:content-none";
+
 export function LatestPrices({
   assets,
   reason,
@@ -88,7 +94,10 @@ export function LatestPrices({
   iconOnly?: boolean;
   /** Each row is one text line high whatever it draws, so the bar around it
    *  keeps its height when the prices land: the button overhangs its line,
-   *  by no more than the gap to the next where the row wraps. */
+   *  by no more than the gap to the next where the row wraps. Its values
+   *  stand the bar's gap apart, the button's glyph included. On a phone they
+   *  are the bar's flex items, so its values wrap as one row, and the
+   *  panel hangs from the bar, which is `relative` there. */
   oneLine?: boolean;
   /** The prices are still being read: with no asset to list, a bar stands in
    *  their place, and the button only once the read has ended without them. */
@@ -215,55 +224,69 @@ export function LatestPrices({
     );
   };
 
+  // On the info bar the button stays on the last price's line.
+  const withLast = oneLine && panel && !waiting && inline.length > 0;
+  const button = (
+    <button
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      aria-expanded={open}
+      aria-haspopup="menu"
+      aria-label={
+        assets.length === 0
+          ? `Prices for this ${subject}`
+          : more > 0
+            ? `${anyPriced ? (at ? "More prices at closing for" : "More prices for") : "More assets in"} this ${subject}: ${more} more`
+            : `${anyPriced ? (at ? "Prices at closing for" : "Prices for") : "Assets in"} this ${subject}`
+      }
+      className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs${oneLine ? ` -my-1.5 -ml-1.5 ${PRESS_AREA}` : ""}`}
+    >
+      {assets.length === 0 ? (
+        <>
+          <Coins className="h-3.5 w-3.5" aria-hidden />
+          <span className="hidden sm:inline">Prices</span>
+        </>
+      ) : (
+        /* The count is chrome naming how many more rows the dropdown holds,
+           not a value of its own — exempt rather than traced. */
+        more > 0 && (
+          <span className="tabular-nums text-rb-500" data-prov-exempt>
+            +{more}
+            {first?.moreInWords ? ` more ${anyPriced ? "price" : "asset"}${more === 1 ? "" : "s"}` : ""}
+          </span>
+        )
+      )}
+      <ChevronDown
+        className={`h-3.5 w-3.5 text-rb-500 transition-transform ${open ? "rotate-180" : ""}`}
+        aria-hidden="true"
+      />
+    </button>
+  );
+
   return (
     <div
       ref={ref}
-      className={`relative flex flex-wrap items-center justify-end gap-x-2.5 ${oneLine ? "min-h-4 gap-y-1.5" : "gap-y-1"} text-xs`}
+      className={
+        oneLine
+          ? "contents text-xs sm:relative sm:flex sm:min-h-4 sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1.5"
+          : "relative flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-xs"
+      }
       data-latest-prices
       data-anatomy="H7.2"
     >
       {first && !bare && <span className="text-[11px] text-rb-500 sm:text-xs">{anyPriced ? "Prices" : "Assets"}</span>}
-      {inline.map(inlinePrice)}
+      {(withLast ? inline.slice(0, -1) : inline).map(inlinePrice)}
       {waiting && (
         <span className="flex h-4 items-center" data-first-view-pending="">
           <SkeletonBar width={64} />
         </span>
       )}
-      {panel && !waiting && (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-haspopup="menu"
-          aria-label={
-            assets.length === 0
-              ? `Prices for this ${subject}`
-              : more > 0
-                ? `${anyPriced ? (at ? "More prices at closing for" : "More prices for") : "More assets in"} this ${subject}: ${more} more`
-                : `${anyPriced ? (at ? "Prices at closing for" : "Prices for") : "Assets in"} this ${subject}`
-          }
-          className={`${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} h-7 gap-1 rounded-md px-1.5 text-xs${oneLine ? " -my-1.5" : ""}`}
-        >
-          {assets.length === 0 ? (
-            <>
-              <Coins className="h-3.5 w-3.5" aria-hidden />
-              <span className="hidden sm:inline">Prices</span>
-            </>
-          ) : (
-            /* The count is chrome naming how many more rows the dropdown
-               holds, not a value of its own — exempt rather than traced. */
-            more > 0 && (
-              <span className="tabular-nums text-rb-500" data-prov-exempt>
-                +{more}
-                {first?.moreInWords ? ` more ${anyPriced ? "price" : "asset"}${more === 1 ? "" : "s"}` : ""}
-              </span>
-            )
-          )}
-          <ChevronDown
-            className={`h-3.5 w-3.5 text-rb-500 transition-transform ${open ? "rotate-180" : ""}`}
-            aria-hidden="true"
-          />
-        </button>
+      {panel && !waiting && !withLast && button}
+      {withLast && (
+        <span className="inline-flex items-center gap-x-3">
+          {inlinePrice(inline[inline.length - 1])}
+          {button}
+        </span>
       )}
 
       {/* A list alone sizes to its longest price. A reason is prose and needs a

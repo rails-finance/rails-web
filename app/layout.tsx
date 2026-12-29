@@ -185,7 +185,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var d=document.documentElement.dataset;if(localStorage.getItem('rails-hero-seen'))d.heroSeen='1';if(localStorage.getItem('rails-tracks-seen'))d.tracksSeen='1'}catch(e){}})()",
+              "(function(){try{var d=document.documentElement.dataset;if(localStorage.getItem('rails-hero-seen'))d.heroSeen='1';if(localStorage.getItem('rails-tracks-seen'))d.tracksSeen='1';var r=localStorage.getItem('rails.recency-reading');if(r==='block'||r==='time')d.recency=r}catch(e){}})()",
           }}
         />
         {/* The asset preference (ui-jobs 557): marks <html data-asset-scope>
