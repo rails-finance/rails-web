@@ -6,6 +6,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import { fmtEth, fmtLusd, fmtUsd, redemptionSplit } from "@/lib/liquity-v1/event-figures";
+import { V1_EVENT_NOTES } from "@/lib/liquity-v1/receipt-notes";
 
 /** A Trove life's redemptions, from the rows that carry a price: the LUSD the
  *  redeemers paid in, the ETH taken from the Trove, and that ETH's value at each
@@ -78,6 +79,7 @@ export function liquityV1RedemptionOutcomeProvs(
   const netThen = t.lusdRedeemed - t.ethValueAtRedemption;
   const thenProv: Provenance = {
     kind: "derived",
+    words: V1_EVENT_NOTES.redemptionsNet,
     summary:
       "Redemption net outcome — the LUSD the redeemers paid in, counted at $1, less the ETH taken from the Trove valued at the PriceFeed price at each redemption's block." +
       onBlock,
@@ -97,6 +99,7 @@ export function liquityV1RedemptionOutcomeProvs(
     netNow != null
       ? {
           kind: "derived",
+          words: V1_EVENT_NOTES.redemptionsNetNow,
           summary:
             "Redemption net outcome at the latest block's price — the LUSD the redeemers paid in, counted at $1, less the ETH taken from the Trove valued at the PriceFeed price at the latest block." +
             onBlock,

@@ -9,7 +9,8 @@ import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
-import { V1_TABLE_NOTES, V1_TROVE_NOTES } from "../../lib/liquity-v1/receipt-notes.ts";
+import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
+import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
@@ -25,11 +26,29 @@ const USERS = {
     "lib/liquity/economics-provenance.ts",
   ],
   V1_TABLE_NOTES: ["components/protocol/liquity-v1/positions-table.tsx", "components/wallet/tables/liquity-v1.ts"],
+  EVENT_NOTES: ["lib/liquity-v1/event-provenance.ts"],
+  V1_EVENT_NOTES: ["event-provenance", "economics"].map((f) => `lib/liquity-v1/${f}.ts`),
+  V1_SYSTEM_NOTES: [
+    "lib/liquity-v1/position-provenance.ts",
+    "components/protocol/liquity-v1/liquity-v1-system-view.tsx",
+  ],
+  V1_WALLET_NOTES: ["lib/liquity-v1/holder-strip.ts"],
+  V1_DEPOSIT_NOTES: [
+    "lib/liquity-v1/sp-provenance.ts",
+    ...["sheet.ts", "event-card.tsx", "since-touch.tsx"].map((f) => `components/protocol/liquity/v1-sp-${f}`),
+  ],
+  V1_STAKE_NOTES: ["lib/liquity-v1/staking-provenance.ts", "components/protocol/liquity/v1-staking-sheet.ts"],
 };
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
-  for (const [name, notes] of Object.entries({ TROVE_NOTES, TABLE_NOTES, V1_TROVE_NOTES, V1_TABLE_NOTES })) {
-    const users = USERS[name].map(read).join("\n");
+  const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
+  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, ...v1 };
+  assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());
+  for (const [name, notes] of Object.entries(sets)) {
+    const users = USERS[name]
+      .map(read)
+      .map((f) => f.replace(new RegExp(`\\b${name} as NOTES\\b`), "").replace(/\bNOTES\./g, `${name}.`))
+      .join("\n");
     for (const [key, { says, working }] of Object.entries(notes)) {
       const at = `${name}.${key}`;
       assert.match(says, /^[A-Z].*\.$/, at);

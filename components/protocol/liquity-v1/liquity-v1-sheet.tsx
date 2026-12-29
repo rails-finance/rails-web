@@ -19,7 +19,6 @@ import {
   type SheetStat,
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
-import { faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
 import { COLL_VERB, DEBT_VERB } from "@/lib/shared/liquity-fork-ops";
 import {
   collAfterProv,
@@ -30,6 +29,7 @@ import {
   debtAfterProv,
   debtBeforeProv,
   debtDeltaProv,
+  debtUsdAtEventProv,
   receivedProv,
   liqSeizedUsdProv,
   ratioAtBlockProv,
@@ -108,7 +108,7 @@ export function liquityV1Totals(ctx: LiquityV1Context, price: number | null, coo
           : { none: V1_WORDS.sheet_no_price },
     debt:
       debtAfter > EPS
-        ? { ...faceParts(debtAfter), info: faceUsdProv(DEBT_SYMBOL, debtAfter, "after") }
+        ? { ...faceParts(debtAfter), info: debtUsdAtEventProv(debtAfter, "after") }
         : // An emptied Trove's "$0" states the amount's zero under the amount's receipt.
           { text: "$0", cents: 0, info: debtAfterProv(coords), value: "0" },
   };
@@ -369,7 +369,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
               info: debtBeforeProv(coords),
               value: exactAbs(ctx.debtBefore),
             },
-            usd: { ...faceParts(s.debtBefore), info: faceUsdProv(DEBT_SYMBOL, s.debtBefore, "before") },
+            usd: { ...faceParts(s.debtBefore), info: debtUsdAtEventProv(s.debtBefore, "before") },
             tip: V1_WORDS.tip_debt_before,
           }
         : undefined,
@@ -454,7 +454,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     rows: reserveRows,
     total: reserveEnds
       ? { text: "$0", info: reserveProv(coords, reserveHow), value: "0" }
-      : { ...faceParts(LIQUITY_V1_RESERVE), info: faceUsdProv(DEBT_SYMBOL, LIQUITY_V1_RESERVE, "after") },
+      : { ...faceParts(LIQUITY_V1_RESERVE), info: debtUsdAtEventProv(LIQUITY_V1_RESERVE, "after") },
     totalAmount: {
       ...reserveFig(reserveAfter, reserveEnds ? reserveHow : isOpen ? "minted" : "held"),
       value: String(reserveAfter),

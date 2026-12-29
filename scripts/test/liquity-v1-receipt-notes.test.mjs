@@ -32,7 +32,13 @@ register("data:text/javascript," + encodeURIComponent(hook));
 
 const P = await import(ROOT + "lib/liquity-v1/position-provenance.ts");
 const E = await import(ROOT + "lib/liquity-v1/event-provenance.ts");
-const { V1_TROVE_NOTES: V1 } = await import(ROOT + "lib/liquity-v1/receipt-notes.ts");
+const {
+  V1_TROVE_NOTES: V1,
+  V1_EVENT_NOTES: V1E,
+  V1_DEPOSIT_NOTES: V1D,
+} = await import(ROOT + "lib/liquity-v1/receipt-notes.ts");
+const { EVENT_NOTES } = await import(ROOT + "lib/liquity/event-notes.ts");
+const SP = await import(ROOT + "lib/liquity-v1/sp-provenance.ts");
 const { TROVE_NOTES } = await import(ROOT + "lib/liquity/receipt-notes.ts");
 const { liquityV1HolderStrip } = await import(ROOT + "lib/liquity-v1/holder-strip.ts");
 const { untracedInputs } = await import(ROOT + "lib/shared/prov-untraced.ts");
@@ -59,6 +65,29 @@ test("a note follows the case its figure is in", () => {
     [E.surplusClaimableProv(surplus), V1.surplus],
     [E.surplusClaimableProv({ ...surplus, claimed: { block: 1, txHash: null } }), V1.surplusClaimed],
     [E.surplusUsdProv(1, 2000), V1.surplusUsd],
+    [E.drawReceivedProv({}, { debtAdded: "2010", fee: "10", open: false }), V1E.received],
+    [E.drawReceivedProv({}, { debtAdded: "2210", fee: "10", open: true }), V1E.receivedOnOpen],
+    [E.lusdReceivedProv({}, "2000", { debtAdded: "2210", fee: "10", open: true }), V1E.receivedOnOpen],
+    [E.reserveProv({}, "held"), V1E.reserveHeld],
+    [E.reserveProv({}, "burned"), V1E.reserveBurned],
+    [E.reserveProv({}, "redeemed"), V1E.reserveRedeemed],
+    [E.reserveProv({}, "paid"), V1E.reservePaid],
+    [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "redemption" }), EVENT_NOTES.redemptionNet],
+    [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "today" }), EVENT_NOTES.redemptionNetNow],
+    ...["1", null].flatMap((surplus) => {
+      const vals = { debt: 1, priceUsd: 1, coll: "2", taken: 1, surplus };
+      return [
+        [E.redemptionLegProv({}, "redeemer", vals), EVENT_NOTES.redemptionTaken],
+        [E.redemptionLegProv({}, "surplus", vals), V1E.leftAfterRedemption],
+      ];
+    }),
+    [E.sheetRatioChangeProv({ after: "2", before: "1" }), EVENT_NOTES.changeAtPrice],
+    [E.liquityV1EthUsdCell("move", 1, 2000, 9).info, EVENT_NOTES.collateralUsd],
+    [E.liquityV1EthUsdCell("move", 1, null, 9).info, undefined],
+    [P.systemPriceProv(true), V1.ethPriceStored],
+    [SP.spFeedProv(true), V1.ethPriceStored],
+    [SP.spLiveProv("compounded"), V1D.now],
+    [SP.spSumProv("recorded"), V1D.recorded],
     [E.surplusUsdProv(1, 2000, true), V1.surplusUsdStored],
   ];
   for (const [info, words] of cases) assert.equal(info.words, words, info.summary);

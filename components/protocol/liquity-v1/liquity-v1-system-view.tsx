@@ -67,6 +67,7 @@ import {
   queueDebtTotalProv,
   queueBelowMinimumProv,
 } from "@/lib/liquity-v1/position-provenance";
+import { V1_SYSTEM_NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { Stat } from "@/components/shared/stat";
 import { DEBT_SYMBOL, COLLATERAL_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import { formatUsdValue, formatTinyNonZero } from "@/lib/utils/format";
@@ -136,7 +137,10 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
         <Stat label="System debt">
           <Prov
             {...readReceipt(
-              stampServerRead(systemLaneProv("The entire system's LUSD debt", "getEntireSystemDebt()"), readBy),
+              stampServerRead(
+                systemLaneProv("The entire system's LUSD debt", "getEntireSystemDebt()", V1_SYSTEM_NOTES.debt),
+                readBy,
+              ),
               data.systemDebt,
               data.exact?.systemDebt,
             )}
@@ -147,7 +151,14 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
         <Stat label="System collateral">
           <Prov
             {...readReceipt(
-              stampServerRead(systemLaneProv("The entire system's ETH collateral", "getEntireSystemColl()"), readBy),
+              stampServerRead(
+                systemLaneProv(
+                  "The entire system's ETH collateral",
+                  "getEntireSystemColl()",
+                  V1_SYSTEM_NOTES.collateral,
+                ),
+                readBy,
+              ),
               data.systemColl,
               data.exact?.systemColl,
             )}
@@ -157,7 +168,12 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
           <span className="ml-1 text-rb-500">· {formatUsdValue(data.systemCollUsd)}</span>
         </Stat>
         <Stat label="Open Troves">
-          <Prov info={stampServerRead(systemLaneProv("Open Troves", "getTroveOwnersCount()"), readBy)}>
+          <Prov
+            info={stampServerRead(
+              systemLaneProv("Open Troves", "getTroveOwnersCount()", V1_SYSTEM_NOTES.openTroves),
+              readBy,
+            )}
+          >
             {data.trovesCount}
           </Prov>
         </Stat>
@@ -167,6 +183,7 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
               systemLaneProv(
                 "Recovery mode",
                 "checkRecoveryMode(price)",
+                V1_SYSTEM_NOTES.recoveryMode,
                 "The contract's verdict at its own price: on below a 150% total collateral ratio, when the liquidation line rises from 110% to the TCR itself and borrowing is restricted",
               ),
               readBy,
@@ -265,7 +282,14 @@ function RatesCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
         <Stat label="Redemption fee">
           <Prov
             {...readReceipt(
-              stampServerRead(systemFeeRateProv("Current redemption fee rate", "getRedemptionRateWithDecay()"), readBy),
+              stampServerRead(
+                systemFeeRateProv(
+                  "Current redemption fee rate",
+                  "getRedemptionRateWithDecay()",
+                  V1_SYSTEM_NOTES.redemptionFee,
+                ),
+                readBy,
+              ),
               data.redemptionRate,
               data.exact?.redemptionRate,
             )}
@@ -277,7 +301,11 @@ function RatesCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
           <Prov
             {...readReceipt(
               stampServerRead(
-                systemFeeRateProv("Current one-time borrowing fee rate", "getBorrowingRateWithDecay()"),
+                systemFeeRateProv(
+                  "Current one-time borrowing fee rate",
+                  "getBorrowingRateWithDecay()",
+                  data.recoveryMode ? V1_SYSTEM_NOTES.borrowingFeeInRecovery : V1_SYSTEM_NOTES.borrowingFee,
+                ),
                 readBy,
               ),
               data.borrowingRate,

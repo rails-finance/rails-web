@@ -26,6 +26,7 @@ import { formatDate } from "@/lib/date";
 import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
 import type { DepositLife } from "@/lib/liquity-v2/sp-life";
 import { DEPOSIT_WORDS, STAKE_WORDS } from "@/lib/liquity-v1/pool-first-view-words";
+import { withoutLaterEvent } from "@/lib/liquity-v1/receipt-notes";
 import {
   exactUnits,
   isTagged,
@@ -217,6 +218,9 @@ function behindOf(live: unknown, now: unknown, last: string) {
   return { under: at(DEPOSIT_WORDS.asOf), said: at(DEPOSIT_WORDS.indexBehind) };
 }
 
+const lateTotal = (info: Provenance): Provenance =>
+  info.words ? { ...info, words: withoutLaterEvent(info.words) } : info;
+
 type OpenedWords = Record<"opened" | "openedClosed" | "openedUnread" | "openForTip" | "openForAgainTip", string>;
 const openedOf = (life: DepositLife | null, closed: boolean, pending: boolean, w: OpenedWords): ReactNode[] => {
   if (!life) return closed && !pending ? [w.openedUnread] : [];
@@ -246,9 +250,10 @@ export function depositOverviewSlots(p: DepositOverviewProps): FirstViewSlots {
   const closed = row.status === "closed";
   const behind = closed ? null : behindOf(live, now, row.last_timestamp);
   const asOf = behind ? { under: behind.under } : {};
+  const summed = (info: Provenance) => (behind ? lateTotal(info) : info);
   const total = (what: "burned" | "ethGain" | "lqtyGain") => {
     const symbol: V1SpToken = { burned: "LUSD", ethGain: "ETH", lqtyGain: "LQTY" }[what] as V1SpToken;
-    if (closed || behind) return { raw: l[what], symbol, info: spSumProv(what) };
+    if (closed || behind) return { raw: l[what], symbol, info: summed(spSumProv(what)) };
     if (!now) return null;
     const since = { burned: now.pendingLoss, ethGain: now.pendingEth, lqtyGain: now.pendingLqty }[what];
     return { raw: l[what] + since, symbol, info: spLifetimeNowProv(what, exactUnits(l[what]), exactUnits(since)) };
@@ -256,7 +261,11 @@ export function depositOverviewSlots(p: DepositOverviewProps): FirstViewSlots {
   const used = total("burned");
   const eth = total("ethGain");
   const lqty = total("lqtyGain");
-  const lusd = (what: "deposited" | "withdrawn") => ({ raw: l[what], symbol: "LUSD" as const, info: spSumProv(what) });
+  const lusd = (what: "deposited" | "withdrawn") => ({
+    raw: l[what],
+    symbol: "LUSD" as const,
+    info: summed(spSumProv(what)),
+  });
   const ethEarned = { label: w.ethEarned, tip: w.ethEarnedTip };
   const lqtyEarned = figureOf({ label: w.lqtyEarned, tip: w.lqtyEarnedTip }, lqty, pending, asOf);
   const usedFigure = figureOf({ label: w.used, tip: w.usedTip }, used, pending, asOf);
@@ -340,16 +349,21 @@ export function stakeOverviewSlots(p: StakeOverviewProps): FirstViewSlots {
   const closed = row.status === "closed";
   const behind = closed ? null : behindOf(live, now, row.last_timestamp);
   const asOf = behind ? { under: behind.under } : {};
+  const summed = (info: Provenance) => (behind ? lateTotal(info) : info);
   const total = (what: "lusdGain" | "ethGain") => {
     const symbol: V1SpToken = what === "lusdGain" ? "LUSD" : "ETH";
-    if (closed || behind) return { raw: l[what], symbol, info: stSumProv(what) };
+    if (closed || behind) return { raw: l[what], symbol, info: summed(stSumProv(what)) };
     if (!now) return null;
     const since = what === "lusdGain" ? now.pendingLusd : now.pendingEth;
     return { raw: l[what] + since, symbol, info: stLifetimeNowProv(what, exactUnits(l[what]), exactUnits(since)) };
   };
   const lusd = total("lusdGain");
   const eth = total("ethGain");
-  const lqty = (what: "staked" | "unstaked") => ({ raw: l[what], symbol: "LQTY" as const, info: stSumProv(what) });
+  const lqty = (what: "staked" | "unstaked") => ({
+    raw: l[what],
+    symbol: "LQTY" as const,
+    info: summed(stSumProv(what)),
+  });
   const lusdEarned = { label: w.lusdEarned, tip: w.lusdEarnedTip };
   const ethEarned = figureOf({ label: w.ethEarned, tip: w.ethEarnedTip }, eth, pending, asOf);
 

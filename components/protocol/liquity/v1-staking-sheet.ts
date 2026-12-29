@@ -9,11 +9,12 @@
 // in full, so the side ends at nothing.
 
 import { SHEET_NO_USD, SHEET_WORDS, type EventSheet, type SheetRow } from "@/components/shared/event-sheet";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { formatNumber } from "@/lib/utils/format";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import { big, exactUnits, units } from "@/lib/liquity-v1/staking-math";
+import { V1_STAKE_NOTES as NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { stChangeProv, stReplayedProv, stTouchProv } from "@/lib/liquity-v1/staking-provenance";
 import type { LiquityV1StakeEventRow } from "@/lib/sources/api/liquity-v1-staking";
 
@@ -61,7 +62,8 @@ const figure = (raw: bigint, text: string, symbol: string, address: string, info
 });
 
 export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
-  const log = (summary: string) => stTouchProv(summary, row.tx_hash, row.block_number);
+  const log = (key: keyof typeof TIPS, words: ReceiptNote) =>
+    stTouchProv(said(key), words, row.tx_hash, row.block_number);
   const q = (raw: bigint, text: string, info: Provenance) => figure(raw, text, "LQTY", TOKEN_ADDRESSES.LQTY, info);
   const l = (raw: bigint, text: string, info: Provenance) => figure(raw, text, "LUSD", TOKEN_ADDRESSES.LUSD, info);
   const e = (raw: bigint, text: string, info: Provenance) => figure(raw, text, "ETH", NATIVE, info);
@@ -78,7 +80,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
           {
             key: "last",
             label: SHEET_WORDS.last,
-            amount: q(last, fmt(last), stReplayedProv(said("stakeLast"))),
+            amount: q(last, fmt(last), stReplayedProv(said("stakeLast"), NOTES.stakeLast)),
             tip: TIPS.stakeLast,
           },
         ]
@@ -105,13 +107,13 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
     feeCarry.push({
       key: "lusd-in",
       label: "LUSD paid in since last event",
-      amount: l(lusd, `+${fmt(lusd)}`, log(said("lusdIn"))),
+      amount: l(lusd, `+${fmt(lusd)}`, log("lusdIn", NOTES.lusdIn)),
       tip: TIPS.lusdIn,
     });
     feeRows.push({
       key: "lusd-out",
       label: "LUSD sent",
-      amount: l(-lusd, `−${fmt(lusd)}`, log(said("lusdOut"))),
+      amount: l(-lusd, `−${fmt(lusd)}`, log("lusdOut", NOTES.lusdOut)),
       tip: TIPS.lusdOut,
     });
   }
@@ -119,13 +121,13 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
     feeCarry.push({
       key: "eth-in",
       label: "ETH paid in since last event",
-      amount: e(eth, `+${fmt(eth)}`, log(said("ethIn"))),
+      amount: e(eth, `+${fmt(eth)}`, log("ethIn", NOTES.ethIn)),
       tip: TIPS.ethIn,
     });
     feeRows.push({
       key: "eth-out",
       label: "ETH sent",
-      amount: e(-eth, `−${fmt(eth)}`, log(said("ethOut"))),
+      amount: e(-eth, `−${fmt(eth)}`, log("ethOut", NOTES.ethOut)),
       tip: TIPS.ethOut,
     });
   }
@@ -145,7 +147,9 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
         totalAmount: q(
           after,
           fmt(after),
-          row.operation === "claim" ? stReplayedProv(said("stakeTotal")) : log(said("stakeTotal")),
+          row.operation === "claim"
+            ? stReplayedProv(said("stakeTotal"), NOTES.stakeAfter)
+            : log("stakeTotal", NOTES.stakeAfter),
         ),
         totalTip: TIPS.stakeTotal,
       },
