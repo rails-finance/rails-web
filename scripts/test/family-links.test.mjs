@@ -13,7 +13,8 @@
 // holding the tooltip's words. The render runs in tsx. The CoW settlement
 // panel's fee sentence moved under its table in ui-jobs 988, and the fixture
 // moved it with it. The wallet page's Pendle row was re-captured when the
-// event numbers moved to the row's right-hand columns.
+// event numbers moved to the row's right-hand columns, and when an amount came to
+// stand under its label where the row is short of room (ui-jobs 1309).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
