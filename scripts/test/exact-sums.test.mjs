@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { lists, rule, price, noDecimal, ...families } = JSON.parse(
+const { lists, rule, price, noDecimal, withFee, ...families } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -86,6 +86,11 @@ test("an amount that does not read is counted as left out of its sum", () => {
   assert.equal(rule.unread.digits, rule.one.digits);
   assert.match(rule.said, /incomplete: it leaves out 2 events whose amounts could not be read/);
   assert.equal(rule.noRaw, 1.5, "an origin with no integer is no zero");
+});
+
+test("a sum over transfers and a liquidation's fee says how many of each", () => {
+  assert.match(withFee.summary, /The total over the 5 transfers and 1 liquidation fee in this row\./);
+  assert.match(withFee.inputs[0].value, /^5 transfers and 1 liquidation fee, /);
 });
 
 test("a group with an event's amount not read states no effective price", () => {

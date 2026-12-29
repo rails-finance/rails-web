@@ -17,7 +17,7 @@ import {
 import { LIQUITY_FORK_FOLDER_REGISTER } from "@/lib/shared/liquity-fork-timeline-runs";
 
 type Folder = Pick<ServedFolder, "count" | "counts" | "other">;
-const name = (folder: Folder, entry: Pick<FolderRegisterEntry, "memberNoun" | "countKey">) =>
+const name = (folder: Folder, entry: Pick<FolderRegisterEntry, "memberNoun" | "countKey" | "alsoKind">) =>
   groupName(folderNamed(folder, entry), entry.memberNoun);
 const of = (register: ServedFolderRegister, keys: string[]) =>
   keys.map((key) => {
@@ -68,6 +68,39 @@ export const NAMES = {
           ["moonwellRepays", { count: 9, counts: [{ key: "repay", count: 9 }], other: 0 }],
         ] as [string, Folder][]
       ).map(([k, f]) => [k, name(f, MOONWELL_FOLDER_REGISTER(f as ServedFolder))]),
+    ),
+    ...Object.fromEntries(
+      (
+        [
+          [
+            "transfersWithFee",
+            [
+              ["transfer_in", 2],
+              ["transfer_out", 3],
+              ["liquidation_fee", 1],
+            ],
+          ],
+          [
+            "transferWithFees",
+            [
+              ["transfer_in", 1],
+              ["liquidation_fee", 5],
+            ],
+          ],
+          ["feesAlone", [["liquidation_fee", 6]]],
+          [
+            "transfersAlone",
+            [
+              ["transfer_in", 2],
+              ["transfer_out", 4],
+              ["liquidation_fee", 0],
+            ],
+          ],
+        ] as [string, [string, number][]][]
+      ).map(([k, kinds]) => {
+        const folder = { kind: "transfer", count: 6, counts: kinds.map(([key, count]) => ({ key, count })), other: 0 };
+        return [k, name(folder, AAVE_FAMILY_FOLDER_REGISTER(folder as unknown as ServedFolder))];
+      }),
     ),
     liquidationsWithWriteOffs: name(
       {

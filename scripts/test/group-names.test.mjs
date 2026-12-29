@@ -47,6 +47,10 @@ test("a group that holds other events names both counts", () => {
   assert.deepEqual(named, {
     moonwell: "3 liquidations + 2 other",
     moonwellRepays: "9 repayments",
+    transfersWithFee: "5 transfers and 1 liquidation fee",
+    transferWithFees: "1 transfer and 5 liquidation fees",
+    feesAlone: "6 liquidation fees",
+    transfersAlone: "6 transfers",
     liquidationsWithWriteOffs: "3 liquidations + 2 other",
     liquidationsWithOther: "3 liquidations + 2 other",
     companionRowsAreNoOthers: "3 liquidations",

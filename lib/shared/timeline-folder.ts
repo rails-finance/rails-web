@@ -52,6 +52,7 @@ import type { RunAggregate } from "@/components/shared/timeline-run-card";
 import type { SpineIcon } from "@/components/shared/spine-column";
 import { scaleBaseUnits, type OpeningBucket, type OpeningFlowBucket } from "@/lib/shared/timeline-opening-balance";
 import { bothWaysOf } from "@/lib/shared/run-legs";
+import type { GroupCounts } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
 import { shiftDecimal } from "@/lib/utils/format";
 
@@ -389,6 +390,9 @@ export interface FolderRegisterEntry {
   /** The kind (`ServedFolder.counts`) with one row per member, where a member
    *  is several rows: the group counts those. Unset, every row is a member. */
   countKey?: string;
+  /** A second kind (`ServedFolder.counts`) the group's name counts by its noun:
+   *  a run of transfers' liquidation fees. */
+  alsoKind?: { key: string; noun: string };
   tone?: Tone | "neutral";
   spineIcon?: SpineIcon;
   kindWord?: string;
@@ -420,17 +424,25 @@ export interface FolderRegisterEntry {
   legOverRows?: (leg: ServedFolderLeg) => boolean;
 }
 
-/** The two counts a folder's name states: the events of the kind it is named
- *  for, and the rest. A family whose member is several rows (`countKey`)
- *  counts one of them, so its rest is the wire's `other` alone. */
+/** The counts a folder's name states: the events of the kind it is named for,
+ *  those of the second kind it names (`alsoKind`), and the rest. A family whose
+ *  member is several rows (`countKey`) counts one of them, so its rest is the
+ *  wire's `other` alone. */
 export function folderNamed(
   folder: Pick<ServedFolder, "count" | "counts" | "other">,
-  entry: Pick<FolderRegisterEntry, "memberNoun" | "countKey">,
-): { n: number; other: number } {
+  entry: Pick<FolderRegisterEntry, "memberNoun" | "countKey" | "alsoKind">,
+): GroupCounts {
   if (entry.memberNoun === "event") return { n: folder.count, other: 0 };
   const of = (key: string | undefined) => folder.counts.find((c) => c.key === key)?.count;
   const keyed = of(entry.countKey);
   if (keyed) return { n: keyed, other: folder.other };
+  const second = entry.alsoKind && of(entry.alsoKind.key);
+  if (entry.alsoKind && second)
+    return {
+      n: folder.count - folder.other - second,
+      also: { n: second, noun: entry.alsoKind.noun },
+      other: folder.other,
+    };
   const n = of(entry.memberNoun) ?? folder.count - folder.other;
   return n > 0 ? { n, other: folder.count - n } : { n: folder.count, other: 0 };
 }
