@@ -13,7 +13,7 @@ import { uniExplorer } from "./deployments";
 import { uniEventLabel } from "./event-label";
 import type { PoolPosition } from "./position";
 import type { UniEvent } from "./position-events";
-import { CARD_WORDS, V4_HISTORY, positionNumber, versionLabel } from "./words";
+import { V4_HISTORY, positionNumber, versionLabel } from "./words";
 
 /** An event as the timeline reads it: its place and its kind. The card draws
  *  the event itself. */
@@ -94,10 +94,10 @@ export const uniswapExplorer: ExplorerAdapter<UniEventPageInput> = {
         { key: "market", label: "Pool", value: marketPair(p.base.symbol, p.quote.symbol) },
         {
           key: "wallet",
-          label: p.burned ? CARD_WORDS.lastHolder : CARD_WORDS.owner,
+          label: "Owner",
           value: p.holder,
           mono: true,
-          copy: p.burned ? "Copy the last holder's address" : "Copy the owner's address",
+          copy: "Copy the owner's address",
           href: `${uniExplorer(p.protocol, p.chainId, p.version).route}/${p.holder.toLowerCase()}`,
         },
       ],

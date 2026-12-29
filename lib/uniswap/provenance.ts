@@ -298,7 +298,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       const d = p.openedInWindow && !p.opened ? null : p.daysInRange;
       return {
         ...cardProv("range", c),
-        summary: `Range — the position's ticks ${r.tickLower} to ${r.tickUpper} ${r.burned ? ` read at block ${n(r.burned.block - 1)}, the one before its NFT was burned,` : ""} against the pool's tick ${r.now.tick} at ${at(r.head)}${d ? `; the pool's tick was inside the range at ${d.inRange} of ${d.read} daily reads from block ${n(d.from)} to block ${n(d.to)}, ${dayGridPhrase(r.chainId)}, kept in rails-server's at-block store` : ""}.`,
+        summary: `Range — the position's ticks ${r.tickLower} to ${r.tickUpper}${r.burned ? ` read at block ${n(r.burned.block - 1)}, the one before its NFT was burned,` : ""} against the pool's tick ${r.now.tick} at ${at(r.head)}${d ? `; the pool's tick was inside the range at ${d.inRange} of ${d.read} daily reads from block ${n(d.from)} to block ${n(d.to)}, ${dayGridPhrase(r.chainId)}, kept in rails-server's at-block store` : ""}.`,
         inputs: [
           ...(cardProv("range", c).inputs ?? []),
           ...(d ? [derived("daily reads in range", `${d.inRange} of ${d.read}`)] : []),

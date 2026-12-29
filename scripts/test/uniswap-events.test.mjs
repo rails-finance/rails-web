@@ -262,9 +262,8 @@ test("Uniswap V4 on Ethereum wears no history tag, as V3 does not", async () => 
   assert.deepEqual([historyOf("uniswap-v3"), historyOf("uniswap-v4")], [null, null]);
 });
 
-test("a burned position's receipts cite the block before its burn, and its event pages name the last holder (ui-jobs 1230)", async () => {
+test("a burned position's receipts cite the block before its burn (ui-jobs 1230)", async () => {
   const { cardProv, lineProv } = await import("../../lib/uniswap/provenance.ts");
-  const { uniswapExplorer } = await import("../../lib/uniswap/explorer.ts");
   const c = (name) => {
     const r = load(name);
     return { p: poolPosition(r), r };
@@ -284,10 +283,6 @@ test("a burned position's receipts cite the block before its burn, and its event
   assert.doesNotMatch(JSON.stringify(cardProv("range", open)), /burned|blocks/);
   assert.equal(cardProv("range", open).inputs[0].label, "tickLower, tickUpper");
   assert.equal(lineProv("burned", open), null);
-  const owner = ({ p, r }) => {
-    const e = uniHistory(r).events[0];
-    const event = { id: e.id, blockNumber: e.block, txHash: e.txHash, timestamp: e.time };
-    return uniswapExplorer.eventPage({ e, p, event }).facts[1].label;
-  };
-  assert.deepEqual([owner(burned), owner(open)], ["Last holder", "Owner"]);
+  for (const x of [burned, open])
+    for (const key of ["days", "price"]) assert.doesNotMatch(lineProv(key, x).summary, / {2}/, key);
 });

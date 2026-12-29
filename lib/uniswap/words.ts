@@ -256,8 +256,6 @@ export const CARD_WORDS = {
   /** Before the address of a burned position's last holder. */
   lastHeldBy: "Last held by",
   lastHeldByTip: "The wallet that held this position's NFT when it was burned.",
-  owner: "Owner",
-  lastHolder: "Last holder",
   outOfRange: "Out of range",
   outOfRangeTip: "The pool's price is outside the position's range.",
   rangeLabel: "Range",
