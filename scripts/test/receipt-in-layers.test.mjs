@@ -1,5 +1,5 @@
 // A receipt opened on a figure in a modal layer (prov-inspector.tsx,
-// `useReceiptModal`; ui-jobs 1305), in Chromium and WebKit with the page's
+// `useReceiptDialog`; ui-jobs 1305), in Chromium and WebKit with the page's
 // styles: the phone's event view, a phone sheet, the side panel filling the
 // window, and a modal that declares nothing but `aria-modal`. The receipt is
 // drawn in the layer and stays put while the layer is dragged, Tab stays in the
@@ -30,6 +30,7 @@ const PHONE = { width: 390, height: 780 };
 const LAYERS = {
   view: { layer: '[data-event-view="open"]', viewport: PHONE },
   sheet: { layer: '[role="dialog"][aria-label="A sheet"]', viewport: PHONE },
+  live: { layer: '[role="dialog"][aria-label="A sheet"]:not([aria-modal])', viewport: PHONE },
   full: { layer: "[data-pane-full]", viewport: { width: 1280, height: 800 } },
   new: { layer: "[data-new]", viewport: PHONE },
 };

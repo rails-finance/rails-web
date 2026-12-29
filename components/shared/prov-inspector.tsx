@@ -149,27 +149,27 @@ export function ProvInspectorIndicator() {
 
 const POP_WIDTH = 400;
 
-const modalOf = (el: Element) =>
-  // Without a top layer (Safari before 17) a receipt in a modal would move with it.
-  "showPopover" in HTMLElement.prototype ? el.closest<HTMLElement>('[aria-modal="true"]') : null;
+const dialogOf = (el: Element) =>
+  // Without a top layer (Safari before 17) a receipt in a dialog would move with it.
+  "showPopover" in HTMLElement.prototype ? el.closest<HTMLElement>('[role="dialog"]') : null;
 
-/** The open modal the figure stands in, if any: any element with
- *  `aria-modal="true"`, with nothing to declare. The receipt closes when the
- *  modal closes, or draws another event in the figure's place. */
-function useReceiptModal(figure: HTMLElement): HTMLElement | null {
-  const [modal, setModal] = useState(() => modalOf(figure));
+/** The dialog the figure stands in, if any: any element with `role="dialog"`,
+ *  modal or live, with nothing more to declare. The receipt closes when the
+ *  dialog closes, or draws another event in the figure's place. */
+function useReceiptDialog(figure: HTMLElement): HTMLElement | null {
+  const [dialog, setDialog] = useState(() => dialogOf(figure));
   useEffect(() => {
     const look = () => {
-      const now = modalOf(figure);
-      if (modal && (!figure.isConnected || figure.closest("[inert]"))) provInspector.unpin();
-      else setModal(now);
+      const now = dialogOf(figure);
+      if (dialog && (!figure.isConnected || figure.closest("[inert]"))) provInspector.unpin();
+      else setDialog(now);
     };
     const seen = new MutationObserver(look);
-    // The side panel becomes a modal as it fills the window, and stops being one.
-    seen.observe(document.body, { subtree: true, childList: modal != null, attributeFilter: ["aria-modal", "inert"] });
+    // The side panel becomes a dialog as it fills the window, and stops being one.
+    seen.observe(document.body, { subtree: true, childList: dialog != null, attributeFilter: ["role", "inert"] });
     return () => seen.disconnect();
-  }, [figure, modal]);
-  return modal;
+  }, [figure, dialog]);
+  return dialog;
 }
 
 function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
@@ -177,11 +177,11 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [sheet, setSheet] = useState(false);
   // A modal hides the rest of the page from a screen reader and keeps Tab
-  // inside it, so a receipt opened on a figure in one is drawn in it, in the
-  // browser's top layer: the modal's slide or drag does not move the receipt,
+  // inside it, so a receipt opened on a figure in a dialog is drawn in it, in
+  // the browser's top layer: the dialog's slide or drag does not move the receipt,
   // and its scroll does not cut it. The receipt takes the focus and is read
   // out; closing it gives the figure the focus back.
-  const host = useReceiptModal(pin.el);
+  const host = useReceiptDialog(pin.el);
   useLayoutEffect(() => {
     if (host && ref.current) toTopLayer(ref.current);
   }, [host]);
@@ -191,7 +191,7 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
     if (!host || !placed || !el) return;
     el.focus({ preventScroll: true });
     const onTab = (e: KeyboardEvent) => keepTab(host, e);
-    // A drag in the receipt scrolls it, and is no swipe of the modal's.
+    // A drag in the receipt scrolls it, and is no swipe of the dialog's.
     const own = (e: TouchEvent) => e.stopPropagation();
     const touches = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
     window.addEventListener("keydown", onTab, true);

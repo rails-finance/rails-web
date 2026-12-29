@@ -1,5 +1,5 @@
 // The browser entry receipt-in-layers.test.mjs bundles: a figure with its
-// receipt in the phone's event view, in a phone sheet with a handle, in the
+// receipt in the phone's event view, in a phone sheet with a handle, modal and live, in the
 // side panel filling the window, and in a modal nothing here knows of.
 import { useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -80,7 +80,7 @@ function View() {
   );
 }
 
-function Sheet() {
+function Sheet({ live = false }: { live?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -88,7 +88,7 @@ function Sheet() {
         Open the sheet
       </button>
       {open && (
-        <MobileSheet label="A sheet" dismiss backCloses onClose={() => setOpen(false)}>
+        <MobileSheet label="A sheet" mode={live ? "live" : "modal"} dismiss backCloses onClose={() => setOpen(false)}>
           <Figure />
           <div style={{ height: 300 }} />
         </MobileSheet>
@@ -138,7 +138,13 @@ function New() {
   );
 }
 
-const LAYERS: Record<string, () => ReactNode> = { view: View, sheet: Sheet, full: Full, new: New };
+const LAYERS: Record<string, () => ReactNode> = {
+  view: View,
+  sheet: Sheet,
+  live: () => <Sheet live />,
+  full: Full,
+  new: New,
+};
 (window as unknown as { t: unknown }).t = {
   mount(name: string) {
     const Layer = LAYERS[name];
