@@ -262,8 +262,8 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
         : ctx.operation === "transferTrove"
           ? transferRows
             ? { tokens: transferRows, isLast }
-            : // A mint, a burn or an empty Trove: the custody plane in its
-              // neutral disc (detail-page-anatomy.md, "The custody row").
+            : // A mint, a burn or an empty Trove: the custody plane
+              // (detail-page-anatomy.md, "The custody row").
               { icon: "custody", isLast }
           : ctx.noChangeRun && !isNoChangeAdjust(ctx)
             ? // Small adjustments: the net each side moved, or the "not known"
