@@ -107,7 +107,9 @@ export function AaveV4PositionListingCard({
   // Prefer the chain HF the server already shipped (matches Aave UI by
   // construction) over the calculation's derived HF. They agree when LTs are fresh;
   // chain wins when they don't (premium-shares, recently-changed LT).
-  const health = aaveV4ListedHealth(row);
+  const { session: deployed } = useAaveV4Deployment();
+  const session = deployed === "aave-v4-base" ? "aave-v4-base" : "aave-v4";
+  const health = aaveV4ListedHealth(row, session);
   // Hard on-chain fact (HF < 1): the health factor head's sub line names it.
   const isLiquidatable = health.is === "figure" && health.hf < 1;
   // Live view: ANY live debt counts as borrowing, no dust floor, so a
@@ -117,7 +119,6 @@ export function AaveV4PositionListingCard({
   // Chain overlay failed for this row → balances are MV-indexed (potentially
   // drifted from on-chain). The card still renders; the indicator warns.
   const hfStale = health.is === "figure" && row.chainHfStale;
-  const { session } = useAaveV4Deployment();
   const hubTier = SPOKE_HUB[row.spokeName] ?? "Core";
   const debtHubs = debtHubsOf(
     row.reserves.map((r) => ({ hub: r.hub, hasDebt: scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0 })),
@@ -153,7 +154,7 @@ export function AaveV4PositionListingCard({
   // The balances are the chain read's where it answered, else the index's;
   // the prices only on-chain ones (below).
   const chainBalances = !row.chainHfStale;
-  const stale = aaveV4StaleRow(row, session === "aave-v4-base" ? "aave-v4-base" : "aave-v4");
+  const stale = aaveV4StaleRow(row, session);
   const supplyReserves = row.reserves.filter((r) => scaleChainBalance(r.supplyBalanceRaw, r.decimals) > 0);
   const collateralReserves = supplyOnly ? supplyReserves : supplyReserves.filter((r) => r.isCollateral);
   const debtReserves = row.reserves.filter((r) => scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0);
@@ -194,6 +195,18 @@ export function AaveV4PositionListingCard({
     via: `Rails' Aave V4 spoke-positions row · spoke ${getter}`,
     ...(storedAtBlock != null ? { source: { block: storedAtBlock } } : {}),
   });
+  // Base's server works the figure out; Ethereum's is the spoke's.
+  const healthProv: Provenance =
+    session === "aave-v4-base"
+      ? {
+          kind: "derived",
+          pclass: "indexed",
+          summary: `Health factor. Each collateral's dollars times its collateral factor, added up and divided by the debt's dollars, at the balances last read from the spoke and the latest oracle prices Rails has.${stored}`,
+          contract: { name: "Aave V4 spoke" },
+          formula: "Σ(collateral × price × collateral factor) ÷ Σ(debt × price)",
+          via: "Rails' Aave V4 spoke-positions row",
+        }
+      : rowReadProv("Health factor", "getUserAccountData · healthFactor · ÷10^18");
   const collR = sideReceipt(collateralReserves, "supply", supplyOnly ? "Supplied in USD" : "Collateral in USD");
   const debtR = sideReceipt(debtReserves, "debt", "Debt in USD");
   const sideValue = (r: AaveV4UsdResult | null) =>
@@ -361,7 +374,7 @@ export function AaveV4PositionListingCard({
             ) : undefined,
             value:
               health.is === "figure" ? (
-                <Prov info={rowReadProv("Health factor", "getUserAccountData · healthFactor · ÷10^18")}>
+                <Prov info={healthProv}>
                   {hfStale ? "~" : ""}
                   {hfLabelV4(health.hf)}
                 </Prov>

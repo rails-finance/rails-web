@@ -71,3 +71,18 @@ test("the wallet page says the same, with no verdict on a figure it lacks", () =
   assert.match(unread.risk.limit, /Not read/);
   assert.equal(debtFree.risk, null);
 });
+
+test("on Base a fresh row's figure leaves an unpriced asset out, so it is withheld too", () => {
+  for (const face of [got.base.debt, got.base.collateral]) {
+    assert.match(face, /Health factor — price missing/, face);
+    assert.doesNotMatch(face, /∞|liquidatable|16\.00|0\.4000/);
+  }
+  assert.match(got.base.priced, /Health factor 1\.60/);
+  const { baseDebt, baseCollateral, basePriced } = got.walletRisk;
+  for (const r of [baseDebt, baseCollateral]) {
+    assert.equal(r.risk.value, "—");
+    assert.deepEqual([r.buffer, r.liquidatable], [null, null]);
+  }
+  assert.match(baseDebt.risk.limit, /USDT has no price/);
+  assert.equal(basePriced.risk.value, "1.60");
+});
