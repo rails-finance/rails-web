@@ -144,7 +144,7 @@ export function LiquityV1FirstView({
           : undefined
       }
       ending={v.status === "open" ? null : v.status === "closed" && endedBy === "redemption" ? "redeemed" : v.status}
-      kept={liquityV1OwnerKept({ outcome: ownerOutcome, endedBy, surplus })}
+      kept={liquityV1OwnerKept({ outcome: ownerOutcome, surplus })}
       peaks={{ coll: v.peakCollateral, debt: v.peakDebt }}
       peakProvs={{ coll: peakCollateralProv(), debt: peakDebtProv() }}
       debtSymbol={DEBT_SYMBOL}

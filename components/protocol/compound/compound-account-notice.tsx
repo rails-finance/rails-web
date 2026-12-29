@@ -1,7 +1,7 @@
 "use client";
 
 // What a Compound V3 account's page states above its strip: a Comet read that
-// failed, what absorb does to an account past the liquidation point, a borrow
+// failed, an account past the liquidation point, with what absorb does to it in Learn more, a borrow
 // balance over the borrowing capacity, collateral that backs nothing, and an
 // asset with no borrow factor or no price. The words are
 // content/compound/event-prose.yaml's `position_words`.
@@ -11,7 +11,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { cardSideReceipts, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
-import { COMPOUND_WORDS } from "@/lib/compound/event-templates";
+import { COMPOUND_WORDS, positionWords } from "@/lib/compound/event-templates";
 import { positionNodes } from "@/lib/compound/position-nodes";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
@@ -26,6 +26,28 @@ export const joinCompoundSymbols = (syms: string[]): string =>
 export function compoundPastLine(chain: CompoundMarketChainResponse): NoticeSentence[] {
   if (!chain.isLiquidatable)
     return chain.isBorrowCollateralized ? [] : [{ id: "verdict", node: positionNodes("over_limit") }];
+  const { penaltyId, vars } = absorbTerms(chain);
+  return [
+    { id: "verdict", node: positionNodes("absorbable") },
+    ...(penaltyId
+      ? [
+          {
+            id: "next",
+            node: positionNodes(sayKey(penaltyId, ["next_anyone_all_figure", "next_anyone_all_range"]), {
+              bonus: vars.bonus,
+              bonus_min: vars.bonus_min,
+              bonus_max: vars.bonus_max,
+            }),
+          },
+        ]
+      : []),
+    { id: "pause", node: positionNodes("pause_unread") },
+  ];
+}
+
+/** Which sentence says what absorb takes, with its figures; no sentence
+ *  without collateral. */
+function absorbTerms(chain: CompoundMarketChainResponse) {
   const penalties = chain.collateral.map((c) => 1 - c.liquidationFactor);
   const next = liquidationNext({
     who: "anyone",
@@ -33,22 +55,10 @@ export function compoundPastLine(chain: CompoundMarketChainResponse): NoticeSent
     bonus: penalties.length ? { kind: "range", min: Math.min(...penalties), max: Math.max(...penalties) } : null,
     pause: { state: "unread" },
   });
-  return [
-    { id: "verdict", node: positionNodes("absorbable") },
-    ...(penalties.length
-      ? [
-          {
-            id: "next",
-            node: positionNodes(sayKey(next.key, ["next_anyone_all_figure", "next_anyone_all_range"]), {
-              bonus: next.vars.bonus,
-              bonus_min: next.vars.bonus_min,
-              bonus_max: next.vars.bonus_max,
-            }),
-          },
-        ]
-      : []),
-    ...(next.pauseKey ? [{ id: "pause", node: positionNodes(sayKey(next.pauseKey, ["pause_unread"])) }] : []),
-  ];
+  return {
+    penaltyId: penalties.length ? next.key : null,
+    vars: next.vars,
+  };
 }
 
 /** The sentences on collateral with nothing borrowed against it. */
@@ -83,6 +93,24 @@ export function compoundDeprecated(chain: CompoundMarketChainResponse): ReactNod
     : positionNodes("deprecated_many", { deprecated_syms });
 }
 
+/** Learn more's words on an account past the liquidation point, as text. */
+function pastText(chain: CompoundMarketChainResponse): string {
+  const { penaltyId, vars } = absorbTerms(chain);
+  return [
+    positionWords("absorbable"),
+    ...(penaltyId
+      ? [
+          positionWords(sayKey(penaltyId, ["next_anyone_all_figure", "next_anyone_all_range"]), {
+            bonus: vars.bonus,
+            bonus_min: vars.bonus_min,
+            bonus_max: vars.bonus_max,
+          }),
+        ]
+      : []),
+    positionWords("pause_unread"),
+  ].join(" ");
+}
+
 export function CompoundAccountNotice({ view, live }: { view: CompoundPositionView; live: CompoundLiveRead }) {
   if (view.status !== "open") return null;
   const chain = compoundLiveAnswer(live);
@@ -105,6 +133,12 @@ export function CompoundAccountNotice({ view, live }: { view: CompoundPositionVi
           ? positionNodes("no_price_one", { syms: unpriced[0] })
           : positionNodes("no_price_many", { syms: joinCompoundSymbols(unpriced) }),
     });
-  const caution = chain?.isLiquidatable ? past : [];
-  return <PositionNotice caution={caution} lines={lines} />;
+  const liquidatable = chain?.isLiquidatable && past.length > 0;
+  return (
+    <PositionNotice
+      caution={liquidatable ? [{ id: "verdict", node: positionNodes("liquidatable") }] : []}
+      lines={lines}
+      pastLine={liquidatable ? pastText(chain) : null}
+    />
+  );
 }

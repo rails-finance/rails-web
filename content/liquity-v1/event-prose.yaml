@@ -386,6 +386,11 @@ position_words:
   # ── An active Trove ──
   recovery_on: |-
     The system is in Recovery Mode: its total collateral ratio is {tcr}, below {ccr}.
+  liquidatable: |-
+    The Trove can be liquidated now.
+  liquidatable_recovery: |-
+    Recovery Mode lets the Trove be liquidated now, if the Stability Pool covers its debt.
+  # ── Learn more's words on it, and the copy's (ui-jobs 1288) ──
   next_anyone_all: |-
     Anyone can liquidate the Trove now: the liquidator receives the {reserve} liquidation reserve and {coll_comp} of the collateral.
   # prose-limit: words 21 (the Stability Pool condition and the cap)
@@ -425,6 +430,10 @@ position_words:
   # ── A life whose ending left ETH for its owner ──
   surplus_waiting: |-
     {surplus} is left over; the wallet that held the Trove can {claim_it}.
+  surplus_unchecked: |-
+    ETH was left over for the owner; the page has not read whether it was claimed.
+  surplus_unknown: |-
+    The page has not read whether ETH was left over for the owner.
   surplus_claim: |-
     claim it
   surplus_claim_tip: |-

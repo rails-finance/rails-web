@@ -224,6 +224,9 @@ const NOTICE = () =>
     ),
   ));
 const said = (html) => [...html.matchAll(/data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
+/** What the notice's Learn more says past the line, as the copy takes it. */
+const behind = (html) =>
+  [...html.matchAll(/data-past-line="([^"]*)"/g)].map((m) => m[1].replace(/&#x27;/g, "'")).join(" ");
 const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 
 test("the notice says nothing over a read still out or a closed account", () => {
@@ -266,13 +269,12 @@ test("the notice names each asset with no price once", () => {
   assert.match(NOTICE().twoUnpriced, /DAI and ETH have no price/);
 });
 
-test("an account in shortfall is warned with its size, who may repay and the pause Rails does not read", () => {
+test("an account in shortfall is warned with its size, and Learn more says who may repay and the pause Rails does not read", () => {
   const { past } = NOTICE();
   assert.match(past, /data-notice-caution/);
-  assert.deepEqual(warned(past), ["shortfall", "next", "pause"]);
+  assert.deepEqual(warned(past), ["shortfall"]);
   assert.match(past, /\$1,234/);
-  assert.match(past, /50%/);
-  assert.match(past, /8%/);
+  assert.match(behind(past), /up to 50% of .* plus 8%\. Compound's pause guardian/);
 });
 
 test("a borrow in a deprecated market is warned of at any health", () => {

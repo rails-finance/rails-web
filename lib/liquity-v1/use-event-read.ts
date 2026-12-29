@@ -64,10 +64,6 @@ function useLoadState<T>(url: string | null, ok: (d: unknown) => d is T): { valu
   return { value: settled ? state.value : null, pending: url != null && !settled };
 }
 
-function useLoad<T>(url: string | null, ok: (d: unknown) => d is T): T | null {
-  return useLoadState(url, ok).value;
-}
-
 const isEventRead = (d: unknown): d is LiquityV1EventRead =>
   d != null &&
   typeof d === "object" &&
@@ -244,7 +240,20 @@ export function seedLiquityV1Reads(wallet: string, reads: LiquityV1SeededReads):
 /** The surplus a full redemption or a liquidation left the owner; null while
  *  loading, on a failure, or when the transaction credited none. */
 export function useLiquityV1Surplus(txHash?: string | null, owner?: string | null): LiquityV1Surplus | null {
-  const d = useLoad(collSurplusUrl(txHash, owner), isSurplusRead);
+  return useLiquityV1SurplusState(txHash, owner).surplus;
+}
+
+/** The surplus, and whether its read failed. */
+export function useLiquityV1SurplusState(
+  txHash?: string | null,
+  owner?: string | null,
+): { surplus: LiquityV1Surplus | null; failed: boolean } {
+  const url = collSurplusUrl(txHash, owner);
+  const { value, pending } = useLoadState(url, isSurplusRead);
+  return { surplus: surplusOf(value), failed: url != null && !pending && value == null };
+}
+
+function surplusOf(d: CollSurplusRead | null): LiquityV1Surplus | null {
   if (!d || !d.pool || d.surplusRaw === "0") return null;
   return {
     surplus: shift(d.surplusRaw),

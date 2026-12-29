@@ -3,24 +3,26 @@
 // What a reader of a Liquity V1 Trove is warned of: a Trove the chain has
 // closed and the index has open, Recovery Mode, a Trove that can be liquidated
 // now or once the system's ratio rises over its own, redistribution not yet
-// recorded, and ETH an ending left
-// waiting for its owner. The words are content/liquity-v1/event-prose.yaml's
+// recorded, and ETH an ending left waiting for its owner, or may have where
+// that is not read. The words are content/liquity-v1/event-prose.yaml's
 // `position_words`.
 
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
-import { LearnMore } from "@/components/shared/learn-more-modal";
+import { LearnMoreWords } from "@/components/shared/learn-more-modal";
 import { Prov } from "@/components/shared/provenance";
 import { redistributionWaiting } from "@/components/protocol/liquity-family/redistribution-waiting";
+import { PastLineMore } from "@/components/shared/position-page/past-line-more";
 import { PositionNoticeBox } from "@/components/protocol/liquity-family/position-notice-box";
 import { pct } from "@/components/shared/ratio-bar";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { LIQUITY_V1_COLL_COMPENSATION, LIQUITY_V1_RESERVE } from "@/lib/liquity-v1/event-figures";
 import { recoveryRatioProv, surplusClaimableProv, surplusUsdProv } from "@/lib/liquity-v1/event-provenance";
-import { liquityV1Modal, positionText } from "@/lib/liquity-v1/event-templates";
+import { liquityV1Modal, positionText, positionWords } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
 import { entireCollateralProv, entireDebtProv, icrProv, totalRatioProv } from "@/lib/liquity-v1/position-provenance";
+import type { LiquityV1SurplusUnread } from "@/lib/liquity-v1/surplus-unread";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { H } from "@/lib/shared/explainer-prose";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
@@ -58,6 +60,9 @@ function riskStatements(chain: Chain): ReactNode[] {
   const by = serverReadOf(chain);
   const { icr, mcr, ccr, tcr, recoveryMode } = chain;
   const recovery = recoveryMode && tcr > 0;
+  const band = recovery && icr != null && icr >= mcr && icr < tcr;
+  const past = chain.debt > 0 && icr != null && (icr < mcr || band);
+  const modal = liquityV1Modal("liquidation");
   if (recovery)
     said.push(
       <>
@@ -69,14 +74,17 @@ function riskStatements(chain: Chain): ReactNode[] {
           ),
           ccr: <Prov info={recoveryRatioProv()}>{`${Math.round(ccr * 100)}%`}</Prov>,
         })}
-        <span className="ml-1 inline-flex align-middle">
-          <LearnMore inline content={liquityV1Modal("liquidation")} />
-        </span>
+        {/* Past the line, the next sentence's Learn more explains it. */}
+        {!past && (
+          <>
+            {" "}
+            <LearnMoreWords content={modal} inNotice />
+          </>
+        )}
       </>,
     );
   if (chain.debt <= 0 || icr == null) return said;
-  const band = recovery && icr >= mcr && icr < tcr;
-  if (icr < mcr || band) {
+  if (past) {
     const next = liquidationNext({
       who: "anyone",
       repay: "all",
@@ -85,14 +93,29 @@ function riskStatements(chain: Chain): ReactNode[] {
       bonus: band ? { kind: "figure", value: mcr - 1 } : null,
       pause: { state: "none" },
     });
-    said.push(
-      positionNodes(sayKey(next.key, ["next_anyone_all", "next_anyone_all_figure"]), {
+    const pastLine = [
+      positionWords(sayKey(next.key, ["next_anyone_all", "next_anyone_all_figure"]), {
         reserve: `${LIQUITY_V1_RESERVE.toLocaleString("en-US")} LUSD`,
         coll_comp: liquidationPct(LIQUITY_V1_COLL_COMPENSATION),
         bonus: next.vars.bonus,
       }),
+      positionWords("pause_none"),
+    ].join(" ");
+    said.push(
+      <>
+        {positionNodes(band ? "liquidatable_recovery" : "liquidatable")}{" "}
+        <PastLineMore
+          text={pastLine}
+          also={{
+            stepsHeading: modal.stepsHeading,
+            // The last step is the liquidator's reward, which the rules under 110% state.
+            steps: band ? modal.steps : modal.steps?.slice(0, -1),
+            links: modal.links,
+            ...(recovery ? { detailsHeading: modal.detailsHeading, details: modal.details } : {}),
+          }}
+        />
+      </>,
     );
-    if (next.pauseKey) said.push(positionNodes(sayKey(next.pauseKey, ["pause_none"])));
   } else if (recovery && icr < ccr)
     said.push(
       positionNodes("recovery_tcr_route", {
@@ -110,12 +133,15 @@ function riskStatements(chain: Chain): ReactNode[] {
 export function LiquityV1PositionNotice({
   chain,
   surplus,
+  surplusUnread = null,
   priceUsd,
 }: {
   /** The live read, on an open life. */
   chain: Chain | null;
   /** What the life's ending left in the surplus pool. */
   surplus: LiquityV1Surplus | null;
+  /** What it may have left, where that read failed. */
+  surplusUnread?: LiquityV1SurplusUnread | null;
   /** The PriceFeed price now, for the surplus's dollar value. */
   priceUsd: number | null;
 }) {
@@ -155,24 +181,26 @@ export function LiquityV1PositionNotice({
             ),
           }),
         ]
-      : chain == null || chain.chainStale
-        ? []
-        : chain.troveStatus === "active"
-          ? [
-              ...riskStatements(chain),
-              ...redistributionWaiting(
-                {
-                  amount: chain.pendingEthReward,
-                  symbol: "ETH",
-                  read: entireCollateralProv(chain.blockNumber, serverReadOf(chain)),
-                },
-                {
-                  amount: chain.pendingLusdReward,
-                  symbol: "LUSD",
-                  read: entireDebtProv(chain.blockNumber, serverReadOf(chain)),
-                },
-              ),
-            ]
-          : supersededStatements(chain);
+      : surplusUnread
+        ? [positionNodes(surplusUnread === "left" ? "surplus_unchecked" : "surplus_unknown")]
+        : chain == null || chain.chainStale
+          ? []
+          : chain.troveStatus === "active"
+            ? [
+                ...riskStatements(chain),
+                ...redistributionWaiting(
+                  {
+                    amount: chain.pendingEthReward,
+                    symbol: "ETH",
+                    read: entireCollateralProv(chain.blockNumber, serverReadOf(chain)),
+                  },
+                  {
+                    amount: chain.pendingLusdReward,
+                    symbol: "LUSD",
+                    read: entireDebtProv(chain.blockNumber, serverReadOf(chain)),
+                  },
+                ),
+              ]
+            : supersededStatements(chain);
   return <PositionNoticeBox said={said} />;
 }

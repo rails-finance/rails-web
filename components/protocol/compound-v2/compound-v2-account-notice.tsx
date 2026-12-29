@@ -1,9 +1,9 @@
 "use client";
 
 // What a Compound V2 account's page states above its strip: a live read that
-// failed, a shortfall and who may liquidate for what, a borrow in a deprecated
-// market, collateral that backs nothing, what each supply counts for and
-// earns, and an asset with no price. The words are
+// failed, a shortfall, with who may liquidate for what in Learn more, a borrow
+// in a deprecated market, collateral that backs nothing, what each supply
+// counts for and earns, and an asset with no price. The words are
 // content/compound-v2/event-prose.yaml's `position_words`.
 
 import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
@@ -12,76 +12,88 @@ import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/prot
 import { TipLabel } from "@/components/shared/tip-label";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import { DEPRECATED_TIP, isCompoundV2Deprecated } from "@/lib/compound-v2/deprecated-markets";
+import { positionWords } from "@/lib/compound-v2/event-templates";
 import { positionNodes } from "@/lib/compound-v2/position-nodes";
 import { listWords } from "@/lib/shared/flows-sum";
 import { formatUsd } from "@/lib/shared/format-event";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
-/** The sentences on a liquidation that can happen now, in order: the
- *  shortfall, who may repay how much for what, and the pause Rails does not
- *  read; and a borrow in a deprecated market, which goes in full whatever the
- *  account's health. The shortfall's sentence names the deprecated borrows
- *  where it is said; without the close factor, the incentive or a debt, what
- *  a liquidator may do is not stated. */
-export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSentence[] {
+/** The borrows, and the ones in deprecated markets. */
+function borrows(chain: CompoundV2ChainResponse) {
   const borrowed = chain.markets.filter((m) => (m.borrowUnderlying ?? 0) > 0);
-  const unread = chain.markets.some((m) => m.borrowUnderlying == null);
+  return {
+    borrowed,
+    unread: chain.markets.some((m) => m.borrowUnderlying == null),
+    deprecated: borrowed.filter((m) => isCompoundV2Deprecated(m.market)),
+  };
+}
+
+/** The sentences on a liquidation that can happen now: the shortfall, and a
+ *  borrow in a deprecated market, which goes in full whatever the account's
+ *  health. */
+export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSentence[] {
+  const { borrowed, unread, deprecated } = borrows(chain);
   if (borrowed.length === 0 && !unread) return [];
-  const deprecated = borrowed.filter((m) => isCompoundV2Deprecated(m.market));
   const deprecated_syms = <TipLabel text={listWords(deprecated.map((m) => m.symbol))} tip={DEPRECATED_TIP} />;
-  const shortfall = chain.shortfallUsd > 0;
-  // Which rule holds rests on every debt's market.
+  return [
+    ...(chain.shortfallUsd > 0
+      ? [{ id: "shortfall", node: positionNodes("shortfall", { shortfall: formatUsd(chain.shortfallUsd) }) }]
+      : []),
+    ...(deprecated.length > 0
+      ? [
+          {
+            id: "deprecated",
+            node:
+              deprecated.length === 1
+                ? positionNodes("deprecated_one", { deprecated_syms })
+                : positionNodes("deprecated_many", { deprecated_syms }),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Learn more's words on a shortfall: who may repay how much for what, and the
+ *  pause Rails does not read. Without the close factor, the incentive or a
+ *  debt, nothing is stated: which rule holds rests on every debt's market. */
+export function compoundV2PastText(chain: CompoundV2ChainResponse): string | null {
+  const { borrowed, unread, deprecated } = borrows(chain);
   const { closeFactor, liquidationIncentive } = chain;
-  const statesNext =
-    shortfall &&
-    !unread &&
-    closeFactor != null &&
-    closeFactor > 0 &&
-    liquidationIncentive != null &&
-    liquidationIncentive > 1;
-  const out: NoticeSentence[] = shortfall
-    ? [{ id: "shortfall", node: positionNodes("shortfall", { shortfall: formatUsd(chain.shortfallUsd) }) }]
-    : [];
-  if (statesNext) {
-    const next = liquidationNext({
-      who: "not_borrower",
-      repay:
-        deprecated.length === 0
-          ? "close_factor"
-          : deprecated.length < borrowed.length
-            ? "close_factor_and_deprecated"
-            : "deprecated",
-      closeFactor,
-      bonus: { kind: "figure", value: liquidationIncentive - 1 },
-      pause: { state: "unread" },
-    });
-    // Several deprecated borrows take the plural sentence.
-    const id =
-      next.key === "next_not_borrower_deprecated_figure" && deprecated.length > 1
-        ? "next_not_borrower_deprecated_many_figure"
-        : next.key;
-    out.push({
-      id: "next",
-      node: positionNodes(
-        sayKey(id, [
-          "next_not_borrower_close_factor_figure",
-          "next_not_borrower_deprecated_figure",
-          "next_not_borrower_deprecated_many_figure",
-          "next_not_borrower_close_factor_and_deprecated_figure",
-        ]),
-        { close_factor: next.vars.close_factor, bonus: next.vars.bonus, deprecated_syms },
-      ),
-    });
-    if (next.pauseKey) out.push({ id: "pause", node: positionNodes(sayKey(next.pauseKey, ["pause_unread"])) });
-  } else if (deprecated.length > 0)
-    out.push({
-      id: "deprecated",
-      node:
-        deprecated.length === 1
-          ? positionNodes("deprecated_one", { deprecated_syms })
-          : positionNodes("deprecated_many", { deprecated_syms }),
-    });
-  return out;
+  if (!(chain.shortfallUsd > 0) || unread || borrowed.length === 0) return null;
+  if (!((closeFactor ?? 0) > 0 && (liquidationIncentive ?? 0) > 1)) return null;
+  const next = liquidationNext({
+    who: "not_borrower",
+    repay:
+      deprecated.length === 0
+        ? "close_factor"
+        : deprecated.length < borrowed.length
+          ? "close_factor_and_deprecated"
+          : "deprecated",
+    closeFactor: closeFactor!,
+    bonus: { kind: "figure", value: liquidationIncentive! - 1 },
+    pause: { state: "unread" },
+  });
+  // Several deprecated borrows take the plural sentence.
+  const id =
+    next.key === "next_not_borrower_deprecated_figure" && deprecated.length > 1
+      ? "next_not_borrower_deprecated_many_figure"
+      : next.key;
+  return [
+    positionWords(
+      sayKey(id, [
+        "next_not_borrower_close_factor_figure",
+        "next_not_borrower_deprecated_figure",
+        "next_not_borrower_deprecated_many_figure",
+        "next_not_borrower_close_factor_and_deprecated_figure",
+      ]),
+      {
+        close_factor: next.vars.close_factor,
+        bonus: next.vars.bonus,
+        deprecated_syms: listWords(deprecated.map((m) => m.symbol)),
+      },
+    ),
+    positionWords("pause_unread"),
+  ].join(" ");
 }
 
 /** The sentences on what the account supplies: whether it backs a debt, and
@@ -197,5 +209,12 @@ export function CompoundV2AccountNotice({ view, live }: { view: CompoundV2Positi
         ]
       : []),
   ];
-  return <PositionNotice caution={chain ? compoundV2PastLine(chain) : []} lines={lines} />;
+  return (
+    <PositionNotice
+      caution={chain ? compoundV2PastLine(chain) : []}
+      lines={lines}
+      pastLine={chain ? compoundV2PastText(chain) : null}
+      pastLineAfter="shortfall"
+    />
+  );
 }

@@ -118,7 +118,8 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   has("morphoLive", "1.25");
   // The read's rate is a fraction a year, 0.04, compounded per second.
   assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\b4\.08%/);
-  has("morphoLive", "a liquidator takes a 1.68% bonus in collateral");
+  assert.match(got.morphoLive.html, /data-past-line="[^"]*a liquidator takes a 1\.68% bonus in collateral/);
+  lacks("morphoLive", "a liquidator takes a");
   has("morphoLive", "Liquidates on a drop of");
   has("morphoNearLine", "can be liquidated. 4.7%");
   // At hf 1.0004 the fall is 0.04%: it reads "under 0.1%", never "0.0%".
@@ -136,7 +137,10 @@ test("Morpho: the loan-to-value is a number against the market's LLTV, only besi
     /Borrowing stands at 75\.8% of the collateral's value, against the market's LLTV of 94\.5%/,
   );
   assert.match(got.morphoPast.text, /Borrowing stands at 95\.8% of the collateral's value/);
-  assert.match(got.morphoPast.html, /data-morpho-note="pause"[\s\S]*data-morpho-note="ltv"/);
+  assert.match(
+    got.morphoPast.html,
+    /data-past-line="Anyone can repay[^"]*Morpho Blue has no pause\."[\s\S]*data-morpho-note="ltv"/,
+  );
   for (const state of ["morphoNoDebt", "morphoUnread", "morphoClosed"]) lacks(state, LTV_LINE);
 });
 

@@ -89,6 +89,10 @@ export const INPLACE_TEXT = "text-teal-700 dark:text-teal-400 hover:underline un
  *  go to another page. */
 export const EXPLAIN_TEXT = "text-rb-500 hover:text-foreground";
 
+/** The same button inside a coloured notice, where the muted ink reads as an
+ *  aside: the notice's colour, underlined. */
+export const EXPLAIN_TEXT_IN_NOTICE = "underline underline-offset-2 hover:text-foreground";
+
 /** Engaged in-place control carrying a semantic accent (e.g. an active date
  *  filter). Teal — it's an in-place control state, which is the utility hue's
  *  job (color-grammar.md §4c); NOT a status, so not a caution/orange. */
