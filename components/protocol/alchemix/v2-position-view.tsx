@@ -22,6 +22,7 @@ import { useWalletContext } from "@/components/nav/wallet-context";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { AlchemixV2FirstView } from "@/components/protocol/alchemix/v2-first-view";
 import { AlchemixV2PositionPage } from "@/components/protocol/alchemix/v2-position-page";
+import { alchemixV2ExportEvents } from "@/lib/alchemix/export-events";
 import { v2PositionPath, v3PositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { ALCHEMIX_V2_DOCS, V2_WORDS } from "@/lib/alchemix/transmuter-words";
@@ -30,7 +31,7 @@ import type { TowerLine } from "@/lib/shared/chain-truth-economics";
 import { ALCHEMIX_V2_FIRST_VIEW as W } from "@/lib/alchemix/v2-first-view-words";
 import type { AlchemixV2Event } from "@/lib/alchemix/v2-lines";
 import { v2SharesProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenance";
-import { explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { alchemixMoved } from "@/lib/alchemix/moved";
@@ -233,6 +234,10 @@ export function AlchemixV2PositionView({
                   tl,
                   csvFilename: `alchemix-v2-${p.lineKey}-${p.account}.csv`,
                   moved: alchemixMoved,
+                  // Base's page keeps the copy without them.
+                  ...(deployment.chainId === MAINNET_CHAIN_ID
+                    ? { told: () => alchemixV2ExportEvents(tl.sortedEvents, tl.eventNumberOf) }
+                    : {}),
                 }),
               }}
               identityText={identityText}

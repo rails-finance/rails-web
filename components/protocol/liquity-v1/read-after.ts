@@ -18,7 +18,7 @@ import {
 import type { AfterRead } from "@/lib/shared/after-event";
 import { afterTotals } from "@/lib/shared/after-totals";
 import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { liquityV1EventPrice, liquityV1EventPriceExact } from "./liquity-v1-event-detail";
+import { liquityV1EventPrice, liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 import { liquityV1Totals } from "./liquity-v1-sheet";
 
 const priced = (event: BaseActivityEvent): boolean =>

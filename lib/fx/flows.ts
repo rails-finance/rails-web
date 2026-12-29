@@ -810,7 +810,6 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
     dailyPrices: { [COLL]: [...collObs].sort((a, b) => a[0] - b[0]), [DEBT]: unitObs },
     ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
-    oldAfter: NEAR_DAYS,
     priceSource: "the price each event was valued at",
     priceMarks: { [COLL]: { help: FX_PRICE_HELP } },
     carriedWhy: {

@@ -15,6 +15,7 @@ import {
 } from "@/components/shared/event-pane";
 import { AssetsPartBody, Figure, Glance, Headline, Range, Term } from "@/components/shared/first-view/first-view";
 import type { FirstViewSlots } from "@/components/shared/first-view/slots";
+import { PartFault } from "@/components/shared/part-fault";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
 
@@ -57,34 +58,36 @@ function Drawn({ slots: { headlines, glance, term, range, figures, more } }: { s
         createPortal(
           <ProvReceiptsScope registry={registry}>
             <div data-prov-scope="today" data-pane-body={TODAY_CARD}>
-              {tab === "overview" ? (
-                <div className="space-y-6 pt-1">
-                  <div className="flex flex-wrap items-start gap-x-6 gap-y-6">
-                    {headlines.map((h) => (
-                      <div key={h.hook} className="grow basis-[calc(50%-0.75rem)]">
-                        <Headline small headline={h} />
-                      </div>
-                    ))}
+              <PartFault part="latest reading" on={[headlines, figures, tab]}>
+                {tab === "overview" ? (
+                  <div className="space-y-6 pt-1">
+                    <div className="flex flex-wrap items-start gap-x-6 gap-y-6">
+                      {headlines.map((h) => (
+                        <div key={h.hook} className="grow basis-[calc(50%-0.75rem)]">
+                          <Headline small headline={h} />
+                        </div>
+                      ))}
+                    </div>
+                    {term ? (
+                      <Term topline term={term} />
+                    ) : range ? (
+                      <Range topline range={range} />
+                    ) : (
+                      glance && <Glance topline glance={glance} />
+                    )}
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-6">
+                      {figures.map((f) => (
+                        <Figure topline key={f.label} figure={f} />
+                      ))}
+                    </div>
+                    {more}
                   </div>
-                  {term ? (
-                    <Term topline term={term} />
-                  ) : range ? (
-                    <Range topline range={range} />
-                  ) : (
-                    glance && <Glance topline glance={glance} />
-                  )}
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-6">
-                    {figures.map((f) => (
-                      <Figure topline key={f.label} figure={f} />
-                    ))}
-                  </div>
-                  {more}
-                </div>
-              ) : (
-                parts
-                  .filter((p) => p.part === tab)
-                  .map((p) => <AssetsPartBody key={p.body.label} id={`${id}-${p.part}`} part={p.body} />)
-              )}
+                ) : (
+                  parts
+                    .filter((p) => p.part === tab)
+                    .map((p) => <AssetsPartBody key={p.body.label} id={`${id}-${p.part}`} part={p.body} />)
+                )}
+              </PartFault>
             </div>
           </ProvReceiptsScope>,
           seats.figures,

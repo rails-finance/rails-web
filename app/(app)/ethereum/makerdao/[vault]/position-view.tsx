@@ -59,7 +59,11 @@ import { liveMakerRateStepNote, makerRateStepNotesFor } from "@/lib/makerdao/mar
 import type { MarketNote } from "@/lib/shared/market-note";
 import { makerTxHashOf } from "@/lib/makerdao/market-notes";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
+import { tellMakerEvent } from "@/lib/makerdao/export-events";
+import { heldTimeline, readExportPage } from "@/lib/shared/export-page";
 import {
+  heldMakerIlkAt,
+  heldMakerTxContext,
   useMakerAuctions,
   useMakerIlkAt,
   useMakerMatChanges,
@@ -541,11 +545,13 @@ export default function MakerVaultDetailView({
     [flows.lifeRows, vaultHistory.auctions],
   );
 
+  const exportScope = markdownHistoryScope(historyWindow, sortedMaker, servedFolders);
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports = view
     ? makerdaoExports({
         // The card's view: it carries the principal the fee split needs.
         view: lifeView ?? view,
+        whole: cardView,
         events: makerEvents,
         notes,
         liveNotes,
@@ -553,7 +559,12 @@ export default function MakerVaultDetailView({
         // A folder's members are not in `makerEvents`, so a grouped page
         // reads the whole history for the CSV as a windowed one does.
         fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
-        history: markdownHistoryScope(historyWindow, makerEvents, servedFolders),
+        history: exportScope,
+        page: () =>
+          readExportPage(
+            heldTimeline(sortedMaker, exportScope),
+            tellMakerEvent({ history: vaultHistory, ilkAt: heldMakerIlkAt, txContext: heldMakerTxContext }),
+          ),
         scopeNote: exportScopeNote(historyWindow, makerEvents, "this vault's whole history", servedFolders),
       })
     : null;

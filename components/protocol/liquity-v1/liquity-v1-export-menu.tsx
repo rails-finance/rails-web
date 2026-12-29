@@ -5,10 +5,13 @@
 
 import type { PositionCardExports } from "@/components/shared/position-card";
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { liquityV1PositionToMarkdown, type LiquityV1PositionMarkdownArgs } from "@/lib/liquity-v1/position-to-markdown";
 
-type Args = Omit<LiquityV1PositionMarkdownArgs, "generatedAt"> & {
+type Args = Omit<LiquityV1PositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press. */
+  page: () => ExportPage;
   /** Loads the position's whole history for the CSV, on a page that drew a
    *  window. Absent where the page already holds every event. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
@@ -28,12 +31,20 @@ export function liquityV1Exports({
   scopeNote,
   fetchAllEvents,
   claimRow,
+  page: readPage,
   ...markdownArgs
 }: Args): PositionCardExports {
   const withClaim = (events: BaseActivityEvent[]) =>
     claimRow && !events.some((e) => e.id === claimRow.id) ? [...events, claimRow] : events;
+  // The page counts the claim among its events.
+  const { history: indexed } = markdownArgs;
+  const history =
+    claimRow && indexed?.totalEvents != null ? { ...indexed, totalEvents: indexed.totalEvents + 1 } : indexed;
   return {
-    buildMarkdown: () => liquityV1PositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () =>
+      fitExportPage(readPage(), (page) =>
+        liquityV1PositionToMarkdown({ ...markdownArgs, history, page, generatedAt: new Date() }),
+      ),
     events: withClaim(markdownArgs.events),
     fetchAllEvents:
       fetchAllEvents &&

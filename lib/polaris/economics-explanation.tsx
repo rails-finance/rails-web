@@ -7,6 +7,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatExact } from "@/lib/utils/format";
 import { polarisPsmOutcomeAtFeed, type PolarisLifetime } from "./economics";
 import { AmountText } from "@/components/shared/amount-text";
+import { sentenceWords } from "@/lib/shared/sentence-words";
 import { formatCompact } from "@/lib/shared/format-compact";
 
 const DUST = 1e-9;
@@ -23,36 +24,46 @@ function hasPsmOutcome(lifetime: PolarisLifetime): boolean {
   );
 }
 
-/** The one sentence describing the PSM's effect on this CDP's equity — the
- *  markdown export states it with these words. */
+/** The PSM outcome's words, for the page and its copy; `shown` draws a figure. */
+function psmOutcomeWords(
+  lifetime: PolarisLifetime,
+  pethInDebt: number | undefined,
+  shown: (effect: number, at: "settled" | "now") => ReactNode,
+): ReactNode {
+  const todayEffect = pethInDebt != null ? (polarisPsmOutcomeAtFeed(lifetime, pethInDebt)?.value ?? null) : null;
+  return (
+    <>
+      Priced at each event, the market&rsquo;s trades changed this position&rsquo;s equity by{" "}
+      {shown(lifetime.psmEffectAtSettle, "settled")}
+      {todayEffect != null && <>, and at the price now by {shown(todayEffect, "now")}</>}
+      {lifetime.psmRowsUnpriced > 0 && (
+        <>
+          , leaving out {lifetime.psmRowsUnpriced === 1 ? "one event" : `${lifetime.psmRowsUnpriced} events`} with no
+          price
+        </>
+      )}
+      .
+    </>
+  );
+}
+
+/** The PSM outcome as one line, for a copy whose page draws no flows. */
 export function polarisPsmOutcomeSentence(
   lifetime: PolarisLifetime,
   stable: string,
   pethInDebt?: number,
 ): string | null {
   if (!hasPsmOutcome(lifetime)) return null;
-  const todayEffect = pethInDebt != null ? (polarisPsmOutcomeAtFeed(lifetime, pethInDebt)?.value ?? null) : null;
-
-  let s =
-    `The net PSM shares, valued at the feed at each settling block, changed the position's equity by ` +
-    `${signedText(lifetime.psmEffectAtSettle, stable)}`;
-  if (todayEffect != null) {
-    s += `; at the latest block's feed price the same legs come to ${signedText(todayEffect, stable)}`;
-  }
-  if (lifetime.psmRowsUnpriced > 0) {
-    s += ` (${lifetime.psmRowsUnpriced} rows carry no price yet)`;
-  }
-  return `${s}.`;
+  return sentenceWords(psmOutcomeWords(lifetime, pethInDebt, (effect) => signedText(effect, stable)));
 }
 
 /** The PSM outcome, a bullet of the Lifetime flows Explanation's Totals — the
- *  Polaris mirror of `liquityRedemptionOutcome`. The same figures
- *  `polarisPsmOutcomeSentence` states, each carrying its receipt. Never a verdict: "changed the CDP's equity at the feed" is the
+ *  Polaris mirror of `liquityRedemptionOutcome`. Each
+ *  figure carries its receipt. Never a verdict: "changed the CDP's equity at the feed" is the
  *  phrase, not "profit" or "P&L" — a PSM share is not this CDP's own trade,
  *  and an open CDP's own position is not scored here. */
 export function polarisPsmOutcome(lifetime: PolarisLifetime, stable: string, pethInDebt?: number): ReactNode {
   if (!hasPsmOutcome(lifetime)) return undefined;
-  const todayEffect = pethInDebt != null ? (polarisPsmOutcomeAtFeed(lifetime, pethInDebt)?.value ?? null) : null;
 
   const signed = (n: number) => (
     <span className="whitespace-nowrap font-medium tabular-nums">
@@ -101,25 +112,16 @@ export function polarisPsmOutcome(lifetime: PolarisLifetime, stable: string, pet
         •
       </span>
       <span className="min-w-0">
-        Priced at each event, the market&rsquo;s trades changed this position&rsquo;s equity by{" "}
-        <Prov info={effectProv} value={formatExact(lifetime.psmEffectAtSettle)}>
-          {signed(lifetime.psmEffectAtSettle)}
-        </Prov>
-        {todayEffect != null && todayProv && (
-          <>
-            , and at the price now by{" "}
-            <Prov info={todayProv} value={formatExact(todayEffect)}>
-              {signed(todayEffect)}
+        {psmOutcomeWords(lifetime, pethInDebt, (effect, at) => {
+          const info = at === "settled" ? effectProv : todayProv;
+          return info ? (
+            <Prov info={info} value={formatExact(effect)}>
+              {signed(effect)}
             </Prov>
-          </>
-        )}
-        {lifetime.psmRowsUnpriced > 0 && (
-          <>
-            , leaving out {lifetime.psmRowsUnpriced === 1 ? "one event" : `${lifetime.psmRowsUnpriced} events`} with no
-            price
-          </>
-        )}
-        .
+          ) : (
+            signed(effect)
+          );
+        })}
       </span>
     </li>
   );

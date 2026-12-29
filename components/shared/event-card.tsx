@@ -48,12 +48,15 @@ import { useTimelineDisplay } from "@/components/shared/timeline-display-context
 import { isCardOpen, setCardOpen } from "@/lib/shared/card-open-store";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
+import { explanationNotLoaded } from "@/lib/shared/decimals-unread";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
 import { EventDateContext, EventDateTime, EventDayMarkContext } from "@/components/shared/event-time";
 import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
+import { PartFault, PartFaultLine } from "@/components/shared/part-fault";
 import {
+  openFigureTab,
   paneShowsBody,
   useEventPane,
   useEventPaneState,
@@ -101,15 +104,13 @@ import { TryAgain } from "@/components/shared/try-again";
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
 function ExplanationNotLoaded({ tokens }: { tokens: UnreadToken[] }) {
-  const names = tokens.map((t) => t.label).join(", ");
   return (
     <p
       className="text-sm leading-relaxed text-rb-500"
       data-not-loaded=""
       title={tokens.map((t) => t.address).join(", ")}
     >
-      Not loaded: the chain didn&rsquo;t answer for the decimals of {names}, so this event&rsquo;s amounts can&rsquo;t
-      be stated yet. The explanation shows once it does.
+      {explanationNotLoaded(tokens)}
     </p>
   );
 }
@@ -713,6 +714,8 @@ function EventCardView(props: EventCardProps) {
   // and not the list.
   const selected = useEventPaneState((s) => pane != null && s.card === cardId);
   const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
+  // The open tab under Figures, this card's alone to hear of.
+  const figureTab = useEventPaneState((s) => (selected && s.figureParts ? openFigureTab(s) : null));
   const copies = useContext(EventMarkdownContext) != null;
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   const bodyShown = useEventPaneState((s) => pane != null && s.card === cardId && paneShowsBody(s));
@@ -889,7 +892,12 @@ function EventCardView(props: EventCardProps) {
   // the explanation open above the figures. A card with one of the two shows
   // it alone.
   const explanationNode = hasExplainer ? (
-    <>
+    <PartFault
+      part="event explanation"
+      tx={txHash}
+      on={[cardId, props.slots]}
+      fallback={() => <PartFaultLine className="" />}
+    >
       {explainerTeaser && (
         <div className="mb-2 flex items-baseline gap-2 text-ink-body">
           <span className="shrink-0">•</span>
@@ -897,7 +905,7 @@ function EventCardView(props: EventCardProps) {
         </div>
       )}
       {explainer}
-    </>
+    </PartFault>
   ) : null;
   // The event page carries Learn more under its h1 (`EventPageAside`); T6
   // draws on the timeline card only.
@@ -933,7 +941,7 @@ function EventCardView(props: EventCardProps) {
     </div>
   ) : null;
   const figuresNode = hasFigures ? (
-    <>
+    <PartFault part="event figures" tx={txHash} on={[cardId, props.slots, figureTab]}>
       {pageMode && (
         <h2 className={`px-5 pb-1 pt-4 ${PAGE_SECTION_HEADING}`} data-event-page-figures="">
           {EVENT_PAGE_WORDS.figures}
@@ -950,7 +958,7 @@ function EventCardView(props: EventCardProps) {
           <EventPriceRow price={price} />
         </UnderOverview>
       )}
-    </>
+    </PartFault>
   ) : null;
 
   // The header's chevron slot (ui-jobs 295), after the action word.

@@ -86,17 +86,19 @@ const LIQUIDATION_FOLDER: FolderRegisterEntry = {
   kindWord: "Liquidations",
 };
 
-/** One member of an owner run, by the frob shape it repeats (the summary's
- *  `frob:<shape>` key). A frob that moves both sides is a vault adjustment;
- *  the header's two sums say which way each side went. */
-const OWNER_RUN_NOUN: Record<string, string> = {
-  "frob:lock": "deposit",
-  "frob:free": "withdrawal",
-  "frob:draw": "debt draw",
-  "frob:wipe": "repayment",
-};
+/** One member of an owner run, by the page's name for it (`makerActionName`). A
+ *  frob that moves both sides is a vault adjustment; the header's two sums say
+ *  which way each side went. */
+const ownerRunNoun = (name: string): string =>
+  name === "Deposit"
+    ? "deposit"
+    : name === "Withdraw"
+      ? "withdrawal"
+      : name.startsWith("Generate ")
+        ? "debt draw"
+        : name.startsWith("Repay ") && name !== "Repay & Withdraw"
+          ? "repayment"
+          : "vault adjustment";
 
 export const MAKERDAO_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFolder): FolderRegisterEntry =>
-  folder.kind === OWNER_RUN_KIND
-    ? ownerRunEntry(folder, (a) => OWNER_RUN_NOUN[a] ?? "vault adjustment")
-    : LIQUIDATION_FOLDER;
+  folder.kind === OWNER_RUN_KIND ? ownerRunEntry(folder, ownerRunNoun) : LIQUIDATION_FOLDER;

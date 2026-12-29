@@ -32,7 +32,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
-import { openPaneTab, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { openPaneTab, paneBody, rowById, selectRow } from "./lib/event-pane.mjs";
 import { BASE } from "./lib/host.mjs";
 import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
@@ -91,9 +91,10 @@ function assert(c, m) {
 }
 
 // The page reads the grouped history, where a run of batch-manager rate changes
-// sits in a closed `batch_rate` folder and a run of redemptions in a
-// `redemption` folder, at the index's floor (five transactions under rails-ops
-// decision 0039, once the server carries it). A row inside a closed folder is not drawn, so the
+// sits in a `batch_rate` folder and a run of redemptions in a `redemption`
+// folder, at the index's floor (five transactions under rails-ops decision 0039,
+// once the server carries it). With "Group like events" on, as the page opens, a
+// folder is one row and the rows inside it are not drawn, so the
 // expectation counts the rows that stand outside a folder, from the same grouped
 // read the page makes.
 async function apiRows(path) {
@@ -197,7 +198,6 @@ function isPink(color) {
 
 /** Open the page until every row in `ids` is drawn. */
 async function load(page, path, ids) {
-  await ungroupBesidePane(page);
   for (let i = 0; i < 3; i++) {
     await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
     const drawn = await page

@@ -107,6 +107,12 @@ const OWNER_RUN_NOUN: Record<string, string> = {
   adjustTroveInterestRate: "rate change",
 };
 
+/** The mark of a run whose rows move no asset, as each of its rows draws it. */
+const OWNER_RUN_ICON: Record<string, FolderRegisterEntry["spineIcon"]> = {
+  adjustTrove_noChange: "no-change",
+  adjustTroveInterestRate: "rate-change",
+};
+
 /** A batch manager's rate or fee changes (server mig 342), the V2 delegate
  *  run's register: the pink percent mark its folder wears. Its one leg is the
  *  premature-adjustment fees the Trove carried. */
@@ -142,7 +148,10 @@ function batchRateEntry(folder: ServedFolder): FolderRegisterEntry {
 
 export const LIQUITY_FORK_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFolder): FolderRegisterEntry =>
   folder.kind === OWNER_RUN_KIND
-    ? ownerRunEntry(folder, (a) => OWNER_RUN_NOUN[a] ?? "event")
+    ? {
+        ...ownerRunEntry(folder, (a) => OWNER_RUN_NOUN[a] ?? "event"),
+        spineIcon: folder.shape?.length ? undefined : OWNER_RUN_ICON[folder.counts[0]?.key ?? ""],
+      }
     : folder.kind === "batch_rate"
       ? batchRateEntry(folder)
       : REDEMPTION_FOLDER;

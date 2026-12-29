@@ -29,9 +29,11 @@ import type { PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisPsmOutcome } from "@/lib/polaris/economics-explanation";
 import { polarisExplorer } from "@/lib/polaris/explorer";
+import { tellPolarisEvent } from "@/lib/polaris/export-events";
 import { curvePriceAtBlockProv, liveCurvePriceProv, liveMedianiserProv } from "@/lib/polaris/live-provenance";
 import { NATIVE_ETH } from "@/lib/polaris/peth-ledger";
 import { POLARIS_XAU_FALLBACK } from "@/lib/polaris/price-notes";
+import { readExportPage } from "@/lib/shared/export-page";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -224,6 +226,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
           events,
           notes: t.notes,
           liveNotes: t.liveNotes,
+          readPage: () => readExportPage(t.tl, tellPolarisEvent(t.holders)),
           csvFilename: `polaris-${market}-${cdpId}-activity.csv`,
         }),
       }}

@@ -10,11 +10,20 @@
 // scope on the detail page — no fetching.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
+import { isFrankencoinEvent, type FrankencoinContext } from "@/lib/shared/types/event-shape";
 import type { FrankencoinPositionView } from "@/components/protocol/frankencoin/frankencoin-position-card";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import { ppmToPct } from "@/lib/frankencoin/asset-catalog";
 import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -33,21 +42,26 @@ export interface FrankencoinPositionMarkdownArgs {
   chain: FrankencoinChainResponse | null;
   /** Chronologically sorted (oldest → newest) event list. */
   events: BaseActivityEvent[];
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
 }
 
 export function frankencoinPositionToMarkdown(args: FrankencoinPositionMarkdownArgs): string {
-  const { position, view, chain, events, generatedAt } = args;
+  const { position, view, chain, page, generatedAt } = args;
+  const events = page?.rows ?? args.events;
   const live = chain && !chain.chainStale ? chain : null;
   const sym = view.collateralSymbol;
   const lines: string[] = [];
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
 
   lines.push(`# Frankencoin (Ethereum) minting position`);
   lines.push("");
   lines.push(
-    `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+    `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
       `The position is its own contract (a minimal-proxy clone) — the address is the identity, the owner a ` +
       `transferable fact. ALL UNITS ARE NATIVE: debt in ZCHF (a Swiss-franc stablecoin), collateral in the ` +
       `position's own token. Frankencoin is ORACLE-FREE: the liquidation price is DECLARED BY THE OWNER and ` +
@@ -65,7 +79,7 @@ export function frankencoinPositionToMarkdown(args: FrankencoinPositionMarkdownA
     `- **Hub:** MintingHub ${view.hub.toUpperCase()}${view.isClone ? " — a clone of an already-vetted original" : ""}`,
   );
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
-  if (view.challengeCount > 0) {
+  if (!drawn && view.challengeCount > 0) {
     lines.push(
       `- **Challenges:** ${view.challengeCount}` +
         (view.status === "open" ? " — the position remains open: a challenged position can survive its auction" : ""),
@@ -73,7 +87,13 @@ export function frankencoinPositionToMarkdown(args: FrankencoinPositionMarkdownA
   }
   lines.push("");
 
-  if (view.status === "closed") {
+  const peaks = (symbol: string, amount: number | null) => (amount != null && amount > 0 ? [{ symbol, amount }] : []);
+  if (drawn) lines.push(...exportPageOverview(drawn));
+  if (drawn && view.status === "closed")
+    lines.push(...peaksNotDrawn(drawn, peaks(sym, view.peakCollateral), peaks("ZCHF", view.peakMinted)));
+  else if (drawn) {
+    // The overview states the balances and the declared price.
+  } else if (view.status === "closed") {
     if (view.peakCollateral != null && view.peakCollateral > 0)
       lines.push(`- **Peak collateral:** ${amt(view.peakCollateral)} ${sym}`);
     if (view.peakMinted != null && view.peakMinted > 0) lines.push(`- **Peak debt:** ${amt(view.peakMinted)} ZCHF`);
@@ -125,7 +145,8 @@ export function frankencoinPositionToMarkdown(args: FrankencoinPositionMarkdownA
       );
     if (live.cooldownActive && live.cooldownUntil != null)
       lines.push(`- **Minting cooldown:** paused until ${fmtUtc(live.cooldownUntil)} (follows a declared-price raise)`);
-    if (live.expiration != null)
+    // The overview states the date.
+    if (live.expiration != null && (!drawn || live.expired))
       lines.push(
         `- **Expiration:** ${fmtUtc(live.expiration)}${
           live.expired
@@ -145,13 +166,33 @@ export function frankencoinPositionToMarkdown(args: FrankencoinPositionMarkdownA
   if (view.txCount > 0) lines.push(`- **Transactions:** ${view.txCount}`);
   lines.push("");
 
-  lines.push(...timelineTable(events, sym, args.history));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, sym, args.history, page));
   return lines.join("\n");
 }
 
-function timelineTable(events: BaseActivityEvent[], sym: string, history: MarkdownHistoryScope | undefined): string[] {
+/** Both sides of a sale of the position's collateral, which its row's balances leave out. */
+function sold(d: FrankencoinContext, sym: string): string {
+  const of = (v?: string | null) => (v == null ? null : amt(Math.abs(parseFloat(v))));
+  if (d.eventType === "challenge_succeeded" && d.acquiredCollateral != null && d.bid != null)
+    return `: ${of(d.acquiredCollateral)} ${sym} sold for ${of(d.bid)} ZCHF`;
+  if (d.eventType === "forced_sale" && d.forcedSaleAmount != null) return `: ${of(d.forcedSaleAmount)} ${sym} sold`;
+  if (d.eventType !== "auction_settlement") return "";
+  const moved = (after?: string | null, before?: string | null) =>
+    after != null && before != null ? amt(parseFloat(before) - parseFloat(after)) : null;
+  const taken = d.collateralUnderstated ? null : moved(d.collateral, d.collateralBefore);
+  const cleared = moved(d.minted, d.mintedBefore);
+  const said = [...(taken ? [`${taken} ${sym} taken`] : []), ...(cleared ? [`${cleared} ZCHF of debt cleared`] : [])];
+  return said.length ? `: ${said.join(", ")}` : "";
+}
+
+function timelineTable(
+  events: BaseActivityEvent[],
+  sym: string,
+  history: MarkdownHistoryScope | undefined,
+  page: ExportPage | undefined,
+): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history);
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -167,7 +208,7 @@ function timelineTable(events: BaseActivityEvent[], sym: string, history: Markdo
     const minted = d.minted != null ? amt(parseFloat(d.minted)) : "—";
     const price = d.liqPrice != null ? amt(parseFloat(d.liqPrice)) : "—";
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, e.actionLabel)} | ${coll} | ${minted} | ${price} |${txTail(e)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, `${e.actionLabel}${sold(d, sym)}`)} | ${coll} | ${minted} | ${price} |${txTail(e)}`,
     );
   });
   out.push("");

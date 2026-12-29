@@ -25,6 +25,8 @@ import { eventId } from "@/lib/pendle/event-label";
 import { pendleActivities, pendleExplorer, pendleMoved } from "@/lib/pendle/explorer";
 import { pendleFlows } from "@/lib/pendle/flow-timeline";
 import { marketName } from "@/lib/pendle/format";
+import { pendleExportEvents } from "@/lib/pendle/export-events";
+import { pendleNotesMarkdown } from "@/lib/pendle/note-heads";
 import { pendleMarketHref, pendleWalletHref } from "@/lib/pendle/routes";
 import { positionClosed } from "@/lib/pendle/rules";
 import type { PendleWalletPositions } from "@/lib/pendle/types";
@@ -97,6 +99,9 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
           moved: (e) => pendleMoved(byId.get(e.id)!, t, meta),
           uncounted: data.truncated ? "newer" : null,
           listNote: "The list holds router events only.",
+          tables: () => pendleNotesMarkdown(p, data),
+          told: (notes) =>
+            pendleExportEvents(tl.sortedEvents, tl.eventNumberOf, (e) => byId.get(e.id), { tokens: t, meta }, notes),
         }),
       }}
       identityText={identityText}

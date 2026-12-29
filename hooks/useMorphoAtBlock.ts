@@ -37,6 +37,12 @@ const urlOf = (marketId: string, block: number, chainId: number): string =>
 export const isMorphoAtBlockHeld = (marketId: string, block: number, chainId: number): boolean =>
   reads.get(urlOf(marketId, block, chainId)) !== undefined;
 
+/** The read around `block` as a card draws it, where one on the page has made it. */
+export function heldMorphoAtBlock(marketId: string, block: number, chainId: number): MorphoAtBlock | undefined {
+  const held = reads.get(urlOf(marketId, block, chainId));
+  return held && { status: "ok", ...held };
+}
+
 /** Read once the reader has rested on the event (hooks/usePageRead.ts), or at
  *  once without `rest`. */
 export function useMorphoAtBlock(

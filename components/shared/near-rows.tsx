@@ -54,6 +54,8 @@ export interface NearRow {
   /** Rows of one kind are about one height. */
   kind: string;
   words: string;
+  /** The rows it opens to, where it is drawn as several. */
+  holds?: number;
   /** What stands over the row and under it, always drawn. */
   over: ReactNode;
   under: ReactNode;
@@ -191,7 +193,10 @@ export function NearRows({
     };
   }, [row, sizes]);
   const rowAt = (i: number) => (made.rows[i] ??= row(i));
-  const heightOf = (r: NearRow) => heights.current.get(r.key) ?? sizes.get(r.kind) ?? sizes.get("") ?? FIRST_GUESS;
+  const guess = (kind: string) => sizes.get(kind) ?? sizes.get("") ?? FIRST_GUESS;
+  const heightOf = (r: NearRow) =>
+    heights.current.get(r.key) ??
+    (r.holds ? r.holds * (guess("event") + TIMELINE_ROW_GAP) - TIMELINE_ROW_GAP : guess(r.kind));
   if (held) {
     // The rows drawn are named by their places, which moved with the row.
     const i = placeOf(held);
@@ -321,10 +326,10 @@ export function NearRows({
       for (const i of real) {
         const el = elOf(i);
         if (!el) continue;
-        const { key, kind } = rowAt(i);
+        const { key, kind, holds } = rowAt(i);
         const open = el.querySelector('[aria-expanded="true"]') != null;
         heights.current.set(key, el.offsetHeight);
-        if (!sizes.has(kind) && !open) {
+        if (!sizes.has(kind) && !open && !holds) {
           learnt ??= new Map(sizes);
           if (!learnt.has(kind)) learnt.set(kind, el.offsetHeight);
           if (!learnt.has("")) learnt.set("", el.offsetHeight);

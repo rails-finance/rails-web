@@ -131,3 +131,13 @@ export function useLlamalendEventStateRead(
   if (state?.url !== url) return undefined;
   return state.value;
 }
+
+/** The read where a card or the chart already holds it; asks for nothing. */
+export function heldLlamalendEventState(
+  ctx: LlamalendContext,
+  blockNumber?: number,
+  wallet?: string,
+): LlamalendEventState | null {
+  const url = llamalendEventStateUrl(ctx, blockNumber, wallet);
+  return (url && held.get(url)) || null;
+}
