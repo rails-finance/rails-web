@@ -1528,9 +1528,12 @@ body {
 .btn-icon {
   @apply inline-flex items-center justify-center shrink-0 rounded-lg transition-colors;
   color: var(--text-muted);
-  &:hover {
-    color: var(--foreground);
-    background: var(--page-button);
+  /* A tap leaves no fill behind on a touch screen. */
+  @media (hover: hover) {
+    &:hover {
+      color: var(--foreground);
+      background: var(--page-button);
+    }
   }
 }
 
