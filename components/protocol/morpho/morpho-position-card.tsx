@@ -87,7 +87,7 @@ import { morphoArbitrumPositionHref } from "@/lib/morpho-arbitrum/routes";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { morphoDebtAsOf } from "@/lib/morpho/debt-as-of";
 import { morphoHasDebt } from "@/lib/morpho/position-legs";
-import { AsOfLine } from "@/components/shared/as-of-line";
+import { BalanceDate } from "@/components/shared/balance-date";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { PanelFigure } from "@/components/shared/position-card-panel";
@@ -537,7 +537,7 @@ export function useMorphoCardSlots({
     ) : null;
     // An amount with no icon or USD line on the detail card: named (decision 0066 point 2).
     const asOf = listed || !hasDebt || (detail && (live === null || chain)) ? null : morphoDebtAsOf(v, !detail);
-    const debtAsOf = asOf && <AsOfLine {...asOf} />;
+    const debtAsOf = asOf && <BalanceDate {...asOf} />;
     heads = [
       collateral,
       {

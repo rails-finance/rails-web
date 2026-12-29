@@ -7,7 +7,7 @@
 import { inChainOrder } from "@/lib/shared/event-order";
 import { isAaveV4Event, type AaveV4SnapshotItem, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
-/** The last event the balances stand at. `basis`: "chain", the spoke's own
+/** The last event the balances stand at. `basis`: "chain", the spoke's
  *  figures at that block; "sum", the events' amounts added up. */
 export interface AaveV4BalancesAsOf {
   at: number;
@@ -46,7 +46,7 @@ function perToken(items: readonly AaveV4SnapshotItem[]): Map<string, number> {
   return m;
 }
 
-/** The last event's balances. `events`: the position's own. */
+/** The last event's balances. `events`: the position's. */
 export function aaveV4LastBalances(events: readonly BaseActivityEvent[]): {
   asOf: AaveV4BalancesAsOf;
   stated: { supplied: Map<string, number>; borrowed: Map<string, number> } | null;

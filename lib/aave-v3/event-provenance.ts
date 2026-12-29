@@ -1434,7 +1434,7 @@ export const healthFactorProv = (
 export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `Supplied ${sym} the position holds${atBlockNum ? ` at block ${atBlockNum}` : ""} — ${SCALED_ROSTER.supply} The divided amounts are added up and multiplied back by the reserve's liquidity index, carried forward to the latest Aave V3 event on record. The interest earned since each deposit is inside the figure: it is the balance the aToken reports.`,
+  summary: `Supplied ${sym} the position holds${atBlockNum ? ` at block ${atBlockNum}` : ""} — ${SCALED_ROSTER.supply} The divided amounts are added up and multiplied back by the reserve's liquidity index, carried forward to the latest Aave V3 event on record. The interest earned since each deposit is inside the figure: it is the balance the aToken reports. Interest after the account's last event is included.`,
   contract: POOL,
   via: `${V3_INDEX_VIA} · Σ scaled deltas × liquidity index accrued to the latest event (ReserveDataUpdated)`,
 });
@@ -1445,7 +1445,7 @@ export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance
 export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `Borrowed ${sym} the position owes${atBlockNum ? ` at block ${atBlockNum}` : ""} — ${SCALED_ROSTER.debt} The divided amounts are added up and multiplied back by the reserve's variable borrow index, carried forward to the latest Aave V3 event on record. The interest charged since each draw is inside the figure: it is the debt the variableDebtToken reports.`,
+  summary: `Borrowed ${sym} the position owes${atBlockNum ? ` at block ${atBlockNum}` : ""} — ${SCALED_ROSTER.debt} The divided amounts are added up and multiplied back by the reserve's variable borrow index, carried forward to the latest Aave V3 event on record. The interest charged since each draw is inside the figure: it is the debt the variableDebtToken reports. Interest after the account's last event is included.`,
   contract: POOL,
   via: `${V3_INDEX_VIA} · Σ scaled deltas × variable borrow index accrued to the latest event (ReserveDataUpdated)`,
 });

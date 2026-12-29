@@ -92,7 +92,7 @@ test("the Pool read failed: the index's balances carry their block, on the page 
   const row = { ...v, atBlock: undefined, indexBlock: 26592760, lastActivityAt: 1796817600 };
   assert.match(
     laterEventLine(viewWithoutRead(row, true, null))[0],
-    /events counted to 9 Dec 2026, block 26,592,760; the Pool was not read, so the latest interest may be left out/,
+    /not read today; includes events up to 9 Dec 2026, block 26,592,760; the latest interest may be left out/,
   );
 });
 

@@ -1,10 +1,17 @@
 // An Aave V4 listing row whose spoke read is missing or older than its last
 // event, drawn as the card and as the table's row.
+import { readFileSync } from "node:fs";
+import Module, { createRequire } from "node:module";
 import { createElement } from "react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { renderToStaticMarkup } from "react-dom/server";
 import "../verify/lib/server-only-hook.mjs";
 const { AaveV4PositionListingCard } = await import("../../components/aave-v4/AaveV4PositionListingCard.tsx");
+const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+Module._extensions[".yaml"] = (m, filename) => {
+  m.exports = parseContent(readFileSync(filename, "utf8"));
+};
+const { AAVE_V4_WALLET_TABLE } = await import("../../components/wallet/tables/aave-v4.ts");
 const { AAVE_V4_POSITIONS_TABLE } = await import("../../components/protocol/aave-v4/positions-table.tsx");
 const { PositionsTable } = await import("../../components/shared/positions-table.tsx");
 
@@ -77,6 +84,14 @@ console.log(
         reserves: dated.reserves.map((r) => ({ ...r, reserveId: String(r.reserveId) })),
       }),
     },
+    walletTable: Object.fromEntries(
+      ["ethereum", "base"].map((lane) => [
+        lane,
+        AAVE_V4_WALLET_TABLE.parts.sides.map((s) =>
+          s.leavesOut({ card: { kind: "aave-v4", lane, row: { ...row(true), chainBlock: 38_000_000 } } }),
+        ),
+      ]),
+    ),
     table: { stale: table(row(true)), read: table(row(false)), ended: table(row(true, "closed")), dated: table(dated) },
   }),
 );

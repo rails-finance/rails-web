@@ -294,7 +294,7 @@ export const debtBeforeProv = (sym: string, coords: SparkCoords): Provenance => 
 export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `Supplied ${sym} the position holds${atBlockNum ? ` at block ${atBlockNum}` : ""} — the position's own Supply/Withdraw/LiquidationCall amounts and spToken transfers, each ÷ the reserve's supply index at its block (from SparkLend's own ReserveDataUpdated logs), summed and × the current index. The rebased balance the spToken's \`balanceOf\` returns — accrued interest included, not an event-replay principal.`,
+  summary: `Supplied ${sym} the position holds${atBlockNum ? ` at block ${atBlockNum}` : ""} — the position's own Supply/Withdraw/LiquidationCall amounts and spToken transfers, each ÷ the reserve's supply index at its block (from SparkLend's own ReserveDataUpdated logs), summed and × the current index. The rebased balance the spToken's \`balanceOf\` returns — accrued interest included, not an event-replay principal. Interest after the account's last event is included.`,
   contract: SPARK,
   via: `${SPARK_VIA} · Σ scaled deltas (Supply/Withdraw/LiquidationCall/BalanceTransfer ÷ index at event) × index now (ReserveDataUpdated)`,
 });
@@ -305,7 +305,7 @@ export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance
 export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `Borrowed ${sym} the position owes${atBlockNum ? ` at block ${atBlockNum}` : ""} — the position's own Borrow/Repay/LiquidationCall amounts, each ÷ the reserve's borrow index at its block (from SparkLend's own ReserveDataUpdated logs), summed and × the current index. The rebased balance the variableDebtToken's \`balanceOf\` returns — accrued interest included, not an event-replay principal.`,
+  summary: `Borrowed ${sym} the position owes${atBlockNum ? ` at block ${atBlockNum}` : ""} — the position's own Borrow/Repay/LiquidationCall amounts, each ÷ the reserve's borrow index at its block (from SparkLend's own ReserveDataUpdated logs), summed and × the current index. The rebased balance the variableDebtToken's \`balanceOf\` returns — accrued interest included, not an event-replay principal. Interest after the account's last event is included.`,
   contract: SPARK,
   via: `${SPARK_VIA} · Σ scaled deltas (Borrow/Repay/LiquidationCall ÷ index at event) × index now (ReserveDataUpdated)`,
 });

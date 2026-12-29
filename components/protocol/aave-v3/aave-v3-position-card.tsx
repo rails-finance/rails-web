@@ -73,7 +73,7 @@ import {
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
-import { AsOfLine } from "@/components/shared/as-of-line";
+import { BalanceDate } from "@/components/shared/balance-date";
 import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
 import { noCollateralLeft, noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
@@ -714,7 +714,7 @@ export function useAaveV3CardSlots({
   // The live read finds a debt and no collateral: its head says None, since
   // the index's balances can trail the read.
   const bare = hfRead && noCollateralLeft(chain);
-  const asOf = detail && v.balancesAsOf ? { below: <AsOfLine asOf={v.balancesAsOf} /> } : {};
+  const asOf = detail && v.balancesAsOf ? { below: <BalanceDate asOf={v.balancesAsOf} /> } : {};
   const heads = [
     othersHead
       ? {

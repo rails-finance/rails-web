@@ -156,7 +156,7 @@ export function lastBalanceProv(what: string, asOf: AaveV4BalancesAsOf | undefin
         kind: "chain",
         pclass: "indexed",
         source: { block: asOf.block },
-        summary: `${what} at ${at}, the position's last event. The spoke was not read just now, so interest since then is not in it.`,
+        summary: `${what} at ${at}, the position's last event. The spoke was not read, so interest since then is left out.`,
         contract: { name: "Aave V4 spoke" },
         via: "the position's shares after its last event, valued at the hub's state at that block",
       }
