@@ -79,6 +79,9 @@ export interface SparkPositionSummary {
   lastLiquidationAt?: number | null;
   lastActivityAt: number;
   lastBlockNumber: number;
+  /** The newest served event's block for the account; past lastBlockNumber, it
+   *  has moved since the index refreshed. Absent on an older server. */
+  latestEventBlock?: number | null;
   lastTxHash: string | null;
   txCount: number;
   /** Chain-state USD layer: SparkLend's own on-chain oracle price (IAaveOracle
@@ -120,6 +123,9 @@ export interface RawSparkWalletRow {
   peakReserves?: RawSparkPeakReserve[];
   lastActivityAt: number;
   lastBlockNumber: number;
+  /** The newest served event's block for the account; past lastBlockNumber, it
+   *  has moved since the index refreshed. Absent on an older server. */
+  latestEventBlock?: number | null;
   lastTxHash: string | null;
   txCount: number;
   liquidationCount: number;
@@ -313,6 +319,7 @@ export async function buildSparkPositionRows(
       lastLiquidationAt: w.lastLiquidationAt ?? null,
       lastActivityAt: w.lastActivityAt,
       lastBlockNumber: w.lastBlockNumber,
+      latestEventBlock: w.latestEventBlock ?? null,
       lastTxHash: w.lastTxHash,
       txCount: w.txCount,
       // On-chain oracle USD keyed by lowercased reserve address (for the card /

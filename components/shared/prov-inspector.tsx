@@ -84,8 +84,11 @@ export function ProvInspectorLayer() {
     if (!armed) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (provInspector.getPin()) provInspector.unpin();
-      else if (!document.querySelector(OPEN_OVERLAY)) putDownInspector();
+      if (provInspector.getPin()) {
+        // Claimed, so a dialog the receipt stands over stays open.
+        e.preventDefault();
+        provInspector.unpin();
+      } else if (!document.querySelector(OPEN_OVERLAY)) putDownInspector();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

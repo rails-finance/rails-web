@@ -148,6 +148,9 @@ test("events left out and not counted: no history is whole, and the count is a f
   );
   assert.ok(n.shared.whole.stats.every((s) => s.value !== "—"));
 });
+/** What the notice's Learn more says past the line, as the copy takes it. */
+const behind = (html) =>
+  [...html.matchAll(/data-past-line="([^"]*)"/g)].map((m) => m[1].replace(/&#x27;/g, "'")).join(" ");
 const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 const said = (html) => [...html.matchAll(/<span data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 /** The words outside a receipted figure. */
@@ -186,21 +189,22 @@ test("a failed or stale read says what is not known, and only of a position that
 });
 
 test("908b aave-v4 ethereum: past the line, toward the spoke's target, up to the position's maximum bonus (live 10555), the pause unread", () => {
-  assert.deepEqual(warned(n.past), ["hf", "next", "remainder", "bonus", "pause"]);
-  assert.match(
-    n.past,
-    /Anyone but the borrower can repay debt to bring the health factor back to the spoke&#x27;s target\./,
+  assert.deepEqual(warned(n.past), ["hf"]);
+  assert.equal(
+    behind(n.past),
+    "Anyone but the borrower can repay debt to bring the health factor back to the spoke's target. A liquidation that would leave under $1,000 of a debt or a collateral takes all of it. The position gives up collateral worth the repayment plus up to 5.55%. Rails does not read whether Aave has paused any reserve this position uses.",
   );
-  assert.match(n.past, /5\.55%/);
-  assert.match(n.pastRange, /4%.* to .*7%/);
+  assert.match(behind(n.pastRange), /4% to 7%/);
   // The head route carries no bonus: the sentence steps aside.
-  assert.deepEqual(warned(n.pastNoBonus), ["hf", "next", "remainder", "pause"]);
+  assert.doesNotMatch(behind(n.pastNoBonus), /gives up/);
+  assert.match(behind(n.pastNoBonus), /takes all of it\. Rails does not read/);
   // Under the line, nothing.
   assert.deepEqual(warned(n.room), []);
 });
 
 test("at the line the notice says what takes the position below 1, and not that it can be liquidated now", () => {
   assert.deepEqual(warned(n.atOne), ["hf", "at-line"]);
+  assert.equal(behind(n.atOne), "");
   assert.match(n.atOne, /a small fall in WETH/);
 });
 

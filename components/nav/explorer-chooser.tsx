@@ -62,9 +62,12 @@ function ExplorerRow({
       }`}
     >
       <ProtocolIcon id={entry.id} className="h-5 w-5 shrink-0" />
-      <span className="truncate">{entry.label}</span>
-      {beta && <BetaBadge note={beta} placement="chooser" />}
-      {chain.testnet && <TestnetBadge chain={chain.name} placement="chooser" />}
+      {/* The name is never cut: a badge with no room beside it goes under it (ui-jobs 1297). */}
+      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <span className="whitespace-nowrap">{entry.label}</span>
+        {beta && <BetaBadge note={beta} placement="chooser" />}
+        {chain.testnet && <TestnetBadge chain={chain.name} placement="chooser" />}
+      </span>
     </ListLink>
   );
 }

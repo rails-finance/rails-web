@@ -36,7 +36,7 @@ const { flowMoment, momentHeldProv } = await import("../../lib/shared/flow-momen
 const { binInputFromTimeline, binInputFromWire, binSeries, flowLinePoints } = await import(
   "../../lib/shared/flows-series.ts"
 );
-const { closeStop } = await import("../../lib/shared/flows-combined.ts");
+const { endStop } = await import("../../lib/shared/flows-last-point.ts");
 const { SMALL_USD, smallWithout } = await import("../../lib/shared/near-price.ts");
 
 const D = 20_000;
@@ -75,7 +75,13 @@ const served = (usdg, { side = "collateral", extra = [], obs = [D, 14, 20], old 
   },
   live: { collateralUsd: 2020, debtUsd: 0 },
 });
-const model = (s) => buildFlowModel(flowSeriesTimeline(s, AAVE_V3_FLOW_BUCKETS, null, undefined, "Summed."));
+/** Today's balances, read: without them the chart ends on the last event. */
+const today = ({ live }) => ({
+  collateralUsd: live.collateralUsd ?? live.pricedCollateralUsd ?? 0,
+  debtUsd: live.debtUsd ?? live.pricedDebtUsd ?? 0,
+  ...(live.old ? { old: live.old.map(([asset]) => asset) } : {}),
+});
+const model = (s) => buildFlowModel(flowSeriesTimeline(s, AAVE_V3_FLOW_BUCKETS, today(s), undefined, "Summed."));
 const line = (s, bin) => binSeries(binInputFromWire(s), bin).points;
 
 test("the day's figure stands, and its receipt names what it is without", () => {
@@ -191,7 +197,8 @@ test("an asset with no price recorded by then is no figure", () => {
 });
 
 test("a balance not read beside it still leaves the day with no figure", () => {
-  const t = flowSeriesTimeline(served(0.000001), AAVE_V3_FLOW_BUCKETS);
+  const s = served(0.000001);
+  const t = flowSeriesTimeline(s, AAVE_V3_FLOW_BUCKETS, today(s));
   t.days[0].balances.find((b) => b.asset === WETH).unread = "No dollar figure: the WETH balance was not read.";
   const m = buildFlowModel(t);
   assert.equal(m.heldWithout.get(10)?.length, 1);
@@ -214,18 +221,31 @@ test("today's figure stands without it too", () => {
   assert.ok(Number.isNaN(shownNow(stateAt(model(s), 20).collateral)));
 });
 
+test("with no balance of today read, the chart ends on the last event and still names it", () => {
+  const s = served(0.000001, { old: [[D, D + 20, D - 9]] });
+  s.prices[USDG].obs = [[D - 9, 1, 1]];
+  const m = buildFlowModel(flowSeriesTimeline(s, AAVE_V3_FLOW_BUCKETS, null, undefined, "Summed."));
+  assert.equal(endStop(m), 0);
+  const st = stateAt(m, m.liveStop).collateral;
+  assert.equal(shownNow(st), 2000);
+  assert.deepEqual(
+    st.bar[0].without?.map((w) => w.symbol),
+    ["USDG"],
+  );
+});
+
 test("a position left with nothing else is still open, at $0", () => {
   const s = served(0.000001, { obs: [D], old: [[D + 8, D + 20, D]] });
   s.days.push([D + 12, 2, "collateral", [0, 0], [["collateral", WETH, 0]], [], 2, [[1, "WETH", 2012]], 2012]);
   const m = model(s);
   assert.equal(shownNow(stateAt(m, 13).collateral), 0);
-  assert.equal(closeStop(m), null);
+  assert.equal(endStop(m), null);
   assert.deepEqual(
     assetsAt(m, 13).held.map((h) => h.symbol),
     ["USDG"],
   );
   s.days[1][4].push(["collateral", USDG, 0]);
-  assert.equal(closeStop(model(s)), 12);
+  assert.equal(endStop(model(s)), 12);
 });
 
 // The served answer for 0x1601…347e, 3 to 30 Nov 2026: 0.000001 USDG priced on

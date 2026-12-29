@@ -188,11 +188,13 @@ export function sparkFlowSeriesTimeline(
   series: FlowSeries,
   tower: ChainTruthTowerData | null,
   todayPrices: Record<string, number> | undefined,
+  /** The tower's balances are today's read. */
+  read = true,
 ): FlowTimeline | null {
   const t = flowSeriesTimeline(
     series,
     AAVE_V3_FLOW_BUCKETS,
-    tower?.valued === true ? aaveV3FlowLive(tower) : null,
+    tower && read ? aaveV3FlowLive(tower) : null,
     todayPrices,
     AAVE_V3_SERVED_NOTE,
   );

@@ -80,6 +80,10 @@ export interface PositionsTableSide<T> {
   /** The phone's words where an open position holds nothing on the side. */
   empty: string;
   held: (row: T) => HeldAsset[];
+  /** What an open position's amounts leave out, or when they are from, where
+   *  they are not the balance now ("interest left out", "as of 7 Dec 2026");
+   *  null where they are. Drawn by the value. */
+  leavesOut?: (row: T) => string | null;
   /** The side's stored dollar value; null where the holding has no price. */
   value: Feature<{
     of: (row: T) => number | null | undefined;
@@ -212,7 +216,7 @@ function SideCells<T>({
 }) {
   const { ended } = status;
   const lone = col === "supplied" ? alone : null;
-  const { held, label, peakTitle, noFigure, valued, usd, usdTitle, old } = readSide(side, row, {
+  const { held, label, peakTitle, noFigure, valued, usd, usdTitle, old, short } = readSide(side, row, {
     status,
     lone,
     recorded,
@@ -276,6 +280,12 @@ function SideCells<T>({
                     {value ? ` ${side.word}` : side.label}
                   </span>
                 )}
+                {short && (
+                  <span className="max-lg:block max-lg:whitespace-normal">
+                    {value && <span className="max-lg:hidden">, </span>}
+                    {short}
+                  </span>
+                )}
               </span>
               {oldPrice}
             </span>
@@ -291,6 +301,7 @@ function SideCells<T>({
         <span className={`max-xl:hidden ${oldPrice ? "flex items-center gap-1.5" : ""}`}>
           {held.length > 0 && value}
           {held.length > 0 && oldPrice}
+          {short && (value ? `, ${short}` : short)}
         </span>
       </DataTableCell>
     </>

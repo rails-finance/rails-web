@@ -68,6 +68,16 @@ test("a default's row names the collateral taken and what was left unpaid", opts
   assert.match(told(md).at(-1), /At the deadline the loan owed/);
 });
 
+test("collateral whose amount was not read says so, and never 0", opts, async () => {
+  const cut = (t) => {
+    const served = claimed({})(t);
+    const { data } = served.events.at(-1).context;
+    Object.assign(data, { collateralCategory: "ERC20", collateralId: undefined, collateralAmount: undefined });
+    return served;
+  };
+  assert.match(await copyOf("position", cut, "no-amount"), /FRENS \(amount not read\) taken by the lender/);
+});
+
 test("a token whose decimals are not read: the event keeps its place, and no amount reads 0", opts, async () => {
   const weth = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
   const md = await copyOf("position", claimed({ decimalsUnread: [{ address: weth, label: "WETH" }] }), "unread");

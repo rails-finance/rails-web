@@ -12,7 +12,8 @@
 //
 // Pure: tested offline in scripts/verify/verify-lifetime-flows-state.ts.
 
-import { DAY_MS, holdsAtEnd, stateAt, type FlowModel, type FlowState } from "@/lib/shared/flows-timeline";
+import { endStop } from "@/lib/shared/flows-last-point";
+import { DAY_MS, stateAt, type FlowModel, type FlowState } from "@/lib/shared/flows-timeline";
 import type { FlowBinSeries } from "@/lib/shared/flows-series";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 
@@ -32,14 +33,6 @@ export interface CombinedStop {
   close?: number;
 }
 
-/** A closed position's close day (`model.lastDay`, the last event's day,
- *  after which nothing is held), or null while anything is held. The chart
- *  ends there (rails-ops reference/lifetime-price-chart.md, ruling 14). */
-export function closeStop(model: FlowModel): number | null {
-  if (model.daysOnly) return model.daysOnly.open ? null : model.lastDay;
-  return holdsAtEnd(model) ? null : model.lastDay;
-}
-
 /** What the Lifetime flows panel draws for a life (the one-day rule, rails-ops
  *  standards/detail-page-anatomy.md, "Lifetime flows"): everything; the price
  *  chart alone; or nothing. A life whose events all fall on one UTC day draws
@@ -50,7 +43,7 @@ export type FlowsLife = "full" | "price" | "none";
 
 export function flowsLife(model: FlowModel, today: number): FlowsLife {
   if (model.eventDays.length > 1) return "full";
-  if (closeStop(model) != null) return "none";
+  if (endStop(model) != null) return "none";
   return today > model.start / DAY_MS ? "price" : "none";
 }
 
@@ -62,7 +55,7 @@ export function flowsLife(model: FlowModel, today: number): FlowsLife {
 export function lifeChanges(model: FlowModel | null, today: number): FlowChange[] {
   if (!model || model.changes.length === 0 || flowsLife(model, today) === "none") return [];
   const start = model.start / DAY_MS;
-  const close = closeStop(model);
+  const close = endStop(model);
   const end = start + (close ?? Math.max(model.liveStop, today - start));
   return model.changes.filter((c) => c.day >= start && c.day <= end).sort((a, b) => a.block - b.block);
 }
@@ -75,7 +68,7 @@ export function lifeChanges(model: FlowModel | null, today: number): FlowChange[
  *  bars' window opens on (0 where it covers the whole life). */
 export function combinedStops(model: FlowModel, series: FlowBinSeries | null, from: number): CombinedStop[] {
   const startDay = model.start / DAY_MS;
-  const close = closeStop(model);
+  const close = endStop(model);
   const end = close ?? model.liveStop;
   const byStop = new Map<number, { point: number | null; event: boolean }>();
   for (let d = 0; d < end; d++) byStop.set(d, { point: null, event: false });
@@ -113,10 +106,10 @@ export function combinedStops(model: FlowModel, series: FlowBinSeries | null, fr
  *  line's shortest bin). */
 export const AXIS_MIN_DAYS = 7;
 
-/** The time axis's last day (absolute UTC): a closed position's close day,
- *  otherwise `today`. */
+/** The time axis's last day (absolute UTC): the close, the last event where
+ *  today's balances were not read, otherwise `today`. */
 export function axisEndDay(model: FlowModel, today: number): number {
-  const close = closeStop(model);
+  const close = endStop(model);
   return close == null ? today : model.start / DAY_MS + close;
 }
 

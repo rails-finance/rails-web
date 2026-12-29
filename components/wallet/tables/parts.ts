@@ -66,6 +66,7 @@ export function overWallet<T>(
   const side = (s: PositionsTableParts<T>["sides"][number]): Side => ({
     ...s,
     held: over(s.held),
+    leavesOut: s.leavesOut && over(s.leavesOut),
     value: isOff(s.value)
       ? s.value
       : {

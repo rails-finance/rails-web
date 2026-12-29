@@ -16,7 +16,13 @@ const { rows } = JSON.parse(readFileSync(new URL("../fixtures/polaris-peth/legs-
 const E18 = BigInt(10) ** BigInt(18);
 const marks = (el, Around = "div") => {
   const html = renderOnPolaris(h(OnChain, { chainId: SEPOLIA_CHAIN_ID }, h(Around, null, el)));
-  return [...html.matchAll(/\/(w?eth)\.png/g)].map((m) => m[1]);
+  return [...html.matchAll(/src="[^"]*\/(w?eth)\.png/g)].map((m) => m[1]);
+};
+/** The words a head or a cell draws after its label. */
+const words = (el, label, Around = "div") => {
+  const html = renderOnPolaris(h(OnChain, { chainId: SEPOLIA_CHAIN_ID }, h(Around, null, el)));
+  const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  return text.slice(text.indexOf(label), text.indexOf(label) + 260);
 };
 const event = (row) => {
   const el = h(PolarisPethEventCard, { row, isLast: false, eventNumber: 1, shape: 2 });
@@ -31,31 +37,41 @@ const legIn = (token) => ({
   eth_in_raw: "0",
   lines: rows.zapBuy.lines.map((l) => (l.effect === "eth_leg" ? { ...l, token } : l)),
 });
+/** Pays 50 WETH and no ETH: the row's ETH in counts it. */
+const wethOnly = { ...legIn("0xf430240a61e0a5bd7a3637d616e0dab5632fbe89"), eth_in_raw: String(BigInt(50) * E18) };
 const nothing = { wallet: null, cdp: null, sp: null, loans: null, lp: [], vpeth: null, svpeth: null };
+
+const card = h(PolarisPethCard, {
+  address: `0x${"ab".repeat(20)}`,
+  figures: {
+    ethIn: E18,
+    ethOut: E18,
+    curveFees: E18,
+    pethHeld: E18,
+    atSpot: BigInt(3) * E18,
+    atFloor: E18,
+    spot: E18,
+    floor: E18,
+  },
+  ledgerGap: null,
+  headRead: true,
+  scannedTo: "1",
+  headBlock: "1",
+  lastAt: 1730000000,
+  explanation: null,
+});
 
 process.stdout.write(
   JSON.stringify({
     sentinel: NATIVE_ETH.address === NATIVE,
-    card: marks(
-      h(PolarisPethCard, {
-        address: `0x${"ab".repeat(20)}`,
-        figures: {
-          ethIn: E18,
-          ethOut: E18,
-          curveFees: E18,
-          pethHeld: E18,
-          atSpot: BigInt(3) * E18,
-          atFloor: E18,
-          spot: E18,
-          floor: E18,
-        },
-        ledgerGap: null,
-        headRead: true,
-        scannedTo: "1",
-        headBlock: "1",
-        lastAt: 1730000000,
-        explanation: null,
-      }),
+    card: marks(card),
+    headSays: ["ETH in", "ETH out"].map((l) => words(card, l)),
+    headMarks: marks(card).length,
+    wethOnly: event(wethOnly),
+    wethOnlySays: words(
+      h(PolarisPethEventCard, { row: wethOnly, isLast: false, eventNumber: 1, shape: 2 }),
+      "ETH in",
+      OnEventPage,
     ),
     places: marks(
       h(PolarisPethPlaces, {

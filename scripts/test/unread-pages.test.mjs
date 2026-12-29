@@ -184,6 +184,7 @@ test(
     assert.equal(p.notice.length, 1);
     assert.match(p.notice[0], said);
     assert.match(p.markdown, said);
+    assert.equal(p.markdown.split("a later one").length, 2);
     // With no later event the plain words stand.
     const level = await read("spark", "refused");
     assert.deepEqual(level.notice, ["The account was not read from the Pool. Reload to try again."]);
@@ -194,7 +195,7 @@ test(
 test("SparkLend, the same borrow and the Pool read: the debt is the Pool's, the borrow in it", opts, async () => {
   const p = await read("spark", "read", { behind: true });
   assert.match(p.top, /84\.9K|84,860|85K/, p.top);
-  assert.match(p.markdown, /USDS: 84,860/);
+  assert.match(p.markdown, /\*\*Debt:\*\* 84,860[\d.]* USDS/);
   assert.doesNotMatch(p.markdown, /a later one/);
   assert.ok(p.receipts.some((r) => /What this wallet owes, as the reserve's variable debt token gives it/.test(r)));
 });

@@ -57,10 +57,10 @@ test("the account's line: the core's getter, else the override or the global one
 });
 
 test("the liquidation spread", () => {
-  assert.match(at.under.notice, /plus at least 5%/);
+  assert.match(at.under.behind, /plus at least 5%/);
   assert.equal(at.spread.chain.liquidationSpread, null);
-  assert.match(at.spread.notice, /plus a liquidation spread that was not read/);
-  assert.doesNotMatch(at.spread.notice + at.spread.tips, /at least 0%/);
+  assert.match(at.spread.behind, /plus a liquidation spread that was not read/);
+  assert.doesNotMatch(at.spread.notice + at.spread.behind + at.spread.tips, /at least 0%/);
   assert.equal(at.spread.markets.risk.liquidationSpread, null);
   assert.doesNotMatch(at.spread.page, / 0%|0\.0% (no|\+)/);
 });

@@ -47,8 +47,37 @@ test(
   },
 );
 
+test("a vault total that was not read says so, and never 0", opts, async () => {
+  const vault = async (as, supply, borrow) => {
+    const cut = ({ chain }) => ({ chain: { ...chain, vaultTotalSupply: supply, vaultTotalBorrow: borrow } });
+    return section(await copyOf("sample", cut, as), "Balances and vault").match(/\*\*Vault:\*\* .*/)[0];
+  };
+  const lead = "**Vault:** 1 position opened in it, open or closed; ";
+  assert.equal(await vault("totals", 12.5, 0), `${lead}12.5 WBTC supplied and 0 USDC borrowed across them`);
+  assert.equal(
+    await vault("one-total", 12.5, null),
+    `${lead}12.5 WBTC supplied across them; the USDC borrowed was not read`,
+  );
+  assert.equal(
+    await vault("no-totals", null, null),
+    `${lead}the WBTC supplied was not read; the USDC borrowed was not read`,
+  );
+});
+
 test("a liquidation's row names both sides, under each token", opts, async () => {
   assert.match(await copyOf("reopened"), /\| −34\.268612 seized \| −82,306\.988589 cleared \|/);
+});
+
+test("a liquidation whose balance after was not read states no amount taken", opts, async () => {
+  const cut = ({ events }) => ({
+    events: events.map((e) => {
+      const { liqSupplyAfter, ...data } = e.context.data;
+      return liqSupplyAfter == null ? e : { ...e, context: { ...e.context, data } };
+    }),
+  });
+  const md = await copyOf("reopened", cut, "half-read");
+  assert.match(md, /\| not read \| −82,306\.988589 cleared \|/);
+  assert.doesNotMatch(md, / seized \|/);
 });
 
 test("a position closed for good has no second peak, and a page with no More names none", opts, async () => {

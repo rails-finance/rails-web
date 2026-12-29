@@ -102,6 +102,12 @@ for (const [k, over] of Object.entries(cases)) {
       .map((r) => r.tip)
       .join(" "),
     notice: text(h(DolomiteAccountNotice, { view, live: chain, actedByOther: false })),
+    // What its Learn more says past the line.
+    behind: (
+      /data-past-line="([^"]*)"/.exec(
+        markup(h(DolomiteAccountNotice, { view, live: chain, actedByOther: false })),
+      )?.[1] ?? ""
+    ).replace(/&#x27;/g, "'"),
     markdown: dolomitePositionToMarkdown({
       owner: A(5),
       accountNumber: "0",

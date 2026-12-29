@@ -391,6 +391,9 @@ words:
     No rate set yet
   sheet_not_read: |-
     Not read on this page
+  # A figure of the event's that was not read, in the figure's place (rails-ops TO-DO-ui-jobs 1299).
+  sheet_figure_not_read: |-
+    not read
   collateral_ratio: |-
     Collateral ratio
   liquidates_at: |-
@@ -448,6 +451,8 @@ words:
     The collateral's value divided by the debt when the liquidation fired, both in the market's stablecoin, at the market's pETH price at this block: below the minimum.
   tip_liq_coll_pool: |-
     The seized pETH the Earn Pool received: the seizure less the liquidator's share and the owner's surplus, from the CDPManager's log.
+  tip_liq_coll_pool_unread: |-
+    The page has not read the owner's surplus or the liquidator's share, so the Earn Pool's part of the seizure is not known.
   tip_liq_coll_redistributed: |-
     The seized pETH shared out to the market's other positions, from the CDPManager's log.
   tip_liq_coll_liquidator: |-

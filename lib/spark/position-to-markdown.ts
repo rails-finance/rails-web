@@ -28,6 +28,16 @@ import type { AaveConfigLogAnswer } from "@/lib/aave-v3/config-changes";
 import { notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markdown-sections";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import {
+  drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
+  exportPageOverview,
+  peaksNotDrawn,
+  statesAmount,
+  type ExportPage,
+} from "@/lib/shared/export-page";
 import { sparkLiquidationRead, type SparkCardCaptions } from "./economics";
 import {
   markdownFirstTimestamp,
@@ -77,11 +87,14 @@ export interface SparkPositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
-  /** The page's notice (`noticeMarkdown`). */
-  notice?: string[];
-  /** The most rows the table lists, and the most market notes; absent, `MARKDOWN_EVENT_ROWS` and every note. */
-  most?: number;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
 }
+
+/** A page's copy carries its events' sentences too, so it lists no more than
+ *  this many of the market's changes and of the notes, the newest. */
+const PAGE_CHANGES = 20;
+const PAGE_NOTES = 6;
 
 /** Oracle USD for one side, with the card's strict per-total guard: null the
  *  moment any contributing reserve is unpriced (a partial total is never
@@ -122,7 +135,10 @@ function sideLines(view: SparkPositionView, reserves: SparkReserveAmount[], labe
 }
 
 export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string {
-  const { wallet, view, chain, captions, events, generatedAt } = args;
+  const { wallet, view, chain, events, generatedAt, page } = args;
+  // Where the page draws its overview, that states the position.
+  const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const lines: string[] = [];
 
   const terminal = view.status !== "open";
@@ -130,23 +146,25 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push("");
   lines.push(
     terminal
-      ? `> Snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+      ? `> Snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
           `The position is ${view.status} — no open balances remain. Balances below are each reserve's ` +
           `PEAK balance (largest running scaled claim over every captured flow, spToken transfers ` +
           `included, valued at the index of the moment it stood — interest to then included). Not financial advice.`
-      : `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+      : `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
           `Balances are the indexed scaled-balance reduction (equal to the spToken / variable-debt balanceOf), ` +
           `USD is SparkLend's own on-chain oracle, and the health factor is the Pool's own getUserAccountData. ` +
           `Everything drifts as the market and position change. Not financial advice.`,
   );
   lines.push("");
-  lines.push(...(args.notice ?? []));
+  if (!drawn) lines.push(...(page?.more ?? []));
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
   lines.push(`- **Wallet:** ${wallet}`);
-  lines.push(...laterEventLine(view));
+  // The overview says it of a later event.
+  if (!drawn || view.figuresHeld) lines.push(...laterEventLine(view));
   lines.push(...pastLineCopy(sparkPastText(chain)));
   lines.push(`- **Market:** SparkLend mainnet (one cross-collateralised account per wallet)`);
-  if (view.liquidationCount > 0) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
+  // The overview tells of one.
+  if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
   // The notes as the PAGE places them: anchored against this same event list,
   // so a note the timeline drops is absent here too, and the annotation below
   // lands on the row the note renders beside on screen.
@@ -156,17 +174,23 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     args.configLog,
     [...view.supplies, ...view.borrows, ...view.peakSupplies, ...view.peakBorrows],
     markdownFirstTimestamp(events, args.history),
+    page && PAGE_CHANGES,
   );
   const notesLine = marketNotesLine(allNotes, args.notesFrom);
   if (notesLine) lines.push(notesLine);
   lines.push("");
+
+  if (drawn) lines.push(...exportPageOverview(drawn));
 
   // ── Terminal account: the export mirrors the on-page terminal card — the
   // per-reserve PEAKS and the closure attribution, never the replay lane's
   // residual `supplies`/`borrows` (which the page does not render either) and
   // none of the live-read sections (HF / liquidation read / rates / LTV say
   // nothing about an exited account). ──
-  if (terminal) {
+  if (terminal && drawn) {
+    const since = view.peaksFrom != null ? `since it was last opened on ${fmtUtc(view.peaksFrom)}` : undefined;
+    lines.push(...peaksNotDrawn(drawn, view.peakSupplies, view.peakBorrows, since));
+  } else if (terminal) {
     const sparkEvts = events.filter(isSparkEvent);
     const lastType = sparkEvts.length > 0 ? sparkEvts[sparkEvts.length - 1].context.data.eventType : null;
     lines.push("## Outcome");
@@ -200,6 +224,8 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     peakLines("Supplied (peak)", view.peakSupplies);
     peakLines("Borrowed (peak)", view.peakBorrows);
     lines.push("");
+  }
+  if (terminal) {
     const openedT = markdownFirstTimestamp(events, args.history);
     const lastT = events[events.length - 1]?.timestamp;
     lines.push("## Lifetime");
@@ -208,69 +234,13 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
     lines.push("");
     lines.push(...changesSection);
-    lines.push(...marketNotesSection(allNotes, args.most));
-    lines.push(...timelineTable(events, args.history, anchoredNotes, args.most));
+    lines.push(...marketNotesSection(allNotes, page && PAGE_NOTES));
+    lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, anchoredNotes, page));
     return lines.join("\n");
   }
 
   // ── Headlines (agree with the on-page card number-for-number) ──
-  lines.push("## Headlines");
-  const hf = chain?.healthFactor ?? view.healthFactor;
-  if (hf != null) {
-    lines.push(`- **Health factor:** ${hf >= 100 ? "effectively ∞" : num(hf, 2)} (SparkLend liquidates at 1.0)`);
-  }
-  const read = sparkLiquidationRead(
-    view,
-    chain && !chain.chainStale
-      ? notCollateralReserves(
-          chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
-          chain.emode?.lt,
-        )
-      : null,
-  );
-  if (read.single) {
-    lines.push(
-      `- **Liquidation price:** ${usd(read.single.liqPrice)} / ${read.single.symbol} ` +
-        `(current oracle price ${usd(read.single.price)}${read.dropPct != null ? ` — a ${num(read.dropPct, 1)}% drop reaches liquidation` : ""})`,
-    );
-  } else if (read.sameAsset) {
-    lines.push(
-      `- **Liquidation price:** none — collateral and debt are both ${read.sameAsset.symbol}, so its price moves both sides alike; only interest moves the health factor`,
-    );
-  } else if (read.dropPct != null) {
-    lines.push(
-      `- **Liquidation buffer:** collateral can fall ${num(read.dropPct, 1)}% before the health factor reaches 1.0`,
-    );
-  }
-  const debtLine =
-    read.borrowedCollateral === false
-      ? debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress)
-      : null;
-  if (debtLine) lines.push(debtLine);
-  lines.push(...sideLines(view, view.supplies, "Collateral"));
-  if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
-    lines.push(
-      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, at today's price, counted from when the balance last started from zero`,
-    );
-  }
-  lines.push(...sideLines(view, view.borrows, "Debt"));
-  if (captions?.debtInterestUsd != null && captions.debtInterestUsd >= 0.01) {
-    lines.push(
-      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, at today's price, counted from when the debt last started from zero`,
-    );
-  }
-  if (captions?.borrowRate) {
-    lines.push(
-      `- **Borrow APY:** ${num(captions.borrowRate.pct, 2)}%${captions.borrowRate.avg ? " (debt-USD-weighted average across the borrowed reserves)" : ""}`,
-    );
-  }
-  if (chain && !chain.chainStale) {
-    lines.push(...aaveLtvLines(chain));
-    if (chain.availableBorrowsUsd > 0) {
-      lines.push(`- **Available to borrow:** ${usd(chain.availableBorrowsUsd)} more before the Max LTV`);
-    }
-  }
-  lines.push("");
+  lines.push(...(drawn ? besideOverview(args, drawn) : headlines(args)));
 
   // ── Reserve rates (live Pool read) ──
   if (chain && !chain.chainStale && chain.reserves.some((r) => r.supplyApr != null || r.borrowApr != null)) {
@@ -297,9 +267,123 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push("");
 
   lines.push(...changesSection);
-  lines.push(...marketNotesSection(allNotes, args.most));
-  lines.push(...timelineTable(events, args.history, anchoredNotes, args.most));
+  lines.push(...marketNotesSection(allNotes, page && PAGE_NOTES));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, anchoredNotes, page));
   return lines.join("\n");
+}
+
+function supplyInterest(captions: SparkCardCaptions | null): string[] {
+  const lines: string[] = [];
+  if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
+    lines.push(
+      `  - incl. ${usd(captions.supplyInterestUsd)} interest earned${captions.supplyInterestSince != null ? ` since ${formatDate(captions.supplyInterestSince)}` : ""}, at today's price, counted from when the balance last started from zero`,
+    );
+  }
+  return lines;
+}
+
+function debtInterest(captions: SparkCardCaptions | null): string[] {
+  const lines: string[] = [];
+  if (captions?.debtInterestUsd != null && captions.debtInterestUsd >= 0.01) {
+    lines.push(
+      `  - incl. ${usd(captions.debtInterestUsd)} interest charged${captions.debtInterestSince != null ? ` since ${formatDate(captions.debtInterestSince)}` : ""}, at today's price, counted from when the debt last started from zero`,
+    );
+  }
+  return lines;
+}
+
+function borrowRate(captions: SparkCardCaptions | null): string[] {
+  const lines: string[] = [];
+  if (captions?.borrowRate) {
+    lines.push(
+      `- **Borrow APY:** ${num(captions.borrowRate.pct, 2)}%${captions.borrowRate.avg ? " (debt-USD-weighted average across the borrowed reserves)" : ""}`,
+    );
+  }
+  return lines;
+}
+
+type Read = Pick<SparkPositionMarkdownArgs, "view" | "chain">;
+
+function liquidationRead(view: Read["view"], chain: Read["chain"]) {
+  return sparkLiquidationRead(
+    view,
+    chain && !chain.chainStale
+      ? notCollateralReserves(
+          chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
+          chain.emode?.lt,
+        )
+      : null,
+  );
+}
+
+/** The liquidation price of the one asset owed. */
+function debtPrice(view: Read["view"], chain: Read["chain"]): string[] {
+  if (liquidationRead(view, chain).borrowedCollateral !== false) return [];
+  const line = debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress);
+  return line ? [line] : [];
+}
+
+/** An open position's figures, where its page draws no overview. */
+function headlines({ view, chain, captions }: SparkPositionMarkdownArgs): string[] {
+  const lines: string[] = [];
+  lines.push("## Headlines");
+  const hf = chain?.healthFactor ?? view.healthFactor;
+  if (hf != null) {
+    lines.push(`- **Health factor:** ${hf >= 100 ? "effectively ∞" : num(hf, 2)} (SparkLend liquidates at 1.0)`);
+  }
+  const read = liquidationRead(view, chain);
+  if (read.single) {
+    lines.push(
+      `- **Liquidation price:** ${usd(read.single.liqPrice)} / ${read.single.symbol} ` +
+        `(current oracle price ${usd(read.single.price)}${read.dropPct != null ? ` — a ${num(read.dropPct, 1)}% drop reaches liquidation` : ""})`,
+    );
+  } else if (read.sameAsset) {
+    lines.push(
+      `- **Liquidation price:** none — collateral and debt are both ${read.sameAsset.symbol}, so its price moves both sides alike; only interest moves the health factor`,
+    );
+  } else if (read.dropPct != null) {
+    lines.push(
+      `- **Liquidation buffer:** collateral can fall ${num(read.dropPct, 1)}% before the health factor reaches 1.0`,
+    );
+  }
+  lines.push(...debtPrice(view, chain));
+  lines.push(...sideLines(view, view.supplies, "Collateral"));
+  lines.push(...supplyInterest(captions));
+  lines.push(...sideLines(view, view.borrows, "Debt"));
+  lines.push(...debtInterest(captions));
+  lines.push(...borrowRate(captions));
+  if (chain && !chain.chainStale) {
+    lines.push(...aaveLtvLines(chain));
+    if (chain.availableBorrowsUsd > 0) {
+      lines.push(`- **Available to borrow:** ${usd(chain.availableBorrowsUsd)} more before the Max LTV`);
+    }
+  }
+  lines.push("");
+  return lines;
+}
+
+/** An open position's figures that its page's overview does not state. */
+function besideOverview({ view, chain, captions }: SparkPositionMarkdownArgs, page: ExportPage): string[] {
+  const states = (label: string) => page.overview.some((line) => line.toLowerCase().includes(`${label}:**`));
+  const side = (reserves: SparkReserveAmount[], label: string, interest: string[]) => {
+    const held = reserves.filter((r) => r.amount > 0 || r.decimalsUnread);
+    if (held.length === 0) return [];
+    if (held.length > 1 || held[0].decimalsUnread || !statesAmount(page, held[0]))
+      return [...sideLines(view, held, label), ...interest];
+    return interest.length ? [`- **${label}:**`, ...interest] : [];
+  };
+  const read = chain && !chain.chainStale ? chain : null;
+  const lines = [
+    ...side(view.supplies, "Supplied", supplyInterest(captions)),
+    ...side(view.borrows, "Borrowed", debtInterest(captions)),
+    ...debtPrice(view, chain),
+    ...(states("borrow apy") ? [] : borrowRate(captions)),
+    ...(read ? aaveLtvLines(read) : []),
+    ...(read && read.availableBorrowsUsd > 0 && !states("room to borrow")
+      ? [`- **Available to borrow:** ${usd(read.availableBorrowsUsd)} more before the Max LTV`]
+      : []),
+  ];
+  return lines.length ? ["## Balances and limits", "", ...lines, ""] : [];
 }
 
 function timelineTable(
@@ -309,10 +393,10 @@ function timelineTable(
    *  annotate the row's last cell and change nothing else: the numbering, the
    *  row count and every figure read as they would with no notes at all. */
   anchoredNotes: ReadonlyMap<string, MarketNote[]>,
-  most: number | undefined,
+  page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -346,7 +430,7 @@ function timelineTable(
     const debtAfter = fig(d.debtAfter, d.reserveSymbol);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} |${txTail(e, noted)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} |${txTail(e, noted)}`,
     );
   });
   out.push("");

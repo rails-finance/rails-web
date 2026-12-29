@@ -41,7 +41,8 @@ try {
   await esbuild.build({
     stdin: {
       contents: [
-        'export { MorphoPositionExplanation } from "@/components/protocol/morpho/morpho-position-explanation";',
+        'export { MorphoPositionExplanation, morphoLiquidationSaid } from "@/components/protocol/morpho/morpho-position-explanation";',
+        'export { morphoFlowsContent } from "@/components/protocol/morpho/morpho-flows-note";',
         'export { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";',
         'export { MoonwellAccountNotice } from "@/components/protocol/moonwell/moonwell-account-notice";',
         'export { MoonwellPositionExplanation } from "@/components/protocol/moonwell/moonwell-position-explanation";',
@@ -104,6 +105,11 @@ const text = (el) =>
     .replace(/&#x27;|&rsquo;|’/g, "'")
     .replace(/\s+/g, " ");
 const h = React.createElement;
+/** What a notice's Learn more says past the line, as the copy takes it. */
+const behind = (el) =>
+  [...renderToStaticMarkup(el).matchAll(/data-past-line="([^"]*)"/g)]
+    .map((m) => m[1].replace(/&#x27;|’/g, "'"))
+    .join(" ");
 /** Bullets per group heading ("" for a flat pane), the lead counted in the
  *  first group as the pane draws it. */
 const groupCounts = (el) => {
@@ -223,6 +229,21 @@ test("908 morpho: past the line, anyone can repay for the LIF, no pause, and the
   assert.match(under, /a liquidator takes a 4\.38% bonus/);
 });
 
+test("1288 morpho: the page's one Learn more opens its terms with what a liquidation does", () => {
+  const first = (chain) => panes.morphoFlowsContent("Morpho Blue", panes.morphoLiquidationSaid(chain)).details[0];
+  const drawn = { ltv: 0.5, lltv: 0.86, maxBorrow: 2000 };
+  const past = first({ ...morpho(0.97), ...drawn });
+  assert.equal(past.bold, "Past the liquidation line");
+  assert.match(past.text, /^anyone can repay some or all .* Morpho Blue has no pause\.$/);
+  const under = first({ ...morpho(1.3), ...drawn });
+  assert.equal(under.bold, "If the position is liquidated");
+  assert.match(under.text, /a liquidator takes a 4\.38% bonus/);
+  // The overview says it in view, or there is no debt.
+  assert.equal(first(morpho(1.3)).bold, "Loan-asset units");
+  assert.equal(first({ ...morpho(1.3), currentDebt: 0 }).bold, "Loan-asset units");
+  assert.equal(first(null).bold, "Loan-asset units");
+});
+
 // ── Compound V2 and Moonwell ─────────────────────────────────────────────────
 
 const comptroller = ({ shortfall, borrow = "usdc", closeFactor = 0.5, incentive = 1.08 }) => ({
@@ -286,36 +307,36 @@ const v2Text = (el) => text(el).replace(/([A-Z]+)\1: A deprecated market has .*?
 
 test("908 compound-v2: in shortfall, anyone but the borrower repays up to the close factor; the pause is unread", () => {
   const el = v2Notice(comptroller({ shortfall: true }));
-  const past = v2Text(el);
+  const past = behind(el);
+  assert.match(v2Text(el), /the account is liquidatable now\. ?Learn more/);
   assert.match(
     past,
     /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
   );
   assert.match(past, /Compound's pause guardian can halt liquidations, and Rails does not read whether it has\./);
-  const under = v2Text(v2Notice(comptroller({ shortfall: false })));
-  assert.doesNotMatch(under, /Anyone but the borrower|pause guardian/);
+  assert.equal(behind(v2Notice(comptroller({ shortfall: false }))), "");
 });
 
 test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one states both, and the stub's zeros are not stated", () => {
-  const dep = v2Text(v2Notice(comptroller({ shortfall: true, borrow: "usdt" })));
+  const dep = behind(v2Notice(comptroller({ shortfall: true, borrow: "usdt" })));
   assert.match(
     dep,
     /Anyone but the borrower can repay the USDT borrow in full, for collateral worth the repayment plus 8%\./,
   );
-  assert.doesNotMatch(dep, /up to 50%|in a deprecated market/);
-  const mixed = v2Text(v2Notice(twoBorrows()));
+  assert.doesNotMatch(dep, /up to 50%/);
+  const mixed = behind(v2Notice(twoBorrows()));
   assert.match(
     mixed,
     /Anyone but the borrower can repay USDT in full or up to 50% of another borrow, for collateral worth the repayment plus 8%\./,
   );
-  assert.doesNotMatch(mixed, /in a deprecated market/);
-  const stub = v2Text(v2Notice(comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 })));
-  assert.doesNotMatch(stub, /Anyone but the borrower|\b0%/);
-  // Without the sentence the deprecated bullet stays.
-  assert.match(stub, /in a deprecated market, so it can be liquidated in full at any time/);
+  // Learn more follows the shortfall, whatever is warned of after it.
+  assert.match(v2Text(v2Notice(twoBorrows())), /the account is liquidatable now\. ?Learn more.*in a deprecated market/);
+  const zeros = v2Notice(comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 }));
   // The stub states nothing past the line, the pause line included.
-  assert.doesNotMatch(stub, /pause guardian/);
-  // Out of shortfall the deprecated bullet says it as before.
+  assert.equal(behind(zeros), "");
+  const stub = v2Text(zeros);
+  // The page says the deprecated borrow in shortfall and out of it.
+  assert.match(stub, /in a deprecated market, so it can be liquidated in full at any time/);
   const sound = v2Text(v2Notice(comptroller({ shortfall: false, borrow: "usdt" })));
   assert.match(sound, /in a deprecated market, so it can be liquidated in full at any time/);
 });
@@ -352,22 +373,17 @@ const mwNotice = (chain) => {
 };
 
 test("908 moonwell: the Ethereum page's notice says the same past the line, and nothing of it under it", () => {
-  const past = text(mwNotice(comptroller({ shortfall: true })));
-  assert.match(past, /reports a \$10(\.00)? shortfall, so the account can be liquidated now\./);
+  const el = mwNotice(comptroller({ shortfall: true }));
+  const past = behind(el);
+  assert.match(text(el), /reports a \$10(\.00)? shortfall, so the account can be liquidated now\./);
   assert.match(
     past,
     /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
   );
   assert.match(past, /Moonwell's pause guardian can halt liquidations, and Rails does not read whether it has\./);
-  assert.doesNotMatch(
-    text(mwNotice(comptroller({ shortfall: false }))),
-    /shortfall|Anyone but the borrower|pause guardian/,
-  );
+  assert.doesNotMatch(text(mwNotice(comptroller({ shortfall: false }))), /shortfall|Learn more/);
   // The stub's zeros are not stated.
-  assert.doesNotMatch(
-    text(mwNotice(comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }))),
-    /Anyone but the borrower|pause guardian/,
-  );
+  assert.equal(behind(mwNotice(comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }))), "");
 });
 
 // ── Compound V3 ──────────────────────────────────────────────────────────────
@@ -424,10 +440,12 @@ const trove = ({ icr, recovery, tcr = 1.3 }) => ({
   recoveryMode: recovery,
 });
 /** The position page's notice; "" where it says nothing. */
-const v1Notice = (o) => text(h(panes.LiquityV1PositionNotice, { chain: trove(o), surplus: null }));
+const v1El = (o) => h(panes.LiquityV1PositionNotice, { chain: trove(o), surplus: null });
+const v1Notice = (o) => text(v1El(o));
 
 test("908 liquity-v1: under 110% anyone can liquidate for the reserve and the collateral share, and there is no pause", () => {
-  const past = v1Notice({ icr: 1.05, recovery: false });
+  const past = behind(v1El({ icr: 1.05, recovery: false }));
+  assert.match(v1Notice({ icr: 1.05, recovery: false }), /^The Trove can be liquidated now\. ?Learn more$/);
   assert.match(
     past,
     /Anyone can liquidate the Trove now: the liquidator receives the 200 LUSD liquidation reserve and 0\.5% of the collateral\./,
@@ -445,17 +463,38 @@ const TCR_ROUTE =
 test("908, 916 liquity-v1: in the Recovery Mode band anyone can liquidate, with no total-ratio route", () => {
   const band = v1Notice({ icr: 1.2, recovery: true, tcr: 1.3 });
   assert.match(
-    band,
+    behind(v1El({ icr: 1.2, recovery: true, tcr: 1.3 })),
     /Recovery Mode lets anyone liquidate the Trove, if the Stability Pool covers its debt, for collateral worth the debt plus 10%\./,
   );
+  assert.match(band, /Recovery Mode lets the Trove be liquidated now, if the Stability Pool covers its debt\./);
   assert.doesNotMatch(band, TCR_ROUTE);
+});
+
+test("1288 liquity-v1: Recovery Mode has one Learn more, on the sentence past the line where there is one", () => {
+  const opens = (o) => renderToStaticMarkup(v1El(o)).match(/aria-label="Learn more[^"]*"/g) ?? [];
+  for (const icr of [1.05, 1.2])
+    assert.deepEqual(opens({ icr, recovery: true }), ['aria-label="Learn more: Past the liquidation line"']);
+  for (const icr of [1.4, 1.6])
+    assert.deepEqual(opens({ icr, recovery: true }), ['aria-label="Learn more: How liquidation works"']);
+  assert.match(
+    behind(v1El({ icr: 1.2, recovery: true })),
+    /no pause\. .*Recovery Mode: while the total collateral ratio/,
+  );
+  assert.doesNotMatch(behind(v1El({ icr: 1.05, recovery: false })), /Recovery Mode/);
+  const rewards = (o) => behind(v1El(o)).match(/the 200 LUSD/g)?.length;
+  assert.deepEqual([rewards({ icr: 1.05, recovery: true }), rewards({ icr: 1.2, recovery: true })], [1, 1]);
+  for (const recovery of [false, true])
+    assert.match(
+      behind(v1El({ icr: 1.05, recovery })),
+      /no pause\. Where the debt and the ETH go: The Stability Pool's LUSD pays off the debt, .* passes to the other Troves/,
+    );
 });
 
 test("916 liquity-v1: from the total ratio to 150% the route is named; at 150% and over it is not", () => {
   const s = v1Notice({ icr: 1.4, recovery: true, tcr: 1.3 });
   assert.equal(s.match(TCR_ROUTE)?.[1], "140.0");
   assert.match(s, /total collateral ratio is 130\.0%, below 150%/);
-  assert.doesNotMatch(s, /lets anyone liquidate|Anyone can liquidate/);
+  assert.doesNotMatch(s, /can be liquidated now|lets the Trove/);
   // At the total ratio the route still applies (liquidation needs ICR < TCR).
   assert.match(v1Notice({ icr: 1.3, recovery: true, tcr: 1.3 }), TCR_ROUTE);
   for (const icr of [1.5, 1.6]) assert.doesNotMatch(v1Notice({ icr, recovery: true, tcr: 1.3 }), TCR_ROUTE);
@@ -463,7 +502,7 @@ test("916 liquity-v1: from the total ratio to 150% the route is named; at 150% a
 
 test("916 liquity-v1: under 110% with the total lower still, the line under 110% speaks and the route stays off", () => {
   const low = v1Notice({ icr: 1.08, recovery: true, tcr: 1.05 });
-  assert.match(low, /Anyone can liquidate the Trove now/);
+  assert.match(low, /The Trove can be liquidated now/);
   assert.doesNotMatch(low, TCR_ROUTE);
 });
 
@@ -501,21 +540,21 @@ const dolomiteNotice = (live) =>
   });
 
 test("908 dolomite: under its requirement, only approved liquidators act, at least the spread, half-or-all said once", () => {
-  const past = text(dolomiteNotice(dolomite(1.1)));
+  const past = behind(dolomiteNotice(dolomite(1.1)));
   assert.match(
     past,
     /They repay half the debt at a health factor of 0\.95 or above where the market allows, otherwise all of it\./,
   );
   assert.match(
     past,
-    /Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus at least 5%\./,
+    /Only liquidators Dolomite has approved can liquidate the account, taking collateral worth the repayment plus at least 5%\./,
   );
   assert.equal(text(dolomiteNotice(dolomite(1.4))), "");
 });
 
 test("908 dolomite: under the account's risk override the spread is exact", () => {
   const chain = { ...dolomite(1.05), override: { active: true, marginRatio: 0.11, liquidationSpread: 0.04 } };
-  const past = text(dolomiteNotice(chain));
+  const past = behind(dolomiteNotice(chain));
   assert.match(past, /taking collateral worth the repayment plus 4%\./);
   assert.doesNotMatch(past, /at least/);
 });
@@ -718,17 +757,30 @@ const fluidChain = (ratio) => ({
   ratio,
 });
 
-const fluidNotice = (chain, o = {}) => text(h(panes.FluidPositionNotice, { owes: true, chain, settled: true, ...o }));
+const fluidEl = (chain, o = {}) => h(panes.FluidPositionNotice, { owes: true, chain, settled: true, ...o });
+const fluidNotice = (chain, o) => text(fluidEl(chain, o));
 
 test("908 fluid: the Ethereum page's notice past the threshold and past the max, and nothing under it", () => {
   assert.equal(
     fluidNotice(fluidChain(0.86)),
-    "Anyone can liquidate the position now, at a 3% penalty, until its ratio is back at 85%. Past 90% the vault can take all of it.Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.",
+    "The ratio is past 85%, so the position can be liquidated now. Learn more",
   );
-  assert.match(
-    fluidNotice(fluidChain(0.95)),
-    /^The ratio is past 90%, so the vault can take the whole position now, at a 3% penalty\./,
+  assert.equal(
+    behind(fluidEl(fluidChain(0.86))),
+    "Anyone can liquidate the position, at a 3% penalty, until its ratio is back at 85%. Past 90% the vault can take all of it. Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.",
   );
+  // Learn more's three figures each carry a receipt.
+  const receipted = (node) =>
+    Array.isArray(node)
+      ? node.flatMap(receipted)
+      : React.isValidElement(node)
+        ? node.props.info
+          ? [node.props.children]
+          : receipted(node.props.children)
+        : [];
+  const { pastLine } = panes.FluidPositionNotice({ owes: true, chain: fluidChain(0.86), settled: true }).props;
+  assert.deepEqual(receipted(pastLine), ["3%", "85%", "90%"]);
+  assert.match(fluidNotice(fluidChain(0.95)), /^The ratio is past 90%, so the vault can take the whole position now\./);
   assert.equal(fluidNotice(fluidChain(0.7)), "");
 });
 

@@ -78,6 +78,17 @@ const CASES = {
   collateralOnly: { ...held, coll_raw: "2000000000000000000" },
   debtOnly: { ...held, bsh_raw: "4000000000000", borr_raw: "3900000000" },
   noSymbol: { ...held, coll_raw: "2000000000000000000" },
+  debtFresh: { coll_raw: "2000000000000000000", bsh_raw: "4000000000000", borr_raw: "3900000000", state_stale: false },
+  debtNoTotals: {
+    coll_raw: "2000000000000000000",
+    bsh_raw: "4000000000000",
+    borr_raw: "3900000000",
+    total_borrow_assets: null,
+    total_borrow_shares: null,
+    state_block: null,
+    state_read_at: null,
+    state_stale: null,
+  },
   borrowsToo: { ...held, coll_raw: "2000000000000000000", bsh_raw: "4000000000000", borr_raw: "3900000000" },
 };
 const { alone: _alone, ...WITHOUT_ALONE } = MORPHO_POSITIONS_TABLE;

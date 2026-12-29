@@ -4,7 +4,8 @@ import { createContext, useState, useCallback, useContext, useEffect, useRef, ty
 import { createPortal } from "react-dom";
 import { CopyProse } from "@/components/shared/copy-prose";
 import { sentenceCase } from "@/lib/shared/sentence-case";
-import { EXPLAIN_TEXT, INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { EXPLAIN_TEXT, EXPLAIN_TEXT_IN_NOTICE, INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { provInspector } from "@/components/shared/provenance";
 import { OutArrow } from "@/components/shared/out-arrow";
 
 /** The rails.finance host, with or without www: a Quick link there is a Rails page. */
@@ -134,9 +135,12 @@ export function LearnMoreModal({
   onClose,
   anatomy,
   extra,
+  intro,
 }: {
   content: LearnMoreContent;
   onClose: () => void;
+  /** The introduction with its figures' receipts, drawn in place of the text's. */
+  intro?: ReactNode;
   /** A section after the details drawn from the page, not the shared text
    *  (the Lifetime flows key for this position). */
   extra?: ReactNode;
@@ -146,7 +150,8 @@ export function LearnMoreModal({
   const prose = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // A receipt open over the dialog closes first (prov-inspector.tsx).
+      if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin()) return;
       // Claimed, so nothing under the dialog closes with it.
       e.preventDefault();
       onClose();
@@ -154,6 +159,8 @@ export function LearnMoreModal({
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, [onClose]);
+  // A receipt pinned on one of the dialog's figures goes with the dialog.
+  useEffect(() => () => provInspector.unpin(), []);
 
   // Lock body scroll while the modal is open so the backdrop stays glued to
   // the card — no decoupled "page scrolls behind a fixed overlay" feel. The
@@ -207,7 +214,7 @@ export function LearnMoreModal({
 
           <div className="space-y-3 text-sm  leading-relaxed">
             <div ref={prose} className="space-y-3">
-              <p>{content.intro}</p>
+              <p>{intro ?? content.intro}</p>
 
               {content.stepsHeading && content.steps && (
                 <>
@@ -317,7 +324,19 @@ export const LearnMoreAsLinkContext = createContext(false);
 // corner of an explainer panel.
 /** "Learn more" in words, at the end of prose: the "?" where there is room for
  *  the words. */
-export function LearnMoreWords({ content, anatomy }: { content: LearnMoreContent; anatomy?: string }) {
+export function LearnMoreWords({
+  content,
+  anatomy,
+  intro,
+  inNotice = false,
+}: {
+  content: LearnMoreContent;
+  anatomy?: string;
+  /** The words end a coloured notice. */
+  inNotice?: boolean;
+  /** Passed to the modal (`LearnMoreModal`'s `intro`). */
+  intro?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return (
@@ -327,13 +346,15 @@ export function LearnMoreWords({ content, anatomy }: { content: LearnMoreContent
         onClick={() => setOpen(true)}
         aria-label={`Learn more: ${content.title}`}
         aria-haspopup="dialog"
-        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${EXPLAIN_TEXT}`}
+        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${inNotice ? EXPLAIN_TEXT_IN_NOTICE : EXPLAIN_TEXT}`}
         data-anatomy={anatomy}
         data-learn-more-words=""
+        // The copy leaves the control out (lib/shared/overview-markdown.ts).
+        data-overview-control=""
       >
         Learn more
       </button>
-      {open && <LearnMoreModal content={content} onClose={close} anatomy={anatomy} />}
+      {open && <LearnMoreModal content={content} onClose={close} anatomy={anatomy} intro={intro} />}
     </>
   );
 }

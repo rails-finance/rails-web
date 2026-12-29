@@ -7,6 +7,7 @@
 import type { AaveV4SpokePositionRow, AaveV4SpokeReserveSummary } from "@/lib/api/fetch-aave-v4-spoke-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { holdsNothingOnChain, scaleChainBalance } from "@/lib/api/fetch-aave-v4-spoke-position";
+import { aaveV4RowAtLastEvent, aaveV4StaleRow } from "@/lib/aave-v4/stale-row";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
   NO_LATER_EVENT,
@@ -21,8 +22,11 @@ const NO_PEAK = { none: "The index holds an ended position's peaks in dollars al
 
 const side = (raw: "supplyBalanceRaw" | "debtBalanceRaw") => {
   const on = (r: AaveV4SpokePositionRow): (AaveV4SpokeReserveSummary & { amount: number })[] =>
-    r.reserves.map((x) => ({ ...x, amount: scaleChainBalance(x[raw], x.decimals) })).filter((x) => x.amount > 0);
+    aaveV4RowAtLastEvent(r)
+      .reserves.map((x) => ({ ...x, amount: scaleChainBalance(x[raw], x.decimals) }))
+      .filter((x) => x.amount > 0);
   return {
+    leavesOut: (r: AaveV4SpokePositionRow) => aaveV4StaleRow(r, "aave-v4")?.short ?? null,
     // A token held on two hubs is one asset, both balances added.
     held: (r: AaveV4SpokePositionRow): HeldAsset[] => {
       const by = new Map<string, HeldAsset & { amount: number }>();

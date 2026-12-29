@@ -69,6 +69,12 @@ export default function AaveV4PositionView({
     priceRead: !oracleRead ? "pending" : oracleRead.failed ? "failed" : "answered",
     priceBlock: oracleRead?.blockNumber ?? null,
     priceReadAt: p.oracleReadAt,
+    balances:
+      closed || (chainPosition && !chainPosition.chainStale)
+        ? "read"
+        : positionsLeg === "pending"
+          ? "reading"
+          : "event",
     sharesMatch: p.sharesMatch,
     historyComplete,
     events: p.positionEvents,

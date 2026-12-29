@@ -41,6 +41,8 @@ test("an open position keeps what the overview lacks: the debt's parts, the orac
   assert.match(beside, /^- \*\*Oracle price:\*\* 1 wstETH = 3,352\.6 USDC/m);
   assert.match(beside, /^- \*\*Market rates \(at block 26685460\):\*\* utilization 90%, fee 0%$/m);
   assert.doesNotMatch(md, /^## Headlines|^- \*\*(Loan-to-value|Liquidation Incentive Factor):/m);
+  assert.match(md, /^- \*\*If the position is liquidated:\*\* The market's Liquidation Incentive Factor is 1\.0438/m);
+  assert.doesNotMatch(md, /Learn more/);
 });
 
 test("a liquidation's row names both sides", opts, async () => {

@@ -214,7 +214,16 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
           <PositionsLegSlot status={t.positionsLeg} onRetry={t.retry} />
         )
       }
-      notice={view && <LiquityV1PositionNotice chain={chain} surplus={surplus} priceUsd={priceNow} />}
+      notice={
+        view && (
+          <LiquityV1PositionNotice
+            chain={chain}
+            surplus={surplus}
+            surplusUnread={t.surplusUnread}
+            priceUsd={priceNow}
+          />
+        )
+      }
       focus={flows.focus}
       map={{ off: "Liquity V1 has no map.", standard: "S280" }}
       activity={{ off: "Liquity V1's redemptions a day are not read yet.", standard: "S87" }}

@@ -165,6 +165,9 @@ const NOTICE = () =>
       { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
     ),
   ));
+/** What the notice's Learn more says past the line, as the copy takes it. */
+const behind = (html) =>
+  [...html.matchAll(/data-past-line="([^"]*)"/g)].map((m) => m[1].replace(/&#x27;/g, "'")).join(" ");
 const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 /** The notice as it reads, without its marks. */
 const text = (html) =>
@@ -198,12 +201,12 @@ test("a failed or stale read says what is not known, and only of an account that
   assert.doesNotMatch(n.failedNoDebt, /whether it can be liquidated/);
 });
 
-test("an account under its line is warned with who may act, for what, and how much they repay", () => {
+test("an account under its line is warned, and Learn more says who may act, for what, and how much they repay", () => {
   const n = NOTICE();
-  assert.deepEqual(warned(n.past), ["past", "next", "next-repay"]);
-  assert.match(text(n.past), /at least 5%/);
+  assert.deepEqual(warned(n.past), ["past"]);
+  assert.match(behind(n.past), /at least 5%\. They repay half the debt/);
   assert.match(text(n.pastOverride), /111\.11% line/);
-  assert.match(text(n.pastOverride), /plus 4%\./);
+  assert.match(behind(n.pastOverride), /plus 4%\./);
 });
 
 test("the account's risk terms name its line only where it differs from the global one", () => {
