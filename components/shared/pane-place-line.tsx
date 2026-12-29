@@ -45,7 +45,7 @@ export function PlaceLine({
   day: number | null;
   /** The first day drawn; null with no strip. */
   start: number | null;
-  /** The day a closed position ended, which its cursor rests on. */
+  /** The day a closed position ended, or the last event's where today was not read: the cursor rests on it. */
   last?: number | null;
   /** What the Chart tab states of the event itself (`placeWords`). */
   after?: PlaceAfter | null;
@@ -167,9 +167,12 @@ export function PlaceLine({
               // Two lines' room, kept while it is empty so a step moves nothing under it; the second takes the
               // head's foot (globals.css). Clear of the X above it, it may run past the title's column.
               <div className="-mx-8 -mb-3 min-h-8 text-balance text-center text-xs leading-[0.875rem] text-rb-500">
-                {charts && <span data-strip-note="">{charts}</span>}
-                {charts && chartsMark ? " " : null}
-                {chartsMark && <span className="inline-flex align-middle">{chartsMark}</span>}
+                {/* One line stays at its place; two move up by a share of their height, off the card's edge. */}
+                <div className="translate-y-[clamp(-5px,calc(7.2px-40%),0px)]">
+                  {charts && <span data-strip-note="">{charts}</span>}
+                  {charts && chartsMark ? " " : null}
+                  {chartsMark && <span className="inline-flex align-middle">{chartsMark}</span>}
+                </div>
               </div>
             )}
           </div>,

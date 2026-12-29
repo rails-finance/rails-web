@@ -1627,7 +1627,7 @@ export function CombinedFlows({
       word={cursorWord}
       day={cur.live ? null : curDay}
       start={startDay}
-      last={closed ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
+      last={closed || lastPoint.kind === "event" ? Math.floor(dayStart(model, model.lastDay) / 86_400) : null}
       after={
         eventAfter?.read.status === "reading"
           ? "reading"

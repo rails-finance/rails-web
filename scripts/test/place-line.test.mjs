@@ -52,6 +52,10 @@ test("a closed position's last day says the same", () => {
   assert.deepEqual(got.closedLater, { word: "20 Nov '26", time: null, note: "Chart shows 3 Dec '26" });
 });
 
+test("where today was not read, an event on the last event's day has the day's close", () => {
+  assert.equal(got.asOf.note, "Chart shows the day’s close");
+});
+
 test("an event before the first day drawn gives its date, and the day the figures are of", () => {
   assert.deepEqual(got.before.chart, { word: "20 Nov '26", time: null, note: "Chart shows 3 Dec '26" });
   assert.deepEqual(got.before.figures, { word: "20 Nov '26", time: got.ts });
