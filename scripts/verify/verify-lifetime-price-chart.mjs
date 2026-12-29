@@ -1426,6 +1426,45 @@ function hfLabel(hf) {
   return hf < 1.1 ? hf.toFixed(4) : hf.toFixed(2);
 }
 
+/** The asset picker as it stands, and the words on the page that say something
+ *  is still loading. `redrawn`: drawn again since it was pressed, so its list
+ *  went with the old one. */
+const pickerNow = (page) =>
+  page.evaluate(() => {
+    const picker = document.querySelector("button[data-price-picker]");
+    const words = [...document.querySelectorAll("[data-pane-none], [role=status], p")]
+      .filter((e) => e.checkVisibility())
+      .map((e) => e.textContent.trim())
+      .filter((w) => /^(loading|reading)\b/i.test(w));
+    return {
+      open: picker?.getAttribute("aria-expanded") ?? "no picker",
+      redrawn: picker != null && !picker.hasAttribute("data-was-pressed"),
+      loading: [...new Set(words)],
+    };
+  });
+/** Opens the asset list and reads it. Where it is empty, `why` says how the
+ *  page stood at the press and after the wait for the list, what the list held a
+ *  second later, and the reads that ended in all that time. */
+async function pressedList(page, open) {
+  const ended = [];
+  const onEnd = (r) => {
+    const { pathname } = new URL(r.url());
+    if (pathname.startsWith("/api/")) ended.push(pathname);
+  };
+  page.on("requestfinished", onEnd).on("requestfailed", onEnd);
+  const pressed = (await pickerNow(page)).loading;
+  await open();
+  const list = await listedAssets(page);
+  let why = "";
+  if (list.length === 0) {
+    const waited = await pickerNow(page);
+    await page.waitForTimeout(1000);
+    const later = { ...(await pickerNow(page)), list: await listedAssets(page) };
+    why = `; loading at the press: ${JSON.stringify(pressed)}; after the wait: ${JSON.stringify(waited)}; a second later: ${JSON.stringify(later)}; reads that ended meanwhile: ${ended.join(" ") || "none"}`;
+  }
+  page.off("requestfinished", onEnd).off("requestfailed", onEnd);
+  return { list, why };
+}
 /** Beside a pane the liquidation prices are read once the reader asks: the
  *  chart opens on an asset's price with the toggle asking and no level drawn;
  *  the press keeps the asset. Each asset then has the toggle where its level is
@@ -1438,6 +1477,7 @@ async function askLevels(page, tag, pg) {
   const picker = page.locator("button[data-price-picker]");
   const open = async () => {
     if ((await picker.count()) === 0) return;
+    await picker.evaluate((e) => e.setAttribute("data-was-pressed", ""));
     await picker.click();
     await page.waitForSelector('[role="listbox"] [data-price-asset]', { timeout: 5000 }).catch(() => {});
   };
@@ -1456,8 +1496,7 @@ async function askLevels(page, tag, pg) {
         ),
       };
     }, PANE);
-  await open();
-  const listedBefore = await listedAssets(page);
+  const { list: listedBefore, why } = await pressedList(page, open);
   if ((await picker.count()) > 0) await page.keyboard.press("Escape");
   const before = await read();
   if (
@@ -1470,7 +1509,7 @@ async function askLevels(page, tag, pg) {
         listedBefore.length > 0 &&
         before.asset != null &&
         !listedBefore.includes(label),
-      `${JSON.stringify(before)}, listed ${listedBefore.join(",")}`,
+      `${JSON.stringify(before)}, listed ${listedBefore.join(",")}${why}`,
     )
   )
     return false;
@@ -4658,8 +4697,8 @@ async function checkEventView(page, tag, pg, rows) {
   await page.waitForTimeout(1500);
   const r = await read();
   const ts = rows?.find((e) => e.id === id)?.ts;
-  // A closed position's last day reads "At close, 28 Nov '25".
-  const date = dayOfWord(r.date.replace(/^At close, /, ""));
+  // A closed position's last day reads "At close, 28 Nov '25", or "Last redemption, …".
+  const date = dayOfWord(r.date.replace(/^[^,]+, (?=\d)/, ""));
   const want = ts == null ? date : Math.floor(ts / DAY);
   check(
     `${t}: a tap on a row selects it and opens the view with the cursor on its day`,
