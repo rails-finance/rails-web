@@ -2957,6 +2957,25 @@ table.dt > tbody > tr[data-dt-child] > :first-child {
     }
   }
 }
+/* The arrow after a linked row's name (`RowOpens`), on a card's width alone,
+   where the name is whole and the arrow follows its last word. */
+.dt-row-opens {
+  display: none;
+  @variant dt-cards {
+    display: inline-block;
+    margin-left: 2px;
+    vertical-align: -2px;
+  }
+}
+table.dt-stacked [data-row-link],
+table.dt-stacked [data-row-link] .truncate,
+table.dt [data-row-link].truncate {
+  @variant dt-cards {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
 table.dt-stacked {
   @variant dt-cards {
     display: block;

@@ -37,6 +37,7 @@ import {
   DataTableHead,
   DataTableHeader,
   DataTableRow,
+  RowOpens,
 } from "@/components/shared/data-table/data-table";
 import { aaveV4Modal } from "@/lib/aave-v4/event-templates";
 import { fmtUsd } from "@/lib/aave-v4/format";
@@ -271,6 +272,7 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
               <DataTableCell rowHeader>
                 <ListLink href={reserveHref(s.d, sp, l)} className={INLINE_LINK} data-row-link="">
                   {l.spokeName}
+                  <RowOpens />
                 </ListLink>
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>

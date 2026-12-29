@@ -550,15 +550,18 @@ export function PositionsTable<T>({
             label={phone ? <span className="max-sm:sr-only">Position</span> : "Position"}
             className={phone ? "dt-phone-pin" : ""}
           />
-          {phone?.map((c, i) => (
-            <PhoneHeading
-              key={c.id}
-              column={c}
-              sort={c.sorted && sortOf(c.sorted)}
-              pairSort={c.pair && sortOf(c.pair)}
-              last={i === phone.length - 1}
-            />
-          ))}
+          {phone?.map(
+            (c, i) =>
+              !c.dollars && (
+                <PhoneHeading
+                  key={c.id}
+                  column={c}
+                  sort={c.sorted && sortOf(c.sorted)}
+                  pairSort={c.pair && sortOf(c.pair)}
+                  last={i === phone.length - 1}
+                />
+              ),
+          )}
           {parts.sides.map((s) => (
             <DataTableHeader
               key={s.label}
