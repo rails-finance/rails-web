@@ -1,7 +1,7 @@
 // The overview a position page draws, as Markdown lines: each headline, figure
 // and term under its label with the label's tip, then the summary and its note.
-// Read from the page at the press, so the export states what the page states,
-// every digit of it. A figure the page has no answer for reads "not read".
+// Read from the page at the press, so the export states what the page states: a
+// labelled figure with every digit, a sentence's figures as drawn. A figure the page has no answer for reads "not read".
 
 import { drawnFigure, type DrawnFigure } from "./drawn-figures";
 import { NOT_WORDS, display, readDrawn, type Reading } from "./drawn-words";
@@ -28,6 +28,11 @@ export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string
   return symbol && !dollar && !rest.trimStart().startsWith(symbol) ? `${figure} ${symbol}` : figure;
 }
 
+/** A drawn number as it stands, with its token named. */
+function shownText(drawn: string, { symbol }: DrawnFigure): string {
+  return symbol && /^[+\-−–]?<?[\d,]+(\.\d+)?[KMBT]?$/.test(drawn) ? `${drawn} ${symbol}` : drawn;
+}
+
 /** An asset with no mark draws its initial, which is its icon. */
 const ICON = "svg,img,[role=img]";
 /** Assets drawn as their icons, which it names (inline-asset-cluster.tsx). */
@@ -49,7 +54,7 @@ const EXACT: Reading = {
     return t && ` ${t}`;
   },
   // Two parts on lines or in cells of their own have no words between them.
-  between(before, child) {
+  between(before, child, parent) {
     if (child instanceof Element && child.matches(CLUSTER)) return ":";
     const apart = [before, child].some((n) => !/^(inline|contents)/.test(display(n)));
     const figures =
@@ -57,6 +62,10 @@ const EXACT: Reading = {
       child instanceof Element &&
       drawnFigure(before) != null &&
       drawnFigure(child) != null;
+    // Text in a row beside a figure reads on: "and 10,600 crvUSD converted".
+    const { display: laid, flexDirection } = getComputedStyle(parent);
+    const text = [before, child].some((n) => n.nodeType === Node.TEXT_NODE);
+    if (text && /^(inline-)?flex$/.test(laid) && !flexDirection.startsWith("column")) return " ";
     return apart || figures ? ", " : "";
   },
   said(el, out) {
@@ -65,14 +74,23 @@ const EXACT: Reading = {
   },
 };
 
-/** What an element says: its figures exact with their tickers, on one line. */
-export function saidBy(el: Element | null): string {
+/** The same words, their figures as drawn. */
+export const SHOWN: Reading = {
+  ...EXACT,
+  said(el, out) {
+    const figure = drawnFigure(el);
+    return figure ? shownText(out.replace(/\s+/g, " ").trim(), figure) : out;
+  },
+};
+
+/** What an element says, on one line: its figures exact with their tickers, or as drawn (`SHOWN`). */
+export function saidBy(el: Element | null, how: Reading = EXACT): string {
   if (!el) return "";
   return (
-    readDrawn(el, EXACT)
+    readDrawn(el, how)
       .replace(/\s+/g, " ")
       // A figure's ticker, then the same ticker drawn beside it.
-      .replace(/(\d) (\S+)(?:,? \2)+(?=$|[\s.,;:)])/g, "$1 $2")
+      .replace(/(\d[KMBT]?) (\S+)(?:,? \2)+(?=$|[\s.,;:)])/g, "$1 $2")
       .replace(/ ([.,;:)])/g, "$1")
       .replace(/,(?=[.,;:)])/g, "")
       .trim()
@@ -99,7 +117,7 @@ export function overviewMarkdown(root: Element | null, moreApart = false): strin
   const pending = (el: Element) => el.querySelector("[data-first-view-pending]") != null;
   for (const el of root.querySelectorAll("[data-first-view-headline],[data-first-view-figure]")) {
     const label = el.children[0] ?? null;
-    const [value, ...under] = [...el.children].slice(1).map(saidBy);
+    const [value, ...under] = [...el.children].slice(1).map((part) => saidBy(part));
     // With no figure, the icons are the value.
     const icons = value ? "" : (el.children[1]?.querySelector(CLUSTER)?.getAttribute("data-asset-cluster") ?? "");
     const said = pending(el) ? NOT_READ : [orNotRead(value || icons), ...under.filter(Boolean)].join("; ");
@@ -117,7 +135,11 @@ export function overviewMarkdown(root: Element | null, moreApart = false): strin
       ? pending(el)
         ? NOT_READ
         : saidBy(share ?? el.querySelector("[data-first-view-eyeball-unavailable]"))
-      : [...el.children].slice(1).map(saidBy).filter(Boolean).join(", ");
+      : [...el.children]
+          .slice(1)
+          .map((part) => saidBy(part))
+          .filter(Boolean)
+          .join(", ");
     // A glance's tip explains its colours.
     if (said || !glance) lines.push(line(glance ? null : label, name, orNotRead(said)));
   }
@@ -126,7 +148,7 @@ export function overviewMarkdown(root: Element | null, moreApart = false): strin
     const paragraphs = part === "note" && el?.querySelector("p") ? [...el.querySelectorAll("p")] : el ? [el] : [];
     for (const p of paragraphs) {
       if (moreApart && p.closest("[data-more-pane]")) continue;
-      const said = saidBy(p);
+      const said = saidBy(p, SHOWN);
       if (said) lines.push("", said);
     }
   }
@@ -157,7 +179,7 @@ export function moreMarkdown(root: Element | null): string[] {
       unread.push(lackOf(el));
       continue;
     }
-    const said = saidBy(el).replace(/^[•◦›]?[,\s]*/, "");
+    const said = saidBy(el, SHOWN).replace(/^[•◦›]?[,\s]*/, "");
     if (!said) continue;
     const at = el.closest("[data-about-chart]") ? chart : about;
     if (el.matches("h4")) at.push(...(at.length && at.at(-1) !== "" ? [""] : []), `### ${said}`, "");

@@ -94,6 +94,49 @@ const TAKEN = [
     event("llamalend", liq({ borrowedSymbol: "USDC", ...by }), [flow("WETH", 2, "in"), DEBT]),
     SEIZED,
   ]),
+  // These rows carry no flows: the amounts are the event's fields.
+  [
+    event(
+      "llamalend",
+      liq({
+        ...{ role: "borrower", collateralSymbol: "WETH", borrowedSymbol: "crvUSD" },
+        ...{ collateralDelta: "-3.9", convertedTaken: "13000", debtDelta: "-20210.4" },
+      }),
+      [],
+    ),
+    "WETH 3.9 seized; crvUSD 13000 seized; crvUSD 20210.4 of debt cleared",
+  ],
+  [
+    event(
+      "llamalend",
+      liq({
+        ...{ role: "borrower", collateralSymbol: "WETH", borrowedSymbol: "crvUSD" },
+        ...{ collateralDelta: "-3.9", convertedTaken: "0.000000000000000004", debtDelta: "-5" },
+      }),
+      [],
+    ),
+    "WETH 3.9 seized; crvUSD 5 of debt cleared",
+  ],
+  [event("dolomite", { eventType: "seize_out", marketSymbol: "WETH", weiDelta: "-3.777" }, []), "WETH 3.777 seized"],
+  [event("dolomite", liq({ marketSymbol: "USDC", weiDelta: "5377.36" }), []), "USDC 5377.36 of debt cleared"],
+  [event("dolomite", { eventType: "vaporize", marketSymbol: "USDC", weiDelta: "5" }, []), "USDC 5 of debt written off"],
+  [
+    event(
+      "polaris",
+      {
+        ...{
+          eventType: "liquidate",
+          stableSymbol: "USDp",
+          collLiquidated: "2.5",
+          debtLiquidated: "1",
+          collSurplus: "1",
+        },
+        raw: { debtLiquidated: "1000000000000000000", debtRedistributed: "500000000000000000" },
+      },
+      [],
+    ),
+    "pETH 2.5 seized; USDp 1.5 of debt cleared",
+  ],
   ...[{ viewerRole: "borrower" }, {}].map((by) => [
     event("pwn", { eventType: "claimed", defaulted: true, ...by }, [COLL]),
     "WETH 2 taken by the lender",

@@ -413,7 +413,7 @@ export function useLiquityV1Opened({
       {/* One then/today clock per card: the price row carries ETH where it has a price. */}
       {forensics && <LiquidationForensics {...forensics} pricePills={price != null ? [] : forensics.pricePills} />}
       {isLiq && read?.liquidation ? (
-        <LiquidationRoute read={read} coords={coords} surplusClaimed={surplus?.claimed ?? null} />
+        <LiquidationRoute read={read} coords={coords} surplusClaimed={surplus?.claimed} />
       ) : isLiq && readPending ? (
         <LiquidationRoutePending />
       ) : null}
@@ -561,7 +561,8 @@ function LiquidationRoute({
 }: {
   read: LiquityV1EventRead;
   coords: LiquityV1Coords;
-  surplusClaimed: { timestamp: number | null } | null;
+  /** Null while unclaimed, undefined while not read. */
+  surplusClaimed: { timestamp: number | null } | null | undefined;
 }) {
   const l = read.liquidation!;
   const n = (s: string) => Number(s);
@@ -600,7 +601,7 @@ function LiquidationRoute({
           <P info={liqRouteProv(coords, "surplus", l)}>
             {fmtEth(n(l.surplusEth))} {COLLATERAL_SYMBOL}
           </P>
-          {surplusClaimed ? " claimed" : " claimable"}
+          {surplusClaimed ? " claimed" : surplusClaimed === null ? " claimable" : ""}
         </Row>
       )}
       <Row label="Owner">receives nothing back; keeps the LUSD borrowed</Row>

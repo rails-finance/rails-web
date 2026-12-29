@@ -35,6 +35,7 @@ export const MAPLE_QUEUE_FILL_RUNS: TimelineRunSpec[] = [
             memberNoun="queue fill"
             spineIcon="external"
             byOwner={false}
+            namesTokens
             aggregates={Array.from(paidOut, ([symbol, sum]) => ({
               verb: "Paid out",
               ...sum,
@@ -66,6 +67,7 @@ const QUEUE_FILL_FOLDER: FolderRegisterEntry = {
   spineIcon: "external",
   byOwner: false,
   readingLine: true,
+  namesTokens: true,
 };
 
 /** One member of an owner run, by its action; the transfers name a shape
@@ -79,5 +81,5 @@ const OWNER_RUN_NOUN: Record<string, string> = {
 
 export const MAPLE_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFolder): FolderRegisterEntry =>
   folder.kind === OWNER_RUN_KIND
-    ? { ...ownerRunEntry(folder, (a) => OWNER_RUN_NOUN[a] ?? "event"), readingLine: true }
+    ? { ...ownerRunEntry(folder, (a) => OWNER_RUN_NOUN[a] ?? "event"), readingLine: true, namesTokens: true }
     : QUEUE_FILL_FOLDER;

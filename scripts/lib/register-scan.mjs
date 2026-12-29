@@ -402,6 +402,8 @@ const TEXT_SUBJECT =
   /^(A|An|Any|Anyone|Each|Every|Some|Most|Both|Redemptions?|Liquidations?|Borrowers|Lenders|Interest|Troves|Positions|Vaults|Loans|Markets|Depositors|Between|Where|Until|The bars?)\b/;
 /** Something that happened, or that the page lacks: about this position. */
 const HAPPENED = /\b(took|cleared|was|were|did not|not read|events here)\b|^No\b/;
+/** A label and this position's figure: "Redemptions: ◆ at the time." */
+const LABELLED_FIGURE = /^[^◆:.]+: ◆/;
 /** The keys a Learn more, a receipt or a chart line writes its words under. */
 const NOT_THE_TEXT = new Set(
   "intro steps details text bold title links summary formula rule note label detail tip value via".split(" "),
@@ -422,7 +424,8 @@ export function generalSentences(src, file = "text.tsx") {
   const read = (n) => {
     const text = normalizeWhitespace(decodeEntities(words(n))).trim();
     for (const t of text.split(/(?<=[.!?])\s+/)) {
-      if (t.length < 35 || !t.endsWith(".") || INSTANCE_MARKER.test(t) || HAPPENED.test(t)) continue;
+      if (t.length < 35 || !t.endsWith(".") || INSTANCE_MARKER.test(t) || HAPPENED.test(t) || LABELLED_FIGURE.test(t))
+        continue;
       if ((TEXT_SUBJECT.test(t) || !t.includes("◆")) && !found.has(t))
         found.set(t, sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1);
     }

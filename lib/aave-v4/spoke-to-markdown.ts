@@ -66,7 +66,7 @@ export interface AaveV4ExportPage {
   /** The overview's lines, and the notes its marked words open (lib/shared/overview-markdown.ts).
    *  Empty on a page that draws none (Base's). */
   overview: string[];
-  /** The text under its "More" (`moreMarkdown`). */
+  /** Its notice and the text under its "More" (`underOverview`). */
   more: string[];
   notes: string[];
   /** The timeline's rows, oldest first: a swap is one. */
@@ -79,6 +79,8 @@ export interface AaveV4ExportPage {
   movesAnother: (e: AaveV4Event) => boolean;
   /** The newest events in the page's sentences (lib/aave-v4/export-events.ts). */
   told: ExportedEvent[];
+  /** The most rows its table lists; absent, `MARKDOWN_EVENT_ROWS`. */
+  most?: number;
 }
 
 // ── Local formatters (full precision, no compact notation) ──
@@ -147,7 +149,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   // ── Header ──
   lines.push(`# Aave V4 position — ${spokeName} spoke`);
   lines.push("");
-  const listed = Math.min(page?.rows.length ?? 0, MARKDOWN_EVENT_ROWS);
+  const listed = Math.min(page?.rows.length ?? 0, page?.most ?? MARKDOWN_EVENT_ROWS);
   const said = page && sentencesNote(page.told.length, listed, page.totalEvents, page.totalEvents != null);
   lines.push(
     `> Point-in-time snapshot ${page ? `of [this Rails page](${page.url}) ` : ""}generated ${fmtUtcFromDate(generatedAt)}. ` +
@@ -430,11 +432,15 @@ function closedHeadlines(card: AaveSpokeCardInfo): string[] {
 
 /** The newest rows of the page's timeline, under its numbers. */
 function pageTable(page: AaveV4ExportPage): string[] {
-  const { rows, heading } = markdownTimelineSlice(page.rows, {
-    totalEvents: page.totalEvents,
-    firstTimestamp: null,
-    folderMembers: 0,
-  });
+  const { rows, heading } = markdownTimelineSlice(
+    page.rows,
+    {
+      totalEvents: page.totalEvents,
+      firstTimestamp: null,
+      folderMembers: 0,
+    },
+    { most: page.most },
+  );
   const out = [heading, ""];
   if (rows.length === 0) return [...out, "_No transaction history available._"];
   const events = rows.filter(isAaveV4Event) as AaveV4Event[];
@@ -454,7 +460,7 @@ function pageTable(page: AaveV4ExportPage): string[] {
     };
     const figure = (v: string | undefined) => (v != null ? amt(toNum(v)) : "—");
     out.push(
-      `| ${num(page.numberOf(e), 0)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, page.titleOf(e))} | ` +
+      `| ${num(page.numberOf(e) || NaN, 0)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, page.titleOf(e))} | ` +
         `${cell((d) => d.reserveSymbol ?? d.collateralSymbol ?? "—")} | ${cell((d) => figure(d.amount))} | ` +
         `${cell((d) => figure(d.supplyAfter))} | ${cell((d) => figure(d.debtAfter))} |${txTail(e)}`,
     );

@@ -10,12 +10,16 @@ export interface ReserveRead {
   /** The same in a phrase, for a dollar receipt's row. */
   note: string;
   block: number;
+  /** Why the index has none, where it is not that its events show none. */
+  why?: string;
 }
 
 /** A dollar receipt's sentence on the amounts that come from the Pool read; null with none. */
 export function readRowsNote(rows: readonly { symbol: string; read?: ReserveRead }[]): string | null {
   const read = rows.filter((r) => r.read);
   if (read.length === 0) return null;
+  const why = read[0].read!.why;
+  if (why) return `The amounts are the live read's at block ${read[0].read!.block.toLocaleString("en-US")}: ${why}.`;
   const at = read[0].read!.block.toLocaleString("en-US");
   const which = read.length === rows.length ? "The amount" : `The ${listWords(read.map((r) => r.symbol))} debt`;
   return `${which} is the live read's at block ${at}: the events the index holds do not show it.`;

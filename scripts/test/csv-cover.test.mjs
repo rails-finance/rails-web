@@ -68,3 +68,26 @@ test("a family's file carries the note too, in its Action column", () => {
   assert.equal(lines.length, 2);
   assert.equal(lines[1].split(",")[2], "The list holds 0 of 9 events.");
 });
+
+test("a signed amount's heading says what its sign means, and the values keep theirs", () => {
+  const read = (family, protocol, data) => {
+    const [head, line] = eventsToCsv([{ ...row(0), context: { protocol, data } }], family).split("\r\n");
+    const cells = (l) => [...l.matchAll(/(?:^|,)(?:"([^"]*)"|([^,]*))/g)].map((m) => m[1] ?? m[2]);
+    const names = cells(head);
+    const values = cells(line);
+    assert.equal(values.length, names.length, family);
+    return (name) => {
+      assert.ok(names.includes(name), `${family}: ${name}`);
+      return values[names.indexOf(name)];
+    };
+  };
+  const v3 = read("compound-v3", "compound", { eventType: "withdraw", assetSymbol: "USDC", assetsDelta: "-5" });
+  assert.equal(v3("Amount (change to the base or collateral balance)"), "-5");
+  const v2 = read("compound-v2", "compound-v2", { eventType: "redeem", assetsDelta: "-5", cTokensDelta: "-9" });
+  assert.equal(v2("Amount (change to the supply or the debt)"), "-5");
+  assert.equal(v2("cTokens (change to the balance)"), "-9");
+  const maple = read("maple", "maple", { eventType: "withdraw", assetsDelta: "-5", sharesDelta: "-4" });
+  assert.equal(maple("Assets (+ deposited, - withdrawn)"), "-5");
+  assert.equal(maple("Shares (change to the wallet's balance)"), "-4");
+  for (const family of ["aave-v3", "spark"]) assert.ok(timelineCsvHeader(family).includes(",Amount,"), family);
+});

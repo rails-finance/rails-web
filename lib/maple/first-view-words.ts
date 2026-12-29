@@ -34,6 +34,8 @@ export const MAPLE_FIRST_VIEW = {
   outcome: "Outcome",
   /** `claim` and `earned` list each pool's amount in its token. */
   summaryOpen: "This wallet's {shares} would pay out {claim} at the exit rate now.{earned}{queued}",
+  /** The pool was not read. */
+  summaryUnread: "This wallet holds {shares}. What they would pay out now was not read.{earned}{queued}",
   summaryClosed: "This wallet holds no pool shares now.{earned}",
   summaryLeft: "This wallet has held no pool shares since {left}.{earned}",
   earnedSince: " It has earned {earned} since {since}.",

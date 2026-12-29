@@ -52,6 +52,7 @@ import { TryAgain } from "@/components/shared/try-again";
 import { neverCollateral, notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import { sparkLives } from "@/lib/spark/lives";
 import { sparkEndedByTransfer } from "@/lib/spark/ending";
+import { sparkPastText } from "@/lib/spark/past-line";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
 import {
   aaveFamilyLastLife,
@@ -88,7 +89,8 @@ import {
   unpricedSparkFlowAddresses,
   sparkLifetimeWithOpening,
 } from "@/lib/spark/economics";
-import { sparkViewWithLiveRead } from "@/lib/spark/chain-position-view";
+import { sparkPageView } from "@/lib/spark/chain-position-view";
+import { indexLag } from "@/lib/aave-family/index-lag";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { sparkTrail } from "@/components/protocol/spark/spark-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -398,16 +400,19 @@ export default function SparkPositionDetail({
   // When the read finds the account empty while the index still has it open
   // (the index trails the chain by its refresh), the account renders closed —
   // the Aave V3 page's rule (v3ViewWithLiveRead), so debt is never shown
-  // beside a "No debt" health factor or an empty Explanation.
-  const liveView = useMemo<SparkPositionView | null>(
-    () =>
-      view && chain
-        ? sparkViewWithLiveRead(view, chain)
-        : view && view.status === "open"
-          ? { ...view, hfRead: chainSettled || chainSlow ? "unread" : "reading" }
-          : view,
-    [view, chain, chainSettled, chainSlow],
+  // beside a "No debt" health factor or an empty Explanation. Where the
+  // account has an event after the row's block, the row's balances leave it
+  // out: lib/aave-family/index-lag.ts.
+  const lag = useMemo(
+    () => indexLag(view?.indexBlock, sparkEvents, servedFolders),
+    [view?.indexBlock, sparkEvents, servedFolders],
   );
+  const liveView = useMemo<SparkPositionView | null>(() => {
+    const shown = sparkPageView(view, chain, chainSettled, lag);
+    return shown && !chain && shown.status === "open"
+      ? { ...shown, hfRead: chainSettled || chainSlow ? "unread" : "reading" }
+      : shown;
+  }, [view, chain, chainSettled, chainSlow, lag]);
 
   // Stat captions (accrued interest, borrow rate) — the event stream feeds the
   // interest split; the live Pool read feeds the rate and streams in when it
@@ -483,8 +488,8 @@ export default function SparkPositionDetail({
   // the reserve is in it); closed, the reserves the account never turned on
   // as collateral (the Pool's logs).
   const notCollateral = useMemo<Set<string> | null>(() => {
-    if (!view) return null;
-    if (view.status === "open") {
+    if (!liveView) return null;
+    if (liveView.status === "open") {
       if (!chain) return null;
       return notCollateralReserves(
         chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
@@ -493,10 +498,10 @@ export default function SparkPositionDetail({
     }
     if (!switches) return null;
     return neverCollateral(
-      view.peakSupplies.map((r) => r.address),
+      liveView.peakSupplies.map((r) => r.address),
       switches.collateralEnabled,
     );
-  }, [view, chain, switches]);
+  }, [liveView, chain, switches]);
 
   // The account as its last life has it, for the overview, the menu's status
   // and the exports. The card's count counts transactions; its tip gives the events too.
@@ -514,21 +519,21 @@ export default function SparkPositionDetail({
   // The top row's price dropdown: the on-chain oracle
   // price of each reserve the account currently holds.
   const stripAssets = useMemo<LatestPriceAsset[]>(() => {
-    if (!view || view.status !== "open") return [];
+    if (!liveView || liveView.status !== "open") return [];
     // The oracle receipt for each price, at the overlay head block.
     const vocab = aaveMarketVocab("spark", { blockNumber: chain?.blockNumber });
     const seen = new Set<string>();
     const out: LatestPriceAsset[] = [];
-    for (const r of [...view.supplies, ...view.borrows]) {
+    for (const r of [...liveView.supplies, ...liveView.borrows]) {
       const a = r.address.toLowerCase();
       if (seen.has(a)) continue;
       seen.add(a);
-      const p = view.priceByAddress?.[a];
+      const p = liveView.priceByAddress?.[a];
       if (typeof p === "number" && p > 0)
         out.push({ symbol: r.symbol, address: r.address, price: p, info: vocab.reservePriceProv(r.symbol) });
     }
     return out;
-  }, [view, chain]);
+  }, [liveView, chain]);
 
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   // The configurator log the markdown export's "Protocol changes" section reads.
@@ -639,6 +644,7 @@ export default function SparkPositionDetail({
           )
         }
         positionNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
+        pastLine={sparkPastText(chain)}
         events={read.lived}
         listed={read.known ?? sparkEvents}
         history={partial ? history : null}
@@ -649,13 +655,14 @@ export default function SparkPositionDetail({
         neighbours={read.neighbours}
         sharedBlocks={read.sharedBlocks}
         tower={towerData}
-        heldDebts={(view?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol)}
+        heldDebts={(liveView?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol)}
         flowTimeline={flowTimeline}
         flowSeries={flowSeriesSource}
         flowFocus={flowFocus}
         flowsRead={peakFlows.read}
         readFlowsAgain={readFlowsAgain}
         levels={levels}
+        liveOut={!chainSettled}
         tl={tl}
         closed={closed}
         notes={notes}

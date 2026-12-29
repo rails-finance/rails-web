@@ -10,7 +10,8 @@
 // summed USD total, mirroring the largest-reserve fallback the other pooled
 // mappers in this batch use when a total can't be priced.
 
-import type { MaplePositionSummary, MaplePoolAmount, MaplePeakAmount } from "@/lib/sources/api/maple-positions";
+import { NOT_READ } from "@/lib/shared/overview-markdown";
+import type { MaplePositionSummary, MaplePeakAmount } from "@/lib/sources/api/maple-positions";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { shortSubject } from "@/lib/shared/page-metadata";
 import type { PositionCardModel } from "@/lib/share/position-card";
@@ -21,13 +22,6 @@ const STATUS_WORD: Record<MaplePositionSummary["status"], string> = {
   closed: "Closed",
 };
 
-/** The figure a claim line asserts: the current redeemable value (exit rate,
- *  interest included) when the chain read landed, the replayed principal
- *  otherwise — matches the card's own `claimAmount`. */
-function claimAmount(p: MaplePoolAmount): number {
-  return p.currentValue ?? p.depositedPrincipal;
-}
-
 export function mapleShareCardModel(position: MaplePositionSummary | null, wallet: string): PositionCardModel | null {
   // No row for this wallet — `positionImage` degrades to the static roster
   // card rather than rendering an empty one.
@@ -37,11 +31,14 @@ export function mapleShareCardModel(position: MaplePositionSummary | null, walle
 
   if (position.status === "open") {
     let best: { amount: number; symbol: string } | null = null;
-    for (const p of position.pools) {
-      const amount = claimAmount(p);
+    const held = position.pools.filter((p) => p.shares + p.escrowedShares > 0);
+    for (const p of held) {
+      const amount = p.currentValue ?? 0;
       if (amount > 0 && (!best || amount > best.amount)) best = { amount, symbol: p.assetSymbol };
     }
-    if (best) stats.push({ label: CARD_VOCAB.supply, value: `${formatCompact(best.amount)} ${best.symbol}` });
+    // A pool whose claim was not read may be the largest.
+    if (held.some((p) => p.currentValue == null)) stats.push({ label: CARD_VOCAB.supply, value: NOT_READ });
+    else if (best) stats.push({ label: CARD_VOCAB.supply, value: `${formatCompact(best.amount)} ${best.symbol}` });
   } else {
     // Closed: no live shares remain — the highest recorded PER-POOL share
     // balance is what `peakPools` carries. Stated in the pool's own share

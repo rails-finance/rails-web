@@ -7,7 +7,7 @@ import { liquitySpine } from "./liquity-spine";
 import { useLiquityHeadSpec } from "./liquity-head";
 import { RedemptionToday } from "./redemption-today";
 import { liquityT1Caption, liquityT1Words } from "@/lib/liquity/event-prose";
-import { useSurplusClaimFor } from "@/components/protocol/liquity-family/coll-surplus-context";
+import { useSurplusClaimRead } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { LiquityRedeemerNote, useLiquityCells } from "./liquity-cells";
 import { boldPriceChip } from "@/lib/liquity-v2/bold-event-price";
 import { isGroupedExplanation, LiquityEventExplainer, LiquityExplainerTeaser } from "./liquity-event-explainer";
@@ -135,7 +135,7 @@ export function LiquityEventCard({
 
   // The timeline's head is words (ui-jobs 367).
   const head = useLiquityHeadSpec(ctx, coords, "row", wallet);
-  const claim = useSurplusClaimFor(ctx.operation === "liquidate" ? event.txHash : undefined);
+  const claim = useSurplusClaimRead(ctx.operation === "liquidate" ? event.txHash : undefined);
   const caption = liquityT1Caption(liquityT1Words(ctx, { wallet, surplusClaimed: claim }));
   const received =
     ctx.operation === "transferTrove" && ctx.transfer?.toAddress?.toLowerCase() === event.wallet?.toLowerCase();

@@ -38,7 +38,7 @@ import { formatDate } from "@/lib/date";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov } from "@/components/shared/provenance";
 import { formatExact } from "@/lib/utils/format";
-import { useSurplusClaimFor } from "@/components/protocol/liquity-family/coll-surplus-context";
+import { useSurplusClaimRead } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { featureOn } from "@/lib/shared/feature-off";
 import {
   ChainTruthRow,
@@ -109,8 +109,8 @@ function clauseNode(c: LiquityT1Clause, ctx: LiquityContext, coords: EventCoords
 }
 
 /** The head of one Liquity V2 event: the timeline's ("row") or the event
- *  page's title. `claimed`: the liquidation's surplus has since been claimed
- *  (the head read). `wallet`: the account the timeline reads. */
+ *  page's title. `claimed`: the claim of the liquidation's surplus, null
+ *  while unclaimed, undefined while not read. `wallet`: the account the timeline reads. */
 export function liquityHeadSpec(
   ctx: LiquityContext,
   coords: EventCoords,
@@ -222,13 +222,14 @@ function titleSpec(
       ...(hasDebt ? [debt({ label: L1_WORDS.cleared, debtSide: true })] : []),
     ];
     // The collateral the liquidation left over the debt, claimable by the
-    // owner; muted, with the date, once claimed.
+    // owner; muted once claimed, with the date, and while the claim is not read.
     if (ctx.liquidation && ctx.liquidation.collSurplus > 0)
       spec.surplus = {
         amount: ctx.liquidation.collSurplus,
         symbol: collSym,
-        word: claimed ? L1_WORDS.claimed : L1_WORDS.claimable,
+        word: claimed === undefined ? L1_WORDS.t1_surplus : claimed === null ? L1_WORDS.claimable : L1_WORDS.claimed,
         claimed: claimed ? { timestamp: claimed.timestamp } : undefined,
+        unread: claimed === undefined,
       };
   } else if (!status && label.includes(" + ")) {
     // A combined action ("Withdraw + Repay"): each axis carries its verb.
@@ -298,7 +299,7 @@ export function useLiquityHeadSpec(
   mode: "row" | "title" = "title",
   wallet?: string,
 ): ChainTruthRowSpec {
-  const claim = useSurplusClaimFor(ctx.operation === "liquidate" ? coords.txHash : undefined);
+  const claim = useSurplusClaimRead(ctx.operation === "liquidate" ? coords.txHash : undefined);
   const sameTransaction = useSameTransaction(
     coords.blockNumber,
     coords.txHash,

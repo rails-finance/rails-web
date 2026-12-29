@@ -11,6 +11,9 @@
 // (sparkLiquidationRead, computeSparkCardCaptions' output), so the export
 // agrees with the card number-for-number.
 
+import { pastLineCopy } from "@/lib/aave-family/past-line";
+import { sparkPastText } from "@/lib/spark/past-line";
+import { laterEventLine } from "@/lib/aave-family/index-lag";
 import { formatDate } from "@/lib/date";
 import { aprToApy } from "@/lib/aave-family/apy";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
@@ -74,6 +77,10 @@ export interface SparkPositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
+  /** The page's notice (`noticeMarkdown`). */
+  notice?: string[];
+  /** The most rows the table lists, and the most market notes; absent, `MARKDOWN_EVENT_ROWS` and every note. */
+  most?: number;
 }
 
 /** Oracle USD for one side, with the card's strict per-total guard: null the
@@ -98,7 +105,7 @@ function sideLines(view: SparkPositionView, reserves: SparkReserveAmount[], labe
   const total = sideUsd(view, reserves);
   const live = reserves.filter((r) => r.amount > 0 || r.decimalsUnread);
   if (live.length === 0) {
-    out.push(`- **${label}:** none`);
+    out.push(`- **${label}:** ${view.figuresHeld ? "not read yet" : "none"}`);
     return out;
   }
   out.push(`- **${label}:** ${total != null ? usd(total) + " (on-chain oracle)" : "see per-reserve amounts"}`);
@@ -133,8 +140,11 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
           `Everything drifts as the market and position change. Not financial advice.`,
   );
   lines.push("");
+  lines.push(...(args.notice ?? []));
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
   lines.push(`- **Wallet:** ${wallet}`);
+  lines.push(...laterEventLine(view));
+  lines.push(...pastLineCopy(sparkPastText(chain)));
   lines.push(`- **Market:** SparkLend mainnet (one cross-collateralised account per wallet)`);
   if (view.liquidationCount > 0) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
   // The notes as the PAGE places them: anchored against this same event list,
@@ -198,8 +208,8 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
     lines.push("");
     lines.push(...changesSection);
-    lines.push(...marketNotesSection(allNotes));
-    lines.push(...timelineTable(events, args.history, anchoredNotes));
+    lines.push(...marketNotesSection(allNotes, args.most));
+    lines.push(...timelineTable(events, args.history, anchoredNotes, args.most));
     return lines.join("\n");
   }
 
@@ -287,8 +297,8 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push("");
 
   lines.push(...changesSection);
-  lines.push(...marketNotesSection(allNotes));
-  lines.push(...timelineTable(events, args.history, anchoredNotes));
+  lines.push(...marketNotesSection(allNotes, args.most));
+  lines.push(...timelineTable(events, args.history, anchoredNotes, args.most));
   return lines.join("\n");
 }
 
@@ -299,9 +309,10 @@ function timelineTable(
    *  annotate the row's last cell and change nothing else: the numbering, the
    *  row count and every figure read as they would with no notes at all. */
   anchoredNotes: ReadonlyMap<string, MarketNote[]>,
+  most: number | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history);
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -357,8 +368,9 @@ function marketNotesLine(notes: MarketNote[], from: number | null | undefined): 
 /** The notes' own section: one paragraph each, with the two observations the
  *  fact was read from. Placed before the timeline table, like Liquity V2's and
  *  Polaris's. */
-function marketNotesSection(notes: MarketNote[]): string[] {
-  if (notes.length === 0) return [];
+function marketNotesSection(all: MarketNote[], most = Infinity): string[] {
+  if (all.length === 0) return [];
+  const notes = all.slice(-most);
   const out: string[] = ["## Market notes", ""];
   out.push(
     "Each note is a receipted fact about ONE reserve this position holds, on ONE side of it, observed between two " +
@@ -377,6 +389,7 @@ function marketNotesSection(notes: MarketNote[]): string[] {
       "rate compounded each second for a year.",
   );
   out.push("");
+  if (notes.length < all.length) out.push(`The newest ${notes.length} of ${all.length} notes are listed.`, "");
   for (const n of notes) {
     out.push(marketNoteSentence(n));
     out.push("");

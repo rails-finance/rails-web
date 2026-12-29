@@ -3,6 +3,7 @@
 // what the spine cannot show, after a middle dot. The words are the `t1_*`
 // entries under `words` in content/liquity-v1/event-prose.yaml.
 
+import { surplusWord } from "@/lib/shared/liquity-coll-surplus-claim";
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { redemptionSplit, sidesOf } from "@/lib/liquity-v1/event-figures";
@@ -26,7 +27,7 @@ export interface LiquityV1T1Words {
 
 export interface LiquityV1T1Options {
   /** The surplus a full redemption left has since been claimed (the page's
-   *  CollSurplusPool read, `useSurplusClaimFor`). */
+   *  CollSurplusPool read, `useSurplusClaimRead`). */
   surplusClaimed?: { timestamp?: number | null } | null;
   /** The surplus the CollSurplusPool credited, in wei, once the card's read lands: the clause keys on it. */
   surplusRaw?: string | null;
@@ -70,15 +71,17 @@ export function liquityV1T1Words(ctx: LiquityV1Context, opts: LiquityV1T1Options
       const split = redemptionSplit(ctx, opts.surplusRaw);
       if (!split?.full) return { kind: V1_WORDS.t1_redeemed, clauses: [{ text: V1_WORDS.t1_coll_debt_reduced }] };
       if (!(split.ethSurplus > 0)) return { kind: V1_WORDS.t1_redeemed, clauses: [{ text: V1_WORDS.t1_trove_closed }] };
-      const claimed = opts.surplusClaimed;
       return {
         kind: V1_WORDS.t1_redeemed,
         clauses: [
           {
             surplus: split.ethSurplus,
             symbol: COLLATERAL_SYMBOL,
-            word: claimed ? V1_WORDS.t1_surplus_claimed : V1_WORDS.t1_claimable,
-            claimedAt: claimed ? (claimed.timestamp ?? null) : undefined,
+            ...surplusWord(opts.surplusClaimed, {
+              unread: V1_WORDS.t1_surplus,
+              claimable: V1_WORDS.t1_claimable,
+              claimed: V1_WORDS.t1_surplus_claimed,
+            }),
           },
         ],
       };

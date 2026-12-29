@@ -125,7 +125,9 @@ test(
     assert.ok(!/^## More/m.test(md));
     assert.ok(!md.includes(line));
     // The same text, once, and nothing else changed.
-    assert.equal(md.replace(/\s+/g, " "), closed.replace("## More", "").replace(line, "").replace(/\s+/g, " "));
+    // Each copy's own minute aside.
+    const plain = (s) => s.replace(/ taken [\d: -]+ UTC/, "").replace(/\s+/g, " ");
+    assert.equal(plain(md), plain(closed.replace("## More", "").replace(line, "")));
     await p.ctx.close();
   },
 );

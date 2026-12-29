@@ -212,13 +212,15 @@ export const headUnpriced = (card: PositionCardSlots, heads: readonly string[]):
   card.heads.some((h) => heads.includes(h.id) && h.list != null && h.state == null);
 
 /** The empty heads of a family whose balances are lists of what each side
- *  holds. An account with no state recorded has empty lists that say nothing. */
+ *  holds. An account with no state recorded, or whose balances are held back
+ *  (`viewWithoutRead`), has empty lists that say nothing. */
 export const emptySides = (v: {
   status: string;
   supplies: readonly unknown[];
   borrows: readonly unknown[];
+  figuresHeld?: boolean;
 }): string[] =>
-  v.status === "unread"
+  v.status === "unread" || v.figuresHeld
     ? []
     : [...(v.supplies.length === 0 ? ["collateral"] : []), ...(v.borrows.length === 0 ? ["debt"] : [])];
 

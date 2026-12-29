@@ -50,7 +50,7 @@ import { forkEscrowWords, type LiquityForkEscrow } from "./liquity-fork-escrow";
 import { liquityForkT1Words } from "@/lib/shared/liquity-fork-head-words";
 import { liquityT1Caption } from "@/lib/liquity/event-prose";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
-import { useSurplusClaimFor } from "@/components/protocol/liquity-family/coll-surplus-context";
+import { useSurplusClaimRead } from "@/components/protocol/liquity-family/coll-surplus-context";
 
 /** A fork's provenance vocabulary: every builder the card's parts read. */
 export type LiquityForkCardProvs = LiquityForkExplainerProvs &
@@ -337,6 +337,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
 
   // ── T2 ──
   const terms = fork.words.terms;
+  const surplusClaimed = useSurplusClaimRead(isLiq ? event.txHash : undefined);
   const stats = liquityForkStateStats(ctx, coords, debtSymbol, provs, terms);
   const cells = chainTruthCells(stats, { inputs: { [terms.ratio]: ["collateral", "debt"] } });
   // A redemption's fee and the whole redemption this Trove was a slice of; a
@@ -345,7 +346,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   // branch price a redemption emitted stands in the price row.
   const noteStats = [
     ...forkRedemptionStats(ctx, coords, provs, debtSymbol, terms).filter((s) => s.label !== "Branch price"),
-    ...forkLiquidationStats(ctx, coords, provs.liquidationLegProv, debtSymbol),
+    ...forkLiquidationStats(ctx, coords, provs.liquidationLegProv, debtSymbol, surplusClaimed),
   ];
   const forensics = isLiq
     ? buildForkLiquidationForensics(ctx, coords, provs, { stablecoin: debtSymbol, terms })
@@ -379,7 +380,6 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
         : [],
   };
 
-  const surplusClaimed = useSurplusClaimFor(isLiq ? event.txHash : undefined);
   const head = liquityForkHeadSpec({
     noChange: isNoChange,
     ctx,
@@ -405,7 +405,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
     terms,
   });
 
-  const facts = forkEventFacts(fork.family, event);
+  const facts = { ...forkEventFacts(fork.family, event), surplusClaimed };
   const buildTeaser = () => liquityForkExplainerTeaser(ctx, coords, fork.words, provs, facts);
   const teaser = buildTeaser();
   const slots: EventCardSlots = {

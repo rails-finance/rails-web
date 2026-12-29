@@ -38,6 +38,7 @@ try {
       contents: [
         'export { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";',
         'export { viewFromSummary } from "@/components/protocol/spark/spark-position-card";',
+        'export { sparkPastText } from "@/lib/spark/past-line";',
         'export { sparkEndedByTransfer } from "@/lib/spark/ending";',
         'export { SPARK_WORDS } from "@/lib/spark/event-templates";',
         'export { SPARK_TREASURY, SPARK_WETH_GATEWAY } from "@/lib/spark/flows-timeline";',
@@ -165,10 +166,10 @@ const derivedAt = (hf) => {
   };
 };
 
-test("the live answer, a dust position past the line: who can act, how much, the bonus, the pause read", async () => {
+test("the live answer, a dust position past the line: Learn more says who can act, how much, the bonus, the pause read", async () => {
   const props = await pageProps(SPARK);
   assert.equal(props.view.status, "open", "the live read keeps the account open");
-  const s = text(notice(props));
+  const s = P.sparkPastText(props.chain);
   assert.match(s, /Anyone can now repay all of one debt asset in a call\./);
   assert.match(s, /The position gives up collateral worth the repayment plus 8%\./);
   assert.match(s, /None of this position's reserves is paused\./);
@@ -177,7 +178,7 @@ test("the live answer, a dust position past the line: who can act, how much, the
 test("$50k of cbBTC at 0.97 (derived): up to half of one debt asset", async () => {
   const props = await pageProps(derivedAt(0.97));
   assert.ok(Math.abs(props.chain.healthFactor - 0.97) < 0.001);
-  const s = text(notice(props));
+  const s = P.sparkPastText(props.chain);
   assert.match(s, /Anyone can now repay up to half of one debt asset in a call\./);
   assert.match(s, /plus 8%\./);
   assert.doesNotMatch(s, /all of one debt asset/);
@@ -205,7 +206,7 @@ test("every supply seized and debt left (derived): no liquidator's terms, and wh
       reserves: SPARK.reserves.map((r) => (r.address === CBBTC ? { ...r, supplyBalanceRaw: "0" } : r)),
     }),
   );
-  assert.equal(text(html), "A liquidation has nothing left to take, and interest still adds to the debt.");
+  assert.equal(text(html), "No collateral is left to take, and interest still adds to the debt.");
   assert.doesNotMatch(html, /data-spark-past-line/);
 });
 
@@ -217,13 +218,14 @@ test("in E-mode the sentence is the same, the category in the tip", async () => 
   assert.match(text(notice(await pageProps(at(null)))), /SparkLend lets the account borrow up to 90\.0%\.$/);
 });
 
-test("past the line the warning leads and the loan-to-value closes it", async () => {
-  const html = notice(await pageProps(derivedAt(0.97)));
+test("past the line the page keeps who can act for Learn more, and shows a pause (ui-jobs 1286)", async () => {
+  const { chain, view } = await pageProps(derivedAt(0.97));
+  const LTV = "Borrowing stands at 84.5% of the collateral's value; SparkLend lets the account borrow up to 81.0%.";
+  assert.equal(text(notice({ chain, view })), LTV);
+  const paused = { ...chain, reserves: chain.reserves.map((r) => (r.symbol === "USDC" ? { ...r, paused: true } : r)) };
+  const html = notice({ chain: paused, view });
   assert.match(html, /data-spark-past-line=""/);
-  assert.match(
-    text(html),
-    /^Anyone can now repay.*is paused\.Borrowing stands at 84\.5% of the collateral's value; SparkLend lets the account borrow up to 81\.0%\.$/,
-  );
+  assert.equal(text(html), `The USDC reserve is paused, which stops any liquidation that uses it.${LTV}`);
 });
 
 test("an account that owes nothing says it cannot be liquidated, and no loan-to-value", async () => {

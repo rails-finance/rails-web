@@ -33,7 +33,7 @@ for (const family of ["aave-v3", "compound-v2", "compound-v3", "dolomite", "moon
 
 test("an event the timeline has no number for prints none, told or listed", () => {
   const { document, window } = globalThis;
-  globalThis.document = { querySelector: () => null };
+  globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
   globalThis.window = { location: { origin: "http://dom.test", pathname: "/" } };
   try {
     const events = ["a", "b"].map((id) => ({ id, timestamp: 1_787_000_000, actionLabel: id }));

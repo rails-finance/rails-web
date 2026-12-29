@@ -562,6 +562,8 @@ L1_words:
     to
   t1_from: |-
     from
+  t1_surplus: |-
+    surplus
   t1_surplus_claimed: |-
     claimed
   # The Liquity V2 forks (Ebisu, Asymmetry, Basedollar) read these t1 words
@@ -2136,6 +2138,11 @@ templates:
           variant destructive, a surplus, not claimed yet
         text: |-
           The borrower can claim the {coll_surplus} {coll_symbol} of collateral left after the debt and penalty.
+      liq.surplus_unread:
+        when: |-
+          variant destructive, a surplus, its claim not read
+        text: |-
+          {coll_surplus} {coll_symbol} of collateral was left for the borrower. The page has not read whether it was claimed.
       liq.surplus_claimed:
         when: |-
           variant destructive, the surplus since claimed
@@ -2165,6 +2172,7 @@ templates:
       - liq.what
       - liq.partial
       - liq.surplus
+      - liq.surplus_unread
       - liq.surplus_claimed
       - liq.surplus_claimed_undated
       - liq.loss
@@ -2172,9 +2180,10 @@ templates:
     groups:
       happened: [liq.no_detail, liq.gain.received, liq.what, same_block]
       adds_up: [liq.gain.net_pos, liq.gain.net_neg, liq.partial]
-      leaves: [liq.gain.open, liq.surplus, liq.surplus_claimed, liq.surplus_claimed_undated, liq.loss]
+      leaves:
+        [liq.gain.open, liq.surplus, liq.surplus_unread, liq.surplus_claimed, liq.surplus_claimed_undated, liq.loss]
     alternates:
-      - [liq.surplus, liq.surplus_claimed, liq.surplus_claimed_undated]
+      - [liq.surplus, liq.surplus_unread, liq.surplus_claimed, liq.surplus_claimed_undated]
 
   - id: liquity2.apply_pending_debt
     title: |-

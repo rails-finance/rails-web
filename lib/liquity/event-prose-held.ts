@@ -2,7 +2,7 @@
 // (components/protocol/liquity/event-prose-render.tsx) and the position's copy
 // words it (lib/liquity/trove-export-events.ts).
 
-import { liquityEventProse, type LiquityEventProse } from "@/lib/liquity/event-prose";
+import { liquityEventProse, type LiquityEventProse, type LiquityProseInput } from "@/lib/liquity/event-prose";
 import { liquityEventDecimals } from "@/lib/liquity/event-ledgers";
 import { focusEventOf, type FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowModel } from "@/lib/shared/flows-timeline";
@@ -21,11 +21,11 @@ export interface LiquityHeld {
   shutdownAt: number | null;
 }
 
-/** `claimedAt`: when the surplus this event credited was claimed (`LiquityProseInput`). */
+/** `claim`: of the surplus this event credited (`LiquityProseInput.surplusClaimed`). */
 export function liquityEventProseHeld(
   event: LiquityEvent,
   previousEvent: BaseActivityEvent | undefined,
-  claimedAt: number | null | undefined,
+  claim: LiquityProseInput["surplusClaimed"],
   { model, events, currentPrice, shutdownAt }: LiquityHeld,
 ): LiquityEventProse {
   return liquityEventProse({
@@ -37,7 +37,7 @@ export function liquityEventProseHeld(
     ledger: events ? focusEventOf(events, event.id) : null,
     collDecimals: model && events ? liquityEventDecimals(model, events, event.id, "collateral") : null,
     debtDecimals: model && events ? liquityEventDecimals(model, events, event.id, "debt") : null,
-    surplusClaimedAt: claimedAt,
+    surplusClaimed: claim,
     shutdownAt,
   });
 }

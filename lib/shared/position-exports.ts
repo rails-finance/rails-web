@@ -20,7 +20,8 @@ import {
 } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
 import { movedByEvent, type MovedAmount } from "@/lib/shared/moved-amount";
-import { moreMarkdown, NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { NOT_READ, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
 import { actionCell, fmtUtc, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import { formatExactDecimal } from "@/lib/utils/format";
@@ -60,8 +61,6 @@ export interface PositionExportsInput {
   tables?: () => string[];
   /** The newest events in the page's sentences, and into `notes` the key of each note their marked words open. */
   told?: (notes: Set<string>) => ExportedEvent[];
-  /** The page keeps nothing under its overview's More. */
-  noMore?: boolean;
   /** The whole history for the CSV, where the page holds part of it and has a
    *  read that answers with all of it; rejects where that read fails. */
   whole?: () => Promise<WholeHistory>;
@@ -180,7 +179,7 @@ function markdown(p: PositionExportsInput, most: number): string {
     "## Overview",
     "",
     ...(overviewMarkdown(drawn, p.told != null) ?? ["This page does not draw an overview."]),
-    ...(p.told && !p.noMore ? ["", ...moreMarkdown(drawn)] : []),
+    ...(p.told ? ["", ...underOverview(drawn)] : []),
     ...(p.tables?.() ?? []),
     "",
     ...sentencesMarkdown(told),

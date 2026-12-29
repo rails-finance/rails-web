@@ -87,7 +87,8 @@ import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import { troveExports } from "@/components/trove/TroveExportMenu";
 import { troveExportEvents, troveExportUnread } from "@/lib/liquity/trove-export-events";
-import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -915,7 +916,7 @@ export default function TroveView({
             return {
               url: `${origin}${pathname}`,
               overview: overviewMarkdown(drawn) ?? [],
-              more: moreMarkdown(drawn),
+              more: underOverview(drawn),
               notes: overviewNotes(drawn),
               totalEvents: tl.sortedEvents.length + tl.olderCount,
               numberOf: tl.eventNumberOf,

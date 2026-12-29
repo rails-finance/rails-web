@@ -30,21 +30,9 @@ import {
 } from "@/lib/aave-v3/market-notes";
 import { marketNoteReceiptLine, marketNoteSentence } from "@/lib/shared/market-note";
 import { SPARK_ADDRESSES } from "@/lib/spark/asset-catalog";
+import { indexLag } from "@/lib/aave-family/index-lag";
+import { sparkPageView } from "@/lib/spark/chain-position-view";
 import { getJson } from "../lib/host-fetch.mjs";
-
-/** sparkViewWithLiveRead, copied from the page (a module-local function there). */
-function sparkViewWithLiveRead(view, chain) {
-  const live = { ...view, healthFactor: chain.healthFactor, chainHfStale: false };
-  const holdsNothing = chain.reserves.every((r) => r.supplyBalanceRaw === "0" && r.debtBalanceRaw === "0");
-  if (view.status !== "open" || !holdsNothing) return live;
-  return {
-    ...live,
-    status: view.liquidationCount > 0 ? "liquidated" : "closed",
-    supplies: [],
-    borrows: [],
-    atBlock: chain.blockNumber,
-  };
-}
 
 export default {
   id: "spark",
@@ -129,7 +117,7 @@ export default {
         : [];
 
     // The page exports `view` and computes the captions off the live view.
-    const liveView = chain ? sparkViewWithLiveRead(view, chain) : view;
+    const liveView = sparkPageView(view, chain, true, indexLag(view.indexBlock, sparkEvents, servedFolders));
     const lifetimeEvents = lifetimeFiguresKnown(historyWindow) ? sparkEvents : undefined;
     const captions = computeSparkCardCaptions(
       liveView,
