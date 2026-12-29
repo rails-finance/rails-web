@@ -37,6 +37,9 @@ try {
       contents: [
         'export { AaveV3PositionExplanation } from "@/components/protocol/aave-v3/aave-v3-position-explanation";',
         'export { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";',
+        'export { sparkPastText } from "@/lib/spark/past-line";',
+        'export { aaveV3PastText } from "@/lib/aave-v3/past-line";',
+        'export { AaveV3AccountNotice } from "@/components/protocol/aave-v3/aave-v3-account-notice";',
         'export { AaveV3PositionCard } from "@/components/protocol/aave-v3/aave-v3-position-card";',
         'export { SparkPositionCard } from "@/components/protocol/spark/spark-position-card";',
       ].join("\n"),
@@ -515,17 +518,16 @@ test("908b seamless: the V3.0 rule, anyone, half of one debt asset, no $2,000 se
 
 const sparkPane = (chain) =>
   h(panes.SparkAccountNotice, { chain, view: { status: "open", healthFactor: chain.healthFactor, borrows: [{}] } });
+const sparkSays = (chain) => panes.sparkPastText(chain) ?? "";
 test("908b spark (live, past the line at 0.75): anyone, all of one debt asset, the cbBTC bonus, the pause read, no grace period", () => {
-  const el = sparkPane(named(SPARK, SPARK.healthFactor));
-  const s = text(el);
+  const s = sparkSays(named(SPARK, SPARK.healthFactor));
   assert.match(s, /Anyone can now repay all of one debt asset in a call\./);
   assert.match(s, /The position gives up collateral worth the repayment plus 8%\./);
   assert.match(s, /None of this position's reserves is paused\./);
   assert.doesNotMatch(s, /\$2,000|grace|but the borrower/);
-  withinFour(el);
   withinSentence(s);
-  assert.match(text(sparkPane(named(SPARK, 0.96))), /Anyone can now repay up to half of one debt asset in a call\./);
-  assert.doesNotMatch(text(sparkPane(named(SPARK, 1.3))), /Anyone can now/);
+  assert.match(sparkSays(named(SPARK, 0.96)), /Anyone can now repay up to half of one debt asset in a call\./);
+  assert.doesNotMatch(sparkSays(named(SPARK, 1.3)), /Anyone can now/);
   // In e-mode (derived) the category's bonus applies; where the category
   // read failed (null), the bonus is unread.
   const em = (bps) =>
@@ -534,24 +536,64 @@ test("908b spark (live, past the line at 0.75): anyone, all of one debt asset, t
       SPARK.healthFactor,
       (r) => (r.symbol === "cbBTC" ? { ...r, inEmode: true } : r),
     );
-  assert.match(text(sparkPane(em(10100))), /plus 1%\./);
-  assert.match(text(sparkPane(em(null))), /plus a bonus\./);
+  assert.match(sparkSays(em(10100)), /plus 1%\./);
+  assert.match(sparkSays(em(null)), /plus a bonus\./);
   assert.match(
-    text(sparkPane(named(SPARK, SPARK.healthFactor, (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r)))),
+    sparkSays(named(SPARK, SPARK.healthFactor, (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r))),
     /The USDC reserve is paused, which stops any liquidation that uses it\./,
   );
   assert.match(
-    text(sparkPane(stored(named(SPARK, SPARK.healthFactor)))),
+    sparkSays(stored(named(SPARK, SPARK.healthFactor))),
     /Rails does not read whether this position's reserves are paused\./,
   );
 });
 
-test("908b spark: the notice at its worst says four sentences, the pause among them", () => {
-  const html = renderToStaticMarkup(
-    sparkPane(named(SPARK, SPARK.healthFactor, (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r))),
+test("1286: past the line the notice says only what stops a liquidation, on both pages", () => {
+  const paused = (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r);
+  const view = { status: "open", healthFactor: 0.97, borrows: [{}], supplies: [], priceByAddress: CORE_PRICES };
+  const aave = (chain, o = {}) => text(h(panes.AaveV3AccountNotice, { chain, view: { ...view, ...o }, settled: true }));
+  const STOPS = "The USDC reserve is paused, which stops any liquidation that uses it.";
+  const spark = renderToStaticMarkup(sparkPane(named(SPARK, SPARK.healthFactor, paused)));
+  assert.match(spark, /data-spark-past-line=""/);
+  assert.doesNotMatch(spark, /Anyone|bonus|plus \d/);
+  assert.ok(spark.replace(/<[^>]+>/g, "").includes(STOPS));
+  assert.doesNotMatch(renderToStaticMarkup(sparkPane(named(SPARK, SPARK.healthFactor))), /data-spark-past-line/);
+  assert.equal(aave(named(CORE, 0.97, paused)), STOPS);
+  assert.equal(aave(named(CORE, 0.97)), "", "the figures say it can be liquidated");
+  // Above the line a pause stops no liquidation of this account.
+  assert.equal(aave(named(CORE, 1.4, paused)), "");
+  const learn = panes.aaveV3PastText(named(CORE, 0.97, paused), CORE_PRICES);
+  assert.match(learn, /^Anyone but the borrower can now repay up to half of the debt\./);
+  assert.match(learn, /plus \d/);
+  assert.ok(learn.includes(STOPS));
+  assert.equal(panes.aaveV3PastText(named(CORE, 1.4), CORE_PRICES), null);
+});
+
+test("1286: Aave V3's page says why a read, a Max LTV of 0, a debt with no collateral or an idle supply matters", () => {
+  const view = { status: "open", healthFactor: 1.4, borrows: [{}], supplies: [], priceByAddress: CORE_PRICES };
+  const say = (chain, o = {}, settled = true) =>
+    text(h(panes.AaveV3AccountNotice, { chain, view: { ...view, ...o }, settled }));
+  const chain = named(CORE, 1.4);
+  assert.equal(say(chain), "");
+  assert.equal(say(null, {}, false), "", "the read is out");
+  const UNREAD = "The account was not read from the Pool. Reload to try again.";
+  assert.equal(say(null), UNREAD);
+  assert.equal(say({ ...chain, chainStale: true }), UNREAD);
+  assert.equal(say(null, { indexTrails: {} }), "", "the line under the balances says it");
+  assert.equal(say(null, { status: "closed" }), "");
+  assert.equal(say({ ...chain, ltv: 0 }), "Nothing more can be borrowed against this collateral: its Max LTV is 0%.");
+  assert.equal(
+    say(named(CORE, 1.4, (r) => (r.symbol === "LINK" ? { ...r, lt: 0 } : r))),
+    "The supplied LINK backs no borrowing: its liquidation threshold is 0%.",
   );
-  assert.ok((html.match(/<p>/g) ?? []).length <= 4);
-  assert.match(html, /data-spark-past-line=""/);
+  assert.equal(
+    say({
+      ...named(CORE, 0, (r) => ({ ...r, supplyBalanceRaw: "0" })),
+      totalCollateralUsd: 0,
+      ltv: 0,
+    }),
+    "Interest still adds to the debt.",
+  );
 });
 
 // ── Aave V4 on Ethereum ──────────────────────────────────────────────────────

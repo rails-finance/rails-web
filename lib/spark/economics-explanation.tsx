@@ -140,6 +140,6 @@ export function sparkEconomicsExplanation(
 }
 
 /** The modal names only the rows the panel shows, where it is given the panel's data. */
-export function sparkEconomicsContent(data?: AaveV3TowerData): LearnMoreContent {
-  return aaveV3EconomicsContent(SPARK_OPTS, data);
+export function sparkEconomicsContent(data?: AaveV3TowerData, pastLine?: string | null): LearnMoreContent {
+  return aaveV3EconomicsContent({ ...SPARK_OPTS, pastLine }, data);
 }

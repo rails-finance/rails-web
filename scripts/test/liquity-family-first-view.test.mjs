@@ -468,8 +468,8 @@ test("a Trove on a shut-down V2 branch is told so, with no yearly cost and its l
 
 test("the redemptions' net outcome names the contract's price on a shut-down branch", () => {
   const [live, shut] = got.shutOutcome;
-  assert.match(live, /\+\$275\.00 at the latest block's price$/);
-  assert.match(shut, /\+\$275\.00 at the contract's price now$/);
+  assert.match(live, /\+\$275\.00 at the latest block's price\.$/);
+  assert.match(shut, /\+\$275\.00 at the contract's price now\.$/);
 });
 
 test("a shut-down Asymmetry branch keeps its liquidation price; Ebisu's emptied pools state none", () => {

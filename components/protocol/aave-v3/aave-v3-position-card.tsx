@@ -25,6 +25,7 @@ import { fallText } from "@/lib/shared/price-fall";
 import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { positionName } from "@/lib/shared/position-name";
+import type { LagStated } from "@/lib/aave-family/index-lag";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -72,6 +73,7 @@ import {
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
+import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
 import { noCollateralLeft, noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
   AaveV3CardDeploymentProvider,
@@ -105,7 +107,7 @@ export interface AaveV3ReserveAmount {
   read?: ReserveRead;
 }
 
-export interface AaveV3PositionView {
+export interface AaveV3PositionView extends LagStated {
   wallet: string;
   /** core | prime | etherfi — which Pool this cross-collateralised account is on. */
   market: string;
@@ -156,12 +158,6 @@ export interface AaveV3PositionView {
   /** A listing row whose account has an event after `indexBlock`: the newest
    *  event's block (ui-jobs 806 follow-up). */
   changedAfterIndex?: number;
-  /** The position page holds the balances back: the event tail has an event
-   *  after `indexBlock` and the Pool read has not answered yet (ui-jobs 806). */
-  figuresHeld?: boolean;
-  /** The Pool read failed while the event tail is ahead of the index: the
-   *  balances shown are the index's, and the card names both blocks. */
-  indexTrails?: { indexBlock: number; tailBlock: number };
   /** rails-server's head read and the block it read at, where it answered the page's read. */
   readBy?: PositionHeadStamp & { block: number };
   /** The position page's live health factor (the Pool's getUserAccountData,
@@ -474,13 +470,7 @@ export function useAaveV3CardSlots({
   const isOther = (r: AaveV3ReserveAmount) => notCollateral?.has(r.address.toLowerCase()) === true;
 
   // The Pool read failed while the event tail is ahead of the index row.
-  const trailNotice =
-    detail && v.indexTrails ? (
-      <div className="mb-2 text-xs text-rb-500" data-index-trails={v.indexTrails.indexBlock}>
-        Balances from the index at block {v.indexTrails.indexBlock.toLocaleString("en-US")}. The account has a later
-        event at block {v.indexTrails.tailBlock.toLocaleString("en-US")}; the Pool read did not answer.
-      </div>
-    ) : undefined;
+  const trailNotice = detail ? laterEventNotice(v) : undefined;
 
   // Closed / liquidated: the account holds no open reserves, so the headline is
   // what each asset held at its height — highest recorded per-reserve supply +

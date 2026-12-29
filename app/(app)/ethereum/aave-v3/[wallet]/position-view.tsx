@@ -103,6 +103,9 @@ import { emodeChangesMissing } from "@/lib/aave-v3/markdown-sections";
 import type { AaveFamilyNoteOptions } from "@/lib/aave-v3/market-notes";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
+import { AaveV3AccountNotice } from "@/components/protocol/aave-v3/aave-v3-account-notice";
+import { aaveV3EndedByTransfer } from "@/lib/aave-v3/ending";
+import { aaveV3PastText } from "@/lib/aave-v3/past-line";
 import { AaveV3FirstView } from "@/components/protocol/aave-v3/aave-v3-first-view";
 import { AaveFamilyHeadingMenuRows } from "@/components/protocol/aave-family/aave-family-first-view";
 import { AaveV3FirstViewMap } from "@/components/protocol/aave-v3/aave-v3-first-view-map";
@@ -646,6 +649,7 @@ export default function AaveV3PositionDetail({
         view: cardView ?? view,
         chain,
         captions,
+        pastLine: aaveV3PastText(chain, cardView?.priceByAddress),
         events: aaveEvents,
         notes,
         liveNotes,
@@ -675,6 +679,7 @@ export default function AaveV3PositionDetail({
   const identityText = () => positionTitle("Aave V3", { market: marketName, noun, id: wallet });
   const name = positionName({ market: marketName, noun, id: wallet }).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
+  const ended = aaveV3EndedByTransfer(aaveEvents, servedFolders, historyWindow.state === "whole");
   const topRow = (
     <DetailTopRow
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
@@ -707,6 +712,7 @@ export default function AaveV3PositionDetail({
       life={life}
       liquidations={liquidations}
       openedAt={openedAt}
+      ended={ended}
       priceAssets={stripAssets}
       menu={
         <DetailMenu
@@ -768,6 +774,8 @@ export default function AaveV3PositionDetail({
       <UnseenDebtProvider debts={unlisted}>
         <AaveV3PositionPage
           liveOut={!chainSettled}
+          positionNotice={cardView && <AaveV3AccountNotice view={cardView} chain={chain} settled={chainSettled} />}
+          pastLine={aaveV3PastText(chain, cardView?.priceByAddress)}
           wallet={wallet}
           market={market}
           heading={topRow}

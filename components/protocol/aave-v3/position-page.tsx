@@ -45,6 +45,9 @@ export interface AaveV3PositionPageProps extends TextPageServed, CardWaits {
   flowsRead: FlowsRead;
   readFlowsAgain: () => void;
   levels: FlowsLevelsAsk;
+  positionNotice: ReactNode;
+  /** Learn more's words on an account past its liquidation line. */
+  pastLine: string | null;
 }
 
 export function AaveV3PositionPage({
@@ -66,6 +69,7 @@ export function AaveV3PositionPage({
   readFlowsAgain,
   levels,
   liveOut,
+  pastLine,
   ...page
 }: AaveV3PositionPageProps) {
   const over = useCallback(
@@ -76,7 +80,6 @@ export function AaveV3PositionPage({
   return (
     <LendingPositionPage
       {...page}
-      positionNotice={null}
       focus={flowFocus}
       flows={
         tower
@@ -94,7 +97,7 @@ export function AaveV3PositionPage({
               standing: flowsRead === "reading" ? { read: "reading", ask: readFlowsAgain } : undefined,
               inText: "flows",
               liveOut,
-              learnMore: aaveV3EconomicsContent({}, tower),
+              learnMore: aaveV3EconomicsContent({ pastLine }, tower),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

@@ -449,9 +449,9 @@ position_words:
   worth_no_debt: |-
     The collateral is worth {coll_usd} at the Pool's oracle prices.
   inert: |-
-    The supplied {inert_assets} backs nothing: its liquidation threshold is zero, so it supports no borrowing.
+    The supplied {inert_assets} backs no borrowing: its liquidation threshold is 0%.
   inert_many: |-
-    The supplied {inert_assets} back nothing: their liquidation threshold is zero, so they support no borrowing.
+    The supplied {inert_assets} back no borrowing: their liquidation threshold is 0%.
   ltv_cap: |-
     Borrowing stands at {ltv} of the collateral, against a {max_ltv} Max LTV.
   ltv_cap_zero: |-
@@ -527,6 +527,21 @@ position_words:
     {external} of the {total} events were sent by other accounts on the owner's behalf.
   operators_one: |-
     {external} of the {total} events were sent by {actor} on the owner's behalf.
+  # ── What the position page states above its strip
+  # (components/protocol/aave-v3/aave-v3-account-notice.tsx), beside
+  # the inert, pause_on, inactive and stopped lines above ──
+  account_unread: |-
+    The account was not read from the Pool. Reload to try again.
+  debt_accrues: |-
+    Interest still adds to the debt.
+  ltv_zero: |-
+    Nothing more can be borrowed against this collateral: its Max LTV is 0%.
+  # Under a closed account's summary, where no withdrawal took its balances
+  # (lib/aave-v3/ending.ts).
+  ended_transfer_out: |-
+    Its last supplied balance moved to another account as an aToken transfer.
+  ended_transfers: |-
+    Its balances arrived and left as aToken transfers, with no Pool transaction.
   # ── A closed or liquidated account ──
   closed_lead_transfers: |-
     This account's balances arrived and left as aToken transfers, with no Pool transaction by the owner.

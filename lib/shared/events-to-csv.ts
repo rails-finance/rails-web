@@ -303,8 +303,8 @@ const MAPLE_FAMILY: Column[] = [
   WALLET_FLOWS,
   col<MapleContext>(isMapleEvent, "Pool", (d) => d.poolSymbol),
   col<MapleContext>(isMapleEvent, "Asset", (d) => d.assetSymbol),
-  col<MapleContext>(isMapleEvent, "Assets", (d) => d.assetsDelta),
-  col<MapleContext>(isMapleEvent, "Shares", (d) => d.sharesDelta),
+  col<MapleContext>(isMapleEvent, "Assets (+ deposited, - withdrawn)", (d) => d.assetsDelta),
+  col<MapleContext>(isMapleEvent, "Shares (change to the wallet's balance)", (d) => d.sharesDelta),
   col<MapleContext>(isMapleEvent, "Shares Before", (d) => d.sharesBefore),
   col<MapleContext>(isMapleEvent, "Shares After", (d) => d.sharesAfter),
   col<MapleContext>(isMapleEvent, "Escrowed Shares Before", (d) => d.escrowBefore),
@@ -321,7 +321,7 @@ const COMPOUND_V3_FAMILY: Column[] = [
   col<CompoundContext>(isCompoundEvent, "Asset", (d) => d.assetSymbol),
   col<CompoundContext>(
     isCompoundEvent,
-    "Amount",
+    "Amount (change to the base or collateral balance)",
     (d) => d.assetsDelta,
     (d) => d.assetSymbol,
   ),
@@ -336,6 +336,10 @@ const COMPOUND_V3_FAMILY: Column[] = [
   ),
 ];
 
+// A signed amount's heading says what its sign means (ui-jobs 1280). The two
+// Compounds differ on debt: V3's base balance goes below zero, so a borrow is a
+// "-"; V2 keeps the debt apart, so a borrow is a "+".
+
 // Compound V2's rows carry prices on liquidations only, in USD after the
 // oracle migration (block 10,678,764) and in ETH before it; the USD columns
 // are filled only where the numeraire is USD.
@@ -347,8 +351,8 @@ const v2UsdLiq = (e: BaseActivityEvent, leg: "seizedValue" | "clearedValue"): st
 const COMPOUND_V2_FAMILY: Column[] = [
   WALLET_FLOWS,
   col<CompoundV2Context>(isCompoundV2Event, "Market", (d) => d.marketSymbol),
-  col<CompoundV2Context>(isCompoundV2Event, "Amount", (d) => d.assetsDelta),
-  col<CompoundV2Context>(isCompoundV2Event, "cTokens", (d) => d.cTokensDelta),
+  col<CompoundV2Context>(isCompoundV2Event, "Amount (change to the supply or the debt)", (d) => d.assetsDelta),
+  col<CompoundV2Context>(isCompoundV2Event, "cTokens (change to the balance)", (d) => d.cTokensDelta),
   col<CompoundV2Context>(isCompoundV2Event, "Supply Before", (d) => d.supplyBefore),
   col<CompoundV2Context>(isCompoundV2Event, "Supply After", (d) => d.supplyAfter),
   col<CompoundV2Context>(isCompoundV2Event, "Interest Since Previous", (d) => d.interestSincePrevious),
