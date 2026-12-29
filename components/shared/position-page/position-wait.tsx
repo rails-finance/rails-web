@@ -64,6 +64,12 @@ export function usePageWait(
     if (landing) pane.set({ tab: "figures" });
     let touched = false;
     const touch = () => (touched = true);
+    // A dragged scroll bar sends none of the events below. The browser's move
+    // leaves one other place; a reader's leaves several.
+    const places = new Set<number>();
+    const scrolled = () => {
+      if (window.scrollY !== place) places.add(window.scrollY);
+    };
     let was = "";
     let timer: ReturnType<typeof setTimeout>;
     const look = () => {
@@ -96,7 +102,8 @@ export function usePageWait(
         if (at && !touched) pane.land(at);
         // The page was shorter for a moment while its parts went in, and near its
         // foot the browser moved the scroll up.
-        else if (!touched && window.scrollY < place) window.scrollTo({ top: place, behavior: "instant" });
+        else if (!touched && places.size < 2 && window.scrollY < place)
+          window.scrollTo({ top: place, behavior: "instant" });
         return setWaiting(false);
       }
       was = stands;
@@ -104,9 +111,11 @@ export function usePageWait(
     };
     const moves = ["wheel", "touchstart", "keydown"] as const;
     for (const m of moves) window.addEventListener(m, touch, { passive: true });
+    window.addEventListener("scroll", scrolled, { passive: true });
     timer = setTimeout(look, 0);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("scroll", scrolled);
       for (const m of moves) window.removeEventListener(m, touch);
     };
   }, [page, pane, waiting, landing, place]);
