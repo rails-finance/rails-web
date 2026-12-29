@@ -8,7 +8,7 @@
 // where nothing answers, the overview gives the peaks and says so.
 
 import type { ReactNode } from "react";
-import { AsOfLine } from "@/components/shared/as-of-line";
+import { BalanceDate } from "@/components/shared/balance-date";
 import {
   AaveFamilyHeadingMenuRows,
   aaveFamilyFirstViewSlots,
@@ -114,7 +114,7 @@ function onLiveRead(
             below: (
               <>
                 {h.sub}
-                {dated && isDated(h.id) && <AsOfLine asOf={dated} />}
+                {dated && isDated(h.id) && <BalanceDate asOf={dated} />}
               </>
             ),
           }

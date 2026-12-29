@@ -43,3 +43,8 @@ test("the wallet's stored row has no health factor: it is worked out where it ca
   assert.match(got.card.walletDated, /~ ?1\.60/, got.card.walletDated);
   assert.match(got.card.walletDated, /1,050\.00/);
 });
+
+test("the wallet's table words a stale row by its chain", () => {
+  assert.deepEqual(got.walletTable.ethereum, ["interest left out", "interest left out"]);
+  assert.deepEqual(got.walletTable.base, ["as of block 38,000,000", "as of block 38,000,000"]);
+});

@@ -63,7 +63,7 @@ export function aaveV4SpokeSideUsd(spoke: AaveSpokeCardInfo, side: AaveV4SpokeSi
       amount: l.amount,
       amountNote: spoke.balancesAsOf
         ? `the position's balance ${asOfWords(spoke.balancesAsOf)}, its last event`
-        : "the position's balance from its events, the live read having not answered",
+        : "the position's balance from its events; the live read did not answer",
       price: { usd: l.price, source: entryOf(l.symbol)?.source ?? null, block: read?.blockNumber ?? null },
     })),
     face: legs.length === 1 ? "cents" : "compact",

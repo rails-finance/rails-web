@@ -4,7 +4,7 @@
 import { asOfWords, type AsOf } from "@/lib/shared/as-of";
 
 /** `noInterest`: the balance is what was borrowed less what was repaid. */
-export function AsOfLine({ asOf, noInterest = false }: { asOf: AsOf; noInterest?: boolean }) {
+export function BalanceDate({ asOf, noInterest = false }: { asOf: AsOf; noInterest?: boolean }) {
   return (
     <span className="block" data-as-of={asOf.block ?? ""}>
       {asOfWords(asOf)}

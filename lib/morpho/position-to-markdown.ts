@@ -92,13 +92,11 @@ function oracleLine(chain: MorphoChainPositionResponse, coll: string, loan: stri
 const lifLine = (chain: MorphoChainPositionResponse): string =>
   `- **Liquidation Incentive Factor:** ${lifText(chain.lif)} (${lifBonusText(chain.lif)} to a liquidator in collateral over the debt it repays, past the LLTV)`;
 
-/** The position as the card states it, where the page draws no overview. */
 /** Beside a debt that is what was borrowed less what was repaid: when from. */
 const notRead = (view: MorphoPositionView): string =>
-  view.lastTs == null
-    ? "ex-interest — no live market index"
-    : `${asOfWords({ at: view.lastTs })}, ex-interest — no live market index`;
+  view.lastTs == null ? "interest left out" : `${asOfWords({ at: view.lastTs })}, interest left out`;
 
+/** The position as the card states it, where the page draws no overview. */
 function headlines(
   view: MorphoPositionView,
   chain: MorphoChainPositionResponse | null,

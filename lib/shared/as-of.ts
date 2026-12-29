@@ -10,9 +10,10 @@ export type AsOf = ({ at: number; block?: number } | { at?: number; block: numbe
   events?: true;
 };
 
-/** "as of 7 Dec 2026, block 23,456,789", or "events counted to" the same. */
+/** "as of 7 Dec 2026, block 23,456,789", or for `events`,
+ *  "not read today; includes events up to 7 Dec 2026, block 23,456,789". */
 export const asOfWords = (a: AsOf): string =>
-  `${a.events ? "events counted to" : "as of"} ${[
+  `${a.events ? "not read today; includes events up to" : "as of"} ${[
     ...(a.at == null ? [] : [formatDate(a.at)]),
     ...(a.block == null ? [] : [`block ${a.block.toLocaleString("en-US")}`]),
   ].join(", ")}`;

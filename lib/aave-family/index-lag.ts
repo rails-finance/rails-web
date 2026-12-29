@@ -82,7 +82,8 @@ export function viewWithoutRead<
   if (!lag) return dated;
   if (!settled) return { ...view, status: "open", supplies: [], borrows: [], figuresHeld: true };
   const { indexBlock, tailBlock, tailAt } = lag;
-  return { ...dated, indexTrails: { indexBlock, tailBlock, tailAt } };
+  // The line on the later event names the block the balances count events to.
+  return { ...(asOf?.events ? view : dated), indexTrails: { indexBlock, tailBlock, tailAt } };
 }
 
 /** The words for a later event the balances leave out, after the `subject`
@@ -98,7 +99,7 @@ export function laterEventLine({ figuresHeld, indexTrails, balancesAsOf }: LagSt
   if (!indexTrails)
     return balancesAsOf
       ? [
-          `- **Balances:** ${asOfWords(balancesAsOf)}; the Pool was not read, so ${balancesAsOf.events ? "the latest interest may be" : "later interest is"} left out`,
+          `- **Balances:** ${asOfWords(balancesAsOf)}; ${balancesAsOf.events ? "the latest interest may be" : "the Pool was not read, so interest since then is"} left out`,
         ]
       : [];
   return [`- **Balances:** ${laterEventWords("they", indexTrails)}`];

@@ -55,7 +55,7 @@ import {
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
-import { AsOfLine } from "@/components/shared/as-of-line";
+import { BalanceDate } from "@/components/shared/balance-date";
 import { laterEventNotice } from "@/components/protocol/aave-family/later-event-notice";
 import { noCollateralLeft, noFigureWords } from "@/lib/aave-family/liquidation-read";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
@@ -576,7 +576,7 @@ export function useSparkCardSlots({
       // One reserve: its amount with its icon, the dollars beneath (the
       // Liquity V2 headline).
       const dated =
-        detail && v.balancesAsOf && reserves.length > 0 ? { below: <AsOfLine asOf={v.balancesAsOf} /> } : {};
+        detail && v.balancesAsOf && reserves.length > 0 ? { below: <BalanceDate asOf={v.balancesAsOf} /> } : {};
       const one = reserves.length === 1 && !noAmount(reserves[0]) ? reserves[0] : null;
       if (one)
         return {

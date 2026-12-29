@@ -90,6 +90,9 @@ for (const [family, { lag, page }] of Object.entries(FAMILIES)) {
     assert.deepEqual(rest, ROW);
     assert.equal(balancesAsOf.block, ROW.indexBlock);
     assert.equal(balancesAsOf.events, true);
+    // The line on a later event names the same block.
+    const lag = { indexBlock: ROW.indexBlock, tailBlock: ROW.indexBlock + 1, tailAt: 1, liquidatedSince: false };
+    assert.equal(page(ROW, null, true, lag).balancesAsOf, undefined);
     assert.equal(page(ROW, pool("10", "150"), true, null).borrows, ROW.borrows);
     assert.deepEqual(laterEventLine(ROW), []);
   });

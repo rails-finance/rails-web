@@ -31,7 +31,7 @@ export function aaveV4StaleRow(
   return at
     ? {
         short: asOfWords({ at: at.timestamp }),
-        long: `The spoke's shares valued at the hub's state at block ${at.blockNumber.toLocaleString("en-US")}, the position's last event. Later interest is left out.`,
+        long: `The spoke's shares valued at the hub's state at block ${at.blockNumber.toLocaleString("en-US")}, the position's last event. Interest since then is left out.`,
       }
     : {
         short: "interest left out",
