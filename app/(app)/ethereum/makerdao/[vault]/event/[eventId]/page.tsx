@@ -53,10 +53,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 // THIN: renders the exact same parent vault page, same params — the nested
 // `event/[eventId]` segment sits inside the same `[vault]` layout, so every
 // provider still wraps it. `MakerVaultDetailView` reads `useParams().eventId`
-// and draws the sub-nav and the event's card in page mode beside the shared
-// column (`ChainTruthTimeline`'s `eventPage`, ui-jobs 236). `params` here carries an extra `eventId`
-// key the parent's own `Props` type doesn't declare; passing the same promise
-// through is still structurally valid (the parent only reads `vault` off it).
+// and opens the position with that event chosen (lib/shared/event-landing.ts).
+// `params` here carries an extra `eventId` key the parent's own `Props` type
+// doesn't declare; passing the same promise through is still structurally valid
+// (the parent only reads `vault` off it).
 export default async function MakerdaoEventPage({ params, searchParams }: Props) {
   return MakerVaultPage({ params, searchParams });
 }

@@ -3,10 +3,9 @@
 // The position page of a lending or CDP family that has no more than the
 // shared parts (components/shared/position-page/position-page.tsx; rails-ops
 // architecture/position-page.md). It answers once for what none of them draws
-// yet, and draws one event at the event's address. A family's file hands it
-// what the page read, its cards and its flows. A family that draws one of the
-// parts answered here (Liquity V2's redemptions, its rate cooldown) hands
-// `PositionPage` its parts instead.
+// yet. A family's file hands it what the page read, its cards and its flows. A
+// family that draws one of the parts answered here (Liquity V2's redemptions,
+// its rate cooldown) hands `PositionPage` its parts instead.
 
 import type { ReactNode } from "react";
 import {
@@ -15,6 +14,7 @@ import {
   type PositionParts,
   type PositionTimeline,
 } from "@/components/shared/position-page/position-page";
+import { copiedCards, CopyTelling, type EventTelling } from "@/components/shared/event-copy-context";
 import type { Feature } from "@/lib/shared/feature-off";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 
@@ -38,6 +38,8 @@ export interface LendingPageServed
     | "retryHistory"
   > {
   heading: ReactNode;
+  /** The family's words for one event, for its Copy for LLM. */
+  copies: EventTelling;
   /** The overview, or the position's slot while its read is out. */
   overview: ReactNode;
 }
@@ -72,25 +74,31 @@ export function LendingPositionPage({
   focus,
   around = null,
   figureTabs = FIGURE_PARTS,
+  copies,
+  renderCard,
   ...family
 }: LendingPositionPageProps) {
   const timeline: PositionTimeline = {
     liveWindow: { off: "No live row is built for this family's head yet.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     ...family,
+    renderCard: copiedCards(copies, renderCard),
   };
   return (
-    <PositionPage
-      heading={heading}
-      overview={overview}
-      notice={positionNotice}
-      flows={flows}
-      map={{ off: "The position's map is not drawn on this page yet.", standard: "S280" }}
-      activity={{ none: "Nothing the whole market does has a tab for this family.", standard: "S87" }}
-      timeline={timeline}
-      figureTabs={figureTabs ?? undefined}
-      around={around}
-      focus={focus}
-    />
+    <CopyTelling value={copies}>
+      {" "}
+      <PositionPage
+        heading={heading}
+        overview={overview}
+        notice={positionNotice}
+        flows={flows}
+        map={{ off: "The position's map is not drawn on this page yet.", standard: "S280" }}
+        activity={{ none: "Nothing the whole market does has a tab for this family.", standard: "S87" }}
+        timeline={timeline}
+        figureTabs={figureTabs ?? undefined}
+        around={around}
+        focus={focus}
+      />
+    </CopyTelling>
   );
 }

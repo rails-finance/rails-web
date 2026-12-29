@@ -253,6 +253,8 @@ words:
     Debt cleared
   sheet_ltv: |-
     LTV (liquidation at {lltv})
+  sheet_ltv_alone: |-
+    LTV
   sheet_fall: |-
     Collateral can fall
   sheet_borrowable: |-

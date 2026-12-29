@@ -22,7 +22,7 @@ import { useWalletContext } from "@/components/nav/wallet-context";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { AlchemixV2FirstView } from "@/components/protocol/alchemix/v2-first-view";
 import { AlchemixV2PositionPage } from "@/components/protocol/alchemix/v2-position-page";
-import { alchemixV2ExportEvents } from "@/lib/alchemix/export-events";
+import { alchemixV2ExportEvents, tellAlchemixV2Event } from "@/lib/alchemix/export-events";
 import { v2PositionPath, v3PositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { ALCHEMIX_V2_DOCS, V2_WORDS } from "@/lib/alchemix/transmuter-words";
@@ -179,9 +179,7 @@ export function AlchemixV2PositionView({
 
   return (
     <AlchemixV2PositionPage
-      deployment={deployment}
-      position={p}
-      events={events}
+      copies={{ tell: tellAlchemixV2Event, position: identityText }}
       tl={tl}
       heading={
         <DetailTopRow

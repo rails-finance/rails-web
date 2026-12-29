@@ -82,8 +82,8 @@ export const SIDE_NAME: Record<FlowSide, string> = { collateral: "Collateral", d
 export function useEventCum(eventId: string | undefined): EventCum | null {
   const focus = useFlowFocus();
   return useMemo(
-    () => (focus?.model && eventId ? eventCum(focus.model, focus.events, eventId) : null),
-    [focus?.model, focus?.events, eventId],
+    () => (focus?.model && eventId ? eventCum(focus.model, focus.events, eventId, focus.groups) : null),
+    [focus?.model, focus?.events, focus?.groups, eventId],
   );
 }
 
@@ -1096,13 +1096,12 @@ const heldSeg = (side: FlowSide): FlowSegment => ({
   value: 0,
 });
 
-/** Where the page does not hold every event of the day, the rows stand at
- *  the day's close. */
+/** Where the page lacks an event of the day, or its price (`EventCum.exact`). */
 export function DayCloseNote({ cum, eventTs }: { cum: EventCum; eventTs?: number }) {
   if (cum.exact) return null;
   return (
     <p className="mt-2 text-sm text-rb-500" data-ledger-day-close="">
-      {dayCloseNote(eventTs)}
+      {dayCloseNote(cum, eventTs)}
     </p>
   );
 }

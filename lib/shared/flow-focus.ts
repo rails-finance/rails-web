@@ -159,6 +159,8 @@ interface EventIndex {
 interface ModelSums {
   rowOf: Map<number, number>;
   days: Map<number, DaySums>;
+  /** Per row, its legs' dollars by event, line and asset, and the events they are of. */
+  priced: Map<number, { usd: Map<string, number>; events: Set<string> }>;
   /** Tokens per bucket. */
   tokens: Map<string, Steps<number>> | null;
   sides: Partial<Record<FlowSide, SideSums>>;
@@ -197,7 +199,7 @@ function sumsOf(model: FlowModel, events: FocusEvent[]): ModelSums {
   if (!by) MODEL_SUMS.set(events, (by = new WeakMap()));
   let x = by.get(model);
   if (!x) {
-    x = { rowOf: new Map(), days: new Map(), tokens: null, sides: {}, rowParts: null };
+    x = { rowOf: new Map(), days: new Map(), priced: new Map(), tokens: null, sides: {}, rowParts: null };
     for (let i = model.rows.length - 1; i >= 0; i--) x.rowOf.set(model.rows[i].day, i);
     by.set(model, x);
   }
@@ -223,24 +225,39 @@ function daySums(model: FlowModel, events: FocusEvent[], sums: ModelSums, stop: 
   const move: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
   const run: Record<string, number> = Object.fromEntries(keys.map((k) => [k, prev[k] ?? 0]));
   const after = new Map<string, Steps<number>>();
-  let priced = true;
   for (const i of day) {
     addLegs(move, events[i]);
     addLegs(run, events[i]);
     for (const l of events[i].legs) {
-      // A sum in tokens stands without a price.
-      if (l.usd == null) priced &&= model.unit != null;
-      else if (l.bucket in run) {
+      if (l.usd != null && l.bucket in run) {
         let s = after.get(l.bucket);
         if (!s) after.set(l.bucket, (s = newSteps()));
         step(s, i, run[l.bucket]);
       }
     }
   }
-  const exact = priced && keys.every((k) => agrees(move[k], (row.cum[k] ?? 0) - (prev[k] ?? 0)));
+  const exact = keys.every((k) => agrees(move[k], (row.cum[k] ?? 0) - (prev[k] ?? 0)));
   const out = { exact, after, prev };
   sums.days.set(stop, out);
   return out;
+}
+
+const legKey = (event: string, { bucket, symbol }: FlowLeg) => `${event}|${bucket}|${symbol ?? ""}`;
+
+/** What a day row's legs count for each event; null on a served row, which lists none. */
+function rowPriced(model: FlowModel, sums: ModelSums, ri: number) {
+  if (!model.hasLegs) return null;
+  let x = sums.priced.get(ri);
+  if (!x) {
+    x = { usd: new Map(), events: new Set() };
+    for (const l of model.rows[ri].legs) {
+      if (l.event == null) continue;
+      x.events.add(l.event);
+      if (l.usd != null) x.usd.set(legKey(l.event, l), (x.usd.get(legKey(l.event, l)) ?? 0) + l.usd);
+    }
+    sums.priced.set(ri, x);
+  }
+  return x;
 }
 
 function tokenSums(model: FlowModel, events: FocusEvent[]): Map<string, Steps<number>> {
@@ -438,9 +455,16 @@ export function onRead<K extends string, T>(o: object, key: K, make: () => T): v
 export interface EventCum {
   before: Record<string, number>;
   after: Record<string, number>;
-  /** False where the page does not hold every event of that day, or one had
-   *  no price: the totals are then the day's close, and the card says so. */
+  /** False where the page lacks an event of that day and cannot tell which
+   *  side of this one it fell: the totals then leave it out, and the card says
+   *  so. They stand at the event either way (ui-jobs 1307, 1308). */
   exact: boolean;
+  /** Where not `exact`: the assets with no price on the page at an event of
+   *  the day, if that and no missing event is the reason. */
+  noPrice?: string[];
+  /** Where not `exact`: the page holds every event of the day, prices each, and
+   *  the day's row counts one at other dollars. */
+  otherUsd?: true;
   /** The event's day, as a stop of the model. */
   stop: number;
   /** The buckets this event filled, and its legs. */
@@ -448,8 +472,8 @@ export interface EventCum {
   legs: FocusEvent["legs"];
   /** Events after this one in the position's history. */
   later: boolean;
-  /** Each line's legs that carry their parts through the transaction (or
-   *  the day's close), for the receipts, and the assets of its unpriced
+  /** Each line's legs that carry their parts through the transaction, for the
+   *  receipts, and the assets of its unpriced
    *  ones (`bucketLegs`). Listed on the first read. */
   readonly parts: BucketLegs;
   /** Where the totals stop, for the count of what a line adds. */
@@ -465,12 +489,20 @@ function addLegs(into: Record<string, number>, e: FocusEvent, sign: 1 | -1 = 1):
   for (const l of e.legs) if (l.usd != null && l.bucket in into) into[l.bucket] = addLeg(into[l.bucket], l, sign);
 }
 
+/** When the first and last of a group's events ran, in unix seconds. */
+export type GroupSpan = { firstAt: number; lastAt: number };
+
 /** The running totals around one event: the day row before its day, plus the
  *  legs of that day's events through its transaction (the account the card
- *  states is the transaction's), where the page holds all of them and
- *  they add to the day row's move; else the day's close. `events` ascending;
- *  `model` the whole life (not a window). */
-export function eventCum(model: FlowModel, events: FocusEvent[], id: string): EventCum | null {
+ *  states is the transaction's); on the page's first day, where older events
+ *  are missing, the day row less the events after it. `events` ascending;
+ *  `model` the whole life (not a window); `groups` those the page holds closed. */
+export function eventCum(
+  model: FlowModel,
+  events: FocusEvent[],
+  id: string,
+  groups?: readonly GroupSpan[] | null,
+): EventCum | null {
   const index = indexOf(events);
   const at = index.at.get(id);
   if (at == null) return null;
@@ -481,31 +513,79 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   if (ri == null) return null;
   const row = model.rows[ri];
   const day = daySums(model, events, sums, stop, ri);
-  const { exact } = day;
-  // Through this event and the rest of its transaction, or the day's close.
+  // Through this event and the rest of its transaction.
   const last = index.txEnd[at];
   const after: Record<string, number> = {};
-  for (const { key } of model.buckets) {
-    const s = exact ? day.after.get(key) : undefined;
-    after[key] = exact ? ((s && stepAt(s, last)) ?? day.prev[key] ?? 0) : (row.cum[key] ?? 0);
-  }
+  // A page that holds the newest events lacks the oldest ones of its first day:
+  // there the totals are the day's close less the events after this one, unless
+  // a closed group may hold one of those, or the row counts one at other
+  // dollars than the page does, or at some where the page has no price.
+  const today = dayOf(ev.ts);
+  const later = (index.days.get(today) ?? []).filter((i) => i > last);
+  // A served row lists no legs, so it cannot say. Where the day agrees with its
+  // row, nothing asks for them.
+  const rowLegs = day.exact ? null : rowPriced(model, sums, ri);
+  const rowPrices = (id: string, l: FlowLeg) => !rowLegs || rowLegs.usd.has(legKey(id, l));
+  const asInRow = ({ id, legs }: FocusEvent) => {
+    if (legs.some((l) => isGap(l) && rowPrices(id, l))) return false;
+    if (!rowLegs?.events.has(id)) return true;
+    const page = new Map<string, number>();
+    for (const l of legs) if (l.usd != null) page.set(legKey(id, l), (page.get(legKey(id, l)) ?? 0) + l.usd);
+    return [...page].every(([k, usd]) => agrees(usd, rowLegs.usd.get(k) ?? 0));
+  };
+  const fromClose =
+    !day.exact &&
+    dayOf(events[0].ts) === today &&
+    later.every((i) => asInRow(events[i])) &&
+    !groups?.some((g) => g.lastAt >= ev.ts && dayOf(g.firstAt) <= today);
+  const exact = day.exact || fromClose;
+  const lacksEvent = () =>
+    rowLegs ? [...rowLegs.events].some((id) => !index.at.has(id)) : dayOf(events[0].ts) === today;
+  const lacks = !exact && lacksEvent();
+  const noPrice =
+    exact || lacks
+      ? []
+      : (index.days.get(today) ?? []).flatMap((i) =>
+          events[i].legs.flatMap((l) => (isGap(l) && l.symbol && rowPrices(events[i].id, l) ? [l.symbol] : [])),
+        );
+  if (fromClose) {
+    for (const { key } of model.buckets) after[key] = row.cum[key] ?? 0;
+    for (const i of later) addLegs(after, events[i], -1);
+  } else
+    for (const { key } of model.buckets) {
+      const s = day.after.get(key);
+      after[key] = (s && stepAt(s, last)) ?? day.prev[key] ?? 0;
+    }
   const before = { ...after };
   addLegs(before, ev, -1);
   const cum = {
     before,
     after,
     exact,
+    ...(noPrice.length > 0
+      ? { noPrice: [...new Set(noPrice)] }
+      : !exact && !lacks && rowLegs && rowLegs.events.size > 0
+        ? { otherUsd: true as const }
+        : {}),
     stop,
     buckets: new Set(ev.legs.filter((l) => !(l.accrual && Math.abs(l.usd ?? 0) < 0.5)).map((l) => l.bucket)),
     legs: ev.legs,
     later: at < events.length - 1 || ri < model.rows.length - 1,
   };
   // The legs behind the totals: every earlier day's, then this day's through
-  // the transaction, or the whole day where the totals are its close. A served
-  // series states no legs: no line can list them.
+  // the transaction, counted as the totals are. A served series states no legs:
+  // no line can list them.
   onRead(cum, "parts", () => {
     if (!model.hasLegs) return servedParts(row);
-    if (!exact) return partsTo(model, sums, ri, []);
+    if (fromClose) {
+      const ids = new Set(later.map((i) => events[i].id));
+      return partsTo(
+        model,
+        sums,
+        ri - 1,
+        row.legs.filter((l) => l.event == null || !ids.has(l.event)),
+      );
+    }
     const own: FlowLeg[] = [];
     for (const i of index.days.get(dayOf(ev.ts)) ?? [])
       if (i <= last) for (const l of events[i].legs) own.push({ ...l, ts: events[i].ts });
@@ -513,7 +593,6 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   });
   onRead(cum, "cut", (): LineCut => {
     const event = { id: ev.id, ts: ev.ts };
-    if (!exact) return { ts: (dayOf(ev.ts) + 1) * 86_400 - 1, later: new Set(), event };
     const later = new Set<string>();
     for (let i = last + 1; events[i]?.ts === ev.ts; i++) later.add(events[i].id);
     return { ts: ev.ts, later, event };
@@ -603,15 +682,6 @@ export function fmtTokens(v: number, decimals: number): string {
 
 const isFace = (model: FlowModel, side: FlowSide) => model.words.moment?.face?.includes(side) ?? false;
 
-/** The last event the card's account covers: the event's transaction where
- *  the sum is exact, else the close of its day. */
-function lastCovered(model: FlowModel, events: FocusEvent[], at: number, cum: EventCum): number {
-  const index = indexOf(events);
-  if (cum.exact) return index.txEnd[at];
-  const day = index.days.get(cum.stop + model.start / DAY_MS);
-  return Math.max(at, day?.[day.length - 1] ?? at);
-}
-
 /** The decimals a side's token sum prints at once the event's transaction had
  *  run (`eventTokenSum`'s), for the closed card. */
 export function eventTokenDecimals(
@@ -624,7 +694,7 @@ export function eventTokenDecimals(
   const at = indexOf(events).at.get(id);
   const ev = at == null ? null : events[at];
   if (at == null || !ev?.sides) return null;
-  const last = lastCovered(model, events, at, cum);
+  const last = indexOf(events).txEnd[at];
   const run = tokenSums(model, events);
   let max = Math.max(0, (events[last].sides?.[side] ?? ev.sides[side]).held);
   for (const b of model.buckets)
@@ -645,7 +715,7 @@ export function eventTokenSum(
   const at = indexOf(events).at.get(id);
   const ev = at == null ? null : events[at];
   if (at == null || !ev?.sides) return null;
-  const last = lastCovered(model, events, at, cum);
+  const last = indexOf(events).txEnd[at];
   const buckets = model.buckets.filter((b) => b.side === side);
   const run = tokenSums(model, events);
   const after: Record<string, number> = Object.fromEntries(
@@ -682,7 +752,7 @@ export function eventTokenSum(
       ),
     );
   });
-  const move = cum.exact ? ev.sides[side].amount : 0;
+  const move = ev.sides[side].amount;
   const moved = Math.round(move * scale) !== 0;
   // A side that held nothing before (an open, a first deposit) states its
   // after alone.
@@ -817,7 +887,7 @@ export function eventAssetSum(
 ): AssetSum | null {
   const at = indexOf(events).at.get(id);
   if (at == null || model.opening) return null;
-  const last = lastCovered(model, events, at, cum);
+  const last = indexOf(events).txEnd[at];
   const run = sideSums(model, events, side);
   if (run.brokenAt <= last) return null;
   const buckets = model.buckets.filter((b) => b.side === side);

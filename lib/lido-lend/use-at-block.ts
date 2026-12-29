@@ -6,6 +6,7 @@
 // (lib/lido-lend/position-page-fixture.ts) hands the fixture's prices down in
 // `LidoLendPricesContext`, and its cards read those alone.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import { createContext, useContext, useMemo } from "react";
 import { usePageRead } from "@/hooks/usePageRead";
 import { fetchParsed, pageRead } from "@/lib/shared/page-read";
@@ -37,7 +38,12 @@ export const isLidoLendAtBlockHeld = (marketId: string, block: number): boolean 
  *  once with `rest` false. `block` null asks for nothing. */
 export function useLidoLendAtBlock(marketId: string, block: number | null, rest = true): LidoLendAtBlock {
   const fixture = useContext(LidoLendPricesContext);
-  const state = usePageRead(reads, fixture || block == null ? null : urlOf(marketId, block), rest);
+  const state = usePageRead(
+    reads,
+    fixture || block == null ? null : urlOf(marketId, block),
+    rest,
+    CARD_READS.lidoLendPrice,
+  );
   return useMemo(() => {
     if (!fixture) return state.status === "ok" ? { status: "ok", ...state.value } : state;
     const held = block == null ? undefined : fixture[block];

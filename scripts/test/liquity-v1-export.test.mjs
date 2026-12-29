@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { copies, longer, section, told } from "./export-page.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/liquity-v1-trove-page");
-const { opts, close, copyOf: copy } = await copies("liquity-v1-export.dom.tsx", "liquity-v1");
+const family = await copies("liquity-v1-export.dom.tsx", "liquity-v1");
+const { opts, close, copyOf: copy } = family;
 test.after(close);
 
 /** The copy of a fixture's page. `cut` changes what the page was served. */
@@ -125,4 +126,9 @@ test("a long history the page holds the newest part of keeps its numbers", opts,
   );
   assert.match(md, /The newest 20 events carry their sentences from the page; the table lists 50 of 1,200\./);
   assert.match(told(md).at(-1), /^### 1,200 · /);
+});
+
+test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
+  await copyOf("sample");
+  await family.sameEvents("sample");
 });

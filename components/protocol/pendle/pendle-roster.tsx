@@ -35,6 +35,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ProvSection, SectionHeading } from "@/components/shared/section-menu";
 import { ToolsFor } from "@/components/shared/product/product-head";
@@ -255,8 +256,7 @@ const NONE = (
 );
 
 /** Every market as CSV, whatever the filters. */
-function rosterCsv(markets: PendleRosterEntry[]): string {
-  const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+function rosterCsv(markets: PendleRosterEntry[]): CsvFile {
   const rows = markets.map((m) => {
     const t = m.tokens;
     return [
@@ -270,12 +270,21 @@ function rosterCsv(markets: PendleRosterEntry[]): string {
       ptToAsset(m) == null ? "" : String(rate(ptToAsset(m))),
       new Date(t.expiry * 1000).toISOString().slice(0, 10),
       maturityOf(m),
-    ]
-      .map((v) => q(String(v)))
-      .join(",");
+    ];
   });
-  return ["market,address,underlying,asset,implied_apy,tvl_in_asset,pt_price_in_asset,maturity,status", ...rows].join(
-    "\n",
+  return csvFile(
+    [
+      "market",
+      "address",
+      "underlying",
+      "asset",
+      "implied_apy",
+      "tvl_in_asset",
+      "pt_price_in_asset",
+      "maturity",
+      "status",
+    ],
+    rows,
   );
 }
 

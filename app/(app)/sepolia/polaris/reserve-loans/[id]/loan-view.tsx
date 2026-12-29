@@ -10,6 +10,8 @@
 // page draws one touch on the shared event page (P4): the timeline alone, in
 // its pinned mode, as the CDP page does.
 
+import { positionTitle } from "@/lib/shared/position-name";
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
@@ -113,6 +115,8 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
       coll: big(chain.collRaw),
       debt,
       cost: max0(debt - lifetime.netBorrowed),
+      netBorrowed: lifetime.netBorrowed,
+      floor: big(chain.floorPriceRaw),
       atFloor: atFloor(chain.collRaw, chain.floorPriceRaw),
     };
   }, [chain, lifetime, open]);
@@ -275,18 +279,21 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
             eventPage={(slot) =>
               polarisLoanEventPage(deployment, { ...slot, loanId, holder, row: rowById.get(slot.event.id) })
             }
-            renderCard={(event, meta) => {
-              const r = rowById.get(event.id);
-              return r ? (
-                <PolarisLoanEventCard
-                  row={r}
-                  previous={previousOf.get(r.event_key) ?? null}
-                  holder={row.holder}
-                  isLast={meta.isLast}
-                  eventNumber={meta.eventNumber}
-                />
-              ) : null;
-            }}
+            renderCard={copiedCards(
+              { position: () => positionTitle("Polaris", { noun: "Floor Loan", id: loanId }) },
+              (event, meta) => {
+                const r = rowById.get(event.id);
+                return r ? (
+                  <PolarisLoanEventCard
+                    row={r}
+                    previous={previousOf.get(r.event_key) ?? null}
+                    holder={row.holder}
+                    isLast={meta.isLast}
+                    eventNumber={meta.eventNumber}
+                  />
+                ) : null;
+              },
+            )}
           />
           <ProvInspectorLayer />
         </div>

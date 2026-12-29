@@ -482,7 +482,11 @@ export default function SparkPositionDetail({
   });
   const levels = usePriceLevels(asking, fixture || levelsRead({ timeline: flowTimeline }));
   const flowValue = useFlowFocusValue(focusRoot, flowTimeline);
-  const flowFocus = useMemo(() => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom }), [flowValue, unheldFrom]);
+  const groups = told?.folders;
+  const flowFocus = useMemo(
+    () => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom, groups }),
+    [flowValue, unheldFrom, groups],
+  );
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
@@ -569,6 +573,12 @@ export default function SparkPositionDetail({
       servedRows ?? timelineEvents.map((event) => ({ kind: "event" as const, event })),
       (opening?.totalEvents ?? 0) + 1,
     );
+  const tell = tellSparkEvent({
+    neighbours: read.neighbours,
+    sharedBlocks: read.sharedBlocks,
+    readBefore: read.readBefore,
+    unlisted: unseenDebtOf(unlisted),
+  });
   const exportPage = () =>
     readExportPage(
       {
@@ -577,12 +587,7 @@ export default function SparkPositionDetail({
         drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
         missing: emodeChangesMissing(read.switchesRead),
       },
-      tellSparkEvent({
-        neighbours: read.neighbours,
-        sharedBlocks: read.sharedBlocks,
-        readBefore: read.readBefore,
-        unlisted: unseenDebtOf(unlisted),
-      }),
+      tell,
     );
   const exports = view
     ? sparkExports({
@@ -639,6 +644,7 @@ export default function SparkPositionDetail({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <SparkPositionPage
+        copies={{ tell, position: identityText }}
         wallet={wallet}
         heading={topRow}
         overview={

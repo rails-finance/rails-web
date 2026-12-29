@@ -400,7 +400,7 @@ export function liquityV2DepositSlots({
       tip: tips.burnedSince,
       asset: { symbol: BOLD, address: boldAddr },
       value: (
-        <Prov info={spPendingLossProv(b, dep)}>
+        <Prov info={spPendingLossProv(b, exactUnits(now.recorded), exactUnits(now.now), dep)}>
           <RawFigure raw={now.pendingLoss} symbol={BOLD} />
         </Prov>
       ),

@@ -15,6 +15,7 @@
 // Present, don't rank: hubs in their canonical order, one neutral shade.
 
 import { whenRead } from "@/lib/shared/read-digits";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { useMemo, useState, type ReactNode } from "react";
@@ -201,7 +202,7 @@ function hubHead(s: V4Stored, h: V4Hub, prices: Prices): ProductHead {
   };
 }
 
-function hubCsv(h: V4Hub): string {
+function hubCsv(h: V4Hub): CsvFile {
   const head = [
     "asset",
     "address",
@@ -216,23 +217,21 @@ function hubCsv(h: V4Hub): string {
     "halted",
   ];
   const rows = h.assets.flatMap((a) =>
-    a.lines.map((l) =>
-      [
-        a.symbol,
-        a.underlying,
-        l.spokeKey,
-        l.supplied ?? "",
-        l.borrowed ?? "",
-        l.addCap ?? "",
-        l.drawCap ?? "",
-        l.drawnApr ?? "",
-        l.liquidityFee ?? "",
-        l.active ?? "",
-        l.halted ?? "",
-      ].join(","),
-    ),
+    a.lines.map((l) => [
+      a.symbol,
+      a.underlying,
+      l.spokeKey,
+      l.supplied ?? "",
+      l.borrowed ?? "",
+      l.addCap ?? "",
+      l.drawCap ?? "",
+      l.drawnApr ?? "",
+      l.liquidityFee ?? "",
+      l.active ?? "",
+      l.halted ?? "",
+    ]),
   );
-  return [head.join(","), ...rows].join("\n");
+  return csvFile(head, rows);
 }
 
 // ── The hub's assets and their credit lines ──────────────────────────────────

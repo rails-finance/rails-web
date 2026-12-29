@@ -16,7 +16,7 @@
 // left. A settlement on a borrower and a liquidation are acts of another
 // account (the warning node, its legs). The market's controls and a guardian
 // ban are the protocol's rows (the protocol-change node); an activation step
-// moves no token (the hourglass).
+// moves no token (the hourglass while collateral waits, the shield once it counts).
 
 import { formatUnitsExact } from "@/lib/utils/format";
 import { useContext } from "react";
@@ -177,7 +177,8 @@ export function LidoLendEventCard({
     ? { icon: "protocol-change", isLast: !!isLast }
     : activation
       ? {
-          icon: kind === "collateral_activating" || kind === "collateral_dusted" ? "extend" : "no-change",
+          // The hourglass for collateral that waits, and for its withdrawal before it counted.
+          icon: kind === "collateral_activated" ? "active" : "extend",
           isLast: !!isLast,
         }
       : kind === "liquidation" || (kind === "settle" && c.settle?.role === "borrower")

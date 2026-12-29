@@ -12,7 +12,8 @@ import type { DolomiteMarketsResponse } from "@/lib/sources/chain/dolomite-marke
 import { aaveMarketModel } from "@/lib/aave-family/product";
 import { aaveMarketConfig } from "@/lib/shared/aave-market-configs";
 import { buildAaveMarketView } from "@/lib/shared/aave-market-view";
-import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
+import type { LeftOut } from "@/lib/shared/left-out";
+import { aaveMarketVocab, pricedRow } from "@/lib/shared/aave-market-provenance";
 
 const reserve = (symbol: string, supplied: number, borrowed: number, priceUsd: number | null, i: number) => ({
   address: `0x${String(i + 1).padStart(40, "0")}`,
@@ -33,9 +34,10 @@ const reserve = (symbol: string, supplied: number, borrowed: number, priceUsd: n
   frozen: false,
   paused: false,
 });
-type Row = [string, number, number, number | null];
+type Why = "zero" | "unread";
+type Row = [string, number, number, number | null, Why?];
 /** An amount null where its read did not answer. */
-type PoolRow = [string, number | null, number | null, number | null];
+type PoolRow = [string, number | null, number | null, number | null, Why?];
 
 const comptrollerRead = (family: ComptrollerFamilyKey, rows: PoolRow[]): ComptrollerRead => ({
   family,
@@ -45,7 +47,7 @@ const comptrollerRead = (family: ComptrollerFamilyKey, rows: PoolRow[]): Comptro
   closeFactor: 0.5,
   liquidationIncentive: 1.1,
   failed: false,
-  markets: rows.map(([symbol, supplied, borrowed, priceUsd], i) => ({
+  markets: rows.map(([symbol, supplied, borrowed, priceUsd, noPrice], i) => ({
     key: String(i),
     market: `0x${String(i + 1).padStart(40, "0")}`,
     marketSymbol: `c${symbol}`,
@@ -58,6 +60,7 @@ const comptrollerRead = (family: ComptrollerFamilyKey, rows: PoolRow[]): Comptro
     cash: 1,
     reserves: 0,
     priceUsd,
+    noPrice,
     priceHasFeed: true,
     priceFeed: null,
     collateralFactor: 0.7,
@@ -83,7 +86,7 @@ const usd = (n: number | null, price: number | null) => (n != null && price != n
 const dolomiteData = (rows: PoolRow[]) =>
   ({
     blockNumber: 24_000_000,
-    markets: rows.map(([symbol, supplied, borrowed, priceUsd], marketId) => ({
+    markets: rows.map(([symbol, supplied, borrowed, priceUsd, noPrice], marketId) => ({
       marketId,
       token: `0x${String(marketId + 1).padStart(40, "0")}`,
       symbol,
@@ -91,6 +94,7 @@ const dolomiteData = (rows: PoolRow[]) =>
       totalSupplyUnderlying: supplied,
       totalBorrowUnderlying: borrowed,
       priceUsd,
+      noPrice,
       totalSupplyUsd: usd(supplied, priceUsd),
       totalBorrowUsd: usd(borrowed, priceUsd),
     })),
@@ -101,7 +105,7 @@ const dolomiteData = (rows: PoolRow[]) =>
 
 (window as unknown as { t: unknown }).t = {
   /** A pool's market page head. The names its receipts are given are `out`. */
-  mountPool(family: "dolomite" | ComptrollerFamilyKey, rows: PoolRow[], out: string[]) {
+  mountPool(family: "dolomite" | ComptrollerFamilyKey, rows: PoolRow[], out: LeftOut[]) {
     const model =
       family === "dolomite"
         ? dolomiteMarketModel(dolomiteData(rows))
@@ -127,7 +131,7 @@ const dolomiteData = (rows: PoolRow[]) =>
   },
   mount(market: "aave-v3" | "spark" | "aave-v3-base", rows: Row[]) {
     const m = aaveMarketConfig(market);
-    const reserves = rows.map(([s, a, b, p], i) => reserve(s, a, b, p, i)) as never[];
+    const reserves = rows.map(([s, a, b, p, noPrice], i) => ({ ...reserve(s, a, b, p, i), noPrice })) as never[];
     const oracle = `0x${"a".repeat(40)}`;
     const view = buildAaveMarketView(reserves, {
       label: m.marketLabel,
@@ -145,7 +149,7 @@ const dolomiteData = (rows: PoolRow[]) =>
     const receipt = (side: "supplied" | "borrowed") =>
       vocab.marketTotalProv(
         side,
-        view.rows.map((r) => ({ symbol: r.symbol, tokens: r[side], price: r.priceUsd })),
+        view.rows.map((r) => pricedRow(r, r[side])),
       ).summary;
     return {
       markdown: model.data.head.tools?.exports?.markdown?.build(),

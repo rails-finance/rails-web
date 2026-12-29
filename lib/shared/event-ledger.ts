@@ -18,6 +18,7 @@
 import {
   apportionSigned,
   LEFT_OUT_REST,
+  listWords,
   marketDrawn,
   NO_FIGURE,
   noPriceWords,
@@ -34,6 +35,7 @@ import {
   interestParts,
   NO_INTEREST_REST,
   type AssetSum,
+  type EventCum,
   type FocusEvent,
   type TokenSum,
 } from "@/lib/shared/flow-focus";
@@ -63,10 +65,14 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 /** "5 Jul '25": the day a ledger's rows stand at. */
 export const ledgerDayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
 
-/** Where the page does not hold every event of the day, the rows stand at
- *  its close; the ledger says so under its rows. */
-export function dayCloseNote(eventTs?: number): string {
-  return `The page does not hold every event of ${eventTs != null ? ledgerDayStamp(eventTs) : "this day"}, so the rows stand at the close of that day.`;
+/** Under a ledger's rows where the page lacks an event of the day, or an
+ *  event's price, or prices one at other dollars than the day's total
+ *  (`EventCum.exact`, `noPrice`, `otherUsd`). */
+export function dayCloseNote({ noPrice, otherUsd }: Pick<EventCum, "noPrice" | "otherUsd">, eventTs?: number): string {
+  const day = eventTs != null ? ledgerDayStamp(eventTs) : "this day";
+  if (otherUsd)
+    return `The page prices an event of ${day} differently from the day's total, so these rows can differ from that total.`;
+  return `${noPrice ? `The page has no price for ${listWords(noPrice)} at an event of ${day}` : `The page does not hold every event of ${day}`}, so these rows can leave some out.`;
 }
 
 /** A row's part: a kind of flow the event left alone, the earlier movements
@@ -237,12 +243,16 @@ const marketRowOf = (key: string, usd: LedgerUsd): LedgerRow => ({
 });
 
 /** Whether a gap of `cents` is the rounding of the rows and their total, each
- *  to the cent, on a side at its $1 face (`tokens` held or owed, every leg at
- *  $1): no price moved, so it is no Market move. */
+ *  to the cent, on a side whose every leg is at $1 (`tokens` held or owed): no
+ *  price moved, so it is no Market move. A leg priced at $1 adds its cents, so
+ *  each may lose half of one too, to 50 cents in all. */
 function faceRounding(rows: readonly LedgerRow[], total: number, tokens: number | null, cents: number): boolean {
   const legs = rows.flatMap((r) => r.usd?.legs ?? []);
   if (tokens == null || legs.length === 0 || legs.some((g) => g.price !== 1)) return false;
-  return Math.abs(total - tokens) < 0.011 && Math.abs(cents) <= 0.005 * (rows.length + 1) + 1e-9;
+  return (
+    Math.abs(total - tokens) < 0.011 &&
+    Math.abs(cents) <= 0.005 * (rows.length + 1) + Math.min(0.5, 0.005 * legs.filter((g) => !atFace(g)).length) + 1e-9
+  );
 }
 
 /** Leave the Market move row out of `rows`, or put it in, as `marketDrawn` has

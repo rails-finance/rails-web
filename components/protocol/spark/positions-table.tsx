@@ -21,6 +21,7 @@ const held = (reserves: SparkReserveAmount[]): HeldAsset[] =>
 export const SPARK_POSITIONS_TABLE: PositionsTableParts<SparkPositionSummary> = {
   caption: "SparkLend positions",
   phone: { tags: [] },
+  sorts: { "supplied-usd": "coll", "debt-usd": "debt", "last-activity": "recent" },
   owner: (r) => r.wallet,
   tags: { none: "SparkLend is one pool, so a wallet has one position.", standard: "S23" },
   sides: [

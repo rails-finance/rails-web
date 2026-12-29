@@ -50,7 +50,7 @@ const scrolled = async () => {
     presses: [...frame.querySelectorAll("[data-phone-col] [data-reveal-tip]")].map((e) => e.offsetHeight),
     pinned: row.firstElementChild.getBoundingClientRect().left - frame.getBoundingClientRect().left,
     cells: lefts(row.children),
-    labels: lefts(document.querySelectorAll("[data-dt-phone-label]")),
+    labels: lefts(frame.querySelectorAll("thead th")),
   };
   frame.scrollLeft = 0;
   return out;
@@ -147,97 +147,86 @@ test("every positions table fits a phone, with its longest names", async (t) => 
   assert.deepEqual(wrong, []);
 });
 
-/** After every paint: whether the heading's words show, and whether each stands
- *  over its column. */
-const watch = () => {
-  window.frames_ = [];
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = () => {
-    const words = document.querySelector(".dt-phone-words");
-    const cells = document.querySelector("[data-dt-frame] tbody > tr")?.children;
-    if (words?.checkVisibility() && cells) {
-      const lefts = (list) => [...list].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
-      const at = lefts(cells).filter((r) => r.width > 1);
-      const placed = lefts(document.querySelectorAll("[data-dt-phone-label]")).every(
-        (r, i) => Math.abs(r.left - at[i].left) < 1,
-      );
-      window.frames_.push({ shown: getComputedStyle(words).opacity === "1", placed });
-    }
-    requestAnimationFrame(() => port2.postMessage(0));
-  };
-  requestAnimationFrame(() => port2.postMessage(0));
-};
-const frames = (page) =>
-  page.evaluate(async () => {
-    await new Promise((r) => setTimeout(r, 200));
-    return window.frames_.splice(0);
-  });
-
-test("a phone's headings show in place, or after a second where nothing places them", async (t) => {
+test("a phone's headings stand over their columns before any script runs", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("Chromium does not start here");
   t.after(() => browser.close());
   const [css, js] = await Promise.all([stylesheet(["../components/shared"]), bundle("positions-table-phone.dom.tsx")]);
   const html = (body) =>
     `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${body}</body></html>`;
-  const script = `<div id="root"></div><script src="/bundle.js"></script>`;
   const viewport = { width: 390, height: 844 };
-  const { page } = await openPage(browser, { html: html(script), js, viewport });
-  const served = `<div id="served">${await page.evaluate(() => window.probe.markup("aave-v3"))}</div>`;
-
-  // No script: hidden at the row's height, then shown inside about a second.
+  const { page } = await openPage(browser, {
+    html: html(`<div id="root"></div><script src="/bundle.js"></script>`),
+    js,
+    viewport,
+  });
+  const served = await page.evaluate(() => window.probe.markup("aave-v3"));
   const still = (await openPage(browser, { html: html(served), viewport })).page;
-  const words = () =>
-    still.evaluate(() => {
-      const e = document.querySelector(".dt-phone-words");
-      return {
-        opacity: getComputedStyle(e).opacity,
-        tall: document.querySelector("[data-dt-phone-head]").offsetHeight,
-        at: e.getAnimations()[0]?.currentTime ?? null,
-        header: document.querySelectorAll("[data-positions-table] thead th").length > 5,
-      };
-    });
-  const before = await words();
-  if (before.at < 1000) assert.equal(before.opacity, "0", "hidden until placed");
-  assert.equal(before.tall, 36);
-  assert.ok(before.header, "a screen reader has the table's headings");
-  await still.waitForTimeout(1100);
-  assert.deepEqual(await words(), { opacity: "1", tall: 36, at: null, header: true });
+  const s = await still.evaluate(scrolled);
+  assert.ok(s.more > 0 && s.labels.length > 5);
+  assert.deepEqual(s.labels, s.cells);
+});
 
-  // The script takes the page over: shown from the frame they are placed in.
-  const live = (await openPage(browser, { html: html(served + script), js, viewport })).page;
-  await live.evaluate(watch);
-  await frames(live);
-  await live.evaluate(() => window.probe.hydrate("aave-v3"));
-  const taken = await frames(live);
-  assert.ok(taken.length > 3 && taken.at(-1).shown);
-  assert.deepEqual(
-    taken.filter((f) => f.shown && !f.placed),
-    [],
-    "never shown out of place",
-  );
+/** The headings drawn, by column, and the table's sideways place. */
+const headings = () => ({
+  at: document.querySelector("[data-dt-frame]").scrollLeft,
+  over: document.documentElement.scrollWidth - innerWidth,
+  sorted: window.probe.sorted,
+  heads: [...document.querySelectorAll("[data-dt-frame] thead th")]
+    .filter((e) => e.checkVisibility())
+    .map((e) => ({
+      col: e.dataset.phoneCol ?? e.innerText.replace(/[▲▼]/, "").trim(),
+      width: e.getBoundingClientRect().width,
+      sort: e.getAttribute("aria-sort"),
+      press: e.querySelector("button")?.offsetHeight ?? 0,
+    })),
+});
 
-  // A filter's new rows, a table drawn again, and a turn of the phone: no frame without them.
-  await page.evaluate(watch);
-  const steps = {
-    "the first table": () => page.evaluate(() => window.probe.render("aave-v3")),
-    "fewer rows": () => page.evaluate(() => window.probe.render("aave-v3", 1)),
-    "a table drawn again": () => page.evaluate(() => window.probe.redraw("aave-v3")),
-    "a narrow phone turned": async () => {
-      await page.setViewportSize({ width: 360, height: 568 });
-      await page.setViewportSize({ width: 568, height: 360 });
-    },
-    "a turn past 640": () => page.setViewportSize({ width: 844, height: 390 }),
-    "the turn back": () => page.setViewportSize(viewport),
-  };
-  for (const [name, act] of Object.entries(steps)) {
-    await act();
-    const seen = await frames(page);
-    if (name !== "a turn past 640") assert.ok(seen.length > 3, `${name}: frames were drawn`);
-    assert.deepEqual(
-      seen.filter((f) => !f.shown || !f.placed),
-      [],
-      `${name}: shown and in place in every frame`,
-    );
+test("a heading sorts by its column's figure, and nothing moves", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("Chromium does not start here");
+  t.after(() => browser.close());
+  const [css, js] = await Promise.all([stylesheet(["../components/shared"]), bundle("positions-table-phone.dom.tsx")]);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+  const { page } = await openPage(browser, { html, js, viewport: { width: 390, height: 844 } });
+  const names = (await page.evaluate(() => window.probe.names)).filter((n) => !CARDS.has(n));
+  for (const width of [390, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const name of names) {
+      await page.evaluate((n) => window.probe.sort(n), name);
+      await page.waitForFunction(() => document.querySelector("[data-wallet-label=name]"));
+      const rest = await page.evaluate(headings);
+      const buttons = page.locator("[data-dt-frame] thead th button:visible:not([data-heading-tip] *)");
+      const sorts = rest.heads.filter((h) => h.press);
+      assert.ok(sorts.length > 0, `${name} ${width}: no heading sorts`);
+      assert.ok(rest.heads.every((h) => !h.sort));
+      assert.equal(rest.over, 0, `${name} ${width}: the page is as wide as the screen`);
+      if (width === 390)
+        assert.ok(
+          sorts.every((h) => h.press === 44),
+          `${name}: a heading as tall as a press`,
+        );
+      for (const [i, { col }] of sorts.entries()) {
+        for (const order of ["desc", "asc"]) {
+          await buttons.nth(i).scrollIntoViewIfNeeded();
+          const { at } = await page.evaluate(headings);
+          await buttons.nth(i).click();
+          const now = await page.evaluate(headings);
+          const place = `${name} ${width}: ${col} ${order}`;
+          assert.equal(now.sorted.order, order, place);
+          assert.equal(now.at, at, `${place}: the sideways place`);
+          const marked = now.heads.filter((h) => h.sort);
+          assert.equal(marked.length, 1, `${place}: one heading has the caret`);
+          // An amount's heading and its dollars' set one sort.
+          assert.equal(marked[0].col.replace("-usd", ""), col.replace("-usd", ""), place);
+          assert.equal(marked[0].sort, `${order}ending`, place);
+          assert.deepEqual(
+            now.heads.map((h) => h.width),
+            rest.heads.map((h) => h.width),
+            `${place}: no column moves`,
+          );
+        }
+      }
+    }
   }
 });

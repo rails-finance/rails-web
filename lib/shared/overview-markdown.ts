@@ -17,7 +17,7 @@ const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
  *  stands as drawn. */
 export function exactText(drawn: string, { exact, symbol }: DrawnFigure): string {
   const m = /^([+\-−–]?)(<?)([+\-−]?)(\$?)([\d,]+(?:\.\d+)?)([KMBT]?)(?![\w.])(.*)$/.exec(drawn);
-  const plain = exact.replace(/,/g, "");
+  const plain = exact.replace(/,/g, "").replace(/^\u2212/, "-");
   if (!m || /^\s*%/.test(m[7]) || !/^[+-]?\d+(\.\d+)?$/.test(plain)) return drawn;
   const [, lead, under, inner, dollar, digits, scale, rest] = m;
   const value = Math.abs(Number(plain));

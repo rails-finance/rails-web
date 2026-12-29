@@ -6,11 +6,12 @@
 // not read is "not read".
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { heldSentence } from "@/lib/shared/csv-cover";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CHAINS } from "@/lib/shared/chains";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
-import { csvCell, isoDate } from "@/lib/shared/events-to-csv";
+import { isoDate } from "@/lib/shared/events-to-csv";
 import {
   fitRows,
   notesMarkdown,
@@ -77,7 +78,7 @@ export interface WholeHistory {
 /** The page's own menu row takes these (`ExportMenuProps`). */
 export interface PositionExports {
   buildMarkdown: () => string;
-  buildCsv: () => string;
+  buildCsv: () => CsvFile;
   /** Read before `buildCsv`, which then writes what it answered. */
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
   events: BaseActivityEvent[];
@@ -89,10 +90,6 @@ const n = (v: number) => v.toLocaleString("en-US");
 
 const cell = (s: string) => s.replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "\\|");
 
-/** Text for a CSV cell. A token's symbol is whatever its contract answers, so a
- *  cell a spreadsheet would run as a formula is marked as text. */
-const textCell = (s: string) => (/^(\s*[=+\-@]|[\t\r])/.test(s) ? `'${s}` : s);
-
 function amountWords(a: MovedAmount): string {
   const what = `${a.symbol}${a.as ? ` ${a.as}` : ""}`;
   if (a.exact == null) return `${what}: ${a.missing ?? NOT_READ}`;
@@ -103,9 +100,10 @@ function amountWords(a: MovedAmount): string {
 const amountCsv = (a: MovedAmount): string =>
   a.exact == null ? amountWords(a) : `${a.symbol} ${a.sign ?? ""}${a.exact}${a.as ? ` ${a.as}` : ""}`;
 
-/** The amounts column's name, with the side its signs are counted from. */
-const amountsHead = (amounts: MovedAmount[], side: "position" | "wallet", minus: string): string =>
-  amounts.some((a) => a.sign) ? `Amounts (+ into the ${side}; ${minus} out of it)` : "Amounts";
+/** The amounts column's name, with the side its signs are counted from.
+ *  A CSV's has no sign after a semicolon, where a spreadsheet can start a cell. */
+const amountsHead = (amounts: MovedAmount[], side: "position" | "wallet", out: string): string =>
+  amounts.some((a) => a.sign) ? `Amounts (+ into the ${side}${out} out of it)` : "Amounts";
 
 /** What the history the page holds leaves out, and what its numbers count
  *  from; null where it holds all of it. */
@@ -197,7 +195,7 @@ function markdown(p: PositionExportsInput, most: number): string {
       const into = adds(e);
       return moved(e).map((a) => (a.sign ? { ...a, sign: into == null ? undefined : into ? "+" : "-" } : a));
     };
-    const head = amountsHead(rows.flatMap(amounts), adds ? "position" : "wallet", "−");
+    const head = amountsHead(rows.flatMap(amounts), adds ? "position" : "wallet", "; −");
     out.push(`| # | Date | Action | ${head} |${txHead()}`, `|---|------|--------|---------|${txRule()}`);
     for (const e of rows)
       out.push(
@@ -209,7 +207,7 @@ function markdown(p: PositionExportsInput, most: number): string {
   return out.join("\n");
 }
 
-function csv(p: PositionExportsInput): string {
+function csv(p: PositionExportsInput): CsvFile {
   const { tl, moved = movedByEvent } = p;
   const said = [cutSentence(p), p.listNote].filter(Boolean).join(" ");
   // What is missing stands where the older rows would.
@@ -224,11 +222,9 @@ function csv(p: PositionExportsInput): string {
     e.txHash,
     e.etherscanUrl,
   ]);
-  const amounts = amountsHead(tl.sortedEvents.flatMap(moved), "wallet", "-");
+  const amounts = amountsHead(tl.sortedEvents.flatMap(moved), "wallet", " and -");
   const head = ["#", "Date (UTC)", "Block", "Action", "Wallet", amounts, "Tx Hash", "Explorer"];
-  return [head, ...lead, ...rows]
-    .map((r) => r.map((v) => csvCell(typeof v === "string" ? textCell(v) : v)).join(","))
-    .join("\r\n");
+  return csvFile(head, [...lead, ...rows], "\r\n");
 }
 
 /** The ⋮'s export rows for the page. Both files are built at the press. */

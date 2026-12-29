@@ -120,6 +120,7 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
           }
         />
       }
+      identityText={identityText}
       positionNotice={
         <AlchemixPositionNotice
           live={live}

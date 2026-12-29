@@ -22,9 +22,14 @@ export const asksV4 = (protocol: UniProtocol, chainId: UniChainId): boolean =>
 const askV4 = (protocol: UniProtocol, chainId: UniChainId): Record<string, string> =>
   asksV4(protocol, chainId) ? { versions: "v3,v4" } : {};
 
-/** GET /api/at-block/<protocol>/position */
+/** GET /api/at-block/<protocol>/position. Ethereum's Uniswap V4 asks for a burned position too
+ *  (`burned=show`, ui-jobs 1230): a server that does not read the parameter answers it 404. */
 export const positionPath = (version: UniswapVersion, id: string, protocol: UniProtocol, chainId: UniChainId) =>
-  route(protocol, chainId, "position", { version, id });
+  route(protocol, chainId, "position", {
+    version,
+    id,
+    ...(protocol === "uniswap" && chainId === 1 && version === "v4" ? { burned: "show" } : {}),
+  });
 
 /** GET /api/at-block/<protocol>/pair; asks for V4 only for a V4 explorer's pair page. */
 export const pairPath = (a: string, b: string, protocol: UniProtocol, chainId: UniChainId, version?: UniswapVersion) =>

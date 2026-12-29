@@ -540,7 +540,11 @@ export default function AaveV3PositionDetail({
   });
   const levels = usePriceLevels(asking, Boolean(fixture) || levelsRead({ timeline: flowTimeline }));
   const flowValue = useFlowFocusValue(focusRoot, flowTimeline);
-  const flowFocus = useMemo(() => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom }), [flowValue, unheldFrom]);
+  const groups = told?.folders;
+  const flowFocus = useMemo(
+    () => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom, groups }),
+    [flowValue, unheldFrom, groups],
+  );
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
@@ -634,6 +638,13 @@ export default function AaveV3PositionDetail({
   // The configurator log the markdown export's "Protocol changes" section reads.
   const configLog = useExportConfigLog(market);
   const exportScope = markdownHistoryScope(historyWindow, aaveEvents, servedFolders);
+  const tell = tellAaveV3Event({
+    market,
+    neighbours: read.neighbours,
+    sharedBlocks: read.sharedBlocks,
+    readBefore: read.readBefore,
+    unlisted: unseenDebtOf(unlisted),
+  });
   const exportPage = () =>
     readExportPage(
       {
@@ -642,13 +653,7 @@ export default function AaveV3PositionDetail({
         drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
         missing: emodeChangesMissing(read.switchesRead),
       },
-      tellAaveV3Event({
-        market,
-        neighbours: read.neighbours,
-        sharedBlocks: read.sharedBlocks,
-        readBefore: read.readBefore,
-        unlisted: unseenDebtOf(unlisted),
-      }),
+      tell,
     );
   const exports = view
     ? aaveV3Exports({
@@ -786,6 +791,7 @@ export default function AaveV3PositionDetail({
       <UnseenDebtProvider debts={unlisted}>
         <AaveV3PositionPage
           liveOut={!chainSettled}
+          copies={{ tell, position: identityText }}
           positionNotice={cardView && <AaveV3AccountNotice view={cardView} chain={chain} settled={chainSettled} />}
           pastLine={aaveV3PastText(chain, cardView?.priceByAddress)}
           wallet={wallet}

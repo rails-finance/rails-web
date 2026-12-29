@@ -24,9 +24,11 @@ import { DEPOSIT_TOUCH_TIP } from "@/lib/liquity-v2/touch-words";
 import { spEventLabel, spEventSentences, spSenderSentence } from "@/lib/liquity-v2/sp-event-prose";
 import { LinkedAddress } from "@/components/shared/linked-address";
 import type { LiquityV2DepositEventRow } from "@/lib/sources/api/liquity-v2-sp";
-import { DEPOSIT_AFTER_FORMULA, spDepositSheet } from "./sp-sheet";
+import { spDepositAfterProv, spDepositSheet } from "./sp-sheet";
 import { SpTxTroves } from "./sp-tx-troves";
-import { useTxTroves } from "@/lib/liquity-v2/tx-troves";
+import { heldTxTroves, useTxTroves } from "@/lib/liquity-v2/tx-troves";
+import { txTrovesLine, txTrovesText } from "@/lib/liquity-v2/tx-troves-words";
+import { shortPositionId } from "@/lib/shared/position-name";
 import { liquityV2RedeemerHref, sentRedemption } from "@/lib/liquity-v2/redeemer-routes";
 
 const ZERO = BigInt(0);
@@ -229,14 +231,18 @@ export function LiquityV2DepositEventCard({
   if (tokens.length === 0) tokens.push({ symbol: S, address: SA });
 
   const cells: EventCellSpec[] = [
-    amountCell("deposit-after", "Deposit after", big(row.deposit_after), S, SA, {
-      kind: "derived",
-      pclass: "indexed",
-      summary:
+    amountCell(
+      "deposit-after",
+      "Deposit after",
+      big(row.deposit_after),
+      S,
+      SA,
+      spDepositAfterProv(
+        row,
         "Deposit after — the deposit after this operation, replayed from the operations: the deposit before it, less the loss, plus the change and the yield, less the yield claimed.",
-      formula: DEPOSIT_AFTER_FORMULA,
-      via: `GET ${dep.api}/stability-pool/timeline`,
-    }),
+        dep.api,
+      ),
+    ),
     ...(big(row.coll_gain_since) > ZERO
       ? [
           {
@@ -282,6 +288,17 @@ export function LiquityV2DepositEventCard({
     ledgers: { none: "A deposit's balance is the Deposit side's total.", standard: "S129" },
     price: { gas: depositorGas(row), prices: [] },
     explainer: { body: <Bullets row={row} coll={c} dep={dep} /> },
+    tell: () => {
+      const held = dep.id === "liquity-v2" ? heldTxTroves(row.tx_hash) : null;
+      const line = held && txTrovesLine(held);
+      return {
+        title: label,
+        sentences: [
+          ...spEventSentences(row, c, S),
+          ...(line ? [txTrovesText(line, (t) => `Trove ${shortPositionId(t.troveId)} (${t.collateralType})`)] : []),
+        ],
+      };
+    },
     learnMore: { off: "No learn-more modal is written for a Stability Pool deposit's events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;

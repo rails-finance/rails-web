@@ -319,20 +319,17 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
   out.served = [{ receipts: receiptsOf(h(TimelineRunCard, card)).map(said), sums: [formatUnitsExact(amount, 18)] }];
 }
 
-// ── The Economics lists ── No Alchemix V2 or Transmuter history is saved, so
-// each is made up, with amounts past a double's digits.
+// ── The lifetime figures of Alchemix V2 and the Transmuter ── No history of
+// either is saved, so each is made up, with amounts past a double's digits.
 {
-  const { ChainTruthTower } = await import("@/components/shared/chain-truth-tower");
   const { computeAlchemixV2Economics } = await import("@/lib/alchemix/v2-economics");
   const { computeTransmuterEconomics } = await import("@/lib/alchemix/transmuter-economics");
-  const values = (economics) => {
-    const [chart] = drawn(h(ChainTruthTower, { data: economics, collapseKey: null }), "DualTowerChart");
-    return [chart.left, chart.right]
-      .filter(Boolean)
-      .flatMap((t) =>
-        t.breakdownRows.map((r) => [r.label.replace(/\u00a0/g, " "), r.exact.replace(/,/g, "").split(" ")[0]]),
-      );
-  };
+  const values = ({ collateral, debt }) =>
+    [collateral, debt].flatMap((side) => [
+      ...(side.lifetimeInflowExact ? [["in", side.lifetimeInflowExact]] : []),
+      ...side.exited.map((l) => [l.flowLabel, l.exact]),
+      ...side.current.map((l) => [l.symbol, l.exact]),
+    ]);
   const amount = (raw) => ({ raw, formatted: Number(raw) / 1e18 });
   const log = (eventType, raw) => ({
     context: { protocol: "alchemix-v2", data: { eventType, raw } },
@@ -413,6 +410,15 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
       aggregates: [{ verb: "Repaid", value: 2.5, digits: "2.5e0", symbol: "GHO", provWhat: "Debt repaid" }],
     }),
   ).map(said);
+  // A SparkLend run of transfers with a liquidation's fee among them.
+  const withFee = {
+    ...{ ...card, count: 6, memberNoun: "transfer", spineIcon: "custody", tone: "neutral" },
+    named: { n: 5, also: { n: 1, noun: "liquidation fee" }, other: 0 },
+  };
+  out.withFee = receiptsOf(h(TimelineRunCard, withFee))[0].info;
+  out.withFeeAndOther = receiptsOf(
+    h(TimelineRunCard, { ...withFee, count: 8, named: { ...withFee.named, other: 2 } }),
+  )[0].info;
   out.rule = {
     said: receiptsOf(h(TimelineRunCard, card))[0].info.summary,
     one,

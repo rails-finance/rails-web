@@ -35,7 +35,7 @@ import { HeadingTip } from "@/components/shared/tip-label";
 import { positionName, shortPositionId } from "@/lib/shared/position-name";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisPaths, polarisDepositHref, polarisDepositNftUrl } from "@/lib/polaris/routes";
-import { big, type DepositLifetime, type DepositNow } from "@/lib/polaris/sp-loan-math";
+import { big, exactUnits, type DepositLifetime, type DepositNow } from "@/lib/polaris/sp-loan-math";
 import {
   spLiveProv,
   spPendingLossProv,
@@ -323,7 +323,7 @@ export function polarisDepositSlots(
       tip: `${s} liquidations have used from the deposit since the last deposit, withdrawal or claim, in exchange for the pETH pending. The next one writes it.`,
       asset: { symbol: s, address: deployment.contracts.markets[m].stable },
       value: (
-        <Prov info={spPendingLossProv(deployment, m)}>
+        <Prov info={spPendingLossProv(deployment, m, exactUnits(now.recorded), exactUnits(now.now))}>
           <RawFigure raw={now.pendingLoss} symbol={s} />
         </Prov>
       ),

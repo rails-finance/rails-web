@@ -57,7 +57,7 @@ import {
 } from "@/lib/shared/flows-pace";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { useEventPane } from "@/components/shared/event-pane";
-import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
+import { CTRL_GHOST, CTRL_FILLED } from "@/lib/shared/ui-grammar";
 
 /** The bars' plot over the time axis. */
 const PLOT_H = 80;
@@ -463,7 +463,7 @@ export function ProtocolActivityChart({
             onClick={() => setShown(!shown)}
             aria-expanded={shown}
             aria-controls={bodyId}
-            className={`${CTRL_GHOST} ${CTRL_OFF} h-8 shrink-0 gap-1.5 rounded-lg bg-sunken px-2.5 text-xs font-medium pointer-coarse:h-11`}
+            className={`${CTRL_GHOST} ${CTRL_FILLED} h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs font-medium pointer-coarse:h-11`}
             data-protocol-activity-toggle={shown ? "shown" : "hidden"}
           >
             {shown ? <X size={14} aria-hidden /> : <Plus size={14} aria-hidden />}

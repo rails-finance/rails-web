@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx; rails-ops
 // architecture/position-page.md): Sky's parts, from what the page has read.
 
+import { copiedCards, type EventTelling } from "@/components/shared/event-copy-context";
 import type { ReactNode } from "react";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import {
@@ -15,7 +16,6 @@ import { SKY_READ_AFTER } from "@/components/protocol/sky-savings/read-after";
 import { SkySavingsEventCard } from "@/components/protocol/sky-savings/sky-savings-event-card";
 import { isSkySavingsEvent } from "@/lib/shared/types/event-shape";
 import type { SkyPreviousEvent } from "@/lib/sky-savings/explainer-clauses";
-import { skySavingsExplorer } from "@/lib/sky-savings/explorer";
 import type { SkyLifetimeTotals } from "@/lib/sky-savings/flows";
 import { skyFlowsExplanation } from "@/lib/sky-savings/flows-explanation";
 import { skyFlowsContent } from "@/lib/sky-savings/learn-more";
@@ -33,6 +33,8 @@ export interface SkySavingsPositionPageProps extends Pick<PositionTimeline, "tl"
   flowTimeline: FlowTimeline | null;
   flowsRead: boolean;
   over: PositionFlows["over"];
+  /** An event in words, for its Copy for LLM. */
+  copies: EventTelling;
 }
 
 export function SkySavingsPositionPage({
@@ -45,6 +47,7 @@ export function SkySavingsPositionPage({
   flowTimeline,
   flowsRead,
   over,
+  copies,
   ...served
 }: SkySavingsPositionPageProps) {
   const timeline: PositionTimeline = {
@@ -53,9 +56,8 @@ export function SkySavingsPositionPage({
     liveWindow: { none: "Sky Savings has no rate-change cooldown.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: "sky-savings",
-    eventPage: (slot) => skySavingsExplorer.eventPage({ ...slot, holder: position.holder }),
     emptyLabel: "No sUSDS event names this address.",
-    renderCard: (event, meta) =>
+    renderCard: copiedCards(copies, (event, meta) =>
       isSkySavingsEvent(event) ? (
         <SkySavingsEventCard
           event={event}
@@ -64,6 +66,7 @@ export function SkySavingsPositionPage({
           previous={previousOf.get(event.id)}
         />
       ) : null,
+    ),
   };
   return (
     <PositionPage

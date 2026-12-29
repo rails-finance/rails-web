@@ -8,6 +8,7 @@ import { aaveV4PositionOwner } from "@/lib/aave-v4/other-owner";
 import { healthPairOf, heldHealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
 import type { AaveV4ExportPage } from "@/lib/aave-v4/spoke-to-markdown";
 import { EXPORT_SENTENCE_EVENTS, type ExportedEvent } from "@/lib/shared/export-sentences";
+import type { TellEvent } from "@/lib/shared/export-page";
 import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { underOverview } from "@/lib/shared/page-text";
 import { shortAddr } from "@/lib/shared/format-event";
@@ -30,11 +31,11 @@ function titleOf(e: AaveV4Event): string {
   return `${aaveV4T1Kind(e.context.data)}${other ? ` · for ${shortAddr(other)}` : ""}`;
 }
 
-/** The newest `EXPORT_SENTENCE_EVENTS` of the timeline's rows. */
-export function aaveV4ExportEvents(tl: AaveV4HeldTimeline): ExportedEvent[] {
-  return tl.rows.slice(-EXPORT_SENTENCE_EVENTS).map((row): ExportedEvent => {
-    if (!isAaveV4Event(row))
-      return { n: tl.numberOf(row), timestamp: row.timestamp, title: row.actionLabel, sentences: null };
+/** One of the timeline's rows in the page's sentences, for its copy and the position's. */
+export const tellAaveV4Event =
+  (tl: Omit<AaveV4HeldTimeline, "rows" | "numberOf">): TellEvent =>
+  (row) => {
+    if (!isAaveV4Event(row)) return null;
     const event = row as AaveV4Event;
     const ctx = event.context.data;
     // A collateral switch's card asks for no health factor.
@@ -49,12 +50,18 @@ export function aaveV4ExportEvents(tl: AaveV4HeldTimeline): ExportedEvent[] {
       debtLifeInterest: tl.debtLifeInterest?.get(event.id),
     });
     return {
-      n: tl.numberOf(event),
-      timestamp: event.timestamp,
       title: titleOf(event),
       sentences: aaveV4ExplanationRuns(prose).flatMap((run) => run.sentences.map((s) => s.text)),
       notLoaded: owner != null && read.status !== "ok",
     };
+  };
+
+/** The newest `EXPORT_SENTENCE_EVENTS` of the timeline's rows. */
+export function aaveV4ExportEvents(tl: AaveV4HeldTimeline): ExportedEvent[] {
+  const tell = tellAaveV4Event(tl);
+  return tl.rows.slice(-EXPORT_SENTENCE_EVENTS).map((row): ExportedEvent => {
+    const said = tell(row, new Set()) ?? { title: row.actionLabel, sentences: null };
+    return { n: tl.numberOf(row), timestamp: row.timestamp, ...said };
   });
 }
 

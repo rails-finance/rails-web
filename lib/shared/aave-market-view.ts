@@ -10,7 +10,7 @@
 // LT. No score, no risk valence; rows sort by size by default and the reader
 // re-sorts as they like.
 
-import { withoutWords } from "@/lib/shared/left-out";
+import { withoutOf, type LeftOut } from "@/lib/shared/left-out";
 import type { AaveMarketReserve } from "@/lib/api/fetch-aave-market-overview";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { assetClass, ASSET_CLASS_TITLE, type AssetClass } from "@/lib/aave-v4/asset-class";
@@ -162,7 +162,7 @@ export interface AaveMarketView {
   borrowedUsd: number;
   /** The reserves each total leaves out for want of an oracle price, on the
    *  markets whose totals name them (Ethereum's). */
-  leftOut: { supplied: string[]; borrowed: string[] };
+  leftOut: { supplied: LeftOut[]; borrowed: LeftOut[] };
   /** Whether both totals leave out the same reserves, so one can be measured
    *  against the other. */
   leftOutAlike: boolean;
@@ -265,7 +265,7 @@ export function marketSummaryText(view: AaveMarketView): string | null {
       ? `${c0.pct}% ${c0.label.toLowerCase()}, ${c1.pct}% ${c1.label.toLowerCase()}`
       : `${c0.pct}% ${c0.label.toLowerCase()}`;
   const out = view.leftOut.supplied;
-  const parts = [`Supply${out.length > 0 ? ` ${withoutWords(out)}` : ""} is ${classClause}.`];
+  const parts = [`Supply${out.length > 0 ? ` ${withoutOf(out)}` : ""} is ${classClause}.`];
 
   // Concentration — the smallest set of top reserves covering ≥80% of supply.
   const supplied = view.rows.filter((r) => r.suppliedUsd > 0);

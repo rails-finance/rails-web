@@ -9,7 +9,8 @@ const { PositionsTable } = await import("@/components/shared/positions-table");
 const { LIQUITY_V2_POSITIONS_TABLE: parts } = await import("@/components/protocol/liquity/positions-table");
 const { countLiquityV2, fetchLiquityV2Page } = await import("@/lib/liquity-v2/list-fetch");
 const { fetchTroves } = await import("@/lib/api/fetch-troves");
-const { LIQUITY_V2_LIST_DEFAULTS } = await import("@/lib/liquity-v2/list-filter-dimensions");
+const { liquityV2ListDimensions, LIQUITY_V2_LIST_DEFAULTS } = await import("@/lib/liquity-v2/list-filter-dimensions");
+const { decodeListFilters } = await import("@/lib/shared/list-filter");
 const { readTrovesFromBackend } = await import("@/lib/sources/api/troves-backend");
 
 const trove = (price, more = {}) => ({
@@ -46,6 +47,13 @@ await fetchLiquityV2Page(LIQUITY_V2_LIST_DEFAULTS, 1);
 await countLiquityV2(LIQUITY_V2_LIST_DEFAULTS);
 await fetchTroves({ limit: 1 });
 for (const q of ["livePrice=1", "livePrice=yes", ""]) await readTrovesFromBackend(new URLSearchParams(q));
+const sorted = asked.length;
+for (const link of ["sortBy=coll&sortOrder=asc", "sortBy=collUsd", "sortBy=debt&coll=100-"])
+  await fetchLiquityV2Page(
+    decodeListFilters(liquityV2ListDimensions(), new URLSearchParams(link), LIQUITY_V2_LIST_DEFAULTS),
+    1,
+  );
+const sorts = asked.splice(sorted).map((u) => [u.searchParams.get("sortBy"), u.searchParams.get("sortOrder")]);
 
 // The page reads a row whose price was read this many seconds before.
 const read = async (age) => {
@@ -69,6 +77,7 @@ process.stdout.write(
     closed: drawn(trove({ livePriceUsd: 4_000.5, livePriceAt: 1_798_431_480 }, { status: "closed" })),
     recent,
     old,
+    sorts,
     asked: asked.map((u) => u.searchParams.get("livePrice")),
   })}\n`,
   () => process.exit(0),

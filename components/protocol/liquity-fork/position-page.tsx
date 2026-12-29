@@ -5,6 +5,7 @@
 // Ebisu and Asymmetry. A fork is a `LiquityForkPage`, its names and reads,
 // written in its route's `trove-view.tsx`.
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import type { ReactNode } from "react";
 import {
   useLiquityForkTrove,
@@ -30,7 +31,6 @@ import { LiquityForkPositionNotice } from "@/components/protocol/liquity-fork/li
 import type { LiquityForkDeployment } from "@/components/protocol/liquity-fork/liquity-fork-event-card";
 import { useForkReadAfter } from "@/components/protocol/liquity-fork/read-after";
 import { forkRoomToBorrow, liquityForkPanelColumns } from "@/components/protocol/liquity-fork/liquity-fork-risk-slot";
-import { liquityForkExplorer } from "@/lib/liquity-fork/explorer";
 import { forkLastHolderProv } from "@/lib/liquity-fork/holder-provenance";
 import { tellForkEvent } from "@/lib/liquity-fork/export-events";
 import { troveWords } from "@/lib/liquity/event-templates";
@@ -176,23 +176,18 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
       </div>
     );
 
+  // The liquidation card's head reads whether its surplus was claimed.
+  const credited = surplus && t.liquidation ? { creditTx: t.liquidation.txHash, claimed: surplus.claimed } : null;
+  const noun = POSITION_NOUN[protocol];
+  const named = { market: fork.branch(symbol)?.symbol ?? symbol, noun, id: troveId };
+  const tell = tellForkEvent(fork.deployment, { is: fork.is, focus: flows.focus, surplus: credited });
+  const identityText = () => positionTitle(name, named);
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     retryHistory: t.tailFailed ? t.retry : undefined,
     csvExportCeiling: INDEX_ROW_CEILING,
     // The event card's persist prefix: a landed card opens on its first mount.
     persistKeyPrefix: protocol,
-    eventPage: (slot) =>
-      liquityForkExplorer.eventPage({
-        ...slot,
-        deployment: protocol,
-        collateralType,
-        troveId,
-        owner: view?.owner ?? null,
-        lastOwner: view?.lastOwner ?? null,
-        ownerEns: view?.ownerEns ?? null,
-        changedHands: view?.changedHands,
-      }),
     closed: view ? closed : undefined,
     liveWindow: t.cooldown,
     tl: withDelegateRateGlyph(t.tl),
@@ -200,7 +195,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
     folderRegister: LIQUITY_FORK_FOLDER_REGISTER,
     readFolderMembers: t.readFolderMembers,
     segments: t.segments,
-    renderCard: (event, meta) =>
+    renderCard: copiedCards({ tell, position: identityText }, (event, meta) =>
       isCollSurplusClaimEvent(event) ? (
         <CollSurplusClaimCard
           event={event}
@@ -212,14 +207,10 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
       ) : (
         fork.card(event, meta)
       ),
+    ),
   };
-  // The liquidation card's head reads whether its surplus was claimed.
-  const credited = surplus && t.liquidation ? { creditTx: t.liquidation.txHash, claimed: surplus.claimed } : null;
   const around = (list: ReactNode) => <CollSurplusCtx.Provider value={credited}>{list}</CollSurplusCtx.Provider>;
 
-  const noun = POSITION_NOUN[protocol];
-  const named = { market: fork.branch(symbol)?.symbol ?? symbol, noun, id: troveId };
-  const identityText = () => positionTitle(name, named);
   const title = positionName(named).text;
   const history = markdownHistoryScope(historyWindow, events, folders);
   const menu = view && (
@@ -250,10 +241,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
           history,
           readPage: () => {
             const told = withClaim({ events, history }, t.claimRow);
-            return readExportPage(
-              heldTimeline(told.events, told.history),
-              tellForkEvent(fork.deployment, { is: fork.is, focus: flows.focus, surplus: credited }),
-            );
+            return readExportPage(heldTimeline(told.events, told.history), tell);
           },
           scopeNote: exportScopeNote(historyWindow, events, "this Trove's whole history", folders),
         }),

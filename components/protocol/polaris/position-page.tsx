@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx). The route names it by
 // market and number, as a number is only unique within its market.
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { SavePositionRow } from "@/components/shared/saved-items";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
@@ -29,7 +30,6 @@ import { usePolarisCdp, type PolarisCdpSeed } from "@/hooks/usePolarisCdp";
 import type { PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { polarisPsmOutcome } from "@/lib/polaris/economics-explanation";
-import { polarisExplorer } from "@/lib/polaris/explorer";
 import { tellPolarisEvent } from "@/lib/polaris/export-events";
 import { curvePriceAtBlockProv, liveCurvePriceProv, liveMedianiserProv } from "@/lib/polaris/live-provenance";
 import { NATIVE_ETH } from "@/lib/polaris/peth-ledger";
@@ -174,6 +174,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
       </div>
     );
 
+  const identityText = () => positionTitle("Polaris", named);
   const timeline: PositionTimeline = {
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     retryHistory: t.tailFailed && t.noRecord?.retry !== false ? t.retry : undefined,
@@ -187,16 +188,7 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
     liveNotes: t.liveNotes,
     liveNotesPending: view?.status === "open" && !chainSettled,
     liveWindow: { none: "The latest reading states what changed since the last event.", standard: "S106" },
-    eventPage: (slot) =>
-      polarisExplorer.eventPage({
-        deployment: deployment,
-        ...slot,
-        market,
-        cdpId,
-        holder: t.summary?.owner ?? wallet,
-        lastHolder: closed && t.changedHands,
-      }),
-    renderCard: (event, meta) =>
+    renderCard: copiedCards({ tell: tellPolarisEvent(t.holders), position: identityText }, (event, meta) =>
       isPolarisEvent(event) ? (
         <PolarisEventCard
           event={event}
@@ -206,10 +198,10 @@ export function PolarisPositionPage(seed: PolarisCdpSeed) {
           holder={t.holders.get(event.id)}
         />
       ) : null,
+    ),
   };
   const focus = flows.read !== "failed" ? flows.focus : null;
 
-  const identityText = () => positionTitle("Polaris", named);
   const menu = view && (
     <DetailMenu
       pill={{ noun: named.noun }}

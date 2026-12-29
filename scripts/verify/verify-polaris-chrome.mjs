@@ -105,9 +105,9 @@ if (inPart("live")) {
       '1a. the markets page carries data-skel-section="page-table"',
       html.includes('data-skel-section="page-table"'),
     );
-    const stampIdx = html.search(/chain snapshot/i);
-    const stamp = stampIdx >= 0 ? html.slice(stampIdx, stampIdx + 400) : "";
-    const stampBlock = Number((/etherscan\.io\/block\/(\d+)/.exec(stamp) ?? [])[1]);
+    // The heading's block (sub-page-header.tsx), 0 where it prints none.
+    const stamp = /<a\b[^>]*data-block-ref[^>]*>/.exec(html)?.[0] ?? "";
+    const stampBlock = Number(/etherscan\.io\/block\/(\d+)/.exec(stamp)?.[1] ?? 0);
     const gap = Math.abs(stampBlock - Number(board.blockNumber));
     check(
       "1b. the stamp names a block within 20 of the board read in the same second",
@@ -291,7 +291,7 @@ async function readModalLinks(page) {
 }
 /** Press the "?" in `scope` until its modal shows: a press before hydration is lost. */
 async function openModalIn(scope, page) {
-  const btn = scope.locator('button[aria-label="Learn more"]').first();
+  const btn = scope.locator('button[aria-label^="Learn more"]').first();
   for (let i = 0; i < 6; i++) {
     await btn.click({ timeout: 5000 }).catch(() => {});
     const shown = await page
@@ -366,7 +366,8 @@ if (inPart("fixtures")) {
     if (
       check(
         "5b. liquidated: the Lifetime flows open their modal",
-        await openModalIn(page.locator(STANDING).first(), page),
+        // "Learn more" stands beside the copy button where the text is in the summary.
+        await openModalIn(page.locator(`${STANDING}, [data-standing-learn]`), page),
       )
     )
       await checkModal("the Lifetime flows", await readModalLinks(page), { fetches: inPart("live") });
@@ -474,14 +475,14 @@ if (inPart("live")) {
   {
     const page = await context.newPage();
     await page.goto(`${BASE}/sepolia/polaris/markets`, { waitUntil: "domcontentloaded", timeout: 180000 });
-    const btns = page.locator('button[aria-label="Learn more"]');
+    const btns = page.locator('button[aria-label^="Learn more"]');
     await btns.first().waitFor({ state: "visible", timeout: 60000 });
     // The board's loading state carries a hidden copy of each market card's
     // trigger for about a second after the first one shows; counted then, the
     // loop presses a button that has left the page.
     await page
       .waitForFunction(
-        () => [...document.querySelectorAll('button[aria-label="Learn more"]')].every((b) => b.checkVisibility()),
+        () => [...document.querySelectorAll('button[aria-label^="Learn more"]')].every((b) => b.checkVisibility()),
         null,
         { timeout: 60000 },
       )

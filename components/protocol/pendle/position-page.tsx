@@ -6,6 +6,7 @@
 // market; what the routers did not log is a row over it
 // (pendle-note-rows.tsx).
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo } from "react";
 import { Store } from "lucide-react";
 import { DetailMenu } from "@/components/shared/position-card";
@@ -22,10 +23,10 @@ import { pendleNoteRows } from "@/components/protocol/pendle/pendle-note-rows";
 import { usePendleReadAfter } from "@/components/protocol/pendle/read-after";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { eventId } from "@/lib/pendle/event-label";
-import { pendleActivities, pendleExplorer, pendleMoved } from "@/lib/pendle/explorer";
+import { pendleActivities, pendleMoved } from "@/lib/pendle/explorer";
 import { pendleFlows } from "@/lib/pendle/flow-timeline";
 import { marketName } from "@/lib/pendle/format";
-import { pendleExportEvents } from "@/lib/pendle/export-events";
+import { pendleExportEvents, tellPendleEvent } from "@/lib/pendle/export-events";
 import { pendleNotesMarkdown } from "@/lib/pendle/note-heads";
 import { pendleMarketHref, pendleWalletHref } from "@/lib/pendle/routes";
 import { positionClosed } from "@/lib/pendle/rules";
@@ -59,6 +60,7 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
   const expired = p.maturity.expired === true;
   const noun = POSITION_NOUN.pendle;
   const words = { market: marketName(t), noun, id: wallet };
+  const tell = tellPendleEvent((e) => byId.get(e.id), { tokens: t, meta });
   const identityText = () => positionTitle("Pendle", words);
   const name = positionName(words).text;
   const menu = (
@@ -100,8 +102,7 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
           uncounted: data.truncated ? "newer" : null,
           listNote: "The list holds router events only.",
           tables: () => pendleNotesMarkdown(p, data),
-          told: (notes) =>
-            pendleExportEvents(tl.sortedEvents, tl.eventNumberOf, (e) => byId.get(e.id), { tokens: t, meta }, notes),
+          told: (notes) => pendleExportEvents(tl.sortedEvents, tl.eventNumberOf, tell, notes),
         }),
       }}
       identityText={identityText}
@@ -117,9 +118,8 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
     liveWindow: { none: "A Pendle position has no rate-change cooldown.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: `pendle:${market}`,
-    eventPage: (slot) => pendleExplorer.eventPage({ ...slot, row: byId.get(slot.event.id)!, wallet, tokens: t, meta }),
     emptyLabel: "No router event names this wallet in this market.",
-    renderCard: (event, at) => {
+    renderCard: copiedCards({ tell, position: identityText }, (event, at) => {
       const row = byId.get(event.id);
       return row ? (
         <PendleEventCard
@@ -131,7 +131,7 @@ export function PendlePositionPage({ data, market }: { data: PendleWalletPositio
           eventNumber={at.eventNumber}
         />
       ) : null;
-    },
+    }),
   };
   return (
     // Focus (ui-jobs 557): the market is in focus when its PT, YT, SY, yield token or LP is.

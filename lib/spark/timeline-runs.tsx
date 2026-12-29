@@ -20,13 +20,17 @@ import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
 import { renderRunFolders } from "@/lib/shared/run-folders";
+import { getEventActionKey } from "@/lib/shared/event-filter-helpers";
 import { rowAmount, sumBySymbol } from "@/lib/shared/run-aggregates";
-import { AAVE_FAMILY_FOLDER_REGISTER } from "@/lib/shared/aave-family-folders";
+import { AAVE_FAMILY_FOLDER_REGISTER, LIQUIDATION_FEE } from "@/lib/shared/aave-family-folders";
 
 /** How a folder the INDEX served draws on this family — label, tone, spine
  *  glyph, corner mark. Shared with Aave V3, because SparkLend is an Aave V3
  *  fork and the index transcribes the two specs once for the same reason. */
 export const SPARK_FOLDER_REGISTER = AAVE_FAMILY_FOLDER_REGISTER;
+
+/** The Type menu's kinds a run of transfers holds. */
+const TRANSFER_KINDS = new Set(["transfer_in", "transfer_out", "liquidation_fee"]);
 
 // A keeper's liquidation sweep across a whale's reserves collects several
 // LiquidationCall rows back to back — passive/third-party events, so they
@@ -79,28 +83,26 @@ export const SPARK_TIMELINE_RUNS: TimelineRunSpec[] = [
   // Custody-scale wallets (spToken routers, wrappers) collect thousands of
   // back-to-back transfer rows — position moves, not the wallet's own Pool
   // activity, so consecutive transfers collapse into one expandable run.
+  // A withdrawal through the WETH gateway is filed under Withdraw, as the index
+  // files it, so it ends a run of transfers (ui-jobs 1314).
   {
-    match: (e) =>
-      isSparkEvent(e) && (e.context.data.eventType === "transfer_in" || e.context.data.eventType === "transfer_out"),
+    match: (e) => isSparkEvent(e) && TRANSFER_KINDS.has(getEventActionKey(e)),
     render: (run, meta) =>
       renderRunFolders(run, meta, (events, folder) => {
         const moves = events.filter(isSparkEvent);
-        const received = sumBySymbol(
-          moves
-            .filter((e) => e.context.data.eventType === "transfer_in")
-            .map((e) => ({
-              symbol: e.context.data.reserveSymbol,
-              amount: rowAmount(e.context.data.assetsDelta, e.context.data.origin?.amount, e.flows?.[0]),
-            })),
-        );
-        const sent = sumBySymbol(
-          moves
-            .filter((e) => e.context.data.eventType === "transfer_out")
-            .map((e) => ({
-              symbol: e.context.data.reserveSymbol,
-              amount: rowAmount(e.context.data.assetsDelta, e.context.data.origin?.amount, e.flows?.[0]),
-            })),
-        );
+        const sums = (kind: string) =>
+          sumBySymbol(
+            moves
+              .filter((e) => getEventActionKey(e) === kind)
+              .map((e) => ({
+                symbol: e.context.data.reserveSymbol,
+                amount: rowAmount(e.context.data.assetsDelta, e.context.data.origin?.amount, e.flows?.[0]),
+              })),
+          );
+        const received = sums("transfer_in");
+        const sent = sums("transfer_out");
+        const fees = sums(LIQUIDATION_FEE.key);
+        const feeCount = moves.filter((e) => getEventActionKey(e) === LIQUIDATION_FEE.key).length;
         const aggregates: RunAggregate[] = [
           ...[...received].map(([symbol, sum]) => ({
             verb: "Received",
@@ -114,12 +116,23 @@ export const SPARK_TIMELINE_RUNS: TimelineRunSpec[] = [
             symbol,
             provWhat: "spTokens transferred out",
           })),
+          ...[...fees].map(([symbol, sum]) => ({
+            verb: "Sent as liquidation fee",
+            ...sum,
+            symbol,
+            provWhat: "spTokens transferred to the treasury",
+          })),
         ];
         return (
           <TimelineRunCard
             key={folder.key}
             count={events.length}
             memberNoun="transfer"
+            named={{
+              n: events.length - feeCount,
+              also: { n: feeCount, noun: LIQUIDATION_FEE.noun },
+              other: 0,
+            }}
             aggregates={aggregates}
             tone="neutral"
             spineIcon="custody"

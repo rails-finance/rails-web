@@ -7,6 +7,7 @@
 // (`historyPlaced`); any other keeps balancer-position-page.tsx's card and
 // table.
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo, type ComponentProps } from "react";
 import { BookOpen } from "lucide-react";
 import { DetailMenu } from "@/components/shared/position-card";
@@ -25,7 +26,7 @@ import { useBalReadAfter } from "@/components/protocol/balancer/read-after";
 import { useShareValues, type ShareValuesRead } from "@/components/protocol/balancer/use-share-values";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { balChain } from "@/lib/balancer/chains";
-import { balActivity, balAdds, balMoved, balancerExplorer } from "@/lib/balancer/explorer";
+import { balActivity, balAdds, balMoved } from "@/lib/balancer/explorer";
 import { balFlows } from "@/lib/balancer/flow-timeline";
 import { balPosition } from "@/lib/balancer/position";
 import {
@@ -163,9 +164,8 @@ export function BalancerPosition({
       ? { none: "The answer holds every event of the wallet in this pool.", standard: "S109" }
       : { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: `${session}:${pool}:${wallet}`,
-    eventPage: (slot) => balancerExplorer.eventPage({ ...slot, e: byId.get(slot.event.id)!, p }),
     emptyLabel: "This wallet has never held BPT of this pool.",
-    renderCard: (event, at) => {
+    renderCard: copiedCards({ position: identityText }, (event, at) => {
       const e = byId.get(event.id);
       return e ? (
         <BalancerEventCard
@@ -177,7 +177,7 @@ export function BalancerPosition({
           eventNumber={at.eventNumber}
         />
       ) : null;
-    },
+    }),
   };
   return (
     <PositionReadProvider read={{ kind: "chain", block: r.head.block, at: r.head.time }}>

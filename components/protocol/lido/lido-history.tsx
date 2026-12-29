@@ -9,6 +9,9 @@
 // Over the rows: the list's cap, and that stETH logged no shares before 28 May
 // 2022 where a row predates them.
 
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionTitle } from "@/lib/shared/position-name";
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo } from "react";
 import type { ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
 import { CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
@@ -24,7 +27,7 @@ import {
 } from "@/lib/lido/history";
 import type { LidoStakes } from "@/lib/lido/stake-after";
 import { HISTORY } from "@/lib/lido/words";
-import { lidoEventHref, lidoExplorer } from "@/lib/lido/explorer";
+import { lidoEventHref } from "@/lib/lido/explorer";
 
 const NO_ROWS: LidoHistoryRow[] = [];
 
@@ -72,16 +75,6 @@ export function useLidoTimeline({
     displayItems: CHAIN_TRUTH_DISPLAY_ITEMS,
     emptyLabel: HISTORY.empty,
     eventHref: (id) => (byId.has(id) ? lidoEventHref(wallet, id, fixture) : null),
-    eventPage: (slot) => {
-      const found = byId.get(slot.event.id)!;
-      return lidoExplorer.eventPage({
-        ...slot,
-        wallet,
-        row: found.row,
-        kind: found.kind,
-        place: found.row === older ? "unplaced" : capped ? "unnumbered" : "numbered",
-      });
-    },
     notice:
       capped || before ? (
         <div className="space-y-1">
@@ -98,19 +91,22 @@ export function useLidoTimeline({
           )}
         </div>
       ) : undefined,
-    renderCard: (event, meta) => {
-      const found = byId.get(event.id);
-      return found && read ? (
-        <LidoTransferCard
-          row={found.row}
-          kind={found.kind}
-          read={read}
-          stake={stakes?.rows[found.i]}
-          id={event.id}
-          eventNumber={meta.eventNumber}
-          isLast={meta.isLast}
-        />
-      ) : null;
-    },
+    renderCard: copiedCards(
+      { position: () => positionTitle("Lido", { noun: POSITION_NOUN.lido, id: wallet }) },
+      (event, meta) => {
+        const found = byId.get(event.id);
+        return found && read ? (
+          <LidoTransferCard
+            row={found.row}
+            kind={found.kind}
+            read={read}
+            stake={stakes?.rows[found.i]}
+            id={event.id}
+            eventNumber={meta.eventNumber}
+            isLast={meta.isLast}
+          />
+        ) : null;
+      },
+    ),
   };
 }

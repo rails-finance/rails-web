@@ -102,6 +102,8 @@ export interface DepositChainFigures {
 }
 
 export interface DepositNow {
+  /** deposits(depositor): the deposit the last touch recorded. */
+  recorded: bigint;
   /** getCompoundedLUSDDeposit. */
   now: bigint;
   /** recorded − now: burned since the last touch. */
@@ -116,10 +118,11 @@ export interface DepositNow {
 /** The pending figures from the chain read alone: the card's headlines, which
  *  stand whether or not the index has served the deposit's last touch. */
 export function depositNowFromChain(chain: DepositChainFigures): DepositNow {
-  const now = big(chain.compoundedRaw);
+  const [recorded, now] = [big(chain.recordedRaw), big(chain.compoundedRaw)];
   return {
+    recorded,
     now,
-    pendingLoss: max0(big(chain.recordedRaw) - now),
+    pendingLoss: max0(recorded - now),
     pendingEth: big(chain.ethGainRaw),
     pendingLqty: big(chain.lqtyGainRaw),
   };

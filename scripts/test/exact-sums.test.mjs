@@ -1,4 +1,4 @@
-// A timeline group's sums and the Economics lists state every digit the
+// A timeline group's sums and Alchemix's lifetime figures state every digit the
 // amounts they add up hold. Each family's saved histories
 // (scripts/verify/fixtures) are drawn as groups, and the card's receipts are
 // read against the sums of the events' integers.
@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { lists, rule, price, noDecimal, ...families } = JSON.parse(
+const { lists, rule, price, noDecimal, withFee, withFeeAndOther, ...families } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -35,7 +35,7 @@ const HELD = {
   liquityV2: 2,
   maple: 8,
   aaveV3: 14,
-  sparkLend: 13,
+  sparkLend: 12,
   frankencoin: 4,
   compoundV3: 8,
   liquityV1: 2,
@@ -88,6 +88,12 @@ test("an amount that does not read is counted as left out of its sum", () => {
   assert.equal(rule.noRaw, 1.5, "an origin with no integer is no zero");
 });
 
+test("a sum over transfers and a liquidation's fee says how many of each", () => {
+  assert.match(withFee.summary, /The total over the 5 transfers and 1 liquidation fee in this row\./);
+  assert.match(withFee.inputs[0].value, /^5 transfers and 1 liquidation fee, /);
+  assert.match(withFeeAndOther.inputs[0].value, /^5 transfers and 1 liquidation fee \+ 2 other, /);
+});
+
 test("a group with an event's amount not read states no effective price", () => {
   const priced = (formulas) => formulas.filter((f) => f.includes("÷")).length;
   assert.equal(priced(price.whole), 1);
@@ -102,17 +108,17 @@ test("digits that are no plain decimal leave the receipt to the number", () => {
   );
 });
 
-test("the Economics lists state the integers' sums", () => {
+test("Alchemix V2's and the Transmuter's lifetime figures state the integers' sums", () => {
   assert.deepEqual(lists.alchemixV2, [
-    ["Deposited (all time)", "2469.135780246913578024"],
+    ["in", "2469.135780246913578024"],
     ["DAI", "2469.135780246913578024"],
-    ["Minted (all time)", "4000.000000000000000008"],
+    ["in", "4000.000000000000000008"],
     ["Burned", "2000.000000000000000004"],
     ["Repaid", "1000.000000000000000001"],
     ["alUSD", "1000.000000000000000003"],
   ]);
   assert.deepEqual(lists.transmuter, [
-    ["Deposited (all time)", "5000.000000000000000009"],
+    ["in", "5000.000000000000000009"],
     ["Vested", "4000.000000000000000007"],
     ["Returned", "1000.000000000000000002"],
     ["myt", "4000.000000000000000005"],

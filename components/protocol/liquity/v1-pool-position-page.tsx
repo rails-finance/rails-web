@@ -5,6 +5,7 @@
 // architecture/position-page.md): its parts, from what the page has read
 // (hooks/usePoolReads.ts).
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo, type ReactNode } from "react";
 import type { ReadAfter } from "@/components/shared/chart-after";
 import type { ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
@@ -39,7 +40,7 @@ interface PoolRow {
 }
 
 export interface LiquityV1PoolPositionPageProps<Row extends PoolRow>
-  extends Pick<ChainTruthTimelineProps, "liveWindow" | "eventPage" | "renderCard"> {
+  extends Pick<ChainTruthTimelineProps, "liveWindow" | "renderCard"> {
   wallet: string;
   noun: string;
   /** The page's path, and its listing's. */
@@ -262,6 +263,7 @@ export function LiquityV1PoolPositionPage<Row extends PoolRow>({
         around={null}
         timeline={{
           ...cards,
+          renderCard: copiedCards({ position: identityText }, cards.renderCard),
           tl,
           closed: !open,
           boundary,

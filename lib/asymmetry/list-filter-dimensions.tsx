@@ -12,6 +12,7 @@
 // Transactions is a range over the row's txCount
 // (lib/shared/transactions-dimension.ts).
 
+import { collateralSortKeys } from "@/lib/liquity-fork/collateral-sort";
 import { matchesFormerHolder } from "@/lib/liquity-fork/former-holders";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { DEBT_SYMBOL, indexZombie } from "@/lib/asymmetry/asset-catalog";
@@ -148,7 +149,7 @@ export const ASYMMETRY_APPLY: ApplyConfig<AsymmetryTroveSummary> = {
     matchesFormerHolder(row, q),
   sort: {
     recent: (r) => r.lastActivityAt,
-    collateral: (r) => r.collateral,
+    collateral: collateralSortKeys,
     debt: (r) => r.debt,
     rate: (r) => r.interestRate,
   },

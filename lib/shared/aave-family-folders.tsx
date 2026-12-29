@@ -38,8 +38,14 @@ const LIQUIDATION: FolderRegisterEntry = {
   kindWord: "Liquidations",
 };
 
+/** SparkLend's index counts a transfer to the treasury as a liquidation's fee,
+ *  and the group's name counts it apart (ui-jobs 1317). Aave V3's counts say
+ *  `transfer_out` for one, so its groups name transfers alone. */
+export const LIQUIDATION_FEE = { key: "liquidation_fee", noun: "liquidation fee" };
+
 const TRANSFER: FolderRegisterEntry = {
   memberNoun: "transfer",
+  alsoKind: LIQUIDATION_FEE,
   tone: "neutral",
   spineIcon: "custody",
   muted: true,

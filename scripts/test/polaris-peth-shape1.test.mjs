@@ -32,11 +32,26 @@ const { sha256: before } = JSON.parse(
   readFileSync(path.join(REPO, "scripts/fixtures/polaris-peth/shape1-before.json"), "utf8"),
 );
 const sha = (s) => createHash("sha256").update(s).digest("hex");
+/** A head's amount and icon wrap under their label together (ui-jobs 1309): the span that holds them, taken out. */
+const amountUnheld = (s) => {
+  const row =
+    /<span class="inline-flex flex-wrap (items-center [^"]*)">((?:<span class="[^"]*">[^<]*<\/span>)?)<span class="inline-flex items-center gap-[^"]*">/;
+  for (let m = row.exec(s); m; m = row.exec(s)) {
+    const from = m.index + m[0].length;
+    const tag = /<(\/?)span\b[^>]*>/g;
+    tag.lastIndex = from;
+    let depth = 1;
+    let t;
+    while (depth > 0 && (t = tag.exec(s))) depth += t[1] ? -1 : 1;
+    s = `${s.slice(0, m.index)}<span class="inline-flex ${m[1]}">${m[2]}${s.slice(from, t.index)}${s.slice(tag.lastIndex)}`;
+  }
+  return s;
+};
 // The captures predate ui-jobs 876 and 879, which renamed Polaris's pools and
 // loans to the docs' "Earn Pool" and "Floor Loan". A row is compared with the
 // old names put back, so the rename is the only difference allowed.
 const beforeNames = (s) =>
-  withoutCopy(s)
+  amountUnheld(withoutCopy(s))
     .replaceAll("Floor Loan collateral", "Reserve-loan collateral")
     .replaceAll("Earn Pool gain", "Stability Pool gain")
     // 941: the routers wear capitals; 955 renamed the zap router the Swap router
@@ -51,6 +66,8 @@ const beforeNames = (s) =>
     // where they did by the screen's.
     .replaceAll('class="@container flex flex-col gap-2.5"', 'class="flex flex-col gap-2.5"')
     .replaceAll("gap-2.5 @md:grid-cols-2", "gap-2.5 sm:grid-cols-2")
+    // A lone panel takes the sheet's width (ui-jobs 1322).
+    .replaceAll('class="grid grid-cols-1 gap-2.5"', 'class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"')
     // The one-column sheet's classes name the sheet as well as the screen
     // (`sheet-one`, app/globals.css); on an event's page they read as these did.
     .replaceAll("sheet-one:", "max-sm:")
@@ -70,6 +87,16 @@ const beforeNames = (s) =>
     .replaceAll("/icons/tokens/eth.png", "/icons/tokens/weth.png")
     // An asset's popover button names what it opens (28 Dec 2026).
     .replaceAll(' aria-haspopup="dialog"', "")
+    // A control's hover took the page buttons' fill (ui-jobs 1227).
+    .replaceAll(
+      "hover:bg-[var(--page-button)] hover:text-foreground",
+      "hover:bg-[var(--surface-row-hover)] dark:hover:bg-rb-800 hover:text-foreground",
+    )
+    // A row's long word wraps before its date from 640px (ui-jobs 1115).
+    .replace(
+      '"flex min-h-6 min-w-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden lg:h-6 lg:shrink-0" data-t1-head',
+      '"flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-t1-head',
+    )
     // A cluster of icons names its assets for a position's copy (ui-jobs 1244).
     .replace(/ data-asset-cluster="[^"]*"/g, "")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter

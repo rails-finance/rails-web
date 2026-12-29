@@ -38,6 +38,7 @@ import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
 import { liquidationNext, pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
 import { fallTextTenths } from "@/lib/shared/price-fall";
+import { healthFactorProse } from "@/lib/shared/health-factor-text";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -223,9 +224,9 @@ export function MorphoPositionExplanation({
   if (hasDebt && hf != null) {
     const health =
       hf < 1
-        ? positionNodes("health_below", { hf: hf.toFixed(2) })
+        ? positionNodes("health_below", { hf: healthFactorProse(hf) })
         : drop != null
-          ? positionNodes("health_drop", { hf: hf.toFixed(2), coll_symbol: coll, drop: <H>{drop}</H> })
+          ? positionNodes("health_drop", { hf: healthFactorProse(hf), coll_symbol: coll, drop: <H>{drop}</H> })
           : null;
     if (health) bullets.push(bulletOf("risk", "health", health));
   }
@@ -639,7 +640,7 @@ export function MorphoOverviewNote({
       said.push([
         "health",
         <>
-          {positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })}
+          {positionNodes("health_below", { hf: healthFactorProse(chain.healthFactor) })}
           {copied}
         </>,
       ]);

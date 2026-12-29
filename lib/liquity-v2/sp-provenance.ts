@@ -7,6 +7,8 @@
 
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import type { SpLiquidationsNote } from "@/lib/shared/market-note";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
+import type { LiquityV2DepositStretch } from "@/lib/sources/api/liquity-v2-sp";
 import { BASE_CHAIN_ID } from "@/lib/shared/chains";
 import { LIQUITY_V2_SP, SP_DEPLOYMENTS, spPool, type SpDeployment } from "./sp-deployment";
 import type { TxTrove } from "./tx-troves-words";
@@ -80,7 +82,13 @@ export function spLiveProv(
 }
 
 /** The pending loss: the recorded deposit less the deposit now. */
-export function spPendingLossProv(branch: string, dep: SpDeployment = LIQUITY_V2_SP): Provenance {
+export function spPendingLossProv(
+  branch: string,
+  recorded: string,
+  now: string,
+  dep: SpDeployment = LIQUITY_V2_SP,
+): Provenance {
+  const S = dep.stable.symbol;
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -88,6 +96,10 @@ export function spPendingLossProv(branch: string, dep: SpDeployment = LIQUITY_V2
     summary: `${dep.stable.symbol} burned since the last event — the pool's deposits(depositor), the deposit recorded at the last event, less its getCompoundedBoldDeposit(depositor), both at the latest block. The next event writes it as the operation's deposit loss.`,
     contract: pool(branch, dep),
     formula: "deposits(depositor) − getCompoundedBoldDeposit(depositor)",
+    inputs: [
+      { label: `deposits(depositor), ${S}`, value: recorded, kind: "chain", pclass: "state" },
+      { label: `getCompoundedBoldDeposit(depositor), ${S}`, value: now, kind: "chain", pclass: "state" },
+    ],
     via: `${via(dep)} @ head`,
   };
 }
@@ -290,19 +302,24 @@ export function spLiqProvFor(dep: SpDeployment) {
     }) satisfies Provenance;
 
   return {
-    boldLost: (b: string, at: SpLiqCoords) =>
+    boldLost: (b: string, at: SpLiqCoords, before: string, after: string) =>
       replay(
         b,
         `${S} burned — the deposit's compounded ${S} before this liquidation less after it, replayed from the pool's P and scale at this Liquidation log.`,
         at,
-        { formula: "compounded before − compounded after" },
+        {
+          formula: "compounded before − compounded after",
+          inputs: [
+            { label: `compounded before, ${S}`, value: before, kind: "derived", pclass: "indexed" },
+            { label: `compounded after, ${S}`, value: after, kind: "derived", pclass: "indexed" },
+          ],
+        },
       ),
     collGained: (b: string, at: SpLiqCoords) =>
       replay(
         b,
-        `${b} gained — the deposit's ${b} gain after this liquidation less before it, replayed from the pool's S at this Liquidation log.`,
+        `${b} gained — the deposit's ${b} gain after this liquidation less before it, replayed from the pool's S at this Liquidation log. The page does not hold the two gains.`,
         at,
-        { formula: "collateral gain after − collateral gain before" },
       ),
     price: (b: string, at: SpLiqCoords) => ({
       kind: "chain" as const,
@@ -315,10 +332,10 @@ export function spLiqProvFor(dep: SpDeployment) {
     value: (b: string, at: SpLiqCoords, coll: string, price: string) =>
       replay(
         b,
-        `${b} gained, in ${S} — the ${b} this liquidation paid the deposit, valued at the liquidation's block price.`,
+        `${b} gained, in ${S} — the ${b} this liquidation paid the deposit, valued at the liquidation's block price and rounded down to 18 decimals.`,
         at,
         {
-          formula: `${b} gained × _price, rounded down to 18 decimals`,
+          formula: `${b} gained × _price, rounded down`,
           inputs: [
             { label: `${b} gained`, value: coll, kind: "derived", pclass: "indexed" },
             { label: `_price, ${S} per ${b}`, value: price, kind: "chain", pclass: "emitted" },
@@ -336,13 +353,15 @@ export function spLiqProvFor(dep: SpDeployment) {
     /** A column's sum over the period: between the two touches, or since the
      *  last touch for the open period. `column` is plural, `one` singular;
      *  `wrote`, the closing touch's block where that touch wrote the same amount. */
-    sum: (b: string, head: string, column: string, one: string, count: number, open = false, wrote?: string) =>
-      replay(
+    sum: (b: string, head: string, column: string, one: string, times: number[], open = false, wrote?: string) => {
+      const count = times.length;
+      return replay(
         b,
         `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${count} liquidations' ${column}`} ${open ? "since the last event" : "between the two events"}.${wrote ? ` The event at block ${Number(wrote).toLocaleString("en-US")} wrote the same amount.` : ""}`,
         null,
-        { formula: `Σ ${one}` },
-      ),
+        { formula: `Σ ${one}`, inputs: sumRowsOf(times, { of: "liquidations" }) },
+      );
+    },
     /** The closing touch's own figures, from its DepositOperation. */
     touchLoss: (b: string, txHash: string, block: string) =>
       spTouchProv(
@@ -386,6 +405,10 @@ export function spLiqProvFor(dep: SpDeployment) {
   };
 }
 
+/** When each of a period's liquidations stood, for its sums. */
+export const liquidationTimes = (s: Pick<LiquityV2DepositStretch, "liquidations">): number[] =>
+  s.liquidations.map((l) => Number(l.block_timestamp));
+
 /** A closed period's figure, for a line that lists the note: the net, or,
  *  where no liquidation falls between the touches, the BOLD the closing touch
  *  wrote as burned. */
@@ -397,7 +420,7 @@ export function spLiquidationsNoteProv(note: SpLiquidationsNote): Provenance {
   const n = note.stretch.liquidations.length;
   const to = note.stretch.to;
   if (n === 0 && to) return P.touchLoss(b, to.tx_hash, to.block_number);
-  return P.sum(b, "Net between the events", `nets in ${S}`, `net in ${S}`, n);
+  return P.sum(b, "Net between the events", `nets in ${S}`, `net in ${S}`, liquidationTimes(note.stretch));
 }
 
 /** A Trove the deposit's transaction acted on (ui-jobs 751): the branch

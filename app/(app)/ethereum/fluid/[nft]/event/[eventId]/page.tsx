@@ -51,13 +51,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// THIN: renders the exact same parent position page, same params — the
-// nested `event/[eventId]` segment sits inside the same `[nft]` layout, so
-// every provider still wraps it. `FluidPositionView` reads `useParams().eventId`
-// and draws the sub-nav and the event's card in page mode beside the shared
-// column (`ChainTruthTimeline`'s `eventPage`, ui-jobs 236). `params` here carries an extra `eventId`
-// key the parent's own `Props` type doesn't declare; passing the same promise
-// through is still structurally valid (the parent only reads `nft` off it).
+// THIN: renders the exact same parent position page, same params — the nested
+// `event/[eventId]` segment sits inside the same `[nft]` layout, so every
+// provider still wraps it. `FluidPositionView` reads `useParams().eventId` and
+// opens the position with that event chosen (lib/shared/event-landing.ts).
+// `params` here carries an extra `eventId` key the parent's own `Props` type
+// doesn't declare; passing the same promise through is still structurally valid
+// (the parent only reads `nft` off it).
 export default async function FluidEventPage({ params, searchParams }: Props) {
   return FluidPositionPage({ params, searchParams });
 }

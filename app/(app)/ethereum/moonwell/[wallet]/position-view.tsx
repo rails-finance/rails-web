@@ -57,7 +57,7 @@ import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddr } from "@/lib/shared/format-event";
 import type { MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
 import { moonwellExports } from "@/components/protocol/moonwell/moonwell-export-menu";
-import { moonwellExportPage } from "@/lib/moonwell/export-events";
+import { moonwellExportPage, tellMoonwellEvent } from "@/lib/moonwell/export-events";
 import { computeMoonwellCardCaptions, moonwellLifetimeWithOpening } from "@/lib/moonwell/economics";
 import { useMoonwellFlows, type MoonwellFixturePrices } from "@/hooks/useMoonwellFlows";
 import { moonwellClosingPrices } from "@/lib/moonwell/closing-prices";
@@ -352,6 +352,7 @@ export default function MoonwellPositionView({
   return (
     <UnseenDebtProvider debts={cardView ? unlistedOf(cardView, live, history) : []}>
       <MoonwellPositionPage
+        copies={{ tell: tellMoonwellEvent, position: identityText }}
         liveOut={!chainSettled}
         wallet={wallet}
         heading={topRow}

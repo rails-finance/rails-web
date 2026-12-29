@@ -47,6 +47,9 @@ function farmContract(c: UniReceiptContext) {
 }
 const positionCall = (c: UniReceiptContext) =>
   c.p.version === "v3" ? `positions(${c.p.id})` : `getPoolAndPositionInfo(${c.p.id})`;
+/** After the ticks' label on a burned position: they were read at the block before its burn, as the call answers
+ *  zero from then on. */
+const ticksAt = (c: UniReceiptContext) => (c.r.burned ? ` · block ${n(c.r.burned.block - 1)}` : "");
 const slot0 = (c: UniReceiptContext) => (c.p.version === "v3" ? "slot0()" : `getSlot0(${c.p.pool.slice(0, 10)}…)`);
 const insideCall = (c: UniReceiptContext) =>
   c.p.version === "v3"
@@ -86,7 +89,7 @@ export function priceDecimalsInputs(token0: UniToken, token1: UniToken): ProvInp
 
 /** The card's figures. */
 export function cardProv(
-  key: "price" | "holds" | "worth" | "uncollected" | "opened" | "range" | "cake",
+  key: "price" | "holds" | "worth" | "uncollected" | "opened" | "burned" | "range" | "cake",
   c: UniReceiptContext,
 ): Provenance {
   const { p, r } = c;
@@ -115,7 +118,7 @@ export function cardProv(
         formula: "Uniswap's amounts for liquidity L over [√Pa, √Pb] at √P",
         inputs: [
           chain(`${positionCall(c)} · liquidity`, r.liquidity),
-          chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+          chain(`tickLower, tickUpper${ticksAt(c)}`, `${r.tickLower}, ${r.tickUpper}`),
           chain(`${slot0(c)} · sqrtPriceX96`, r.now.sqrtPriceX96),
           derived(p.base.symbol, fig(p.holds.base)),
           derived(Q, fig(p.holds.quote)),
@@ -171,6 +174,15 @@ export function cardProv(
         contract: positionContract(c),
         via: historyVia(c),
       };
+    case "burned":
+      return {
+        kind: "chain",
+        pclass: "emitted",
+        source: { block: r.burned?.block ?? r.head.block },
+        summary: `Burned — the PositionManager's Transfer log to the zero address for token id ${p.id} ${historyWhere(c)} is at ${r.burned ? at(r.burned) : "no block"}, sent from ${r.owner}, the wallet that held it last.`,
+        contract: positionContract(c),
+        via: historyVia(c),
+      };
     case "cake": {
       const st = p.staked;
       return {
@@ -196,12 +208,12 @@ export function cardProv(
         kind: "derived",
         pclass: "state",
         source: head,
-        summary: `Range — the position's ticks ${r.tickLower} to ${r.tickUpper} from ${positionCall(c)}, and the pool's tick ${r.now.tick} at ${at(r.head)}; a tick's price is 1.0001^tick, scaled by the tokens' decimals.`,
+        summary: `Range — the position's ticks ${r.tickLower} to ${r.tickUpper} from ${positionCall(c)}${r.burned ? ` at block ${n(r.burned.block - 1)}, the one before its NFT was burned` : ""}, and the pool's tick ${r.now.tick} at ${at(r.head)}; a tick's price is 1.0001^tick, scaled by the tokens' decimals.`,
         contract: positionContract(c),
-        via: via(c, `block ${n(r.head.block)}`),
+        via: via(c, r.burned ? `blocks ${n(r.burned.block - 1)} and ${n(r.head.block)}` : `block ${n(r.head.block)}`),
         formula: "in range when tickLower ≤ tick < tickUpper",
         inputs: [
-          chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+          chain(`tickLower, tickUpper${ticksAt(c)}`, `${r.tickLower}, ${r.tickUpper}`),
           chain(`${slot0(c)} · tick`, String(r.now.tick)),
           derived(
             "low, high",
@@ -235,6 +247,8 @@ export function lineProv(key: RowKey, c: UniReceiptContext): Provenance | null {
       return partProv("withdrawals", "pool", c);
     case "minted":
       return c.p.opened ? cardProv("opened", c) : null;
+    case "burned":
+      return c.p.burned ? cardProv("burned", c) : null;
     case "price":
     case "move":
       return c.r.past ? partProv("range", "pool", c) : cardProv("price", c);
@@ -284,7 +298,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       const d = p.openedInWindow && !p.opened ? null : p.daysInRange;
       return {
         ...cardProv("range", c),
-        summary: `Range — the position's ticks ${r.tickLower} to ${r.tickUpper} against the pool's tick ${r.now.tick} at ${at(r.head)}${d ? `; the pool's tick was inside the range at ${d.inRange} of ${d.read} daily reads from block ${n(d.from)} to block ${n(d.to)}, ${dayGridPhrase(r.chainId)}, kept in rails-server's at-block store` : ""}.`,
+        summary: `Range — the position's ticks ${r.tickLower} to ${r.tickUpper}${r.burned ? ` read at block ${n(r.burned.block - 1)}, the one before its NFT was burned,` : ""} against the pool's tick ${r.now.tick} at ${at(r.head)}${d ? `; the pool's tick was inside the range at ${d.inRange} of ${d.read} daily reads from block ${n(d.from)} to block ${n(d.to)}, ${dayGridPhrase(r.chainId)}, kept in rails-server's at-block store` : ""}.`,
         inputs: [
           ...(cardProv("range", c).inputs ?? []),
           ...(d ? [derived("daily reads in range", `${d.inRange} of ${d.read}`)] : []),
@@ -396,7 +410,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
           via: via(c, `block ${n(r.head.block)}`),
           inputs: [
             chain("sqrtPriceX96", r.now.sqrtPriceX96),
-            chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+            chain(`tickLower, tickUpper${ticksAt(c)}`, `${r.tickLower}, ${r.tickUpper}`),
           ],
         };
       return {
@@ -550,7 +564,7 @@ export function v4EventProv(e: V4EventRow, events: readonly V4EventRow[], c: Uni
         "ModifyLiquidity · liquidityDelta",
         e.kind === "collect" ? "0" : `${e.kind === "increase" ? "" : "−"}${e.liquidity}`,
       ),
-      chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+      chain(`tickLower, tickUpper${ticksAt(c)}`, `${r.tickLower}, ${r.tickUpper}`),
       chain(`price · sqrtPriceX96 (${v.price.source})`, v.price.sqrtPriceX96),
       chain(`price · tick (${v.price.source})`, String(v.price.tick)),
       derived("amount0, amount1, raw", `${e.amount0}, ${e.amount1}`),
@@ -611,7 +625,7 @@ export function uniEventProv(
       formula: "Uniswap's amounts for liquidity L over [√Pa, √Pb] at √P; base amount × price + quote amount",
       inputs: [
         derived("liquidity after", e.after.liquidity),
-        chain("tickLower, tickUpper", `${r.tickLower}, ${r.tickUpper}`),
+        chain(`tickLower, tickUpper${ticksAt(c)}`, `${r.tickLower}, ${r.tickUpper}`),
         ...(e.price ? [derived(`price, ${Q} per ${B}`, fig(e.price.value))] : []),
         ...pair("held after", e.after.holds),
       ],

@@ -1097,14 +1097,15 @@ body {
     .spine-head-pad :has(> [data-t1-head]) {
       flex-wrap: wrap;
     }
-    .spine-head-pad [data-t1-head] {
-      height: auto;
-      min-width: 0;
-      min-height: 24px;
-      flex-shrink: 1;
-    }
     .spine-head-pad .spine-pill-word {
       white-space: normal;
+    }
+    /* A head of two clauses or more takes the line under its word, below the
+       stamp and the ⋮, so it has the row's whole width. */
+    .spine-head-pad [data-t1-head]:has([data-t1-word]) + :has(> [data-head-clause] ~ [data-head-clause]) {
+      flex: none;
+      width: calc(100% + var(--row-cols-w));
+      margin-right: calc(-1 * var(--row-cols-w));
     }
     .spine-cols {
       display: flex;
@@ -1524,23 +1525,22 @@ body {
   display: none;
 }
 
-/* Icon buttons */
+/* Icon buttons, with the page buttons' hover (PAGE_BUTTON_HOVER). */
 .btn-icon {
   @apply inline-flex items-center justify-center shrink-0 rounded-lg transition-colors;
   color: var(--text-muted);
-  &:hover {
-    color: var(--text-muted-hover);
-    background: var(--surface-hover);
+  /* A tap leaves no fill behind on a touch screen. */
+  @media (hover: hover) {
+    &:hover {
+      color: var(--foreground);
+      background: var(--page-button);
+    }
   }
 }
 
-/* The pane's help button, one of the page's buttons (PAGE_BUTTON_HOVER). */
+/* The pane's help button. */
 [data-event-pane] .btn-icon {
   border-radius: 9999px;
-}
-[data-event-pane] .btn-icon:hover {
-  color: var(--foreground);
-  background: var(--page-button);
 }
 
 /* Dropdown / popover containers */
@@ -2307,7 +2307,8 @@ label[for] {
 }
 .prov-operands {
   display: grid;
-  grid-template-columns: 9px max-content minmax(0, 1fr);
+  /* A long name wraps at half the width, so its amount keeps the rest. */
+  grid-template-columns: 9px fit-content(50%) minmax(0, 1fr);
   gap: 8px 12px;
   align-items: start;
 }
@@ -2326,6 +2327,7 @@ label[for] {
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--color-rb-500);
+  overflow-wrap: anywhere;
 }
 .prov-row-cell {
   display: flex;
@@ -2834,9 +2836,11 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
   table.dt > tbody > tr:has(+ tr[data-dt-cont]) > :is(td, th) {
     border-bottom-style: dashed;
   }
-  /* What a `:has()` rule restyles is named, never `*`: with `*` the browser
-     looks at every element again whenever the page's DOM changes, so on every
-     frame of a scroll that moves a chart. */
+  /* What a `:has()` rule restyles is named, never `*`, where its `:has()` reads
+     the rows around it: with `*` the browser looks at every element again
+     whenever the page's DOM changes, so on every frame of a scroll that moves a
+     chart. A rule on `:has(:focus-visible)` takes `*` at no such cost (measured,
+     ui-jobs 1123). */
   table.dt > tbody > tr:last-child > *,
   table.dt > tbody > tr:has(+ tr.hidden:last-child) > :is(td, th),
   table.dt > tbody > tr:has(+ tr[data-dt-drawer]:not(.hidden)) > :is(td, th),
@@ -3153,15 +3157,9 @@ table.dt-stacked.dt-compact {
     }
   }
 }
-@keyframes dt-phone-words {
-  from {
-    opacity: 0;
-  }
-}
 /* A phone's table that scrolls sideways (`DataTable phoneScroll` in a
    `PhoneScroll`): the frame runs to the screen's edges, its first column is
-   pinned, and its header row is `PhoneScroll`'s bar, which docks under the
-   page's heading. `data-moved`: columns lie under the pinned one, whose edge
+   pinned, and its header row scrolls with the rest. `data-moved`: columns lie under the pinned one, whose edge
    then shows. `data-more`: more columns to the right, which the fade says. */
 @media (width < 40rem) {
   .dt-phone-scroll {
@@ -3180,12 +3178,10 @@ table.dt-stacked.dt-compact {
     width: max-content;
     min-width: 100%;
   }
-  table.dt-scroll > thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  table.dt-scroll > thead > tr > * {
+    height: 2.75rem;
+    padding-block: 0;
+    border-bottom: 1px solid var(--edge-row-line);
   }
   table.dt-scroll > tbody > tr > * {
     height: 2.75rem;
@@ -3212,23 +3208,6 @@ table.dt-stacked.dt-compact {
   .dt-phone-scroll[data-moved] .dt-phone-pin {
     box-shadow: 1px 0 0 var(--edge-row-line);
   }
-  .dt-phone-head {
-    position: sticky;
-    top: var(--header-stuck-h, var(--site-stuck-h, 0px));
-    z-index: 5;
-    display: flex;
-    height: 2.25rem;
-    overflow-x: clip;
-    background-color: var(--background);
-    border-bottom: 1px solid var(--edge-row-line);
-  }
-  /* The heading's words wait for their places (`data-placed`), a second at most. */
-  .dt-phone-words {
-    animation: dt-phone-words 0s 1s backwards;
-  }
-  .dt-phone-scroll[data-placed] .dt-phone-words {
-    animation: none;
-  }
   .dt-phone-scroll::after {
     content: "";
     position: absolute;
@@ -3245,9 +3224,6 @@ table.dt-stacked.dt-compact {
   }
   /* An open tip stands over the pinned column and the fade. */
   .dt-phone-scroll :is(.dt-phone-pin, [data-reveal-tip]):has([data-reveal-tip-bubble]) {
-    z-index: 30;
-  }
-  .dt-phone-head:has([data-reveal-tip-bubble]) {
     z-index: 30;
   }
   .dt-phone-scroll:has([data-reveal-tip-bubble])::after {
@@ -4800,6 +4776,11 @@ html[data-dock-at="in"]:not([data-page-waits]) [data-feedback-button] {
 }
 [data-event-pane] [data-under-topline="alone"]:not(:empty) {
   margin-top: 0;
+}
+/* A sheet of one part has no tabs, so its lines follow it with no frame: they
+   start where its figures do. */
+[data-event-pane] [data-sheet] ~ [data-event-notes] {
+  padding-inline: 0;
 }
 [data-event-pane] :is([data-anatomy="T3"], [data-sheet]) {
   padding-left: 0;

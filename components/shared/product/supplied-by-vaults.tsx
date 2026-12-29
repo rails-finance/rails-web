@@ -13,6 +13,7 @@
 // the shells.
 
 import { useState, type ReactNode } from "react";
+import { csvFile } from "@/lib/shared/csv";
 import { ProvSection, SectionHeading, SectionMenu, type SectionMenuLink } from "@/components/shared/section-menu";
 import { LearnMore, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -38,8 +39,6 @@ const n = (v: number) => v.toLocaleString("en-US");
 
 /** Rows drawn before "Show all". */
 const FIRST_ROWS = 10;
-
-const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 function amountProv(read: SuppliedByRead, r: SuppliedByRow): Provenance {
   return stampServerRead(
@@ -95,21 +94,19 @@ export function SuppliedByVaults({
   const shown = all ? read.rows : read.rows.slice(0, FIRST_ROWS);
   const readBy = serverReadAt(read.head, read.block);
   const csv = () =>
-    [
-      ["vault", "name", "kind", "steward", "steward_role", "amount", "asset", "block"].join(","),
-      ...read.rows.map((r) =>
-        [
-          r.address,
-          csvCell(r.name),
-          csvCell(r.kind),
-          r.steward?.address ?? "",
-          r.steward?.role ?? "",
-          r.amount ? assetText(r.amount, a.decimals).replace(/,/g, "") : "",
-          a.symbol,
-          String(read.block),
-        ].join(","),
-      ),
-    ].join("\n");
+    csvFile(
+      ["vault", "name", "kind", "steward", "steward_role", "amount", "asset", "block"],
+      read.rows.map((r) => [
+        r.address,
+        r.name,
+        r.kind,
+        r.steward?.address ?? "",
+        r.steward?.role ?? "",
+        r.amount ? assetText(r.amount, a.decimals).replace(/,/g, "") : "",
+        a.symbol,
+        String(read.block),
+      ]),
+    );
   const markdown = () =>
     [
       `## Supplied by vaults: ${what}`,

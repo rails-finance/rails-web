@@ -14,7 +14,6 @@ import { AlchemixTerms } from "@/components/protocol/alchemix/alchemix-terms";
 import { AlchemixV2EventCard, type AlchemixV2Event } from "@/components/protocol/alchemix/v2-event-card";
 import type { AlchemistPositionState } from "@/hooks/useAlchemistPosition";
 import { formatDate } from "@/lib/date";
-import { alchemixExplorer } from "@/lib/alchemix/explorer";
 import { ALCHEMIX_FIRST_VIEW as W } from "@/lib/alchemix/first-view-words";
 import { alchemixLifetimeFlows } from "@/lib/alchemix/learn-more";
 import type { AlchemixDeployment } from "@/lib/alchemix/lines";
@@ -25,6 +24,7 @@ import {
   AlchemixReadingsInOrderContext,
   AlchemixUnderlyingContext,
 } from "@/lib/alchemix/readings-before";
+import { tellAlchemistEvent } from "@/lib/alchemix/export-events";
 import { withRiders } from "@/lib/alchemix/riding-transfers";
 import { isAlchemistEvent, isAlchemixV2Event } from "@/lib/shared/types/event-shape";
 import type { AlchemixPositionSummary } from "@/types/api/alchemix";
@@ -42,6 +42,8 @@ export interface AlchemixPositionPageProps extends Pick<LendingPageServed, "head
   ended: boolean;
   /** What bears on the position's risk now, and a read that failed. */
   positionNotice: ReactNode;
+  /** The position's name, for an event's copy. */
+  identityText: () => string;
 }
 
 export function AlchemixPositionPage({
@@ -50,6 +52,7 @@ export function AlchemixPositionPage({
   state,
   levels,
   ended,
+  identityText,
   ...page
 }: AlchemixPositionPageProps) {
   const { flows, live, mytSymbol, sym, underlyingDecimals, siblingsByTx, ridersByTx, alchemistEvents, coords } = state;
@@ -79,6 +82,7 @@ export function AlchemixPositionPage({
   return (
     <LendingPositionPage
       {...page}
+      copies={{ tell: tellAlchemistEvent(state), position: identityText }}
       focus={flows.focus}
       flows={{
         read: flows.read,
@@ -114,18 +118,6 @@ export function AlchemixPositionPage({
       // `AlchemixEventCard`'s persist prefix: a landed card opens on its first
       // mount.
       persistKeyPrefix="alchemix-v3"
-      eventPage={(slot) =>
-        alchemixExplorer.eventPage({
-          ...slot,
-          deployment,
-          kind: "alchemist",
-          lineName: position.lineDisplayName,
-          syntheticSymbol: sym,
-          id: position.tokenId,
-          owner: position.owner,
-          rows: alchemistEvents,
-        })
-      }
       notice={
         over ? (
           <p className="px-1 text-[11px] leading-relaxed text-rb-500" data-alchemix-ended-window="">

@@ -7,6 +7,8 @@
 // and the Lifetime flows (hooks/useLlamalendFlows.ts); the card's read starts
 // when it is opened.
 
+import { useCardRead } from "@/lib/shared/told-reads";
+import { CARD_READS, type ReadWords } from "@/lib/shared/card-reads";
 import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { blockName } from "@/lib/shared/grouped-blocks";
@@ -102,8 +104,9 @@ export function useLlamalendEventState(
   ctx: LlamalendContext,
   blockNumber?: number,
   wallet?: string,
+  words: ReadWords = CARD_READS.llamalendLoan,
 ): LlamalendEventState | null {
-  return useLlamalendEventStateRead(ctx, blockNumber, wallet) ?? null;
+  return useLlamalendEventStateRead(ctx, blockNumber, wallet, words) ?? null;
 }
 
 /** The same read, telling the two apart: undefined while it is on its way,
@@ -112,6 +115,7 @@ export function useLlamalendEventStateRead(
   ctx: LlamalendContext,
   blockNumber?: number,
   wallet?: string,
+  words: ReadWords = CARD_READS.llamalendLoan,
 ): LlamalendEventState | null | undefined {
   // A page fixture's cards read nothing: each takes the miss.
   const fixture = usePageFixture() != null;
@@ -127,6 +131,7 @@ export function useLlamalendEventStateRead(
       live = false;
     };
   }, [url]);
+  useCardRead(words, !url ? null : state?.url !== url ? "out" : state.value ? "held" : "failed");
   if (!url) return null;
   if (state?.url !== url) return undefined;
   return state.value;

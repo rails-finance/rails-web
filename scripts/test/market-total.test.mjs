@@ -26,13 +26,16 @@ const show = async (market, rows) => {
 
 for (const market of ["aave-v3", "spark"])
   test(`${market}: the total stays, and names the reserve it leaves out`, opts, async () => {
-    const got = await show(market, [WETH, USDC, ["OLD", 50, 0, null]]);
+    const got = await show(market, [WETH, USDC, ["OLD", 50, 0, null, "zero"]]);
     // OLD is supplied and not borrowed, so the borrowed total is whole.
     assert.deepEqual(got.beside, ["without OLD"]);
     assert.match(got.text, /\$4\.0M/);
-    assert.match(got.markdown, /- Supplied: \$4\.0M \(without OLD: no usable oracle price\)\n- Borrowed: \$1\.9M\n/);
+    assert.match(
+      got.markdown,
+      /- Supplied: \$4\.0M, without 1 reserve whose oracle price is 0 \(OLD\)\n- Borrowed: \$1\.9M\n/,
+    );
     assert.match(got.supplied, /over each reserve with an oracle price, of its supplied/);
-    assert.match(got.supplied, /No usable oracle price for OLD, so the dollar total leaves it out\./);
+    assert.match(got.supplied, /The dollar total leaves out 1 reserve whose oracle price is 0 \(OLD\)\./);
     assert.doesNotMatch(got.supplied, /every reserve/);
     assert.match(got.borrowed, /over every reserve on the Pool/);
   });
@@ -42,21 +45,21 @@ test("a market whose reserves all have a price says nothing more", opts, async (
   const got = await show("aave-v3", [WETH, USDC, ["EMPTY", 0, 0, null]]);
   assert.deepEqual(got.beside, []);
   assert.match(got.supplied, /over every reserve on the Pool/);
-  assert.doesNotMatch(got.supplied + got.text, /No usable oracle price/);
+  assert.doesNotMatch(got.supplied + got.text, /leaves out/);
 });
 
 test("more than three are counted beside the figure and named in the receipt", opts, async () => {
   const out = ["A1", "A2", "A3", "A4"].map((s) => [s, 5, 5, null]);
   const got = await show("aave-v3", [WETH, ...out]);
   assert.deepEqual(got.beside, Array(3).fill("without A1, A2 and 2 more"));
-  assert.match(got.supplied, /A1, A2, A3 and A4, so the dollar total leaves them out/);
+  assert.match(got.supplied, /leaves out 4 reserves with no usable oracle price \(A1, A2, A3 and A4\)\./);
 });
 
 test("with no price read at all there is no dollar total", opts, async () => {
-  const got = await show("aave-v3", [["WETH", 1000, 500, null]]);
+  const got = await show("aave-v3", [["WETH", 1000, 500, null, "unread"]]);
   assert.deepEqual(got.beside, ["without WETH", "without WETH"]);
   assert.doesNotMatch(got.text, /\$/);
-  assert.match(got.markdown, /- Supplied: — \(without WETH: no usable oracle price\)/);
+  assert.match(got.markdown, /- Supplied: —, without 1 reserve whose oracle price was not read \(WETH\)/);
 });
 
 test("Base's market reads as it did", opts, async () => {
@@ -106,7 +109,7 @@ test("utilization is not stated beside a side with no dollar total", opts, async
     assert.match(got.text, /Utili[sz]ation\s+—/i);
     assert.match(
       got.markdown,
-      /Borrowed: — .*\n- Utili[sz]ation: — \(not stated: it needs a dollar total on both sides/,
+      /Borrowed: —.*\n- Utili[sz]ation: — \(not stated: it needs a dollar total on both sides/,
     );
     assert.doesNotMatch(got.text, /share of the supply on loan/);
   }
@@ -115,10 +118,23 @@ test("utilization is not stated beside a side with no dollar total", opts, async
   assert.match(idle.text, /Utili[sz]ation\s+0%/i);
 });
 
-test("two reserves of one symbol are named once", opts, async () => {
+test("a price of 0 and one that was not read are counted apart", opts, async () => {
+  const got = await show("aave-v3", [
+    WETH,
+    ["A", 7, 7, null, "zero"],
+    ["B", 6, 0, null, "unread"],
+    ["C", 5, 0, null, "zero"],
+  ]);
+  const words = "2 reserves whose oracle price is 0 (A and C) and 1 whose oracle price was not read (B)";
+  assert.ok(got.supplied.includes(`The dollar total leaves out ${words}.`));
+  assert.ok(got.markdown.includes(`, without ${words}\n`));
+  assert.match(got.borrowed, /leaves out 1 reserve whose oracle price is 0 \(A\)\./);
+});
+
+test("two reserves of one symbol are both counted and named once", opts, async () => {
   const got = await show("aave-v3", [WETH, ["OLD", 5, 0, null], ["OLD", 7, 0, null]]);
   assert.deepEqual(got.beside, ["without OLD"]);
-  assert.match(got.supplied, /No usable oracle price for OLD, so the dollar total leaves it out/);
+  assert.match(got.supplied, /leaves out 2 reserves with no usable oracle price \(OLD\)\./);
 });
 
 const showPool = async (family, rows, out = []) => {
@@ -146,22 +162,39 @@ for (const [family, supplied, borrowed] of [
       [[], supplied, whole.markdown.match(/tion: (4\S+)/)[1]],
     );
     assert.match(whole.receipt, /every market\b/);
-    assert.doesNotMatch(whole.receipt + whole.text + whole.tips, /No usable oracle price|left out/);
+    assert.doesNotMatch(whole.receipt + whole.text + whole.tips, /leaves? out|left out/);
 
-    const both = await showPool(family, [WETH, USDC, ["OLD", 50, 20, null]], ["OLD"]);
+    const both = await showPool(
+      family,
+      [WETH, USDC, ["OLD", 50, 20, null, "zero"]],
+      [{ key: "2", symbol: "OLD", why: "zero" }],
+    );
     assert.deepEqual(both.beside, Array(3).fill("without OLD"));
     assert.deepEqual(
       [said(both, "Supplied"), said(both, "Borrowed")],
-      [`${supplied} (without OLD: no usable oracle price)`, `${borrowed} (without OLD: no usable oracle price)`],
+      [supplied, borrowed].map((x) => `${x}, without 1 market whose oracle price is 0 (OLD)`),
     );
     assert.equal(said(both, usage), `${said(whole, usage)} (without OLD)`);
-    const words = "No usable oracle price for OLD, so the dollar total leaves it out.";
+    const words = "The dollar total leaves out 1 market whose oracle price is 0 (OLD).";
     assert.ok(
       both.text.includes(words) &&
         both.receipt.endsWith(words) &&
         both.tips.filter((t) => t.includes(words)).length === 3,
     );
     assert.match(both.receipt, /each market with an oracle price/);
+  });
+
+  test(`${family}: a price of 0 and one that was not read are counted apart`, opts, async () => {
+    const got = await showPool(family, [
+      WETH,
+      ["A", 5, 5, null, "zero"],
+      ["C", 5, 5, null, "unread"],
+      ["B", 5, 5, null, "zero"],
+    ]);
+    const words = "2 markets whose oracle price is 0 (A and B) and 1 whose oracle price was not read (C)";
+    assert.ok(got.text.includes(`The dollar total leaves out ${words}.`));
+    assert.ok(said(got, "Supplied").endsWith(`, without ${words}`));
+    assert.equal(got.tips.filter((t) => t.includes(words)).length, 3);
   });
 
   test(`${family}: utilization is not stated where the two totals leave out different markets`, opts, async () => {
@@ -176,11 +209,14 @@ for (const [family, supplied, borrowed] of [
   });
 
   test(`${family}: with nothing priced there is no dollar total`, opts, async () => {
-    const got = await showPool(family, [["WETH", 1000, 500, null]]);
+    const got = await showPool(family, [["WETH", 1000, 500, null, "unread"]]);
     assert.doesNotMatch(got.text, /\$/);
     assert.deepEqual(
       [said(got, "Supplied"), said(got, usage)],
-      ["— (without WETH: no usable oracle price)", "— (not stated: it needs a dollar total on both sides)"],
+      [
+        "—, without 1 market whose oracle price was not read (WETH)",
+        "— (not stated: it needs a dollar total on both sides)",
+      ],
     );
   });
 

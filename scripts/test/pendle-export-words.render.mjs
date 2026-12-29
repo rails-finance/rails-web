@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { h, headSays, report, text } from "./export-words.mjs";
 
 const { PendleEventCard, PendleEventExplainer } = await import("@/components/protocol/pendle/pendle-event-card");
-const { pendleExportEvents } = await import("@/lib/pendle/export-events");
+const { pendleExportEvents, tellPendleEvent } = await import("@/lib/pendle/export-events");
 const { eventId } = await import("@/lib/pendle/event-label");
 
 const DIR = "scripts/fixtures/pendle-position-page/";
@@ -38,8 +38,7 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
       const [said] = pendleExportEvents(
         [event],
         () => 1,
-        () => row,
-        { tokens, meta: data.tokens },
+        tellPendleEvent(() => row, { tokens, meta: data.tokens }),
         new Set(),
       );
       const drawn = { row, tokens, meta: data.tokens, side: "wallet" };
@@ -53,13 +52,11 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
       if (!headSays(card, said.title)) unnamed.push(said.title);
     }
 }
-const none = { tokens: null, meta: {} };
 /** The number of an event the timeline does not number. */
 const [unnumbered] = pendleExportEvents(
   [{ id: "x", timestamp: 1, actionLabel: "Bought PT" }],
   () => 0,
-  () => undefined,
-  none,
+  tellPendleEvent(() => undefined, { tokens: null, meta: {} }),
   new Set(),
 );
 report(rows, { unnamed, unnumbered: unnumbered.n });

@@ -12,7 +12,7 @@
 // deposit has no liquidation and no limit.
 
 import { SHEET_NO_USD, SHEET_WORDS, type EventSheet, type SheetRow } from "@/components/shared/event-sheet";
-import type { Provenance } from "@/components/shared/provenance";
+import type { ProvInput, Provenance } from "@/components/shared/provenance";
 import { formatNumber } from "@/lib/utils/format";
 import { LIQUITY_V2_SP, spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import { exactUnits, sheetFigures, units } from "@/lib/liquity-v2/sp-math";
@@ -82,18 +82,39 @@ const saidOf = (TIPS: ReturnType<typeof tips>, key: keyof ReturnType<typeof tips
 
 const fmt = (raw: bigint) => formatNumber(units(raw < ZERO ? -raw : raw));
 const signedText = (raw: bigint) => `${raw < ZERO ? "−" : "+"}${fmt(raw)}`;
-const derived = (summary: string, formula: string): Provenance => ({ kind: "derived", summary, formula, via: formula });
 /** A figure the index replays (rails-server mig 491); the event emits none. */
-const replayed = (summary: string, formula: string, api: string): Provenance => ({
+const replayed = (summary: string, api: string, formula?: string, inputs?: ProvInput[]): Provenance => ({
   kind: "derived",
   pclass: "indexed",
   summary,
   formula,
+  inputs,
   via: `GET ${api}/stability-pool/timeline`,
 });
+const emitted = (label: string, raw: bigint): ProvInput => ({
+  label,
+  value: exactUnits(raw),
+  kind: "chain",
+  pclass: "emitted",
+});
+const indexed = (label: string, raw: bigint): ProvInput => ({
+  label,
+  value: exactUnits(raw),
+  kind: "derived",
+  pclass: "indexed",
+});
 
-export const DEPOSIT_AFTER_FORMULA = "deposit before − loss + change + yield − claimed";
-export const STASH_AFTER_FORMULA = "stash before + paid in − claimed";
+/** The deposit after an operation, from the row's figures. */
+export function spDepositAfterProv(row: LiquityV2DepositEventRow<string>, summary: string, api: string): Provenance {
+  const { last, burned, change, yieldPaid, yieldClaimed } = sheetFigures(row);
+  return replayed(summary, api, "deposit at the last event − loss + change + yield − claimed", [
+    indexed("deposit at the last event", last),
+    emitted("loss", burned),
+    emitted("change", change),
+    emitted("yield", yieldPaid),
+    emitted("claimed", yieldClaimed),
+  ]);
+}
 
 type Figure = NonNullable<SheetRow["amount"]>;
 const figure = (raw: bigint, text: string, symbol: string, address: string, info: Provenance): Figure => ({
@@ -123,7 +144,7 @@ export function spDepositSheet(row: LiquityV2DepositEventRow<string>, dep: SpDep
     depositCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: b(last, fmt(last), derived(said("depositLast"), "previous operation's deposit after")),
+      amount: b(last, fmt(last), replayed(said("depositLast"), dep.api)),
       tip: TIPS.depositLast,
     });
     if (burned > ZERO)
@@ -162,7 +183,7 @@ export function spDepositSheet(row: LiquityV2DepositEventRow<string>, dep: SpDep
     collCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: k(stashLast, fmt(stashLast), derived(said("stashLast"), "previous operation's stash after")),
+      amount: k(stashLast, fmt(stashLast), replayed(said("stashLast"), dep.api)),
       tip: TIPS.stashLast,
     });
     if (paid > ZERO)
@@ -199,13 +220,21 @@ export function spDepositSheet(row: LiquityV2DepositEventRow<string>, dep: SpDep
             ? {
                 key: "before",
                 label: SHEET_WORDS.before,
-                amount: b(before, fmt(before), derived(said("depositBefore"), "last event − burned + yield")),
+                amount: b(
+                  before,
+                  fmt(before),
+                  replayed(said("depositBefore"), dep.api, "deposit at the last event − burned + yield", [
+                    indexed("deposit at the last event", last),
+                    emitted("burned", burned),
+                    emitted("yield", yieldPaid),
+                  ]),
+                ),
                 tip: TIPS.depositBefore,
               }
             : undefined,
         rows: depositRows,
         total: SHEET_NO_USD,
-        totalAmount: b(after, fmt(after), replayed(said("depositTotal"), DEPOSIT_AFTER_FORMULA, dep.api)),
+        totalAmount: b(after, fmt(after), spDepositAfterProv(row, said("depositTotal"), dep.api)),
         totalTip: TIPS.depositTotal,
       },
       {
@@ -220,13 +249,28 @@ export function spDepositSheet(row: LiquityV2DepositEventRow<string>, dep: SpDep
             ? {
                 key: "before",
                 label: SHEET_WORDS.before,
-                amount: k(stashBefore, fmt(stashBefore), derived(said("stashBefore"), "last event + paid in")),
+                amount: k(
+                  stashBefore,
+                  fmt(stashBefore),
+                  replayed(said("stashBefore"), dep.api, "stash at the last event + paid in", [
+                    indexed("stash at the last event", stashLast),
+                    emitted("paid in", paid),
+                  ]),
+                ),
                 tip: TIPS.stashBefore,
               }
             : undefined,
         rows: collRows,
         total: SHEET_NO_USD,
-        totalAmount: k(stash, fmt(stash), replayed(said("stashTotal"), STASH_AFTER_FORMULA, dep.api)),
+        totalAmount: k(
+          stash,
+          fmt(stash),
+          replayed(said("stashTotal"), dep.api, "stash at the last event + paid in − claimed", [
+            indexed("stash at the last event", stashLast),
+            emitted("paid in", paid),
+            emitted("claimed", claimed),
+          ]),
+        ),
         totalTip: TIPS.stashTotal,
       },
     ],

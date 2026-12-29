@@ -12,6 +12,7 @@
 // (app/api/chain/compound/tx-sender: a UserOperationEvent naming the account);
 // the Bulker's address settles the other usual case (lib/compound/bulkers.ts).
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
@@ -156,7 +157,12 @@ const senderUrl = (txHash: string, account: string, chainId?: ChainId) =>
  *  transaction's receipt once, only where a third party sent a supply. */
 function useSmartAccount(enabled: boolean, txHash: string | undefined, account: string, chainId?: ChainId): boolean {
   const fixture = usePageFixture() != null;
-  const read = usePageRead(senders, fixture || !enabled || !txHash ? null : senderUrl(txHash, account, chainId));
+  const read = usePageRead(
+    senders,
+    fixture || !enabled || !txHash ? null : senderUrl(txHash, account, chainId),
+    false,
+    CARD_READS.compoundSender,
+  );
   return read.status === "ok" && read.value.smart;
 }
 

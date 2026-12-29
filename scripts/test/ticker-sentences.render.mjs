@@ -159,6 +159,17 @@ for (const [k, el] of Object.entries(parts))
     explanation: words(await draw(h(EventExplanation, null, el))),
     figure: words(await draw(el)),
   };
-process.stdout.write(JSON.stringify({ pages, shared, byAddress, unknown, kept, heading, rows, cardNotice }), () =>
-  process.exit(0),
+const { HealthFactorFigure } = await import("@/components/shared/health-factor-figure");
+const health = {};
+for (const [k, hf] of [
+  ["capped", 316.44],
+  ["plain", 1.62],
+])
+  health[k] = [
+    words(await draw(h(InSentence, null, h(HealthFactorFigure, { hf })))),
+    words(await draw(h(HealthFactorFigure, { hf }))).replace("&gt;", ">"),
+  ];
+process.stdout.write(
+  JSON.stringify({ pages, shared, health, byAddress, unknown, kept, heading, rows, cardNotice }),
+  () => process.exit(0),
 );

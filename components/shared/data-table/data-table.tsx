@@ -179,9 +179,13 @@ export function DataTableHead({ children }: { children: ReactNode }) {
   );
 }
 
-export function DataTableBody({ children }: { children: ReactNode }) {
+export function DataTableBody({ className, children }: { className?: string; children: ReactNode }) {
   const stacked = useContext(Stacked);
-  return <tbody role={stacked ? "rowgroup" : undefined}>{children}</tbody>;
+  return (
+    <tbody role={stacked ? "rowgroup" : undefined} className={className}>
+      {children}
+    </tbody>
+  );
 }
 
 /** A sort control for a header: the label and the direction's caret. Used by

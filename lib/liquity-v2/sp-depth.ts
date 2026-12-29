@@ -126,7 +126,7 @@ export function spShareProv(b: SpDepthBranch, block: number): Provenance {
 }
 
 /** A total across the three branches. */
-export function spTotalProv(what: "deposits" | "debt", block: number): Provenance {
+export function spTotalProv(what: "deposits" | "debt", branches: readonly SpDepthBranch[], block: number): Provenance {
   const call = what === "deposits" ? "getTotalBoldDeposits()" : "getEntireBranchDebt()";
   return {
     kind: "derived",
@@ -134,17 +134,27 @@ export function spTotalProv(what: "deposits" | "debt", block: number): Provenanc
       what === "deposits"
         ? `All three pools — the sum of each branch pool's getTotalBoldDeposits() at block ${at(block)}.`
         : `All three branches' debt — the sum of each TroveManager's getEntireBranchDebt() at block ${at(block)}.`,
-    formula: `Σ ${call} over WETH, wstETH, rETH`,
+    formula: branches.map((b) => b.symbol).join(" + "),
+    inputs: branches.map((b) => ({
+      label: `${b.symbol}, ${call}`,
+      value: String(boldUnits(what === "deposits" ? b.depositsRaw : b.debtRaw) ?? "—"),
+      kind: "chain",
+      pclass: "state",
+    })),
     source: { block },
   };
 }
 
 /** The three pools over the three branches' debt. */
-export function spTotalShareProv(block: number): Provenance {
+export function spTotalShareProv(deposits: number | null, debt: number | null, block: number): Provenance {
   return {
     kind: "derived",
     summary: `All pools ÷ all debt — the three pools' getTotalBoldDeposits() over the three branches' getEntireBranchDebt() at block ${at(block)}.`,
-    formula: "Σ getTotalBoldDeposits() ÷ Σ getEntireBranchDebt()",
+    formula: "all three pools ÷ all three branches' debt",
+    inputs: [
+      { label: "all three pools", value: String(deposits ?? "—"), kind: "derived", pclass: "state" },
+      { label: "all three branches' debt", value: String(debt ?? "—"), kind: "derived", pclass: "state" },
+    ],
     source: { block },
   };
 }

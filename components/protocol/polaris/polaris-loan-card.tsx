@@ -31,7 +31,7 @@ import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName, shortPositionId } from "@/lib/shared/position-name";
 import { FPETH, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
 import { polarisPaths, polarisLoanHref, polarisLoanNftUrl } from "@/lib/polaris/routes";
-import { big, type LoanLifetime } from "@/lib/polaris/sp-loan-math";
+import { big, exactUnits, type LoanLifetime } from "@/lib/polaris/sp-loan-math";
 import {
   loanAtFloorProv,
   loanCostProv,
@@ -51,6 +51,10 @@ export interface PolarisLoanNow {
   coll: bigint;
   debt: bigint;
   cost: bigint;
+  /** Borrowed less repaid, which `cost` is the debt less. */
+  netBorrowed: bigint;
+  /** The bonding curve's floorPrice(). */
+  floor: bigint;
   atFloor: bigint;
 }
 
@@ -300,7 +304,7 @@ export function polarisLoanSlots(
       label: "Cost so far",
       labelTip: "The fees the loan has been charged since it opened.",
       value: now ? (
-        <Prov info={loanCostProv(deployment)}>
+        <Prov info={loanCostProv(deployment, exactUnits(now.debt), exactUnits(now.netBorrowed))}>
           <RawFigure raw={now.cost} symbol={W.symbol} />
         </Prov>
       ) : null,
@@ -323,7 +327,7 @@ export function polarisLoanSlots(
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <TokenFigure symbol={W.symbol} address={deployment.contracts.tokens.weth}>
               <PanelFigure>
-                <Prov info={loanAtFloorProv(deployment)}>
+                <Prov info={loanAtFloorProv(deployment, exactUnits(now.coll), exactUnits(now.floor))}>
                   <RawFigure raw={now.atFloor} symbol={W.symbol} />
                 </Prov>
               </PanelFigure>

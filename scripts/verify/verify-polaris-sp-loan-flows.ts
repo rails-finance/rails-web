@@ -91,6 +91,7 @@ const near = (a: number, b: number, what: string) =>
 test("a deposit from its day rows states what it does from its rows, day by day", () => {
   // A pending figure on each line the live stop adds to.
   const now: DepositNow = {
+    recorded: BigInt("4180000000000000000"),
     now: BigInt("4100000000000000000"),
     pendingLoss: BigInt("80000000000000000"),
     pendingPeth: BigInt("1000000000000"),
@@ -199,6 +200,7 @@ test("the bars' how-to-read names each bar by its hue and its own label", () => 
 
 test("the deposit's and the loan's Held/Owed receipts stay in their tokens (ui-jobs 743)", () => {
   const now: DepositNow = {
+    recorded: BigInt("4180000000000000000"),
     now: BigInt("4100000000000000000"),
     pendingLoss: BigInt("80000000000000000"),
     pendingPeth: BigInt("1000000000000"),

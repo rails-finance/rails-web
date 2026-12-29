@@ -27,7 +27,6 @@ import {
   CTRL_ON,
   OVERLAY_HEADING,
   PAGE_BUTTON_HOVER,
-  PAGE_BUTTON_ON,
   SHARE_BUTTON,
 } from "@/lib/shared/ui-grammar";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -391,7 +390,7 @@ export function ToolsMenu({
                     `${PILL_NEUTRAL} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-10`
                   : glyph
                     ? // The heading's share button.
-                      `${SHARE_BUTTON} ${open ? PAGE_BUTTON_ON : `text-rb-500 ${PAGE_BUTTON_HOVER}`}`
+                      `${SHARE_BUTTON} ${open ? CTRL_ON : `text-rb-500 ${PAGE_BUTTON_HOVER}`}`
                     : `${CTRL_GHOST} ${open ? CTRL_ON : CTRL_OFF} relative h-7 w-7 justify-center rounded-md after:absolute after:-inset-2 after:content-['']`
           }
         >

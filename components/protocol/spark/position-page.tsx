@@ -21,7 +21,6 @@ import { useStateReadAfter } from "@/components/protocol/aave-v3/read-after";
 import { SparkEventCard } from "@/components/protocol/spark/spark-event-card";
 import type { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { sparkEconomicsContent, sparkEconomicsExplanation } from "@/lib/spark/economics-explanation";
-import { sparkExplorer } from "@/lib/spark/explorer";
 import { sparkFlowMarks } from "@/lib/spark/flows-timeline";
 import { isGatewayWithdrawal, sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
 import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
@@ -134,9 +133,6 @@ export function SparkPositionPage({
       }
       csvExportCeiling={null}
       persistKeyPrefix="spark"
-      eventPage={(slot) =>
-        sparkExplorer.eventPage({ ...slot, wallet, siblings: neighbours.get(slot.event.id)?.siblings })
-      }
       runs={SPARK_TIMELINE_RUNS}
       folderRegister={SPARK_FOLDER_REGISTER}
       renderCard={(event, meta) => {
