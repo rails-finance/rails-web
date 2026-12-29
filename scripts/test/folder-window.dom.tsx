@@ -218,7 +218,15 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   mount(count: number, paged: boolean, query = "", foot = false, loose = false, odd = false) {
     const t = (
       window as unknown as {
-        t: { asked: Asked[]; refused: string[]; fail: boolean; hang: boolean; held: (() => void)[] };
+        t: {
+          asked: Asked[];
+          refused: string[];
+          fail: boolean;
+          hang: boolean;
+          held: (() => void)[];
+          /** Set, a group's read is answered 429 with this wait, in seconds. */
+          busy?: number;
+        };
       }
     ).t;
     atFoot = foot ? count : 0;
@@ -255,6 +263,8 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       const ask = { folder: q.get("folder"), event: q.get("event"), cursor: q.get("cursor"), newer: q.has("newer") };
       t.asked.push(ask);
       if (t.hang) await new Promise<void>((go) => t.held.push(go));
+      if (t.busy != null)
+        return new Response('{"error":"Busy"}', { status: 429, headers: { "Retry-After": String(t.busy) } });
       if (t.fail) {
         t.fail = false;
         return new Response("{}", { status: 500 });

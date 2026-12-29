@@ -211,6 +211,8 @@ import {
 } from "@/lib/shared/timeline-segments";
 import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 import { TryAgain } from "@/components/shared/try-again";
+import { AskAgain } from "@/components/shared/ask-again";
+import { notYet, waitUntil, waitWords, type ReadWait } from "@/lib/shared/read-wait";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -947,6 +949,7 @@ function ServedFolderRow({
           name={name}
           count={left}
           status={status}
+          wait={state?.more?.wait}
           onRead={(pressed, wanted) => folders.more(folder, side, pressed, wanted)}
           onLate={onLate}
         />
@@ -958,6 +961,7 @@ function ServedFolderRow({
         name={name}
         left={left}
         status={status}
+        wait={state?.more?.wait}
         onRead={(pressed) => folders.more(folder, side, pressed)}
         onLate={onLate}
       />
@@ -973,7 +977,8 @@ function ServedFolderRow({
       range={matched == null && !memberPasses ? [folder.ordinalFirst, folder.ordinalLast] : undefined}
       status={state?.status === "error" ? "failed" : state ? "reading" : "idle"}
       why={state?.status === "error" && !state.again ? state.error : undefined}
-      onRead={(pressed, wanted) => (state?.again ? folders.again(folder) : folders.open(folder, wanted))}
+      wait={state?.wait}
+      onRead={(pressed, wanted) => (state?.again ? folders.again(folder, pressed) : folders.open(folder, wanted))}
       onLate={() => folders.late(folder)}
     />
   );
@@ -1024,7 +1029,8 @@ function ServedFolderRow({
       forceOpen={forceOpen || loose}
       onOpen={() => !given && !loose && folders.open(folder)}
       onLate={() => folders.late(folder)}
-      onRetry={state?.again ? () => folders.again(folder) : undefined}
+      onRetry={() => folders.again(folder, !isStepsPress())}
+      wait={!given && !loose && state?.again ? (state.wait ?? { why: "failed" }) : undefined}
       sheetMembers={part ? null : held && held.length <= GROUP_SHEET_MOST ? held.map(cardOf) : undefined}
       ends={folderEnds(folder, aave)}
       endCards={endCards}
@@ -1044,7 +1050,7 @@ function ServedFolderRow({
         ) : undefined
       }
       members={waits ? [waits] : pages && members ? [further("newer"), ...members, further("older")] : members}
-      error={!given && !loose && state?.status === "error" ? state.error : null}
+      error={!given && !loose && state?.status === "error" && !state.again ? state.error : null}
       stale={!given && state?.stale}
     />
   );
@@ -1091,6 +1097,7 @@ function GroupWait({
   range,
   status,
   why,
+  wait,
   onRead,
   onLate,
 }: {
@@ -1104,6 +1111,8 @@ function GroupWait({
   status: "idle" | "reading" | "failed";
   /** Why they cannot be asked for again. */
   why?: string;
+  /** Why they are not here, where they can be. */
+  wait?: ReadWait;
   onRead: (pressed: boolean, wanted?: () => boolean) => void;
   onLate: () => void;
 }) {
@@ -1171,19 +1180,15 @@ function GroupWait({
         className="sticky z-10 px-5 py-5 text-center text-sm text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
         style={{ "--spine-x": SPINE_X, top: "calc(var(--pane-strip-h, 0px) + 1rem)" } as CSSProperties}
       >
-        <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
+        <span className="bg-[var(--spine-ground,var(--background))] px-2">
           {status === "failed" ? (
             <>
-              {events.charAt(0).toUpperCase() + events.slice(1)} did not load.{" "}
-              {why ?? (
-                <button
-                  type="button"
-                  onClick={() => onRead(!isStepsPress())}
-                  className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-                >
-                  Try again
-                </button>
-              )}
+              <span role="status">
+                {events.charAt(0).toUpperCase() + events.slice(1)}{" "}
+                {wait && notYet(wait) ? "not read yet" : "did not load"}.{" "}
+                {why ?? (wait && notYet(wait) ? waitWords(wait) : null)}
+              </span>{" "}
+              {why == null && <AskAgain wait={wait} ask={() => onRead(!isStepsPress())} />}
             </>
           ) : status === "idle" ? (
             <>
@@ -1197,7 +1202,7 @@ function GroupWait({
               </button>
             </>
           ) : (
-            `Loading ${events}…`
+            <span role="status">Loading {events}…</span>
           )}
         </span>
       </p>
@@ -1233,6 +1238,7 @@ function GroupPageRow({
   name,
   left,
   status,
+  wait,
   onRead,
   onLate,
 }: {
@@ -1241,6 +1247,7 @@ function GroupPageRow({
   name: string;
   left: number;
   status: "idle" | "reading" | "failed";
+  wait?: ReadWait;
   /** `pressed`: by the reader; a step's press is the page's. */
   onRead: (pressed: boolean) => void;
   /** A step or a jump gave up waiting for them. */
@@ -1267,9 +1274,18 @@ function GroupPageRow({
       data-group-page-of={name}
       data-group-page-left={left}
     >
-      <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
+      <span className="bg-[var(--spine-ground,var(--background))] px-2">
         {status === "reading" ? (
-          "Loading…"
+          <span role="status">Loading…</span>
+        ) : status === "failed" && wait && notYet(wait) ? (
+          <>
+            <span role="status">
+              Not read yet:{" "}
+              {wait.why === "slow" ? "the server is slow" : wait.why === "busy" ? "the server is busy" : ""}
+              {wait.why === "spent" && `no reads left until ${waitUntil(wait)}`}.
+            </span>{" "}
+            <AskAgain wait={wait} ask={() => onRead(!isStepsPress())} />
+          </>
         ) : (
           <button
             type="button"
@@ -2677,7 +2693,8 @@ function ChainTruthTimelineBody({
     if (row.kind === "run") return { event: last(row.events) };
     const { folder } = row;
     const got = folders.stateOf(folder.responseId);
-    if (got?.status === "error") return { event: null, why: "its events were not read" };
+    if (got?.status === "error")
+      return { event: null, why: `its events ${got.wait && notYet(got.wait) ? "are not read yet" : "were not read"}` };
     if (got?.status === "ready" && (got.pages?.newer || got.stale))
       return { event: null, why: "its last event is not loaded" };
     return { event: last(membersHeld(row) ?? []), ask: () => folders.open(folder) };

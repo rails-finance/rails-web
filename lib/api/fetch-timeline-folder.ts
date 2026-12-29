@@ -29,7 +29,8 @@
 // grouping pass. Nothing here imposes a timeout shorter than the route's own.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { fetchPatiently } from "@/lib/api/fetch-patiently";
+import { fetchPatiently, LONGEST_S, type Asking } from "@/lib/api/fetch-patiently";
+import { ReadLater } from "@/lib/shared/read-wait";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { fromTimelineWire, type WireTimeline } from "@/lib/shared/timeline-wire";
 
@@ -83,6 +84,8 @@ export interface FetchFolderMembersParams {
   cursor?: string;
   newer?: boolean;
   signal?: AbortSignal;
+  /** What the caller hears while it waits. */
+  asking?: Asking;
 }
 
 /** A page read by cursor names no folder. */
@@ -101,8 +104,11 @@ export async function fetchTimelineFolderMembers(p: FetchFolderMembersParams): P
   const res = await fetchPatiently(
     () => fetch(`${p.path}?${qs.toString()}`, { cache: "no-store", signal: p.signal }),
     p.signal,
+    p.asking,
   );
   if (!res.ok) {
+    const wait = res.status === 429 || res.status === 503 ? Number(res.headers.get("Retry-After") ?? NaN) : NaN;
+    if (Number.isFinite(wait) && wait >= 0) throw new ReadLater(Math.max(wait, 1), wait > LONGEST_S);
     const body = (await res.json().catch(() => null)) as { code?: FolderRefusalCode; message?: string } | null;
     // The route's word on the query, which no reader wrote.
     const ours = (body?.code as string | undefined) === "INVALID_CURSOR";

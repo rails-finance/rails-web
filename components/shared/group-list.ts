@@ -179,7 +179,9 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal
   const name = partName(stop);
   const left = stop.dataset.groupPageLeft;
   const button = stop.querySelector("button");
-  if (!button && stop.dataset.groupPage === "failed") return name;
+  // None to press, or not before the server's wait is over.
+  const held = !button || button.getAttribute("aria-disabled") === "true";
+  if (held && stop.dataset.groupPage === "failed") return name;
   if (button) {
     pressing = true;
     button.click();

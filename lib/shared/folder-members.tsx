@@ -31,9 +31,11 @@
 // of the design, not an accident of it. Folders are computed on demand and
 // never materialised, so a first open on a cold position pays for the grouping
 // pass and is expected to. One with no answer after `READ_MOST_MS` is given up.
-// A step or a jump does not wait that long (components/shared/group-list.ts):
-// it gives up (`late`), the row says so, and the read stays out. Its answer
-// draws the members whenever it lands, and Try again before then joins it.
+// After `GROUP_WAIT_MS` (as long as a step or a jump waits, group-list.ts) the
+// row says why they are not here (`late`), and the read stays out: its answer
+// draws the members whenever it lands. The reader's Try again before then takes
+// its place, within the asks one read may make (fetch-patiently.ts), and never
+// while the server has asked for a wait.
 
 import {
   createContext,
@@ -49,6 +51,8 @@ import { GROUP_WAIT_MS } from "@/components/shared/group-list";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderResponseId, ServedFolder } from "@/lib/shared/timeline-folder";
 import { mergeMembers } from "@/lib/shared/timeline-place";
+import { TRIES, type Asking } from "@/lib/api/fetch-patiently";
+import { ReadLater, type ReadWait } from "@/lib/shared/read-wait";
 import { FolderRefusal, type FolderPageResult, type FolderPages } from "@/lib/api/fetch-timeline-folder";
 
 /** One family's own read. The provider stays family-agnostic; each page passes
@@ -65,6 +69,7 @@ export interface FolderAsk {
   whole?: boolean;
   /** Aborted where the read is given up. */
   signal?: AbortSignal;
+  asking?: Asking;
 }
 
 /** What the page knows about one folder's members. `pending` and `error` are
@@ -86,6 +91,8 @@ export interface FolderMembersState {
   error?: string;
   /** The read failed and can be asked for again. */
   again?: boolean;
+  /** Where it can: why its members are not here. */
+  wait?: ReadWait;
   /** Where the group is read in pages: what is held of it. */
   pages?: FolderPages;
   /** Read without the page's filters. */
@@ -97,6 +104,7 @@ export interface FolderMembersState {
 interface FurtherRead {
   side: "older" | "newer";
   failed: boolean;
+  wait?: ReadWait;
   /** The reader pressed for it; else a step or a jump asked. */
   pressed: boolean;
 }
@@ -113,8 +121,9 @@ interface FolderMembersApi {
   /** Stops waiting for the group's read under way: it stands as failed until
    *  its answer lands. */
   late: (folder: ServedFolder) => void;
-  /** Asks again for a group whose read failed, or waits again for one still out. */
-  again: (folder: ServedFolder) => void;
+  /** Asks again for a group whose read failed. For one still out, the reader's
+   *  press (`pressed`) asks anew in its place, and a step's waits for it. */
+  again: (folder: ServedFolder, pressed: boolean) => void;
   /** The permalink path: resolve an event key to the folder of the CURRENT
    *  answer that holds it, and fetch its members. Resolves to the folder's own
    *  response-scoped id once the members are in hand, or to null when the
@@ -163,8 +172,38 @@ const READ_MOST_MS = 60_000;
 /** A read left before its turn. */
 class NotWanted extends Error {}
 
-async function inTime<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const stop = new AbortController();
+/** A read not answered yet. */
+interface Out {
+  /** Lets the queue go on past it. */
+  pass: () => void;
+  stop: AbortController;
+  begun: boolean;
+  /** The asks sent for it, and for the one it took the place of. */
+  asks: number;
+  /** The end of the wait the server asked for, in ms; 0 while an ask is out. */
+  until: number;
+  /** Another read took its place. */
+  replaced: boolean;
+}
+const outNow = (asks = 0): Out => ({
+  pass: () => {},
+  stop: new AbortController(),
+  begun: false,
+  asks,
+  until: 0,
+  replaced: false,
+});
+
+const waitOf = (r: Out | undefined): ReadWait => ({
+  ...(r && r.until > Date.now() ? { why: "busy", until: r.until } : { why: "slow" }),
+  ...(r && r.asks >= TRIES ? { asked: true } : {}),
+});
+const failedOf = (err: unknown): ReadWait =>
+  err instanceof ReadLater ? { why: err.long ? "spent" : "busy", until: err.until } : { why: "failed" };
+/** Whether a press now may ask in place of the read. */
+const canReplace = (r: Out) => r.begun && r.until <= Date.now() && r.asks < TRIES;
+
+async function inTime<T>(read: (signal: AbortSignal) => Promise<T>, stop: AbortController): Promise<T> {
   let timer = 0;
   const over = new Promise<never>((_, no) => {
     timer = window.setTimeout(() => {
@@ -230,14 +269,14 @@ export function FolderMembersProvider({
   // render; `version` is what tells consumers the map moved.
   const [version, bump] = useState(0);
   const byId = useRef(new Map<string, FolderMembersState>());
-  /** The reads not answered yet, each with what lets the queue go on past it. */
-  const out = useRef(new Map<string, () => void>());
+  /** The reads not answered yet. */
+  const out = useRef(new Map<string, Out>());
   const tipRef = useRef(tip);
   if (tipRef.current !== tip) {
     tipRef.current = tip;
     byId.current = new Map();
     // The new history's reads do not wait for the old one's.
-    for (const pass of out.current.values()) pass();
+    for (const r of out.current.values()) r.pass();
     out.current = new Map();
   }
 
@@ -276,33 +315,67 @@ export function FolderMembersProvider({
   // the cache it filled. Nothing opens every folder in view (decision 0021).
   // One a step gave up on lets the next go.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  type Read<T> = (signal: AbortSignal) => Promise<T>;
-  const enqueue = useCallback(<T,>(key: string, read: Read<T>, wanted?: () => boolean): Promise<T> => {
-    const reads = out.current;
-    let pass = () => {};
-    const passed = new Promise<void>((go) => (pass = go));
-    const turn = queue.current;
-    const got = turn.then(() => {
-      if (wanted && !wanted()) throw new NotWanted();
-      return inTime(read);
-    });
-    reads.set(key, pass);
-    const end = () => void (reads.get(key) === pass && reads.delete(key));
-    // The chain must never reject, or every read behind a failure is skipped.
-    const ended = got.then(end, end);
-    queue.current = turn.then(() => Promise.race([ended, passed]));
-    return got;
+  type Read<T> = (asks: Pick<FolderAsk, "signal" | "asking">) => Promise<T>;
+  /** The state of a read that has gone on for `GROUP_WAIT_MS`. */
+  const late = useCallback(
+    (id: string, side?: "older" | "newer") => {
+      const had = byId.current.get(id);
+      if (!had || (side ? had.more?.side !== side : had.status === "ready")) return;
+      const r = out.current.get(`${id} ${side ?? "first"}`);
+      r?.pass();
+      const wait = waitOf(r);
+      set(
+        id,
+        side
+          ? { ...had, more: { ...had.more!, failed: true, wait } }
+          : { status: "error", error: NOT_READ, again: true, wait },
+      );
+    },
+    [set],
+  );
+  const isLate = useCallback((id: string, side?: "older" | "newer") => {
+    const had = byId.current.get(id);
+    return side ? had?.more?.side === side && had.more.failed : had?.status === "error";
   }, []);
+  const enqueue = useCallback(
+    <T,>(id: string, side: "older" | "newer" | undefined, r: Out, read: Read<T>, wanted?: () => boolean) => {
+      const key = `${id} ${side ?? "first"}`;
+      const reads = out.current;
+      const passed = new Promise<void>((go) => (r.pass = go));
+      const turn = queue.current;
+      const mine = () => reads === out.current && reads.get(key) === r;
+      /** What the row says moves with the read, once it says it. */
+      const tell = () => void (mine() && isLate(id, side) && late(id, side));
+      const got = turn.then((): Promise<T> => {
+        if (wanted && !wanted()) throw new NotWanted();
+        r.begun = true;
+        window.setTimeout(() => mine() && !isLate(id, side) && late(id, side), GROUP_WAIT_MS);
+        const asking: Asking = {
+          tries: TRIES - r.asks,
+          onAsk: () => ((r.asks += 1), (r.until = 0), tell()),
+          onWait: (until) => ((r.until = until), tell()),
+        };
+        return inTime((signal) => read({ signal, asking }), r.stop);
+      });
+      reads.set(key, r);
+      const end = () => void (reads.get(key) === r && reads.delete(key));
+      // The chain must never reject, or every read behind a failure is skipped.
+      const ended = got.then(end, end);
+      queue.current = turn.then(() => Promise.race([ended, passed]));
+      return got;
+    },
+    [late, isLate],
+  );
 
   const run = useCallback(
-    async (id: string, drawn: ServedFolder | null, ask: FolderAsk, wanted?: () => boolean) => {
+    async (id: string, drawn: ServedFolder | null, ask: FolderAsk, wanted?: () => boolean, r = outNow()) => {
       if (!readMembers) return null;
       const map = byId.current;
       set(id, { status: "pending" });
       try {
-        const answer = await enqueue(`${id} first`, (signal) => readMembers({ ...ask, signal }), wanted);
+        const answer = await enqueue(id, undefined, r, (o) => readMembers({ ...ask, ...o }), wanted);
         // The history or its filter moved on: these are another list's members.
-        if (map !== byId.current) return answer;
+        if (map !== byId.current || r.replaced) return answer;
         set(id, {
           status: "ready",
           events: answer.events,
@@ -313,7 +386,7 @@ export function FolderMembersProvider({
         });
         return answer;
       } catch (err) {
-        if (map !== byId.current) return null;
+        if (map !== byId.current || r.replaced) return null;
         if (err instanceof NotWanted) {
           map.delete(id);
           bump((v) => v + 1);
@@ -327,6 +400,7 @@ export function FolderMembersProvider({
           status: "error",
           error: refused ? err.message : NOT_READ,
           again: !refused,
+          ...(refused ? {} : { wait: failedOf(err) }),
         });
         return null;
       }
@@ -336,20 +410,16 @@ export function FolderMembersProvider({
 
   const api = useMemo<FolderMembersApi>(() => {
     if (!readMembers) return NO_FOLDERS;
-    const late = (id: string) => {
+    /** The read a step waits for. */
+    const giveUp = (id: string) => {
       const had = byId.current.get(id);
-      const side = had?.more && !had.more.failed ? had.more.side : null;
-      if (!had || (had.status !== "pending" && !side)) return;
-      out.current.get(`${id} ${side ?? "first"}`)?.();
-      set(
-        id,
-        side ? { ...had, more: { ...had.more!, failed: true } } : { status: "error", error: NOT_READ, again: true },
-      );
+      if (had?.status === "pending") late(id);
+      else if (had?.more && !had.more.failed) late(id, had.more.side);
     };
     /** Waits again for a read still out, as long as a step does. */
     const join = (id: string, state: FolderMembersState) => {
       set(id, state);
-      window.setTimeout(() => byId.current.get(id) === state && late(id), GROUP_WAIT_MS);
+      window.setTimeout(() => byId.current.get(id) === state && giveUp(id), GROUP_WAIT_MS);
     };
     return {
       enabled: true,
@@ -365,7 +435,14 @@ export function FolderMembersProvider({
         if (!had || !cursor || (had.more && !had.more.failed)) return;
         const map = byId.current;
         const next: FolderMembersState = { ...had, more: { side, failed: false, pressed } };
-        if (out.current.has(`${id} ${side}`)) return join(id, next);
+        const was = out.current.get(`${id} ${side}`);
+        if (was && !(pressed && canReplace(was))) return join(id, next);
+        if (!was && (had.more?.wait?.until ?? 0) > Date.now()) return;
+        const r = outNow(was?.asks);
+        if (was) {
+          was.replaced = true;
+          was.stop.abort();
+        }
         set(id, next);
         // The other side may have landed since, or be out.
         const land = (put: (now: FolderMembersState) => FolderMembersState) => {
@@ -373,21 +450,34 @@ export function FolderMembersProvider({
           if (now) set(id, { ...put(now), ...(now.more && now.more.side !== side ? { more: now.more } : {}) });
         };
         enqueue(
-          `${id} ${side}`,
-          (signal) => readMembers({ folder: id, cursor, newer: side === "newer", whole: had.whole, signal }),
+          id,
+          side,
+          r,
+          (o) => readMembers({ folder: id, cursor, newer: side === "newer", whole: had.whole, ...o }),
           wanted,
         ).then(
-          (got) => land((now) => withPage(now, got, side)),
+          (got) => r.replaced || land((now) => withPage(now, got, side)),
           (err) =>
-            land((now) => ({ ...now, more: err instanceof NotWanted ? undefined : { side, failed: true, pressed } })),
+            r.replaced ||
+            land((now) => ({
+              ...now,
+              more: err instanceof NotWanted ? undefined : { side, failed: true, pressed, wait: failedOf(err) },
+            })),
         );
       },
-      late: (folder) => late(folder.responseId),
-      again: (folder) => {
+      late: (folder) => giveUp(folder.responseId),
+      again: (folder, pressed) => {
         const id = folder.responseId;
-        if (!byId.current.get(id)?.again) return;
-        if (out.current.has(`${id} first`)) return join(id, { status: "pending" });
-        void run(id, folder, { folder: id });
+        const had = byId.current.get(id);
+        if (!had?.again) return;
+        const was = out.current.get(`${id} first`);
+        if (was && !(pressed && canReplace(was))) return join(id, { status: "pending" });
+        if (!was && (had.wait?.until ?? 0) > Date.now()) return;
+        if (was) {
+          was.replaced = true;
+          was.stop.abort();
+        }
+        void run(id, folder, { folder: id }, undefined, outNow(was?.asks));
       },
       eventUnread: (eventKey) => byId.current.get(`event:${eventKey}`)?.again === true,
       resolveEventKey: async (eventKey) => {
@@ -411,7 +501,7 @@ export function FolderMembersProvider({
     };
     // `version` is in the deps deliberately: a new api identity is what makes
     // an open folder redraw when its members land.
-  }, [readMembers, run, set, tip, version]);
+  }, [readMembers, run, set, enqueue, late, tip, version]);
 
   return <FolderMembersContext.Provider value={api}>{children}</FolderMembersContext.Provider>;
 }
