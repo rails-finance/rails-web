@@ -133,6 +133,10 @@ test("a loan whose terms were read says its amount is not loaded where only the 
       open.overview,
       /The amount the borrower owes is not stated, because the token's decimals were not read/,
     );
+    assert.match(
+      open.overview,
+      /The token's decimals were not read, so its amounts have no scale\. not read This wallet/,
+    );
     assert.match(repaid.row, /Outcome Repaid Repaid Not loaded USDC/, terms);
     assert.match(repaid.overview, /repaid the loan on 24 Nov 2023 ?\. The amount is not stated, because/, terms);
     assert.doesNotMatch(open.row + repaid.row, /not read/, terms);
@@ -147,4 +151,18 @@ test("a loan whose terms were read says its amount is not loaded where only the 
   assert.match(unscaledTotal, /^- \*\*Repayment owed \(fixed\):\*\* not loaded USDC \(/m);
   // Neither read: the terms are what is missing.
   assert.match(unscaledUnread, /^- \*\*Repaid:\*\* not read$/m);
+});
+
+test("a time not read is what is missing, whether or not the token's decimals loaded", () => {
+  const { unscaledNoDay: both } = shown.said;
+  assert.match(both.row, /Repaid not read interest at 12% a year$/);
+  assert.match(both.overview, /The amount and the day were not read\./);
+  assert.match(both.overview, /The time of the repayment was not read\. [^.]*\. not read Outcome/);
+});
+
+test("the passed-deadline row states what the loan owed, or why it does not", () => {
+  const { read, scale, known } = shown.said.deadline;
+  assert.match(known, /^, owing 1,100 USDC ?\.$/);
+  assert.equal(read, ". What it owed was not read.");
+  assert.equal(scale, ". The amount it owed is not stated, because the token's decimals were not read.");
 });

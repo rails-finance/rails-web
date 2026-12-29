@@ -460,13 +460,12 @@ function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
   ];
 }
 
-/** The interest and its rate where the loan's cost cannot be worked out: what
- *  is missing, and the rate its terms state. */
-function unreadCostRows(v: PwnPositionView): PositionPanelRow[] {
+/** What is missing where the loan's cost cannot be stated. */
+function whyNoCost(v: PwnPositionView): string {
   const accruing = isAccruing(v);
-  const missing = !v.credit
+  return !v.credit
     ? W.unread.credit
-    : v.credit.decimalsUnread
+    : costGap(v) === "scale"
       ? W.unread.decimals
       : v.createdAt == null
         ? W.unread.createdAt
@@ -475,6 +474,13 @@ function unreadCostRows(v: PwnPositionView): PositionPanelRow[] {
           : accruing
             ? W.unread.due
             : W.unread.terms;
+}
+
+/** The interest and its rate where the loan's cost cannot be worked out: what
+ *  is missing, and the rate its terms state. */
+function unreadCostRows(v: PwnPositionView): PositionPanelRow[] {
+  const accruing = isAccruing(v);
+  const missing = whyNoCost(v);
   return [
     { id: "interest", label: W.interest, tip: missing, value: null, unavailable: NOT_READ },
     accruing
@@ -654,7 +660,7 @@ export function pwnLoanSlots({
     {
       id: "debt",
       label: W.debt[debt],
-      labelTip: W.debtTip[debt],
+      labelTip: cost ? W.debtTip[debt] : whyNoCost(v),
       tier: "amount",
       ...(cost && v.credit ? { value: <CostFigure v={v} cost={cost} /> } : { value: null, unavailable: NOT_READ }),
     },

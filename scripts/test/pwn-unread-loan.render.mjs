@@ -48,6 +48,7 @@ const { pwnCardSlots } = await import("../../components/protocol/pwn/pwn-positio
 const { PwnFirstView } = await import("../../components/protocol/pwn/pwn-first-view.tsx");
 const { PositionCard } = await import("../../components/shared/position-card.tsx");
 const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js");
+const { OwedAtDeadline } = await import("../../components/protocol/pwn/pwn-loan-clock.tsx");
 const { pwnShareCardModel } = await import("../../lib/pwn/share-card.ts");
 const routed = (node) => React.createElement(AppRouterContext.Provider, { value: {} }, node);
 const { pwnPositionToMarkdown } = await import("../../lib/pwn/position-to-markdown.ts");
@@ -175,6 +176,14 @@ console.log(
       openRead: said({ ...open, ...fixed, dueValue: String(4e9) }),
       repaid: said({ accruingInterestApr: null, fixedInterestRaw: null }, loan.repaidAt),
       repaidNoDay: said({ repaidAt: null }),
+      // The decimals and the time of the repayment both missing.
+      unscaledNoDay: said({ repaidAt: null, credit: { ...loan.credit, decimalsUnread: true } }),
+      deadline: Object.fromEntries(
+        ["read", "scale", { amount: 1100, symbol: "USDC", prov: { title: "Owed" } }].map((owed) => [
+          typeof owed === "string" ? owed : "known",
+          text(React.createElement(OwedAtDeadline, { owed })),
+        ]),
+      ),
       // The terms read, and the credit token's decimals not loaded.
       unscaled: Object.fromEntries(
         [

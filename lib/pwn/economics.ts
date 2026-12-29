@@ -211,7 +211,11 @@ export function loanCost(v: PwnPositionView): PwnLoanCost | null {
  *  read, or only the scale of its token was not. Null where the cost is known. */
 export function costGap(v: PwnPositionView): "read" | "scale" | null {
   if (loanCost(v)) return null;
-  return v.credit?.decimalsUnread && costShape(v) ? "scale" : "read";
+  const c = v.credit;
+  if (!c?.decimalsUnread) return "read";
+  // With a scale in hand, would the sum be stated?
+  const scaled = { ...v, credit: { ...c, decimalsUnread: undefined, decimals: c.decimals ?? 0 } };
+  return v.repayAmount != null || loanCost(scaled) ? "scale" : "read";
 }
 
 /** How the terms run the cost, whether or not it can be summed; null where they were not read. */
