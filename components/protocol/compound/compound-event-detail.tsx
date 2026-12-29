@@ -71,7 +71,7 @@ export interface CompoundCellsInput {
   previous?: CompoundPreviousRow;
   /** The last row of the previous transaction: the absorb's "what moved". */
   previousTx?: CompoundPreviousRow;
-  /** The timeline event, for the cells' ledgers. */
+  /** The timeline event, which the page's replay finds its row by. */
   eventId: string;
   /** The event's word ("Supply collateral"), naming the sheet's rows. */
   label: string;
