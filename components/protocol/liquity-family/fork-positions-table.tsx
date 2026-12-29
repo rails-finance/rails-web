@@ -48,6 +48,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
   return {
     caption: `${fork.name} Troves`,
     phone: { tags: [null, "ID"] },
+    sorts: { supplied: "collateral", debt: "debt", measure: "rate", "last-activity": "recent" },
     owner: (t) => t.owner ?? t.lastOwner,
     tags: (t) => [t.collateralType, listingTagId(t.id)],
     sides: [

@@ -20,6 +20,7 @@ const eth = (amount: number) => held(COLLATERAL_SYMBOL, amount, COLLATERAL_ADDRE
 export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSummary> = {
   caption: "Liquity V1 Troves",
   phone: { tags: [] },
+  sorts: { supplied: "collateral", debt: "debt", "last-activity": "recent" },
   owner: (r) => r.wallet,
   tags: { none: "A wallet holds one Trove at a time.", standard: "S23" },
   sides: [

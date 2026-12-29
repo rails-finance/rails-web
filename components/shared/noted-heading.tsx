@@ -6,6 +6,7 @@
 // cards and no heading is drawn, one line over them opens every note. With the
 // inspector off the headings are plain and the line is not drawn.
 
+import { Info } from "lucide-react";
 import { ReceiptNoteWords, useProvArmed, useProvTraced, type ReceiptNote } from "@/components/shared/provenance";
 import { HeadingTip } from "@/components/shared/tip-label";
 
@@ -15,6 +16,19 @@ export function NotedHeading({ text, note }: { text: string; note?: ReceiptNote 
   return (
     <span data-anatomy="D11">
       <HeadingTip text={text} tip={<ReceiptNoteWords note={note} />} />
+    </span>
+  );
+}
+
+/** What a heading that sorts says of its column: a mark after the words, whose
+ *  press is the sort's. */
+export function HeadingMark({ text, note, tip }: { text: string; note?: ReceiptNote; tip?: string }) {
+  const armed = useProvArmed();
+  const says = armed && note ? <ReceiptNoteWords note={note} /> : tip;
+  if (!says) return null;
+  return (
+    <span data-anatomy={note ? "D11" : undefined}>
+      <HeadingTip text={<Info size={13} aria-hidden />} name={text} tip={says} />
     </span>
   );
 }

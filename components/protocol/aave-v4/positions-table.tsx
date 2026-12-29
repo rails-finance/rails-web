@@ -58,6 +58,7 @@ const side = (raw: "supplyBalanceRaw" | "debtBalanceRaw") => {
 export const AAVE_V4_POSITIONS_TABLE: PositionsTableParts<AaveV4SpokePositionRow> = {
   caption: "Aave V4 positions",
   phone: { tags: ["Spoke"] },
+  sorts: { "supplied-usd": "supplyUsd", "debt-usd": "debtUsd", "last-activity": "lastActivity" },
   owner: (r) => r.wallet,
   tags: (r) => [r.spokeName],
   sides: [

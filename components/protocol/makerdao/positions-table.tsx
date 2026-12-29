@@ -36,6 +36,7 @@ const debt = (r: MakerVaultSummary, amount: number | null): HeldAsset[] =>
 export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
   caption: "MakerDAO vaults",
   phone: { tags: ["Vault", "Collateral type"] },
+  sorts: { "supplied-usd": "collateral", debt: "debt", "last-activity": "recent" },
   owner: (r) => r.owner,
   tags: (r) => [listingTagId(r.cdpId ?? r.urn), r.ilk],
   sides: [

@@ -29,6 +29,7 @@ const held = (lines: { market: string; symbol: string; amount: number | null; no
 export const COMPOUND_V2_POSITIONS_TABLE: PositionsTableParts<CompoundV2PositionSummary> = {
   caption: "Compound V2 positions",
   phone: { tags: [] },
+  sorts: { "supplied-usd": "coll", "debt-usd": "debt", "last-activity": "recent" },
   owner: (r) => r.wallet,
   tags: { none: "Compound V2 is one pool, so a wallet has one position.", standard: "S23" },
   sides: [

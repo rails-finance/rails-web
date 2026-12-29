@@ -2,7 +2,7 @@
 
 // A positions table's columns on a phone, for a protocol whose parts ask for
 // them (`phone`, ui-jobs 1290): each row one line of 44px, the size of a press,
-// under a heading that docks (data-table/phone-scroll.tsx). The holder's face is
+// under the table's header row, which moves with them. The holder's face is
 // pinned at the left, and the rest, the name first, slides under it. This list
 // is the one statement of those columns, their order and their cells.
 // What a cell leaves out for room (a ticker, a status's word, why a figure is
@@ -11,7 +11,8 @@
 // "None" is a side that holds nothing; a dash is a figure that is not here.
 
 import { Clock } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { DataTableHeader } from "@/components/shared/data-table/data-table";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { MountedAge } from "@/components/shared/mounted-age";
 import { OldPriceLabel } from "@/components/shared/old-price-label";
@@ -29,7 +30,9 @@ import type {
   PositionsTableSide,
   PositionsTableStatus,
   PositionsTableTag,
+  SortedColumn,
 } from "@/components/shared/positions-table";
+import { HeadingMark } from "@/components/shared/noted-heading";
 import { PositionTag } from "@/components/shared/position-tag";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot } from "@/components/shared/status-dot";
@@ -57,7 +60,48 @@ export interface PhoneColumn<T> {
   right?: boolean;
   /** It starts where the column before it ends. */
   flush?: true;
+  /** The sort its figure takes, where the listing has it. */
+  sorted?: SortedColumn;
   cell: (r: PhoneRow<T>) => ReactNode;
+}
+
+/** On a heading aligned right: the caret before its words, which end where its figures do. */
+export const CARET_FIRST = "[&_button]:flex-row-reverse [&_button]:items-baseline";
+
+/** A column's heading: a button as tall as its row where it sorts. */
+export function PhoneHeading<T>({
+  column: { id, label, said, tip, right, flush },
+  sort,
+  last,
+}: {
+  column: PhoneColumn<T>;
+  sort?: ComponentProps<typeof DataTableHeader>["sort"];
+  last: boolean;
+}) {
+  const words = (
+    <>
+      {said && <span className="sr-only">{said}</span>}
+      <span aria-hidden={said ? true : undefined}>{label}</span>
+    </>
+  );
+  return (
+    <DataTableHeader
+      data-phone-col={id}
+      align={right ? "right" : "left"}
+      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} [&_button]:h-11`}
+      sort={sort}
+      after={sort && tip ? <HeadingMark text={label} tip={tip} /> : undefined}
+      label={
+        sort || !tip ? (
+          words
+        ) : (
+          <RevealTip focusable tip={tip} label={`${label}: ${tip}`} wrap side="below" align={right ? "end" : "start"}>
+            <span className="tip-underline">{label}</span>
+          </RevealTip>
+        )
+      }
+    />
+  );
 }
 
 /** The class of a phone's cell: every tip in it takes a press as tall as the row. */
@@ -288,20 +332,27 @@ export function phoneColumns<T>(
     },
     { id: "status", label: "Status", cell: statusCell },
     ...parts.sides.flatMap((side, i): (PhoneColumn<T> | false)[] => [
-      { id: i ? "debt" : "supplied", label: side.label, cell: (r) => amountCell(side, i === 0, r) },
+      {
+        id: i ? "debt" : "supplied",
+        sorted: i ? "debt" : "supplied",
+        label: side.label,
+        cell: (r) => amountCell(side, i === 0, r),
+      },
       featureOn(side.value) !== undefined && {
         id: i ? "debt-usd" : "supplied-usd",
+        sorted: i ? "debt-usd" : "supplied-usd",
         label: "USD",
         said: `${side.label}, USD`,
         cell: (r) => usdCell(side, i === 0, r),
       },
     ]),
     parts.risk && figure("risk", parts.risk),
-    measure && !measure.isCount && figure("measure", measure),
+    measure && !measure.isCount && { ...figure("measure", measure), sorted: "measure" },
     ...tags,
-    measure?.isCount && { ...figure("measure", measure), right: true },
+    measure?.isCount && { ...figure("measure", measure), sorted: "measure", right: true },
     transactions && {
       id: "transactions",
+      sorted: "transactions",
       label: transactions.label,
       tip: transactions.tip,
       right: true,
@@ -315,6 +366,7 @@ export function phoneColumns<T>(
     },
     activityOf && {
       id: "last-activity",
+      sorted: "last-activity",
       label: "Last activity",
       right: true,
       cell: ({ at, movedAt }) => (

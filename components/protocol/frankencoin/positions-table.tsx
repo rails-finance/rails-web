@@ -14,6 +14,8 @@ const zchf = (amount: number): HeldAsset[] => (amount > 0 ? [{ symbol: "ZCHF", a
 export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositionSummary> = {
   caption: "Frankencoin positions",
   phone: { tags: ["Contract", "Hub"] },
+  // Not its collateral sort, which orders by the value at the owner's price.
+  sorts: { debt: "debt", "last-activity": "recent" },
   owner: (r) => r.owner,
   tags: (r) => [listingTagId(r.position), hubTag(r.hub)],
   sides: [

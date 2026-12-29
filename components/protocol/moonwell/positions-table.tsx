@@ -23,6 +23,7 @@ const held = (lines: HeldAsset[]): HeldAsset[] =>
 export const MOONWELL_POSITIONS_TABLE: PositionsTableParts<MoonwellPositionSummary> = {
   caption: "Moonwell positions",
   phone: { tags: [] },
+  sorts: { "supplied-usd": "coll", "debt-usd": "debt", "last-activity": "recent" },
   owner: (r) => r.wallet,
   tags: { none: "Moonwell on Ethereum is one pool, so a wallet has one position.", standard: "S23" },
   sides: [

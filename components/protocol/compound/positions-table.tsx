@@ -33,6 +33,7 @@ const baseOn = (r: CompoundPositionSummary, side: "lend" | "borrow"): HeldAsset[
 export const COMPOUND_POSITIONS_TABLE: PositionsTableParts<CompoundPositionSummary> = {
   caption: "Compound V3 accounts",
   phone: { tags: ["Market"] },
+  sorts: { "supplied-usd": "coll", "debt-usd": "debt", "last-activity": "recent" },
   owner: (r) => r.account,
   tags: (r) => [r.marketLabel],
   sides: [
