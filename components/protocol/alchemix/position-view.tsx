@@ -45,6 +45,7 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
   const under =
     state.flowUnder?.symbol ?? linesForChain(deployment.chainId).find((l) => l.key === lineKey)?.underlying ?? "";
 
+  const closing = ended ? state.closingPrices : undefined;
   const noun = POSITION_NOUN.alchemix;
   const named = { noun, id: tokenId, market: alchemixMarketWord(sym) };
   const identityText = () => positionTitle("Alchemix", named);
@@ -59,7 +60,7 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
       ended={ended}
       heading={
         <DetailTopRow
-          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+          closing={closing}
           session={deployment.session}
           wallet={position.owner}
           owner={{ wallet: position.owner, chain: deployment.chainId, position: named }}
@@ -81,8 +82,9 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
           mytSymbol={mytSymbol}
           underlyingSymbol={under}
           now={now}
-          priceAssets={state.priceAssets}
-          priceReason={state.priceReason}
+          priceAssets={ended ? (closing?.assets ?? []) : state.priceAssets}
+          pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
+          priceReason={ended && !closing ? undefined : state.priceReason}
           note={alchemixNote({ state, deployment, lifeRead, ended, v2History })}
           menu={
             <DetailMenu

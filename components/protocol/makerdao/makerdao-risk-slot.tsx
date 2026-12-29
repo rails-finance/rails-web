@@ -156,6 +156,8 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
       label: "Room to borrow",
       value: (
         <Prov
+          value={formatExact(headroom)}
+          symbol={dsym}
           info={stampServerRead(
             borrowHeadroomProv(room.mat, {
               collateralUsd: formatUsdValue(room.collateralUsd),

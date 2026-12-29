@@ -36,8 +36,6 @@ import { assetParamNames, vaultHasAsset } from "@/lib/vaults/asset-param";
 import { assetKey } from "@/lib/shared/asset-family";
 import { useCallback, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { isoSeconds, RosterReadStamp } from "@/components/vaults/roster-read-stamp";
-import { InfoDisclosureTrigger } from "@/components/shared/info-disclosure";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ListToolbar } from "@/components/shared/filter-bar/list-toolbar";
 import type { FilterDimension } from "@/components/shared/filter-bar/types";
@@ -73,15 +71,6 @@ export interface VaultRosterFacet {
 
 type Filters = Record<string, string[]>;
 
-/** What the roster states above its rows: the read stamp. A family roster
- *  opens on its read stamp alone (ui-jobs 771): its words and counts are on
- *  its vaults info page, which the rail's (i) reaches. */
-export interface VaultRosterHead {
-  /** The intro drawer's body (standards/explanation-copy-charter.md §8a);
-   *  null draws no (i) and no drawer. */
-  drawer: ReactNode;
-}
-
 /** The roster's name (`data-prov-scope`). */
 export const ROSTER_SCOPE = "vault-roster";
 
@@ -110,9 +99,7 @@ export function VaultRoster({
   receiptsOf,
   hooksOf,
   emptyCountProv,
-  head,
   initialSearch = "",
-  readTime,
   kindOf,
 }: {
   vaults: readonly VaultSummary[];
@@ -139,17 +126,12 @@ export function VaultRoster({
       unread: number;
     },
   ) => Provenance;
-  head: VaultRosterHead;
   /** The query string the page was served with: the preset, the sort and
    *  `?asset=` on first paint, before the roster reads the live URL. */
   initialSearch?: string;
-  /** The read block's time, seconds (rails-server's stamp); else the loader's
-   *  read time. */
-  readTime?: number | null;
   /** The Kind cell's words; absent, the family's kind. */
   kindOf?: (v: VaultSummary) => string;
 }) {
-  const [introOpen, setIntroOpen] = useState(false);
   // `?asset=` on arrival (ui-jobs 482, 776: the /vaults overview passes it
   // on): the Asset facet's values of the vaults it names; a name with none is
   // dropped.
@@ -384,54 +366,9 @@ export function VaultRoster({
 
   const atBlock = "at this block";
 
-  const intro = (
-    <section className="mb-5" data-skel-section={`${skel}-denominator`}>
-      {!chainStale && (
-        // The block is the anchor every receipt below names, so the line
-        // carries the coverage exemption the tripwire reads.
-        <div
-          className="flex items-center gap-1 text-[11px] text-rb-500"
-          data-directory-block={blockNumber}
-          data-prov-exempt
-        >
-          {head.drawer != null && (
-            <InfoDisclosureTrigger
-              open={introOpen}
-              onToggle={() => setIntroOpen((o) => !o)}
-              label="about these vaults"
-              ariaControls="vault-roster-intro"
-            />
-          )}
-          <span className="ml-auto flex items-center gap-1">
-            <RosterReadStamp
-              reads={[
-                {
-                  label: "this roster",
-                  block: blockNumber,
-                  at: readTime ?? isoSeconds(vaults.find((v) => v.readAt.block === blockNumber)?.readAt.timestamp),
-                },
-              ]}
-            />
-          </span>
-        </div>
-      )}
-      {head.drawer != null && (
-        <div
-          id="vault-roster-intro"
-          data-intro-drawer
-          hidden={!introOpen}
-          className="mt-2 max-w-3xl space-y-2 rounded-xl bg-raised px-3 py-3 text-[12px] leading-relaxed text-rb-500"
-        >
-          {head.drawer}
-        </div>
-      )}
-    </section>
-  );
-
   if (chainStale) {
     return (
       <>
-        {intro}
         <section className="mb-6" data-skel-section={`${skel}-stale`}>
           <p className="max-w-3xl text-[13px] leading-relaxed text-rb-500">
             <TryAgainLine>
@@ -445,10 +382,10 @@ export function VaultRoster({
 
   return (
     <>
-      {intro}
       <ScopeNote scoped={scoped} noun={["vault", "vaults"]} className="mb-2" />
       {/* ── the listings' toolbar: search, facets and preset, sort ──────── */}
       <ListToolbar
+        oneLine
         dimensions={dimensions}
         filters={state}
         onChange={onToolbar}

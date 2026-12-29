@@ -56,6 +56,7 @@ import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/r
 import type { CompoundBoxFilter } from "@/lib/compound-v3/rail-one-map";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { previousEventById, previousEventByTx } from "@/lib/compound/row-facts";
+import { compoundClosingPrices } from "@/lib/compound/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { cometPriceProv } from "@/lib/compound/event-provenance";
@@ -388,9 +389,13 @@ export default function CompoundPositionView({
   const identityText = () => positionTitle("Compound V3", named);
   const name = positionName(named).text;
   const closed = view ? view.status !== "open" : undefined;
+  const closing =
+    closed && view
+      ? compoundClosingPrices(flows.replay, { comet: view.comet, marketLabel: view.marketLabel }, servedFolders)
+      : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session="compound"
       wallet={wallet}
       owner={{ wallet, trail: compoundV3Trail(wallet), position: named }}
@@ -446,7 +451,8 @@ export default function CompoundPositionView({
               live={live}
               flows={flows}
               history={history}
-              priceAssets={stripAssets}
+              priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+              pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
               menu={
                 <DetailMenu
                   pill={{ noun }}

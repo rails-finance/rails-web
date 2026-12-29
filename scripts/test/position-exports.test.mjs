@@ -150,11 +150,11 @@ check("a token's symbol is no formula, and breaks no cell or row", async () => {
 });
 
 check("a part of More whose read is out or failed is said in its place, beside what did load", async () => {
-  const more = async (pane, around = "") =>
+  const more = async (pane, around = "", toggle = "<button data-more-toggle>More</button>") =>
     (
       await run(
         "more",
-        `<p data-first-view-summary>It holds 1. <span data-standing-more></span></p><div ${around}>${pane}</div>`,
+        `<p data-first-view-summary>It holds 1. <span data-standing-more>${toggle}</span></p><div ${around}>${pane}</div>`,
       )
     )[0];
   const wait = (read) => `<div data-standing-read="${read}"><span>Reading</span><p>did not load</p></div>`;
@@ -165,6 +165,7 @@ check("a part of More whose read is out or failed is said in its place, beside w
     beside: await more(`<div data-more-pane="">${wait("failed")}${chart}</div>`),
     flows: await more(`<div data-more-pane=""><p>It opened in May.</p>${chart}</div>`, 'data-flows-out="reading"'),
     noPane: await more(""),
+    none: await more("", "", ""),
     shown: await more('<div data-more-pane="shown"><p>It opened in May.</p></div>', 'data-flows-out="failed"'),
     done: await more(`<div data-more-pane=""><p>It opened in May.</p></div>`),
   };
@@ -172,6 +173,8 @@ check("a part of More whose read is out or failed is said in its place, beside w
   assert.deepEqual(lines(said.all), ["## More", "The part under More wasn't loaded when this was copied."]);
   assert.deepEqual(lines(said.failed), ["## More", "The part under More couldn't be read when this was copied."]);
   assert.deepEqual(lines(said.noPane), lines(said.all));
+  // A page that draws no "More" says nothing of one.
+  assert.equal(said.none, "");
   assert.match(
     said.beside,
     /The position's summary under More couldn't be read when this was copied\.\n\n### Reading the chart\n\nThe bars/,

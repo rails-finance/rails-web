@@ -1,38 +1,31 @@
 "use client";
 
-// RailHeader — the title row on every explorer surface (rails-ops TO-DO-ui-jobs
-// 68, 497, 514, 680). The protocol's identity (ProtocolIdentity), the chain's
-// glyph after the name (ChainLabel), then the sections menu (SectionsMenu,
-// H5): the current section's name and a chevron, opening the explorer's
-// sections as links — a front-door explorer's front door ("Overview"), the
-// position listing (named by the protocol's noun:
-// Troves, Vaults, Accounts; absent on an explorer that has none), each of the
-// roster's sub-pages in order (Markets, Branches, System, …), then About, the
-// info page. On a sub-page the current section is the one whose route holds
-// the pathname, so a sub-page's nested routes (Morpho's markets/[loanToken])
-// mark their parent. Under the sections, where the version is launched on
-// more than one chain, the chain row: "Chain" and a glyph per chain, the
-// current one on a raised tile (ui-jobs 854). A listing draws the recency
-// stamp on a row under it.
+// RailHeader — the heading of every explorer page but a position's (rails-ops
+// TO-DO-ui-jobs 68, 497, 514, 680, 1285): the protocol's mark, name and chain,
+// the open section's name under them with the read time, and the explorer's
+// pages in a panel its name opens (protocol-page-heading.tsx). The sections
+// are the position listing (named by the protocol's noun: Troves, Vaults,
+// Accounts; absent on an explorer that has none), each of the roster's
+// sub-pages in order (Markets, Branches, System, …), then About, the info
+// page. On a sub-page the open one is that whose route holds the pathname, so
+// a sub-page's nested routes (Morpho's markets/[loanToken]) mark their parent.
+// The page draws its h1: for a screen reader alone where it is a section, and
+// in sight where it is one vault, market or asset.
+//
+// SectionsMenu, the menu under a trigger, is the /vaults head's.
 //
 // A POSITION PAGE DRAWS NO RAIL HEADER (rails-ops decisions/0052): the
 // wallet heading is its frame, with a line naming the protocol and linking
 // to its listing (components/shared/wallet-heading.tsx).
 
-import { LifecycleLine } from "@/components/shared/lifecycle-line";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import type { SessionProtocol } from "@/lib/shared/sessions";
-import {
-  explorerChains,
-  explorerSections,
-  protocolForSession,
-  subPageForPathname,
-  type ExplorerChain,
-} from "@/lib/shared/protocols";
-import { ProtocolIdentity } from "@/components/shared/protocol-identity";
+import { protocolForSession, type ExplorerChain } from "@/lib/shared/protocols";
+import { railSections, type RailVenue, type Section } from "@/lib/shared/rail-sections";
+import { HEADING_STAMP, ProtocolPageHeading } from "@/components/shared/protocol-page-heading";
 import { RecencyStamp } from "@/components/shared/recency-stamp";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
@@ -82,9 +75,6 @@ export function ChainLabel({
   );
 }
 
-/** Which surface of the rail is being looked at — decides the lit slot. */
-export type RailVenue = "listing" | "subPage" | "info";
-
 // The tabs' type (TAB_BASE, lib/shared/ui-grammar.ts): every tab carries the
 // bottom border so the active underline never shifts the baseline. The saved
 // tabs (B4) wear these.
@@ -104,12 +94,6 @@ const CHAIN_ITEM =
   "flex size-11 cursor-pointer items-center justify-center rounded-lg outline-none transition-colors hover:text-blue-600 focus-visible:text-blue-600 focus-visible:ring-[1.5px] focus-visible:ring-blue-500 dark:hover:text-[var(--text-link)] dark:focus-visible:text-[var(--text-link)]";
 
 const ITEMS = '[role="menuitem"]';
-
-export interface Section {
-  href: string;
-  name: string;
-  current: boolean;
-}
 
 /** The explorer's sections as a menu after the chain's glyph (H5; Miles
  *  14 Nov 2026, ui-jobs 680). The trigger names the current section, muted,
@@ -332,63 +316,29 @@ export function RailHeader({
   session,
   venue,
   stamp = false,
+  aside,
 }: {
   session: SessionProtocol;
   venue: RailVenue;
-  /** Render the shared RecencyStamp on a row under the title (decision 0006's
-   *  freshness signal). On for listings; off where the page reads no chain
-   *  head (the info page). A node takes its place where the rows come from a
-   *  read behind the head (Aave V3's hourly refresh, ui-jobs 806). */
+  /** The read time beside the section's name: the shared RecencyStamp
+   *  (decision 0006's freshness signal), on for listings; off where the page
+   *  reads no chain head (the info page). A node takes its place where the page
+   *  is read behind the head (Aave V3's hourly refresh, ui-jobs 806) or at a
+   *  block it names. */
   stamp?: boolean | ReactNode;
+  /** What stands between the section's name and the read time: its "?". */
+  aside?: ReactNode;
 }) {
   const pathname = usePathname();
   const entry = protocolForSession(session);
   if (!entry) return null;
-  // An explorer with no position listing redirects its own route to its first
-  // sub-page (/ethereum/yearn), so that sub-page is current
-  // while the redirect lands.
-  const litSubPage =
-    venue === "subPage"
-      ? subPageForPathname(entry, pathname)
-      : venue === "listing" && entry.positionListing === false
-        ? entry.subPages[0]
-        : undefined;
-  // The menu's entries (explorerSections, lib/shared/protocols.ts): a front
-  // door is never current, as it draws no rail header.
-  const all = explorerSections(entry);
-  const isCurrent = (x: (typeof all)[number]) =>
-    x.kind === "listing"
-      ? venue === "listing"
-      : x.kind === "info"
-        ? venue === "info"
-        : x.kind === "subPage" && x.sub === litSubPage;
-  const sections: Section[] = all.map((x) => ({ href: x.href, name: x.name, current: isCurrent(x) }));
-  // The same protocol on its other launched chains (ui-jobs 854).
-  const chains = explorerChains(entry, all.find(isCurrent));
   return (
-    <div className="flex flex-col gap-2">
-      {/* The page's largest type (rails-ops TO-DO-ui-jobs 67), set in
-          ProtocolIdentity. `min-w-0` lets a long name give way first, so the
-          chain's glyph and the sections menu stay on the line. */}
-      <div className="flex items-center gap-3" data-anatomy="H3">
-        <div className="flex min-w-0">
-          {/* Plain text where the sections menu is the way to the explorer's
-              pages (ui-jobs 786); an explorer with About alone draws no menu,
-              so its title keeps the link back to its route. */}
-          <ProtocolIdentity session={session} scale="title" linked={sections.length <= 1} />
-        </div>
-        <ChainLabel chainId={entry.chainId} />
-        {/* An explorer with one section (About alone) draws no menu. */}
-        {sections.length > 1 && <SectionsMenu sections={sections} chains={chains} />}
-      </div>
-      {/* A closing or closed explorer says so on every venue (H24.1; ui-jobs 612, 621). */}
-      <LifecycleLine id={entry.id} />
-      {/* The stamp stands at the right, as it does on every page head (ui-jobs 730).
-          Its line is held from first paint, so the stamp's arrival moves
-          nothing under it. */}
-      {stamp && (
-        <div className="flex min-h-7 items-center justify-end">{stamp === true ? <RecencyStamp /> : stamp}</div>
-      )}
-    </div>
+    <ProtocolPageHeading
+      session={session}
+      entry={entry}
+      {...railSections(entry, venue, pathname)}
+      stamp={stamp === true ? <RecencyStamp className={HEADING_STAMP} /> : stamp || null}
+      aside={aside}
+    />
   );
 }

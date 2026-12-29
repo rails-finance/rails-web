@@ -9,10 +9,11 @@
 
 import type { ReactNode } from "react";
 import {
+  LAST_OPENING,
+  endedOn,
   lastLifePeaks,
   lifePending,
   lifeUnread,
-  openForFigure,
   roomForAllTime,
   wholeHistoryPeaks,
 } from "@/components/shared/first-view/card-extras";
@@ -31,9 +32,7 @@ import { formatUsdValue } from "@/lib/utils/format";
 
 /** The words a cToken-family overview's last life takes. */
 export type CTokenLifeWords = Record<
-  | "openFor"
   | "openForTip"
-  | "dustLeft"
   | "unread"
   | "unpriced"
   | "paid"
@@ -44,7 +43,7 @@ export type CTokenLifeWords = Record<
   | "seizedTip"
   | "suppliedTerm",
   string
-> & { ended: { closedLast?: string; liquidatedLast?: string; closedUnread?: string; liquidatedUnread?: string } };
+> & { ended: { closedUnread?: string; liquidatedUnread?: string } };
 
 /** The last life the status and the note are told by, and the status. */
 export interface CTokenLifeRead {
@@ -99,7 +98,13 @@ export function ctokenUnpriced(
   };
 }
 
-/** A closed account's figures from its last life: how long it was open, the
+/** The day a closed account closed, and how long its last life had been open. */
+export const ctokenClosedOn =
+  (r: CTokenLifeRead, W: CTokenLifeWords) =>
+  (day: ReactNode): ReactNode =>
+    r.reading && !r.life ? day : endedOn(day, r.life, W.openForTip, r.life?.reopened && LAST_OPENING);
+
+/** A closed account's figures from its last life: the
  *  interest it paid and earned, and what liquidations seized. A bar while
  *  the flows are read; "—" with why where the history is not read or an
  *  event behind a figure has no price. `prov`: the family's receipts. */
@@ -142,30 +147,20 @@ export function ctokenClosedFigures(
   };
   if (!life) {
     const cell = r.reading ? { value: null, pending: true } : { value: "—", tip: W.unread };
-    return [
-      { label: W.openFor, ...cell },
-      ...(borrowedEver ? [{ label: W.paid, ...cell }] : []),
-      { label: W.earned, ...cell },
-    ];
+    return [...(borrowedEver ? [{ label: W.paid, ...cell }] : []), { label: W.earned, ...cell }];
   }
   return [
-    // No event emptied the account: a market keeps a cent or more.
-    life.to == null
-      ? { label: W.openFor, value: "—", tip: W.dustLeft }
-      : openForFigure({ from: life.from, to: life.to }, { label: W.openFor, tip: W.openForTip, unread: W.unread }),
     ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid, "paid")] : []),
     figure(W.earned, W.earnedTip, life.earned, prov.earned, "earned"),
     ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized, "seized")] : []),
   ];
 }
 
-/** The words of an account whose peaks are since it was last opened. */
-export function sinceOpened<W extends { ended: { closedUnread: string; liquidatedUnread: string } }>(
-  W: W,
-  from: number,
-) {
+/** The words of an account whose peaks are since it was last opened: the
+ *  sentence before says how long that was (`ctokenClosedOn`). */
+export function sinceOpened<W extends { ended: { closedUnread: string; liquidatedUnread: string } }>(W: W) {
   const { closedUnread, liquidatedUnread } = W.ended;
-  const since = `Since it was last opened, on ${formatDate(from)}, it supplied at most {supplied}`;
+  const since = "In that time it supplied at most {supplied}";
   return {
     ...W,
     ended: {
@@ -223,18 +218,20 @@ export function ctokenOverviewSlots(
       : slots.outcome;
   // The peaks are the whole history's (the index's), save with `lastPeaks`.
   const again = told?.reopened === true;
-  const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
   const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;
+  const closedOn = ctokenClosedOn(r, W);
   const ended: FirstViewSlots = {
     ...slots,
     outcome,
     ...(waits ? lifePending(slots, r.waited ? "life" : "") : {}),
-    ...(r.unread && bare ? lifeUnread(slots, fillNodes(bare, { ended: outcome.date ?? "—" }, name), W.unread) : {}),
+    ...(r.unread && bare
+      ? lifeUnread(slots, fillNodes(bare, { ended: closedOn(outcome.date ?? "—") }, name), W.unread)
+      : {}),
     ...(again && lastPeaks ? { headlines: lastLifePeaks(slots.headlines) } : {}),
-    ...(again && !lastPeaks && last
+    ...(again && !lastPeaks && bare
       ? {
           headlines: wholeHistoryPeaks(slots.headlines),
-          summary: fillNodes(last, { ended: outcome.date ?? "—" }, name),
+          summary: fillNodes(bare, { ended: closedOn(outcome.date ?? "—") }, name),
         }
       : {}),
     ...notes,

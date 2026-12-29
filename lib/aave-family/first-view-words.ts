@@ -37,7 +37,6 @@ export interface AaveFamilyFirstViewWords {
     closedUnread?: string;
     liquidatedUnread?: string;
   };
-  openFor: string;
   openForTip: string;
   /** Where only the first and last events' dates are known. */
   firstToLast: string;
@@ -59,7 +58,7 @@ export interface AaveFamilyLastLifeWords {
   /** Liquidated on a day the page does not know. */
   liquidatedUndated: string;
   /** An ended summary where the account had been emptied before: its peaks
-   *  are of the last time it was open. */
+   *  are of the last time it was open, which the sentence before dates. */
   sinceReopened: (text: string) => string;
   /** The tip where the account was opened `n` times. */
   openForLastTip: (n: number) => string;
@@ -96,13 +95,9 @@ export function aaveFamilyFirstViewWords(
       liquidated: `This account on ${protocol} was liquidated on {ended}. ${peaks}`,
     },
     liquidatedThenClosed: `This account on ${protocol} was liquidated on {liquidated} and closed on {ended}. ${peaks}`,
-    liquidatedUndated: `This account on ${protocol} was closed on {ended} and has been liquidated. ${peaks}`,
+    liquidatedUndated: `This account on ${protocol} has been liquidated, and was closed on {ended}. ${peaks}`,
     sinceReopened: (text) =>
-      text.replace(
-        peaks,
-        "Since it was last opened, on {opened}, it supplied at most {supplied} and owed at most {debt}.",
-      ),
-    openFor: "Open for",
+      text.replace(peaks, "In that time it supplied at most {supplied} and owed at most {debt}."),
     openForTip: "From the account's first event to the event that left it holding nothing.",
     openForLastTip: (n) =>
       `From the event that last opened the account to the event that left it holding nothing. It has been opened ${n} times.`,

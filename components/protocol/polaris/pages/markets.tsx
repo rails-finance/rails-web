@@ -6,7 +6,7 @@
 // The static `markets` segment sits beside the [market]/[id] route — Next
 // resolves static before dynamic, and neither market is literally "markets".
 
-import { PolarisMarketsView, PolarisMarketsStamp } from "@/components/protocol/polaris/polaris-markets-view";
+import { PolarisMarketsView } from "@/components/protocol/polaris/polaris-markets-view";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { polarisModal } from "@/lib/polaris/event-templates";
 import { loadPolarisMarketsFromChain } from "@/lib/sources/chain/polaris-position";
@@ -35,7 +35,7 @@ export const marketsPage = (record: PolarisDeployment | null) =>
               protocol={PROTOCOL}
               title="Markets"
               learnMore={polarisModal("market")}
-              stamp={<PolarisMarketsStamp chain={chain} />}
+              block={chain.chainStale ? null : chain.blockNumber}
             />
             {/* data-skel-section feeds the skeleton memory layer, so ./loading.tsx
             paints this region at the height it was last measured at. */}

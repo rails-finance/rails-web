@@ -644,15 +644,6 @@ export const positionCurrentValueProv = (
   ],
 });
 
-/** Position-card deposited PRINCIPAL — the indexed lane (no slot holds it). */
-export const positionPrincipalProv = (sym: string): Provenance => ({
-  kind: "chain-derived",
-  pclass: "indexed",
-  summary: `${sym} deposited PRINCIPAL — Σ(deposits − withdrawals − queue fills) of the wallet's own captured events, complete from the pool's deploy block. No on-chain slot holds deposited principal (the chain stores shares); this is the index's replay, clamped at zero. Interest earned since deposit is NOT in this figure — the current-value reading (shares × exit rate) carries it.`,
-  contract: { name: "Maple pool (ERC-4626)", address: "" },
-  via: `${MAPLE_VIA} · Σ ±assets across Deposit/Withdraw/RequestProcessed logs · deploy → head`,
-});
-
 /** Position-card count of the withdrawal requests the wallet made. */
 export const requestCountProv = (): Provenance => ({
   kind: "chain-derived",

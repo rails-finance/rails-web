@@ -36,16 +36,12 @@ export const aaveV4FirstViewWords = (spoke: string) =>
       closed: `This position on Aave V4 (${spoke} spoke) was closed on {ended}. At its peak it supplied {supplied} and owed {debt}.`,
       closedNoDebt: `This position on Aave V4 (${spoke} spoke) was closed on {ended}. At its peak it supplied {supplied}.`,
       liquidated: `This position on Aave V4 (${spoke} spoke) was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.`,
-      closedLast: `This position on Aave V4 (${spoke} spoke) was closed on {ended}, after it last started again from nothing.`,
-      liquidatedLast: `This position on Aave V4 (${spoke} spoke) was liquidated on {ended}, after it last started again from nothing.`,
       closedUnread: `This position on Aave V4 (${spoke} spoke) was closed on {ended}.`,
       liquidatedUnread: `This position on Aave V4 (${spoke} spoke) was liquidated on {ended}.`,
     },
-    openFor: "Open for",
     openForTip: "From the event that last left the position holding something to the event that emptied it.",
     firstToLast: "First to last event",
     firstToLastTip: "From the position's first event to its last. Any time it stood empty in between is included.",
-    dustLeft: "The position's events leave a balance on the spoke, so no event emptied it.",
     unread: "The page has not read the position's whole history, so this figure is not shown.",
     /** The whole history is read, and an event in it states no shares. */
     unstated:

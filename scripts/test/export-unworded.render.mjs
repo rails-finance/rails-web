@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import React from "react";
 
 globalThis.React = React;
-globalThis.document = { querySelector: () => null };
+globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
 globalThis.window = { location: { origin: "http://dom.test", pathname: "/" } };
 
 const { heldTimeline, readExportPage } = await import("@/lib/shared/export-page");

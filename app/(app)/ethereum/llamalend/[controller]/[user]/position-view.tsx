@@ -50,6 +50,7 @@ import {
   llamalendPreviousStatedMap,
 } from "@/lib/llamalend/event-figures";
 import { llamalendLiveView } from "@/lib/llamalend/live-view";
+import { llamalendClosingPrices } from "@/lib/llamalend/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { llamalendOraclePriceProv } from "@/lib/llamalend/live-provenance";
@@ -284,14 +285,16 @@ export default function LlamalendPositionView({
   const historyComplete = historyWindow.state === "whole";
   // Named by its address alone where neither read gave the market.
   const reading = !liveView && (loading || positionsLeg === "pending" || !chainSettled);
+  const closed = liveView != null && liveView.status !== "open";
+  const closing = closed ? llamalendClosingPrices(llamalendEvents, controller, chain?.amm) : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session="llamalend"
       wallet={user}
       owner={{ wallet: user, position: reading ? "reading" : named }}
       assets={stripAssets}
-      closed={liveView != null && liveView.status !== "open"}
+      closed={closed}
       tools={false}
       showPrices={false}
       showStamp={false}
@@ -343,7 +346,8 @@ export default function LlamalendPositionView({
             chainPending={!chainSettled}
             events={llamalendEvents}
             historyComplete={historyComplete}
-            priceAssets={stripAssets}
+            priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+            pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
             menu={
               <DetailMenu
                 pill={{ noun }}

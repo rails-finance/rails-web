@@ -49,9 +49,9 @@ export const FRANKENCOIN_FIRST_VIEW = {
     repaid: "This position on Frankencoin ({market}) was closed on {ended}, its debt repaid.",
     closed: "This position on Frankencoin ({market}) was closed on {ended}.",
     challenge:
-      "This position on Frankencoin ({market}) was closed on {ended} by a challenge sale that left less than its minimum collateral.",
+      "This position on Frankencoin ({market}) was closed on {ended}, when a challenge sale left less than its minimum collateral.",
     forced: "This position on Frankencoin ({market}) expired on {expiry}, and a forced sale closed it on {ended}.",
-    forcedNoExpiry: "This position on Frankencoin ({market}) was closed on {ended} by a forced sale.",
+    forcedNoExpiry: "This position on Frankencoin ({market}) was closed by a forced sale on {ended}.",
     denied: "This position on Frankencoin ({market}) was denied on {ended}, in its veto window, so it never minted.",
     expired: "This position on Frankencoin ({market}) expired on {ended} with no collateral in it.",
     undated: "This position on Frankencoin ({market}) has ended.",
@@ -59,7 +59,6 @@ export const FRANKENCOIN_FIRST_VIEW = {
   /** After an ended sentence, each side the index has a peak of. */
   peaks: " The most it held was {coll} and the most it owed was {debt}.",
   peakColl: " The most it held was {coll}.",
-  openFor: "Open for",
   openForTip: "From the event that opened the position to the one that closed it.",
   minted: "Minted",
   mintedTip:

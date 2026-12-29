@@ -126,7 +126,7 @@ for (const [proto, path] of [
   // A glyph renders as inline <svg fill="currentColor">; the PNG fallback is <img>.
   const headerSvg = await page.evaluate(() => {
     const nav = document.querySelector("nav[aria-label='Explorer sections']");
-    const row = nav?.parentElement;
+    const row = nav?.closest("[data-anatomy='H3']");
     if (!row) return "no rail header row";
     const svgs = [...row.querySelectorAll("svg")].filter((s) => s.getAttribute("fill") === "currentColor");
     return svgs.length > 0 ? "svg" : row.querySelector("img[src*='icons/protocols']") ? "png-fallback" : "neither";
@@ -134,10 +134,10 @@ for (const [proto, path] of [
   check(`1 ${proto} rail header shows currentColor glyph`, headerSvg === "svg", headerSvg);
 }
 
-// ── 2. Listing page: two rows — identity + sections menu, then the stamp ─
+// ── 2. Listing page: the name, which opens the pages' panel, then the section and the stamp ─
 // The (i) drawer is retired: the intro lives at /info (About in the sections
-// menu). Since ui-jobs 680 the sections menu follows the chain's glyph on the
-// title row, and a listing's recency stamp stands on a row of its own under it.
+// menu). Since ui-jobs 1285 the name is the menu's button, and the
+// recency stamp stands beside the section's name on the line under it.
 await page.goto(`${BASE}/ethereum/dolomite`, { waitUntil: "networkidle" });
 const stampPlacement = await page.evaluate(() => {
   if (document.querySelector("button[aria-label*='introduction']")) return "drawer trigger still present";
@@ -150,17 +150,15 @@ const stampPlacement = await page.evaluate(() => {
   // The stamp is a button that reads "3 min", the block number in
   // its peek, so it is found by its accessible name.
   const stamp = document.querySelector("button[aria-label^='Chain head'], button[aria-label^='Indexed to block']");
-  if (!identity) return "no identity link in rail header";
+  if (!identity) return "no protocol name in the heading";
   if (!stamp) return "no recency stamp in rail header";
-  // The stamp's peek (RevealTip) wraps the button; the row holds the wrapper.
-  const stampRow = (stamp.closest("[data-reveal-tip]") ?? stamp).parentElement;
-  const titleRow = identity.closest("[data-anatomy='H3']");
-  if (!titleRow || !titleRow.contains(nav)) return "the sections menu is not on the title row";
-  if (!stampRow || stampRow.contains(identity) || stampRow.contains(nav)) return "stamp shares the title row";
+  if (!identity.contains(nav)) return "the name does not open the pages";
+  const line = document.querySelector("[data-protocol-heading] [data-position-heading]");
+  if (!line?.contains(stamp) || line.contains(identity)) return "the stamp is not beside the section's name";
   return "ok";
 });
 check(
-  "2 two rows: identity and sections menu, then the stamp; About links to /info",
+  "2 the name opens the pages; the stamp is on the line under it; About links to /info",
   stampPlacement === "ok",
   stampPlacement === "ok" ? "" : String(stampPlacement),
 );

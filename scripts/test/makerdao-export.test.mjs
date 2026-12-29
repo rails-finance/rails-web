@@ -32,7 +32,9 @@ test(
   "an open vault keeps the art, the principal, the oracle's price and the minimum debt under its overview",
   opts,
   async () => {
-    const beside = section(await copyOf("sample"), "Vault and collateral type");
+    const md = await copyOf("sample");
+    assert.match(section(md, "Overview"), /Room to borrow:\*\* 50,\d{3}[\d.]* DAI/);
+    const beside = section(md, "Vault and collateral type");
     assert.match(beside, /\(at block 26678800\)/);
     assert.match(beside, /art\):\*\* 44,279\.039808/);
     assert.match(beside, /58,000 DAI, what was drawn less what was repaid/);

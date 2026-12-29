@@ -10,8 +10,8 @@
 //      declares `dynamic = "force-dynamic"` with no `revalidate` (dev renders
 //      an ISR page fresh on every request, so the block gap alone cannot tell
 //      the two apart — the declaration is the proof).
-//   2. markets/loading.tsx exists and mounts two SkeletonBlocks, page-header
-//      and page-table (a node fs check — a loading state cannot be caught
+//   2. markets/loading.tsx exists and draws the heading and mounts one SkeletonBlock,
+//      page-table (a node fs check — a loading state cannot be caught
 //      reliably in the browser).
 //   3. Listing: the Market facet's two options each carry the stable's glyph
 //      (<img alt="USDp"> / <img alt="GOLDp">), read in the set pill's editor;
@@ -128,8 +128,8 @@ if (inPart("live")) {
   const src = existsSync(p) ? readFileSync(p, "utf8") : "";
   const mounts = [...src.matchAll(/<SkeletonBlock height=\{sizes\["([a-z-]+)"\]\}/g)].map((m) => m[1]);
   check(
-    "2. markets/loading.tsx mounts two SkeletonBlocks, page-header then page-table",
-    mounts.length === 2 && mounts[0] === "page-header" && mounts[1] === "page-table",
+    "2. markets/loading.tsx draws the heading, then mounts page-table's SkeletonBlock",
+    src.includes("<RailHeader ") && mounts.length === 1 && mounts[0] === "page-table",
     src ? `mounts: ${mounts.join(", ") || "none"}` : "file missing",
   );
 }

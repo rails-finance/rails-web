@@ -1145,6 +1145,7 @@ function SpokeBody({ d, slug }: { d: V4Deployment; slug: string }) {
     <MarketPage
       header={{
         protocol: protocolOf(d),
+        item: true,
         title: sp ? `${sp.name} spoke` : "Spoke",
         learnMore: aaveV4Modal("hubs"),
       }}

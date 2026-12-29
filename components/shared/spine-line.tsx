@@ -2,7 +2,8 @@
 
 // The timeline's spine line, drawn once per list (ui-jobs 304): a 1px line on
 // the rows container from the top of the drawn spine to its last node. The top
-// is the head slot's pulsing dot where one is drawn, else the first node; the bottom
+// is the head slot's pulsing dot where one is drawn, else the first node: its junction
+// dot, where a flow meets the line, or its centre; the bottom
 // is the last node's centre. Every node (`data-spine-node`) and the dot
 // (`data-spine-tip`) take part wherever they are drawn, and the nodes' halo
 // keeps the line clear of the glyphs. Below a node marked `data-spine-dotted`
@@ -66,6 +67,8 @@ export function SpineLine() {
         end: boolean;
         undrawn: SpineInk | null;
         origin?: number;
+        /** Its junction dot's centre, where its first flow meets the line. */
+        dot: number | null;
       }[] = [];
       for (const el of list.querySelectorAll<HTMLElement>("[data-spine-node], [data-spine-tip]")) {
         // A node under a hidden width's markup has no box.
@@ -89,7 +92,11 @@ export function SpineLine() {
           const g = el.querySelector<HTMLElement>(".spine-grid > :nth-child(3)")?.getBoundingClientRect() ?? r;
           nodeX = (g.left + g.width / 2 - base.left) / k;
         }
+        const d = el.parentElement?.parentElement
+          ?.querySelector(":scope > [data-spine-junction]")
+          ?.getBoundingClientRect();
         nodes.push({
+          dot: d ? (d.top + d.height / 2 - base.top) / k : null,
           cy: (r.top + r.height / 2 - base.top) / k,
           foot: (r.bottom - base.top) / k,
           end: el.hasAttribute("data-spine-end"),
@@ -102,6 +109,8 @@ export function SpineLine() {
         if (n.undrawn) origin = n.foot;
         n.origin = origin;
       }
+      // With nothing above the first node, the line starts at its dot.
+      if (nodes.length > 0 && tipBottom == null && nodes[0].dot != null) nodes[0].cy = nodes[0].dot;
       const next: Stretch[] = [];
       const push = (top: number, bottom: number, dotted: SpineInk | null, phase = 0) => {
         if (!(bottom > top)) return;

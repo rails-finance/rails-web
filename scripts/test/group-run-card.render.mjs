@@ -47,6 +47,12 @@ const runs = {
     spineIcon: "custody",
     aggregates: [{ verb: "Sent", value: 10, symbol: "WETH", provWhat: "Collateral sent" }],
   }),
+  namesTokens: onSpine({
+    memberNoun: "deposit",
+    tone: "neutral",
+    namesTokens: true,
+    aggregates: [{ verb: "Deposited", value: 25000, symbol: "USDC", provWhat: "Assets deposited" }],
+  }),
   nothingSummed: onSpine({ memberNoun: "rate change", spineIcon: "rate-change" }),
   served: onSpine({
     memberNoun: "redemption",

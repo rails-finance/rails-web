@@ -51,7 +51,7 @@ import {
   usePositionHeading,
   type HeldHere,
   type HeadingPosition,
-  type PositionHeadingModel,
+  type HeadingLines,
 } from "@/components/shared/position-heading";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
@@ -346,11 +346,11 @@ export interface PositionOwner {
 /** The heading's rows (`data-stack-row`) in their stack, and the panel their
  *  buttons open: a position page's and the wallet page's (wallet-header.tsx). The
  *  marker before them ends the site header's run there. */
-export function StackedHeading({ children }: { children: ReactNode }) {
+export function StackedHeading({ stays, children }: { stays?: boolean; children: ReactNode }) {
   return (
     <>
       <div aria-hidden="true" className={NEW_HEADING.lift} data-sticky-head="" />
-      <HeadingStack>
+      <HeadingStack stays={stays}>
         <HeadingPanelsProvider>{children}</HeadingPanelsProvider>
       </HeadingStack>
     </>
@@ -366,40 +366,46 @@ export function StackedHeading({ children }: { children: ReactNode }) {
  *  timeline's strip pushes them off (`HeadingStack`); the marker before them
  *  ends the site header's run there. On a position page the h1 names both; on an event page the
  *  position line links back to the position and the event's title is the
- *  h1. */
-function NewPositionHeading({
+ *  h1. A protocol's page draws no wallet row (protocol-page-heading.tsx). */
+export function NewPositionHeading({
   h,
   session,
   page,
   face,
   address,
   end,
+  stays,
 }: {
-  h: PositionHeadingModel;
+  h: HeadingLines;
   /** The page's explorer, named on the protocol line (`data-heading-protocol`). */
   session?: SessionProtocol;
-  page: TrailPage;
-  face: ReactNode;
-  address: ReactNode;
-  end: ReactNode;
+  page: TrailPage | "listing";
+  /** The wallet row's parts; with no address there is no such row. */
+  face?: ReactNode;
+  address?: ReactNode;
+  end?: ReactNode;
+  /** The rows stay at the window's top on a phone too. */
+  stays?: boolean;
 }) {
   const title = h.title;
   const hasProtocol = !!h.icon && !!h.label;
   // The h1 is the position line, naming the protocol for a screen reader;
   // the protocol line where the page has no position name.
-  const protocolIsH1 = page !== "event" && !title && hasProtocol;
+  const protocolIsH1 = page !== "event" && page !== "listing" && !title && hasProtocol;
   const ProtocolTag = protocolIsH1 ? "h1" : "div";
-  const PositionTag = title && title.kind !== "event" ? "h1" : "div";
+  const PositionTag = title && title.kind !== "event" && title.kind !== "page" ? "h1" : "div";
   return (
-    <StackedHeading>
-      <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
-        <span className="flex size-6 shrink-0 items-center" data-heading-face="">
-          {face}
-        </span>
-        {address}
-        {end}
-      </div>
-      <div className={NEW_HEADING.what} data-heading-what="">
+    <StackedHeading stays={stays}>
+      {address && (
+        <div className={NEW_HEADING.who} data-heading-who="" data-stack-row="">
+          <span className="flex size-6 shrink-0 items-center" data-heading-face="">
+            {face}
+          </span>
+          {address}
+          {end}
+        </div>
+      )}
+      <div className={address ? NEW_HEADING.what : NEW_HEADING.alone} data-heading-what="">
         {hasProtocol && (
           <ProtocolTag
             className={NEW_HEADING.protocol}
@@ -408,7 +414,7 @@ function NewPositionHeading({
             data-heading-protocol={session}
           >
             <ProtocolMark h={h} className={NEW_HEADING.icon} />
-            <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.t.crumb?.row?.key ?? ""}>
+            <span className={NEW_HEADING.words} data-wallet-trail-protocol={h.crumbKey}>
               {h.name}
             </span>
           </ProtocolTag>
@@ -419,7 +425,7 @@ function NewPositionHeading({
               {PositionTag === "h1" && h.label && <span className="sr-only">{`${h.label}: `}</span>}
               <TitleWords title={title} linkClass={NEW_HEADING.positionLink} />
             </PositionTag>
-            {(title.kind === "position" || title.kind === "wallet") && title.menu && (
+            {(title.kind === "position" || title.kind === "wallet" || title.kind === "page") && title.menu && (
               <div className="flex h-6 shrink-0 items-center" data-position-heading-menu="">
                 {title.menu}
               </div>
@@ -550,7 +556,7 @@ export function PositionWalletHeading({
     return (
       <div className={`${HEADER_GROUP} ${className ?? ""}`.trim()} data-anatomy="H13" data-position-wallet-row="">
         <NewPositionHeading
-          h={h}
+          h={{ ...h, crumbKey: h.t.crumb?.row?.key ?? "" }}
           session={session}
           page={page}
           face={

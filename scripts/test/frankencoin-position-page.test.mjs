@@ -360,7 +360,7 @@ test("an expired or denied position that still holds collateral shows today's fi
 test("an ended position says how it ended, and says so where that is not read", () => {
   const o = R().overview;
   assert.match(text(o.closed), /Challenge sale/);
-  assert.match(text(o.closed), /closed on 10 Sep 2026 by a challenge sale/);
+  assert.match(text(o.closed), /closed on 10 Sep 2026, after [^,]+, when a challenge sale/);
   assert.match(text(o.closed), /51\.0K ZCHF/);
   assert.match(text(o.expiredEmpty), /expired on 18 Dec 2026 with no collateral in it/);
   assert.match(text(o.closedWindowed), /how it closed is not stated/);

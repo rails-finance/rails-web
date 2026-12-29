@@ -53,6 +53,7 @@ export const ALCHEMIX_FIRST_VIEW = {
     liquidatedThenClosed: "This position on Alchemix ({market}) was liquidated on {liquidated} and closed on {ended}.",
     liquidatedThenRedeemed:
       "This position on Alchemix ({market}) was liquidated on {liquidated} and closed on {ended}, when a redemption cleared the last of its debt and took the last of its collateral.",
+    unread: "This position on Alchemix ({market}) is closed. Its opening was not read.",
     undated: "This position on Alchemix ({market}) is closed.",
   },
   peaks: " The most it held was {coll} and the most it owed was {debt}.",
@@ -66,7 +67,6 @@ export const ALCHEMIX_FIRST_VIEW = {
     `The most the deposit was worth in ${under} at any reading on the timeline${daysLeftOut > 0 ? " with a share price" : ""}.`,
   peakDebt: "Peak debt",
   peakDebtTip: "The most the position owed at any reading on the timeline.",
-  openFor: "Open for",
   openForTip: "From the event that opened the position to the one that emptied it.",
   openForLastTip: "From the event that last opened the position to the one that emptied it.",
   minted: "Minted",

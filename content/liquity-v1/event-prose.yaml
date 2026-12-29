@@ -274,7 +274,10 @@ words:
     Trove closed
   # A full redemption's surplus is the one figure the head states (decision
   # 0045, ruled 19 Oct 2026): "Redeemed · 2.9200 ETH claimable", or "claimed"
-  # with the claim's date once the owner has taken it.
+  # with the claim's date once the owner has taken it, or "surplus" while the
+  # claim is not read.
+  t1_surplus: |-
+    surplus
   t1_claimable: |-
     claimable
   t1_surplus_claimed: |-

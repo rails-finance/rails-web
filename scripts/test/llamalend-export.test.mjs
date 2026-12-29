@@ -48,6 +48,11 @@ test("an open loan keeps the price and the bands' terms, which the overview does
   assert.doesNotMatch(md, /^## Current state|Controller\.health\(user|soft-liq onset|Hard liquidations:/m);
 });
 
+test("collateral part converted reads as one phrase", opts, async () => {
+  const { md } = await copyOf("loan-not-listed");
+  assert.match(md, /^- \*\*Collateral:\*\* 17\.5 WETH, and 10,600 crvUSD converted;/m);
+});
+
 test("a liquidation's row names the debt cleared, the collateral and what the AMM had converted", opts, async () => {
   const { md } = await copyOf("sample");
   assert.match(md, /^\| 2 \| [^\n]*\| -3\.9 WETH, and 13,000 converted crvUSD taken \| -20,210\.4 crvUSD cleared \|/m);

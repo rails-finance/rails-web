@@ -75,7 +75,6 @@ export const POLARIS_FIRST_VIEW = {
   noPrice: "The market's price was not read, so this figure is not shown.",
   historyUnread: "The page has not read the position's whole history, so this figure is not shown.",
   outcome: "Outcome",
-  openFor: "Open for",
   openForTip: "From the event that opened the position to the one that ended it.",
   interestCharged: "Interest charged",
   interestChargedTip: "The interest added to the debt over the position's life.",

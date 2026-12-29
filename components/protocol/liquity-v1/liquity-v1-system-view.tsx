@@ -72,9 +72,7 @@ import { DEBT_SYMBOL, COLLATERAL_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import { formatUsdValue, formatTinyNonZero } from "@/lib/utils/format";
 import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { LiquityV1SystemChainResponse } from "@/lib/api/fetch-liquity-v1-system";
-import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
-import { BlockRef } from "@/components/shared/block-ref";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 
 const ratio = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -446,12 +444,10 @@ export function LiquityV1SystemView({ data }: { data: LiquityV1SystemChainRespon
 }
 
 /** The page header's live-read stamp — the block every figure was read at. */
-export function LiquityV1SystemStamp({ data }: { data: LiquityV1SystemChainResponse }) {
+export function LiquityV1SystemNote({ data }: { data: LiquityV1SystemChainResponse }) {
   if (data.chainStale || data.blockNumber === 0) return null;
   return (
     <p className="mt-2 text-[11px] text-rb-500">
-      Chain snapshot · <BlockRef block={data.blockNumber} chainId={MAINNET_CHAIN_ID} />
-      {" · "}
       <AmountText value={data.systemDebt} format="compact" /> {DEBT_SYMBOL} outstanding against{" "}
       {formatUsdValue(data.systemCollUsd)} of {COLLATERAL_SYMBOL}
     </p>

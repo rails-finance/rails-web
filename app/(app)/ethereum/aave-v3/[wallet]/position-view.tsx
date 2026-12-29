@@ -89,6 +89,7 @@ import {
   aaveV3LifetimeWithOpening,
 } from "@/lib/aave-v3/chain-truth-tower";
 import { interestFromSeries } from "@/lib/aave-v3/interest-at-events";
+import { aaveV3ClosingPrices } from "@/lib/aave-v3/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { aaveV3Trail } from "@/components/protocol/aave-v3/aave-v3-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -689,9 +690,10 @@ export default function AaveV3PositionDetail({
   const name = positionName({ market: marketName, noun, id: wallet }).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
   const ended = aaveV3EndedByTransfer(aaveEvents, servedFolders, historyWindow.state === "whole");
+  const closing = closed ? aaveV3ClosingPrices(aaveEvents, servedFolders, poolIdentity) : undefined;
   const topRow = (
     <DetailTopRow
-      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      closing={closing}
       session="aave-v3"
       wallet={wallet}
       owner={{ wallet, trail: aaveV3Trail(wallet), position: { market: marketName } }}
@@ -722,7 +724,8 @@ export default function AaveV3PositionDetail({
       liquidations={liquidations}
       openedAt={openedAt}
       ended={ended}
-      priceAssets={stripAssets}
+      priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+      pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
       menu={
         <DetailMenu
           pill={{ noun }}

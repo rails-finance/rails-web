@@ -28,6 +28,7 @@ import {
   type PositionPanelRow,
 } from "@/components/shared/position-card";
 import { AssetAmount } from "@/components/shared/asset-amount";
+import { NOT_READ } from "@/components/shared/first-view/slots";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { formatUnitsExact } from "@/lib/utils/format";
@@ -36,7 +37,6 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { Prov } from "@/components/shared/provenance";
 import {
   positionCurrentValueProv,
-  positionPrincipalProv,
   positionSharesProv,
   positionEscrowProv,
   poolExitRateProv,
@@ -73,18 +73,13 @@ export interface MaplePositionView {
   poolState?: Record<string, MaplePoolState>;
 }
 
-/** The figure a claim line asserts: the current redeemable value (exit rate,
- *  interest included) when the chain read landed, the replayed principal
- *  otherwise. */
-const claimAmount = (p: MaplePoolAmount): number => p.currentValue ?? p.depositedPrincipal;
-
+/** The receipt of a claim line's figure: the current redeemable value (exit rate,
+ *  interest included). */
 const claimProv = (p: MaplePoolAmount, v: MaplePositionView) =>
-  p.currentValue != null
-    ? stampHeadRead(
-        positionCurrentValueProv(p.assetSymbol, p.symbol, undefined, poolReadBy(v, p.pool)),
-        poolReadBy(v, p.pool),
-      )
-    : positionPrincipalProv(p.assetSymbol);
+  stampHeadRead(
+    positionCurrentValueProv(p.assetSymbol, p.symbol, undefined, poolReadBy(v, p.pool)),
+    poolReadBy(v, p.pool),
+  );
 
 /** rails-server's read of a pool's state, when it answered every read. */
 const poolReadBy = (v: MaplePositionView, pool: string) => {
@@ -141,16 +136,15 @@ function ClaimLines({ v }: { v: MaplePositionView }) {
     <div className="flex flex-col gap-1">
       {live.map((p) => (
         <div key={p.pool}>
-          <Prov info={claimProv(p, v)}>
-            {/* The tip states the claim in its own token; the shares behind
-                it are a panel row. */}
-            <CardAmount
-              value={claimAmount(p)}
-              symbol={p.assetSymbol}
-              address={p.assetAddress}
-              exact={p.currentValue != null ? undefined : String(p.depositedPrincipal)}
-            />
-          </Prov>
+          {p.currentValue == null ? (
+            NOT_READ
+          ) : (
+            <Prov info={claimProv(p, v)}>
+              {/* The tip states the claim in its own token; the shares behind
+                  it are a panel row. */}
+              <CardAmount value={p.currentValue} symbol={p.assetSymbol} address={p.assetAddress} />
+            </Prov>
+          )}
         </div>
       ))}
     </div>

@@ -261,7 +261,6 @@ export function TransmuterPositionView({
                   // Base's page keeps the copy without them.
                   ...(deployment.chainId === MAINNET_CHAIN_ID
                     ? {
-                        noMore: true,
                         told: () =>
                           transmuterExportEvents(tl.sortedEvents, tl.eventNumberOf, { mytSymbol, ridersByTx, early }),
                       }

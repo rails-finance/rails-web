@@ -29,6 +29,8 @@ import {
   forkDebtMove,
   forkFeeAmount,
 } from "@/lib/shared/liquity-fork-ops";
+import { CLAIMABLE_BY_OWNER } from "@/lib/shared/liquity-coll-surplus-provenance";
+import { formatDate } from "@/lib/date";
 import { decimalSub, exactAbs, formatUsdValue } from "@/lib/utils/format";
 
 /** Any fork's context — structural twins for this purpose. */
@@ -62,6 +64,8 @@ export function forkLiquidationStats(
   coords: LiquityForkCoords,
   liquidationLegProv: LegProv,
   debtSymbol: string,
+  /** The surplus's claim: null while unclaimed, undefined where it was not read. */
+  surplusClaimed?: { timestamp?: number | null } | null,
 ): ChainTruthStat[] {
   const liq = ctx.liquidation;
   if (ctx.eventType !== "liquidate" || !liq) return [];
@@ -136,7 +140,11 @@ export function forkLiquidationStats(
       display: forkCollAmount(surplus),
       symbol: coll,
       prov: liquidationLegProv(coords, { leg: "surplus", amount: liq.collSurplus }),
-      sub: "claimable by the owner (surplus pool)",
+      sub: surplusClaimed
+        ? `claimed by the owner${surplusClaimed.timestamp != null ? ` ${formatDate(surplusClaimed.timestamp)}` : ""}`
+        : surplusClaimed === null
+          ? CLAIMABLE_BY_OWNER
+          : "not read whether it was claimed",
     });
   return stats;
 }

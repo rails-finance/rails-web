@@ -19,11 +19,12 @@ import {
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { AmountUnread } from "@/components/shared/not-loaded";
 import {
+  type CardFigure,
   cardFirstViewSlots,
+  LAST_OPENING,
+  endedOn,
   FirstViewWithReceipts,
   lifeUnread,
-  openForFigure,
-  type CardFigure,
   NO_FIGURE_WHY,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
@@ -253,19 +254,10 @@ function closedFigures(
 ): FirstViewFigure[] {
   const dash = (label: string, tip: string): FirstViewFigure => ({ label, value: "—", tip });
   if (!life)
-    return [
-      dash(W.openFor, missing),
-      dash(W.interest, missing),
-      ...(liquidated ? [dash(W.seized, missing), dash(W.cleared, missing)] : []),
-    ];
+    return [dash(W.interest, missing), ...(liquidated ? [dash(W.seized, missing), dash(W.cleared, missing)] : [])];
   const P = FLUID_LIFE_PROV;
   const [coll, debt] = [fluidLegName(v, "supply", chain), fluidLegName(v, "borrow", chain)];
   return [
-    openForFigure(life, {
-      label: W.openFor,
-      tip: life.reopened ? W.openForLastTip : W.openForTip,
-      unread: W.unread,
-    }),
     // A debt in pool shares may grow by nothing.
     ...(life.peakDebt === 0 || (life.interest === 0 && v.borrowSymbol == null)
       ? []
@@ -387,7 +379,7 @@ export function FluidFirstView({
       if (!told)
         return fillNodes(
           ended == null ? W.ended.closedUndated : liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
-          { market, ended: ended ?? "—" },
+          { market, ended: endedOn(ended ?? "—", null, W.openForTip) },
           NAME,
         );
       const text =
@@ -400,13 +392,15 @@ export function FluidFirstView({
             : told.peakDebt === 0
               ? W.ended.closedNoDebt
               : W.ended.closed;
+      const on = (day: string) =>
+        endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip, told.reopened && LAST_OPENING);
+      const liquidatedOn = told.liquidatedAt ? formatDate(told.liquidatedAt) : "—";
       return fillNodes(
         told.reopened ? W.sinceReopened(text, told.from > 0) : text,
         {
           market,
-          ended: told.to ? formatDate(told.to) : "—",
-          liquidated: told.liquidatedAt ? formatDate(told.liquidatedAt) : "—",
-          opened: formatDate(told.from),
+          ended: on(told.to ? formatDate(told.to) : "—"),
+          liquidated: told.endedBy !== "owner" ? on(liquidatedOn) : liquidatedOn,
           coll: peakSaid(told.peakCollateral, coll, told.unread.supply),
           debt: peakSaid(told.peakDebt, debt, told.unread.borrow),
         },

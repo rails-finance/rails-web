@@ -218,6 +218,7 @@ const V1_REOPENED = [
   v1e(1, "closeTrove", { cb: 14, db: 11000 }),
   v1e(3, "openTrove", { ca: 12.5, da: 9000, fee: 25 }),
 ];
+const V1_REOPENED_CLOSED = [...V1_REOPENED, v1e(5, "closeTrove", { cb: 12.5, db: 9000 })];
 const V1_LIFE = [
   v1e(0, "openTrove", { ca: 14, da: 11000, fee: 50 }),
   v1e(1, "redemption", { cb: 14, ca: 10, db: 11000, da: 6000 }),
@@ -702,6 +703,7 @@ process.stdout.write(
     asymmetryUnread: fork("asymmetry", { collateralType: "tBTC" }),
     v1Unread: v1({}, null, null, null, { priceUsd: null, chain: null, riskPending: false }),
     v1Reopened: v1({}, null, V1_REOPENED),
+    v1ReopenedClosed: v1({ status: "closed", collateral: 0, debt: 0 }, null, V1_REOPENED_CLOSED),
     v1Redeemed: v1({ status: "closed", collateral: 0, debt: 0, redemptionCount: 3 }, "redemption", V1_LIFE),
     v1RedeemedClaimed: v1(
       { status: "closed", collateral: 0, debt: 0, redemptionCount: 3 },

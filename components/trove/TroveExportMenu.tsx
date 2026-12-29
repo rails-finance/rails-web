@@ -3,6 +3,8 @@
 // `ExportMenu` (components/shared/export-menu.tsx); the Trove's Markdown is
 // lib/liquity/trove-to-markdown.ts.
 
+import { fitRows } from "@/lib/shared/export-sentences";
+import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { troveToMarkdown, type TroveExportPage, type TroveMarkdownArgs } from "@/lib/liquity/trove-to-markdown";
@@ -24,7 +26,13 @@ export function troveExports({
   reading?: boolean;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => troveToMarkdown({ ...markdownArgs, page: page(), generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const held = page();
+      const generatedAt = new Date();
+      return fitRows(MARKDOWN_EVENT_ROWS, (most) =>
+        troveToMarkdown({ ...markdownArgs, page: { ...held, most }, generatedAt }),
+      );
+    },
     events: markdownArgs.events,
     csvFilename,
     fetchAllEvents,

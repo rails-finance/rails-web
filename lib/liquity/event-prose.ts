@@ -16,6 +16,7 @@
 // Pure TypeScript with no React, so the export script loads it with type
 // stripping (scripts/exports-liquity-v2.mjs).
 
+import { surplusWord } from "@/lib/shared/liquity-coll-surplus-claim";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { redemptionPath } from "@/lib/liquity-fork/shutdown";
 import { boldEventLine } from "@/lib/liquity-v2/bold-event-price";
@@ -141,9 +142,9 @@ export interface LiquityProseInput {
   /** The decimals the card's ledgers print at, where the page has them. */
   collDecimals?: number | null;
   debtDecimals?: number | null;
-  /** When the owner claimed a liquidation's surplus: undefined while unclaimed
-   *  or unknown, null when claimed but undated. */
-  surplusClaimedAt?: number | null;
+  /** The owner's claim of a liquidation's surplus: null while unclaimed,
+   *  undefined while not read. */
+  surplusClaimed?: { timestamp?: number | null } | null;
   /** The branch's shutdown time (unix seconds) where the page knows it: a
    *  redemption at or after it is the urgent path (redemptionPath). */
   shutdownAt?: number | null;
@@ -266,8 +267,8 @@ function adjustLegs(ctx: LiquityContext): string | null {
 }
 
 /** The timeline head's words. `wallet`: the account the timeline reads, for a
- *  transfer's direction. `surplusClaimed`: the liquidation's surplus has since
- *  been claimed. */
+ *  transfer's direction. `surplusClaimed`: the claim of the liquidation's
+ *  surplus, null while unclaimed, undefined while not read. */
 export function liquityT1Words(
   ctx: LiquityContext,
   opts: { wallet?: string; surplusClaimed?: { timestamp?: number | null } | null } = {},
@@ -299,15 +300,17 @@ export function liquityT1Words(
     case "liquidate": {
       const liq = ctx.liquidation;
       if (!liq || !(liq.collSurplus > 0)) return { kind: L1_WORDS.liquidated, clauses: [] };
-      const claimed = opts.surplusClaimed;
       return {
         kind: L1_WORDS.liquidated,
         clauses: [
           {
             surplus: liq.collSurplus,
             symbol: ctx.collateralType,
-            word: claimed ? L1_WORDS.t1_surplus_claimed : L1_WORDS.claimable,
-            claimedAt: claimed ? (claimed.timestamp ?? null) : undefined,
+            ...surplusWord(opts.surplusClaimed, {
+              unread: L1_WORDS.t1_surplus,
+              claimable: L1_WORDS.claimable,
+              claimed: L1_WORDS.t1_surplus_claimed,
+            }),
           },
         ],
       };
@@ -444,7 +447,7 @@ function l5For(key: L5Key, ctx: LiquityContext, variant: string, urgentPath: boo
 
 /** The event's five levels (L3 apart: lib/liquity/event-ledgers.ts). */
 export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
-  const { ctx, event, previousEvent, currentEvent, currentPrice, ledger, surplusClaimedAt } = input;
+  const { ctx, event, previousEvent, currentEvent, currentPrice, ledger, surplusClaimed } = input;
   // A redemption on a shut-down branch: the urgent path, which reaches the
   // Troves its redeemer picks, not the lowest rates (lib/liquity-fork/shutdown.ts).
   const urgentPath =
@@ -797,9 +800,10 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
         v.coll_surplus = liq.collSurplus;
         v.coll_surplus_usd = surplusUsd;
         const e = { coll_surplus: "bold" as const };
-        if (surplusClaimedAt === undefined) sp.say("liq.surplus", e);
-        else if (surplusClaimedAt != null) {
-          v.claimed_at = surplusClaimedAt;
+        if (surplusClaimed === undefined) sp.say("liq.surplus_unread", e);
+        else if (surplusClaimed === null) sp.say("liq.surplus", e);
+        else if (surplusClaimed.timestamp != null) {
+          v.claimed_at = surplusClaimed.timestamp;
           sp.say("liq.surplus_claimed", e);
         } else sp.say("liq.surplus_claimed_undated", e);
       }
@@ -811,9 +815,12 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
       }
       if (liq.debtOffsetBySP > 0 && liq.debtRedistributed > 0) sp.say("liq.partial");
       if (liq.collSurplus > 0) {
-        v.surplus_l1 = `${liq.collSurplus.toFixed(4)} ${collSym} ${surplusClaimedAt !== undefined ? L1_WORDS.claimed : L1_WORDS.claimable}${
-          surplusClaimedAt != null ? ` ${formatDate(surplusClaimedAt)}` : ""
-        }`;
+        const { word, claimedAt } = surplusWord(surplusClaimed, {
+          unread: L1_WORDS.t1_surplus,
+          claimable: L1_WORDS.claimable,
+          claimed: L1_WORDS.claimed,
+        });
+        v.surplus_l1 = `${liq.collSurplus.toFixed(4)} ${collSym} ${word}${claimedAt != null ? ` ${formatDate(claimedAt)}` : ""}`;
       }
       break;
     }

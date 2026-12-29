@@ -16,7 +16,7 @@ import { eventClauses } from "@/lib/shared/explainer-prose";
 import type { TellEvent } from "@/lib/shared/export-page";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowModel } from "@/lib/shared/flows-timeline";
-import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
+import { claimMarkdownLabel, surplusClaimOf } from "@/lib/shared/liquity-coll-surplus-claim";
 import { recordedShutdown } from "@/lib/shared/liquity-family-shutdown";
 import {
   liquityForkEventSlots,
@@ -76,8 +76,7 @@ export const tellForkEvent =
     const ctx = event.context.data;
     const { model, events } = held.focus ?? { model: null, events: [] };
     const decimals = model ? liquityEventDecimals(model, events, e.id, "collateral") : null;
-    const { surplus } = held;
-    const surplusClaimed = surplus?.creditTx.toLowerCase() === e.txHash.toLowerCase() ? surplus.claimed : null;
+    const surplusClaimed = surplusClaimOf(held.surplus, e.txHash);
     return {
       title: liquityT1Caption(
         liquityForkT1Words(ctx, { noChange: forkNoChange(e), minDebt: fork.minDebt, surplusClaimed }),
@@ -85,13 +84,10 @@ export const tellForkEvent =
       sentences: withCollDecimals(decimals, () =>
         clauseWords(
           eventClauses(
-            liquityForkEventSlots(
-              ctx,
-              forkEventCoords(event),
-              fork.words,
-              fork.provs,
-              forkEventFacts(fork.family, event),
-            ),
+            liquityForkEventSlots(ctx, forkEventCoords(event), fork.words, fork.provs, {
+              ...forkEventFacts(fork.family, event),
+              surplusClaimed,
+            }),
           ),
           notes,
         ),

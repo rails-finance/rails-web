@@ -252,6 +252,9 @@ const fmtColl = (h?: string): string => forkCollAmount(Number(h));
  *  urgent path drops what holds only for a standard redemption. */
 export interface LiquityForkEventFacts {
   redemption?: RedemptionPath;
+  /** The claim of a liquidation's surplus: null while the pool holds it,
+   *  undefined where the page has not read it. */
+  surplusClaimed?: { timestamp?: number | null } | null;
 }
 
 export function liquityForkEventSlots(
@@ -930,7 +933,7 @@ function eventSlots(
       ];
       const meansNow: ClauseInput[] = [
         liquidationValued(ctx, coords, coll, debt, b, t),
-        ...liquidationSurplus(ctx, coords, coll, b),
+        ...liquidationSurplus(ctx, coords, coll, b, facts.surplusClaimed),
       ];
       return { happened: [clause(happened)], changed, meansNow };
     }
@@ -1472,6 +1475,7 @@ function liquidationSurplus(
   coords: LiquityForkCoords,
   coll: string,
   b: LiquityForkExplainerProvs,
+  claimed: LiquityForkEventFacts["surplusClaimed"],
 ): ClauseInput[] {
   const liq = ctx.liquidation;
   if (!liq) return [];
@@ -1492,8 +1496,21 @@ function liquidationSurplus(
             </Fig>
           }
           {surplusUsd != null ? <> ({formatUsdValue(surplusUsd)} at that price)</> : null} of the collateral was left
-          after the debt, the penalties and the liquidator&rsquo;s share: it is claimable by the owner from the
-          branch&rsquo;s surplus pool.
+          after the debt, the penalties and the liquidator&rsquo;s share
+          {claimed ? (
+            <>
+              , and the owner claimed it from the branch&rsquo;s surplus pool
+              {claimed.timestamp != null ? <> on {formatDate(claimed.timestamp)}</> : null}.
+            </>
+          ) : claimed === null ? (
+            <>: it is claimable by the owner from the branch&rsquo;s surplus pool.</>
+          ) : (
+            <>
+              {" "}
+              and went to the branch&rsquo;s surplus pool for the owner to claim. The page has not read whether it was
+              claimed.
+            </>
+          )}
         </>,
       ),
     );

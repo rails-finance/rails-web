@@ -210,12 +210,12 @@ await page.keyboard.press("Escape");
 // ── The protocol title row: size, case, tracking, and the chain's label on it ──
 console.log("[protocol title row @1280 on /ethereum/liquity-v2]");
 const title = await page.evaluate(() => {
-  const link = document.querySelector("[data-rail-identity]");
-  const span = link.querySelector("span");
-  const icon = link.querySelector("svg, img");
-  const cs = getComputedStyle(span);
-  // The chain's label (ui-jobs 497) stands where the chooser did; the
-  // chooser is the wallet panel's.
+  // The name is the pages' button (H5, ui-jobs 1285); the chain's label follows it.
+  const link = document.querySelector("[data-rail-identity] [data-sections-trigger]");
+  const icon = document.querySelector(
+    "[data-protocol-heading] [data-stack-row] svg, [data-protocol-heading] [data-stack-row] img",
+  );
+  const cs = getComputedStyle(link);
   const trigger = document.querySelector("[data-anatomy='H3'] [data-chain-label]");
   const lb = link.getBoundingClientRect();
   const tb = trigger?.getBoundingClientRect();
@@ -223,7 +223,7 @@ const title = await page.evaluate(() => {
     fontSize: cs.fontSize,
     transform: cs.textTransform,
     tracking: cs.letterSpacing,
-    text: span.textContent.trim(),
+    text: link.firstChild.textContent.trim(),
     icon: [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)],
     chooserOnRow: !!tb && Math.abs((tb.top + tb.bottom) / 2 - (lb.top + lb.bottom) / 2) < 24,
     chooserRight: tb ? Math.round(tb.right) : null,
@@ -231,17 +231,17 @@ const title = await page.evaluate(() => {
   };
 });
 console.log("   ", JSON.stringify(title));
-check(title.fontSize === "20px", `the protocol title is 20px (${title.fontSize})`);
+check(title.fontSize === "34px", `the protocol title is 34px from md (${title.fontSize})`);
 check(title.transform === "none", `the protocol title is not upper-cased by CSS (${title.transform})`);
 check(
-  title.tracking === "normal" || title.tracking === "0px",
-  `the protocol title carries no tracking (${title.tracking})`,
+  Math.abs(parseFloat(title.tracking) + 0.02 * parseFloat(title.fontSize)) < 0.01,
+  `the protocol title is tracked at -0.02em of its size, NEW_HEADING.protocol's (${title.tracking} at ${title.fontSize})`,
 );
 check(title.text === "Liquity V2", `the protocol title reads as written, not shouted (${title.text})`);
 check(title.icon[0] === 32 && title.icon[1] === 32, `the protocol glyph is 32px square (${title.icon.join("x")})`);
 check(title.chooserOnRow, "the chain's label sits on the protocol title row");
 // The row's one menu button is the explorer's sections trigger (ui-jobs 680,
-// H5 in rail-header.tsx, `data-sections-trigger`); any other menu button, or
+// H5 in protocol-page-heading.tsx, `data-sections-trigger`); any other menu button, or
 // the chooser's own hooks, would be a chooser drawn on the row.
 const rowMenus = await page.evaluate(() => {
   const row = document.querySelector("[data-anatomy='H3']");
@@ -887,12 +887,12 @@ for (const [w, h] of [
   const p = await browser.newPage({ viewport: { width: w, height: h } });
   await p.goto(BASE + "/ethereum/frankencoin", { waitUntil: "networkidle" });
   const t = await p.evaluate(() => {
-    const link = document.querySelector("[data-rail-identity]");
+    const link = document.querySelector("[data-rail-identity] [data-sections-trigger]");
     const trigger = document.querySelector("[data-anatomy='H3'] [data-chain-label]");
     const lb = link.getBoundingClientRect();
     const tb = trigger?.getBoundingClientRect();
     return {
-      text: link.textContent.trim(),
+      text: link.firstChild.textContent.trim(),
       lines: link.getClientRects().length,
       gap: tb && tb.left > lb.right ? Math.round(tb.left - lb.right) : null,
     };

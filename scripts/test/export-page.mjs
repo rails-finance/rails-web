@@ -12,7 +12,7 @@ import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CEILING = 40_000;
 
-/** Each run of words the page holds under "More", figures aside, is in the copy. */
+/** Each run of words the page holds under "More" and in its notice, figures aside, is in the copy. */
 const missing = (md, pane) => {
   const plain = (s) =>
     s
@@ -22,16 +22,18 @@ const missing = (md, pane) => {
   const under = plain(md);
   return pane.map(plain).filter((s) => s.split(" ").length > 3 && !under.includes(s));
 };
-/** The text nodes under "More", its buttons and marks aside; none where the page has no "More". */
+/** The text nodes under "More" and in the page's notice, buttons and marks aside; none where the page has neither. */
 const underMore = (page) =>
   page.locator("body").evaluate((body) => {
-    const pane = body.querySelector("[data-more-pane]");
-    if (!pane) return [];
-    const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
     const out = [];
-    while (walk.nextNode())
-      if (!walk.currentNode.parentElement.closest("button,svg,.sr-only,[role=tooltip],[data-prov-hidden]"))
-        out.push(walk.currentNode.textContent);
+    for (const pane of body.querySelectorAll(
+      "[data-more-pane],[data-position-notice],[data-trove-position-notice],[data-maker-vault-notice]",
+    )) {
+      const walk = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode())
+        if (!walk.currentNode.parentElement.closest("button,svg,.sr-only,[role=tooltip],[data-prov-hidden]"))
+          out.push(walk.currentNode.textContent);
+    }
     return out;
   });
 
@@ -60,14 +62,21 @@ export async function copies(entry, prefix) {
       const pane = await underMore(page);
       const before = await page.evaluate(() => window.probe.asked.length);
       await page.getByRole("button", { name: "Share and export" }).first().click();
-      // The menu's rows move once after it opens: a press begun before that ends on another row.
-      await page.waitForTimeout(400);
       await page.getByText("Copy as Markdown for LLMs").first().click();
       await page.waitForFunction(() => window.probe.copied.length > 0);
       const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
       await ctx.close();
       if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-${name}.md`, md);
       assert.deepEqual(asked, [], "nothing is asked for at the press");
+      // The overview's sentences say their figures as drawn, each token once.
+      const said = [...md.matchAll(/^## (?:Overview|More)$[^]*?(?=^## |(?![^]))/gm)]
+        .flatMap(([part]) => part.split("\n"))
+        .filter((l) => !l.startsWith("- **"));
+      assert.ok(said.length > 0);
+      assert.deepEqual(
+        said.filter((l) => /[1-9][\d,]*\.\d{7,}|\b0\.0*[1-9]\d{6,}|\d[KMB]? (\S+) \1(?=[\s.,;)]|$)/.test(l)),
+        [],
+      );
       assert.ok(!/undefined|NaN|\[object|•|^- ,/m.test(md));
       assert.deepEqual(missing(md, pane), []);
       assert.ok(Buffer.byteLength(md) < CEILING, `${Buffer.byteLength(md)} bytes`);

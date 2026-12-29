@@ -41,3 +41,10 @@ test("an event whose sentences cannot be read says so, and one not loaded is mar
   assert.match(sentencesNote(5, 5), /^Every event listed/);
   assert.match(sentencesNote(20, 50, 50), /newest 20 .* table lists 50/);
 });
+
+test("a row the page draws without a number has none in the copy", () => {
+  const [, , heading] = sentencesMarkdown([
+    { n: 0, timestamp: 1_700_000_000, title: "Moved", sentences: ["It moved."] },
+  ]);
+  assert.match(heading, /^### 2023-11-14 [\d:]+ UTC · Moved$/);
+});

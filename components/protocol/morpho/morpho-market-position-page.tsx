@@ -24,7 +24,8 @@ import { MorphoBasePositionSection, MorphoLenderOpenCard } from "@/components/pr
 import { MorphoPositionCard } from "@/components/protocol/morpho/morpho-position-card";
 import { morphoExports } from "@/components/protocol/morpho/morpho-export-menu";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
-import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oraclePriceProv } from "@/lib/morpho/position-provenance";
 import { atBlockOraclePriceProv } from "@/lib/morpho/event-provenance";
