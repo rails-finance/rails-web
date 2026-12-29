@@ -38,7 +38,7 @@ export function PastLineMore({
     .join(" ");
   return (
     <span data-past-line={copied} data-past-line-title={title}>
-      <LearnMoreWords content={{ title, intro: words, ...also }} intro={text} />
+      <LearnMoreWords content={{ title, intro: words, ...also }} intro={text} inNotice />
     </span>
   );
 }

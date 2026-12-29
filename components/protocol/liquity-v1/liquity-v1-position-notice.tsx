@@ -78,7 +78,7 @@ function riskStatements(chain: Chain): ReactNode[] {
         {!past && (
           <>
             {" "}
-            <LearnMoreWords content={modal} />
+            <LearnMoreWords content={modal} inNotice />
           </>
         )}
       </>,

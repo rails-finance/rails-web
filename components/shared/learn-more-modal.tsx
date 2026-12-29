@@ -4,7 +4,7 @@ import { createContext, useState, useCallback, useContext, useEffect, useRef, ty
 import { createPortal } from "react-dom";
 import { CopyProse } from "@/components/shared/copy-prose";
 import { sentenceCase } from "@/lib/shared/sentence-case";
-import { EXPLAIN_TEXT, INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { EXPLAIN_TEXT, EXPLAIN_TEXT_IN_NOTICE, INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { provInspector } from "@/components/shared/provenance";
 import { OutArrow } from "@/components/shared/out-arrow";
 
@@ -328,9 +328,12 @@ export function LearnMoreWords({
   content,
   anatomy,
   intro,
+  inNotice = false,
 }: {
   content: LearnMoreContent;
   anatomy?: string;
+  /** The words end a coloured notice. */
+  inNotice?: boolean;
   /** Passed to the modal (`LearnMoreModal`'s `intro`). */
   intro?: ReactNode;
 }) {
@@ -343,7 +346,7 @@ export function LearnMoreWords({
         onClick={() => setOpen(true)}
         aria-label={`Learn more: ${content.title}`}
         aria-haspopup="dialog"
-        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${EXPLAIN_TEXT}`}
+        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${inNotice ? EXPLAIN_TEXT_IN_NOTICE : EXPLAIN_TEXT}`}
         data-anatomy={anatomy}
         data-learn-more-words=""
         // The copy leaves the control out (lib/shared/overview-markdown.ts).
