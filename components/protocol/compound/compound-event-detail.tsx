@@ -1,18 +1,15 @@
 "use client";
 
-// Compound V3 (Comet) event cells (ui-jobs 309): the card's `cells` slot, two
-// ledger cells always. Collateral holds the collateral assets and the base
-// while it is lent; Debt holds the base while it is borrowed. A base that
+// Compound V3 (Comet) event figures (ui-jobs 309, 330). Where the page's replay
+// of the position holds the event the card draws its balance sheet; the two
+// ledger cells stand where the page has no replay, or its read ended without
+// this event. Collateral holds the collateral asset the event moved and the
+// base while it is lent; Debt holds the base while it is borrowed. A base that
 // crosses zero in one event states its before in the one cell and its after in
-// the other. The touched asset's figures are the chain's (the replayed after,
-// the logged change, the before reconstructed from the two); a side holding
-// several assets states its dollars before → after from the position's replay
-// behind the assets' icons, as the cToken cards do. The absorb breakdown and
-// the rate note stand under the grid as notes.
+// the other. The figures are the chain's (the replayed after, the logged
+// change, the before reconstructed from the two). The absorb breakdown and the
+// rate note stand under them as notes.
 
-import { NO_FIGURE } from "@/lib/shared/flows-sum";
-import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
-import { partialSide } from "@/components/shared/partial-total";
 import { useContext, type ReactNode } from "react";
 import { unreadBalanceText, useCompoundBalanceRead } from "./balance-read";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
@@ -23,7 +20,6 @@ import type { EventCells, EventLedgerCellSpec } from "@/components/shared/event-
 import type { EventPriceChip } from "@/components/shared/event-price-row";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
 import { SIDE_NAME } from "@/components/shared/event-ledger";
-import { fmtPositionUsd } from "@/components/shared/position-row";
 import { Prov } from "@/components/shared/provenance";
 import {
   CompoundAbsorbBreakdown,
@@ -31,7 +27,7 @@ import {
   type CompoundPreviousRow,
 } from "@/components/protocol/compound/compound-absorb-breakdown";
 import { compoundAmount, compoundBaseBefore, impliedYearlyRate, isBaseDust } from "@/lib/compound/row-facts";
-import { compoundSideBalances, replayedIndex, replayedUnread } from "@/lib/compound/flows";
+import { replayedIndex, replayedUnread } from "@/lib/compound/flows";
 import { amountRow } from "@/lib/shared/leg-rows";
 import { decimalSub } from "@/lib/utils/format";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -52,7 +48,6 @@ import {
   baseBeforeProv,
   collateralBeforeProv,
   cometPriceAtBlockProv,
-  replayHeldProv,
   type CompoundCoords,
 } from "@/lib/compound/event-provenance";
 import { CompoundRateNote, useCompoundRates } from "@/components/protocol/compound/compound-rate-note";
@@ -63,12 +58,7 @@ import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { useCometMarket } from "@/lib/compound/deployment-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
-import {
-  COMPOUND_REPLAY_VIA,
-  CompoundFlowReplayContext,
-  CompoundLedgerProvider,
-  useCompoundLedgerState,
-} from "./compound-ledger";
+import { CompoundFlowReplayContext, useCompoundLedgerState } from "./compound-ledger";
 
 export interface CompoundCellsInput {
   ctx: CompoundContext;
@@ -288,97 +278,20 @@ export function useCompoundCells({
     };
   };
 
-  // ── The replay's view of each side, where the page has one ──
-  const sides = (["collateral", "debt"] as const).map((side) => ({
-    side,
-    sb: ledgerState === "ready" && rp ? compoundSideBalances(rp, eventId, side) : null,
-  }));
-
   const chainStats: (ChainTruthStat & { key: string })[] = [];
   // Every chain stat the cells state, for the rate note.
   const stated: ChainTruthStat[] = [];
   const direct: Partial<Record<FlowSide, EventLedgerCellSpec>> = {};
   const lines: Partial<Record<FlowSide, ChainTruthStat>> = {};
-  for (const { side, sb } of sides) {
+  for (const side of ["collateral", "debt"] as const) {
     const held = side === "collateral" ? [collStat(), baseStat("collateral")] : [baseStat("debt")];
     const chain = held.filter((st): st is ChainTruthStat => st != null);
     stated.push(...chain);
-    if (sb?.baseUnread === "after") {
-      // The base may stand on either side: neither has a figure.
-      direct[side] = {
-        kind: "ledger",
-        side,
-        key: side,
-        label: SIDE_NAME[side],
-        changed: sb.moved.length > 0,
-        value: { none: unreadBalanceText(balanceRead) },
-      };
-      continue;
-    }
-    if (sb && sb.balances.length > 1 && sb.held == null) {
-      // A held asset with no price: the cell names it.
-      direct[side] = {
-        kind: "ledger",
-        side,
-        key: side,
-        label: SIDE_NAME[side],
-        changed: sb.balances.some((b) => Math.abs(b.amount - b.before) > 1e-12),
-        value: {
-          cluster: sb.balances.map((b) => b.symbol),
-          ...(partialSide(side, sb.balances, sb.moved, COMPOUND_REPLAY_VIA)?.figures ?? {
-            after: {
-              text: NO_FIGURE,
-              info: { kind: "derived", summary: noTotalWords(`${SIDE_NAME[side]} at this event`, sb.balances) },
-            },
-          }),
-        },
-      };
-      continue;
-    }
-    if (sb && sb.balances.length > 1 && sb.held != null) {
-      const heldUsd = sb.held;
-      // Several assets: the side's dollars before → after, behind their icons.
-      const moved = sb.balances.some((b) => Math.abs(b.amount - b.before) > 1e-12);
-      const usdText = (v: number) => (v < 0.005 ? "$0" : fmtPositionUsd(v));
-      direct[side] = {
-        kind: "ledger",
-        side,
-        key: side,
-        label: SIDE_NAME[side],
-        changed: moved,
-        value: {
-          cluster: sb.balances.map((b) => b.symbol),
-          before:
-            moved && sb.heldBefore != null && Math.round(sb.heldBefore) !== Math.round(heldUsd)
-              ? { text: usdText(sb.heldBefore), info: replayHeldProv(side, true, coords) }
-              : undefined,
-          after: { text: usdText(heldUsd), info: replayHeldProv(side, false, coords) },
-        },
-        sub: chain.flatMap((st) =>
-          st.interestSincePrevious ? [{ content: <InterestLine stat={st} />, changed: false }] : [],
-        ),
-      };
-      continue;
-    }
     if (chain.length > 0) {
-      // Without the replay a collateral row may hold lent base beside it: the
-      // collateral states the cell and the base its line under it.
+      // A collateral row may hold lent base beside it: the collateral states
+      // the cell and the base its line under it.
       chainStats.push({ ...chain[0], key: side });
       if (chain[1]) lines[side] = chain[1];
-      continue;
-    }
-    const one = sb?.balances[0];
-    if (one) {
-      // One asset this event left alone, as the replay holds it.
-      chainStats.push({
-        key: side,
-        label: SIDE_NAME[side],
-        value: compoundAmount(one.amount),
-        symbol: one.symbol,
-        prov: replayHeldProv(side, false, coords, one.symbol),
-        changed: false,
-        ledger: side,
-      });
       continue;
     }
     direct[side] = {
@@ -529,14 +442,7 @@ export function useCompoundCells({
     cells,
     sheet,
     ledgers: {
-      provider: (children) =>
-        ledgerState == null ? (
-          <EventLedgerContext.Provider value={ROW_CELLS}>{children}</EventLedgerContext.Provider>
-        ) : (
-          <CompoundLedgerProvider eventId={eventId} eventTs={timestamp}>
-            {children}
-          </CompoundLedgerProvider>
-        ),
+      provider: (children) => <EventLedgerContext.Provider value={ROW_CELLS}>{children}</EventLedgerContext.Provider>,
     },
     notes,
     prices,

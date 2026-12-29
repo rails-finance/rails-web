@@ -1,5 +1,5 @@
-// Run by scripts/test/compound-v3-unread-card.test.mjs through tsx: the cells
-// and the sheet of three Compound V3 events, the middle one a withdrawal with
+// Run by scripts/test/compound-v3-unread-card.test.mjs through tsx: the
+// sheet of three Compound V3 events, the middle one a withdrawal with
 // no balance after it.
 import { h, markup } from "./market-loaders.mjs";
 
@@ -50,7 +50,6 @@ function Cells({ r }) {
     label: "Withdraw",
   });
   out[r.id] = {
-    cells: got.cells.map((c) => ({ side: c.key, value: c.value })),
     sides: got.sheet?.sides?.map((s) => ({ side: s.side, total: s.total, before: s.before ?? null, repaid: s.repaid })),
     risk: got.sheet?.risk?.map((x) => x.value),
   };
