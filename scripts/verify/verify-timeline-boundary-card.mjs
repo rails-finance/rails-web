@@ -182,10 +182,12 @@
 //   is due. No fixture flag stands in for the page: one that draws no gap fails.
 //   G1 one gap row, last in the list, with no boundary glyph or card;
 //   G2 the numbers close: the gap starts at event 1 and ends just under the
-//      oldest row held, and the newest row is the total;
+//      oldest row held, the newest row is the total, and the events held, each
+//      group's included, are the total less the gap;
 //   G3 the count line reads "N events" alone, and N is the route's total;
-//   G4 one press on the gap reads on: its top end falls, its low end and the
-//      total stay (one api read);
+//   G4 one press on the gap, idle until then, reads on by one api read: its
+//      top end falls, its low end and the total stay. The gap's own reading on
+//      as the window nears it is held off (HOLD_GAPS), so the press alone reads;
 //   G5 the numbers still close after it.
 //   Checks 4, 5 and 7 run here as on every list.
 //
@@ -253,7 +255,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP, drawWholeList } from "../lib/timeline-draw.mjs";
-import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
+import { CLOSED_GROUP, HEADER_IN_GROUP, groupSize, openGroup } from "./lib/group-rows.mjs";
 import { drawsPane, paneEndNumbers, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
 import { hostFetch } from "./lib/host.mjs";
@@ -301,8 +303,8 @@ const FIXTURES = [
   },
   {
     // The same position on its DEFAULT page, which opens on its newest rows and
-    // reads the rest by place as the reader nears them: a gap row, not the
-    // boundary, stands under the rows held (`arm: "place"`, checks G1 to G5).
+    // reads the rest by place as the reader nears them: a gap row stands under
+    // the rows held (`arm: "place"`, checks G1 to G5).
     // The grouped answer is read for its total alone.
     id: "aave-v3-grouped",
     arm: "place",
@@ -1203,31 +1205,59 @@ if (selected.length === paused.length && !runsRewind) {
   process.exit(2);
 }
 
-/** The gap rows of a list read by place, and what else could end it. */
-const readGaps = (page) =>
-  page.evaluate(() => {
-    const rows = [...document.querySelectorAll('[data-timeline-gap], [data-event-id], [data-group-frame="closed"]')];
+/** For a list read by place: like events stand in groups, as the page opens, and
+ *  the gap is never seen to near the window, so nothing reads it but a press. */
+const HOLD_GAPS = `
+  try {
+    const kept = JSON.parse(localStorage.getItem("timeline-display-v3") || "{}");
+    delete kept.groupEvents;
+    localStorage.setItem("timeline-display-v3", JSON.stringify(kept));
+  } catch {}
+  const Seen = window.IntersectionObserver;
+  window.IntersectionObserver = class extends Seen {
+    observe(el) {
+      if (!el.matches("[data-timeline-gap]")) super.observe(el);
+    }
+  };
+`;
+/** The gap rows of a list read by place, the events its rows hold, and what
+ *  else could end it. The list is drawn whole first. */
+async function readPlaced(page) {
+  await drawWholeList(page);
+  const at = await page.evaluate((header) => {
+    const frames = [...document.querySelectorAll("[data-group-frame]")];
+    const rows = [...document.querySelectorAll("[data-timeline-gap], [data-event-id], [data-group-frame]")];
     return {
       gaps: [...document.querySelectorAll("[data-timeline-gap]")].map((g) => {
         const [lo, hi] = g.getAttribute("data-timeline-gap").split("-").map(Number);
         return { lo, hi, status: g.getAttribute("data-timeline-gap-status") };
       }),
+      loose: [...document.querySelectorAll("[data-event-id]")].filter((e) => !e.closest("[data-group-frame]")).length,
+      groups: frames.map((g) => g.querySelector(header)?.getAttribute("aria-label") ?? null),
       last: rows.at(-1)?.hasAttribute("data-timeline-gap") ?? false,
       boundaries: document.querySelectorAll('[data-boundary-row="cut"], [data-figure="timeline-boundary"]').length,
       line: document.querySelector('[data-anatomy~="L1.2"]')?.textContent?.trim() ?? "",
     };
-  });
+  }, HEADER_IN_GROUP);
+  return { ...at, held: at.loose + at.groups.reduce((sum, label) => sum + groupSize(label), 0) };
+}
 /** G2 and G5: the gap, the rows held and the total are one run of numbers. */
-async function checkPlaceNumbers(page, name, gap, total) {
+async function checkPlaceNumbers(page, name, at, total) {
+  const gap = at.gaps[0];
   const ends = await paneEndNumbers(page);
   check(
     name,
-    gap?.lo === 1 && ends.last?.lo === gap.hi + 1 && ends.first?.hi === total && ends.first?.total === total,
-    `gap ${gap?.lo} to ${gap?.hi}, oldest row ${ends.last?.lo ?? "?"}, newest ${ends.first?.hi ?? "?"} of ${total}`,
+    gap?.lo === 1 &&
+      ends.last?.lo === gap.hi + 1 &&
+      ends.first?.hi === total &&
+      ends.first?.total === total &&
+      at.held === total - gap.hi,
+    `gap ${gap?.lo} to ${gap?.hi}, oldest row ${ends.last?.lo ?? "?"}, newest ${ends.first?.hi ?? "?"} of ${total}; ` +
+      `${at.held} held: ${at.loose} alone, the rest in ${at.groups.length} group(s)`,
   );
 }
 async function checkPlaced(page, f) {
-  const at = await readGaps(page);
+  const at = await readPlaced(page);
   const gap = at.gaps[0];
   check(
     `G1 ${f.id}: one gap row ends the list, with no boundary beside it`,
@@ -1241,29 +1271,38 @@ async function checkPlaced(page, f) {
     total > 0 && total === answer.totalEvents,
     answer.error ?? `"${at.line}", route ${answer.totalEvents}`,
   );
-  await checkPlaceNumbers(page, `G2 ${f.id}: the gap and the rows held make up the whole life`, gap, total);
+  await checkPlaceNumbers(page, `G2 ${f.id}: the gap and the rows held make up the whole life`, at, total);
   if (!gap) return;
+  // The pane's selection can bring the near rows back: the gap is drawn again.
   await drawWholeList(page);
-  await page.evaluate(() => {
-    const row = document.querySelector("[data-timeline-gap]");
-    if (row?.getAttribute("data-timeline-gap-status") === "idle")
-      row.querySelector("[data-timeline-gap-read]")?.click();
+  let reads = 0;
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.endsWith("/timeline/place")) reads += 1;
   });
-  await page
-    .waitForFunction(
-      (was) => document.querySelector("[data-timeline-gap]")?.getAttribute("data-timeline-gap") !== was,
-      `${gap.lo}-${gap.hi}`,
-      { timeout: 60_000 },
-    )
-    .catch(() => {});
-  await drawWholeList(page);
-  const then = await readGaps(page);
+  const was = `${gap.lo}-${gap.hi}`;
+  const pressed = await page.evaluate((was) => {
+    const row = document.querySelector(`[data-timeline-gap="${was}"][data-timeline-gap-status="idle"]`);
+    const button = row?.querySelector("[data-timeline-gap-read]");
+    button?.click();
+    return button != null;
+  }, was);
+  if (pressed)
+    await page
+      .waitForFunction(
+        (was) => document.querySelector("[data-timeline-gap]")?.getAttribute("data-timeline-gap") !== was,
+        was,
+        { timeout: 60_000 },
+      )
+      .catch(() => {});
+  const then = await readPlaced(page);
+  const now = then.gaps[0];
   check(
-    `G4 ${f.id}: a press on the gap reads on from its newer end`,
-    then.gaps.length === 1 && then.gaps[0].lo === gap.lo && then.gaps[0].hi < gap.hi && then.line === at.line,
-    `${gap.lo} to ${gap.hi}, then ${then.gaps.map((g) => `${g.lo} to ${g.hi} (${g.status})`).join("; ") || "no gap"}; "${then.line}"`,
+    `G4 ${f.id}: a press on the idle gap reads on from its newer end, in one read`,
+    pressed && reads === 1 && then.gaps.length === 1 && now.lo === gap.lo && now.hi < gap.hi && then.line === at.line,
+    `${pressed ? "pressed while idle" : "NOT IDLE, not pressed"}, ${reads} read(s): ${gap.lo} to ${gap.hi}, then ` +
+      `${then.gaps.map((g) => `${g.lo} to ${g.hi} (${g.status})`).join("; ") || "no gap"}; "${then.line}"`,
   );
-  await checkPlaceNumbers(page, `G5 ${f.id}: the numbers still make up the whole life`, then.gaps[0], total);
+  await checkPlaceNumbers(page, `G5 ${f.id}: the numbers still make up the whole life`, then, total);
 }
 
 console.log(`Boundary card checks — against ${BASE}\n`);
@@ -1288,6 +1327,7 @@ for (const f of FIXTURES) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(180_000);
   try {
+    if (f.arm === "place") await page.addInitScript(HOLD_GAPS);
     await page.goto(`${BASE}${f.path}`, { waitUntil: "domcontentloaded" });
     const presses = await settle(page);
     // A grouped page's folders are counted against the answer's: beside a pane
