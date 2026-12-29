@@ -96,6 +96,18 @@ const lost = events.flatMap((e, i) => {
     .map((v) => `${i + 1}: ${v}`);
 });
 
+// The panel's figures as they are drawn, with the raw amounts they state.
+const panel = events.flatMap((e) => {
+  const c = e.context.data;
+  const t = skyTransition(c);
+  const coords = { block: e.blockNumber, txHash: e.txHash, holder: c.holder };
+  const raws = [...(t.sharesBefore > 0n ? [t.sharesBefore] : []), t.sharesAfter, t.earnedAfter];
+  return skySavingsSheet({ c, coords, previous: null, sinceRaw: null }).panels[0].rows.map((r, i) => ({
+    text: r.value.text,
+    off: Math.abs(Number(r.value.text.replace(/ .*|,/g, "").replace("−", "-")) - Number(raws[i]) / 1e18),
+  }));
+});
+
 // What each sentence prints, over every shape (ui-jobs 1322).
 const all = [...new Set(rows.flatMap((r) => r.words))];
 /** The share price keeps its decimals: it is no amount. */
@@ -121,6 +133,7 @@ process.stdout.write(
       )
       .slice(0, 3),
     lost,
+    panel,
     sums: sums.length,
     wrong: sums.filter((ok) => !ok).length,
     apart: all.filter((s) => /^Interest earned since the first event stood at/.test(s)).length,

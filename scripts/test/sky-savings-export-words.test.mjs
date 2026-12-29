@@ -55,3 +55,11 @@ test("the event's copy holds in full under Figures every amount the sentences ro
 test("the position's copy, which has no Figures, gives those amounts in full in its sentences (ui-jobs 1322)", () => {
   assert.deepEqual(got.cut, []);
 });
+
+test("the Figures tab draws the sUSDS held and the interest to six decimals (ui-jobs 1322)", () => {
+  assert.ok(got.panel.length > 20, `${got.panel.length} figures`);
+  assert.deepEqual(
+    got.panel.filter((f) => !/^−?[\d,]+\.\d{6,18} s?USDS$/.test(f.text) || f.off > 0.000001),
+    [],
+  );
+});

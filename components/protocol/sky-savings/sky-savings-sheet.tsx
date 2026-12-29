@@ -235,8 +235,8 @@ export function skySavingsSheet({ c, coords, previous, sinceRaw }: SkySheetArgs)
 
   const stat = (key: string, label: string, raw: bigint, symbol: string, info: Provenance, tip: string): SheetStat => {
     const size = units(abs(raw));
-    // A first deposit can leave a wei less than it paid.
-    const text = size > 0 && size < 0.000001 ? proseAmount(raw) : formatCompact(size);
+    // In full, to the six decimals; a first deposit can leave a wei less than it paid.
+    const text = size > 0 && size < 0.000001 ? proseAmount(raw) : fixed6(abs(raw));
     return {
       key,
       label,

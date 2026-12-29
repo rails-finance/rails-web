@@ -956,7 +956,8 @@ export function EventSheetView({
           <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} end={part && i === 0 ? columnSwitch : null} />
         ))}
         {panels.length > 0 && (
-          <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
+          // A lone panel takes the sheet's width, as its sides do.
+          <div className={`grid grid-cols-1 gap-2.5${panels.length > 1 ? " @md:grid-cols-2" : ""}`}>
             {panels.map((p) => (
               <StatPanel key={p.panel} p={p} breakdown={on} />
             ))}
