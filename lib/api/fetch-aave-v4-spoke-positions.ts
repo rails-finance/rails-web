@@ -42,6 +42,7 @@ export type AaveV4SpokePositionStatus = "open" | "closed" | "liquidated";
  *  card can label the figure's provenance. Using them client-side means the
  *  listing's calculation arrives at the same totals the server reports. */
 export interface AaveV4SpokeReserveSummary {
+  reserveId?: number;
   symbol: string;
   address: string;
   decimals: number;
@@ -126,6 +127,16 @@ export interface AaveV4SpokePositionRow {
    *  migration 029); 0 on responses from an API that predates that migration. */
   txCount: number;
   ensName: string | null;
+  /** On an open Ethereum row with `chainHfStale`: the balances after its last
+   *  event, interest included, where the server can state them in full. */
+  balancesAtLastEvent?: {
+    blockNumber: number;
+    /** Epoch seconds. */
+    timestamp: number;
+    reserves: { reserveId: number; supplyBalanceRaw: string; debtBalanceRaw: string }[];
+  };
+  /** Base: the block of the row's stored read. */
+  chainBlock?: number | null;
   /** Per-reserve breakdown — chain-state when overlay succeeded, MV-indexed
    *  fallback (with `chainHfStale=true`) otherwise. Feeds the listing card's
    *  asset cluster + the same `calculateAaveV4Position` the detail uses. */

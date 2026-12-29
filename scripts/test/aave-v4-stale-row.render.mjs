@@ -36,6 +36,19 @@ const row = (stale, status = "open") => ({
     reserve("USDT", 2, { debtBalanceRaw: "1000000000" }),
   ],
 });
+// The server's balances after the last event: 1,050 owed where the events add up to 1,000.
+const dated = {
+  ...row(true),
+  reserves: row(true).reserves.map((r, i) => ({ ...r, reserveId: i })),
+  balancesAtLastEvent: {
+    blockNumber: 25_000_000,
+    timestamp: 1_796_600_000,
+    reserves: [
+      { reserveId: 0, supplyBalanceRaw: "2100000000", debtBalanceRaw: "0" },
+      { reserveId: 1, supplyBalanceRaw: "0", debtBalanceRaw: "1050000000" },
+    ],
+  },
+};
 const router = { push() {}, replace() {}, prefetch() {}, refresh() {}, back() {}, forward() {} };
 const draw = (node) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, node));
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -53,7 +66,7 @@ const table = (r) =>
   );
 console.log(
   JSON.stringify({
-    card: { stale: card(row(true)), read: card(row(false)) },
-    table: { stale: table(row(true)), read: table(row(false)), ended: table(row(true, "closed")) },
+    card: { stale: card(row(true)), read: card(row(false)), dated: card(dated) },
+    table: { stale: table(row(true)), read: table(row(false)), ended: table(row(true, "closed")), dated: table(dated) },
   }),
 );

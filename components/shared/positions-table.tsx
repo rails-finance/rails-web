@@ -70,8 +70,9 @@ export interface PositionsTableSide<T> {
   /** The phone's words where an open position holds nothing on the side. */
   empty: string;
   held: (row: T) => HeldAsset[];
-  /** What an open position's amounts leave out, where they are not the full
-   *  balance ("interest left out"); null where they are. Drawn by the value. */
+  /** What an open position's amounts leave out, or when they are from, where
+   *  they are not the balance now ("interest left out", "as of 7 Dec 2026");
+   *  null where they are. Drawn by the value. */
   leavesOut?: (row: T) => string | null;
   /** The side's stored dollar value; null where the holding has no price. */
   value: Feature<{

@@ -11,6 +11,7 @@
 // deliberately excludes. A PURE function of the data already in scope on the
 // detail page — no fetching.
 
+import { asOfWords } from "@/lib/shared/as-of";
 import { lifBonusText, lifText, morphoApy } from "@/lib/morpho/terms";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
 import {
@@ -92,6 +93,12 @@ const lifLine = (chain: MorphoChainPositionResponse): string =>
   `- **Liquidation Incentive Factor:** ${lifText(chain.lif)} (${lifBonusText(chain.lif)} to a liquidator in collateral over the debt it repays, past the LLTV)`;
 
 /** The position as the card states it, where the page draws no overview. */
+/** Beside a debt that is what was borrowed less what was repaid: when from. */
+const notRead = (view: MorphoPositionView): string =>
+  view.lastTs == null
+    ? "ex-interest — no live market index"
+    : `${asOfWords({ at: view.lastTs })}, ex-interest — no live market index`;
+
 function headlines(
   view: MorphoPositionView,
   chain: MorphoChainPositionResponse | null,
@@ -128,7 +135,7 @@ function headlines(
             : ""),
       );
     } else if (view.borrowed > 0) {
-      lines.push(`- **Borrowed principal:** ${amt(view.borrowed)} ${loan} (ex-interest — no live market index)`);
+      lines.push(`- **Borrowed principal:** ${amt(view.borrowed)} ${loan} (${notRead(view)})`);
     } else {
       lines.push(`- **Debt:** none (collateral-only position)`);
     }
@@ -200,7 +207,7 @@ function besideOverview(
           : ""),
     );
   } else if (view.borrowed > 0)
-    lines.push(`- **Borrowed principal:** ${amt(view.borrowed)} ${loan} (ex-interest — no live market index)`);
+    lines.push(`- **Borrowed principal:** ${amt(view.borrowed)} ${loan} (${notRead(view)})`);
   if (chain && !chain.chainStale) {
     if (chain.healthy != null)
       lines.push(

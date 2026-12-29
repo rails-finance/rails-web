@@ -27,3 +27,11 @@ test("the table marks both sides of an open row alone", () => {
   assert.equal(times(got.table.read), 0);
   assert.equal(times(got.table.ended), 0);
 });
+
+test("the balances after the last event stand with their date where the server sends them", () => {
+  assert.match(got.card.dated, /1,050\.00/);
+  assert.doesNotMatch(got.card.dated, /1,000\.00|interest left out/);
+  assert.equal(got.card.dated.split("as of 6 Dec 2026").length - 1, 2, got.card.dated);
+  assert.match(got.table.dated, /1,050|1\.05K|1\.1K/, got.table.dated);
+  assert.match(got.table.dated, /as of 6 Dec 2026/);
+});

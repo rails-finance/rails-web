@@ -49,12 +49,12 @@ import {
 } from "@/lib/aave-v4/utils/position-calculation";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { isOnChainPriceSource } from "@/lib/aave-v4/position-provenance";
-import { AAVE_V4_STALE_ROW } from "@/lib/aave-v4/stale-row";
+import { aaveV4RowAtLastEvent, aaveV4StaleRow } from "@/lib/aave-v4/stale-row";
 import { aaveV4UsdReceipt, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4NoPriceLine, type AaveV4PriceSource as AaveV4OnChainSource } from "@/lib/aave-v4/price-notes";
 
 export function AaveV4PositionListingCard({
-  row,
+  row: served,
   storedAtBlock,
 }: {
   row: AaveV4SpokePositionRow;
@@ -64,6 +64,7 @@ export function AaveV4PositionListingCard({
 }) {
   // Build the calculation's inputs from the server's chain-state reserves[]. Same inputs the
   // detail page passes to calculateAaveV4Position inside patchSpokeCardWithChain.
+  const row = useMemo(() => aaveV4RowAtLastEvent(served), [served]);
   const calc = useMemo(() => {
     const supplies: CalcPositionInputs["supplies"] = [];
     const debts: CalcPositionInputs["debts"] = [];
@@ -152,7 +153,7 @@ export function AaveV4PositionListingCard({
   // The balances are the chain read's where it answered, else the index's;
   // the prices only on-chain ones (below).
   const chainBalances = !row.chainHfStale;
-  const stale = chainBalances ? null : AAVE_V4_STALE_ROW[session === "aave-v4-base" ? "aave-v4-base" : "aave-v4"];
+  const stale = aaveV4StaleRow(row, session === "aave-v4-base" ? "aave-v4-base" : "aave-v4");
   const supplyReserves = row.reserves.filter((r) => scaleChainBalance(r.supplyBalanceRaw, r.decimals) > 0);
   const collateralReserves = supplyOnly ? supplyReserves : supplyReserves.filter((r) => r.isCollateral);
   const debtReserves = row.reserves.filter((r) => scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0);
