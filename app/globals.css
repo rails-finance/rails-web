@@ -1097,12 +1097,6 @@ body {
     .spine-head-pad :has(> [data-t1-head]) {
       flex-wrap: wrap;
     }
-    .spine-head-pad [data-t1-head] {
-      height: auto;
-      min-width: 0;
-      min-height: 24px;
-      flex-shrink: 1;
-    }
     .spine-head-pad .spine-pill-word {
       white-space: normal;
     }
