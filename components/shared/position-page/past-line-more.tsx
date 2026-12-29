@@ -42,3 +42,8 @@ export function PastLineMore({
     </span>
   );
 }
+
+/** The same words for the copy alone, where the page's own Learn more holds them. */
+export const PastLineCopied = ({ title, text }: { title: string; text: string }) => (
+  <span hidden data-past-line={text} data-past-line-title={title} />
+);

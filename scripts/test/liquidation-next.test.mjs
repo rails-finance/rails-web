@@ -41,7 +41,8 @@ try {
   await esbuild.build({
     stdin: {
       contents: [
-        'export { MorphoPositionExplanation } from "@/components/protocol/morpho/morpho-position-explanation";',
+        'export { MorphoPositionExplanation, morphoLiquidationSaid } from "@/components/protocol/morpho/morpho-position-explanation";',
+        'export { morphoFlowsContent } from "@/components/protocol/morpho/morpho-flows-note";',
         'export { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";',
         'export { MoonwellAccountNotice } from "@/components/protocol/moonwell/moonwell-account-notice";',
         'export { MoonwellPositionExplanation } from "@/components/protocol/moonwell/moonwell-position-explanation";',
@@ -226,6 +227,21 @@ test("908 morpho: past the line, anyone can repay for the LIF, no pause, and the
   const under = text(h(panes.MorphoPositionExplanation, { chain: morpho(1.3) }));
   assert.doesNotMatch(under, /Anyone can repay/);
   assert.match(under, /a liquidator takes a 4\.38% bonus/);
+});
+
+test("1288 morpho: the page's one Learn more opens its terms with what a liquidation does", () => {
+  const first = (chain) => panes.morphoFlowsContent("Morpho Blue", panes.morphoLiquidationSaid(chain)).details[0];
+  const drawn = { ltv: 0.5, lltv: 0.86, maxBorrow: 2000 };
+  const past = first({ ...morpho(0.97), ...drawn });
+  assert.equal(past.bold, "Past the liquidation line");
+  assert.match(past.text, /^anyone can repay some or all .* Morpho Blue has no pause\.$/);
+  const under = first({ ...morpho(1.3), ...drawn });
+  assert.equal(under.bold, "If the position is liquidated");
+  assert.match(under.text, /a liquidator takes a 4\.38% bonus/);
+  // The overview says it in view, or there is no debt.
+  assert.equal(first(morpho(1.3)).bold, "Loan-asset units");
+  assert.equal(first({ ...morpho(1.3), currentDebt: 0 }).bold, "Loan-asset units");
+  assert.equal(first(null).bold, "Loan-asset units");
 });
 
 // ── Compound V2 and Moonwell ─────────────────────────────────────────────────

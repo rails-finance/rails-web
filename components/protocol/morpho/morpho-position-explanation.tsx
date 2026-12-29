@@ -27,7 +27,8 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { MORPHO_WORDS, positionWords } from "@/lib/morpho/event-templates";
 import { morphoEndedBorrowing, morphoViewEmpty } from "@/lib/morpho/overview-state";
-import { PastLineMore } from "@/components/shared/position-page/past-line-more";
+import { PastLineCopied } from "@/components/shared/position-page/past-line-more";
+import { PAST_LINE_TITLE } from "@/lib/aave-family/past-line";
 import { positionNodes } from "@/lib/morpho/position-nodes";
 import { isMorphoEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatDate } from "@/lib/date";
@@ -120,6 +121,17 @@ const pastText = (chain: MorphoChainPositionResponse): string =>
 /** What a liquidation takes over the debt it repays. */
 const penaltyText = (chain: MorphoChainPositionResponse): string =>
   positionWords("penalty", { lif: lifText(chain.lif), penalty: lifBonusText(chain.lif) });
+
+/** What a liquidation of this position does, for the page's Learn more and its
+ *  copy: who can run it now where the position is past the line, else what it
+ *  takes. Null where the read finds no debt, or where the overview says it in view. */
+export function morphoLiquidationSaid(
+  chain: MorphoChainPositionResponse | null,
+): { title: string; text: string } | null {
+  if (!chain || !(chain.currentDebt > 0)) return null;
+  if (pastLiquidationLine(chain.healthFactor)) return { title: PAST_LINE_TITLE, text: pastText(chain) };
+  return ltvLine(chain) ? { title: positionWords("penalty_title"), text: penaltyText(chain) } : null;
+}
 
 /** The events another account ran. `leadName`: the leading actor's ENS name. */
 function operatorsLine(ext: ExternalActorSummary, leadName: string | null): ReactNode {
@@ -617,12 +629,14 @@ export function MorphoOverviewNote({
   } else if (morphoViewEmpty(v)) {
     if (liveEmpty) said.push(["live-empty", positionNodes("live_empty")]);
   } else if (chain && chain.currentDebt > 0) {
+    const behind = morphoLiquidationSaid(chain);
+    const copied = behind && <PastLineCopied {...behind} />;
     if (pastLiquidationLine(chain.healthFactor)) {
       said.push([
         "health",
         <>
-          {positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })}{" "}
-          <PastLineMore text={pastText(chain)} />
+          {positionNodes("health_below", { hf: chain.healthFactor!.toFixed(2) })}
+          {copied}
         </>,
       ]);
       if (ltv) said.push(["ltv", ltv]);
@@ -630,7 +644,8 @@ export function MorphoOverviewNote({
       said.push([
         "ltv",
         <>
-          {ltv} <PastLineMore title={positionWords("penalty_title")} text={penaltyText(chain)} />
+          {ltv}
+          {copied}
         </>,
       ]);
     else said.push(["penalty", penaltyText(chain)]);

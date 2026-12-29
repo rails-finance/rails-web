@@ -51,8 +51,8 @@ export const saysStopped = (say: AaveV3PastLineSay): boolean => /^(pause_on|inac
 export const PAST_LINE_TITLE = "Past the liquidation line";
 
 /** Learn more's entry on the line, from its sentences. */
-export const pastLineDetail = (text: string | null | undefined) =>
-  text ? [{ bold: PAST_LINE_TITLE, text: text[0].toLowerCase() + text.slice(1) }] : [];
+export const pastLineDetail = (text: string | null | undefined, title = PAST_LINE_TITLE) =>
+  text ? [{ bold: title, text: text[0].toLowerCase() + text.slice(1) }] : [];
 
 /** The copy's line, from the same sentences. */
 export const pastLineCopy = (text: string | null | undefined, title = PAST_LINE_TITLE): string[] =>

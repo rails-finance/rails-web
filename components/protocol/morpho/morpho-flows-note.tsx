@@ -2,6 +2,7 @@
 // position (lib/morpho/flows.ts; rails-ops reference/lifetime-flows-scrubber.md,
 // "Morpho").
 
+import { pastLineDetail } from "@/lib/aave-family/past-line";
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TryAgain } from "@/components/shared/try-again";
@@ -132,7 +133,11 @@ export function MorphoFlowsNote({ facts, loanSymbol, collSymbol, again }: Morpho
   );
 }
 
-export function morphoFlowsContent(name: string): LearnMoreContent {
+/** `liquidation`: what a liquidation of this position does, first of the terms. */
+export function morphoFlowsContent(
+  name: string,
+  liquidation: { title: string; text: string } | null = null,
+): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro: `The bars add up every event ${name} has recorded for this position, in the market's loan asset, and the line under them draws what it held and owed at the end of each day.`,
@@ -144,6 +149,7 @@ export function morphoFlowsContent(name: string): LearnMoreContent {
     ],
     detailsHeading: "Key concepts:",
     details: [
+      ...pastLineDetail(liquidation?.text, liquidation?.title),
       {
         bold: "Loan-asset units",
         text: "each market's oracle prices its collateral in its loan asset, and Morpho has no USD price, so every figure is in the loan asset.",
