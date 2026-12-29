@@ -53,6 +53,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { resolveErc20Meta, scaleRaw, assertDecimalsRead } from "./erc20-meta";
 import { DOLOMITE_ADDRESSES, DOLOMITE_BASE, SECONDS_PER_YEAR } from "@/lib/dolomite/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
+import { noPriceOf, type NoPrice } from "@/lib/shared/left-out";
 
 const ZERO = BigInt(0);
 const BASE = BigInt("1000000000000000000"); // 1e18 (viem targets ES2017 — no BigInt literals)
@@ -100,8 +101,10 @@ export interface DolomiteMarketRow {
   indexLastUpdate: number | null;
 
   /** The core's own oracle price for one whole token, USD (getMarketPrice,
-   *  scale 1e(36 − decimals)). Null when the oracle answers 0. */
+   *  scale 1e(36 − decimals)). Null when the oracle answers 0 or was not read. */
   priceUsd: number | null;
+  /** Why `priceUsd` is null (lib/shared/left-out.ts). */
+  noPrice?: NoPrice;
   totalSupplyUsd: number | null;
   totalBorrowUsd: number | null;
 
@@ -319,6 +322,7 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
         borrowIndexRaw: index?.borrow.toString() ?? null,
         indexLastUpdate: index?.lastUpdate ?? null,
         priceUsd,
+        ...noPriceOf(priceRaw?.value),
         totalSupplyUsd: priceUsd != null && totalSupplyUnderlying != null ? totalSupplyUnderlying * priceUsd : null,
         totalBorrowUsd: priceUsd != null && totalBorrowUnderlying != null ? totalBorrowUnderlying * priceUsd : null,
         utilisation,

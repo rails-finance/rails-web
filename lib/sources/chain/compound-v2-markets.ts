@@ -68,6 +68,7 @@ import { jumpRateModel, whitePaperModel, type ComptrollerRateModel } from "@/lib
 import { COMPOUND_V2_BLOCKS_PER_YEAR } from "@/lib/compound-v2/rate-year";
 import { compoundV2Apy } from "@/lib/comptroller/apy";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
+import { noPriceOf, type NoPrice } from "@/lib/shared/left-out";
 
 const ZERO = BigInt(0);
 
@@ -158,8 +159,10 @@ export interface CompoundV2MarketRow {
   totalReservesUnderlying: number | null;
 
   /** The protocol's own oracle price for one whole underlying token, in USD.
-   *  Null when the oracle answers 0. */
+   *  Null when the oracle answers 0 or was not read. */
   priceUsd: number | null;
+  /** Why `priceUsd` is null (lib/shared/left-out.ts). */
+  noPrice?: NoPrice;
   /** False when the oracle prices this market from a hardcoded constant with no
    *  feed behind it — the number is real and is the one the Comptroller uses,
    *  but nothing updates it. */
@@ -505,6 +508,7 @@ async function readMarkets(client: PublicClient): Promise<CompoundV2MarketsRespo
       totalReservesUnderlying,
 
       priceUsd,
+      ...noPriceOf(priceRaw),
       priceHasFeed,
       priceFeed,
       totalSupplyUsd: priceUsd != null && totalSupplyUnderlying != null ? totalSupplyUnderlying * priceUsd : null,

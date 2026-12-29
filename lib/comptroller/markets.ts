@@ -17,6 +17,7 @@ import type { ComptrollerFamilyKey } from "@/lib/comptroller/families";
 import { COMPOUND_V2_MARKETS } from "@/lib/compound-v2/asset-catalog";
 import { COMPOUND_V2_DEPRECATED, deprecationDate } from "@/lib/compound-v2/deprecated-markets";
 import { headReadOf, type ServerRead } from "@/lib/shared/server-head-read";
+import type { NoPrice } from "@/lib/shared/left-out";
 
 export interface ComptrollerMarket {
   /** The page key: see the header. */
@@ -40,6 +41,8 @@ export interface ComptrollerMarket {
   cash: number | null;
   reserves: number | null;
   priceUsd: number | null;
+  /** Why `priceUsd` is null (lib/shared/left-out.ts). */
+  noPrice?: NoPrice;
   /** False where the oracle holds a fixed price with no feed (Compound V2). */
   priceHasFeed: boolean;
   priceFeed: string | null;
@@ -127,6 +130,7 @@ export function fromCompoundV2(data: CompoundV2MarketsResponse): ComptrollerRead
           cash: m.cashUnderlying,
           reserves: m.totalReservesUnderlying,
           priceUsd: m.priceUsd,
+          noPrice: m.noPrice,
           priceHasFeed: m.priceHasFeed,
           priceFeed: m.priceFeed,
           collateralFactor: m.collateralFactor,
@@ -174,6 +178,7 @@ export function fromMoonwell(data: MoonwellMarketsResponse, family: "moonwell" |
         cash: m.cashUnderlying,
         reserves: m.totalReservesUnderlying,
         priceUsd: m.priceUsd,
+        noPrice: m.noPrice,
         priceHasFeed: true,
         priceFeed: null,
         collateralFactor: m.collateralFactor,

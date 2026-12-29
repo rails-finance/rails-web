@@ -30,7 +30,7 @@
 // stored read and why; `readBy: null` (the web read the chain) names the block
 // alone. A caller that passes no `readBy` keeps "@ head".
 
-import { noPriceWords } from "@/lib/shared/left-out";
+import { noPriceWords, type LeftOut, type NoPrice } from "@/lib/shared/left-out";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { aaveMarketConfig, type AaveMarketKey } from "@/lib/shared/aave-market-configs";
 import type { Provenance } from "@/components/shared/provenance";
@@ -144,22 +144,33 @@ export interface AaveMarketVocab {
 /** One reserve's tokens and its oracle price (null where the oracle prices
  *  none), for a dollar receipt whose rows rebuild its figure. */
 export interface PricedTokens {
+  /** The reserve's address, which tells two of one symbol apart. */
+  key?: string;
   symbol: string;
   tokens: number;
   price: number | null;
+  noPrice?: NoPrice;
   /** The digits of `tokens` and `price`. */
   exact?: AmountDigits;
 }
 
 /** A reserve's row: `tokens` of it, `digits` theirs. */
 export const pricedRow = (
-  r: { symbol: string; priceUsd: number | null; exact?: Partial<Record<string, string>> },
+  r: {
+    address?: string;
+    symbol: string;
+    priceUsd: number | null;
+    noPrice?: NoPrice;
+    exact?: Partial<Record<string, string>>;
+  },
   tokens: number,
   digits?: string | null,
 ): PricedTokens => ({
+  key: r.address,
   symbol: r.symbol,
   tokens,
   price: r.priceUsd,
+  noPrice: r.noPrice,
   exact: { amount: digits, price: r.exact?.priceUsd },
 });
 
@@ -191,10 +202,9 @@ const unpricedRows = (rows: readonly PricedTokens[]) =>
   rows.filter((r) => r.tokens > 0 && !(r.price != null && r.price > 0));
 
 /** What a dollar total leaves out: the reserves holding an amount with no
- *  oracle price, each symbol once. */
-export const aaveMarketUnpriced = (rows: readonly PricedTokens[]): string[] => [
-  ...new Set(unpricedRows(rows).map((r) => r.symbol)),
-];
+ *  oracle price, and why. */
+export const aaveMarketUnpriced = (rows: readonly PricedTokens[]): LeftOut[] =>
+  unpricedRows(rows).map((r) => ({ key: r.key ?? r.symbol, symbol: r.symbol, why: r.noPrice }));
 
 /** What a cap-used receipt states: the amount counted, the ceiling, where the
  *  ceiling came from, and (supply side) the treasury's unminted share. */
@@ -780,7 +790,7 @@ function withUsdRows(cfg: AaveMarketConfig, coords: AaveMarketCoords, v: AaveMar
     const left =
       byValue && totalNamesUnpriced(cfg.protocol)
         ? n > 0
-          ? noPriceWords(aaveMarketUnpriced(legs))
+          ? noPriceWords(aaveMarketUnpriced(legs), "reserve")
           : ""
         : n > 0
           ? `The oracle gives no price for ${n === 1 ? "one reserve" : `${n} reserves`}, so ${n === 1 ? "it adds" : "they add"} $0.`

@@ -64,8 +64,21 @@ const routeKey = (url) => {
 const named = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? ""));
 const withoutWords = (xs) =>
   xs.length > 3 ? `without ${xs.slice(0, 2).join(", ")} and ${xs.length - 2} more` : `without ${named(xs)}`;
-const noPriceWords = (xs) =>
-  `No usable oracle price for ${named(xs)}, so the dollar total leaves ${xs.length > 1 ? "them" : "it"} out.`;
+const REASONS = [
+  ["zero", "whose oracle price is 0"],
+  ["unread", "whose oracle price was not read"],
+  [undefined, "with no usable oracle price"],
+];
+const noPriceWords = (rows) =>
+  `The dollar total leaves out ${named(
+    REASONS.map(([why, words]) => [words, rows.filter((r) => r.noPrice === why)])
+      .filter(([, of]) => of.length > 0)
+      .map(
+        ([words, of], i) =>
+          `${of.length}${i ? "" : of.length === 1 ? " reserve" : " reserves"} ${words} (${named(symbols(of))})`,
+      ),
+  )}.`;
+const symbols = (rows) => [...new Set(rows.map((r) => r.symbol))];
 const priced = (r) => r.priceUsd != null && r.priceUsd > 0;
 /** The reserves a side leaves out, in the page's row order (supplied dollars,
  *  then supplied tokens, both falling). */
@@ -74,7 +87,7 @@ function leftOut(reserves) {
     (a, b) =>
       (priced(b) ? b.supplied * b.priceUsd : 0) - (priced(a) ? a.supplied * a.priceUsd : 0) || b.supplied - a.supplied,
   );
-  const side = (k) => [...new Set(rows.filter((r) => r[k] > 0 && !priced(r)).map((r) => r.symbol))];
+  const side = (k) => rows.filter((r) => r[k] > 0 && !priced(r));
   return { supplied: side("supplied"), borrowed: side("borrowed") };
 }
 const reservesOf = (body) =>
@@ -182,7 +195,7 @@ async function holdHead(page, tag, reserves, { receipts = false } = {}) {
     ["Supplied", supplied, out.supplied, noneSupplied],
     ["Borrowed", borrowed, out.borrowed, noneBorrowed],
   ]) {
-    const want = list.length ? withoutWords(list) : null;
+    const want = list.length ? withoutWords(symbols(list)) : null;
     check(
       `${tag}: under ${side}, ${want ? `"${want}"` : "no line"}`,
       want ? f.without.length === 1 && f.without[0] === want : f.without.length === 0,
@@ -215,8 +228,8 @@ async function holdHead(page, tag, reserves, { receipts = false } = {}) {
       );
   } else if (out.supplied.length) {
     check(
-      `${tag}: utilisation stands, "${withoutWords(out.supplied)}" under it`,
-      util != null && /%/.test(util.value) && util.without[0] === withoutWords(out.supplied),
+      `${tag}: utilisation stands, "${withoutWords(symbols(out.supplied))}" under it`,
+      util != null && /%/.test(util.value) && util.without[0] === withoutWords(symbols(out.supplied)),
       `${util?.value} · ${util?.without.join(" | ")}`,
     );
   } else check(`${tag}: utilisation stands with no line`, util != null && util.without.length === 0, `${util?.value}`);
@@ -227,7 +240,7 @@ async function holdHead(page, tag, reserves, { receipts = false } = {}) {
   else
     check(
       `${tag}: the (i) ${all.length ? "names what the totals leave out" : "names nothing left out"}`,
-      all.length ? info.includes(noPriceWords(all)) : !/No usable oracle price/.test(info),
+      all.length ? info.includes(noPriceWords(all)) : !/dollar total leaves out/.test(info),
       all.length ? noPriceWords(all) : "",
     );
   if (noneSupplied) return;
@@ -272,7 +285,9 @@ for (const [name, path, api] of PAGES) {
           .screenshot({ path: process.env.SHOT })
           .catch((e) => console.log(`· no picture: ${e.message.split("\n")[0]}`));
     }
-    console.log(`· ${name}: ${reserves.length} reserves, left out ${JSON.stringify(leftOut(reserves))}`);
+    console.log(
+      `· ${name}: ${reserves.length} reserves, left out ${JSON.stringify(Object.values(leftOut(reserves)).map(symbols))}`,
+    );
     await holdHead(page, name, reserves, { receipts: name === "Aave V3 Core" });
   }
   await page.close();
@@ -284,7 +299,8 @@ if (!reserves) skip("§2 the Core page with prices taken away", "no Core market 
 else {
   const without = (symbols) => {
     const body = structuredClone(core);
-    for (const r of body.reserves) if (symbols.includes(r.symbol)) r.priceUsd = null;
+    for (const r of body.reserves)
+      if (symbols.includes(r.symbol)) Object.assign(r, { priceUsd: null, noPrice: "zero" });
     return body;
   };
   const both = reserves.filter((r) => priced(r) && r.supplied > 0 && r.borrowed > 0).map((r) => r.symbol);
