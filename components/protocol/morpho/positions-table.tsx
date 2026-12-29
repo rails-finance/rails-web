@@ -39,6 +39,7 @@ export const morphoPositionTags = (r: MorphoPositionSummary) => [r.marketLabel, 
 
 export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> = {
   caption: "Morpho Blue positions",
+  phone: { tags: ["Market", "LLTV"] },
   owner: (r) => r.owner,
   tags: morphoPositionTags,
   sides: [
@@ -67,6 +68,7 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
     const { amount, index } = supply;
     return {
       held: { symbol: loanSymbol, address: loanToken, amount: loanDecimalsUnread ? null : amount },
+      short: "Supplied",
       words:
         amount == null
           ? "Supplied, market totals not read"

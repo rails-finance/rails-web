@@ -1,5 +1,6 @@
-// A phone never scrolls a positions table sideways, and cuts no word of a row,
-// save the ones on trial as a table that scrolls (`phone`, SCROLLS):
+// On a phone a positions table is rows of one line that scroll sideways under
+// a heading for every column (`phone`), save the ones on a paused chain, which
+// never scroll and cut no word of a row (CARDS):
 // every family's table (positions-table-phone.dom.tsx) is drawn in a browser
 // with the app's stylesheet at 360 and 390 and measured. Skipped without a
 // launchable Chromium, a failure with REQUIRE_BROWSER=1.
@@ -53,8 +54,8 @@ const scrolled = async () => {
   return out;
 };
 
-/** The families whose table scrolls sideways under 640 (ui-jobs 1290). */
-const SCROLLS = new Set(["aave-v3"]);
+/** The tables that stay cards under 640 (ui-jobs 1290). */
+const CARDS = new Set(["morpho-base"]);
 
 /** The families whose rows count redemptions, and of those the ones with an
  *  interest rate too: they have no room for the transaction count, and the
@@ -88,7 +89,7 @@ test("every positions table fits a phone, with its longest names", async (t) => 
       if (process.env.TABLE_SHOTS) await page.screenshot({ path: `${process.env.TABLE_SHOTS}/${name}-${width}.png` });
       assert.equal(m.rows, 4);
       assert.match(m.text, /18 days/);
-      if (SCROLLS.has(name)) {
+      if (!CARDS.has(name)) {
         const s = await page.evaluate(scrolled);
         assert.equal(m.over, 0, `${name} ${width}: the page is as wide as the screen`);
         assert.ok(s.more > 0, `${name} ${width}: the table has more to its right`);

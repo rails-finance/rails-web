@@ -4,5 +4,5 @@
 import { ListingRouteLoading } from "@/components/shared/listing-route-loading";
 
 export default function Loading() {
-  return <ListingRouteLoading table />;
+  return <ListingRouteLoading table="scroll" />;
 }

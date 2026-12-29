@@ -89,37 +89,54 @@ const readFor = <T,>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>
 /** The icons drawn of a side of several assets; "+10" counts the rest. */
 const ICONS = 3;
 
-/** One asset's icon and amount; several assets' icons, which open to the amounts. */
+/** What an amount is where its column's heading does not say: a peak, or what a
+ *  row holds alone. */
+const AmountIs = ({ word, says }: { word: string; says: string }) => (
+  <Pressed words={says} says={says}>
+    <span className="tip-underline text-rb-500">{word}</span>
+  </Pressed>
+);
+
+/** One asset's icon and amount; several assets' icons, which open to the
+ *  amounts. A side with no dollars has no column for "Peak", so it stands here. */
 function amountCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>): ReactNode {
-  const { held, label, noFigure } = readFor(side, first, r);
+  const { held, lone, label, peakTitle, noFigure } = readFor(side, first, r);
+  const is = lone ? (
+    <AmountIs word={lone.short} says={lone.words} />
+  ) : (
+    r.status.ended && !featureOn(side.value) && <AmountIs word="Peak" says={`${label}. ${peakTitle}`} />
+  );
   if (held.length === 0)
     return noFigure ? <Dash why={noFigure} name={label} /> : <span className="text-rb-500">None</span>;
   const icons = <InlineAssetCluster assets={held.slice(0, ICONS)} size={20} overlap={7} />;
   if (held.length > 1) {
     const amounts = held.map(heldText);
     return (
-      <Pressed
-        words={`${label}, ${held.length} assets: ${amounts.join(", ")}`}
-        says={amounts.map((a, i) => (
-          <span key={held[i].address ?? i} className="block">
-            {a}
-          </span>
-        ))}
-      >
-        {icons}
-        {held.length > ICONS && <span className="ml-1 text-rb-500">{`+${held.length - ICONS}`}</span>}
-      </Pressed>
+      <span className="flex items-center gap-1.5">
+        <Pressed
+          words={`${label}, ${held.length} assets: ${amounts.join(", ")}`}
+          says={amounts.map((a, i) => (
+            <span key={held[i].address ?? i} className="block">
+              {a}
+            </span>
+          ))}
+        >
+          {icons}
+          {held.length > ICONS && <span className="ml-1 text-rb-500">{`+${held.length - ICONS}`}</span>}
+        </Pressed>
+        {is}
+      </span>
     );
   }
   const [{ amount, symbol, note }] = held;
   return (
-    <span
-      className={`flex items-center gap-1.5 ${r.status.ended ? "text-rb-500" : ""}`}
-      title={note ? `${heldText(held[0])}. ${note}` : heldText(held[0])}
-    >
-      {icons}
-      {amountText(amount)}
-      <span className="sr-only">{` ${symbol}`}</span>
+    <span className={`flex items-center gap-1.5 ${r.status.ended ? "text-rb-500" : ""}`}>
+      <span className="flex items-center gap-1.5" title={note ? `${heldText(held[0])}. ${note}` : heldText(held[0])}>
+        {icons}
+        {amountText(amount)}
+        <span className="sr-only">{` ${symbol}`}</span>
+      </span>
+      {is}
     </span>
   );
 }
@@ -128,14 +145,8 @@ function amountCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<
 function usdCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>): ReactNode {
   const { held, lone, label, peakTitle, valued, usd, usdTitle, old } = readFor(side, first, r);
   if (held.length === 0) return null;
-  if (r.status.ended)
-    return (
-      <Pressed words={`${label}. ${peakTitle}`} says={`${label}. ${peakTitle}`}>
-        <span className="tip-underline text-rb-500">Peak</span>
-      </Pressed>
-    );
-  if (lone) return <Dash why={lone.words} name={label} />;
-  if (!valued) return null;
+  if (r.status.ended) return <AmountIs word="Peak" says={`${label}. ${peakTitle}`} />;
+  if (lone || !valued) return null;
   const mark = { [valued.keptPrice ? "data-kept-price-usd" : "data-stored-usd"]: usd ?? "none" };
   if (usd == null)
     return (
@@ -195,22 +206,69 @@ function ChangedMark({ words, block }: { words: string; block: number }) {
   );
 }
 
+/** A tag under its column's heading, which says the word it starts with. */
+function PhoneTag({ tag, heading }: { tag: PositionsTableTag; heading: string }) {
+  const { word, tip } = typeof tag === "string" ? { word: tag, tip: null } : tag;
+  const drawn = <PositionTag>{word.startsWith(`${heading} `) ? word.slice(heading.length + 1) : word}</PositionTag>;
+  return tip ? (
+    <Pressed words={`${word}: ${tip}`} says={tip}>
+      {drawn}
+    </Pressed>
+  ) : (
+    drawn
+  );
+}
+
+/** A column for each kind of tag; the last also has what a few rows add to it
+ *  ("Passed on"). */
+function tagColumns<T>(
+  tagsOf: (row: T) => (PositionsTableTag | null | undefined | false)[],
+  headings: readonly string[],
+): PhoneColumn<T>[] {
+  return headings.map((label, i) => ({
+    id: i ? `tags-${i + 1}` : "tags",
+    label,
+    cell: ({ row }) => {
+      const tags = tagsOf(row)
+        .slice(i, i === headings.length - 1 ? undefined : i + 1)
+        .flatMap((t) => t || []);
+      if (tags.length === 0) return <span className="text-rb-500">—</span>;
+      return (
+        <span className="flex items-center gap-1.5">
+          {tags.map((t) => (
+            <PhoneTag key={typeof t === "string" ? t : t.word} tag={t} heading={label} />
+          ))}
+        </span>
+      );
+    },
+  }));
+}
+
 /** The columns after the position's, in their order. */
-export function phoneColumns<T>(parts: PositionsTableParts<T>, phone: { tags: string }): PhoneColumn<T>[] {
+export function phoneColumns<T>(
+  parts: PositionsTableParts<T>,
+  phone: NonNullable<PositionsTableParts<T>["phone"]>,
+): PhoneColumn<T>[] {
   const tagsOf = featureOn(parts.tags);
   const measure = featureOn(parts.measure);
   const transactions = featureOn(parts.transactions);
   const redemptionsOf = featureOn(parts.redemptions);
   const activityOf = featureOn(parts.lastActivity);
   const changed = featureOn(parts.changedSince);
-  const figure = (id: string, f: NonNullable<typeof parts.risk>): PhoneColumn<T> => ({
+  const figure = (id: string, f: NonNullable<typeof parts.risk> & { short?: string }): PhoneColumn<T> => ({
     id,
-    label: f.label,
+    label: f.short ?? f.label,
+    said: f.label,
     cell: ({ row }) => {
       const read = f.of(row);
-      return <span title={read?.title}>{read?.text ?? "—"}</span>;
+      return (
+        <span className={read ? undefined : "text-rb-500"} title={read?.title}>
+          {read?.text ?? "—"}
+        </span>
+      );
     },
   });
+  const tags = tagsOf ? tagColumns(tagsOf, phone.tags) : [];
   const columns: (PhoneColumn<T> | false | undefined)[] = [
     {
       id: "name",
@@ -220,9 +278,10 @@ export function phoneColumns<T>(parts: PositionsTableParts<T>, phone: { tags: st
       cell: ({ row, owner }) => <PhoneName owner={owner} tag={tagsOf?.(row)[0]} />,
     },
     { id: "status", label: "Status", cell: statusCell },
-    ...parts.sides.flatMap((side, i): PhoneColumn<T>[] => [
+    ...(phone.tagsLast ? [] : tags),
+    ...parts.sides.flatMap((side, i): (PhoneColumn<T> | false)[] => [
       { id: i ? "debt" : "supplied", label: side.label, cell: (r) => amountCell(side, i === 0, r) },
-      {
+      featureOn(side.value) !== undefined && {
         id: i ? "debt-usd" : "supplied-usd",
         label: "USD",
         said: `${side.label}, USD`,
@@ -231,23 +290,7 @@ export function phoneColumns<T>(parts: PositionsTableParts<T>, phone: { tags: st
     ]),
     parts.risk && figure("risk", parts.risk),
     measure && figure("measure", measure),
-    tagsOf && {
-      id: "tags",
-      label: phone.tags,
-      cell: ({ row }) => (
-        <span className="flex items-center gap-1.5">
-          {tagsOf(row).flatMap((t) => {
-            if (!t) return [];
-            const { word, tip } = typeof t === "string" ? { word: t, tip: t } : t;
-            return (
-              <PositionTag key={word} title={tip}>
-                {word}
-              </PositionTag>
-            );
-          })}
-        </span>
-      ),
-    },
+    ...(phone.tagsLast ? tags : []),
     transactions && {
       id: "transactions",
       label: transactions.label,

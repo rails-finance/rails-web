@@ -34,6 +34,7 @@ const peaks = (legs: DolomitePeakAmount[]): HeldAsset[] =>
 
 export const DOLOMITE_POSITIONS_TABLE: PositionsTableParts<DolomitePositionSummary> = {
   caption: "Dolomite accounts",
+  phone: { tags: ["Account"] },
   owner: (r) => r.owner,
   tags: (r) => [{ word: accountTag(r.accountNumber), tip: accountLabelTip(r.accountNumber) }],
   sides: [

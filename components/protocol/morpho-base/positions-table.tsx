@@ -9,5 +9,6 @@ import { morphoBaseVaultOwnerNote } from "@/lib/morpho-base/vault-owner-note";
 
 export const MORPHO_BASE_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> = {
   ...MORPHO_POSITIONS_TABLE,
+  phone: undefined,
   tags: (r) => [...morphoPositionTags(r), morphoBaseVaultOwnerNote(r.owner)?.name],
 };
