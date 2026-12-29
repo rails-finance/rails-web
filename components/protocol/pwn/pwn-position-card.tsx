@@ -821,10 +821,11 @@ export function pwnCardSlots(v: PwnPositionView): PositionCardSlots {
       },
       { id: "principal", label: "Principal", labelTip: principalTip, value: principalFigure, sub: principalSub },
     ];
+    const owedLabel = v.status === "repaid" ? "Repaid" : "Owed at deadline";
     const extra =
       cost && v.credit
         ? {
-            label: v.status === "repaid" ? "Repaid" : "Owed at deadline",
+            label: owedLabel,
             value: (
               <>
                 <StatValue>
@@ -834,16 +835,21 @@ export function pwnCardSlots(v: PwnPositionView): PositionCardSlots {
               </>
             ),
           }
-        : accruing
-          ? {
-              label: "Interest",
-              value: (
-                <StatValue>
-                  <span className="tabular-nums">{aprText(v.accruingInterestApr!)}</span>
-                </StatValue>
-              ),
-            }
-          : undefined;
+        : {
+            label: owedLabel,
+            value: (
+              <>
+                <span className="text-sm text-rb-500" data-card-unavailable="">
+                  {NOT_READ}
+                </span>
+                {accruing && (
+                  <div className="mt-0.5 text-xs text-rb-500">
+                    interest at <span className="tabular-nums">{aprText(v.accruingInterestApr!)}</span>
+                  </div>
+                )}
+              </>
+            ),
+          };
     const outcome = {
       word: status.word,
       // The listing's lastActivityAt is closedAt ?? createdAt (see
@@ -877,7 +883,7 @@ export function pwnCardSlots(v: PwnPositionView): PositionCardSlots {
         unclaimed || cost?.shape === "accruing"
           ? "What the loan owes at its deadline: the principal plus the interest to that day. The contract refuses a repayment after it."
           : "The single fixed total, principal plus interest, that the borrower owes by the deadline, from the loan's terms as created.",
-      value: cost && v.credit ? <CostFigure v={v} cost={cost} /> : null,
+      ...(cost && v.credit ? { value: <CostFigure v={v} cost={cost} /> } : { value: null, unavailable: NOT_READ }),
       sub: unclaimed ? "no longer repayable" : undefined,
     },
     {

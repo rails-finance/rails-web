@@ -88,3 +88,21 @@ test("the creation and the repayment say the repay total was not read", () => {
     ["paid_back", false, null],
   ]);
 });
+
+test("the overview, the listing and the share card say what is owed was not read", () => {
+  const { open, openRead, repaid, repaidNoDay } = shown.said;
+  assert.match(open.overview, /To repay\. [^.]*\. not read This wallet lent/);
+  assert.match(open.overview, /What the borrower owes was not read\. The deadline is 2 Oct 2096 ?\./);
+  assert.match(open.row, /Repay not read Due/);
+  assert.equal(open.share.find((s) => s.label === "Repay").value, "not read");
+
+  assert.match(openRead.overview, /The borrower owes 1\.1K USDC by 2 Oct 2096/);
+  assert.match(openRead.row, /Repay 1\.1K/);
+  assert.equal(openRead.share.find((s) => s.label === "Repay").value, "1.1K USDC");
+  assert.doesNotMatch(openRead.overview + openRead.row, /not read/);
+
+  assert.match(repaid.overview, /The borrower repaid the loan on 24 Nov 2023 ?\. The amount was not read\./);
+  assert.match(repaid.row, /Outcome Repaid Repaid not read$/);
+  assert.match(repaidNoDay.overview, /The borrower repaid the loan\. The amount and the day were not read\./);
+  assert.match(repaidNoDay.row, /Repaid not read interest at 12% a year$/);
+});

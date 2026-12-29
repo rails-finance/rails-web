@@ -94,9 +94,11 @@ export function PwnDeadlinePassedRow({
                 <Prov info={owed.prov}>
                   {formatNumber(owed.amount)} {owed.symbol}
                 </Prov>
+                .
               </>
-            ) : null}
-            .
+            ) : (
+              ". What it owed was not read."
+            )}
           </p>
           <p className="leading-relaxed">
             Nothing is written on chain when a deadline passes: this row is read from the terms and the clock, and no

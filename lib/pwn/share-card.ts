@@ -61,12 +61,10 @@ export function pwnShareCardModel(summaries: PwnPositionSummary[] | null, wallet
     if (loan.collateral) stats.push({ label: CARD_VOCAB.collateral, value: assetValue(loan.collateral) });
     if (loan.credit) stats.push({ label: "Principal", value: assetValue(loan.credit) });
     const cost = loanCost(viewFromSummary(loan));
-    if (cost && loan.credit) {
-      stats.push({
-        label: cost.shape === "accruing" ? "Owed at deadline" : "Repay",
-        value: `${formatCompact(cost.total)} ${loan.credit.symbol}`,
-      });
-    }
+    stats.push({
+      label: cost?.shape === "accruing" ? "Owed at deadline" : "Repay",
+      value: cost && loan.credit ? `${formatCompact(cost.total)} ${loan.credit.symbol}` : "not read",
+    });
   } else {
     // Repaid/defaulted: the struck collateral and credit terms, same as the
     // open card's own figures — a settled loan's terms don't change.

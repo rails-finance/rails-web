@@ -95,13 +95,18 @@ export function PwnFirstView({
     map: null,
   });
   const first = viewer === v.lender ? W.lent : viewer === v.borrower ? W.borrowed : W.neither;
+  const read = cost != null && v.credit != null;
+  const self = viewer === v.borrower;
   const then =
     state === "running"
-      ? isAccruing(v)
-        ? W.runningAccruing
-        : W.runningFixed
+      ? !read
+        ? W.runningUnread + (due != null ? W.dueOn : "")
+        : isAccruing(v)
+          ? W.runningAccruing
+          : W.runningFixed
       : state === "repaid"
-        ? (viewer === v.borrower ? W.repaidBySelf : W.repaid) + (collected === false ? W.repaymentWaits : "")
+        ? (!read ? W.repaidUnread(self, closedAt != null) : self ? W.repaidBySelf : W.repaid) +
+          (collected === false ? W.repaymentWaits : "")
         : W[state];
   const day = (at: number | null | undefined) => (at != null ? formatDate(at) : NOT_READ);
   const values: Record<string, ReactNode> = {

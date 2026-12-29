@@ -43,6 +43,22 @@ const text = (node) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+const { pwnCardSlots } = await import("../../components/protocol/pwn/pwn-position-card.tsx");
+const { PwnFirstView } = await import("../../components/protocol/pwn/pwn-first-view.tsx");
+const { PositionCard } = await import("../../components/shared/position-card.tsx");
+const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js");
+const { pwnShareCardModel } = await import("../../lib/pwn/share-card.ts");
+const routed = (node) => React.createElement(AppRouterContext.Provider, { value: {} }, node);
+/** The loan's overview, its row in the listing and its share card, as they read. */
+const said = (over, closedAt = null) => {
+  const v = { ...loan, ...over };
+  const props = { v, viewer: v.lender, closedAt, collected: null, now: NOW, priceAssets: [], menu: null };
+  return {
+    overview: text(routed(React.createElement(PwnFirstView, props))),
+    row: text(routed(React.createElement(PositionCard, { slots: pwnCardSlots(v) }))),
+    share: pwnShareCardModel([v], v.lender).stats,
+  };
+};
 /** Each figure: its words, its reason where it was not read, its receipts. */
 const figures = (over, closedAt = loan.repaidAt) => {
   const v = { ...loan, ...over };
@@ -126,6 +142,12 @@ console.log(
   JSON.stringify({
     debt: debtOf(false),
     noRepayTotal: debtOf(true),
+    said: {
+      open: said({ ...open, accruingInterestApr: null, fixedInterestRaw: null, dueValue: String(4e9) }),
+      openRead: said({ ...open, ...fixed, dueValue: String(4e9) }),
+      repaid: said({ accruingInterestApr: null, fixedInterestRaw: null }, loan.repaidAt),
+      repaidNoDay: said({ repaidAt: null }),
+    },
     read: figures({}),
     noRepaidAt: figures({ repaidAt: null }, null),
     noCredit: figures({ credit: null }),
