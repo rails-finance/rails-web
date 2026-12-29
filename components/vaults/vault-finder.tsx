@@ -32,9 +32,9 @@ export function VaultFinder({ noun = "vault" }: { noun?: "vault" | "pool" }) {
   };
   const label = `Find an address in this ${noun}`;
   return (
-    <div className="-my-2 flex min-w-0" data-anatomy="V4" data-skel-section="vault-lookup">
+    <div className="flex min-w-0 sm:-my-1" data-anatomy="V4" data-skel-section="vault-lookup">
       {open ? (
-        <form method="get" role="search" aria-label={label} className="w-[300px] max-w-full">
+        <form method="get" role="search" aria-label={label} className="w-[min(300px,calc(100vw-8rem))]">
           <input type="hidden" name="holder" value={typed.trim()} />
           <SearchBox
             value={typed}

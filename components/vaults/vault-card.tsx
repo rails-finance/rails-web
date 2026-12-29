@@ -194,7 +194,8 @@ export function VaultCard({
             exports: { none: "The ⋮'s leading rows draw View as Markdown and Download CSV.", standard: "S57" },
           },
           stamp: (
-            <span className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+            // On a phone the open field takes the read stamp's room.
+            <span className="flex min-w-0 items-center justify-end gap-3 max-sm:[&:has(form)>[data-vault-read-at]]:hidden">
               <span data-vault-read-at={v.readAt.block}>{stamp}</span>
               {finder}
             </span>
