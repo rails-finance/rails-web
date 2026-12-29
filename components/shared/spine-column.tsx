@@ -8,6 +8,7 @@ import {
   ChartLine,
   ChartPie,
   Clock,
+  Copy,
   Equal,
   Hourglass,
   Flame,
@@ -25,10 +26,13 @@ import {
   Settings2,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   ShieldOff,
   SlidersHorizontal,
   Snowflake,
   Timer,
+  TrendingDown,
+  TrendingUp,
   Unplug,
   UserMinus,
   UserPlus,
@@ -71,6 +75,10 @@ export type SpineIcon =
   | "close" // The holder closed the position in one step with nothing left to draw (e.g. an Alchemix self-liquidation, collateral paying the debt) — lucide `log-out`, neutral ink: a holder action, never a hazard
   | "dead-end" // Debt repaid from the position's collateral, with nothing else moved — an Alchemix V2 `Liquidate`: the account holder selling their own collateral shares to clear their own debt, never a third party (rails-ops reference/alchemix-v2-frozen-record.md) — lucide `arrow-right-to-line`, neutral ink: a holder action, never a hazard
   | "touch" // A touch that moved nothing the holder chose and rewrote the position's figures (a Polaris CDP's interest and PSM share written in, ui-jobs 404) — lucide `fingerprint-pattern`, neutral ink
+  | "price" // The owner's declared liquidation price raised or lowered with nothing moved (Frankencoin) — lucide `trending-up` / `trending-down` (iconDirection)
+  | "clone" // A position copied from another, nothing deposited yet (Frankencoin) — lucide `copy`
+  | "averted" // A challenge ended with the collateral bought or withdrawn, the position kept (Frankencoin) — lucide `shield-check`
+  | "active" // Waiting collateral began to count (Lido Lend) — lucide `shield`, the collateral switch's mark
   | "no-change" // Operation that moved nothing (zero-delta adjust) — lucide `equal`
   | "unknown" // What the operation moved is not known on this page (a Liquity V2 run with nothing before it to compare) — a question mark, neutral ink
   | "custody" // Position moved between accounts (a receipt-token transfer run, or a position NFT's transfer: a Liquity V2 Trove, a Polaris position) — the paper plane a single row wears as `badge: "send"`
@@ -257,6 +265,14 @@ function circledGlyph(icon: Exclude<SpineIcon, BareIcon | QuietIcon>, direction?
       return <Hourglass {...g} />;
     case "unknown":
       return <QuestionIcon size={14} />;
+    case "price":
+      return direction === "down" ? <TrendingDown {...g} /> : <TrendingUp {...g} />;
+    case "clone":
+      return <Copy {...g} />;
+    case "averted":
+      return <ShieldCheck {...g} />;
+    case "active":
+      return <SettingGlyph mark="collateral-on" />;
     case "no-change":
       return <Equal {...g} />;
     case "touch":

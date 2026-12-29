@@ -177,7 +177,8 @@ export function LidoLendEventCard({
     ? { icon: "protocol-change", isLast: !!isLast }
     : activation
       ? {
-          icon: kind === "collateral_activating" || kind === "collateral_dusted" ? "extend" : "no-change",
+          // The hourglass for collateral that waits, and for its withdrawal before it counted.
+          icon: kind === "collateral_activated" ? "active" : "extend",
           isLast: !!isLast,
         }
       : kind === "liquidation" || (kind === "settle" && c.settle?.role === "borrower")
