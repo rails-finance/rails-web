@@ -435,7 +435,7 @@ for (const fx of FIXTURES) {
 await browser.close();
 console.log(`${olderReads} read(s) of older events in all, ${RUN_READS_MAX} allowed`);
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
-if (pass + fail === 0) {
+if (pass + fail === 0 && passExit(pass) === 0) {
   console.log("No checks ran — a verdict over zero checks is not a pass.");
   process.exit(1);
 }

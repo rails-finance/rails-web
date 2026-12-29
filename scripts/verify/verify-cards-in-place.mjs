@@ -14,8 +14,9 @@
 //           number in the number column, the tools hidden until the row is
 //           hovered, the opened card's Explanation | Figures strip open on
 //           Explanation.
-// 4a to 4d  the event ⋮ in the header; a press or Enter on it opens Open event
-//           page, Copy transaction hash and leaves the card closed.
+// 4a to 4d  the event ⋮ in the header; a press or Enter on it opens its menu
+//           (the Trove's timeline, the chart, the event page, the hash) and
+//           leaves the card closed.
 // 5l, 5m    every head: no icon without its amount, the chevron last.
 // 5o, 5q    the row's tools hidden at rest, shown on hover, hidden on leave;
 //           shown at once on keyboard focus.
@@ -164,7 +165,8 @@ const headerLayout = (card) =>
       restOp === 0 && hoverOp === 1,
       `${restOp} → ${hoverOp}`,
     );
-    await head.click({ position: { x: 200, y: 20 } });
+    // On the action word: the Trove named after it is a link.
+    await head.locator("[data-t1-word]").first().click();
     // 2h (ui-jobs 370, replacing T3's row with the chevron after its words): the
     // opened card's explanation and figures are the strip's two tabs, and it
     // opens on Explanation.
@@ -234,16 +236,11 @@ const headerLayout = (card) =>
       .locator('[data-event-menu] [role="menu"] [data-menu-item]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item")))
       .catch(() => []);
-    // ui-jobs 535, 1184: Open event page, Copy transaction hash, and no row that
-    // hides the type of event.
-    const after = items.slice(1);
-    const order = ["copy-hash", "hide-group"];
+    // ui-jobs 535, 1184: no row hides the type of event. A redeemer's event
+    // stands on a Trove's page too, so its menu leads there first.
     check(
-      "4b. a press on it opens the menu: Open event page, Copy transaction hash",
-      items[0] === "view-page" &&
-        items[1] === "copy-hash" &&
-        after.every((i) => order.includes(i)) &&
-        after.every((i, k) => k === 0 || order.indexOf(after[k - 1]) < order.indexOf(i)),
+      "4b. a press on it opens the menu: the Trove's timeline, the chart, the event page, the transaction hash",
+      JSON.stringify(items) === JSON.stringify(["view-timeline", "view-chart", "view-page", "copy-hash"]),
       JSON.stringify(items),
     );
     const closed = await card.locator('[data-anatomy="T2"]').count();

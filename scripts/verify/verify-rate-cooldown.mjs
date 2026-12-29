@@ -29,10 +29,7 @@ import { numberAbsence, rowCensus } from "./lib/row-numbers.mjs";
 
 // The open row's sentences from the code that writes them, in each
 // deployment's name for the fee.
-const { rateCooldownWords } = await tsImport(
-  "../../components/protocol/liquity-family/rate-cooldown-row.tsx",
-  import.meta.url,
-);
+const { rateCooldownWords } = await tsImport("../../lib/shared/learn-more-content.ts", import.meta.url);
 const { LIQUITY_FAMILY_TERMS } = await tsImport("../../lib/liquity/ltv.ts", import.meta.url);
 
 const COOLDOWN = 7 * 86_400;

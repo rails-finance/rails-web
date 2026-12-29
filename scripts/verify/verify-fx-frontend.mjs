@@ -229,7 +229,9 @@ async function ungroupHere(pg) {
   const item = display.item("Group like events");
   if (await display.isOn(item)) await item.click({ timeout: 5000 });
   const off = !(await display.isOn(item));
-  await display.close();
+  // By its button: with the position today open in full, Escape goes to that.
+  await pg.locator("[data-filter-sheet-open]").first().click({ timeout: 5000 });
+  await pg.locator("[data-filter-sheet]").waitFor({ state: "detached", timeout: 5000 });
   return off;
 }
 

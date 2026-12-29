@@ -359,7 +359,12 @@ if (inPart("fixtures")) {
       i < 4 && (await head.getAttribute("aria-expanded", { timeout: 5000 }).catch(() => null)) !== "true";
       i++
     ) {
-      await head.click({ position: { x: 120, y: 18 }, timeout: 5000 }).catch(() => {});
+      // On the action word: the Trove named after it is a link.
+      await b
+        .locator('[data-anatomy~="T1"] [data-t1-word]')
+        .first()
+        .click({ timeout: 5000 })
+        .catch(() => {});
       await page.waitForTimeout(800);
     }
     if (check(`b. ${s.name}: a second opened card draws the strip`, await waitStrip(b, 20000), String(bId))) {
