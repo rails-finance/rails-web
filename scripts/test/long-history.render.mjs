@@ -440,8 +440,9 @@ function compareLookups(replay, timeline, events) {
   return out;
 }
 /** The legs behind each card's totals against the lists added up row by row,
- *  over days that add up and days with an unpriced leg, which take the day's
- *  close. */
+ *  over days that add up and days whose events miss a price their row has:
+ *  either way the card stands at its event (ui-jobs 1307, 1308). On the page's
+ *  first day it is the row less the events after it, which keeps that price. */
 function compareParts(rows) {
   const replay = ctokenFlowReplay(rows, v2Opts);
   const model = buildFlowModel(ctokenFlowTimeline(rows, v2Opts));
@@ -454,6 +455,7 @@ function compareParts(rows) {
   );
   const unread = new Set([...days].filter((_, i) => i % 2 === 0));
   const bare = (l) => ({ ...l, usd: null, price: null });
+  const firstDay = model.rows[0].legs;
   for (const day of unread) {
     const e = events.findIndex((x) => Math.floor(x.ts / 86_400) === day && x.legs.some((l) => !l.accrual));
     events[e] = { ...events[e], legs: events[e].legs.map((l) => (l.accrual ? l : bare(l))) };
@@ -473,17 +475,19 @@ function compareParts(rows) {
       .slice(0, last + 1)
       .filter((e) => Math.floor(e.ts / 86_400) === day)
       .flatMap((e) => e.legs.map((l) => ({ ...l, ts: e.ts })));
-    const exact = !unread.has(day);
+    const upTo = new Set(events.slice(0, last + 1).map((e) => e.id));
+    const early = (legs) => legs.filter((l) => upTo.has(l.event));
+    const byRow = row === 0 && unread.has(day);
+    const usd = Object.fromEntries(model.buckets.map((b) => [b.key, 0]));
+    if (byRow) for (const l of early(firstDay)) usd[l.bucket] = addLeg(usd[l.bucket], l);
     out.push({
       id,
       exact: cum.exact,
-      got: { exact: cum.exact, parts: cum.parts, ...(exact ? {} : { usd: cum.after }) },
+      got: { exact: cum.exact, parts: cum.parts, usd: cum.after },
       want: {
-        exact,
-        parts: bucketLegs(exact ? [...rowLegs(model, row - 1), ...today] : rowLegs(model, row)),
-        ...(exact
-          ? {}
-          : { usd: Object.fromEntries(model.buckets.map((b) => [b.key, model.rows[row].cum[b.key] ?? 0])) }),
+        exact: byRow || !unread.has(day),
+        parts: bucketLegs(byRow ? early(model.rows[0].legs) : [...rowLegs(model, row - 1), ...today]),
+        usd: byRow ? usd : walk(model, events, i).usd,
       },
     });
   }

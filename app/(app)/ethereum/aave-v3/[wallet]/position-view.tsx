@@ -540,7 +540,11 @@ export default function AaveV3PositionDetail({
   });
   const levels = usePriceLevels(asking, Boolean(fixture) || levelsRead({ timeline: flowTimeline }));
   const flowValue = useFlowFocusValue(focusRoot, flowTimeline);
-  const flowFocus = useMemo(() => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom }), [flowValue, unheldFrom]);
+  const groups = told?.folders;
+  const flowFocus = useMemo(
+    () => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom, groups }),
+    [flowValue, unheldFrom, groups],
+  );
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
