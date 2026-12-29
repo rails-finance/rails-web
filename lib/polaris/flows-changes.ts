@@ -46,7 +46,7 @@ export function polarisFlowChanges(
         pclass: "emitted",
         summary:
           `The ${stable} market's primary rate, set to ${pctWords(rate * 100)} by the cdpManager's PrimaryRateSet at block ${set.block.toLocaleString("en-US")} (log ${set.logIndex}), newPrimaryRate ÷ 10¹⁸. ` +
-          `The market sets it on the PSM's mints and redemptions, for every CDP; the wallet that fired it did nothing to this position. ` +
+          `The market sets it on mints and redemptions at the peg stability module (PSM), for every CDP; the wallet that fired it did nothing to this position. ` +
           (before
             ? `The rate before it, ${pctWords(before.rate * 100)}, is the set at block ${before.set.block.toLocaleString("en-US")}.`
             : prev

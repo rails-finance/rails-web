@@ -15,7 +15,7 @@ const { words: said, receipts } = JSON.parse(
 
 const LENT = "Aave sets it from how much of the USDT is lent out, across every borrower.";
 const FEE = "Governance sets it for every vault of this type.";
-const PSM = "The market sets it by formula at every PSM mint and redemption.";
+const PSM = "The market sets it by formula at every mint and redemption at the peg stability module (PSM).";
 const WANT = {
   aave: `The rate for borrowing USDT on Aave V3 Core fell between this position's borrow on 24 Jun and its next event on 27 Jun 2025. ${LENT}`,
   aaveSupply: `The rate for supplying USDT on Aave V3 Core rose between this position's supply on 24 Jun 2025 and its next event on 29 Jul 2026. ${LENT}`,

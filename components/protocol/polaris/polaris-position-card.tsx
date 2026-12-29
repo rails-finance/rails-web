@@ -846,7 +846,7 @@ export function polarisCardSlots(
     left.push({
       id: "psm-outcome",
       label: "PSM outcome at the feed",
-      tip: `Every PSM share the position has settled ${POLARIS_WORDS.docs_psm}, its pETH at the latest feed less the debt it moved, in ${stable}.`,
+      tip: `Every peg stability module (PSM) share the position has settled ${POLARIS_WORDS.docs_psm}, its pETH at the latest feed less the debt it moved, in ${stable}.`,
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
           <Prov info={psmAtFeedProv}>

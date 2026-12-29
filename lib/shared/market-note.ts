@@ -1312,8 +1312,8 @@ export function psmGapSentence(note: PsmGapNote): string {
   const stable = note.marketSymbol;
   const trades =
     note.trades != null
-      ? `${note.trades.toLocaleString("en-US")} PSM mints and redemptions`
-      : "PSM mints and redemptions";
+      ? `${note.trades.toLocaleString("en-US")} swap${note.trades === 1 ? "" : "s"} at the peg stability module (PSM)`
+      : "swaps at the peg stability module (PSM)";
   const share = `${signedShare(note.collShare, 4)} pETH to the collateral and ${signedShare(note.debtShare, 2)} ${stable} to the debt`;
   const writers =
     note.members && note.members.length > 1
@@ -1485,7 +1485,7 @@ export function marketNoteRowAnnotation(note: MarketNote): string {
   // sentence, so the row points there.
   if (note.kind === "psm-gap")
     return note.trades != null
-      ? `PSM note: ${note.trades.toLocaleString("en-US")} PSM mints and redemptions since the previous event (see Market notes)`
+      ? `PSM note: ${note.trades.toLocaleString("en-US")} swap${note.trades === 1 ? "" : "s"} since the previous event (see Market notes)`
       : "PSM note: see Market notes";
   if (note.kind === "sp-liquidations") return `liquidations note: ${spLiquidationsSentence(note)}`;
   const f = rateStepFigures(note);

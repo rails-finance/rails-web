@@ -112,7 +112,7 @@ export function polarisFlowsContent(stable: string): LearnMoreContent {
       { bold: "Reward pETH", text: "the position's share of the bonding curve's rewards." },
       {
         bold: "PSM shares",
-        text: "each mint and redemption at the market's peg stability module moves every position by its share. An event writes in the net since the last one, so its two sides can move opposite ways.",
+        text: "each mint and redemption at the market's peg stability module (PSM) moves every position by its share. An event writes in the net since the last one, so its two sides can move opposite ways.",
       },
       {
         bold: "Gas compensation escrow",

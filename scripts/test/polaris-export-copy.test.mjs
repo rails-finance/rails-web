@@ -47,6 +47,13 @@ test("the PSM outcome is said once, in the page's words", opts, async () => {
   assert.doesNotMatch(md, /The net PSM shares, valued at the feed/);
 });
 
+test("what peg defence is stands once in the copy, over the swaps", opts, async () => {
+  const { md } = await copyOf("sample");
+  const says = section(md, "Market notes").split("Peg defence keeps USDp near $1. Anyone can swap pETH for new USDp");
+  assert.equal(says.length, 2);
+  assert.match(says[1], /swaps? at the peg stability module \(PSM\) moved the market/);
+});
+
 test("the live section keeps what the overview does not state", opts, async () => {
   const { md } = await copyOf("sample");
   const live = section(md, "Live chain state");

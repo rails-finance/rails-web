@@ -110,7 +110,7 @@ const LOG_FIELD: Record<PolarisLedgerField, string> = {
 function ledgerSummary(field: PolarisLedgerField, stable: string): string {
   switch (field) {
     case "newColl":
-      return `pETH the position holds AFTER this event — the CDPUpdated log's own \`_newColl\` field, the resulting collateral the cdpManager wrote. It equals the manager's stored getCDP(id).coll at that block, and every leg that produced it (the holder's change, the PSM share, reward pETH) is on the same log.`;
+      return `pETH the position holds AFTER this event — the CDPUpdated log's own \`_newColl\` field, the resulting collateral the cdpManager wrote. It equals the manager's stored getCDP(id).coll at that block, and every leg that produced it (the holder's change, the peg stability module (PSM) share, reward pETH) is on the same log.`;
     case "newDebt":
       return `${stable} the position owes AFTER this event — the CDPUpdated log's own \`_newDebt\` field, the resulting debt the cdpManager wrote. It equals the manager's stored getCDP(id).debt at that block: recorded debt with this event's interest charged in and its gains credited.`;
     case "collChange":
@@ -118,15 +118,15 @@ function ledgerSummary(field: PolarisLedgerField, stable: string): string {
     case "debtChange":
       return `${stable} the holder borrowed or repaid in this event — the CDPUpdated log's own \`_debtChange\` field: positive for a borrow, negative for a repayment. The one debt leg the holder chose.`;
     case "mintRedeemCollGain":
-      return `pETH credited or debited by the market's PSM activity — the CDPUpdated log's own \`_mintRedeemCollGain\` field. When the PSM mints or redeems, every position takes a pro-rata share of the collateral that moved, settled onto the position at its next event.`;
+      return `pETH credited or debited by the market's peg stability module (PSM) — the CDPUpdated log's own \`_mintRedeemCollGain\` field. When the PSM mints or redeems, every position takes a pro-rata share of the collateral that moved, settled onto the position at its next event.`;
     case "mintRedeemDebtGain":
-      return `${stable} of debt added or removed by the market's PSM activity — the CDPUpdated log's own \`_mintRedeemDebtGain\` field: the position's pro-rata share of the debt the PSM's mints and redemptions moved, settled at this event.`;
+      return `${stable} of debt added or removed by the market's peg stability module (PSM) — the CDPUpdated log's own \`_mintRedeemDebtGain\` field: the position's pro-rata share of the debt the PSM's mints and redemptions moved, settled at this event.`;
     case "accruedInterest":
       return `Interest charged into the debt at this event — the CDPUpdated log's own \`_accruedInterest\` field: simple accrual at the market's rate since the previous event, written into the debt here. Realised, not pending.`;
     case "stableGain":
       return `${stable} credited against the debt at this event — the CDPUpdated log's own \`_stableGain\` field: the position's share of the market revenue the Earn Pool distributes, applied as a debt reduction.`;
     case "stablesMintedToEnsureZeroDebt":
-      return `${stable} minted to the holder — the CDPUpdated log's \`_stablesMintedToEnsureZeroDebt\` field. Where the gains and the net PSM share since the previous event cleared more than the debt, the debt went below zero; this event mints the difference to the holder of the position's NFT and writes the debt at zero. The same transaction carries a ${stable} Transfer from 0x0 of this amount to the holder.`;
+      return `${stable} minted to the holder — the CDPUpdated log's \`_stablesMintedToEnsureZeroDebt\` field. Where the gains and the net peg stability module (PSM) share since the previous event cleared more than the debt, the debt went below zero; this event mints the difference to the holder of the position's NFT and writes the debt at zero. The same transaction carries a ${stable} Transfer from 0x0 of this amount to the holder.`;
     case "bcTokenGain":
       return `Reward pETH added to the collateral at this event — the CDPUpdated log's own \`_bcTokenGain\` field: the position's share of bonding-curve token rewards, settled into the collateral here.`;
   }
@@ -161,7 +161,7 @@ export const psmShareNetProv = (
     kind: "chain-derived",
     pclass: "oracle",
     verify: txVerify(coords),
-    summary: `The PSM share this event settled, as one figure in ${stable}${atBlock(coords)}. The pETH it ${vals.coll < 0 ? "took" : "added"} (\`_mintRedeemCollGain\`) at the feed's \`previewPrice()\` for this block, less the debt it ${vals.debt < 0 ? "cleared" : "added"} (\`_mintRedeemDebtGain\`). The share is the net of every PSM mint and redemption since the position's previous event; at the price the PSM used it is close to even, so the figure is what the price moved in between. The two legs stand on the event's sheet.`,
+    summary: `The peg stability module (PSM) share this event settled, as one figure in ${stable}${atBlock(coords)}. The pETH it ${vals.coll < 0 ? "took" : "added"} (\`_mintRedeemCollGain\`) at the feed's \`previewPrice()\` for this block, less the debt it ${vals.debt < 0 ? "cleared" : "added"} (\`_mintRedeemDebtGain\`). The share is the net of every PSM mint and redemption since the position's previous event; at the price the PSM used it is close to even, so the figure is what the price moved in between. The two legs stand on the event's sheet.`,
     contract: managerContract(d, coords),
     via: `${POLARIS_VIA} · CDPUpdated · ${fieldSeg(LOG_FIELD.mintRedeemCollGain, vals.collRaw)} × polaris_oracle_at_block · ${fieldSeg("previewPrice()", vals.priceRaw)} − ${fieldSeg(LOG_FIELD.mintRedeemDebtGain, vals.debtRaw)}`,
     formula: "_mintRedeemCollGain × previewPrice() at block − _mintRedeemDebtGain",
@@ -501,7 +501,7 @@ export const crAtEventProv = (
     pclass: "oracle",
     formula: "_newColl × previewPrice() ÷ _newDebt",
     verify: txVerify(coords),
-    summary: `Collateral ratio at this event — the position's resulting collateral, valued at the market's own feed price as this block closed, over its resulting debt. The event has just written the pending interest and PSM share in, so the two figures are the position's own at that moment; the price is the feed's end-of-block value, which can differ slightly from the one this transaction saw. The market's minimum is ${vals.mcrPct}, the liquidation line in every mode.`,
+    summary: `Collateral ratio at this event — the position's resulting collateral, valued at the market's own feed price as this block closed, over its resulting debt. The event has just written the pending interest and peg stability module (PSM) share in, so the two figures are the position's own at that moment; the price is the feed's end-of-block value, which can differ slightly from the one this transaction saw. The market's minimum is ${vals.mcrPct}, the liquidation line in every mode.`,
     contract: managerContract(d, coords),
     via: `CDPUpdated._newColl × polaris_oracle_at_block.previewPrice() ÷ CDPUpdated._newDebt${atBlock(coords)}`,
     inputs: eventInputs(coords, [
@@ -634,7 +634,7 @@ export const rateInForceProv = (d: PolarisDeployment, coords: PolarisCoords, raw
     kind: "recompute",
     text: "Find the cdpManager's last PrimaryRateSet log at or before this block — its newPrimaryRate (1e18 = 100%/yr) is this figure.",
   },
-  summary: `The market's primary rate in force at this event — the cdpManager's last PrimaryRateSet log at or before this row, newPrimaryRate ÷ 1e18 per year. Algorithmic: the market sets it (the event fires on the PSM's mints and redemptions, never inside a position event), so it is a fact of the market at that moment. The secondary rate, a kinked function of the market's debt-to-reserve ratio, is added on top and is not on this log.`,
+  summary: `The market's primary rate in force at this event — the cdpManager's last PrimaryRateSet log at or before this row, newPrimaryRate ÷ 1e18 per year. Algorithmic: the market sets it (the event fires on mints and redemptions at the peg stability module (PSM), never inside a position event), so it is a fact of the market at that moment. The secondary rate, a kinked function of the market's debt-to-reserve ratio, is added on top and is not on this log.`,
   contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · last PrimaryRateSet ≤ block · ${fieldSeg("newPrimaryRate", raw)} ÷ 1e18`,
   inputs: eventInputs(coords),
@@ -652,7 +652,7 @@ export const latestStateProv = (d: PolarisDeployment, what: "coll" | "debt", mar
   },
   summary:
     what === "coll"
-      ? "pETH the position holds as of its last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a PSM share) are not in it; the live overlay adds them."
+      ? "pETH the position holds as of its last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a peg stability module (PSM) share) are not in it; the live overlay adds them."
       : `${stableOf(market)} the position owes as of its last event — the last CDPUpdated's own \`_newDebt\`, which equals the cdpManager's stored getCDP(id).debt at that block. Interest since that event is not in it; the live overlay adds it.`,
   contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: d.contracts.markets[market].cdpManager },
   via: `${POLARIS_VIA} · last CDPUpdated ${what === "coll" ? "_newColl" : "_newDebt"} (= getCDP(id).${what})`,
@@ -744,13 +744,13 @@ const PSM_OUTCOME_POINTER =
 // CDP experienced directly.
 const LEG_SUMMARY_OVERRIDE: Partial<Record<PolarisLifetimeLeg, (unit: string) => string>> = {
   "pETH from PSM mints": (unit) =>
-    `Lifetime pETH from the market's PSM mints (${unit}) — the sum of this position's pro-rata share of every PSM mint, settled onto it at each of its own events (\`_mintRedeemCollGain\` > 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
+    `Lifetime pETH from mints at the market's peg stability module (PSM) (${unit}) — the sum of this position's pro-rata share of every PSM mint, settled onto it at each of its own events (\`_mintRedeemCollGain\` > 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
   "pETH to PSM redemptions": (unit) =>
-    `Lifetime pETH to the market's PSM redemptions (${unit}) — this position was never redeemed by an event of its own; the sum is its pro-rata share of the market's PSM redemptions, settled onto it at each of its own events (\`_mintRedeemCollGain\` < 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
+    `Lifetime pETH to redemptions at the market's peg stability module (PSM) (${unit}) — this position was never redeemed by an event of its own; the sum is its pro-rata share of the market's PSM redemptions, settled onto it at each of its own events (\`_mintRedeemCollGain\` < 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
   "debt from PSM mints": (unit) =>
-    `Lifetime debt from the market's PSM mints (${unit}) — the sum of this position's pro-rata share of the debt every PSM mint added, settled onto it at each of its own events (\`_mintRedeemDebtGain\` > 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
+    `Lifetime debt from mints at the market's peg stability module (PSM) (${unit}) — the sum of this position's pro-rata share of the debt every PSM mint added, settled onto it at each of its own events (\`_mintRedeemDebtGain\` > 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
   "debt cleared by PSM redemptions": (unit) =>
-    `Lifetime debt cleared by the market's PSM redemptions (${unit}) — this position was never redeemed by an event of its own; the sum is its pro-rata share of the debt the market's PSM redemptions cleared, settled onto it at each of its own events (\`_mintRedeemDebtGain\` < 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
+    `Lifetime debt cleared by redemptions at the market's peg stability module (PSM) (${unit}) — this position was never redeemed by an event of its own; the sum is its pro-rata share of the debt the market's PSM redemptions cleared, settled onto it at each of its own events (\`_mintRedeemDebtGain\` < 0). Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly. ${PSM_OUTCOME_POINTER}`,
 };
 
 /** A lifetime sum of one ledger leg over the CDP's whole history. */
@@ -809,7 +809,7 @@ export const atBlockPriceProv = (
           ? `Re-run previewPrice() on the ${stable} price feed at block ${coords.blockNumber} against an archive node.`
           : `Re-run previewPrice() on the ${stable} price feed.`,
     },
-    summary: `pETH priced in ${stable} at the end of this event's block — the ${stable} price feed's own \`previewPrice()\`, read at that block by the oracle-at-block lane. It is the feed value the block closed with, not necessarily the value the row's own transaction saw: a bonding-curve trade later in the same block, or inside the row's own transaction, moves the feed after the read. On the PSM's own mint and redemption logs, which state the price they used, the two agree exactly on about nine blocks in ten; where they differ the gap is typically around a hundredth of a percent and at most 1.7% on the blocks measured.${identity}`,
+    summary: `pETH priced in ${stable} at the end of this event's block — the ${stable} price feed's own \`previewPrice()\`, read at that block by the oracle-at-block lane. It is the feed value the block closed with, not necessarily the value the row's own transaction saw: a bonding-curve trade later in the same block, or inside the row's own transaction, moves the feed after the read. On the mint and redemption logs of the peg stability module (PSM), which state the price they used, the two agree exactly on about nine blocks in ten; where they differ the gap is typically around a hundredth of a percent and at most 1.7% on the blocks measured.${identity}`,
     contract: priceFeedContract(d, market),
     via: `polaris_oracle_at_block · ${fieldSeg("previewPrice()", priceAtBlock.raw)}${atBlock(coords)}`,
     inputs: eventInputs(coords, [

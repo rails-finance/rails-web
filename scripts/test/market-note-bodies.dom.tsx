@@ -54,6 +54,8 @@ const psm = {
   debtShare: 900,
   priceAtTouch: 2000,
 } as unknown as PsmGapNote;
+const psmRow = (note: PsmGapNote) =>
+  h(PolarisDeploymentProvider, { apiId: POLARIS_2026_08.apiId, children: h(PolarisPsmGapRow, { note }) });
 
 const E18 = "000000000000000000";
 const liquidation = (block: number, burned: string, gained: string) => ({
@@ -109,7 +111,9 @@ const rows = {
   morphoFee: note(morpho("fee", { newFee: "100000000000000000" })),
   morphoName: note(morpho("vault-name", { name: "Example USDC" })),
   morphoSymbol: note(morpho("vault-symbol", { symbol: "exUSDC" })),
-  psm: h(PolarisDeploymentProvider, { apiId: POLARIS_2026_08.apiId, children: h(PolarisPsmGapRow, { note: psm }) }),
+  psm: psmRow(psm),
+  psmGold: psmRow({ ...psm, id: "psmGold", market: "goldp", marketSymbol: "GOLDp", unitLabel: "GOLDp" }),
+  psmRun: psmRow({ ...psm, id: "psmRun", priceAtTouch: null, members: [psm, { ...psm, id: "psm2" }] }),
   liquidations: h(LiquityV2DepositLiquidationsRow, { note: stretch(true) }),
   liquidationsNone: h(LiquityV2DepositLiquidationsRow, { note: noLiquidation }),
   liquidationsShort: h(LiquityV2DepositLiquidationsRow, { note: stretch(false) }),
