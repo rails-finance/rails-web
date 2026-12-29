@@ -60,7 +60,10 @@ export interface PhoneColumn<T> {
   cell: (r: PhoneRow<T>) => ReactNode;
 }
 
-/** A mark or a dash that opens to its words, as tall as the row. */
+/** The class of a phone's cell: every tip in it takes a press as tall as the row. */
+export const PHONE_CELL = "whitespace-nowrap tabular-nums [&_[data-reveal-tip]]:-my-0.5 [&_[data-reveal-tip]]:h-11";
+
+/** A mark or a dash that opens to its words. */
 function Pressed({ words, says, children }: { words?: string; says: ReactNode; children: ReactNode }) {
   return (
     <RevealTip
@@ -68,7 +71,7 @@ function Pressed({ words, says, children }: { words?: string; says: ReactNode; c
       wrap
       label={words ?? (typeof says === "string" ? says : undefined)}
       tip={says}
-      className="focus-ring -mx-1.5 h-10 min-w-6 rounded-sm px-1.5"
+      className="focus-ring -mx-1.5 min-w-6 rounded-sm px-1.5"
     >
       {children}
     </RevealTip>

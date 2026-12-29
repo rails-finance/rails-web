@@ -47,6 +47,7 @@ const scrolled = async () => {
     more: frame.scrollLeft,
     heights: [...frame.querySelectorAll("tbody > tr")].map((r) => r.getBoundingClientRect().height),
     asOf: frame.querySelectorAll("[data-amount-as-of]").length,
+    presses: [...frame.querySelectorAll("[data-phone-col] [data-reveal-tip]")].map((e) => e.offsetHeight),
     pinned: row.firstElementChild.getBoundingClientRect().left - frame.getBoundingClientRect().left,
     cells: lefts(row.children),
     labels: lefts(document.querySelectorAll("[data-dt-phone-label]")),
@@ -100,6 +101,7 @@ test("every positions table fits a phone, with its longest names", async (t) => 
         assert.ok(s.more > 0, `${name} ${width}: the table has more to its right`);
         assert.deepEqual([...new Set(s.heights)], [44], `${name} ${width}: rows of one height`);
         assert.equal(s.asOf, AS_OF[name] ?? 0, `${name} ${width}: a clock beside an amount that is not now's`);
+        assert.deepEqual([...new Set(s.presses)], [44], `${name} ${width}: a press as tall as the row`);
         assert.equal(s.pinned, 0, `${name} ${width}: the first column stays at the edge`);
         assert.deepEqual(s.labels, s.cells, `${name} ${width}: each heading stands over its column`);
         continue;
