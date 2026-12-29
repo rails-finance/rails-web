@@ -463,6 +463,11 @@ test("1288 liquity-v1: Recovery Mode has one Learn more, on the sentence past th
     /no pause\. .*Recovery Mode: while the total collateral ratio/,
   );
   assert.doesNotMatch(behind(v1El({ icr: 1.05, recovery: false })), /Recovery Mode/);
+  for (const recovery of [false, true])
+    assert.match(
+      behind(v1El({ icr: 1.05, recovery })),
+      /no pause\. Where the debt and the ETH go: The Stability Pool's LUSD pays off the debt, .* passes to the other Troves/,
+    );
 });
 
 test("916 liquity-v1: from the total ratio to 150% the route is named; at 150% and over it is not", () => {

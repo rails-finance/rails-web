@@ -24,11 +24,18 @@ export function PastLineMore({
 }: {
   text: ReactNode;
   title?: string;
-  /** Terms and links under the text; the copy takes the terms. */
-  also?: Pick<LearnMoreContent, "detailsHeading" | "details" | "links">;
+  /** Steps, terms and links under the text; the copy takes the steps and terms. */
+  also?: Pick<LearnMoreContent, "stepsHeading" | "steps" | "detailsHeading" | "details" | "links">;
 }) {
   const words = wordsOf(text);
-  const copied = [words, ...(also?.details ?? []).map((d) => `${d.bold}: ${d.text}`)].join(" ");
+  const copied = [
+    words,
+    also?.stepsHeading,
+    ...(also?.steps ?? []),
+    ...(also?.details ?? []).map((d) => `${d.bold}: ${d.text}`),
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <span data-past-line={copied} data-past-line-title={title}>
       <LearnMoreWords content={{ title, intro: words, ...also }} intro={text} />

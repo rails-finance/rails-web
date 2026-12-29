@@ -106,9 +106,12 @@ function riskStatements(chain: Chain): ReactNode[] {
         {positionNodes(band ? "liquidatable_recovery" : "liquidatable")}{" "}
         <PastLineMore
           text={pastLine}
-          also={
-            recovery ? { detailsHeading: modal.detailsHeading, details: modal.details, links: modal.links } : undefined
-          }
+          also={{
+            stepsHeading: modal.stepsHeading,
+            steps: modal.steps,
+            links: modal.links,
+            ...(recovery ? { detailsHeading: modal.detailsHeading, details: modal.details } : {}),
+          }}
         />
       </>,
     );
