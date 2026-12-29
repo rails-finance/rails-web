@@ -57,12 +57,12 @@ import {
   morphoLiquidationPrice,
   fmtMorphoAmount,
   fmtMorphoPart,
-  fmtMorphoHf,
   fmtMorphoPrice,
   atBlockText,
   subDecimal,
   type MorphoAtBlock,
 } from "@/lib/morpho/use-market-at-block";
+import { healthFactorText } from "@/lib/shared/health-factor-text";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { formatNumber } from "@/lib/utils/format";
 
@@ -396,7 +396,7 @@ export function useMorphoOpened(
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
     });
-    const hfText = (hf: number | null) => (hf == null ? "no debt" : fmtMorphoHf(hf));
+    const hfText = (hf: number | null) => (hf == null ? "no debt" : healthFactorText(hf));
     const ltvText = (l: number | null) =>
       l == null ? "no debt" : l > 0 && l < 0.001 ? "<0.1%" : `${(l * 100).toFixed(1)}%`;
     const pair = (
