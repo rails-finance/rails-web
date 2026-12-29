@@ -16,6 +16,7 @@ import { LLAMALEND_POSITIONS_TABLE } from "@/components/protocol/llamalend/posit
 import { MAKER_POSITIONS_TABLE } from "@/components/protocol/makerdao/positions-table";
 import { MOONWELL_POSITIONS_TABLE } from "@/components/protocol/moonwell/positions-table";
 import { MORPHO_POSITIONS_TABLE } from "@/components/protocol/morpho/positions-table";
+import { polarisPositionsTable } from "@/components/protocol/polaris/positions-table";
 import { SPARK_POSITIONS_TABLE } from "@/components/protocol/spark/positions-table";
 import { AAVE_V3_SORT_OPTIONS } from "@/lib/aave-v3/list-filter-dimensions";
 import { AAVE_V4_SORT_OPTIONS } from "@/lib/aave-v4/list-filter-dimensions";
@@ -33,6 +34,8 @@ import { LLAMALEND_SORT_OPTIONS } from "@/lib/llamalend/list-filter-dimensions";
 import { MAKER_SORT_OPTIONS } from "@/lib/makerdao/list-filter-dimensions";
 import { MOONWELL_SORT_OPTIONS } from "@/lib/moonwell/list-filter-dimensions";
 import { MORPHO_SORT_OPTIONS } from "@/lib/morpho/list-filter-dimensions";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
+import { polarisSortOptions } from "@/lib/polaris/list-filter-dimensions";
 import { SPARK_SORT_OPTIONS } from "@/lib/spark/list-filter-dimensions";
 
 const of = (parts, options) => ({ headings: Object.values(parts.sorts ?? {}), offered: options.map((o) => o.value) });
@@ -54,6 +57,12 @@ process.stdout.write(
     makerdao: of(MAKER_POSITIONS_TABLE, MAKER_SORT_OPTIONS),
     moonwell: of(MOONWELL_POSITIONS_TABLE, MOONWELL_SORT_OPTIONS),
     morpho: of(MORPHO_POSITIONS_TABLE, MORPHO_SORT_OPTIONS),
+    // Its size sorts are in dollars until a market is chosen, then in tokens.
+    polaris: of(polarisPositionsTable(POLARIS_2026_08), [
+      ...new Map(
+        [[], ["goldp"]].flatMap((market) => polarisSortOptions({ q: "", market }).map((o) => [o.value, o])),
+      ).values(),
+    ]),
     spark: of(SPARK_POSITIONS_TABLE, SPARK_SORT_OPTIONS),
   }),
 );

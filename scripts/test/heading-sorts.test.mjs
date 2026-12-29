@@ -33,6 +33,7 @@ const NO_HEADING = {
   fx: ["created", "events"],
   "liquity-v1": ["ratio"],
   morpho: ["created", "events"],
+  polaris: ["ratio"],
 };
 
 for (const [name, { headings, offered }] of Object.entries(listings))

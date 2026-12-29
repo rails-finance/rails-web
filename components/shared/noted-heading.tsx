@@ -20,8 +20,8 @@ export function NotedHeading({ text, note }: { text: string; note?: ReceiptNote 
   );
 }
 
-/** What a heading that sorts says of its column: a mark after the words, whose
- *  press is the sort's. */
+/** What a heading that sorts says of its column: a mark after the words, which
+ *  opens the note or tip. A press on the words sorts. */
 export function HeadingMark({ text, note, tip }: { text: string; note?: ReceiptNote; tip?: string }) {
   const armed = useProvArmed();
   const says = armed && note ? <ReceiptNoteWords note={note} /> : tip;
