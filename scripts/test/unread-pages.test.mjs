@@ -38,7 +38,8 @@ async function read(family, how, more = {}) {
   await page.evaluate(([f, r, m]) => window.t.mount(f, r, m), [family, how, more]);
   const said = [];
   const top = await page.locator("[data-first-view-stack]").first().textContent();
-  const notice = await page.locator("[data-spark-account-notice]").allTextContents();
+  // A later event is said in the overview, a plain refusal by the account's notice.
+  const notice = await page.locator("[data-spark-account-notice], [data-first-view-notice]").allTextContents();
   const tab = async (name) => {
     await page.getByRole("tab", { name, exact: true }).first().click();
     said.push(await page.evaluate(() => window.t.text()));
