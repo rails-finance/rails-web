@@ -107,6 +107,7 @@ export function DataTable({
   stacked = false,
   stackBelow = "sm",
   compact = false,
+  phoneScroll = false,
   rowHeight,
   tableClassName = "",
   className = "",
@@ -129,6 +130,9 @@ export function DataTable({
   stackBelow?: "sm" | "lg";
   /** With `stacked`: each card a list row, its other cells on one line under the row header (`.dt-compact`). */
   compact?: boolean;
+  /** With `stacked`: under sm the table stays a table (`.dt-scroll` in
+   *  globals.css), which the caller draws in a `PhoneScroll`. */
+  phoneScroll?: boolean;
   /** From sm every row is one fixed height, each cell middle-aligned, the
    *  caller keeping its content inside it (a long name truncates): `one`
    *  line, 60px (room for a 36px icon); `two`, 68px (a name over a one-line
@@ -152,7 +156,7 @@ export function DataTable({
           {...frame}
         >
           <table
-            className={`dt w-full border-separate border-spacing-0 ${stacked ? "dt-stacked" : ""} ${stacked && stackBelow === "lg" ? "dt-stack-lg" : ""} ${stacked && compact ? "dt-compact" : ""} ${tableClassName}`}
+            className={`dt w-full border-separate border-spacing-0 ${stacked ? "dt-stacked" : ""} ${stacked && stackBelow === "lg" ? "dt-stack-lg" : ""} ${stacked && compact ? "dt-compact" : ""} ${stacked && phoneScroll ? "dt-scroll" : ""} ${tableClassName}`}
             aria-label={caption ? undefined : label}
             role={stacked ? "table" : undefined}
           >

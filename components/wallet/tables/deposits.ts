@@ -2,7 +2,8 @@
 // listings draw cards: what is in it, what it is owed or was paid, and its
 // counts. Liquity V2's deposits set the form.
 
-import { heldText, type HeldAsset, type PositionsTableParts } from "@/components/shared/positions-table";
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { heldText } from "@/lib/shared/positions-table-side";
 import { NO_LATER_EVENT, NO_REDEMPTIONS, POSITION_STATUS, transactionCount } from "@/lib/shared/positions-table-words";
 import { scaled } from "@/lib/wallet/summary-row";
 import type { WalletPosition } from "@/lib/wallet/types";

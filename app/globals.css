@@ -2814,7 +2814,7 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
    In a layer, so a cell's own utilities win. */
 @layer components {
   table.dt > tbody > tr > :is(td, th) {
-    border-bottom: 1px solid var(--edge-row-line);
+    border-bottom: 1px solid var(--dt-row-line, var(--edge-row-line));
     transition: border-color 150ms;
   }
   /* A row that continues the group above it (`data-dt-cont`: a protocol's
@@ -2932,7 +2932,9 @@ table.dt > tbody > tr[data-dt-child] > :first-child {
 }
 @custom-variant dt-cards {
   @media (width < 40rem) {
-    @slot;
+    &:where(:not(.dt-scroll, .dt-scroll *)) {
+      @slot;
+    }
   }
   @media (40rem <= width < 64rem) {
     &:where(.dt-stack-lg, .dt-stack-lg *) {
@@ -3138,6 +3140,102 @@ table.dt-stacked.dt-compact {
       clip-path: inset(50%);
       white-space: nowrap;
     }
+  }
+}
+/* A phone's table that scrolls sideways (`DataTable phoneScroll` in a
+   `PhoneScroll`): the frame runs to the screen's edges, its first column is
+   pinned, and its header row is `PhoneScroll`'s bar, which docks under the
+   page's heading. `data-moved`: columns lie under the pinned one, whose edge
+   then shows. `data-more`: more columns to the right, which the fade says. */
+@media (width < 40rem) {
+  .dt-phone-scroll {
+    position: relative;
+    margin-inline: -1rem;
+  }
+  .dt-phone-scroll [data-dt-frame] {
+    margin-inline: 0;
+    padding: 0;
+    max-width: none;
+    min-height: 11rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  /* Its row lines are a step fainter than its heading's and the pinned edge. */
+  table.dt-scroll {
+    --dt-row-line: var(--timeline-row);
+    width: max-content;
+    min-width: 100%;
+  }
+  table.dt-scroll > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table.dt-scroll > tbody > tr > * {
+    height: 2.75rem;
+    padding-block: 0;
+  }
+  /* The phone's cells stand in the wide table's rows, in place of its own. */
+  table.dt-scroll > :is(thead, tbody) > tr > :not(:first-child, [data-phone-col]) {
+    display: none;
+  }
+  /* The row runs to the screen's edges, and so does its hover block. */
+  table.dt-scroll > tbody > tr > :is(:first-child, :last-child)::before,
+  table.dt-scroll > tbody > tr > :is(:first-child, :last-child)::after {
+    inset-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .dt-phone-pin {
+    position: sticky;
+    left: 0;
+    z-index: 20;
+    background-color: var(--background);
+    transition: box-shadow 150ms;
+  }
+  .dt-phone-scroll[data-moved] .dt-phone-pin {
+    box-shadow: 1px 0 0 var(--edge-row-line);
+  }
+  .dt-phone-head {
+    position: sticky;
+    top: var(--header-stuck-h, var(--site-stuck-h, 0px));
+    z-index: 5;
+    display: flex;
+    height: 2.25rem;
+    overflow-x: clip;
+    background-color: var(--background);
+    border-bottom: 1px solid var(--edge-row-line);
+  }
+  .dt-phone-scroll::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 25;
+    width: 1rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 150ms;
+    background: linear-gradient(to right, transparent, var(--background));
+  }
+  .dt-phone-scroll[data-more]::after {
+    opacity: 1;
+  }
+  /* An open tip stands over the pinned column and the fade. */
+  .dt-phone-scroll :is(.dt-phone-pin, [data-reveal-tip]):has([data-reveal-tip-bubble]) {
+    z-index: 30;
+  }
+  .dt-phone-head:has([data-reveal-tip-bubble]) {
+    z-index: 30;
+  }
+  .dt-phone-scroll:has([data-reveal-tip-bubble])::after {
+    opacity: 0;
+  }
+}
+@media (width >= 40rem) {
+  table.dt-scroll > :is(thead, tbody) > tr > [data-phone-col] {
+    display: none;
   }
 }
 /* A table that stacks below lg has room for three figures a line from sm. */

@@ -282,7 +282,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           panel sets this back, dimmed and inert (FilterSheet). */}
       <div data-filters-results="">
         {loading ? (
-          <ChainTruthListLoadingSkeleton table={table != null} />
+          <ChainTruthListLoadingSkeleton table={table?.phone ? "scroll" : table != null} />
         ) : error ? (
           // A real fetch failure, surfaced by the driver only when the config
           // supplies a renderer. Owns its own styling; replaces the row column
