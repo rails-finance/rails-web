@@ -10,6 +10,10 @@
 //
 // node scripts/verify/verify-pickable-opens.mjs [chromium|webkit] [phone|desktop] [family]
 // Run in its four parts, a browser by a device each; with no words, all four.
+//
+// It runs in a round's gate, once on the final head, when the round touches the
+// event sheet, the panes or the receipts. Its four parts take about 21 minutes
+// one after another: Chromium 3.5 on a desktop and 6 on a phone, WebKit 5 and 7.
 import { bundle, launch, openPage, shell, stylesheet } from "../test/dom-harness.mjs";
 import { withTypeStripping } from "../lib/strip-types.mjs";
 
