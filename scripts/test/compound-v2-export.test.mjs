@@ -112,5 +112,12 @@ test("long links: the table lists fewer rows and the head counts them", opts, as
 
 test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
   await copyOf("sample");
-  await family.sameEvents("sample");
+  const copied = await family.sameEvents("sample");
+  // What the Comptroller held at the event is on one line, by the page's names, with the reason once.
+  const { md } = copied.find(({ md }) => md.includes("ETH collateral factor"));
+  assert.match(
+    md,
+    /^- \*\*Not shown for past events:\*\* Borrow limit used, Account liquidity, .*ETH collateral factor.*\. They need every market's collateral factor at the event's block, which this page does not read\.$/m,
+  );
+  assert.ok(!/^- \*\*\w+ collateral factor:/m.test(md));
 });

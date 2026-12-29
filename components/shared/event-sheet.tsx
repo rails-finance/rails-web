@@ -190,6 +190,9 @@ export interface SheetStat {
   tone?: string;
   /** The row's read-more, behind a "?" at the end of the label. */
   tip?: string;
+  /** Why the figure is not given, in full, for the event's copy; the page says
+   *  it in the tip. */
+  absent?: string;
 }
 
 export interface SheetPanel {

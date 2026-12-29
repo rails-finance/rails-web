@@ -43,6 +43,32 @@ const stat = ({ label, value, tip }: SheetStat): string =>
         : figure(value)
   }${tip ? ` — ${tip}` : ""}`;
 
+/** Why a row has no figure, in its short words and in full; null where it has one. */
+const gap = ({ value, absent }: SheetStat): { short: string; why: string } | null =>
+  "pending" in value
+    ? { short: "Not loaded", why: "" }
+    : "none" in value
+      ? { short: /\w/.test(value.none) ? value.none : "No figure", why: value.why ?? absent ?? "" }
+      : null;
+
+/** A section's rows, those with no figure for one reason on one line: the
+ *  reason's short words, the rows' names, and the reason in full once. What
+ *  such a row would have measured goes unsaid. A row alone keeps its line. */
+function stats(rows: SheetStat[]): string[] {
+  const gaps = rows.map(gap);
+  const together = (g: NonNullable<ReturnType<typeof gap>>) =>
+    rows.filter((_, j) => gaps[j]?.short === g.short && gaps[j].why === g.why);
+  return rows.flatMap((r, i) => {
+    const g = gaps[i];
+    const same = g ? together(g) : [];
+    if (!g || same.length < 2) return [stat(r)];
+    if (same[0] !== r) return [];
+    const names = same.map((x) => words(x.label));
+    const list = names.join(names.some((n) => n.includes(",")) ? "; " : ", ");
+    return [`- **${g.short}:** ${list}.${g.why && ` ${g.why.replace(/^It needs /, "They need ")}`}`];
+  });
+}
+
 const PANEL = { risk: "Risk", limits: "Limits", "to-date": "To date" } as const;
 
 /** What the carry-forward rows' names mean, for a reader without the page. */
@@ -74,7 +100,7 @@ export function sheetMarkdown(sheet: EventSheet): string[] {
       ...held.map((l) => `  ${l}`),
     ]);
   }
-  for (const p of sheet.panels) block(p.name ?? PANEL[p.panel], [...p.rows, ...(p.breakdown ?? [])].map(stat));
+  for (const p of sheet.panels) block(p.name ?? PANEL[p.panel], stats([...p.rows, ...(p.breakdown ?? [])]));
   for (const f of sheet.footnotes ?? []) out.push(`${amounts(f)} ${f.words}`, "");
   if (sheet.note) out.push(words(sheet.note), "");
   return out;
