@@ -526,7 +526,7 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   // The bullets key on the Swap router trade's tokens, so a row that also holds a curve
   // trade keeps its counted ETH.
   const lc = (t: string) => t.toLowerCase();
-  const ethLike = (t: string) => NATIVE.includes(lc(t)) || lc(t) === names.weth.address;
+  const ethLike = (t: string) => NATIVE_ADDRESSES.includes(lc(t)) || lc(t) === names.weth.address;
   const notPeth = (t: string) => lc(t) !== names.peth.address && lc(t) !== names.fpeth.address;
   const symbolOf = (t: string) => pethLineToken(lc(t), names, {}).symbol;
   if (ethIn > ZERO) out.push(`This address paid ${pethAmountWords(ethIn)} ETH, counted in ETH in.`);
