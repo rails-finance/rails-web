@@ -156,13 +156,13 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
       h
         ? {
             price: h.market.oraclePrice > 0 ? h.market.oraclePrice : null,
-            ...(h.position
-              ? {
-                  coll: h.position.collateral.n,
-                  debt: h.position.debt.n,
-                  supply: vaultSupply === undefined ? h.position.supplied.n || undefined : vaultSupply?.amount,
-                }
-              : {}),
+            coll: h.position?.collateral.n ?? null,
+            debt: h.position?.debt.n ?? null,
+            supply: !h.position
+              ? null
+              : vaultSupply === undefined
+                ? h.position.supplied.n || null
+                : (vaultSupply?.amount ?? null),
             borrowApr: h.market.borrowApr,
             supplyApr: h.market.supplyApr,
           }

@@ -468,9 +468,11 @@ function rateBetween(interest: number, balance: number, dt: number): number {
 export interface MorphoLive {
   /** The market oracle now, loan token per collateral token. */
   price: number | null;
-  coll?: number;
-  debt?: number;
-  supply?: number;
+  /** The position's balances now. A side the last event left something on and
+   *  this has no figure for is drawn as estimated (`estimatedNow`). */
+  coll: number | null;
+  debt: number | null;
+  supply: number | null;
   /** The market's rates now, fractions a year. */
   borrowApr?: number | null;
   supplyApr?: number | null;

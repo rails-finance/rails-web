@@ -993,13 +993,6 @@ export function CombinedFlows({
   const lastPoint = lastPointWords(model, Date.now() / 1000);
   // The last stop of a closed life, in the family's word where it has one.
   const closeWord = lastPoint.word;
-  const notToday = lastPoint.kind === "estimated" || lastPoint.kind === "event";
-  const { word: lastWord, reading: lastReading } = lastPoint;
-  useLayoutEffect(() => {
-    if (!pane || !notToday) return;
-    pane.set({ notToday: { word: lastWord, reading: lastReading } });
-    return () => pane.set({ notToday: null });
-  }, [pane, notToday, lastWord, lastReading]);
   const dateText = head.isLive ? lastPoint.value : dayStamp(dayStart(model, cur.stop));
   const when = head.isLive ? lastPoint.when : `the end of ${dateText}`;
   // The readout states the date alone (Miles, 1 Oct 2026).

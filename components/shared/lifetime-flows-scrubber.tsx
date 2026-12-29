@@ -120,6 +120,7 @@ import { flowsLife, type FlowsLife } from "@/lib/shared/flows-combined";
 import { lastPointWords } from "@/lib/shared/flows-last-point";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { useEventPane } from "@/components/shared/event-pane";
 
 /** Days the slider advances per tick while playing, and the tick. */
 const PLAY_DAYS = 7;
@@ -603,6 +604,21 @@ function PipTip({ at }: { at: PipOpen }) {
  *  (`/api/spark/flows/series`) and the position's parameters. */
 export type FlowSeriesSource = { path: string; params: Record<string, string> };
 
+/** Tells the side panel and the timeline's row for today what stands for
+ *  balances of today that were not read, however the chart is drawn. */
+function useNotToday(model: FlowModel | null) {
+  const pane = useEventPane();
+  const last = model ? lastPointWords(model, 0) : null;
+  const said = last?.kind === "estimated" || last?.kind === "event" ? last : null;
+  const word = said?.word;
+  const reading = said?.reading;
+  useLayoutEffect(() => {
+    if (!pane || word == null || reading == null) return;
+    pane.set({ notToday: { word, reading } });
+    return () => pane.set({ notToday: null });
+  }, [pane, word, reading]);
+}
+
 /** The panel's chart (rails-ops reference/lifetime-flows-scrubber.md): the
  *  bars, cut to the last WINDOW_ACTIVE_DAYS active days, with the collateral
  *  and debt line per day, week or month from the open under them on one cursor.
@@ -626,6 +642,7 @@ export function LifetimeFlowsScrubber({
     const m = flowModelOf(timeline);
     return m && withUnseenDebt(m, unseen);
   }, [timeline, unseen]);
+  useNotToday(model);
   const from = model ? windowFromDay(model.eventDays) : 0;
   const bars = useMemo(() => (model ? windowModel(model, from) : null), [model, from]);
   const busy = bars ? isBusy(bars) : false;

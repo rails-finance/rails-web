@@ -262,6 +262,18 @@ function noPriced(name, plain, bare, focusPlain, focusBare, symbol, collKeys) {
     }
 }
 
+test("Morpho: a lender's supply read today is not called estimated, and one the read left out is", () => {
+  const f = saved("morpho").find((x) => x.name === "base-lender-open");
+  const o = { loanSymbol: f.loanSymbol, collSymbol: f.collateralSymbol, lltv: f.lltv, now: NOW };
+  const rows = mo.morphoFlowEvents(f.events, 1, new Map());
+  assert.ok(rows.at(-1).supplyAfter > 0);
+  const rests = (live) => buildFlowModel(mo.morphoFlowTimeline(rows, { ...o, live })).lastRests;
+  const live = { price: 2, coll: 0, debt: 0, supply: 5 };
+  assert.equal(rests(live), "read");
+  assert.equal(rests({ ...live, supply: null }), "estimated");
+  assert.equal(rests(null), "estimated");
+});
+
 test("Morpho with no price at any event: the collateral has no figure, the debt and the tokens stand", () => {
   const { MO } = mo;
   let n = 0;
