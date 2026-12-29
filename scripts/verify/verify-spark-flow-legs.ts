@@ -26,7 +26,7 @@ import type { Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { sparkFlowEvents, sparkFlowLegs, sparkLiquidationTxs } from "@/lib/spark/flows-timeline";
 import { AAVE_V3_FLOW_BUCKETS } from "@/lib/aave-v3/flows-timeline";
 import { daysFromEvents } from "@/lib/shared/flows-timeline";
-import { dayStates, roundDeep, type DayState } from "./lib/flow-day-states";
+import { assertDays, assertLegs, dayStates, type DayState } from "./lib/flow-day-states";
 
 type MvRow = Parameters<typeof sparkRowsToEvents>[0][number];
 
@@ -107,14 +107,13 @@ if (process.env.WRITE === "1") {
   for (const c of fixture.cases) {
     test(`legs: ${c.name} (${c.about})`, () => {
       const got = answer(fixture, c);
-      assert.deepEqual(roundDeep(got.legs), roundDeep(c.legs));
-      // To a relative 1e-12: the web reads an amount from the chain's whole
-      // number and the server divides it as a float. The web also runs a
+      assertLegs(got.legs, c.legs);
+      // The day sums are compared to a relative 1e-12: the web runs a
       // liquidation's fee after its seizure, as the chain does
       // (lib/sources/api/spark-timeline.ts feeAfterSeizure), while the index
       // serves the fee first, so the two add the same legs in a different order
       // and can differ in the last bit.
-      if (c.whole) assert.deepEqual(roundDeep(got.days), roundDeep(c.days));
+      if (c.whole) assertDays(got.days, c.days);
     });
   }
 

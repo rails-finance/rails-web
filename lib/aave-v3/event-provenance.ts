@@ -1592,7 +1592,7 @@ export const rowChainBalanceProv = (
   side: "supply" | "debt",
   when: "before" | "after",
   coords: V3Coords,
-  v: { raw?: string | null } & Pick<
+  v: { raw?: string | null; places?: number | null } & Pick<
     Parameters<typeof laneBalanceRows>[0],
     "scaled" | "index" | "other" | "change" | "stated"
   > = {},
@@ -1607,8 +1607,8 @@ export const rowChainBalanceProv = (
       when === "after" ? " once this event's log had applied" : " just before this event's log"
     }, interest included: the position's scaled balance on this reserve (the scaled amounts of its Supply, Withdraw, Borrow, Repay, BalanceTransfer and LiquidationCall logs, summed in log order) times the reserve's ${index} at this transaction, which its ReserveDataUpdated log states. It equals balanceOf at that point.${roundingLine(
       when === "before"
-        ? { before: v.stated, after: v.other, change: v.change }
-        : { before: v.other, after: v.stated, change: v.change },
+        ? { before: v.stated, after: v.other, change: v.change, places: v.places }
+        : { before: v.other, after: v.stated, change: v.change, places: v.places },
     )}`,
     contract: poolOf(coords),
     via: `${captureVia(coords)} · scaled × ${index} ÷ 1e27${
@@ -1624,7 +1624,7 @@ export const zeroBeforeProv = (
   sym: string,
   side: "supply" | "debt",
   coords: V3Coords,
-  moved: { after?: string | null; change?: string | null },
+  moved: { after?: string | null; change?: string | null; places?: number | null },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",

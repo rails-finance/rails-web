@@ -112,7 +112,7 @@ import { AmountText, ExactTip } from "@/components/shared/amount-text";
 import { AfterFigure, tickerWord } from "@/components/shared/in-sentence";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { fmt2 } from "@/lib/aave-v3/liquidation-fee";
-import { opensLane } from "@/lib/aave-family/lane-rows";
+import { drawnBefore, opensLane, placesOf } from "@/lib/aave-family/lane-rows";
 import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
 import type { CowCoords } from "@/lib/cow/surplus-provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -312,24 +312,47 @@ export function useAaveV3EventBody({
 
   // A fee's row states no balance before: its balances are the liquidation's.
   const beforeOf = (a: Axis) => (feeOf ? undefined : a.side === "supply" ? ctx.supplyBefore : ctx.debtBefore);
-  const beforeValues = (a: Axis, chain: NonNullable<Axis["chain"]>) => ({
-    raw: chain.rawBefore,
-    scaled: feeOf ? undefined : lanesBefore[a.side]?.scaled,
+  const scaledBefore = (a: Axis) => (feeOf ? undefined : lanesBefore[a.side]?.scaled);
+  const placesFor = (a: Axis) => placesOf([a.principalAfter, a.principalRawAfter], [beforeOf(a), a.chain?.rawBefore]);
+  /** The two balance receipts' figures, `before` being the one drawn. */
+  const beforeValues = (a: Axis, chain: NonNullable<Axis["chain"]>, before: string | null | undefined) => ({
+    raw: before === beforeOf(a) ? chain.rawBefore : undefined,
+    scaled: scaledBefore(a),
     index: chain.index,
-    stated: beforeOf(a),
+    stated: before,
     other: a.principalAfter,
     change: a.change,
+    places: placesFor(a),
+  });
+  const afterValues = (a: Axis, chain: NonNullable<Axis["chain"]>, before: string | null | undefined) => ({
+    raw: a.principalRawAfter,
+    scaled: chain.scaled,
+    index: chain.index,
+    stated: a.principalAfter,
+    other: before,
+    change: a.change,
+    places: placesFor(a),
   });
 
   /** The row's own balance, before → after (the chain's where the index valued it). */
   const rowStat = (a: Axis): ChainTruthStat => {
+    const before = drawnBefore({
+      scaled: scaledBefore(a),
+      stated: beforeOf(a),
+      after: a.principalAfter,
+      change: a.change,
+    });
     const beforeProv = a.chain
-      ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain))
+      ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain, before))
       : a.side === "supply"
         ? supplyBeforeProv(a.symbol, coords)
         : debtBeforeProv(a.symbol, coords);
     const zero = a.zeroBefore
-      ? zeroBeforeProv(a.symbol, a.side, coords, { after: a.principalAfter, change: a.change })
+      ? zeroBeforeProv(a.symbol, a.side, coords, {
+          after: a.principalAfter,
+          change: a.change,
+          places: placesFor(a),
+        })
       : undefined;
     return {
       label: a.label,
@@ -338,14 +361,7 @@ export function useAaveV3EventBody({
       symbol: a.symbol,
       ...(a.chain ? { address: a.reserve } : {}),
       prov: a.chain
-        ? rowChainBalanceProv(a.symbol, a.side, "after", coords, {
-            raw: a.principalRawAfter,
-            scaled: a.chain.scaled,
-            index: a.chain.index,
-            stated: a.principalAfter,
-            other: beforeOf(a),
-            change: a.change,
-          })
+        ? rowChainBalanceProv(a.symbol, a.side, "after", coords, afterValues(a, a.chain, before))
         : a.side === "supply"
           ? supplyAfterProv(a.symbol, coords, a.principalRawAfter)
           : debtAfterProv(a.symbol, coords, a.principalRawAfter),
@@ -357,7 +373,7 @@ export function useAaveV3EventBody({
         change: a.change,
         changeProv: a.changeProv,
         beforeProv: zero ?? beforeProv,
-        before: zero ? "0" : beforeOf(a),
+        before: zero ? "0" : before,
       }),
       interestSincePrevious: interestOf(a),
     };
@@ -937,19 +953,12 @@ export function useAaveV3EventBody({
             after: feeOf ? undefined : a.principalAfter,
             chain: !!a.chain,
             beforeProv: a.chain
-              ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain))
+              ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain, beforeOf(a)))
               : a.side === "supply"
                 ? supplyBeforeProv(a.symbol, coords)
                 : debtBeforeProv(a.symbol, coords),
             afterProv: a.chain
-              ? rowChainBalanceProv(a.symbol, a.side, "after", coords, {
-                  raw: a.principalRawAfter,
-                  scaled: a.chain.scaled,
-                  index: a.chain.index,
-                  stated: a.principalAfter,
-                  other: beforeOf(a),
-                  change: a.change,
-                })
+              ? rowChainBalanceProv(a.symbol, a.side, "after", coords, afterValues(a, a.chain, beforeOf(a)))
               : a.side === "supply"
                 ? supplyAfterProv(a.symbol, coords, a.principalRawAfter)
                 : debtAfterProv(a.symbol, coords, a.principalRawAfter),

@@ -5,7 +5,7 @@
 // states its change instead.
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import { decimalSub, formatExactDecimal } from "../utils/format";
+import { decimalSub, formatExactDecimal, formatUnitsExact } from "../utils/format";
 
 export type LaneSide = "supply" | "debt";
 
@@ -50,14 +50,32 @@ export const laneSymbol = (row: LaneRow, side: LaneSide): string | undefined =>
 export const opensLane = (before: string | null | undefined): boolean =>
   before != null && before !== "" && Number(before) === 0;
 
+/** A token's decimals, from balances of it that the row states both in tokens
+ *  and as the chain's integer; null where every one is zero or none says. */
+export function placesOf(...stated: [amount: string | null | undefined, raw: string | null | undefined][]) {
+  for (const [amount, raw] of stated) {
+    const n = big(raw);
+    if (!amount || n == null || n === BigInt(0)) continue;
+    for (let places = amount.split(".")[1]?.length ?? 0; places <= 36; places++)
+      if (formatUnitsExact(raw!, places) === amount) return places;
+  }
+  return null;
+}
+
 /** One line for a receipt where the balance before and the change come to a
- *  unit or two of the token's last decimal off the balance after; "" where
- *  they meet, or stand further apart than rounding does. */
-export function roundingLine(o: { before?: string | null; after?: string | null; change?: string | null }): string {
-  if (o.before == null || o.after == null || o.change == null) return "";
+ *  unit or two of the token's last decimal (`places`) off the balance after; ""
+ *  where they meet, or stand further apart than rounding does. */
+export function roundingLine(o: {
+  before?: string | null;
+  after?: string | null;
+  change?: string | null;
+  places?: number | null;
+}): string {
+  if (o.before == null || o.after == null || o.change == null || o.places == null) return "";
   const off = decimalSub(decimalSub(o.after, o.change) ?? "", o.before);
-  const places = off?.split(".")[1]?.length ?? 0;
-  if (!off || places < 6 || Number(off.replace(".", "")) ** 2 > 4) return "";
+  const [whole, part = ""] = (off ?? "").split(".");
+  const units = part.length > o.places ? null : big(whole + part.padEnd(o.places, "0"));
+  if (units == null || units === BigInt(0) || !near(units, BigInt(0))) return "";
   return " The balance before plus the change misses the balance after by a unit or two of the token's last decimal, which its rounding leaves.";
 }
 
@@ -85,6 +103,18 @@ type Working = Required<Pick<Provenance, "formula" | "inputs">>;
  *  transaction can sit between them. */
 const bridges = (a: string, b: string, change: string) =>
   Math.abs(Math.abs(Number(a) - Number(b)) - Math.abs(Number(change))) <= 1e-9 * Math.max(1, Number(a), Number(b));
+
+/** The balance before as a row draws it: the one it states, or after − change
+ *  where that is its receipt's working (`laneBalanceRows`). */
+export const drawnBefore = (o: {
+  scaled?: string | null;
+  stated?: string | null;
+  after?: string | null;
+  change?: string | null;
+}): string | null | undefined =>
+  !o.scaled && o.stated != null && o.after != null && o.change != null && bridges(o.stated, o.after, o.change)
+    ? (decimalSub(o.after, o.change) ?? o.stated)
+    : o.stated;
 
 /** A balance either side of the event. */
 export function laneBalanceRows(o: {
