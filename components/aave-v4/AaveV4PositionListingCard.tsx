@@ -49,7 +49,8 @@ import {
 } from "@/lib/aave-v4/utils/position-calculation";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { isOnChainPriceSource } from "@/lib/aave-v4/position-provenance";
-import { aaveV4RowAtLastEvent, aaveV4StaleRow } from "@/lib/aave-v4/stale-row";
+import { aaveV4ListedHealth, aaveV4RowAtLastEvent, aaveV4StaleRow, healthUnpricedWhy } from "@/lib/aave-v4/stale-row";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { aaveV4UsdReceipt, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4NoPriceLine, type AaveV4PriceSource as AaveV4OnChainSource } from "@/lib/aave-v4/price-notes";
 
@@ -106,17 +107,16 @@ export function AaveV4PositionListingCard({
   // Prefer the chain HF the server already shipped (matches Aave UI by
   // construction) over the calculation's derived HF. They agree when LTs are fresh;
   // chain wins when they don't (premium-shares, recently-changed LT).
-  const healthFactor = row.healthFactor;
-  const hasDebt = healthFactor != null;
+  const health = aaveV4ListedHealth(row);
   // Hard on-chain fact (HF < 1): the health factor head's sub line names it.
-  const isLiquidatable = hasDebt && healthFactor < 1;
+  const isLiquidatable = health.is === "figure" && health.hf < 1;
   // Live view: ANY live debt counts as borrowing, no dust floor, so a
   // sub-dollar leftover borrow still shows its Debt and Health factor heads, as
   // on the detail card.
   const supplyOnly = calc.borrowingSymbols.length === 0;
   // Chain overlay failed for this row → balances are MV-indexed (potentially
   // drifted from on-chain). The card still renders; the indicator warns.
-  const hfStale = hasDebt && row.chainHfStale;
+  const hfStale = health.is === "figure" && row.chainHfStale;
   const { session } = useAaveV4Deployment();
   const hubTier = SPOKE_HUB[row.spokeName] ?? "Core";
   const debtHubs = debtHubsOf(
@@ -359,19 +359,25 @@ export function AaveV4PositionListingCard({
                 <Icon name="calculator" size={11} />
               </span>
             ) : undefined,
-            value: hasDebt ? (
-              <Prov info={rowReadProv("Health factor", "getUserAccountData · healthFactor · ÷10^18")}>
-                {hfStale ? "~" : ""}
-                {hfLabelV4(healthFactor)}
-              </Prov>
-            ) : (
-              // A debt with no health factor is one the row's read does not cover.
-              <span className="text-rb-500">{stale ? "Not read" : "∞"}</span>
-            ),
+            value:
+              health.is === "figure" ? (
+                <Prov info={rowReadProv("Health factor", "getUserAccountData · healthFactor · ÷10^18")}>
+                  {hfStale ? "~" : ""}
+                  {hfLabelV4(health.hf)}
+                </Prov>
+              ) : health.is === "none" ? (
+                <span className="text-rb-500">∞</span>
+              ) : health.is === "unpriced" ? (
+                <Prov info={{ kind: "derived", summary: healthUnpricedWhy(health.symbols) }}>{NO_FIGURE}</Prov>
+              ) : (
+                <span className="text-rb-500">Not read</span>
+              ),
             // The hard on-chain fact the detail card's panel states; a listing
             // row's pill is the lifecycle one.
             sub: !isLiquidatable
-              ? undefined
+              ? health.is === "unpriced"
+                ? "price missing"
+                : undefined
               : hfStale
                 ? "liquidatable at these balances"
                 : "liquidatable at this block",

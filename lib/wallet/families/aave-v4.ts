@@ -5,7 +5,9 @@
 
 import type { AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
 import { hfLabelV4 } from "@/lib/aave-v4/format";
+import { aaveV4ListedHealth, aaveV4RowAtLastEvent, healthUnpricedWhy } from "@/lib/aave-v4/stale-row";
 import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import type { WalletPosition, WalletPositionStatus } from "@/lib/wallet/types";
 import {
   amountText,
@@ -30,13 +32,28 @@ const liquidations = (n: number | null | undefined) => (n != null && n > 0 ? plu
 
 const asStatus = (s: WalletSummaryRow["status"]): WalletPositionStatus => s;
 
-/** The risk fields of a stored health factor; none without debt. */
-function healthOf(hf: number | null | undefined) {
-  if (hf == null || !Number.isFinite(hf)) return {};
+/** The risk fields of a stored row, as its card works them out; none without
+ *  debt. A debt with no health factor draws a dash with its reason, and no
+ *  verdict. */
+function healthOf(row: AaveV4SpokePositionRow) {
+  const health = aaveV4ListedHealth(aaveV4RowAtLastEvent(row));
+  if (health.is === "none") return {};
+  if (health.is !== "figure")
+    return {
+      riskFigure: {
+        value: NO_FIGURE,
+        label: "Health factor",
+        limit: health.is === "unpriced" ? healthUnpricedWhy(health.symbols) : "Not read.",
+      },
+    };
   return {
-    buffer: bufferFromHealth(hf),
-    riskFigure: { value: hfLabelV4(hf), label: "Health factor", limit: "Can be liquidated below 1." },
-    liquidatable: hf < 1,
+    buffer: bufferFromHealth(health.hf),
+    riskFigure: {
+      value: `${row.chainHfStale ? "~" : ""}${hfLabelV4(health.hf)}`,
+      label: "Health factor",
+      limit: "Can be liquidated below 1.",
+    },
+    liquidatable: health.hf < 1,
   };
 }
 
@@ -81,7 +98,7 @@ function aaveV4Lane(lane: "ethereum" | "base"): FamilyModule {
             },
           };
         }
-        return { ...base, ...healthOf(row.healthFactor), headRead: "stored" };
+        return { ...base, ...healthOf(row), headRead: "stored" };
       });
     },
   };
