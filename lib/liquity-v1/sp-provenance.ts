@@ -58,7 +58,7 @@ export function spLiveProv(what: keyof typeof GETTER, wallet?: { block: number }
 }
 
 /** The pending loss: the recorded deposit less the deposit now. */
-export function spPendingLossProv(): Provenance {
+export function spPendingLossProv(recorded: string, now: string): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -67,6 +67,10 @@ export function spPendingLossProv(): Provenance {
       "LUSD burned since the last event — the initialValue in the pool's deposits(depositor), the deposit recorded at the last event, less its getCompoundedLUSDDeposit(depositor), both at the latest block. The next event writes it as the event's LUSD loss.",
     contract: POOL,
     formula: "deposits(depositor).initialValue − getCompoundedLUSDDeposit(depositor)",
+    inputs: [
+      { label: "deposits(depositor).initialValue, LUSD", value: recorded, kind: "chain", pclass: "state" },
+      { label: "getCompoundedLUSDDeposit(depositor), LUSD", value: now, kind: "chain", pclass: "state" },
+    ],
     via: `${VIA} @ head`,
   };
 }
@@ -195,6 +199,6 @@ export function spFeedProv(stale: boolean): Provenance {
 }
 
 /** A figure the index replays (rails-server mig 499); the logs emit none. */
-export function spReplayedProv(summary: string, formula: string): Provenance {
-  return { kind: "derived", pclass: "indexed", summary, formula, via: INDEX_VIA };
+export function spReplayedProv(summary: string, formula?: string, inputs?: Provenance["inputs"]): Provenance {
+  return { kind: "derived", pclass: "indexed", summary, formula, inputs, via: INDEX_VIA };
 }

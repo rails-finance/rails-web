@@ -147,13 +147,13 @@ export function SpDepthStrip({ depth, className = "" }: { depth: SpDepth | null;
                 All
               </DataTableCell>
               <DataTableCell align="right" className="whitespace-nowrap font-semibold">
-                <Bold value={totalDeposits} info={spTotalProv("deposits", block)} />
+                <Bold value={totalDeposits} info={spTotalProv("deposits", depth.branches, block)} />
               </DataTableCell>
               <DataTableCell align="right" className="whitespace-nowrap font-semibold">
-                <Bold value={totalDebt} info={spTotalProv("debt", block)} />
+                <Bold value={totalDebt} info={spTotalProv("debt", depth.branches, block)} />
               </DataTableCell>
               <DataTableCell align="right" className="whitespace-nowrap font-semibold">
-                <Share value={totalShare} info={spTotalShareProv(block)} />
+                <Share value={totalShare} info={spTotalShareProv(totalDeposits, totalDebt, block)} />
               </DataTableCell>
             </DataTableRow>
           </DataTableBody>

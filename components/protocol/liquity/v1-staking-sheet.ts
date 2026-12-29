@@ -78,7 +78,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
           {
             key: "last",
             label: SHEET_WORDS.last,
-            amount: q(last, fmt(last), stReplayedProv(said("stakeLast"), "previous event's _newStake")),
+            amount: q(last, fmt(last), stReplayedProv(said("stakeLast"))),
             tip: TIPS.stakeLast,
           },
         ]
@@ -145,7 +145,7 @@ export function stStakeSheet(row: LiquityV1StakeEventRow): EventSheet {
         totalAmount: q(
           after,
           fmt(after),
-          row.operation === "claim" ? stReplayedProv(said("stakeTotal"), "stake before") : log(said("stakeTotal")),
+          row.operation === "claim" ? stReplayedProv(said("stakeTotal")) : log(said("stakeTotal")),
         ),
         totalTip: TIPS.stakeTotal,
       },

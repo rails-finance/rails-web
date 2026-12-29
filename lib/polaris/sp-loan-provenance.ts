@@ -68,7 +68,12 @@ export function spLiveProv(d: PolarisDeployment, what: keyof typeof SP_GETTER, m
 }
 
 /** The pending loss: the recorded deposit less the deposit now. */
-export function spPendingLossProv(d: PolarisDeployment, market: PolarisMarket): Provenance {
+export function spPendingLossProv(
+  d: PolarisDeployment,
+  market: PolarisMarket,
+  recorded: string,
+  now: string,
+): Provenance {
   const s = stableOf(market);
   return {
     kind: "chain-derived",
@@ -77,6 +82,10 @@ export function spPendingLossProv(d: PolarisDeployment, market: PolarisMarket): 
     summary: `${s} burned since the last deposit, withdrawal or claim — the pool's deposits(id), the deposit recorded then, less its getCompoundedStableTokenDeposit(id), both at the latest block. The next one writes it as the operation's deposit loss.`,
     contract: pool(d, market),
     formula: "deposits(id) − getCompoundedStableTokenDeposit(id)",
+    inputs: [
+      { label: `deposits(id), ${s}`, value: recorded, kind: "chain", pclass: "state" },
+      { label: `getCompoundedStableTokenDeposit(id), ${s}`, value: now, kind: "chain", pclass: "state" },
+    ],
     via: `${SP_VIA} @ head`,
   };
 }
@@ -147,7 +156,7 @@ export function loanLiveProv(d: PolarisDeployment, what: LoanGetter): Provenance
   };
 }
 
-export function loanCostProv(d: PolarisDeployment): Provenance {
+export function loanCostProv(d: PolarisDeployment, debt: string, netBorrowed: string): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -155,19 +164,27 @@ export function loanCostProv(d: PolarisDeployment): Provenance {
     summary:
       "Cost so far — the loans manager's getLoanDebt(id) at the latest block less the WETH borrowed net of repayments, summed from the loan's LoanOpened and LoanAdjusted logs: the fees the loan has been charged.",
     contract: manager(d),
-    formula: "getLoanDebt(id) − (borrowed − repaid)",
+    formula: "getLoanDebt(id) − borrowed net of repayments",
+    inputs: [
+      { label: "getLoanDebt(id), WETH", value: debt, kind: "chain", pclass: "state" },
+      { label: "borrowed net of repayments, WETH", value: netBorrowed, kind: "derived", pclass: "indexed" },
+    ],
     via: `${LOAN_VIA} @ head`,
   };
 }
 
-export function loanAtFloorProv(d: PolarisDeployment): Provenance {
+export function loanAtFloorProv(d: PolarisDeployment, coll: string, floor: string): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
     verify: ask("loans(id) and floorPrice()"),
     summary: `Collateral at the floor — the loan's ${FPETH.symbol} from loans(id) times the bonding curve's floorPrice(), both at the latest block, in WETH.`,
     contract: curve(d),
-    formula: "loans(id).fpCollateral × floorPrice() ÷ 1e18",
+    formula: "loans(id).fpCollateral × floorPrice()",
+    inputs: [
+      { label: `loans(id).fpCollateral, ${FPETH.symbol}`, value: coll, kind: "chain", pclass: "state" },
+      { label: "floorPrice(), WETH", value: floor, kind: "chain", pclass: "oracle" },
+    ],
     via: `${LOAN_VIA} @ head`,
   };
 }

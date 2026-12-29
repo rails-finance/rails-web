@@ -28,7 +28,7 @@ import { formatNumber, formatPrice, numberText } from "@/lib/utils/format";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { RATE_NOTE_T1, type SpLiquidationsNote } from "@/lib/shared/market-note";
 import { big, exactUnits, units } from "@/lib/liquity-v2/sp-math";
-import { spLiqProvFor } from "@/lib/liquity-v2/sp-provenance";
+import { liquidationTimes, spLiqProvFor } from "@/lib/liquity-v2/sp-provenance";
 import { closedAfterWithdrawal, spResidualClause, statedWithdrawalBlock } from "@/lib/liquity-v2/sp-liquidations";
 import { SP_DEPLOYMENTS, spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import { recordedShutdown, shutdownDay, withdrawalDateProv } from "@/lib/shared/liquity-family-shutdown";
@@ -131,7 +131,7 @@ function rowCells(dep: SpDeployment, branch: string, l: LiquityV2DepositLiquidat
     },
     burned: {
       text: `−${amt(lost)}`,
-      prov: spLiqProv.boldLost(branch, at),
+      prov: spLiqProv.boldLost(branch, at, exactUnits(big(l.deposit_before)), exactUnits(big(l.deposit_before) - lost)),
       value: exactUnits(-lost),
       symbol: S,
     },
@@ -150,32 +150,40 @@ function totalCells(dep: SpDeployment, branch: string, s: LiquityV2DepositStretc
   const S = dep.stable.symbol;
   const open = s.to == null;
   const span = open ? "since last event" : "between the events";
-  const n = s.liquidations.length;
+  const times = liquidationTimes(s);
   const t = s.totals;
   const net = big(t.net);
   const wrote = s.reconciles ? s.to?.block_number : undefined;
   return {
     gained: {
       text: `+${collAmt(big(t.coll_gained))}`,
-      prov: spLiqProv.sum(branch, `${branch} gained ${span}`, `${branch} gained`, `${branch} gained`, n, open, wrote),
+      prov: spLiqProv.sum(
+        branch,
+        `${branch} gained ${span}`,
+        `${branch} gained`,
+        `${branch} gained`,
+        times,
+        open,
+        wrote,
+      ),
       value: exactUnits(big(t.coll_gained)),
       symbol: branch,
     },
     value: {
       text: amt(big(t.coll_gained_value)),
-      prov: spLiqProv.sum(branch, `Value ${span}`, `values in ${S}`, `value in ${S}`, n, open),
+      prov: spLiqProv.sum(branch, `Value ${span}`, `values in ${S}`, `value in ${S}`, times, open),
       value: exactUnits(big(t.coll_gained_value)),
       symbol: S,
     },
     burned: {
       text: `−${amt(big(t.bold_lost))}`,
-      prov: spLiqProv.sum(branch, `${S} burned ${span}`, `${S} burned`, `${S} burned`, n, open, wrote),
+      prov: spLiqProv.sum(branch, `${S} burned ${span}`, `${S} burned`, `${S} burned`, times, open, wrote),
       value: exactUnits(-big(t.bold_lost)),
       symbol: S,
     },
     net: {
       text: signedAmt(net),
-      prov: spLiqProv.sum(branch, `Net ${span}`, `nets in ${S}`, `net in ${S}`, n, open),
+      prov: spLiqProv.sum(branch, `Net ${span}`, `nets in ${S}`, `net in ${S}`, times, open),
       value: exactUnits(net),
       symbol: S,
       tone: net < ZERO ? ("neg" as const) : undefined,

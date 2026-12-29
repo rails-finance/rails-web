@@ -137,6 +137,6 @@ export function stChangeProv(txHash: string, block: string, before: string, afte
 }
 
 /** A figure the index replays (rails-server mig 502); the logs emit none. */
-export function stReplayedProv(summary: string, formula: string): Provenance {
-  return { kind: "derived", pclass: "indexed", summary, formula, via: INDEX_VIA };
+export function stReplayedProv(summary: string): Provenance {
+  return { kind: "derived", pclass: "indexed", summary, via: INDEX_VIA };
 }

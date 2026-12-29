@@ -2307,7 +2307,8 @@ label[for] {
 }
 .prov-operands {
   display: grid;
-  grid-template-columns: 9px max-content minmax(0, 1fr);
+  /* A long name wraps at half the width, so its amount keeps the rest. */
+  grid-template-columns: 9px fit-content(50%) minmax(0, 1fr);
   gap: 8px 12px;
   align-items: start;
 }
@@ -2326,6 +2327,7 @@ label[for] {
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--color-rb-500);
+  overflow-wrap: anywhere;
 }
 .prov-row-cell {
   display: flex;

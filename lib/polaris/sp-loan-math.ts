@@ -109,6 +109,8 @@ export function depositLifetime(row: {
 export const depositGap = (l: DepositLifetime): bigint => l.deposited - l.withdrawn - l.burned + l.kept - l.recorded;
 
 export interface DepositNow {
+  /** deposits(id): the deposit the last touch recorded. */
+  recorded: bigint;
   /** getCompoundedStableTokenDeposit. */
   now: bigint;
   /** recorded − now. */
@@ -132,6 +134,7 @@ export function depositNow(
   const now = big(chain.compoundedRaw);
   const bc = big(chain.bcGainRaw);
   return {
+    recorded: l.recorded,
     now,
     pendingLoss: max0(l.recorded - now),
     pendingPeth: bc + l.stashed,
@@ -149,11 +152,12 @@ export function depositNowFromChain(chain: {
   bcGainRaw: string;
   stashedRaw: string;
 }): DepositNow {
-  const now = big(chain.compoundedRaw);
+  const [recorded, now] = [big(chain.recordedRaw), big(chain.compoundedRaw)];
   const bc = big(chain.bcGainRaw);
   return {
+    recorded,
     now,
-    pendingLoss: max0(big(chain.recordedRaw) - now),
+    pendingLoss: max0(recorded - now),
     pendingPeth: bc + big(chain.stashedRaw),
     bcSinceTouch: bc,
     pendingStable: big(chain.stableGainRaw),

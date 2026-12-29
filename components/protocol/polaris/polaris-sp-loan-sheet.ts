@@ -23,8 +23,8 @@ import {
   type SheetRow,
   type SheetStat,
 } from "@/components/shared/event-sheet";
-import type { Provenance } from "@/components/shared/provenance";
-import { formatNumber, numberText } from "@/lib/utils/format";
+import type { ProvInput, Provenance } from "@/components/shared/provenance";
+import { formatNumber, numberText, shiftDecimal } from "@/lib/utils/format";
 import { FPETH, PETH, POLARIS_MARKET_CONFIG, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
 import { atFloor, big, exactUnits, feeAtTouch, units } from "@/lib/polaris/sp-loan-math";
 import { loanIndexProv, touchProv } from "@/lib/polaris/sp-loan-provenance";
@@ -123,12 +123,38 @@ const fmt = (raw: bigint) => formatNumber(units(raw < ZERO ? -raw : raw));
 /** The floor at four places; a change that rounds to nothing there is not drawn. */
 const floorText = (raw: bigint) => numberText(units(raw), { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const signedText = (raw: bigint) => `${raw < ZERO ? "−" : "+"}${fmt(raw)}`;
-const derived = (summary: string, formula: string): Provenance => ({
+/** A figure worked out from the timeline's rows, with the rows it is worked out from. */
+const derived = (
+  of: "stability-pool" | "reserve-loans",
+  summary: string,
+  formula?: string,
+  inputs?: ProvInput[],
+): Provenance => ({
   kind: "derived",
+  pclass: "indexed",
   summary,
   formula,
-  via: formula,
+  inputs,
+  via: `GET /api/polaris/${of}/timeline`,
 });
+const emitted = (label: string, raw: bigint): ProvInput => ({
+  label,
+  value: exactUnits(raw),
+  kind: "chain",
+  pclass: "emitted",
+});
+const indexed = (label: string, raw: bigint): ProvInput => ({
+  label,
+  value: exactUnits(raw),
+  kind: "derived",
+  pclass: "indexed",
+});
+/** A loan's debt at an event: its shares at the index in force there. */
+const SHARES_AT_INDEX = "shares × debt per share, rounded up";
+const sharesAtIndex = (shares: string | null, index: string | null, name = "shares"): ProvInput[] => [
+  indexed(name, big(shares)),
+  { label: "debt per share", value: index ? shiftDecimal(index, 27) : "—", kind: "chain", pclass: "emitted" },
+];
 
 type Figure = NonNullable<SheetRow["amount"]>;
 const figure = (raw: bigint, text: string, symbol: string, address: string, info: Provenance): Figure => ({
@@ -162,7 +188,7 @@ export function polarisDepositSheet(d: PolarisDeployment, row: PolarisDepositEve
     depositCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: s(last, fmt(last), derived(said("depositLast"), "previous event's DepositUpdated.newDeposit")),
+      amount: s(last, fmt(last), derived("stability-pool", said("depositLast"))),
       tip: TIPS.depositLast,
     });
     if (burned > ZERO)
@@ -205,7 +231,15 @@ export function polarisDepositSheet(d: PolarisDeployment, row: PolarisDepositEve
     pethCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: p(stashLast, fmt(stashLast), derived(said("stashLast"), "stash after − paid + claimed")),
+      amount: p(
+        stashLast,
+        fmt(stashLast),
+        derived("stability-pool", said("stashLast"), "stash after − paid + claimed", [
+          emitted("stash after", stash),
+          emitted("paid", paid),
+          emitted("claimed", claimed),
+        ]),
+      ),
       tip: TIPS.stashLast,
     });
     if (paid > ZERO)
@@ -242,7 +276,15 @@ export function polarisDepositSheet(d: PolarisDeployment, row: PolarisDepositEve
             ? {
                 key: "before",
                 label: SHEET_WORDS.before,
-                amount: s(before, fmt(before), derived(said("depositBefore"), "previous deposit − burned + gain")),
+                amount: s(
+                  before,
+                  fmt(before),
+                  derived("stability-pool", said("depositBefore"), "deposit at the previous event − burned + gain", [
+                    indexed("deposit at the previous event", last),
+                    emitted("burned", burned),
+                    emitted("gain", yieldPaid),
+                  ]),
+                ),
                 tip: TIPS.depositBefore,
               }
             : undefined,
@@ -266,7 +308,10 @@ export function polarisDepositSheet(d: PolarisDeployment, row: PolarisDepositEve
                 amount: p(
                   stashLast + paid,
                   fmt(stashLast + paid),
-                  derived(said("stashBefore"), "previous stash + paid"),
+                  derived("stability-pool", said("stashBefore"), "stash at the previous event + paid", [
+                    indexed("stash at the previous event", stashLast),
+                    emitted("paid", paid),
+                  ]),
                 ),
                 tip: TIPS.stashBefore,
               }
@@ -303,11 +348,7 @@ export function polarisLoanSheet(
           {
             key: "last",
             label: SHEET_WORDS.last,
-            amount: c(
-              collBefore,
-              fmt(collBefore),
-              derived(said("collLast"), "previous event's collateral before + its signed change"),
-            ),
+            amount: c(collBefore, fmt(collBefore), derived("reserve-loans", said("collLast"))),
             tip: TIPS.collLast,
           },
         ]
@@ -337,7 +378,12 @@ export function polarisLoanSheet(
       amount: w(
         last,
         fmt(last),
-        derived(said("debtLast"), "ceil(shares × debt per share ÷ 1e27), at the previous event"),
+        derived(
+          "reserve-loans",
+          said("debtLast"),
+          SHARES_AT_INDEX,
+          sharesAtIndex(previous.shares_after, previous.debt_per_share),
+        ),
       ),
       tip: TIPS.debtLast,
     });
@@ -348,14 +394,29 @@ export function polarisLoanSheet(
         amount: w(
           fee,
           `+${fmt(fee)}`,
-          derived(said("fees"), "ceil(shares before × debt per share ÷ 1e27) − last event's debt"),
+          derived(
+            "reserve-loans",
+            said("fees"),
+            "shares before × debt per share, rounded up − debt at the last event",
+            [
+              ...sharesAtIndex(row.shares_before, row.debt_per_share, "shares before"),
+              indexed("debt at the last event", last),
+            ],
+          ),
         ),
         tip: TIPS.fees,
       });
       debtBefore = {
         key: "before",
         label: SHEET_WORDS.before,
-        amount: w(last + fee, fmt(last + fee), derived(said("debtBefore"), "last event's debt + fees since")),
+        amount: w(
+          last + fee,
+          fmt(last + fee),
+          derived("reserve-loans", said("debtBefore"), "debt at the last event + fees since", [
+            indexed("debt at the last event", last),
+            indexed("fees since", fee),
+          ]),
+        ),
         tip: TIPS.debtBefore,
       };
     }
@@ -397,7 +458,10 @@ export function polarisLoanSheet(
       label: WORDS.atFloor,
       value: {
         text: `${fmt(worth)} WETH`,
-        info: derived(said("atFloor"), "collateral after × floor price ÷ 1e18"),
+        info: derived("reserve-loans", said("atFloor"), "collateral after × floor price", [
+          indexed("collateral after", collAfter),
+          emitted("floor price", floor),
+        ]),
         value: exactUnits(worth),
       },
       tip: TIPS.atFloor,
@@ -426,7 +490,14 @@ export function polarisLoanSheet(
         carry: collCarry,
         rows: collRows,
         total: SHEET_NO_USD,
-        totalAmount: c(collAfter, fmt(collAfter), derived(said("collTotal"), "collateral before + signed change")),
+        totalAmount: c(
+          collAfter,
+          fmt(collAfter),
+          derived("reserve-loans", said("collTotal"), "collateral before + change", [
+            indexed("collateral before", collBefore),
+            emitted("change", collChange),
+          ]),
+        ),
         totalTip: TIPS.collTotal,
       },
       {
@@ -436,7 +507,16 @@ export function polarisLoanSheet(
         before: debtBefore,
         rows: debtRows,
         total: SHEET_NO_USD,
-        totalAmount: w(debtAfter, fmt(debtAfter), derived(said("debtTotal"), "ceil(shares × debt per share ÷ 1e27)")),
+        totalAmount: w(
+          debtAfter,
+          fmt(debtAfter),
+          derived(
+            "reserve-loans",
+            said("debtTotal"),
+            SHARES_AT_INDEX,
+            sharesAtIndex(row.shares_after, row.debt_per_share),
+          ),
+        ),
         totalTip: TIPS.debtTotal,
       },
     ],
