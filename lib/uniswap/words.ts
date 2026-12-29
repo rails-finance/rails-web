@@ -207,8 +207,11 @@ export const POSITION_PAGE = {
    *  and the hook. */
   sub: (p: PoolPosition) =>
     `${p.dynamicFee ? "Dynamic fee" : `Fee ${feeText(p.fee)}`} · ${chainName(p)}${p.hooks ? ` · hook ${short(p.hooks)}` : ""}`,
-  notFound: (v: UniswapVersion, id: string, protocol: UniProtocol = "uniswap") =>
-    `${versionLabel(v, protocol)} has no position ${positionNumber(id)}.`,
+  /** An NFT that does not exist now: burned, or never minted. */
+  notFound: {
+    heading: (v: UniswapVersion) => `This ${versionLabel(v, "uniswap")} position is closed or never existed`,
+    body: "No position NFT has this number now. An NFT is burned when its owner closes the position for good, and Rails cannot show a burned position's history yet.",
+  },
   /** The page's name where its read did not answer. */
   unnamed: (id: string) => `Position ${positionNumber(id)}`,
   unanswered: "This position's figures could not be read.",
