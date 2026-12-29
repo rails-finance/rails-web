@@ -21,7 +21,7 @@ import {
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
 import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
-import { signedTokens, ledgerMoment, tokenLedger, type Ledger } from "@/lib/shared/event-ledger";
+import { signedTokens, tokenLedger, type Ledger } from "@/lib/shared/event-ledger";
 import type { Provenance } from "@/components/shared/provenance";
 import type { FlowSegment } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
@@ -40,7 +40,7 @@ function MapleLedger({ eventId, eventTs }: { eventId: string; eventTs: number })
   if (!sum) return null;
   const f = ev.sides.collateral;
   const ledger = tokenLedger({ model, side: "collateral", ev, sum, usd: null });
-  const at = ledgerMoment(cum, eventTs);
+  const at = `this event (${dayStamp(eventTs)})`;
   const held: FlowSegment = { key: "collateral-held", label: "Held", fill: "held", width: f.after, value: f.after };
   return (
     <>

@@ -1096,8 +1096,7 @@ const heldSeg = (side: FlowSide): FlowSegment => ({
   value: 0,
 });
 
-/** Where the page does not hold every event of the day, the rows stand at
- *  the day's close. */
+/** Where the page lacks an event of the day (`EventCum.exact`). */
 export function DayCloseNote({ cum, eventTs }: { cum: EventCum; eventTs?: number }) {
   if (cum.exact) return null;
   return (

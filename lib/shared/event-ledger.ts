@@ -63,15 +63,10 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 /** "5 Jul '25": the day a ledger's rows stand at. */
 export const ledgerDayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
 
-/** Where the page does not hold every event of the day, the rows stand at
- *  its close; the ledger says so under its rows. */
+/** Under a ledger's rows where the page lacks an event of the day (`EventCum.exact`). */
 export function dayCloseNote(eventTs?: number): string {
-  return `The page does not hold every event of ${eventTs != null ? ledgerDayStamp(eventTs) : "this day"}, so the rows stand at the close of that day.`;
+  return `The page does not hold every event of ${eventTs != null ? ledgerDayStamp(eventTs) : "this day"}, so these rows can leave some out.`;
 }
-
-/** The moment a card's sum stands at, for its receipts: the event, or its day's close. */
-export const ledgerMoment = (cum: { exact: boolean }, eventTs: number): string =>
-  cum.exact ? `this event (${ledgerDayStamp(eventTs)})` : `the close of ${ledgerDayStamp(eventTs)}`;
 
 /** A row's part: a kind of flow the event left alone, the earlier movements
  *  of a kind it moved, its movement, an asset's interest, the price's
@@ -243,22 +238,15 @@ const marketRowOf = (key: string, usd: LedgerUsd): LedgerRow => ({
 /** Whether a gap of `cents` is the rounding of the rows and their total, each
  *  to the cent, on a side whose every leg is at $1 (`tokens` held or owed): no
  *  price moved, so it is no Market move. A leg priced at $1 adds its cents, so
- *  each may lose half of one too. */
+ *  each may lose half of one too, to 50 cents in all. */
 function faceRounding(rows: readonly LedgerRow[], total: number, tokens: number | null, cents: number): boolean {
   const legs = rows.flatMap((r) => r.usd?.legs ?? []);
   if (tokens == null || legs.length === 0 || legs.some((g) => g.price !== 1)) return false;
   return (
     Math.abs(total - tokens) < 0.011 &&
-    Math.abs(cents) <= 0.005 * (rows.length + 1 + legs.filter((g) => !atFace(g)).length) + 1e-9
+    Math.abs(cents) <= 0.005 * (rows.length + 1) + Math.min(0.5, 0.005 * legs.filter((g) => !atFace(g)).length) + 1e-9
   );
 }
-
-/** Whether every leg of `rows` counts at its token's $1 face: the side has no
- *  price to move, so no Market move (ui-jobs 1307). */
-const allAtFace = (rows: readonly LedgerRow[]): boolean => {
-  const legs = rows.flatMap((r) => r.usd?.legs ?? []);
-  return legs.length > 0 && legs.every(atFace);
-};
 
 /** Leave the Market move row out of `rows`, or put it in, as `marketDrawn` has
  *  it for the rows the ledger prints: a line split into an earlier part and
@@ -275,7 +263,7 @@ function settleMarket(
   const lines = rows.filter((r) => r.role !== "market").map((r) => r.usd?.cents ?? 0);
   const sum = toCents(lines.reduce((a, v) => a + v, 0));
   const cents = toCents(total - sum);
-  const drawn = !allAtFace(rows) && marketDrawn(cents, lines, total, unit) && !faceRounding(rows, total, tokens, cents);
+  const drawn = marketDrawn(cents, lines, total, unit) && !faceRounding(rows, total, tokens, cents);
   if (at >= 0 && !drawn) rows.splice(at, 1);
   if (at < 0 && drawn)
     rows.push(marketRowOf(key, centsUsd(cents, { market: { cents, held: total, lines: sum } }, unit)));

@@ -47,15 +47,6 @@ import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import type { FlowsStanding } from "@/lib/shared/timeline-dates";
 import { numberText } from "@/lib/utils/format";
 
-/** One side of an event as its family's replay states it (`FocusEvent.sides`). */
-export interface FocusSide {
-  before: number;
-  after: number;
-  amount: number;
-  symbol: string;
-  held: number;
-}
-
 /** One event of the page as the flow lines read it: the buckets its legs
  *  fill, each in USD at the price its event carries (null where no price). */
 export interface FocusEvent {
@@ -75,7 +66,7 @@ export interface FocusEvent {
    *  transaction's price, its token move, and the tokens held or owed once
    *  the transaction had run (`held`). The Aave family reads these
    *  from the Pool at the block instead. */
-  sides?: Record<FlowSide, FocusSide>;
+  sides?: Record<FlowSide, { before: number; after: number; amount: number; symbol: string; held: number }>;
   /** The annual rate in percent the event left in force on the debt, the
    *  batch's management fee included, where the family records one (the
    *  Liquity family): the state card between events states it. */
@@ -444,9 +435,9 @@ export function onRead<K extends string, T>(o: object, key: K, make: () => T): v
 export interface EventCum {
   before: Record<string, number>;
   after: Record<string, number>;
-  /** False where the page does not hold every event of that day: the totals
-   *  are then the day's close, and the card says so. A leg with no price adds
-   *  to neither, so it leaves the totals at the event (ui-jobs 1307). */
+  /** False where the page lacks an event of that day and cannot tell which
+   *  side of this one it fell: the totals then leave it out, and the card says
+   *  so. They stand at the event either way (ui-jobs 1307, 1308). */
   exact: boolean;
   /** The event's day, as a stop of the model. */
   stop: number;
@@ -455,8 +446,8 @@ export interface EventCum {
   legs: FocusEvent["legs"];
   /** Events after this one in the position's history. */
   later: boolean;
-  /** Each line's legs that carry their parts through the transaction (or
-   *  the day's close), for the receipts, and the assets of its unpriced
+  /** Each line's legs that carry their parts through the transaction, for the
+   *  receipts, and the assets of its unpriced
    *  ones (`bucketLegs`). Listed on the first read. */
   readonly parts: BucketLegs;
   /** Where the totals stop, for the count of what a line adds. */
@@ -474,8 +465,8 @@ function addLegs(into: Record<string, number>, e: FocusEvent, sign: 1 | -1 = 1):
 
 /** The running totals around one event: the day row before its day, plus the
  *  legs of that day's events through its transaction (the account the card
- *  states is the transaction's), where the page holds all of them and
- *  they add to the day row's move; else the day's close. `events` ascending;
+ *  states is the transaction's); on the page's first day, where older events
+ *  are missing, the day row less the events after it. `events` ascending;
  *  `model` the whole life (not a window). */
 export function eventCum(model: FlowModel, events: FocusEvent[], id: string): EventCum | null {
   const index = indexOf(events);
@@ -488,14 +479,22 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   if (ri == null) return null;
   const row = model.rows[ri];
   const day = daySums(model, events, sums, stop, ri);
-  const { exact } = day;
-  // Through this event and the rest of its transaction, or the day's close.
+  // Through this event and the rest of its transaction.
   const last = index.txEnd[at];
   const after: Record<string, number> = {};
-  for (const { key } of model.buckets) {
-    const s = exact ? day.after.get(key) : undefined;
-    after[key] = exact ? ((s && stepAt(s, last)) ?? day.prev[key] ?? 0) : (row.cum[key] ?? 0);
-  }
+  // A page that holds the newest events lacks the oldest ones of its first day:
+  // there the totals are the day's close less the events after this one.
+  const today = dayOf(ev.ts);
+  const fromClose = !day.exact && dayOf(events[0].ts) === today;
+  const exact = day.exact || fromClose;
+  if (fromClose) {
+    for (const { key } of model.buckets) after[key] = row.cum[key] ?? 0;
+    for (const i of index.days.get(today) ?? []) if (i > last) addLegs(after, events[i], -1);
+  } else
+    for (const { key } of model.buckets) {
+      const s = day.after.get(key);
+      after[key] = (s && stepAt(s, last)) ?? day.prev[key] ?? 0;
+    }
   const before = { ...after };
   addLegs(before, ev, -1);
   const cum = {
@@ -508,11 +507,9 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
     later: at < events.length - 1 || ri < model.rows.length - 1,
   };
   // The legs behind the totals: every earlier day's, then this day's through
-  // the transaction, or the whole day where the totals are its close. A served
-  // series states no legs: no line can list them.
+  // the transaction. A served series states no legs: no line can list them.
   onRead(cum, "parts", () => {
     if (!model.hasLegs) return servedParts(row);
-    if (!exact) return partsTo(model, sums, ri, []);
     const own: FlowLeg[] = [];
     for (const i of index.days.get(dayOf(ev.ts)) ?? [])
       if (i <= last) for (const l of events[i].legs) own.push({ ...l, ts: events[i].ts });
@@ -520,7 +517,6 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   });
   onRead(cum, "cut", (): LineCut => {
     const event = { id: ev.id, ts: ev.ts };
-    if (!exact) return { ts: (dayOf(ev.ts) + 1) * 86_400 - 1, later: new Set(), event };
     const later = new Set<string>();
     for (let i = last + 1; events[i]?.ts === ev.ts; i++) later.add(events[i].id);
     return { ts: ev.ts, later, event };
@@ -610,32 +606,6 @@ export function fmtTokens(v: number, decimals: number): string {
 
 const isFace = (model: FlowModel, side: FlowSide) => model.words.moment?.face?.includes(side) ?? false;
 
-/** The last event the card's account covers: the event's transaction where
- *  the sum is exact, else the close of its day. */
-function lastCovered(model: FlowModel, events: FocusEvent[], at: number, cum: EventCum): number {
-  const index = indexOf(events);
-  if (cum.exact) return index.txEnd[at];
-  const day = index.days.get(cum.stop + model.start / DAY_MS);
-  return Math.max(at, day?.[day.length - 1] ?? at);
-}
-
-/** One side as of the moment the card's sum stands at, in tokens and in USD: the
- *  event's transaction, or the last event of its day where the sum is the
- *  day's close, which states no `before` (ui-jobs 1307). */
-export function eventSideAt(
-  model: FlowModel,
-  events: FocusEvent[],
-  side: FlowSide,
-  cum: EventCum,
-  id: string,
-): (Omit<FocusSide, "before"> & { before: number | null }) | null {
-  const at = indexOf(events).at.get(id);
-  const own = at == null ? null : events[at].sides?.[side];
-  if (at == null || !own) return null;
-  if (cum.exact) return own;
-  return { ...(events[lastCovered(model, events, at, cum)].sides?.[side] ?? own), before: null };
-}
-
 /** The decimals a side's token sum prints at once the event's transaction had
  *  run (`eventTokenSum`'s), for the closed card. */
 export function eventTokenDecimals(
@@ -648,7 +618,7 @@ export function eventTokenDecimals(
   const at = indexOf(events).at.get(id);
   const ev = at == null ? null : events[at];
   if (at == null || !ev?.sides) return null;
-  const last = lastCovered(model, events, at, cum);
+  const last = indexOf(events).txEnd[at];
   const run = tokenSums(model, events);
   let max = Math.max(0, (events[last].sides?.[side] ?? ev.sides[side]).held);
   for (const b of model.buckets)
@@ -669,7 +639,7 @@ export function eventTokenSum(
   const at = indexOf(events).at.get(id);
   const ev = at == null ? null : events[at];
   if (at == null || !ev?.sides) return null;
-  const last = lastCovered(model, events, at, cum);
+  const last = indexOf(events).txEnd[at];
   const buckets = model.buckets.filter((b) => b.side === side);
   const run = tokenSums(model, events);
   const after: Record<string, number> = Object.fromEntries(
@@ -706,7 +676,7 @@ export function eventTokenSum(
       ),
     );
   });
-  const move = cum.exact ? ev.sides[side].amount : 0;
+  const move = ev.sides[side].amount;
   const moved = Math.round(move * scale) !== 0;
   // A side that held nothing before (an open, a first deposit) states its
   // after alone.
@@ -841,7 +811,7 @@ export function eventAssetSum(
 ): AssetSum | null {
   const at = indexOf(events).at.get(id);
   if (at == null || model.opening) return null;
-  const last = lastCovered(model, events, at, cum);
+  const last = indexOf(events).txEnd[at];
   const run = sideSums(model, events, side);
   if (run.brokenAt <= last) return null;
   const buckets = model.buckets.filter((b) => b.side === side);

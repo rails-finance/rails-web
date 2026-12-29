@@ -17,12 +17,13 @@ import {
   EventLedgerContext,
   LedgerTable,
   SIDE_NAME,
+  dayStamp,
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
 import { usdShown } from "@/lib/shared/usd-display";
-import { eventSideAt, eventSideSum, eventTokenSum, focusEventOf, eventTokenDecimals } from "@/lib/shared/flow-focus";
-import { ledgerMoment, tokenLedger } from "@/lib/shared/event-ledger";
+import { eventSideSum, eventTokenSum, focusEventOf, eventTokenDecimals } from "@/lib/shared/flow-focus";
+import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 
@@ -47,8 +48,7 @@ function MakerLedger({ side, eventId, eventTs }: { side: FlowSide; eventId: stri
   if (!model || !cum || !ev?.sides || !focus) return null;
   const sum = eventTokenSum(model, focus.events, side, cum, eventId);
   if (!sum) return null;
-  const f = eventSideAt(model, focus.events, side, cum, eventId);
-  if (!f) return null;
+  const f = ev.sides[side];
   // The debt at its $1 face: its USD is its token amount.
   const usd = usdShown(side === "debt" ? f.held : f.after);
   const rows = usd ? eventSideSum(model, side, cum, f.after) : null;
@@ -71,17 +71,12 @@ function MakerLedger({ side, eventId, eventTs }: { side: FlowSide; eventId: stri
             amount: f.held,
             price: side === "debt" ? 1 : f.after / f.held,
             block: null,
-            priceNote:
-              side === "debt"
-                ? `1 ${f.symbol} is counted as $1`
-                : cum.exact
-                  ? "the price at the event's block"
-                  : "the price at the block of the day's last event",
+            priceNote: side === "debt" ? `1 ${f.symbol} is counted as $1` : "the price at the event's block",
           },
         }
       : {}),
   });
-  const at = ledgerMoment(cum, eventTs);
+  const at = `this event (${dayStamp(eventTs)})`;
   const held: FlowSegment = {
     key: `${side}-held`,
     label: side === "collateral" ? "Held" : "Owed",

@@ -6,7 +6,6 @@
 
 import {
   eventCum,
-  eventSideAt,
   eventSideSum,
   eventTokenDecimals,
   eventTokenSum,
@@ -43,8 +42,7 @@ export function liquityEventLedger(
   if (!cum || !ev?.sides) return null;
   const sum = eventTokenSum(model, events, side, cum, eventId);
   if (!sum) return null;
-  const f = eventSideAt(model, events, side, cum, eventId);
-  if (!f) return null;
+  const f = ev.sides[side];
   // The debt at its $1 face: its USD is its token amount.
   const usd = usdShown(side === "debt" ? f.held : f.after);
   const rows = usd ? eventSideSum(model, side, cum, f.after) : null;
