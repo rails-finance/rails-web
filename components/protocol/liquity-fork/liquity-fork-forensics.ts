@@ -144,7 +144,7 @@ export function forkLiquidationStats(
         ? `claimed by the owner${surplusClaimed.timestamp != null ? ` ${formatDate(surplusClaimed.timestamp)}` : ""}`
         : surplusClaimed === null
           ? CLAIMABLE_BY_OWNER
-          : "left in the surplus pool for the owner",
+          : "not read whether it was claimed",
     });
   return stats;
 }

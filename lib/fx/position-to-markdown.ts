@@ -104,6 +104,8 @@ export interface FxExportPage {
   held: (ctx: FxContext, blockNumber: number, txHash: string) => FxHeldRead;
   /** Rebalance rows sharing a block, by block. */
   blockPeers: ReadonlyMap<number, number>;
+  /** The most rows its table lists; absent, `MARKDOWN_EVENT_ROWS`. */
+  most?: number;
 }
 
 type FxEvent = BaseActivityEvent & { context: { protocol: "fx"; data: FxContext } };
@@ -152,7 +154,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     told &&
     sentencesNote(
       told.events.length,
-      Math.min(events.length, MARKDOWN_EVENT_ROWS),
+      Math.min(events.length, args.page?.most ?? MARKDOWN_EVENT_ROWS),
       markdownTotalEvents(events, args.history),
     );
   lines.push(
@@ -305,6 +307,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
       reads,
       args.before,
       args.page != null,
+      args.page?.most,
     ),
   );
   return lines.join("\n");
@@ -429,9 +432,10 @@ function timelineTable(
   before: FxPositionMarkdownArgs["before"],
   /** The export has said why the timeline does not add up to the position. */
   explained: boolean,
+  most: number | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { unit: "row" });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { unit: "row", most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {

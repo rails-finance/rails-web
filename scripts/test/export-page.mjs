@@ -74,7 +74,7 @@ export async function copies(entry, prefix) {
         .filter((l) => !l.startsWith("- **"));
       assert.ok(said.length > 0);
       assert.deepEqual(
-        said.filter((l) => /[1-9][\d,]*\.\d{7,}|\d[KMB]? (\S+) \1(?=[\s.,;)]|$)/.test(l)),
+        said.filter((l) => /[1-9][\d,]*\.\d{7,}|\b0\.0*[1-9]\d{6,}|\d[KMB]? (\S+) \1(?=[\s.,;)]|$)/.test(l)),
         [],
       );
       assert.ok(!/undefined|NaN|\[object|•|^- ,/m.test(md));

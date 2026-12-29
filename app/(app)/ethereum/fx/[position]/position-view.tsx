@@ -25,7 +25,7 @@ import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
-import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { exportScopeNote, MARKDOWN_EVENT_ROWS, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import { fxAtAnchor, fxLatestView } from "@/lib/fx/latest-view";
@@ -54,8 +54,10 @@ import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-r
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oracleLegAtProv, snapOraclePriceProv } from "@/lib/fx/event-provenance";
 import { DetailMenu, type PositionCardExports } from "@/components/shared/position-card";
-import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
-import { fxPositionToMarkdown } from "@/lib/fx/position-to-markdown";
+import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
+import { underOverview } from "@/lib/shared/page-text";
+import { fxPositionToMarkdown, type FxExportPage } from "@/lib/fx/position-to-markdown";
+import { fitRows } from "@/lib/shared/export-sentences";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -364,28 +366,31 @@ export default function FxPositionView({
         buildMarkdown: () => {
           const drawn = document.querySelector("[data-first-view-stack]");
           const { origin, pathname } = window.location;
-          return fxPositionToMarkdown({
-            page: {
-              url: `${origin}${pathname}`,
-              overview: overviewMarkdown(drawn) ?? [],
-              more: moreMarkdown(drawn),
-              notes: overviewNotes(drawn),
-              held,
-              blockPeers,
-            },
-            view: cardView,
-            anchor: settledAnchor,
-            events: fxEvents,
-            moved:
-              flows.replayed && cardView.status !== "unknown"
-                ? fxPoolMoved(flows.replayed, cardView.status === "open" ? cardView.settled : null)
-                : null,
-            reads: historyWindow.state === "whole" ? socializedReadsMap : undefined,
-            before: beforeById,
-            parts: noTxParts,
-            history: markdownHistoryScope(historyWindow, fxEvents),
-            generatedAt: new Date(),
-          });
+          const page: FxExportPage = {
+            url: `${origin}${pathname}`,
+            overview: overviewMarkdown(drawn) ?? [],
+            more: underOverview(drawn),
+            notes: overviewNotes(drawn),
+            held,
+            blockPeers,
+          };
+          return fitRows(MARKDOWN_EVENT_ROWS, (most) =>
+            fxPositionToMarkdown({
+              page: { ...page, most },
+              view: cardView,
+              anchor: settledAnchor,
+              events: fxEvents,
+              moved:
+                flows.replayed && cardView.status !== "unknown"
+                  ? fxPoolMoved(flows.replayed, cardView.status === "open" ? cardView.settled : null)
+                  : null,
+              reads: historyWindow.state === "whole" ? socializedReadsMap : undefined,
+              before: beforeById,
+              parts: noTxParts,
+              history: markdownHistoryScope(historyWindow, fxEvents),
+              generatedAt: new Date(),
+            }),
+          );
         },
         events: fxEvents,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,

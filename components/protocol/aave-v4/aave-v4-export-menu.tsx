@@ -2,6 +2,8 @@
 // (Copy position, View as Markdown, Download CSV): the shared card draws them
 // with `ExportMenu`. The Markdown is the spoke serializer.
 
+import { fitRows } from "@/lib/shared/export-sentences";
+import { MARKDOWN_EVENT_ROWS } from "@/lib/shared/markdown-history";
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { spokeToMarkdown, type AaveV4ExportPage, type AaveV4SpokeMarkdownArgs } from "@/lib/aave-v4/spoke-to-markdown";
@@ -22,7 +24,13 @@ export function aaveV4Exports({
   fetchAllEvents?: () => Promise<WholeHistoryFetch>;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => spokeToMarkdown({ ...markdownArgs, page: page(), generatedAt: new Date() }),
+    buildMarkdown: () => {
+      const held = page();
+      const generatedAt = new Date();
+      return fitRows(MARKDOWN_EVENT_ROWS, (most) =>
+        spokeToMarkdown({ ...markdownArgs, page: { ...held, most }, generatedAt }),
+      );
+    },
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,

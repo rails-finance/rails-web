@@ -2180,7 +2180,8 @@ templates:
     groups:
       happened: [liq.no_detail, liq.gain.received, liq.what, same_block]
       adds_up: [liq.gain.net_pos, liq.gain.net_neg, liq.partial]
-      leaves: [liq.gain.open, liq.surplus, liq.surplus_unread, liq.surplus_claimed, liq.surplus_claimed_undated, liq.loss]
+      leaves:
+        [liq.gain.open, liq.surplus, liq.surplus_unread, liq.surplus_claimed, liq.surplus_claimed_undated, liq.loss]
     alternates:
       - [liq.surplus, liq.surplus_unread, liq.surplus_claimed, liq.surplus_claimed_undated]
 

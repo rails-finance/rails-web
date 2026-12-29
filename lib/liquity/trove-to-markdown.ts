@@ -57,6 +57,8 @@ export interface TroveExportPage {
   told: ExportedEvent[];
   /** What those sentences were written without (`troveExportUnread`). */
   unread: string[];
+  /** The most rows its table lists; absent, `MARKDOWN_EVENT_ROWS`. */
+  most?: number;
 }
 
 // ── Local formatters (full precision, no compact notation) ──
@@ -131,7 +133,9 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
   lines.push(`# Liquity V2 trove — ${ct} #${shortId(trove.id)}`);
   lines.push("");
   const { page } = args;
-  const said = page && sentencesNote(page.told.length, Math.min(events.length, MARKDOWN_EVENT_ROWS), page.totalEvents);
+  const said =
+    page &&
+    sentencesNote(page.told.length, Math.min(events.length, page.most ?? MARKDOWN_EVENT_ROWS), page.totalEvents);
   lines.push(
     `> Point-in-time snapshot ${page ? `of [this Rails page](${page.url}) ` : ""}generated ${fmtUtcFromDate(generatedAt)}. ` +
       `${said ? `${said} ` : ""}Balances and prices are live reads at generation time and drift as the market and position change. ` +
@@ -289,7 +293,11 @@ export function troveEventLabel(e: BaseActivityEvent): string | null {
 export function timelineTable(all: BaseActivityEvent[], collateralType: string, page?: TroveExportPage): string[] {
   const out: string[] = [];
   const slice = page
-    ? markdownTimelineSlice(all, { totalEvents: page.totalEvents, firstTimestamp: null, folderMembers: 0 })
+    ? markdownTimelineSlice(
+        all,
+        { totalEvents: page.totalEvents, firstTimestamp: null, folderMembers: 0 },
+        { most: page.most },
+      )
     : null;
   const events = slice?.rows ?? all;
   out.push(
@@ -303,7 +311,7 @@ export function timelineTable(all: BaseActivityEvent[], collateralType: string, 
   out.push(`| # | Date | Action | Debt after (BOLD) | Collateral after (${collateralType}) |${txHead()}`);
   out.push(`|---|------|--------|-------------------|------------------------|${txRule()}`);
   events.forEach((e, i) => {
-    const at = page ? num(page.numberOf(e), 0) : i + 1;
+    const at = page ? num(page.numberOf(e) || NaN, 0) : i + 1;
     const label = troveEventLabel(e) ?? "";
     if (isCollSurplusClaimEvent(e)) {
       out.push(`| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | — | — |${txTail(e)}`);
