@@ -261,3 +261,33 @@ test("Uniswap V4 on Ethereum wears no history tag, as V3 does not", async () => 
   const { historyOf } = await import("../../lib/shared/protocols.ts");
   assert.deepEqual([historyOf("uniswap-v3"), historyOf("uniswap-v4")], [null, null]);
 });
+
+test("a burned position's receipts cite the block before its burn, and its event pages name the last holder (ui-jobs 1230)", async () => {
+  const { cardProv, lineProv } = await import("../../lib/uniswap/provenance.ts");
+  const { uniswapExplorer } = await import("../../lib/uniswap/explorer.ts");
+  const c = (name) => {
+    const r = load(name);
+    return { p: poolPosition(r), r };
+  };
+  const burned = c("burned");
+  const range = cardProv("range", burned);
+  assert.match(
+    range.summary,
+    /getPoolAndPositionInfo\(900005\) at block 26,084,199, the one before its NFT was burned/,
+  );
+  assert.match(range.summary, /the pool's tick -?\d+ at block 26,100,000/);
+  assert.equal(range.inputs[0].label, "tickLower, tickUpper · block 26,084,199");
+  assert.match(range.via, /blocks 26,084,199 and 26,100,000/);
+  assert.match(cardProv("burned", burned).summary, /zero address for token id 900005.*block 26,084,200/);
+  assert.ok(lineProv("burned", burned));
+  const open = c("hook");
+  assert.doesNotMatch(JSON.stringify(cardProv("range", open)), /burned|blocks/);
+  assert.equal(cardProv("range", open).inputs[0].label, "tickLower, tickUpper");
+  assert.equal(lineProv("burned", open), null);
+  const owner = ({ p, r }) => {
+    const e = uniHistory(r).events[0];
+    const event = { id: e.id, blockNumber: e.block, txHash: e.txHash, timestamp: e.time };
+    return uniswapExplorer.eventPage({ e, p, event }).facts[1].label;
+  };
+  assert.deepEqual([owner(burned), owner(open)], ["Last holder", "Owner"]);
+});

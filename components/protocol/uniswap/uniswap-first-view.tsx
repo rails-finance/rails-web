@@ -32,6 +32,7 @@ import {
   TERMS,
   V4_HISTORY,
   feeLabel,
+  closedTip,
   isClosed,
   num,
   positionNumber,
@@ -159,6 +160,7 @@ export function UniswapFirstView({
     <>
       This position has no liquidity left in {where}, {fee}. It was opened on {formatDate(first.time)}
       {!tail && <>, and its last event was on {formatDate(last.time)}</>}.
+      {p.burned && <> Its NFT was burned on {formatDate(p.burned.time)}.</>}
       {p.uncollected > 0 && <> Some fees are still to collect.</>}
       {hookSaid}
     </>
@@ -217,9 +219,13 @@ export function UniswapFirstView({
     outcome: closed
       ? {
           label: "Status",
-          tip: CARD_WORDS.closedTip,
+          tip: closedTip(p),
           word: CARD_WORDS.closed,
-          date: tail ? null : <>Last event {formatDate(last.time)}</>,
+          date: p.burned ? (
+            <Prov info={cardProv("burned", c)}>{CARD_WORDS.burnedOn(p.burned.time)}</Prov>
+          ) : tail ? null : (
+            <>Last event {formatDate(last.time)}</>
+          ),
           tone: "muted",
         }
       : null,

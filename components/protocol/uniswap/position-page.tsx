@@ -14,6 +14,7 @@ import { useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-fo
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { thenNowMarkdown } from "@/components/shared/then-now-table";
+import { lastHeldBy } from "@/components/protocol/uniswap/last-held-by";
 import { useUniReadAfter } from "@/components/protocol/uniswap/read-after";
 import { UniswapEventCard } from "@/components/protocol/uniswap/uniswap-event-card";
 import { UniswapFirstView } from "@/components/protocol/uniswap/uniswap-first-view";
@@ -141,7 +142,13 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
               session={session}
               fallbackHref={holderHref}
               wallet={p.holder}
-              owner={{ wallet: p.holder, filterProtocol: null, href: holderHref, position: { market, noun } }}
+              owner={{
+                prefix: lastHeldBy(c),
+                wallet: p.holder,
+                filterProtocol: null,
+                href: holderHref,
+                position: { market, noun },
+              }}
               assets={[]}
               tools={false}
               showPrices={false}

@@ -223,6 +223,10 @@ export const POSITION_PAGE = {
 /** A position with no liquidity: the card says Closed and the readout drops its rows. */
 export const isClosed = (p: Pick<PoolPosition, "liquidity">): boolean => BigInt(p.liquidity) === BigInt(0);
 
+/** A closed position's tip, which says its NFT was burned where it was. */
+export const closedTip = (p: Partial<Pick<PoolPosition, "burned">>): string =>
+  p.burned ? CARD_WORDS.burnedTip : CARD_WORDS.closedTip;
+
 /** The token a position out of range holds, or null where it holds both. */
 const onlyHolds = (p: Pick<PoolPosition, "holds" | "base" | "quote">): string | null =>
   p.holds.base === 0 ? p.quote.symbol : p.holds.quote === 0 ? p.base.symbol : null;
@@ -247,6 +251,13 @@ export const CARD_WORDS = {
   unstaked: "Not staked",
   closed: "Closed",
   closedTip: "The position holds no liquidity now.",
+  burnedTip: "The position holds no liquidity, and its NFT was burned.",
+  burnedOn: (time: number) => `Burned ${day(time)}`,
+  /** Before the address of a burned position's last holder. */
+  lastHeldBy: "Last held by",
+  lastHeldByTip: "The wallet that held this position's NFT when it was burned.",
+  owner: "Owner",
+  lastHolder: "Last holder",
   outOfRange: "Out of range",
   outOfRangeTip: "The pool's price is outside the position's range.",
   rangeLabel: "Range",
@@ -266,9 +277,9 @@ export const rangeWord = (p: Pick<PoolPosition, "inRange" | "range">): string =>
 
 /** The card's status word: Closed with no liquidity, Out of range outside it, none while in range. */
 export function cardStatus(
-  p: Pick<PoolPosition, "liquidity" | "inRange" | "range">,
+  p: Pick<PoolPosition, "liquidity" | "inRange" | "range"> & Partial<Pick<PoolPosition, "burned">>,
 ): { word: string; tip: string } | null {
-  if (isClosed(p)) return { word: CARD_WORDS.closed, tip: CARD_WORDS.closedTip };
+  if (isClosed(p)) return { word: CARD_WORDS.closed, tip: closedTip(p) };
   if (!p.inRange && !p.range.full) return { word: CARD_WORDS.outOfRange, tip: CARD_WORDS.outOfRangeTip };
   return null;
 }
@@ -321,6 +332,7 @@ export function cardExplainer(p: PoolPosition): ExplainGroupWords[] {
     ]);
   else if (p.staked === null) holdings.push(["Not staked in PancakeSwap's farm, so it earns no CAKE."]);
   const history: Seg[][] = p.opened ? [["The position was minted on ", { fig: day(p.opened.time) }, "."]] : [];
+  if (p.burned) history.push(["Its NFT was burned on ", { fig: day(p.burned.time) }, "."]);
   return [
     { title: "Holdings", bullets: holdings },
     { title: "Risk", bullets: closed ? [] : rangeBullets(p, "earns no fees") },
@@ -343,6 +355,7 @@ export type RowKey =
   | "withdrawals"
   | "subscriber"
   | "minted"
+  | "burned"
   | "price"
   | "move"
   | `balance:${0 | 1}`
@@ -623,6 +636,8 @@ export function readoutTable(p: PoolPosition): PoolTable {
   const minted: PoolRow[] = p.opened
     ? [{ key: "minted", part: "yours", label: "Minted", then: null, now: day(p.opened.time), single: true }]
     : [];
+  if (p.burned)
+    minted.push({ key: "burned", part: "yours", label: "Burned", then: null, now: day(p.burned.time), single: true });
 
   const b = p.pool30d.balances;
   const cut = cutCell(p.protocolCut);

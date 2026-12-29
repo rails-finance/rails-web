@@ -1,0 +1,415 @@
+{
+  "chainId": 1,
+  "version": "v4",
+  "id": "900005",
+  "head": {
+    "block": 26100000,
+    "time": 1798412400
+  },
+  "then": {
+    "block": 25884000,
+    "time": 1795820400
+  },
+  "provider": "fixture",
+  "owner": "0x9E4d1e0000000000000000000000000000000005",
+  "pool": "0x9e4d000a9e4d000a9e4d000a9e4d000a9e4d000a9e4d000a9e4d000a9e4d000a",
+  "token0": {
+    "address": "0x0000000000000000000000000000000000000000",
+    "symbol": "ETH",
+    "decimals": 18
+  },
+  "token1": {
+    "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    "symbol": "USDC",
+    "decimals": 6
+  },
+  "fee": 3000,
+  "tickSpacing": 60,
+  "hooks": null,
+  "hasSubscriber": false,
+  "tickLower": -196620,
+  "tickUpper": -192900,
+  "liquidity": "0",
+  "now": {
+    "sqrtPriceX96": "4661671754699824540155904",
+    "tick": -194824,
+    "activeLiquidity": "6000000000000000000",
+    "feeGrowthGlobal0X128": "500000000000000000000000000000000",
+    "feeGrowthGlobal1X128": "500000000000000000000000000000000",
+    "feeGrowthInside0X128": "1122931810839096849219721144589345867824",
+    "feeGrowthInside1X128": "3631298972713443057866370974061",
+    "positionFeeGrowthInside0LastX128": "0",
+    "positionFeeGrowthInside1LastX128": "0",
+    "tokensOwed0": "0",
+    "tokensOwed1": "0",
+    "balance0": null,
+    "balance1": null,
+    "protocolFee": 0,
+    "lpFee": 3000
+  },
+  "past": {
+    "sqrtPriceX96": "4784936836435275946131456",
+    "tick": -194302,
+    "activeLiquidity": "6000000000000000000",
+    "feeGrowthGlobal0X128": "495000000000000000000000000000000",
+    "feeGrowthGlobal1X128": "495000000000000000000000000000000",
+    "feeGrowthInside0X128": "561465905419548424609860572294672933912",
+    "feeGrowthInside1X128": "1815649486356721528933185487030",
+    "positionFeeGrowthInside0LastX128": "0",
+    "positionFeeGrowthInside1LastX128": "0",
+    "tokensOwed0": "0",
+    "tokensOwed1": "0",
+    "balance0": null,
+    "balance1": null,
+    "protocolFee": 0,
+    "lpFee": 3000,
+    "positionLiquidity": "6000000000000000"
+  },
+  "opened": {
+    "block": 25624800,
+    "time": 1792710000
+  },
+  "burned": {
+    "block": 26084200,
+    "time": 1798223000
+  },
+  "daily": [
+    {
+      "block": 26100000,
+      "time": 1798412400,
+      "tick": -194824
+    },
+    {
+      "block": 26092800,
+      "time": 1798326000,
+      "tick": -194590
+    },
+    {
+      "block": 26085600,
+      "time": 1798239600,
+      "tick": -194460
+    },
+    {
+      "block": 26078400,
+      "time": 1798153200,
+      "tick": -194450
+    },
+    {
+      "block": 26071200,
+      "time": 1798066800,
+      "tick": -194302
+    },
+    {
+      "block": 26064000,
+      "time": 1797980400,
+      "tick": -194317
+    },
+    {
+      "block": 26056800,
+      "time": 1797894000,
+      "tick": -194228
+    },
+    {
+      "block": 26049600,
+      "time": 1797807600,
+      "tick": -194269
+    },
+    {
+      "block": 26042400,
+      "time": 1797721200,
+      "tick": -194292
+    },
+    {
+      "block": 26035200,
+      "time": 1797634800,
+      "tick": -194386
+    },
+    {
+      "block": 26028000,
+      "time": 1797548400,
+      "tick": -194470
+    },
+    {
+      "block": 26020800,
+      "time": 1797462000,
+      "tick": -194568
+    },
+    {
+      "block": 26013600,
+      "time": 1797375600,
+      "tick": -194645
+    },
+    {
+      "block": 26006400,
+      "time": 1797289200,
+      "tick": -194806
+    },
+    {
+      "block": 25999200,
+      "time": 1797202800,
+      "tick": -194851
+    },
+    {
+      "block": 25992000,
+      "time": 1797116400,
+      "tick": -194961
+    },
+    {
+      "block": 25984800,
+      "time": 1797030000,
+      "tick": -195047
+    },
+    {
+      "block": 25977600,
+      "time": 1796943600,
+      "tick": -195133
+    },
+    {
+      "block": 25970400,
+      "time": 1796857200,
+      "tick": -195217
+    },
+    {
+      "block": 25963200,
+      "time": 1796770800,
+      "tick": -195220
+    },
+    {
+      "block": 25956000,
+      "time": 1796684400,
+      "tick": -195123
+    },
+    {
+      "block": 25948800,
+      "time": 1796598000,
+      "tick": -195151
+    },
+    {
+      "block": 25941600,
+      "time": 1796511600,
+      "tick": -195025
+    },
+    {
+      "block": 25934400,
+      "time": 1796425200,
+      "tick": -194913
+    },
+    {
+      "block": 25927200,
+      "time": 1796338800,
+      "tick": -194886
+    },
+    {
+      "block": 25920000,
+      "time": 1796252400,
+      "tick": -194695
+    },
+    {
+      "block": 25912800,
+      "time": 1796166000,
+      "tick": -194584
+    },
+    {
+      "block": 25905600,
+      "time": 1796079600,
+      "tick": -194467
+    },
+    {
+      "block": 25898400,
+      "time": 1795993200,
+      "tick": -194379
+    },
+    {
+      "block": 25891200,
+      "time": 1795906800,
+      "tick": -194322
+    }
+  ],
+  "history": {
+    "increase": [
+      {
+        "block": 25624800,
+        "liquidity": "4000000000000000",
+        "amount0": "7674096292773490688",
+        "amount1": "15333533304",
+        "v4": {
+          "txHash": "0x4d2e00014d2e00014d2e00014d2e00014d2e00014d2e00014d2e00014d2e0001",
+          "txIndex": 12,
+          "logIndex": 40,
+          "price": {
+            "sqrtPriceX96": "4565030415982114759507968",
+            "tick": -195243,
+            "source": "slot0",
+            "block": 25624799
+          },
+          "fees0": "0",
+          "fees1": "0",
+          "callerDelta0": "-7674096292773490688",
+          "callerDelta1": "-15333533304",
+          "feesSplit": "event",
+          "hookDelta": false
+        },
+        "time": 1792710000,
+        "order": 0,
+        "orderInTx": 0
+      },
+      {
+        "block": 25826400,
+        "liquidity": "2000000000000000",
+        "amount0": "2412779336580191232",
+        "amount1": "12597552902",
+        "v4": {
+          "txHash": "0x4d2e00024d2e00024d2e00024d2e00024d2e00024d2e00024d2e00024d2e0002",
+          "txIndex": 13,
+          "logIndex": 41,
+          "price": {
+            "sqrtPriceX96": "4760358983026756655513600",
+            "tick": -194405,
+            "source": "slot0",
+            "block": 25826399
+          },
+          "fees0": "8100000000000000",
+          "fees1": "27400000",
+          "callerDelta0": "-2404679336580191232",
+          "callerDelta1": "-12570152902",
+          "feesSplit": "event",
+          "hookDelta": false
+        },
+        "time": 1795129200,
+        "order": 1,
+        "orderInTx": 0
+      }
+    ],
+    "decrease": [
+      {
+        "block": 26052480,
+        "liquidity": "1333333333333333",
+        "amount0": "2150930489144145920",
+        "amount1": "6486927204",
+        "v4": {
+          "txHash": "0x4d2e00044d2e00044d2e00044d2e00044d2e00044d2e00044d2e00044d2e0004",
+          "txIndex": 15,
+          "logIndex": 43,
+          "price": {
+            "sqrtPriceX96": "4646778990806207349915648",
+            "tick": -194888,
+            "source": "slot0",
+            "block": 26052479
+          },
+          "fees0": "9300000000000000",
+          "fees1": "33100000",
+          "callerDelta0": "2160230489144145920",
+          "callerDelta1": "6520027204",
+          "feesSplit": "event",
+          "hookDelta": false
+        },
+        "time": 1797842160,
+        "order": 3,
+        "orderInTx": 0
+      },
+      {
+        "block": 26084200,
+        "liquidity": "4666666666666667",
+        "amount0": "7528256712004510720",
+        "amount1": "22704245214",
+        "v4": {
+          "txHash": "0x4d2e00054d2e00054d2e00054d2e00054d2e00054d2e00054d2e00054d2e0005",
+          "txIndex": 16,
+          "logIndex": 44,
+          "price": {
+            "sqrtPriceX96": "4646778990806207349915648",
+            "tick": -194888,
+            "source": "slot0",
+            "block": 26084199
+          },
+          "fees0": "1100000000000000",
+          "fees1": "3900000",
+          "callerDelta0": "7529356712004510720",
+          "callerDelta1": "22708145214",
+          "feesSplit": "event",
+          "hookDelta": false
+        },
+        "time": 1798223000,
+        "order": 4,
+        "orderInTx": 0
+      }
+    ],
+    "collect": [
+      {
+        "block": 25961040,
+        "amount0": "12700000000000000",
+        "amount1": "41800000",
+        "v4": {
+          "txHash": "0x4d2e00034d2e00034d2e00034d2e00034d2e00034d2e00034d2e00034d2e0003",
+          "txIndex": 14,
+          "logIndex": 42,
+          "price": {
+            "sqrtPriceX96": "4740408398372850431426560",
+            "tick": -194489,
+            "source": "slot0",
+            "block": 25961039
+          },
+          "fees0": "12700000000000000",
+          "fees1": "41800000",
+          "callerDelta0": "12700000000000000",
+          "callerDelta1": "41800000",
+          "feesSplit": "event",
+          "hookDelta": false
+        },
+        "time": 1796744880,
+        "order": 2,
+        "orderInTx": 0
+      },
+      {
+        "block": 26052480,
+        "amount0": "2160230489144145920",
+        "amount1": "6520027204",
+        "v4": {
+          "txHash": "0x4d2e00044d2e00044d2e00044d2e00044d2e00044d2e00044d2e00044d2e0004",
+          "txIndex": 15,
+          "logIndex": 43,
+          "price": {
+            "sqrtPriceX96": "4646778990806207349915648",
+            "tick": -194888,
+            "source": "slot0",
+            "block": 26052479
+          },
+          "fees0": "9300000000000000",
+          "fees1": "33100000",
+          "callerDelta0": "2160230489144145920",
+          "callerDelta1": "6520027204",
+          "feesSplit": "event",
+          "hookDelta": false
+        },
+        "time": 1797842160,
+        "order": 3,
+        "orderInTx": 0
+      },
+      {
+        "block": 26084200,
+        "amount0": "7529356712004510720",
+        "amount1": "22708145214",
+        "v4": {
+          "txHash": "0x4d2e00054d2e00054d2e00054d2e00054d2e00054d2e00054d2e00054d2e0005",
+          "txIndex": 16,
+          "logIndex": 44,
+          "price": {
+            "sqrtPriceX96": "4646778990806207349915648",
+            "tick": -194888,
+            "source": "slot0",
+            "block": 26084199
+          },
+          "fees0": "1100000000000000",
+          "fees1": "3900000",
+          "callerDelta0": "7529356712004510720",
+          "callerDelta1": "22708145214",
+          "feesSplit": "event",
+          "hookDelta": false
+        },
+        "time": 1798223000,
+        "order": 4,
+        "orderInTx": 0
+      }
+    ]
+  }
+}
