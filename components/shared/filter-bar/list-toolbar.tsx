@@ -240,7 +240,7 @@ export function ListToolbar<F extends BaseListFilters>({
         >
           <div
             ref={rowRef}
-            className={`flex items-center gap-2 overflow-x-auto ${oneLine ? "pl-4 pr-px" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
+            className={`flex items-center gap-2 overflow-x-auto max-sm:-my-1 max-sm:py-1 ${oneLine ? "pl-4 pr-px" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
             data-pill-row=""
             data-anatomy="N1.2"
           >
