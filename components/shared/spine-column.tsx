@@ -1360,6 +1360,7 @@ export function SpineColumn({
    *  word has its flanks in the pill grid, so its node is the glyph alone. */
   const nodeRow = (glyph: ReactNode, right?: ReactNode) =>
     pill ? withBadge(glyph) : <NodeRow glyph={withBadge(glyph)} right={right} />;
+  const rateLift = rateProv != null;
   /** The right flank of a rate node: the rate after, to two decimals, at the
    *  leg values' x (`SpineVal`'s pl-5); the arrow column points up or down
    *  where the rate moved from a prior rate, and stays empty with none.
@@ -1387,7 +1388,7 @@ export function SpineColumn({
       <>
         {tight ? <FlankSlot w={FLANK_ICON_SLOT}>{arrow}</FlankSlot> : arrow}
         <span
-          className={`relative justify-self-start whitespace-nowrap leading-[0] tabular-nums ${RATE_LIFT} ${tight ? "" : "pl-5"}`}
+          className={`justify-self-start whitespace-nowrap leading-[0] tabular-nums ${rateLift ? `relative ${RATE_LIFT} ` : ""}${tight ? "" : "pl-5"}`}
           style={tight ? { marginLeft: FLANK_GAP } : undefined}
           data-spine-rate={direction}
         >
@@ -1985,7 +1986,7 @@ export function SpineColumn({
         // While the amount's tooltip is open the node stands above the other
         // rows' nodes, the number column and a group's range (z-40). A rate the
         // inspector can pick is lifted the same way (RATE_LIFT).
-        className={`relative z-10 ${RATE_LIFT}${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon ? "" : " flex flex-col gap-y-1 items-center"}`}
+        className={`relative z-10${rateLift ? ` ${RATE_LIFT}` : ""}${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon ? "" : " flex flex-col gap-y-1 items-center"}`}
         style={{ backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}`, paddingBottom: hasBadge ? 6 : undefined }}
       >
         {leadIn}
