@@ -231,7 +231,7 @@ const title = await page.evaluate(() => {
   };
 });
 console.log("   ", JSON.stringify(title));
-check(title.fontSize === "34px", `the protocol title is 34px from sm (${title.fontSize})`);
+check(title.fontSize === "34px", `the protocol title is 34px from md (${title.fontSize})`);
 check(title.transform === "none", `the protocol title is not upper-cased by CSS (${title.transform})`);
 check(
   title.tracking === "normal" || title.tracking === "0px",

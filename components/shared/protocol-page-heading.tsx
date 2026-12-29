@@ -168,28 +168,30 @@ export function ProtocolPageHeading({
               </span>
             </span>
           ),
-          title: current
-            ? {
-                kind: "page",
-                text: current,
-                menu: (
-                  <>
-                    {chain.testnet && (
-                      <PositionTag
-                        size="text-[length:calc(13px-2px*var(--stack-met,0))] leading-4"
-                        className="ml-2"
-                        data-testnet-pill=""
-                        data-anatomy="H3.1"
-                      >
-                        Testnet
-                      </PositionTag>
-                    )}
-                    {aside}
-                    {stamp}
-                  </>
-                ),
-              }
-            : null,
+          // A page of no section has the read time and the marks alone.
+          title:
+            current || stamp || aside || chain.testnet
+              ? {
+                  kind: "page",
+                  text: current ?? "",
+                  menu: (
+                    <>
+                      {chain.testnet && (
+                        <PositionTag
+                          size="text-[length:calc(13px-2px*var(--stack-met,0))] leading-4"
+                          className="ml-2"
+                          data-testnet-pill=""
+                          data-anatomy="H3.1"
+                        >
+                          Testnet
+                        </PositionTag>
+                      )}
+                      {aside}
+                      {stamp}
+                    </>
+                  ),
+                }
+              : null,
         }}
       />
       <LifecycleLine id={entry.id} className="mt-2" />

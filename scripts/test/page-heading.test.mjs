@@ -59,6 +59,7 @@ const KINDS = {
   assets: { name: "Aave V3", line: "Assets", current: "Assets", h1: ["Aave V3 assets", true] },
   branches: { name: "Liquity V2", current: "Branches", h1: ["Branches & how redemption reaches them", true] },
   unread: { name: "Liquity V2", line: "Branches", h1: ["Branches", true] },
+  noSection: { name: "Polaris", line: "Testnet2 min", h1: ["Another page", true] },
   testnet: { name: "Polaris", line: "PositionsTestnet", h1: ["Polaris positions", true] },
 };
 for (const [kind, want] of Object.entries(KINDS))

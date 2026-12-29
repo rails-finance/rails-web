@@ -42,6 +42,10 @@ const PAGES: Record<string, [string, () => ReactNode]> = {
   ],
   onePage: ["/ethereum/lido/info", () => rail("/ethereum/lido", "info", "About this explorer")],
   testnet: ["/sepolia/polaris", () => rail("/sepolia/polaris", "listing", "Polaris positions")],
+  noSection: [
+    "/sepolia/polaris/other",
+    () => rail("/sepolia/polaris", "subPage", "Another page", h("i", null, "2 min")),
+  ],
   base: ["/base/aave-v3", () => rail("/base/aave-v3", "listing", "Aave V3 positions on Base")],
   arbitrum: ["/arbitrum/aave-v3/info", () => rail("/arbitrum/aave-v3", "info", "About this explorer")],
 };
