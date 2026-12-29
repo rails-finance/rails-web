@@ -58,11 +58,29 @@ export interface ListDimension<F, Row> extends SerializableDimension<F> {
   matches: (row: Row, values: string[]) => boolean;
 }
 
+/** What a row sorts by; null where it has no such figure. */
+export type SortKey = number | string | null;
+
+/** A missing key comes after every other, whichever way the list runs. */
+function compareSortKeys(a: SortKey[], b: SortKey[], dir: 1 | -1): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const av = a[i] ?? null;
+    const bv = b[i] ?? null;
+    if (av === bv) continue;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    if (av < bv) return -1 * dir;
+    if (av > bv) return 1 * dir;
+  }
+  return 0;
+}
+
 export interface ApplyConfig<Row> {
   /** Match a row against the free-text query (already lowercased, non-empty). */
   search: (row: Row, q: string) => boolean;
-  /** Sort accessors keyed by sortBy value; ascending natural order. */
-  sort: Record<string, (row: Row) => number | string>;
+  /** Sort accessors keyed by sortBy value; ascending natural order. A list's
+   *  later keys order the rows its earlier ones leave level. */
+  sort: Record<string, (row: Row) => SortKey | SortKey[]>;
 }
 
 /** Filter + sort `rows` by the current `filters`, entirely in memory. */
@@ -91,13 +109,11 @@ export function applyListFilter<F extends BaseListFilters, Row>(
   const accessor = cfg.sort[filters.sortBy];
   if (accessor) {
     const dir = filters.sortOrder === "asc" ? 1 : -1;
-    out = [...out].sort((a, b) => {
-      const av = accessor(a);
-      const bv = accessor(b);
-      if (av < bv) return -1 * dir;
-      if (av > bv) return 1 * dir;
-      return 0;
-    });
+    const keysOf = (row: Row): SortKey[] => {
+      const key = accessor(row);
+      return Array.isArray(key) ? key : [key];
+    };
+    out = [...out].sort((a, b) => compareSortKeys(keysOf(a), keysOf(b), dir));
   } else if (filters.sortOrder === "asc") {
     // No accessor = the "recency" default, which rides the fetch order (newest
     // first). There's no timestamp on the row to re-sort by, so the flip just
