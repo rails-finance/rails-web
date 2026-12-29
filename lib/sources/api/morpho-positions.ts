@@ -29,7 +29,7 @@ import type { ChainId } from "@/lib/shared/chains";
 /** "unread" is a listed row whose account has not been read from the chain
  *  yet — no state recorded, never mapped to "closed" (0018). */
 export type MorphoPositionStatus = "open" | "closed" | "liquidated" | "unread";
-export type MorphoPositionSort = "lastActivity" | "events" | "created";
+export type MorphoPositionSort = "lastActivity" | "events" | "created" | "debt" | "coll";
 
 export interface MorphoPositionSummary {
   /** `${marketIdHex}-${owner}` — globally unique route key. */

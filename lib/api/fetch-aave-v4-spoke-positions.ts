@@ -147,6 +147,8 @@ export interface AaveV4SpokePositionRow {
 export interface AaveV4SpokePositionsResponse {
   rows: AaveV4SpokePositionRow[];
   total: number;
+  /** With `healthBelow` and `missingHealth`: the rows it left out for want of a price. */
+  missingHealth?: number;
   limit: number;
   offset: number;
 }
@@ -167,6 +169,9 @@ export interface FetchAaveV4SpokePositionsParams extends StoredListingParams {
    *  positions, false → only non-liquidated, undefined → no restriction. */
   hasLiquidations?: boolean;
   healthBelow?: number;
+  /** A row whose health factor needs a price it lacks comes last by health and
+   *  passes no `healthBelow` (ui-jobs 1324). */
+  missingHealth?: "last";
   /** Hide effectively-closed positions (supply and debt both ~$0). */
   excludeClosed?: boolean;
   /** Hide dust positions whose combined supply + debt USD is below this. */
@@ -216,6 +221,7 @@ export function buildAaveV4SpokePositionsQuery(p: FetchAaveV4SpokePositionsParam
   if (p.hasLiquidations === true) qs.set("hasLiquidations", "true");
   if (p.hasLiquidations === false) qs.set("hasLiquidations", "false");
   if (p.healthBelow != null) qs.set("healthBelow", String(p.healthBelow));
+  if (p.missingHealth) qs.set("missingHealth", p.missingHealth);
   if (p.excludeClosed) qs.set("excludeClosed", "true");
   if (p.minTotalUsd != null) qs.set("minTotalUsd", String(p.minTotalUsd));
   if (p.status && p.status.length > 0) qs.set("status", p.status.join(","));

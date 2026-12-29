@@ -23,14 +23,16 @@ export function learnMoreMarkdown(c: LearnMoreContent, linksWord: string): strin
         ...g.details.map(
           (d) =>
             `- **${d.bold}**: ${
-              d.sources?.length ? `${d.text.replace(/\.$/, "")} (${d.sources.map((s) => s.label).join("; ")}).` : d.text
+              d.sources?.length
+                ? `${d.text.replace(/\.$/, "")} (${d.sources.map((s) => `[${s.label}](${s.url})`).join("; ")}).`
+                : d.text
             }`,
         ),
       ].join("\n"),
     );
-  if (c.video) paras.push(`${c.video.description} ${c.video.label}`);
+  if (c.video) paras.push(`${c.video.description} [${c.video.label}](${c.video.url})`);
   const out = paras.join("\n\n").split("\n");
-  if (c.links?.length) out.push("", `${linksWord} ${c.links.map((l) => l.label).join(" · ")}`);
+  if (c.links?.length) out.push("", `${linksWord} ${c.links.map((l) => `[${l.label}](${l.url})`).join(" · ")}`);
   return out;
 }
 

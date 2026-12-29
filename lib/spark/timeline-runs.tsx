@@ -22,7 +22,7 @@ import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline
 import { renderRunFolders } from "@/lib/shared/run-folders";
 import { getEventActionKey } from "@/lib/shared/event-filter-helpers";
 import { rowAmount, sumBySymbol } from "@/lib/shared/run-aggregates";
-import { AAVE_FAMILY_FOLDER_REGISTER } from "@/lib/shared/aave-family-folders";
+import { AAVE_FAMILY_FOLDER_REGISTER, LIQUIDATION_FEE } from "@/lib/shared/aave-family-folders";
 
 /** How a folder the INDEX served draws on this family — label, tone, spine
  *  glyph, corner mark. Shared with Aave V3, because SparkLend is an Aave V3
@@ -101,7 +101,8 @@ export const SPARK_TIMELINE_RUNS: TimelineRunSpec[] = [
           );
         const received = sums("transfer_in");
         const sent = sums("transfer_out");
-        const fees = sums("liquidation_fee");
+        const fees = sums(LIQUIDATION_FEE.key);
+        const feeCount = moves.filter((e) => getEventActionKey(e) === LIQUIDATION_FEE.key).length;
         const aggregates: RunAggregate[] = [
           ...[...received].map(([symbol, sum]) => ({
             verb: "Received",
@@ -127,6 +128,11 @@ export const SPARK_TIMELINE_RUNS: TimelineRunSpec[] = [
             key={folder.key}
             count={events.length}
             memberNoun="transfer"
+            named={{
+              n: events.length - feeCount,
+              also: { n: feeCount, noun: LIQUIDATION_FEE.noun },
+              other: 0,
+            }}
             aggregates={aggregates}
             tone="neutral"
             spineIcon="custody"

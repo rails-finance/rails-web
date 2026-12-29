@@ -8,7 +8,6 @@
 import type { ReactNode } from "react";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { EventTitle } from "@/lib/shared/event-title";
-import type { Feature } from "@/lib/shared/feature-off";
 
 /** One row of the event page's facts table: what the card does not show. */
 export interface EventPageFact {
@@ -94,8 +93,6 @@ export interface ExplorerAdapter<I> {
   /** Copy for LLM and View as Markdown on the event page: "card" where the
    *  family's card provides the build (`EventMarkdownContext`) and the
    *  event's `.md` route serves it (S140); "copy" where the card alone makes
-   *  the text, so there is no View as Markdown; `{ off }` where the family has
-   *  none yet, `{ none }` where the surface has none by design (row 3.80),
-   *  each with why. */
-  eventMarkdown: Feature<"card" | "copy">;
+   *  the text, so there is no View as Markdown. */
+  eventMarkdown: "card" | "copy";
 }

@@ -29,6 +29,10 @@ const GROUPS: Record<string, TimelineRunCardProps> = {
     onOpen: () => {},
   },
   "16 transfers": { ...base, memberNoun: "transfer", spineIcon: "custody", tone: "neutral" },
+  "15 transfers and 1 liquidation fee": {
+    ...{ ...base, memberNoun: "transfer", spineIcon: "custody", tone: "neutral" },
+    named: { n: 15, also: { n: 1, noun: "liquidation fee" }, other: 0 },
+  },
   // Nothing summed.
   "16 rate changes": { ...base, memberNoun: "rate change", spineIcon: "none", tone: "neutral" },
 };

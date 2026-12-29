@@ -37,7 +37,7 @@ import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { sheetRowWord } from "@/lib/shared/sheet-row-word";
 import { moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
-import { txEventsOf } from "@/lib/shared/flow-focus";
+import { assetsMovedTo, focusIndexOf, txEventsOf } from "@/lib/shared/flow-focus";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
 import {
   amountsUsd,
@@ -131,7 +131,7 @@ const TIPS = {
     `The ${side === "collateral" ? "collateral" : "debt"}'s total in dollars after this transaction, read from the Pool at the oracle's prices at this block; where the side holds one reserve, its amount beside the dollars.`,
   health:
     "The Pool's health factor for the position after this transaction: the collateral times the weighted liquidation threshold, divided by the debt; below 1 the position can be liquidated.",
-  fall: "How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1: one less one over the health factor.",
+  fall: "How far the collateral's total value can fall from its value at this block, at the oracle's prices, with the debt's value held, before the health factor reaches 1: one less one over the health factor.",
   ltv: "The debt's dollar value as a share of the collateral's after this transaction, at the oracle's prices at this block.",
   borrowable:
     "What the position can still borrow in dollars before it reaches its max LTV: the max LTV times the collateral, less the debt.",
@@ -591,6 +591,34 @@ function sheetSide(
   };
 }
 
+/** The assets each side has held, from the page's flows: `order`, all of them
+ *  as the account first held them; `repaid` and `gone`, those moved up to this
+ *  event that it holds none of after it. */
+export function assetsHeld(
+  state: AaveV3PositionState,
+  focus: Pick<FlowFocusValue, "model" | "events" | "kinds"> | null | undefined,
+  eventId: string | undefined,
+): { order: Record<FlowSide, string[]>; repaid?: string[]; gone?: string[] } {
+  const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
+  const buckets = focus?.kinds ?? focus?.model?.buckets;
+  if (!focus || !buckets || at < 0) return { order: { collateral: [], debt: [] } };
+  const past = (side: FlowSide) => {
+    const leg = side === "debt" ? "debt" : "supply";
+    const holds = new Set(
+      state.reserves
+        .filter((r) => BigInt(r[leg].after || "0") > BigInt(0) || balanceUnknown(state, r, leg))
+        .map(reserveSymbol),
+    );
+    return assetsMovedTo({ buckets }, focus.events, side, at).filter((s) => !holds.has(s));
+  };
+  const all = (side: FlowSide) => assetsMovedTo({ buckets }, focus.events, side, focus.events.length - 1);
+  return {
+    order: { collateral: all("collateral"), debt: all("debt") },
+    repaid: past("debt"),
+    gone: past("collateral"),
+  };
+}
+
 /** The sheet, from the read around this transaction and the previous one. */
 export function aaveFamilySheet({
   state,
@@ -698,7 +726,7 @@ export function aaveFamilySheet({
   const dropProv: Provenance = {
     kind: "chain-derived",
     summary:
-      "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this transaction.",
+      "Collateral can fall. How far the collateral's total value can fall from its value at this block, at the oracle's prices, with the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this transaction.",
     formula: "1 − 1 ÷ health factor",
     inputs: [
       {

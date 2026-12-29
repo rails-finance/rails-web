@@ -11,6 +11,8 @@
 // several a request, a card's one by one. A fixture page is handed its answers
 // (`seedLiquityV1Reads`) and asks the routes for none.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { useEffect, useMemo, useState } from "react";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import { useLeaveSignal } from "@/hooks/useLeaveSignal";
@@ -166,7 +168,9 @@ export function useLiquityV1EventReadState(
   txHash?: string,
   wallet?: string,
 ): { read: LiquityV1EventRead | null; pending: boolean } {
-  const { value, pending } = useLoadState(eventReadUrl(txHash, wallet), isEventRead);
+  const url = eventReadUrl(txHash, wallet);
+  const { value, pending } = useLoadState(url, isEventRead);
+  useCardRead(CARD_READS.liquityV1Receipt, !url ? null : value ? "held" : pending ? "out" : "failed");
   return { read: value, pending };
 }
 

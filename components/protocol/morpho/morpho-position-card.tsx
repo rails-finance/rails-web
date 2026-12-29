@@ -95,6 +95,7 @@ import { RevealTip } from "@/components/shared/reveal-tip";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { positionLink } from "@/lib/shared/position-link";
 import { fallTextTenths } from "@/lib/shared/price-fall";
+import { HealthFactorFigure } from "@/components/shared/health-factor-figure";
 
 const ORACLE_LINE_TIP =
   "The collateral valued in the loan asset at the market's oracle, the price Morpho's liquidation test uses.";
@@ -597,7 +598,7 @@ export function useMorphoCardSlots({
                 readBy,
               )}
             >
-              {hf.toFixed(2)}
+              <HealthFactorFigure hf={hf} />
             </Prov>
           ) : null,
         sub: ltvUsable ? (

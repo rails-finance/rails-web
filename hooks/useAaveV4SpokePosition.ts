@@ -44,7 +44,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { barPriceProv } from "@/lib/aave-v4/position-provenance";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { aaveV4ExportPage } from "@/lib/aave-v4/export-events";
+import { aaveV4ExportPage, tellAaveV4Event } from "@/lib/aave-v4/export-events";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { useFlowFocusRoot } from "@/components/shared/flow-focus-context";
 import { aaveV4FocusEvents, isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
@@ -576,15 +576,14 @@ export function useAaveV4SpokePosition({
     olderCountIsFloor: leftOutUnknown,
   });
 
+  const told = { siblings: txSiblings, previousRates, debtLifeInterest: historyComplete ? debtLifeInterest : null };
   /** What the position's copy carries of the page, read at the press. */
   const exportPage = () =>
     aaveV4ExportPage(
       {
         rows: tl.sortedEvents,
         numberOf: tl.eventNumberOf,
-        siblings: txSiblings,
-        previousRates,
-        debtLifeInterest: historyComplete ? debtLifeInterest : null,
+        ...told,
       },
       leftOutUnknown ? null : olderCount,
     );
@@ -619,6 +618,7 @@ export function useAaveV4SpokePosition({
     countDetail: leftOutUnknown ? " · older events left out, how many is not known" : undefined,
     fetchAllHistory,
     exportPage,
+    tell: tellAaveV4Event(told),
     liveLevels,
     sharesMatch,
     focusRoot,

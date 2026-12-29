@@ -39,14 +39,6 @@ export function subDecimal(a: string, b: string): string {
   return (diff.includes(".") ? diff.replace(/\.?0+$/, "") : diff) || "0";
 }
 
-/** A health factor: a third decimal below 1.1, rounded down under 1 so a
- *  liquidatable 0.9997 never reads 1.000. */
-export function fmtMorphoHf(hf: number): string {
-  if (hf >= 100) return ">100";
-  if (hf < 1) return (Math.floor(hf * 1000) / 1000).toFixed(3);
-  return hf < 1.1 ? hf.toFixed(3) : hf.toFixed(2);
-}
-
 /** "block 51,924,215 (Tue 29 Sep 01:33 UTC)" — the time where the read carried it. */
 export function atBlockText(block: number, time?: number): string {
   return `block ${block.toLocaleString("en-US")}${time != null ? ` (${blockTimeText(time)})` : ""}`;

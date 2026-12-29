@@ -59,6 +59,13 @@ test("a custody run, a run with nothing summed and a served shape keep the heade
   }
 });
 
+test("a run of transfers that holds a liquidation's fee counts it apart in its name", () => {
+  const { custody, custodyWithFee } = RAW().runs;
+  assert.match(custodyWithFee, /aria-label="5 transfers and 1 liquidation fee[,"]/);
+  assert.doesNotMatch(custodyWithFee, /6 transfers/);
+  assert.doesNotMatch(custody, /liquidation fee/);
+});
+
 test("one row of rate changes draws the setting's mark and can be chosen", () => {
   const html = RAW().runs.wholeNothingSummed;
   assert.deepEqual(headWords(html), []);

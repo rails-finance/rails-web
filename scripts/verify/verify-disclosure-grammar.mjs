@@ -10,9 +10,10 @@
 // no position card, the card menu opened from the position heading's share button; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. An Aave vault holder's page: the Lifetime flows header's chevron
-// after its heading, no ⋮, the position card's price strip and no card
-// chevron. An Aave V4 position on the main spoke: its card's liquidation row.
+// chevron. A Liquity V2 redeemer's sample page, which has no pane: the Lifetime
+// flows header's chevron after its heading, and no ⋮. An Aave vault holder's
+// page, whose chart stands in its pane: no Lifetime flows header and no
+// position card. An Aave V4 position on the main spoke: its card's liquidation row.
 // A card opened in place (its tools, number column, Explanation | Figures
 // strip, event ⋮, T6 and the tools' reveal: 2d to 2h, 4a to 4e, 5l, 5m, 5o,
 // 5q) is read by verify-cards-in-place.mjs, which waits for a page whose cards
@@ -37,10 +38,9 @@
 // tab, or the pane's; the tabs' own checks are verify-card-tabs.mjs.
 //
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
-// 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
-// and 1g and 4f read the menu and the strip alone. Repointed again:
-// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now a vault holder's and Aave V4's), 5j reads that no
-// phone row draws a chevron.
+// 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1g reads the menu alone, and 4i
+// (Aave V4) reads the Liquidates at stat. 1a, 1c, 1h and 4f to 4h left with the
+// position card. 5j reads that no phone row draws a chevron.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
 
@@ -77,6 +77,8 @@ const SPARK = "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixtur
 /** Its cards stand beside a pane. Its cards opened in place were read here
  *  until the page moved onto PositionPage; those checks wait in
  *  verify-cards-in-place.mjs. */
+/** Lifetime flows on a page without a pane, where its header (F1) is drawn. */
+const REDEEMER = "/ethereum/liquity-v2/redeemer/0x9630000000000000000000000000000000000002?fixture=sample";
 const HOLDER =
   "/ethereum/aave-v3/vaults/0x7bc3485026ac48b6cf9baf0a377477fff5703af8/0x634826fb67d4eb9633f0011fae8e23cf99acd6f0";
 /** The page's fixture, an open position whose overview states the drop to liquidation; read by 4i. */
@@ -156,8 +158,7 @@ const chevGap = (scope, textSel) =>
 
 // ── 1. Liquity V2's page at 1280, a pointer that hovers ───────────
 // The page draws no position card; the card's ⋮ (C17)
-// opens from the position heading's share button. The card's parts are read on Aave V3
-// in section 4: 1a by 4f, 1c and 1h as 4h and 4i.
+// opens from the position heading's share button.
 if (inPart(TROVE)) {
   const { ctx, page, errors } = await open(1280, TROVE);
   check("1280 reports a pointer that hovers", await page.evaluate(() => matchMedia("(hover: hover)").matches));
@@ -217,9 +218,9 @@ if (inPart(TROVE)) {
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. A vault holder: Lifetime flows, 1280 ─────────────────────────────────────
-if (inPart(HOLDER)) {
-  const { ctx, page, errors } = await open(1280, HOLDER);
+// ── 2. Lifetime flows, 1280: its header on a page without a pane, and none beside one ──
+if (inPart(REDEEMER)) {
+  const { ctx, page, errors } = await open(1280, REDEEMER);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -232,7 +233,7 @@ if (inPart(HOLDER)) {
   const flowsHead = await f1
     .evaluate((row) => ({
       menu: !!row.querySelector("[data-panel-menu]"),
-      help: !!row.querySelector('[data-anatomy="F16"]'),
+      help: !!row.querySelector("[data-flow-help]"),
     }))
     .catch(() => null);
   check(
@@ -240,36 +241,50 @@ if (inPart(HOLDER)) {
     !!flowsHead && !flowsHead.menu && !flowsHead.help,
     JSON.stringify(flowsHead),
   );
-  // The bars stand behind the panel's button, collapsed by default. A press
-  // before hydration is lost: each is pressed until what it opens shows.
-  const howTo = page.locator('[data-flow-help="F16"] button').first();
-  const openView = page.locator('[data-flows-view-toggle="compact"]').first();
-  for (let i = 0; i < 10 && !(await howTo.isVisible()); i++) {
-    await openView.click({ timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(500);
-  }
-  const modalSel = '[role="dialog"][aria-label="How to read the bars"]';
-  for (let i = 0; i < 10 && !(await page.locator(modalSel).isVisible()); i++) {
+  // This page draws events and a price, no bars, so the ? is the chart's. A
+  // press before hydration is lost: it is pressed until its words show.
+  const howTo = page.locator("[data-lifetime-flows-panel] [data-flow-help] button").first();
+  const modal = page.locator('[role="dialog"][aria-label="How to read the events and charts"]');
+  for (let i = 0; i < 10 && !(await modal.isVisible()); i++) {
     await howTo.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(500);
   }
-  const modal = await page
-    .locator(modalSel)
-    .waitFor({ state: "visible", timeout: 5000 })
-    .then(() => true)
-    .catch(() => false);
-  const stillOpen = await f1.locator("[data-flows-toggle]").getAttribute("aria-expanded");
+  const stillOpen = await f1
+    .locator("[data-flows-toggle]")
+    .getAttribute("aria-expanded", { timeout: 5000 })
+    .catch(() => null);
   check(
-    "2c. the bars' ? opens How to read the bars and the panel stays open",
-    modal && stillOpen === "true",
+    "2c. the chart's ? opens how to read it and the panel stays open",
+    (await modal.isVisible()) && stillOpen === "true",
     stillOpen,
   );
-  await page.keyboard.press("Escape");
+  check("2j. no page error", errors.length === 0, errors.join("; "));
+  await ctx.close();
+}
+if (inPart(HOLDER)) {
+  const { ctx, page, errors } = await open(1280, HOLDER);
+  // The chart draws in the pane once the page has its days.
+  const strip = page.locator("[data-event-pane] [data-flow-strip]").first();
+  const drawn = await strip.waitFor({ timeout: 120000 }).then(
+    () => true,
+    () => false,
+  );
+  const heads = await page.locator('[data-anatomy="F1"], [data-flows-toggle], [data-flow-sync]').count();
+  check(
+    "2k. beside a pane the chart draws there, with no Lifetime flows header and no Sync to chart",
+    drawn && heads === 0,
+    `chart in the pane: ${drawn}, ${heads} header or button(s)`,
+  );
+
+  // The page draws no position card, so 4f to 4h (its price strip and chevron)
+  // left with it.
+  const cards = await page.locator("[data-position-card-shell], [data-card-disclosure-toggle]").count();
+  check("2m. the vault holder's page draws no position card", cards === 0, `${cards} found`);
 
   // 2i retired (ui-jobs 309 step 11): "no event ⋮ on the opened card". Since
   // ui-jobs 250 the event page is reached from the row's ⋮ ("View event page")
   // on every family, Liquity V2 included, and the number is plain text.
-  check("2j. no page error", errors.length === 0, errors.join("; "));
+  check("2l. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
 
@@ -309,23 +324,7 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// ── 4. A vault holder: the position card ──────────────────────────────────────
-if (inPart(HOLDER)) {
-  const { ctx, page, errors } = await open(1280, HOLDER);
-  // 4f repointed (322/330): the card rows' open state left with their toggles.
-  const summary = await page.locator('[data-anatomy~="P1"] [data-position-strip]').count();
-  const inHead = await page.locator("[data-card-header] [data-position-strip]").count();
-  check(
-    "4f. the position card: the price strip in its footer row",
-    summary === 1 && inHead === 0,
-    `${summary} strip, ${inHead} in the heading row`,
-  );
-  const oldChevron = await page.locator("[data-card-disclosure-toggle], [data-card-chevron]").count();
-  check("4h. no card chevron", oldChevron === 0, `${oldChevron} found`);
-  check("4g. no page error", errors.length === 0, errors.join("; "));
-  await ctx.close();
-}
-
+// ── 4. An Aave V4 position's overview ───────────────────────────────────────────
 // 4i. Aave V4: 1h moved here from Liquity V2. An overview that states its
 // health factor carries the drop that brings it to 1 (aave-v4-first-view.tsx).
 if (inPart(AAVE_V4)) {

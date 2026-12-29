@@ -59,3 +59,11 @@ test("an older price carries the Old price mark, with the time it was read", () 
     assert.ok(m.includes(d.slice(11, 16)));
   }
 });
+
+test("collateral sorts by its dollars, from an old link by token count too", () => {
+  assert.deepEqual(got.sorts, [
+    ["collUsd", "asc"],
+    ["collUsd", "desc"],
+    ["debt", "desc"],
+  ]);
+});

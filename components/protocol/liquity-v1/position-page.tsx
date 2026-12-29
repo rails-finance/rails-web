@@ -4,6 +4,7 @@
 // (components/shared/position-page/position-page.tsx): one life of a wallet's
 // Trove, the latest or the one `?epoch=` names.
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { SavePositionRow } from "@/components/shared/saved-items";
 import type { ReactNode } from "react";
 import { useLiquityV1Trove, type LiquityV1TroveSeed } from "@/hooks/useLiquityV1Trove";
@@ -101,6 +102,15 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
       </div>
     );
 
+  const credited = surplus && closingTx ? { ...surplus, tx: closingTx } : null;
+  const named = { noun: POSITION_NOUN["liquity-v1"], id: wallet };
+  const tell = tellLiquityV1Event({
+    readOf: heldLiquityV1EventRead,
+    focus: flows.focus,
+    ownerOutcome: t.ownerOutcome,
+    surplus: credited,
+  });
+  const identityText = () => positionTitle("Liquity V1", named);
   const timeline: PositionTimeline = {
     liveWindow: { off: "Liquity V1 has no rate-change cooldown.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
@@ -111,7 +121,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
     closed: view ? closed : undefined,
     tl: t.tl,
     runs: LIQUITY_V1_REDEMPTION_RUNS,
-    renderCard: (event, meta) =>
+    renderCard: copiedCards({ tell, position: identityText }, (event, meta) =>
       isCollSurplusClaimEvent(event) ? (
         <CollSurplusClaimCard
           event={event}
@@ -129,6 +139,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
           ownerOutcome={t.ownerOutcome}
         />
       ) : null,
+    ),
   };
   // A full redemption's head and a liquidation's read whether the ETH left
   // over was claimed.
@@ -138,10 +149,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
     </CollSurplusCtx.Provider>
   );
 
-  const credited = surplus && closingTx ? { ...surplus, tx: closingTx } : null;
   const lifePath = `/ethereum/liquity-v1/${wallet}${view?.epoch != null ? `?epoch=${view.epoch}` : ""}`;
-  const named = { noun: POSITION_NOUN["liquity-v1"], id: wallet };
-  const identityText = () => positionTitle("Liquity V1", named);
   const menu = view && (
     <DetailMenu
       pill={{ noun: named.noun }}
@@ -162,15 +170,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
           claimRow: t.claimRow,
           surplus: credited,
           page: () => ({
-            ...readExportPage(
-              t.tl,
-              tellLiquityV1Event({
-                readOf: heldLiquityV1EventRead,
-                focus: flows.focus,
-                ownerOutcome: t.ownerOutcome,
-                surplus: credited,
-              }),
-            ),
+            ...readExportPage(t.tl, tell),
             url: `${window.location.origin}${lifePath}`,
           }),
           history: markdownHistoryScope(historyWindow, events),

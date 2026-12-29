@@ -33,7 +33,7 @@ const laid = (order) => ({
 });
 const mixed = laid([OUT, IN, OUT, OUT, IN, OUT, ETH, OUT, IN, FEE, OUT, IN, OUT, ETH, ETH, ETH, ETH, ETH]);
 
-const drawn = JSON.parse(
+const groups = JSON.parse(
   execFileSync(
     process.execPath,
     [path.join(REPO, "node_modules/tsx/dist/cli.mjs"), "scripts/test/spark-groups.render.mjs"],
@@ -48,6 +48,8 @@ const drawn = JSON.parse(
   ),
 );
 
+const drawn = groups.map((c) => c.map(({ exported, ...g }) => g));
+
 test("the saved histories' transfer groups are the index's", () => {
   const spans = drawn.slice(0, -1).map((c) => c.map((g) => [g.kind, g.from, g.to]));
   assert.deepEqual(spans, [[], [["transfer", 15, 20]], [], []]);
@@ -55,7 +57,20 @@ test("the saved histories' transfer groups are the index's", () => {
 
 test("a gateway withdrawal ends a group of transfers, and five of them are no group", () => {
   assert.deepEqual(drawn.at(-1), [
-    { kind: "transfer", from: 0, to: 6, verbs: ["Received", "Sent"] },
-    { kind: "transfer", from: 7, to: 13, verbs: ["Received", "Sent", "Sent as liquidation fee"] },
+    { kind: "transfer", name: "6 transfers", from: 0, to: 6, verbs: ["Received", "Sent"] },
+    {
+      kind: "transfer",
+      name: "5 transfers and 1 liquidation fee",
+      from: 7,
+      to: 13,
+      verbs: ["Received", "Sent", "Sent as liquidation fee"],
+    },
   ]);
+});
+
+test("the CSV names a liquidation's fee apart from the transfers its group counts", () => {
+  const { exported } = groups.at(-1).at(-1);
+  const of = (label) => exported.filter((l) => l === label).length;
+  assert.equal(of("Liquidation protocol fee"), 1);
+  assert.equal(of("Transferred out") + of("Transferred in"), 5);
 });

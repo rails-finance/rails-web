@@ -11,6 +11,7 @@
 // stay, hard = a one-shot event), per-second debt accrual, and the seized already-converted crvUSD that
 // is NEVER the debt cleared.
 
+import { CARD_READS } from "@/lib/shared/card-reads";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendCoords } from "@/lib/llamalend/event-provenance";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -74,7 +75,7 @@ export function LlamalendEventExplainer({
   // After a partial liquidation, the next row's read gives the health the
   // remainder had fallen to (the same request that row's card makes).
   const read = nextRowToRead({ ctx, state, next });
-  const nextState = useLlamalendEventState(read?.ctx ?? ctx, read?.blockNumber, wallet);
+  const nextState = useLlamalendEventState(read?.ctx ?? ctx, read?.blockNumber, wallet, CARD_READS.llamalendNext);
   const clauses = llamalendClauses({ ctx, coords, state, loanMark, marketDiscount, next, nextState });
   const items = composeBullets(skipLead ? splitLead(clauses).rest : clauses);
 

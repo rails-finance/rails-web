@@ -13,6 +13,8 @@
 // alone, in its pinned mode, as the CDP page does; an operation older than the
 // rows the page holds is not found there.
 
+import { positionTitle } from "@/lib/shared/position-name";
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useParams } from "next/navigation";
@@ -399,18 +401,21 @@ export default function DepositView({
                     row: rowById.get(slot.event.id),
                   })
                 }
-                renderCard={(event, meta) => {
-                  const r = rowById.get(event.id);
-                  return r ? (
-                    <PolarisDepositEventCard
-                      row={r}
-                      isLast={meta.isLast}
-                      eventNumber={meta.eventNumber}
-                      holder={row.holder}
-                      vaultHeld={row.vault_held}
-                    />
-                  ) : null;
-                }}
+                renderCard={copiedCards(
+                  { position: () => positionTitle("Polaris", { market, noun: "Earn Pool deposit", id: tokenId }) },
+                  (event, meta) => {
+                    const r = rowById.get(event.id);
+                    return r ? (
+                      <PolarisDepositEventCard
+                        row={r}
+                        isLast={meta.isLast}
+                        eventNumber={meta.eventNumber}
+                        holder={row.holder}
+                        vaultHeld={row.vault_held}
+                      />
+                    ) : null;
+                  },
+                )}
               />
             )}
             <ProvInspectorLayer />

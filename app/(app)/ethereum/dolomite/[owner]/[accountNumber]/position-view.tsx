@@ -272,7 +272,7 @@ export default function DolomitePositionView({
   const exports: PositionCardExports | null = liveView
     ? {
         buildMarkdown: () =>
-          fitExportPage(readExportPage(tl, tellDolomiteEvent(siblingsByTx)), (page) =>
+          fitExportPage(readExportPage(tl, tell), (page) =>
             dolomitePositionToMarkdown({
               owner,
               accountNumber,
@@ -316,6 +316,7 @@ export default function DolomitePositionView({
   const parts = dolomiteNameParts(accountNumber);
   const noun = parts.noun ?? POSITION_NOUN.dolomite;
   const named = { market: parts.market, noun, id: accountNumberId(accountNumber) };
+  const tell = tellDolomiteEvent(siblingsByTx);
   const identityText = () => positionTitle("Dolomite", named);
   const name = positionName(named).text;
   const closed = liveView ? liveView.status !== "open" : undefined;
@@ -365,6 +366,7 @@ export default function DolomitePositionView({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <DolomitePositionPage
+        copies={{ tell, position: identityText }}
         liveOut={!chainSettled}
         owner={owner}
         accountNumber={accountNumber}

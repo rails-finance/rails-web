@@ -25,6 +25,8 @@ export const RECENT_ACTIVITY_LABEL = "Recent activity";
 
 export interface SortPillProps {
   options: SortOption[];
+  /** A line under the options: what a sort they leave out is waiting for. */
+  note?: string | null;
   sortBy: string;
   sortOrder: "asc" | "desc";
   onChange: (sortBy: string, sortOrder: "asc" | "desc") => void;
@@ -32,7 +34,7 @@ export interface SortPillProps {
 
 const FOCUS = "focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 
-export function SortPill({ options, sortBy, sortOrder, onChange }: SortPillProps) {
+export function SortPill({ options, note, sortBy, sortOrder, onChange }: SortPillProps) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -93,6 +95,11 @@ export function SortPill({ options, sortBy, sortOrder, onChange }: SortPillProps
               );
             })}
           </div>
+          {note && (
+            <p className="px-1 pt-2 text-sm text-rb-500 dark:text-rb-400" data-sort-note="">
+              {note}
+            </p>
+          )}
           <div
             role="radiogroup"
             aria-label="Order"

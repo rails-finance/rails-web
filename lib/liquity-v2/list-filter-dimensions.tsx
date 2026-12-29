@@ -113,7 +113,7 @@ export const LIQUITY_V2_LIST_DEFAULTS: LiquityV2ListFilters = {
 export const LIQUITY_V2_SORT_OPTIONS: SortOption[] = [
   { value: "lastActivity", label: RECENT_ACTIVITY_LABEL },
   { value: "debt", label: "Debt" },
-  { value: "coll", label: "Collateral" },
+  { value: "collUsd", label: "Collateral" },
   { value: "interestRate", label: "Interest Rate" },
 ];
 
@@ -195,6 +195,8 @@ export function liquityV2ListDimensions(
     param: "collateralTypes",
     // The pre-0016 stats page linked each collateral as `?collateralType=rETH`.
     aliases: ["collateralType"],
+    // `coll` ordered by token count, across different tokens (ui-jobs 1318).
+    renamedSorts: { coll: "collUsd" },
     options: collateralOptions,
     get: (f) => f.collateralTypes ?? [],
     set: (f, values) => ({ ...f, collateralTypes: values.length > 0 ? values : undefined }),

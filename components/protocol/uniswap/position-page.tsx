@@ -6,6 +6,7 @@
 // time, its transaction and its place (`eventsPlaced`); any other answer keeps
 // uniswap-position-page.tsx's card and table.
 
+import { copiedCards } from "@/components/shared/event-copy-context";
 import { useMemo } from "react";
 import { DetailMenu } from "@/components/shared/position-card";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -119,12 +120,12 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
     loadOlder: { none: "The answer holds every event of the position that was read.", standard: "S109" },
     persistKeyPrefix: `${session}:${p.id}`,
     emptyLabel: "This position has no event.",
-    renderCard: (event, at) => {
+    renderCard: copiedCards({ position: identityText }, (event, at) => {
       const e = byId.get(event.id);
       return e ? (
         <UniswapEventCard e={e} events={events} c={c} isLast={at.isLast ?? false} eventNumber={at.eventNumber} />
       ) : null;
-    },
+    }),
   };
   return (
     <PositionReadProvider read={{ kind: "chain", block: r.head.block, at: r.head.time }}>
