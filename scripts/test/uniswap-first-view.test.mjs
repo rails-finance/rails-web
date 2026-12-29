@@ -50,6 +50,15 @@ test("a closed position with an unpriced event totals its tokens and no value", 
   lacks("closed", "In range");
 });
 
+test("a burned position is closed on the day of its burn, and its wallet is the last holder (ui-jobs 1230)", () => {
+  assert.match(got.burned, /Status.*Closed.*Burned 25 Dec 2026/);
+  has("burned", "Its NFT was burned on 25 Dec 2026.");
+  lacks("burned", "Last event");
+  assert.equal(got.burnedHeading.trim(), "Last held by");
+  lacks("closed", "burned");
+  assert.equal(got.closedHeading, null);
+});
+
 test("a closed position's total says which fees it leaves out", () => {
   assert.match(got.closedFeesUnknown, /Taken out.*USDC, short by the fees of 1 event/);
 });
