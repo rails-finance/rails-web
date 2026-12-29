@@ -95,7 +95,9 @@ async function notesUnmarked(page) {
       const at = new Date(e.dataset.noteAt ? Number(e.dataset.noteAt) * 1000 : Date.now());
       const month = at.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
       const day = `${at.getUTCDate()} ${month} '${String(at.getUTCFullYear()).slice(-2)}`;
-      return `${e.querySelector("[data-spine-toggle]").getAttribute("aria-label")}, ${day}`;
+      // The row's spoken name also says who set it; the mark's words do not.
+      const name = e.querySelector("[data-spine-toggle]").getAttribute("aria-label");
+      return `${name.replace(/, set by (governance|the protocol)$/, "")}, ${day}`;
     }),
   );
   const named = new Set();
