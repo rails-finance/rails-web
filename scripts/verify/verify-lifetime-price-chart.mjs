@@ -1412,7 +1412,7 @@ const healthView = (pg) =>
 
 /** The Aave family's health factor as its cards print it (hfLabelV3). */
 function hfLabel(hf) {
-  if (hf >= 100) return "∞";
+  if (hf >= 100) return ">100";
   if (hf < 1) return (Math.floor(hf * 1e4 + 1e-9) / 1e4).toFixed(4);
   return hf < 1.1 ? hf.toFixed(4) : hf.toFixed(2);
 }

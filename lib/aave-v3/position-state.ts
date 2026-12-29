@@ -11,6 +11,7 @@
 // Client-safe: no RPC, no server imports.
 
 import { formatUnitsExact } from "@/lib/utils/format";
+import { healthFactorText } from "@/lib/shared/health-factor-text";
 
 /** One side of one reserve, before and after the event's transaction. */
 export interface AaveV3PositionStateLeg {
@@ -209,18 +210,8 @@ export function emodeName(state: AaveV3PositionState, id: number): string {
   return label ? label : `Category ${id}`;
 }
 
-/** A health factor to four decimals, rounded down under 1 so a liquidatable
- *  account never reads 1.0000. */
-export const hf4 = (hf: number): string => (hf < 1 ? (Math.floor(hf * 1e4 + 1e-9) / 1e4).toFixed(4) : hf.toFixed(4));
-
-/** The Aave V3 family's health factor, one format on the event tiles, the
- *  prose and the card: four decimals below 1.1 (rounded down under 1), two
- *  above; ">100" past the cap and "∞" with no debt. */
-export function hfLabelV3(hf: number | null): string {
-  if (hf == null) return "∞";
-  if (hf >= 100) return ">100";
-  return hf < 1.1 ? hf4(hf) : hf.toFixed(2);
-}
+/** The Aave V3 family's health factor (lib/shared/health-factor-text.ts). */
+export const hfLabelV3 = healthFactorText;
 
 /** One thing that moved the health factor between two events with no
  *  transaction by the account, and its share of the move. */

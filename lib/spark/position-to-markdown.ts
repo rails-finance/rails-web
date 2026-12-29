@@ -52,6 +52,7 @@ import {
   marketNoteSentence,
   type MarketNote,
 } from "@/lib/shared/market-note";
+import { healthFactorText } from "@/lib/shared/health-factor-text";
 
 export interface SparkPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -327,9 +328,10 @@ function debtPrice(view: Read["view"], chain: Read["chain"]): string[] {
 function headlines({ view, chain, captions }: SparkPositionMarkdownArgs): string[] {
   const lines: string[] = [];
   lines.push("## Headlines");
-  const hf = chain?.healthFactor ?? view.healthFactor;
+  // A read that found no debt has none; the indexed figure stands in only where there is no read.
+  const hf = chain && !chain.chainStale ? chain.healthFactor : view.healthFactor;
   if (hf != null) {
-    lines.push(`- **Health factor:** ${hf >= 100 ? "effectively ∞" : num(hf, 2)} (SparkLend liquidates at 1.0)`);
+    lines.push(`- **Health factor:** ${healthFactorText(hf)} (SparkLend liquidates at 1.0)`);
   }
   const read = liquidationRead(view, chain);
   if (read.single) {
