@@ -1236,7 +1236,7 @@ const memberWords = (e: BaseActivityEvent): string =>
 const pageWaitWords = (w: ReadWait, now: number) =>
   w.until && w.until <= now
     ? "Not read yet."
-    : `Not read yet: ${w.why === "spent" ? `no reads left until ${waitUntil(w)}` : `the server is ${w.why}`}.`;
+    : `Not read yet: ${w.why === "spent" ? `no reads left until ${waitUntil(w)}` : w.why === "queued" ? "other events are still being read" : `the server is ${w.why}`}.`;
 
 /** The members of a long group not read yet, at the end they stand at. */
 function GroupPageRow({

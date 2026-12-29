@@ -1,14 +1,17 @@
 // A group's events that are not on the page yet, and why (TO-DO-ui-jobs 1330).
 
-/** `slow`: no answer so far. `busy`: the server asked for a wait, until `until`.
+/** `queued`: not asked yet, another group's read being out. `slow`: no answer so far. `busy`: the server asked for a wait, until `until`.
  *  `spent`: it asked for one of more than a minute, its reads for the day being
  *  used. `failed`: no answer to be had, or an error. */
 export interface ReadWait {
-  why: "slow" | "busy" | "spent" | "failed";
+  why: "queued" | "slow" | "busy" | "spent" | "failed";
   /** Ms: no new ask before it. */
   until?: number;
-  /** The asks allowed for one read are made: its answer is waited for. */
+  /** No press can ask for it: its turn is to come, or the asks one read may
+   *  make are made. */
   asked?: boolean;
+  /** The read has ended: a press asks anew once `until` has passed. */
+  ended?: boolean;
 }
 
 /** An answer that asks for a wait, as against an error or a refusal. */
@@ -29,6 +32,7 @@ export const notYet = (w: ReadWait): boolean => w.why !== "failed";
 /** Why, as a sentence; none once the server's wait has passed. */
 export function waitWords(w: ReadWait, now: number): string {
   if (w.until && w.until <= now) return "";
+  if (w.why === "queued") return "Another group is still being read.";
   if (w.why === "slow") return "The server is slow to answer.";
   if (w.why === "busy") return "The server is busy.";
   if (w.why === "failed") return "Rails could not read them just now.";
@@ -41,6 +45,7 @@ const SENT_MS = 2_000;
 export const waitUntil = (w: ReadWait): string =>
   `${new Date(Math.ceil(((w.until ?? 0) - SENT_MS) / 60_000) * 60_000).toISOString().slice(11, 16)} UTC`;
 
-/** `data-group-page` where the events are not here: `waiting` where they are
- *  still to come. */
-export const waitHook = (w: ReadWait | undefined): "waiting" | "failed" => (w && notYet(w) ? "waiting" : "failed");
+/** `data-group-page` where the events are not here: `waiting` while their read
+ *  is to end, `later` where it ended on the server's ask for a wait. */
+export const waitHook = (w: ReadWait | undefined): "waiting" | "later" | "failed" =>
+  !w || !notYet(w) ? "failed" : w.ended ? "later" : "waiting";

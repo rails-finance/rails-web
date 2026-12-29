@@ -167,7 +167,7 @@ export const isStepsPress = (): boolean => pressing;
 
 /** Its events are not here: they did not load, or are still to come. */
 const notHere = (part: HTMLElement | null | undefined): boolean =>
-  part?.dataset.groupPage === "failed" || part?.dataset.groupPage === "waiting";
+  ["failed", "waiting", "later"].includes(part?.dataset.groupPage ?? "");
 
 /** Draws or reads what stands in a step's way. Resolves to null once done, to
  *  the name of the part that did not load, or to false where the members did

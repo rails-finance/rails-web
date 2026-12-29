@@ -129,7 +129,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   refused: [] as string[],
   /** The first place whose events are not here, or what is `within` it. */
   part: (within = "") =>
-    document.querySelector(["failed", "waiting"].map((s) => `[data-group-page="${s}"]${within}`).join()),
+    document.querySelector(["failed", "waiting", "later"].map((s) => `[data-group-page="${s}"]${within}`).join()),
   /** Set, the next page read fails. */
   fail: false,
   id: (k: number) => member(k).id,
@@ -166,8 +166,9 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     }
     return asked;
   },
-  /** Two groups asked for at once, the first slow: the reads made once it has
-   *  said so, why it is out, and the reads made once it has ended. */
+  /** Two groups asked for at once, the first slow: the reads made and why
+   *  each is out once both have said so, once the first has ended, and once the
+   *  second has been out as long. */
   async slowTurn() {
     const asked: string[] = [];
     const answers: (() => void)[] = [];
@@ -182,12 +183,15 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     };
     flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip: "t", children: h(Row) } as never)));
     for (const f of folders) api!.open(f);
-    const rest = () => new Promise((r) => setTimeout(r, 400));
-    await rest();
-    const slow = { asked: [...asked], why: api!.stateOf("a" as never)?.wait?.why ?? null };
+    const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const why = (id: string) => api!.stateOf(id as never)?.wait?.why ?? null;
+    await rest(700);
+    const slow = { asked: [...asked], a: why("a"), b: why("b") };
     answers.shift()!();
-    await rest();
-    return { slow, then: asked };
+    await rest(200);
+    const begun = { asked: [...asked], b: why("b") };
+    await rest(600);
+    return { slow, begun, then: why("b") };
   },
   /** Three groups asked for at once, the second left before its turn and asked
    *  for again: the order they were read in, and the most read at one time. */

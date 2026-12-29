@@ -22,8 +22,9 @@ test("a wait that has passed is no longer said", () => {
   assert.notEqual(waitWords({ why: "slow" }, until), "");
 });
 
-test("only a read that has failed is marked so", () => {
-  for (const why of ["slow", "busy", "spent"]) assert.equal(waitHook({ why }), "waiting");
+test("a read is marked by whether it is out, may be asked again later, or failed", () => {
+  for (const why of ["queued", "slow", "busy"]) assert.equal(waitHook({ why }), "waiting");
+  for (const why of ["busy", "spent"]) assert.equal(waitHook({ why, ended: true }), "later");
   assert.equal(waitHook({ why: "failed" }), "failed");
   assert.equal(waitHook(undefined), "failed");
 });

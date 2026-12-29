@@ -178,6 +178,8 @@ interface Out {
   pass: () => void;
   stop: AbortController;
   begun: boolean;
+  /** It has gone on for `GROUP_WAIT_MS` since it began. */
+  slow: boolean;
   /** The asks sent for it, and for the one it took the place of. */
   asks: number;
   /** The end of the wait the server asked for, in ms; 0 while an ask is out. */
@@ -189,21 +191,26 @@ const outNow = (asks = 0): Out => ({
   pass: () => {},
   stop: new AbortController(),
   begun: false,
+  slow: false,
   asks,
   until: 0,
   replaced: false,
 });
 
-const waitOf = (r: Out | undefined): ReadWait => ({
-  ...(r && r.until > Date.now() ? { why: "busy", until: r.until } : { why: "slow" }),
-  ...(r && r.asks >= TRIES ? { asked: true } : {}),
-});
+const waitOf = (r: Out | undefined): ReadWait => {
+  const busy = r != null && r.until > Date.now();
+  if (r && !r.slow && !busy) return { why: "queued", asked: true };
+  return {
+    ...(busy ? { why: "busy", until: r.until } : { why: "slow" }),
+    ...(r && r.asks >= TRIES ? { asked: true } : {}),
+  };
+};
 /** A read given up inside a wait the server asked for still owes it. */
 const failedOf = (err: unknown, r: Out): ReadWait =>
   err instanceof ReadLater
-    ? { why: err.long ? "spent" : "busy", until: err.until }
+    ? { why: err.long ? "spent" : "busy", until: err.until, ended: true }
     : r.until > Date.now()
-      ? { why: "busy", until: r.until }
+      ? { why: "busy", until: r.until, ended: true }
       : { why: "failed" };
 /** Whether a press now may ask in place of the read. */
 const canReplace = (r: Out) => r.begun && r.until <= Date.now() && r.asks < TRIES;
@@ -320,7 +327,8 @@ export function FolderMembersProvider({
   // A slow one is said to be, and the next still waits for it to end.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   type Read<T> = (asks: Pick<FolderAsk, "signal" | "asking">) => Promise<T>;
-  /** The state of a read that has gone on for `GROUP_WAIT_MS`. */
+  /** Says why a read is out: `GROUP_WAIT_MS` after it was asked for where its
+   *  turn has not come, and as long after it began. */
   const late = useCallback(
     (id: string, side?: "older" | "newer") => {
       const had = byId.current.get(id);
@@ -352,7 +360,7 @@ export function FolderMembersProvider({
       const got = turn.then((): Promise<T> => {
         if (wanted && !wanted()) throw new NotWanted();
         r.begun = true;
-        window.setTimeout(() => mine() && !isLate(id, side) && late(id, side), GROUP_WAIT_MS);
+        window.setTimeout(() => ((r.slow = true), mine() && late(id, side)), GROUP_WAIT_MS);
         const asking: Asking = {
           tries: TRIES - r.asks,
           onAsk: () => ((r.asks += 1), (r.until = 0), tell()),
@@ -361,6 +369,7 @@ export function FolderMembersProvider({
         return inTime((signal) => read({ signal, asking }), r.stop);
       });
       reads.set(key, r);
+      window.setTimeout(() => mine() && !r.begun && late(id, side), GROUP_WAIT_MS);
       const end = () => void (reads.get(key) === r && reads.delete(key));
       // The chain must never reject, or every read behind a failure is skipped.
       const ended = got.then(end, end);

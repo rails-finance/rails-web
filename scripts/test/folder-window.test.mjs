@@ -334,10 +334,11 @@ test("a group left before its turn is not read, and one read at a time", { skip 
 
 test("a slow read is said to be, and the next group's still waits for it to end", { skip }, async () => {
   const { ctx, page, hurry } = await open({ count: 300 });
-  await hurry(200);
+  await hurry(500);
   assert.deepEqual(await page.evaluate(() => window.t.slowTurn()), {
-    slow: { asked: ["a"], why: "slow" },
-    then: ["a", "b"],
+    slow: { asked: ["a"], a: "slow", b: "queued" },
+    begun: { asked: ["a", "b"], b: "queued" },
+    then: "slow",
   });
   await ctx.close();
 });
@@ -1055,6 +1056,7 @@ test("reads used up for the day are said, with no way to ask", { skip }, async (
   await page.evaluate(() => void (window.t.busy = 7200));
   await page.evaluate(() => window.t.group(false));
   await until((r) => r.part);
+  assert.equal(await page.evaluate(() => window.t.part().dataset.groupPage), "later");
   assert.match(await waitSaid(page), /not read yet\. Rails has used up its reads until \d\d:\d\d UTC\.\s*$/);
   await step(-1);
   assert.equal((await read()).asked, 1);
