@@ -32,7 +32,7 @@ function amounts({ amount, usd }: Pick<SheetRow, "amount" | "usd">): string {
 const noted = (note: string): string => note.replace(/^· /, "").replace(/^\$[\d.,]+$/, "at $& each");
 
 const row = (r: SheetRow): string =>
-  `- **${words(r.label)}:** ${amounts(r) || "no figure"}${r.note ? `, ${noted(words(r.note))}` : ""}`;
+  `- **${words(r.label)}:** ${amounts(r) || "no figure"}${r.note ? `, ${noted(words(r.note))}` : ""}${r.copied ? `, ${r.copied}` : ""}`;
 
 const stat = ({ label, value, tip }: SheetStat): string =>
   `- **${words(label)}:** ${

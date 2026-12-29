@@ -10,7 +10,7 @@ const h = React.createElement;
 const { ProseExplainer } = await import("@/lib/shared/explainer-prose");
 const { InSentence } = await import("@/components/shared/in-sentence");
 const { skyEventBullets } = await import("@/lib/sky-savings/explainer-clauses");
-const { skyExportEvents } = await import("@/lib/sky-savings/export-events");
+const { skyExportEvents, tellSkyEvent } = await import("@/lib/sky-savings/export-events");
 const { skySavingsSheet } = await import("@/components/protocol/sky-savings/sky-savings-sheet");
 const { sheetMarkdown } = await import("@/lib/shared/sheet-markdown");
 const { exact, skyTransition } = await import("@/lib/sky-savings/math");
@@ -50,13 +50,32 @@ events.forEach((e, i) => {
   const changes = (count) => ({ ...at, rateChanges: { count, from: "0.040000", to: "0.045000" } });
   for (const shape of shapes(e))
     for (const previous of [null, undefined, at, changes(1), changes(3)]) {
-      const [said] = skyExportEvents([shape], () => 1, new Map([[shape.id, previous]]), new Set());
+      const of = new Map([[shape.id, previous]]);
+      const said = tellSkyEvent(of)(shape, new Set());
       rows.push({
         kind: shape.context.data.eventType,
         page: drawn(skyEventBullets(shape.context.data, previous)),
         words: said.sentences,
       });
     }
+});
+
+// The position's copy has no Figures: its sentences hold those amounts in full.
+const previousOf = new Map(
+  events.map((e, i) => {
+    const p = events[i - 1];
+    return [e.id, p ? { ctx: p.context.data, timestamp: p.timestamp, blockNumber: p.blockNumber } : null];
+  }),
+);
+const cut = skyExportEvents(events, (e) => events.indexOf(e) + 1, previousOf, new Set()).flatMap(({ n, sentences }) => {
+  const c = events[n - 1].context.data;
+  const t = skyTransition(c);
+  const act = c.eventType === "self" ? [] : [t.usds, t.sharesDelta, t.sharesBefore, t.sharesAfter];
+  return [...act, t.earnedAfter]
+    .filter((v) => v !== 0n)
+    .map((v) => formatExactDecimal(exact(v < 0n ? -v : v)))
+    .filter((v) => !sentences.join(" ").includes(v))
+    .map((v) => `${n}: ${v}`);
 });
 
 // Every amount an event's sentences round is in its Figures in full.
@@ -87,8 +106,7 @@ const cents = (t) => Math.round(Number(t.replace(/,/g, "").replace("−", "-")) 
 const sums = all.flatMap((s) => {
   const n = (re) => (re.exec(s)?.slice(1) ?? []).map(cents);
   const [b, m, t] = n(/event: (\S+) before, plus (\S+) since.* makes (\S+) USDS/);
-  const [e, w, v] = n(/earned (\S+) USDS of interest: their worth rose from (\S+) to (\S+) USDS/);
-  return [...(t == null ? [] : [b + m === t]), ...(v == null ? [] : [e + w === v])];
+  return t == null ? [] : [b + m === t];
 });
 
 process.stdout.write(
@@ -105,7 +123,11 @@ process.stdout.write(
     lost,
     sums: sums.length,
     wrong: sums.filter((ok) => !ok).length,
-    apart: all.filter((s) => /their worth rose to|^Interest earned since the first event stood at/.test(s)).length,
+    apart: all.filter((s) => /^Interest earned since the first event stood at/.test(s)).length,
+    // From and to are both given unless they print the same.
+    still: all.filter((s) => / from (\\S+) to \\1 /.test(s)).slice(0, 3),
+    ended: all.filter((s) => /The balance (grew|fell) to/.test(s)).length,
+    cut,
     differ: rows.filter((r) => JSON.stringify(r.page) !== JSON.stringify(r.words)).slice(0, 3),
   }),
 );

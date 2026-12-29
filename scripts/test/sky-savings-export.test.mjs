@@ -126,6 +126,20 @@ test("a long history: the newest 20 carry sentences, and the head says what is l
 const family = await copies("sky-savings-export.dom.tsx", "sky");
 test.after(family.close);
 
-test("an event's copy has the words the page's copy gives it, and its figures", opts, async () => {
-  await family.sameEvents("whole", await copyOf("whole"));
-});
+test(
+  "an event's copy has its words and, under Figures, what the page's copy says in full (ui-jobs 1322)",
+  opts,
+  async () => {
+    const { md, saved } = await copyOf("whole");
+    const pages = new Map(told(md).map((p) => [/^### ([\d,]+)/.exec(p)[1], p]));
+    const got = (await family.eventCopies("whole", saved)).filter(({ n }) => pages.has(n));
+    assert.ok(got.length > 0);
+    for (const { n, md: one } of got) {
+      const page = pages.get(n);
+      assert.ok(one.startsWith(`# ${page.split("\n")[0].split(" · ").slice(2).join(" · ")}, `), one);
+      const [, total] = /(?:makes|stood at) (\S+) USDS/.exec(page);
+      assert.match(one, /### sUSDS and interest/);
+      assert.ok(one.includes(`**Interest earned since the first event:** ${total} USDS`), `${total}\n${one}`);
+    }
+  },
+);

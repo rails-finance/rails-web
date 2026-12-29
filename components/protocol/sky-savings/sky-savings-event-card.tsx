@@ -71,7 +71,6 @@ import {
 } from "@/lib/sky-savings/provenance";
 import { skySavingsSheet } from "@/components/protocol/sky-savings/sky-savings-sheet";
 import { SKY_EVENT_LABEL, SKY_T1, skyT1Caption, skyT1Party } from "@/lib/sky-savings/event-label";
-import { SheetCollectContext } from "@/components/shared/group-sheet";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useContext } from "react";
 import { skyEventContent } from "@/lib/sky-savings/learn-more";
@@ -139,7 +138,6 @@ export function SkySavingsEventCard({
   previous?: SkyPreviousEvent | null;
 }) {
   const c = event.context.data;
-  const grouped = useContext(SheetCollectContext) != null;
   const toCells = useStatCells(true);
   const coords: SkyEventCoords = { block: event.blockNumber, txHash: event.txHash, holder: c.holder };
   const kind = c.eventType;
@@ -402,7 +400,7 @@ export function SkySavingsEventCard({
     actor: kind === "received" ? { byOwner: false } : undefined,
     cells,
     // T2 as a balance sheet (ui-jobs 330); undefined leaves the cells.
-    sheet: skySavingsSheet({ c, coords, previous, sinceRaw, grouped }),
+    sheet: skySavingsSheet({ c, coords, previous, sinceRaw }),
     ledgers: { off: "Sky Savings' cells draw no ledger: no ledger provider is built for them yet.", standard: "S129" },
     notes,
     price,

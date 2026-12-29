@@ -104,6 +104,8 @@ export interface SheetRow {
   /** The row's read-more: what the figure is and where it comes from, behind
    *  a "?" at the end of the label. */
   tip?: string;
+  /** What the event's copy adds after the row: a figure the row draws rounded. */
+  copied?: string;
   /** On a group's list: what one of its events moved, not a balance. */
   moved?: true;
 }

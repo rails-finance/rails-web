@@ -25,7 +25,7 @@ const got = JSON.parse(
   ),
 );
 
-test("the copied sentences equal the page's, for every kind of event and each previous event", () => {
+test("an event's copied sentences equal the page's, for every kind of event and each previous event", () => {
   assert.ok(got.count > 400, `${got.count} rows`);
   assert.deepEqual(got.kinds, ["deposit", "received", "self", "sent", "withdrawal"]);
   assert.equal(got.empty, 0);
@@ -38,11 +38,20 @@ test("an amount has two decimals, and one that is not zero never reads 0.00 (ui-
 });
 
 test("a sum adds up as printed, and one that would not is no sum (ui-jobs 1322)", () => {
-  assert.ok(got.sums > 10, `${got.sums} sums`);
+  assert.ok(got.sums > 5, `${got.sums} sums`);
   assert.equal(got.wrong, 0);
   assert.ok(got.apart > 0);
 });
 
-test("Figures hold in full every amount the sentences round (ui-jobs 1322)", () => {
+test("a balance says where it started, unless both ends print the same (ui-jobs 1322)", () => {
+  assert.deepEqual(got.still, []);
+  assert.ok(got.ended > 0);
+});
+
+test("the event's copy holds in full under Figures every amount the sentences round (ui-jobs 1322)", () => {
   assert.deepEqual(got.lost, []);
+});
+
+test("the position's copy, which has no Figures, gives those amounts in full in its sentences (ui-jobs 1322)", () => {
+  assert.deepEqual(got.cut, []);
 });

@@ -28,6 +28,7 @@ import {
   type SkyEventCoords,
 } from "@/lib/sky-savings/provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { formatExactDecimal } from "@/lib/utils/format";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 
 const WORDS = {
@@ -39,7 +40,6 @@ const WORDS = {
   received: "sUSDS received",
   sent: "sUSDS sent",
   shares: "sUSDS and interest",
-  worth: { received: "Worth of the sUSDS received", sent: "Worth of the sUSDS sent" },
   heldBefore: "sUSDS held before",
   heldAfter: "sUSDS held after",
   earned: "Interest earned since the first event",
@@ -59,7 +59,6 @@ const TIPS = {
   received: "The sUSDS that arrived in this transfer, from the Transfer log; the dollar column is its worth in USDS.",
   sent: "The sUSDS that left in this transfer, from the Transfer log; the dollar column is its worth in USDS.",
   shares: "What the event left this address with: its sUSDS, and the USDS of interest it had earned by then.",
-  worth: "The sUSDS this transfer moved times the share price of its block.",
   heldBefore: "The sUSDS this address held just before the event: the balance after it less what the event moved.",
   heldAfter: "The sUSDS this address held just after the event, replayed from every log that names it.",
   earned: "The worth after the event, plus every USDS amount that had left, less every USDS amount that had come in.",
@@ -91,9 +90,6 @@ export interface SkySheetArgs {
   previous?: SkyPreviousEvent | null;
   /** The interest since the previous event, raw; null where there is none to state. */
   sinceRaw: bigint | null;
-  /** Read for a group, which draws its last event's panel: the sUSDS before that
-   *  event and what it moved are not the group's. */
-  grouped?: boolean;
 }
 
 /** The sUSDS held after an event in dollars, as the sheet totals it. */
@@ -107,7 +103,7 @@ export function skyTotalAfter(c: SkySavingsContext) {
 }
 
 /** The sheet for a deposit, withdrawal or transfer. */
-export function skySavingsSheet({ c, coords, previous, sinceRaw, grouped }: SkySheetArgs): EventSheet | undefined {
+export function skySavingsSheet({ c, coords, previous, sinceRaw }: SkySheetArgs): EventSheet | undefined {
   const t = skyTransition(c);
   const kind = c.eventType;
   const dollars = (raw: bigint, what: string, sign: -1 | 0 | 1 = 0) => {
@@ -167,6 +163,7 @@ export function skySavingsSheet({ c, coords, previous, sinceRaw, grouped }: SkyS
         value: exact(sharesMoved),
       },
       usd: dollars(t.usds, "The sUSDS this transfer moved, at their worth in USDS", rec ? 1 : -1),
+      copied: `worth ${formatExactDecimal(exact(t.usds))} ${USDS.symbol}`,
       tip: rec ? TIPS.received : TIPS.sent,
     });
   } else if (kind !== "self") {
@@ -249,10 +246,7 @@ export function skySavingsSheet({ c, coords, previous, sinceRaw, grouped }: SkyS
   };
   // The figures the event's sentences round and no other row holds.
   const shares: SheetStat[] = [
-    ...((kind === "received" || kind === "sent") && !grouped
-      ? [stat("worth", WORDS.worth[kind], t.usds, USDS.symbol, usdsProv, TIPS.worth)]
-      : []),
-    ...(t.sharesBefore > BigInt(0) && !grouped
+    ...(t.sharesBefore > BigInt(0)
       ? [
           stat(
             "held-before",

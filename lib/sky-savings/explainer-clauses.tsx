@@ -9,20 +9,13 @@
 import { isValidElement, type ReactNode } from "react";
 import { H, splitFirstSentence } from "@/lib/shared/explainer-prose";
 import { proseAmount } from "@/lib/shared/prose-amount";
-import { decimalAdd } from "@/lib/utils/format";
+import { decimalAdd, formatExactDecimal } from "@/lib/utils/format";
 import type { SkySavingsContext } from "@/lib/shared/types/event-shape";
 import { formatDate } from "@/lib/date";
-import { annualRate, pct, pctString, rayNumber, skyTransition } from "@/lib/sky-savings/math";
+import { annualRate, exact, pct, pctString, rayNumber, skyTransition } from "@/lib/sky-savings/math";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const abs = (v: bigint) => (v < BigInt(0) ? -v : v);
-/** An amount as the sentences state it, with a real minus. */
-const said = (v: bigint) => `${v < BigInt(0) ? "−" : ""}${proseAmount(v)}`;
-/** Whether a + b makes `total` as each is printed. */
-const addsUp = (a: bigint, b: bigint, total: bigint) => {
-  const [x, y, z] = [a, b, total].map((v) => said(v).replace(/,/g, "").replace("−", "-"));
-  return decimalAdd(x, y) === decimalAdd(z, "0");
-};
 
 /** The event before this one on the holder's timeline: its figures and time.
  *  `null` when this is the holder's first event; `undefined` when it is older
@@ -45,7 +38,19 @@ export function skyInterestSince(c: SkySavingsContext, prev: SkyPreviousEvent | 
   return skyTransition(c).earnedBefore - BigInt(prev.ctx.earnedAfter);
 }
 
-export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | null): ReactNode[] {
+export function skyEventBullets(
+  c: SkySavingsContext,
+  prev?: SkyPreviousEvent | null,
+  /** Every digit in place of the page's rounded amounts: the position's copy, which has no Figures. */
+  { full = false }: { full?: boolean } = {},
+): ReactNode[] {
+  /** An amount as the sentences state it, with a real minus. */
+  const said = (v: bigint) => `${v < BigInt(0) ? "−" : ""}${full ? formatExactDecimal(exact(abs(v))) : proseAmount(v)}`;
+  /** Whether a + b makes `total` as each is printed. */
+  const addsUp = (a: bigint, b: bigint, total: bigint) => {
+    const [x, y, z] = [a, b, total].map((v) => said(v).replace(/,/g, "").replace("−", "-"));
+    return decimalAdd(x, y) === decimalAdd(z, "0");
+  };
   const t = skyTransition(c);
   const price = rayNumber(c.chi).toFixed(6);
   const rate = pct(annualRate(c.ssr));
@@ -54,11 +59,11 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
   const moved = said(abs(t.sharesDelta));
   const usds = said(t.usds);
   const to = said(t.sharesAfter);
-  /** The balance's move; its end alone where the three would not add up as printed. */
+  /** The balance's move; its end alone where both ends print the same. */
   const moves = (verb: string) => (
     <>
       The balance {verb}{" "}
-      {addsUp(t.sharesBefore, t.sharesDelta, t.sharesAfter) ? (
+      {said(t.sharesBefore) !== to ? (
         <>
           from <H>{said(t.sharesBefore)}</H> to <H>{to} sUSDS</H>
         </>
@@ -87,7 +92,7 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
       <>
         Since the previous event ({formatDate(prev.timestamp)}), the <H>{said(t.sharesBefore)} sUSDS</H> held earned{" "}
         <H>{said(since)} USDS</H> of interest: their worth rose{" "}
-        {addsUp(BigInt(prev.ctx.valueAfter), since, t.valueBefore) ? (
+        {said(BigInt(prev.ctx.valueAfter)) !== said(t.valueBefore) ? (
           <>
             from <H>{said(BigInt(prev.ctx.valueAfter))}</H>{" "}
           </>
@@ -210,7 +215,7 @@ export function skyEventBullets(c: SkySavingsContext, prev?: SkyPreviousEvent | 
   const total = <H>{said(t.earnedAfter)} USDS</H>;
   const exactTotal = t.earnedAfter === BigInt(-1) ? " (−1 wei, the vault's rounding)" : "";
   out.push(
-    since != null && prev && addsUp(BigInt(prev.ctx.earnedAfter), since, t.earnedAfter) ? (
+    since != null && prev && (full || addsUp(BigInt(prev.ctx.earnedAfter), since, t.earnedAfter)) ? (
       <>
         Interest earned since the first event: <H>{said(BigInt(prev.ctx.earnedAfter))}</H> before, plus{" "}
         <H>{said(since)}</H> since
