@@ -50,6 +50,7 @@ import {
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { isOnChainPriceSource } from "@/lib/aave-v4/position-provenance";
 import { aaveV4ListedHealth, aaveV4RowAtLastEvent, aaveV4StaleRow, healthUnpricedWhy } from "@/lib/aave-v4/stale-row";
+import { listedHealthReceipt } from "@/lib/aave-v4/listed-health-receipt";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { aaveV4UsdReceipt, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4NoPriceLine, type AaveV4PriceSource as AaveV4OnChainSource } from "@/lib/aave-v4/price-notes";
@@ -198,14 +199,7 @@ export function AaveV4PositionListingCard({
   // Base's server works the figure out; Ethereum's is the spoke's.
   const healthProv: Provenance =
     session === "aave-v4-base"
-      ? {
-          kind: "derived",
-          pclass: "indexed",
-          summary: `Health factor. Each collateral's dollars times its collateral factor, added up and divided by the debt's dollars, at the balances last read from the spoke and the latest oracle prices Rails has.${stored}`,
-          contract: { name: "Aave V4 spoke" },
-          formula: "Σ(collateral × price × collateral factor) ÷ Σ(debt × price)",
-          via: "Rails' Aave V4 spoke-positions row",
-        }
+      ? listedHealthReceipt(row.reserves, stored)
       : rowReadProv("Health factor", "getUserAccountData · healthFactor · ÷10^18");
   const collR = sideReceipt(collateralReserves, "supply", supplyOnly ? "Supplied in USD" : "Collateral in USD");
   const debtR = sideReceipt(debtReserves, "debt", "Debt in USD");
