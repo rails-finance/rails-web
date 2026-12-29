@@ -18,13 +18,14 @@ import { useHeaderStage } from "@/components/shared/header-band";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { listingHrefForWallet, protocolForSession } from "@/lib/shared/protocols";
 import { RecencyStamp } from "@/components/shared/recency-stamp";
-import { LatestPrices, type LatestPriceAsset, type PricesAt } from "@/components/shared/latest-prices";
+import { LatestPrices, type LatestPriceAsset } from "@/components/shared/latest-prices";
 import { usePublishTodayPrices } from "@/components/shared/price-basis";
 import { usePublishPositionCardStrip } from "@/components/shared/position-card-strip";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { HeadingRow, PositionWalletHeading, type PositionOwner } from "@/components/shared/wallet-heading";
 import type { HeldHere } from "@/components/shared/position-heading";
 import { usePublishHeadingWallet } from "@/components/shared/event-page-aside";
+import type { ClosingPrices } from "@/lib/shared/closing-prices";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 /** The one back affordance on every detail page. NAV_BUTTON pill + ArrowLeft(14)
@@ -76,27 +77,6 @@ export function DetailBackButton({
   );
 }
 
-/** A closed position's prices at its closing row's block. */
-export interface ClosingPrices extends PricesAt {
-  assets: LatestPriceAsset[];
-}
-
-/** The closing row, the newest of `events` that `isClosing` accepts (every row
- *  by default; a family passes a test where rows can follow the close, such
- *  as an NFT transfer), and the prices `price` reads off it. Undefined when
- *  the row carries no price, which leaves the dropdown out. */
-export function closingPricesAt<E extends { blockNumber: number; timestamp: number }>(
-  events: readonly E[],
-  price: (row: E) => LatestPriceAsset[] | undefined,
-  isClosing: (row: E) => boolean = () => true,
-): ClosingPrices | undefined {
-  let row: E | undefined;
-  for (const e of events) if (isClosing(e) && (!row || e.blockNumber >= row.blockNumber)) row = e;
-  if (!row) return undefined;
-  const assets = price(row);
-  return assets && assets.length > 0 ? { block: row.blockNumber, timestamp: row.timestamp, assets } : undefined;
-}
-
 /** The top of a position page: Back, then the wallet heading (rails-ops
  *  decisions/0052; ui-jobs 429), which carries the page's h1 and the Tools
  *  menu (`children`). Back's row is the page's first, level with the profile
@@ -121,10 +101,10 @@ export function closingPricesAt<E extends { blockNumber: number; timestamp: numb
  *  `assets` is what the dock used to be handed, and every position view passes
  *  what it holds (ui-jobs 56) — priced, or named with no figure where the
  *  protocol states none. `priceReason` is that protocol's own recorded
- *  sentence, which the dropdown shows in place of the generic "not yet";
+ *  sentence, which the dropdown shows under them;
  *  `ORACLE_USD_REASON` in lib/shared/oracle-usd-reasons.ts holds them, and the
- *  coverage matrix's `oracleUsd: { why }` cell reads the same string. A view
- *  that has simply not been wired passes neither and keeps the generic line.
+ *  coverage matrix's `oracleUsd: { why }` cell reads the same string. An empty
+ *  list with no reason reads "Prices could not be read."
  *
  *  `owner` draws the wallet heading: the wallet the page belongs
  *  to, with Tools at its right. The card then leaves the wallet out of its

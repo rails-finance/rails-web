@@ -136,6 +136,7 @@ export function outcomeFromCard(card: PositionCardSlots, label: string, endedAt?
 /** How long, on one scale: days to 90, months to two years, then years. */
 export function spanWords(seconds: number): string {
   const days = Math.max(0, Math.round(seconds / 86400));
+  if (days < 1) return "less than a day";
   if (days < 90) return `${days} ${days === 1 ? "day" : "days"}`;
   const months = Math.round(days / 30.44);
   if (months < 24) return `${months} months`;
@@ -154,31 +155,58 @@ const dateRow = (label: string, at: number, note?: string): ProvInput => ({
  *  up to 24, then years of 365.25. */
 const SPAN_NOTE = "Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.";
 
-const NOT_ENDED = "The events listed here do not show the position ending, so this figure is not shown.";
-
 /** A lower figure where there is nothing to state an amount of. */
 export const NoAmount = () => <span className="text-rb-500">None</span>;
 
-/** A closed position's "Open for": the life its page tells; "—" with `unread`
- *  where the page has not read its whole history, and with NOT_ENDED where no
- *  event ended the life (`to` null). */
-export function openForFigure(
-  life: { from: number; to: number | null } | null,
-  words: { label: string; tip: string; unread: string },
-): FirstViewFigure {
-  if (life?.to == null) return { label: words.label, value: "—", tip: life ? NOT_ENDED : words.unread };
-  const { from, to } = life;
+/** The opening a reopened position's days count from (`endedOn`'s `last`). */
+export const LAST_OPENING = "it was last opened";
+
+/** How long a closed position had been open, with its receipt: `tip` says which
+ *  two events it is counted between. */
+export function openSpan({ from, to }: { from: number; to: number }, tip: string): ReactNode {
   const info: Provenance = {
     kind: "derived",
     via: "from the dates of two of the position's events",
-    summary: `Open for. ${words.tip} ${SPAN_NOTE}`,
+    summary: `How long it was open. ${tip} ${SPAN_NOTE}`,
     formula: "emptied − opened",
     inputs: [
       dateRow("opened", from, "the date of the event that opened it"),
       dateRow("emptied", to, "the date of the event that emptied it"),
     ],
   };
-  return { label: words.label, value: <Prov info={info}>{spanWords(to - from)}</Prov>, tip: words.tip };
+  return <Prov info={info}>{spanWords(to - from)}</Prov>;
+}
+
+/** The end of the day a position closed: ", after 21 days", or from `last`
+ *  where it had an earlier life: ", 21 days after it was last opened". */
+export const afterSpan = (span: ReactNode, last: string | false | undefined): ReactNode =>
+  last ? (
+    <>
+      , {span} after {last}
+    </>
+  ) : (
+    <>, after {span}</>
+  );
+
+/** The day a position closed, for the sentence that says so, with how long it
+ *  had been open: "27 Dec 2026, after 21 days". `last` words the opening the days
+ *  count from where the position had an earlier life: "27 Dec 2026, 21 days after
+ *  it was last opened". Null `life`, or one with no date: the page has not read
+ *  its opening. A life no event ended (`to` null) has the day alone. */
+export function endedOn(
+  day: ReactNode,
+  life: { from: number; to: number | null } | null,
+  tip: string,
+  last: string | false | undefined = false,
+): ReactNode {
+  if (!life || life.from <= 0) return <>{day} (opening not read)</>;
+  if (life.to == null) return day;
+  return (
+    <>
+      {day}
+      {afterSpan(openSpan({ from: life.from, to: life.to }, tip), last)}
+    </>
+  );
 }
 
 const firstToLastProv = (span: { from: number; to: number }): Provenance => ({

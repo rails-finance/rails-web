@@ -213,7 +213,7 @@ test("a batch liquidation that emptied the position is its liquidation, dated an
   assert.deepEqual(l.liquidations, [l.to]);
   assert.ok(l.liquidated > 0);
   near(l.minted, l.paid + l.redeemed + l.liquidated);
-  assert.match(summary(overview.batched), /was liquidated on \d+ \w+ \d{4}\./);
+  assert.match(summary(overview.batched), /was liquidated on \d+ \w+ \d{4}, after \d+ months\./);
   assert.ok(figures(overview.batched).includes("Cleared by liquidation"));
   assert.equal(life.batchedBefore.earlier?.liquidations, 1);
   assert.equal(life.batchedBefore.life.liquidations.length, 0);
@@ -227,7 +227,7 @@ test("a redemption that emptied the position closed it, never liquidated it", ()
   near(l.minted, l.paid + l.redeemed);
   assert.match(
     summary(overview.redeemed),
-    /was closed on \d+ \w+ \d{4}, when a redemption cleared the last of its debt and took the last of its collateral\./,
+    /was closed on \d+ \w+ \d{4}, after \d+ months, when a redemption cleared the last of its debt and took the last of its collateral\./,
   );
   assert.ok(!/liquidated/i.test(text(overview.redeemed)));
   assert.ok(!figures(overview.redeemed).includes("Cleared by liquidation"));

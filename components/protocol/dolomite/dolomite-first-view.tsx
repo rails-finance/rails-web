@@ -37,12 +37,13 @@ import {
 } from "@/components/shared/first-view/card-extras";
 import {
   ctokenClosedFigures,
+  ctokenClosedOn,
   ctokenLifeRead,
   ctokenOverviewSlots,
   sinceOpened,
   withAgain,
 } from "@/components/shared/first-view/ctoken-overview";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { accountLabelTip, accountNumberId } from "@/lib/dolomite/asset-catalog";
 import type { DolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { DOLOMITE_FIRST_VIEW as W } from "@/lib/dolomite/first-view-words";
@@ -79,6 +80,8 @@ export interface DolomiteFirstViewProps {
   /** The page's Lifetime flows (`useDolomiteFlows`'s result). */
   flows: DolomiteLifeFlows & ClosedPeakFlows;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
 }
 
@@ -132,6 +135,7 @@ export function DolomiteFirstView({
   captions,
   flows: loaded,
   priceAssets,
+  pricesAt,
   menu,
 }: DolomiteFirstViewProps) {
   const { kept, release } = useUnreadAtShow(
@@ -179,7 +183,7 @@ export function DolomiteFirstView({
               ? { ...card, outcome: { ...card.outcome, dates: [{ at: liquidatedAt }] } }
               : card,
           empty: emptySides(v),
-          words: last ? sinceOpened(W, last.from) : W,
+          words: last ? sinceOpened(W) : W,
           hook: "dolomite-first-view",
           noun: POSITION_NOUN.dolomite,
           protocol: { icon: "dolomite", name: "Dolomite" },
@@ -219,10 +223,12 @@ export function DolomiteFirstView({
           closedHeadlines: PEAKS,
           said: saidSides(v),
           peakUnpriced: headUnpriced(card, PEAKS),
+          closedOn: ctokenClosedOn(r, W),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, DOLOMITE_LIFE_PROV),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
           priceAssets,
+          pricesAt,
           pricesPending: v.status === "open" && live === null,
           menu,
         })

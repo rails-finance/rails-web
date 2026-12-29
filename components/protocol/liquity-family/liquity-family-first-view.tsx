@@ -20,6 +20,8 @@ import {
   type FirstViewTipFigure,
 } from "@/components/shared/first-view/slots";
 import {
+  LAST_OPENING,
+  afterSpan,
   cardFigureIds,
   cardFigures,
   FirstViewWithReceipts,
@@ -213,6 +215,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
         collPeak: formatHeadlineAmount(p.peaks.coll, collSymbol),
         debtPeak: formatHeadlineAmount(p.peaks.debt),
         ended: at ? formatDate(at) : null,
+        openingRead: told != null,
       }),
     };
   }
@@ -249,7 +252,7 @@ const coordsOf = (e: LiquityFlowEvent) => ({ txHash: e.tx, blockNumber: e.block 
 
 const amount = (v: number) => numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 });
 
-/** A closed Trove's four lifetime figures: how long it was open, its last
+/** A closed Trove's four lifetime figures: its last
  *  rate (Liquity V1: none, so its redemptions lead), its redemptions or
  *  the collateral seized, and the interest or fees it paid. "—" with the
  *  reason while the whole history is not read. */
@@ -260,23 +263,12 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
   const coll = p.collSymbol;
   if (!life) {
     return [
-      unread(w.openFor),
       ...(p.interestFree ? [] : [unread(w.lastRate)]),
       unread(p.ending === "liquidated" ? w.seized : w.redemptions),
       unread(w.charged),
     ];
   }
-  const from = life.opened.event.ts;
-  const to = endOf(life).ts;
-  const opened = formatDate(from);
-  const closed = formatDate(to);
-  const figures: FirstViewFigure[] = [
-    {
-      label: w.openFor,
-      value: <Prov info={troveOpenForProv(opened, closed)}>{spanWords(to - from)}</Prov>,
-      tip: w.openForTip(opened, closed),
-    },
-  ];
+  const figures: FirstViewFigure[] = [];
   if (!p.interestFree)
     figures.push({
       label: w.lastRate,
@@ -476,10 +468,18 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
   const n = (text: string, nodes: Record<string, ReactNode>) => fillNodes(text, nodes, "the family overview's ending");
   const end = endOf(life);
   const c = coordsOf(end);
+  const from = life.opened.event.ts;
+  const [opened, ended] = [formatDate(from), formatDate(end.ts)];
   const closed = (
-    <Prov info={troveEndedProv(c.blockNumber, c.txHash)} echo>
-      {formatDate(end.ts)}
-    </Prov>
+    <>
+      <Prov info={troveEndedProv(c.blockNumber, c.txHash)} echo>
+        {ended}
+      </Prov>
+      {afterSpan(
+        <Prov info={troveOpenForProv(opened, ended, life.reopened)}>{spanWords(end.ts - from)}</Prov>,
+        life.reopened && LAST_OPENING,
+      )}
+    </>
   );
   if (p.ending === "closed") return n(h.closed, { closed });
   if (p.ending === "redeemed") return n(h.redeemedOut, { closed });

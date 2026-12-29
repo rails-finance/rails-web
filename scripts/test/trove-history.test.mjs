@@ -259,7 +259,7 @@ test("an open Trove's history ends on today's values; a peak that prints as toda
 test("a closed Trove's history ends on how and when it ended", () => {
   assert.equal(
     summaryOf("closed").text,
-    `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and fees and changed its interest rate 5 times. It closed on 16 Dec 2026.`,
+    `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and fees and changed its interest rate 5 times. It closed on 16 Dec 2026, after 16 months.`,
   );
   // The figure of the same total takes the sentence's words.
   assert.match(summaryOf("closed").page, /Interest and fees paid/);
@@ -267,7 +267,7 @@ test("a closed Trove's history ends on how and when it ended", () => {
   assert.equal(
     summaryOf("liquidated").text,
     `${OPENED} ${PEAK} It paid 7.6K BOLD of interest and fees and changed its interest rate 5 times. ` +
-      "It was liquidated on 16 Dec 2026, which cleared 97.0K BOLD of debt and seized 128.91 WETH of collateral, " +
+      "It was liquidated on 16 Dec 2026, after 16 months, which cleared 97.0K BOLD of debt and seized 128.91 WETH of collateral, " +
       "leaving 4.22 WETH for the owner to claim.",
   );
 });
@@ -294,10 +294,11 @@ test("the glance draws both bars at a price, and without one says whether the re
 });
 
 test("every figure in the paragraph is a receipt", () => {
-  // redeemed adds the redemption's count and debt and the join's count.
+  // liquidated adds how long it was open; redeemed the redemption's count and
+  // debt and the join's count.
   for (const [name, receipts] of [
     ["sample", 11],
-    ["liquidated", 11],
+    ["liquidated", 12],
     ["redeemed", 14],
   ]) {
     const { html } = summaryOf(name);
@@ -355,7 +356,7 @@ test("against holding is the history's last sentence, and its note goes", () => 
   const closed = summaryOf("closed", true, { againstHolding: holding(5) });
   assert.match(
     closed.text,
-    /It closed on 16 Dec 2026\. At today's prices, it came out \$7,838 ahead of holding its tokens\.$/,
+    /It closed on 16 Dec 2026, after 16 months\. At today's prices, it came out \$7,838 ahead of holding its tokens\.$/,
   );
 });
 

@@ -52,10 +52,7 @@ export const MORPHO_FIRST_VIEW = {
   /** An ended summary where the position had closed before: its peaks are of
    *  the last time it was open. */
   sinceReopened: (text: string) =>
-    text
-      .replace("The most it held", "Since it last opened on {opened}, the most it held")
-      .replace("it never borrowed", "it did not borrow"),
-  openFor: "Open for",
+    text.replace("The most it held", "In that time the most it held").replace("it never borrowed", "it did not borrow"),
   openForTip:
     "From the position's first event to the event that left it holding nothing, over each time it was open. A new deposit by the wallet in this market reopens it.",
   openForLastTip:

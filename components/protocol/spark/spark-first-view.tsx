@@ -18,7 +18,7 @@ import {
 import { StatBreakdown } from "@/components/shared/stat-breakdown";
 import { HeadingTip } from "@/components/shared/tip-label";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
 import { aaveFamilyUnlistedDebts, poolDebtProv, unlistedRows } from "@/lib/aave-family/unlisted-debt";
@@ -57,6 +57,10 @@ export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surfa
   /** The line for a closed account whose balances left as spToken transfers. */
   ended?: string | null;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
+  /** `priceAssets` are still being read. */
+  pricesPending?: boolean;
   menu: ReactNode;
 }
 
@@ -68,6 +72,8 @@ export function SparkFirstView({
   openedAt,
   ended,
   priceAssets,
+  pricesAt,
+  pricesPending,
   menu,
   ...listed
 }: SparkFirstViewProps) {
@@ -125,6 +131,8 @@ export function SparkFirstView({
         )
       }
       priceAssets={priceAssets}
+      pricesAt={pricesAt}
+      pricesPending={pricesPending}
       menu={menu}
     />
   );

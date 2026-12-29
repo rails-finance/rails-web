@@ -83,6 +83,12 @@ export const CTRL_ON = "bg-rb-100 dark:bg-rb-800 text-foreground";
  *  keeps the foreground (§3). */
 export const INPLACE_TEXT = "text-teal-700 dark:text-teal-400 hover:underline underline-offset-2";
 
+/** A text button that opens an explanation over the page ("Learn more"): the
+ *  copy icon's muted ink at rest, the foreground on hover, as a disclosure has
+ *  (rails-ops standards/control-affordances.md §3; ui-jobs 1282). Blue words
+ *  go to another page. */
+export const EXPLAIN_TEXT = "text-rb-500 hover:text-foreground";
+
 /** Engaged in-place control carrying a semantic accent (e.g. an active date
  *  filter). Teal — it's an in-place control state, which is the utility hue's
  *  job (color-grammar.md §4c); NOT a status, so not a caution/orange. */

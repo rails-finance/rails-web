@@ -20,10 +20,10 @@ import {
 import type { FrankencoinChallengeFilter } from "@/components/protocol/frankencoin/frankencoin-challenge-filter";
 import { frankencoinNote } from "@/components/protocol/frankencoin/frankencoin-overview-note";
 import {
-  cardFirstViewSlots,
-  FirstViewWithReceipts,
-  openForFigure,
   type CardFigure,
+  cardFirstViewSlots,
+  endedOn,
+  FirstViewWithReceipts,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
@@ -146,11 +146,7 @@ function overviewCard(
 }
 
 /** An ended position's figures, its lifetime facts. */
-function endedFigures(
-  how: EndedHow,
-  span: { from: number; to: number } | null,
-  debt: FrankencoinLifetimeDebt | null,
-): FirstViewFigure[] {
+function endedFigures(how: EndedHow, debt: FrankencoinLifetimeDebt | null): FirstViewFigure[] {
   const dash = (label: string): FirstViewFigure => ({ label, value: "—", tip: W.unread });
   const zchf = (label: string, tip: string, n: number, flow: Parameters<typeof lifetimeFlowProv>[0]) => ({
     label,
@@ -162,11 +158,6 @@ function endedFigures(
     ),
   });
   return [
-    // A denial or an expiry leaves the contract as it was: only a close ends
-    // the time it was open.
-    ...(how === "denied" || how === "expired"
-      ? []
-      : [openForFigure(span, { label: W.openFor, tip: W.openForTip, unread: W.unread })]),
     ...(how === "denied"
       ? []
       : debt
@@ -258,13 +249,7 @@ export function FrankencoinFirstView({
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     besides: { debt: ["interest", "repay"] },
     figures: [PRICE, ...(mints ? [HEADROOM] : []), EXPIRY, CHALLENGES],
-    closedFigures: how
-      ? endedFigures(
-          how,
-          historyComplete && opened != null && endedAt != null ? { from: opened, to: endedAt } : null,
-          lifetimeDebt,
-        )
-      : [],
+    closedFigures: how ? endedFigures(how, lifetimeDebt) : [],
     outcomeLabel: W.outcome,
     liquidated: false,
     endedAt: endedAt ?? undefined,
@@ -287,7 +272,16 @@ export function FrankencoinFirstView({
         text + (coll > 0 ? (debt > 0 ? W.peaks : W.peakColl) : ""),
         {
           market: sym,
-          ended: at,
+          // A denial or an expiry leaves the contract as it was: only a close
+          // ends the time it was open.
+          ended:
+            ended == null || how === "denied" || how === "expired"
+              ? at
+              : endedOn(
+                  at,
+                  historyComplete && opened != null && endedAt != null ? { from: opened, to: endedAt } : null,
+                  W.openForTip,
+                ),
           expiry: v.expiration ? formatDate(v.expiration) : "—",
           coll: coll > 0 ? said(coll, sym) : W.unstated,
           debt: debt > 0 ? said(debt, "ZCHF") : W.unstated,
