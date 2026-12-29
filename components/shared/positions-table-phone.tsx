@@ -63,21 +63,25 @@ export interface PhoneColumn<T> {
   /** The sort its figure takes, where the listing has it. */
   sorted?: SortedColumn;
   /** The other column of an amount and its dollars, whose sort this one's
-   *  heading sets where it has none. */
+   *  heading sets, and shows, where it has none. */
   pair?: SortedColumn;
+  /** The dollars of the amount before it, whose heading states their sort. */
+  dollars?: true;
   cell: (r: PhoneRow<T>) => ReactNode;
 }
 
-/** On a heading aligned right: the caret before its words, which end where its figures do. */
-export const CARET_FIRST = "[&_button]:flex-row-reverse [&_button]:items-baseline";
+/** On a heading aligned right: the arrow before its words, which end where its figures do
+ *  and keep the other headings' baseline. */
+export const CARET_FIRST =
+  "[&_button]:flex-row-reverse [&_button]:items-baseline [&_[data-heading-sort]>svg]:translate-y-0.5";
 
 type HeadingSort = ComponentProps<typeof DataTableHeader>["sort"];
 
-/** A column's heading: a press as tall as its row where it sorts or explains. The caret
- *  stands on the column the listing sorts by; one that sets its pair's sort
- *  has none. */
+/** A column's heading: a press as tall as its row where it sorts or explains. An amount
+ *  and its dollars set one sort, so both show it, and a screen reader has it
+ *  from the amount's. */
 export function PhoneHeading<T>({
-  column: { id, label, said, tip, right, flush },
+  column: { id, label, said, tip, right, flush, dollars },
   sort: own,
   pairSort,
   last,
@@ -87,7 +91,7 @@ export function PhoneHeading<T>({
   pairSort?: HeadingSort;
   last: boolean;
 }) {
-  const sort = own ?? (pairSort && { ...pairSort, dir: null });
+  const sort = own ?? pairSort;
   const words = (
     <>
       {said && <span className="sr-only">{said}</span>}
@@ -98,8 +102,9 @@ export function PhoneHeading<T>({
     <DataTableHeader
       data-phone-col={id}
       align={right ? "right" : "left"}
-      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} ${own ? "" : "[&_button>span:last-child]:hidden"} [&_[data-reveal-tip]]:h-11 [&_button]:py-3.5`}
+      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} [&_[data-reveal-tip]]:h-11 [&_button]:py-3.5`}
       sort={sort}
+      ariaSort={dollars && (pairSort ?? own)?.dir ? null : undefined}
       after={sort && tip ? <HeadingMark text={label} tip={tip} /> : undefined}
       label={
         sort || !tip ? (
@@ -353,6 +358,7 @@ export function phoneColumns<T>(
         id: i ? "debt-usd" : "supplied-usd",
         sorted: i ? "debt-usd" : "supplied-usd",
         pair: i ? "debt" : "supplied",
+        dollars: true,
         label: "USD",
         said: `${side.label}, in USD`,
         cell: (r) => usdCell(side, i === 0, r),

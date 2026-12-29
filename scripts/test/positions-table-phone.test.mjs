@@ -175,10 +175,12 @@ const headings = () => ({
   heads: [...document.querySelectorAll("[data-dt-frame] thead th")]
     .filter((e) => e.checkVisibility())
     .map((e) => ({
-      col: e.dataset.phoneCol ?? e.innerText.replace(/[▲▼]/, "").trim(),
+      col: e.dataset.phoneCol ?? e.innerText.trim(),
       width: e.getBoundingClientRect().width,
       sort: e.getAttribute("aria-sort"),
       press: e.querySelector("button")?.offsetHeight ?? 0,
+      shows: e.querySelector("[data-heading-sort]")?.dataset.headingSort ?? null,
+      arrow: e.querySelector("[data-heading-sort] > svg:last-child")?.getBoundingClientRect().width ?? 0,
     })),
 });
 
@@ -200,6 +202,10 @@ test("a heading sorts by its column's figure, and nothing moves", async (t) => {
       const sorts = rest.heads.filter((h) => h.press);
       assert.ok(sorts.length > 0, `${name} ${width}: no heading sorts`);
       assert.ok(rest.heads.every((h) => !h.sort));
+      for (const h of rest.heads) {
+        assert.equal(h.shows, h.press ? "none" : null, `${name} ${width}: ${h.col} at rest`);
+        assert.equal(h.arrow, h.press ? 12 : 0, `${name} ${width}: ${h.col} has an arrow only where it sorts`);
+      }
       assert.equal(rest.over, 0, `${name} ${width}: the page is as wide as the screen`);
       if (width === 390)
         assert.ok(
@@ -216,10 +222,16 @@ test("a heading sorts by its column's figure, and nothing moves", async (t) => {
           assert.equal(now.sorted.order, order, place);
           assert.equal(now.at, at, `${place}: the sideways place`);
           const marked = now.heads.filter((h) => h.sort);
-          assert.equal(marked.length, 1, `${place}: one heading has the caret`);
+          assert.equal(marked.length, 1, `${place}: one heading states the sort`);
           // An amount's heading and its dollars' set one sort.
           assert.equal(marked[0].col.replace("-usd", ""), col.replace("-usd", ""), place);
           assert.equal(marked[0].sort, `${order}ending`, place);
+          // Polaris offers its dollars or its tokens, never both as here.
+          if (name !== "polaris")
+            assert.ok(!marked[0].col.endsWith("-usd"), `${place}: the amount's heading states it`);
+          // The heading pressed shows the sort, and so does the amount's.
+          for (const c of [col, marked[0].col])
+            assert.equal(now.heads.find((h) => h.col === c).shows, order, `${place}: ${c} shows it`);
           assert.deepEqual(
             now.heads.map((h) => h.width),
             rest.heads.map((h) => h.width),
