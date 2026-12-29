@@ -233,8 +233,7 @@ export function DataTableSortButton({
 /** A column header. With `sort`, the label is a button and the header carries
  *  `aria-sort` while its key is the sort. `after` stands outside the button
  *  (a tip). `children` replaces the label for a header of its own shape, and
- *  `ariaSort` then states the sort; null leaves it to another header that
- *  carries the same one. */
+ *  `ariaSort` then states the sort. */
 export function DataTableHeader({
   label,
   filter,
@@ -260,13 +259,12 @@ export function DataTableHeader({
   align?: Align;
   /** Classes that pin the header with its column (`max-sm:sticky max-sm:left-0`). */
   sticky?: string;
-  ariaSort?: "ascending" | "descending" | null;
+  ariaSort?: "ascending" | "descending";
   className?: string;
   children?: ReactNode;
 } & Omit<ThHTMLAttributes<HTMLTableCellElement>, "children" | "align">) {
   const dir = sort?.dir ?? null;
-  const stated = dir ? (dir === "asc" ? "ascending" : "descending") : undefined;
-  const sorted = ariaSort === undefined ? stated : (ariaSort ?? undefined);
+  const sorted = ariaSort ?? (dir ? (dir === "asc" ? "ascending" : "descending") : undefined);
   const stacked = useContext(Stacked);
   return (
     <th
