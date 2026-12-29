@@ -107,7 +107,14 @@ const near = () => ({
   ],
   pricedLifetime: [["deposited", FEI, 0]],
 });
-const timeline = (s) => flowSeriesTimeline(s, AAVE_V3_FLOW_BUCKETS, null, undefined, "Summed by the server.");
+/** Today's balances as read, at the served totals: without them the chart ends
+ *  at the last event (lib/shared/flows-last-point.ts). */
+const today = ({ live: l }) => ({
+  collateralUsd: l.collateralUsd ?? l.pricedCollateralUsd ?? 0,
+  debtUsd: l.debtUsd ?? l.pricedDebtUsd ?? 0,
+  ...(l.old ? { old: l.old.map(([asset]) => asset) } : {}),
+});
+const timeline = (s) => flowSeriesTimeline(s, AAVE_V3_FLOW_BUCKETS, today(s), undefined, "Summed by the server.");
 const model = (s) => buildFlowModel(timeline(s));
 
 test("a total that leaves an event out says which, on the line and in its receipt", () => {

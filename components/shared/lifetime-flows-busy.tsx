@@ -61,7 +61,6 @@ import {
   oldPriceAt,
   partialAt,
   spokenUsd,
-  holdsAtEnd,
   stateAt,
   unitOf,
   type FlowModel,
@@ -74,6 +73,7 @@ import { OldPriceLabel, OldPriceTip } from "@/components/shared/flow-old-price";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { flowBins, highLeftOut, throughput, todayShort, type FlowBin } from "@/lib/shared/flows-busy";
+import { lastPointWords } from "@/lib/shared/flows-last-point";
 
 /** Set by the combined panel (`lifetime-flows-combined.tsx`): each side's
  *  headline, drawn on its own line over its bar, the bars 32px tall, and no
@@ -186,24 +186,18 @@ export function BusyFlows({ model }: BusyFlowsProps) {
   const s = stateAt(model, stop);
   const assets = useMemo(() => assetsAt(model, stop), [model, stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
-  const closed = !holdsAtEnd(model);
-  const closeDay = dayStamp(dayStart(model, model.lastDay));
-  const atClose = s.isLive && closed;
-  const dateText = atClose
-    ? `At close, ${closeDay}`
-    : s.isLive
-      ? (model.words.live ?? "At the latest block's price")
-      : dayStamp(dayStart(model, stop));
-  const when = atClose ? `the close on ${closeDay}` : s.isLive ? "now" : `the end of ${dateText}`;
+  const lastPoint = lastPointWords(model, Date.now() / 1000);
+  const dateText = s.isLive ? lastPoint.value : dayStamp(dayStart(model, stop));
+  const when = s.isLive ? lastPoint.when : `the end of ${dateText}`;
   // The readout states the date alone (Miles, 1 Oct 2026).
-  const dateLine = s.isLive && !atClose ? (model.words.live ?? "Today") : dateText;
-  const liveReceipts = s.isLive && !closed;
+  const dateLine = s.isLive ? lastPoint.date : dateText;
+  const liveReceipts = s.isLive && (lastPoint.kind === "read" || lastPoint.kind === "estimated");
 
   const btn = `${CTRL_GHOST} ${CTRL_OFF} size-11 shrink-0 rounded-md sm:size-9`;
   const per = unit === "day" ? "day" : unit === "week" ? "week" : "month";
 
   const cursor = {
-    at: atClose ? `at close, ${closeDay}` : s.isLive ? `today (${dayStamp(Date.now() / 1000)})` : `at ${dateText}`,
+    at: s.isLive ? lastPoint.at : `at ${dateText}`,
     prev: () => go(at - 1),
     next: () => go(at + 1),
     canPrev: at > 0,
@@ -230,7 +224,7 @@ export function BusyFlows({ model }: BusyFlowsProps) {
             onChange={(e) => go(Number(e.target.value))}
             className="block h-11 w-full cursor-pointer accent-[var(--color-rb-500)] sm:h-7"
           />
-          <TrackEnds start={dayStamp(dayStart(model, 0))} end={closed ? closeDay : "Today"} />
+          <TrackEnds start={dayStamp(dayStart(model, 0))} end={lastPoint.end} />
         </div>
 
         <div
@@ -249,7 +243,7 @@ export function BusyFlows({ model }: BusyFlowsProps) {
             }}
             on={{
               name: `Next ${per}`,
-              end: closed ? "the close" : "today",
+              end: lastPoint.step,
               more: at < last,
               step: () => go(at + 1),
               toEnd: () => go(last),

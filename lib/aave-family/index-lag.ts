@@ -4,6 +4,8 @@
 // events are at the head. A later event is one the row's balances leave out, a
 // fresh borrow among them, so the page never states those balances alone.
 
+import { asOfWords, type AsOf } from "@/lib/shared/as-of";
+
 /** The events' lead over the index row. */
 export interface IndexLag {
   /** The row's block: the newest event the index's balances count. */
@@ -22,6 +24,9 @@ export interface LagStated {
   /** The Pool read failed, so the balances are the index's, and leave out the
    *  account's events after `indexBlock`. */
   indexTrails?: Omit<IndexLag, "liquidatedSince">;
+  /** The Pool read failed, so the balances are the index's: read at this block,
+   *  or counting the account's events to its last one. */
+  balancesAsOf?: AsOf;
 }
 
 interface TailEvent {
@@ -59,12 +64,26 @@ export function indexLag(
  *  while the read is out and a later event is known, and saying which events
  *  its balances count once the read has failed. */
 export function viewWithoutRead<
-  V extends LagStated & { status: string; supplies: readonly unknown[]; borrows: readonly unknown[] },
+  V extends LagStated & {
+    status: string;
+    supplies: readonly unknown[];
+    borrows: readonly unknown[];
+    atBlock?: number | null;
+    indexBlock?: number;
+    lastActivityAt?: number;
+  },
 >(view: V, settled: boolean, lag: IndexLag | null): V {
-  if (!lag) return view;
+  const asOf: AsOf | null = view.atBlock
+    ? { block: view.atBlock }
+    : view.indexBlock
+      ? { ...(view.lastActivityAt ? { at: view.lastActivityAt } : {}), block: view.indexBlock, events: true }
+      : null;
+  const dated: V = settled && view.status === "open" && asOf ? { ...view, balancesAsOf: asOf } : view;
+  if (!lag) return dated;
   if (!settled) return { ...view, status: "open", supplies: [], borrows: [], figuresHeld: true };
   const { indexBlock, tailBlock, tailAt } = lag;
-  return { ...view, indexTrails: { indexBlock, tailBlock, tailAt } };
+  // The line on the later event names the block the balances count events to.
+  return { ...(asOf?.events ? view : dated), indexTrails: { indexBlock, tailBlock, tailAt } };
 }
 
 /** The words for a later event the balances leave out, after the `subject`
@@ -75,8 +94,13 @@ export function laterEventWords(subject: string, trails: NonNullable<LagStated["
 }
 
 /** The copy's line on a later event the balances leave out; none otherwise. */
-export function laterEventLine({ figuresHeld, indexTrails }: LagStated): string[] {
+export function laterEventLine({ figuresHeld, indexTrails, balancesAsOf }: LagStated): string[] {
   if (figuresHeld) return ["- **Balances:** not read yet when this was copied"];
-  if (!indexTrails) return [];
+  if (!indexTrails)
+    return balancesAsOf
+      ? [
+          `- **Balances:** ${asOfWords(balancesAsOf)}; ${balancesAsOf.events ? "the latest interest may be" : "the Pool was not read, so interest since then is"} left out`,
+        ]
+      : [];
   return [`- **Balances:** ${laterEventWords("they", indexTrails)}`];
 }

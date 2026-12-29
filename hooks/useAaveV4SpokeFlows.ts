@@ -35,6 +35,9 @@ export interface AaveV4SpokeFlowsInput extends AaveV4LifetimeTotalsInput {
   priceBlock: number | null;
   /** Unix seconds the oracle read was taken. */
   priceReadAt: PricedAt;
+  /** Where today's balances come from: still being read, the spoke's read (or
+   *  a closed position's nothing), or the last event's. */
+  balances: "reading" | "read" | "event";
   /** The chain overlay answered and its shares equal the last events'. */
   sharesMatch: boolean;
   /** The position's events on this spoke, for the health view's reads. */
@@ -59,6 +62,7 @@ export function useAaveV4SpokeFlows({
   priceRead,
   priceBlock,
   priceReadAt,
+  balances,
   sharesMatch,
   historyComplete,
   events,
@@ -114,16 +118,16 @@ export function useAaveV4SpokeFlows({
   }, [reserves, prices]);
   const flowSeriesTimeline = useMemo(
     () =>
-      flowSeries
+      flowSeries && balances !== "reading"
         ? aaveV4FlowSeriesTimeline(
             flowSeries,
-            totals.unpricedSymbols.length === 0
+            balances === "read"
               ? aaveV4FlowLive(totals, reserves, (sym) => resolvePrice(sym, prices), priceBlock)
               : null,
             todayPrices,
           )
         : null,
-    [flowSeries, totals, todayPrices, reserves, prices, priceBlock],
+    [flowSeries, balances, totals, todayPrices, reserves, prices, priceBlock],
   );
   // The price chart's health view (ui-jobs 328, ruling 15).
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
@@ -147,6 +151,6 @@ export function useAaveV4SpokeFlows({
       }),
     [reserves, prices, past, priceRead, historyComplete, sharesMatch],
   );
-  const reading: FlowsRead = flowsFailed ? "failed" : flowSeries ? "done" : "reading";
+  const reading: FlowsRead = flowsFailed ? "failed" : flowSeries && balances !== "reading" ? "done" : "reading";
   return { totals, figures, holding, liqNet, read: reading, timeline: flowTimeline, past, interest };
 }

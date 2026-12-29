@@ -57,7 +57,7 @@ import { aaveV4PositionModal } from "@/lib/aave-v4/event-templates";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
-  accumProv,
+  lastBalanceProv,
   chainTruthProv,
   healthFactorProv,
   blendedLtProv,
@@ -115,16 +115,17 @@ function HeadlineUsd({ r }: { r: AaveV4UsdResult | null }) {
 /** A side holding one asset: its amount with its icon, and the USD line
  *  beneath in cents (the Liquity V2 headline). The amount is the spoke's
  *  balance where the chain read has landed (`chainBalances`), else the
- *  events' sum. */
+ *  last event's. */
 function oneAssetHead(
   leg: { symbol: string; amount: number },
   what: string,
   chainBalances: boolean,
+  asOf: AaveSpokeCardInfo["balancesAsOf"],
   r: AaveV4UsdResult | null,
 ): Pick<PositionCardHead, "value" | "usd"> {
   return {
     value: (
-      <Prov info={chainBalances ? chainTruthProv(what) : accumProv(what, { formula: "in − out" })}>
+      <Prov info={chainBalances ? chainTruthProv(what) : lastBalanceProv(what, asOf)}>
         <AssetAmount value={leg.amount} symbol={leg.symbol} />
       </Prov>
     ),
@@ -536,7 +537,7 @@ export function useAaveV4SpokeCardSlots({
           id: "supplied",
           label: "Supplied",
           ...(oneSupply
-            ? oneAssetHead(oneSupply, "Currently supplied", chainBalances, supplyR)
+            ? oneAssetHead(oneSupply, "Currently supplied", chainBalances, spoke.balancesAsOf, supplyR)
             : {
                 pending: isPending(supplyR),
                 assets: cluster(spoke.supplyingSymbols),
@@ -556,7 +557,7 @@ export function useAaveV4SpokeCardSlots({
           ...(spoke.collateralUnclear
             ? { value: null }
             : oneColl
-              ? oneAssetHead(oneColl, "Current collateral", chainBalances, collR)
+              ? oneAssetHead(oneColl, "Current collateral", chainBalances, spoke.balancesAsOf, collR)
               : {
                   pending: isPending(collR),
                   assets: cluster(spoke.supplyBreakdown.collateralSymbols),
@@ -567,7 +568,7 @@ export function useAaveV4SpokeCardSlots({
           id: "debt",
           label: CARD_VOCAB.debt,
           ...(oneDebt
-            ? oneAssetHead(oneDebt, "Current debt", chainBalances, debtR)
+            ? oneAssetHead(oneDebt, "Current debt", chainBalances, spoke.balancesAsOf, debtR)
             : {
                 pending: isPending(debtR),
                 assets: cluster(spoke.borrowingSymbols),

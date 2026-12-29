@@ -18,6 +18,8 @@
 // we parseFloat only here at serialization time (the render boundary), never at
 // the data boundary.
 
+import { aaveV4Held, aaveV4Owed } from "@/lib/aave-v4/last-balances";
+import { asOfWords } from "@/lib/shared/as-of";
 import { factorText } from "@/lib/shared/format-compact";
 import { aaveV4PeakState, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
@@ -130,15 +132,6 @@ function toNum(v: string | number | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Current net balance for a reserve: chain-state when present, else derived
- *  from lifetime flows (mirrors the economics band's fallback). */
-function netSupply(r: ReserveStats): number {
-  return r.currentSupplied ?? Math.max(0, r.supplied - r.withdrawn - r.liquidatedCollateral);
-}
-function netDebt(r: ReserveStats): number {
-  return r.currentBorrowed ?? Math.max(0, r.borrowed - r.repaid - r.liquidatedDebt);
-}
-
 export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   const { spokeName, wallet, card, generatedAt, page } = args;
   // Where the page draws its overview, that states the position.
@@ -156,8 +149,11 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
       `${said ? `${said} ` : ""}` +
       // A page without an overview works its counts and peaks out from its rows.
       `${!drawn && !whole ? `The counts and peaks cover the newest ${num(page.rows.length, 0)} events alone, and the interest is left out because it needs every event. ` : ""}` +
-      `Balances, prices, and health factor are live reads at generation time and ` +
-      `drift as the market and position change. Not financial advice.`,
+      (card.balancesAsOf && !card.isClosed && !card.openUnknown
+        ? `The spoke was not read: balances are ${asOfWords(card.balancesAsOf)}, the position's last event, and leave out ` +
+          `${card.balancesAsOf.basis === "chain" ? "interest since then" : "interest"}. Prices are live reads. Not financial advice.`
+        : `Balances, prices, and health factor are live reads at generation time and ` +
+          `drift as the market and position change. Not financial advice.`),
   );
   lines.push("");
 
@@ -188,7 +184,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
     // Its headlines total each side in dollars: the assets, and what each falls to.
     // Without the spoke's read a balance adds up the events, which takes all of them.
     const read = args.reserves.some((r) => r.currentSupplied != null || r.currentBorrowed != null);
-    if (!card.isClosed && !card.openUnknown && (whole || read)) lines.push(...assetsNow(args));
+    if (!card.isClosed && !card.openUnknown && (whole || read || card.balancesAsOf)) lines.push(...assetsNow(args));
   } else if (card.isClosed) {
     lines.push(...closedHeadlines(card));
   } else if (!card.openUnknown) {
@@ -345,7 +341,7 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
     out.push(...econ);
     if (balLines.length) {
       if (econ.length) out.push("");
-      out.push("**Current balances**");
+      out.push(`**${balancesHead(card)}**`);
       out.push(...balLines);
     }
     out.push("");
@@ -383,12 +379,16 @@ function collateralLiqPrices(card: AaveSpokeCardInfo, buf: ReturnType<typeof liq
   return out;
 }
 
-/** Current per-asset balances (token + USD), for assets with a live position. */
+/** The balances' heading: today's, or the last event's at its date. */
+const balancesHead = (card: AaveSpokeCardInfo): string =>
+  card.balancesAsOf ? `Balances ${asOfWords(card.balancesAsOf)}` : "Current balances";
+
+/** Per-asset balances (token + USD), for assets with a live position. */
 function balanceLines({ reserves, prices }: AaveV4SpokeMarkdownArgs): string[] {
   const balLines: string[] = [];
   for (const r of reserves) {
-    const s = netSupply(r);
-    const d = netDebt(r);
+    const s = aaveV4Held(r);
+    const d = aaveV4Owed(r);
     if (s <= 0.0001 && d <= 0.0001) continue;
     const price = resolvePrice(r.symbol, prices);
     const parts: string[] = [];
@@ -404,7 +404,7 @@ function balanceLines({ reserves, prices }: AaveV4SpokeMarkdownArgs): string[] {
 function assetsNow(args: AaveV4SpokeMarkdownArgs): string[] {
   const balances = balanceLines(args);
   return [
-    ...(balances.length ? ["## Current balances", ...balances, ""] : []),
+    ...(balances.length ? [`## ${balancesHead(args.card)}`, ...balances, ""] : []),
     ...collateralLiqPrices(args.card, liquidationBuffer(args.card)),
   ];
 }
