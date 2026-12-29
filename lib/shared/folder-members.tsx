@@ -54,7 +54,7 @@ import { mergeMembers } from "@/lib/shared/timeline-place";
 import { TRIES, type Asking } from "@/lib/api/fetch-patiently";
 import { useOnLeave } from "@/hooks/useOnLeave";
 import type { ReadWait } from "@/lib/shared/read-wait";
-import { canReplace, failedOf, MOST_MS, waitOf, type OutRead } from "@/lib/shared/waited-read";
+import { canReplace, failedOf, MOST_MS, waitOf, type OutRead, owes } from "@/lib/shared/waited-read";
 import { FolderRefusal, type FolderPageResult, type FolderPages } from "@/lib/api/fetch-timeline-folder";
 
 /** One family's own read. The provider stays family-agnostic; each page passes
@@ -265,24 +265,21 @@ export function FolderMembersProvider({
   const byId = useRef(new Map<string, FolderMembersState>());
   /** The reads not answered yet. */
   const out = useRef(new Map<string, Out>());
-  /** The links' reads that a history before this one was asked for. */
-  const links = useRef(new Set<Out>());
   const tipRef = useRef(tip);
   if (tipRef.current !== tip) {
     tipRef.current = tip;
     byId.current = new Map();
     // The new history's reads do not wait for the old one's.
-    // A link's event is still looked for.
-    for (const [key, r] of out.current) {
+    // A link's event is asked for again (`resolveEventKey`).
+    for (const r of out.current.values()) {
       r.pass();
-      if (key.startsWith("event:")) links.current.add(r);
-      else r.stop.abort();
+      r.stop.abort();
     }
     out.current = new Map();
   }
 
   useOnLeave(() => {
-    for (const r of [...out.current.values(), ...links.current]) r.stop.abort();
+    for (const r of out.current.values()) r.stop.abort();
   });
 
   const stay = useRef<{ el: Element; top: number } | null>(null);
@@ -355,6 +352,7 @@ export function FolderMembersProvider({
       const tell = () => void (mine() && isLate(id, side) && late(id, side));
       const got = turn.then((): Promise<T> => {
         if (wanted && !wanted()) throw new NotWanted();
+        r.stop.signal.throwIfAborted();
         r.begun = true;
         window.setTimeout(() => ((r.slow = true), mine() && late(id, side)), GROUP_WAIT_MS);
         const asking: Asking = {
@@ -383,7 +381,7 @@ export function FolderMembersProvider({
       try {
         const answer = await enqueue(id, undefined, r, (o) => readMembers({ ...ask, ...o }), wanted);
         // The history or its filter moved on: these are another list's members.
-        if (map !== byId.current || r.replaced) return answer;
+        if (map !== byId.current || r.replaced) return null;
         set(id, {
           status: "ready",
           events: answer.events,
@@ -415,6 +413,9 @@ export function FolderMembersProvider({
     },
     [readMembers, set, enqueue],
   );
+  /** The read of the history now shown. */
+  const nowRun = useRef(run);
+  nowRun.current = run;
 
   const api = useMemo<FolderMembersApi>(() => {
     if (!readMembers) return NO_FOLDERS;
@@ -493,9 +494,23 @@ export function FolderMembersProvider({
         // belongs to is precisely what is not known yet; re-keyed onto the
         // folder's own id once it is, so a later click on that folder reads
         // the same cached answer.
-        const answer = await run(`event:${eventKey}`, null, { event: eventKey, whole: true });
+        const key = `event:${eventKey}`;
+        if (owes(byId.current.get(key)?.wait)) return null;
+        let answer: FolderPageResult | null;
+        for (;;) {
+          const map = byId.current;
+          const r = outNow();
+          answer = await nowRun.current(key, null, { event: eventKey, whole: true }, undefined, r);
+          if (map === byId.current) break;
+          // The history changed under the read, and a folder's id is good only
+          // in the one that gave it. The server's wait still holds.
+          if (r.until > Date.now()) {
+            set(key, { status: "error", error: NOT_READ, again: true, wait: failedOf(null, r) });
+            return null;
+          }
+        }
         if (!answer?.folder) return null;
-        byId.current.delete(`event:${eventKey}`);
+        byId.current.delete(key);
         set(answer.folder.responseId, {
           status: "ready",
           events: answer.events,

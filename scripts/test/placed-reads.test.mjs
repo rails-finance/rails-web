@@ -386,3 +386,27 @@ test("leaving the page stops every read it made", opts, async () => {
   assert.equal(stopped.length, 3);
   await page.context().close();
 });
+
+test("a gap's wait holds after a filter is set and cleared", opts, async () => {
+  const { page, asked, asks, wire, gap } = await waiting(5000);
+  await page.evaluate(() => window.t.readOn());
+  await asks(1);
+  await asked[0].fulfill(LATER(3600));
+  await page.waitForFunction(() => window.t.gap().wait?.why === "spent");
+  await page.evaluate(() => window.t.type("a"));
+  await asks(2);
+  await asked[1].fulfill({ json: await wire(30, 50, { matching: { events: 21, before: 0 } }) });
+  await page.waitForFunction(() => window.t.shows().reach === "life");
+  // The unfiltered rows' wait holds for a card under the filter.
+  await page.evaluate(() => window.t.card(81));
+  await page.waitForTimeout(200);
+  assert.equal((await page.evaluate(() => window.t.cardAt())).wait?.why, "spent");
+  await page.evaluate(() => window.t.type("a"));
+  await page.waitForFunction(() => window.t.shows().filterKey === null);
+  await page.waitForTimeout(100);
+  assert.deepEqual([(await gap()).status, (await gap()).wait?.why], ["failed", "spent"]);
+  await page.evaluate(() => window.t.readOn());
+  await page.waitForTimeout(200);
+  assert.equal(asked.length, 2);
+  await page.context().close();
+});

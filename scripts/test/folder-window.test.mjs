@@ -1094,9 +1094,30 @@ test("a new history's reads do not wait for one still out from the old", { skip 
 test("a changed history stops a group's read, and leaving the page a link's too", { skip }, async () => {
   const { ctx, page } = await open({ count: 300 });
   const { changed, linked, left } = await page.evaluate(() => window.t.stops());
-  assert.deepEqual([changed, linked], [["a"], ["a"]]);
-  // The link's read was let go of with its history, and still has its answer to give.
-  assert.deepEqual(left, ["a", "e"]);
+  // The link's event is asked for again in the new history, and that read stops too.
+  assert.deepEqual(changed, ["a"]);
+  assert.deepEqual(linked, ["a", "e"]);
+  assert.deepEqual(left, ["a", "e", "e"]);
+  await ctx.close();
+});
+
+test("a link's event is found in the history shown, whichever was asked first", { skip }, async () => {
+  const { ctx, page } = await open({ count: 300 });
+  assert.deepEqual(await page.evaluate(() => window.t.linkMoves(false)), {
+    asked: 2,
+    early: null,
+    got: "new",
+    unread: false,
+    old: null,
+  });
+  // Not before the server's wait is over: the event is said to be unread.
+  assert.deepEqual(await page.evaluate(() => window.t.linkMoves(true)), {
+    asked: 1,
+    early: null,
+    got: null,
+    unread: true,
+    old: null,
+  });
   await ctx.close();
 });
 

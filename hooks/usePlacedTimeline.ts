@@ -340,6 +340,9 @@ export function usePlacedTimeline({
   // What each gap's read is at. A gap is named by its ends, so one that a read
   // narrowed is a new gap, and idle.
   const reads = useRef(new Map<string, GapRead>());
+  /** The last read of each list's gaps that ended on the server's wait: it holds
+   *  whichever list is shown. */
+  const owing = useRef(new Map<string, GapRead>());
   const heard = useRef(new Set<() => void>());
   const out = useRef(new Map<string, GapRead>());
   const events = useRef(new Map<string, { one: WaitedRead<PlaceAnswer<BaseActivityEvent> | null>; wait?: ReadWait }>());
@@ -380,6 +383,8 @@ export function usePlacedTimeline({
   const swap = useCallback((next: typeof view) => {
     beforeRows.current?.();
     reads.current.clear();
+    for (const r of owing.current.values())
+      if (r.key === (next?.key ?? null) && owes(r.wait)) reads.current.set(r.name, r);
     for (const r of out.current.values()) if (r.key !== (next?.key ?? null) && !r.others) r.stop.abort();
     setView(next);
   }, []);
@@ -413,6 +418,7 @@ export function usePlacedTimeline({
         const say = (status: GapStatus, wait?: ReadWait) => {
           mine.wait = wait;
           mine.status = status;
+          if (wait?.ended && owes(wait)) owing.current.set(name, mine);
           if (reads.current.get(gap) !== mine) return;
           if (status === "idle") reads.current.delete(gap);
           tell();
@@ -623,7 +629,7 @@ export function usePlacedTimeline({
               (("ordinal" in r.ask && r.ask.ordinal === number && !!r.ask.older) ||
                 (gap != null && r.name === keyOf(gap)));
             const over = [...out.current.values()].find(holds);
-            const read = over ?? [...reads.current.values()].find(holds);
+            const read = over ?? [...owing.current.values()].find((r) => holds(r) && owes(r.wait));
             const say = (wait: ReadWait | undefined) => {
               one.wait = wait;
               for (const h of one.heard) h();

@@ -220,6 +220,39 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     await rest();
     return { changed, linked, left: stopped };
   },
+  /** A link's event asked for as the history changes: the folder it is given, and
+   *  what is held of the one the old history had. `wait`, the server has asked
+   *  for one when it changes. */
+  async linkMoves(wait: boolean) {
+    const answers: ((id: string) => void)[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = ({ asking }: { asking?: { onWait?: (until: number) => void } }) =>
+      new Promise((go) => {
+        if (wait) asking?.onWait?.(Date.now() + 60_000);
+        answers.push((id) =>
+          go({ events: [], folder: { ...folderOf([member(1), member(2)]), responseId: id as never } }),
+        );
+      });
+    const draw = (tip: string) =>
+      flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip, children: h(Row) } as never)));
+    const rest = () => new Promise((r) => setTimeout(r, 50));
+    draw("one");
+    let got: string | null | undefined;
+    void api!.resolveEventKey("e").then((id) => (got = id));
+    await rest();
+    draw("two");
+    answers[0]("old");
+    await rest();
+    const early = got ?? null;
+    answers[1]?.("new");
+    await rest();
+    if (wait) await api!.resolveEventKey("e");
+    const said = { got: got ?? null, unread: api!.eventUnread("e"), old: api!.stateOf("old" as never)?.status ?? null };
+    root.render(null);
+    return { asked: answers.length, early, ...said };
+  },
   /** Three groups asked for at once, the second left before its turn and asked
    *  for again: the order they were read in, and the most read at one time. */
   async turns() {
