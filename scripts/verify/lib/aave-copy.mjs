@@ -10,12 +10,17 @@ export const copySizes = (events) => [50, 40, 30, 20].map((most) => Math.min(mos
 
 /** `listed` and `events` are the timeline heading's two counts, `rows` each
  *  row's number (null where it prints none); `notes` is the count in the head,
- *  `notesListed` and `notesOf` what the notes' section says it lists. */
+ *  `notesListed` and `notesOf` what the notes' section says it lists, and
+ *  `receipts` the later end of each note there: a read at the head (`live`), or
+ *  the block of the reserve's log. */
 export function readAaveCopy(md) {
   const recent = /^## Recent activity \((?:last )?([\d,]+) of ([\d,]+) events?,/m.exec(md);
   const whole = /^## Activity timeline \(([\d,]+) events?,/m.exec(md);
   const notes = number(/\*\*Market notes:\*\*\s*([\d,]+)/.exec(md)?.[1]);
   const section = md.includes("## Market notes");
+  const receipts = [
+    ...md.matchAll(/^- Receipt: rate after the position's own action: .*?; (rate [^:]*): .*? at block (\d+)/gm),
+  ];
   const newest = /^The newest ([\d,]+) of ([\d,]+) notes are listed\.$/m.exec(md);
   return {
     listed: number(recent?.[1] ?? whole?.[1]),
@@ -26,6 +31,6 @@ export function readAaveCopy(md) {
     // With no such sentence it lists them all.
     notesListed: number(newest?.[1]) ?? (section ? notes : null),
     notesOf: number(newest?.[2]) ?? (section ? notes : null),
-    receipts: (md.match(/^- Receipt: rate after the position's own action/gm) ?? []).length,
+    receipts: receipts.map((m) => ({ live: m[1] === "rate now", block: Number(m[2]) })),
   };
 }

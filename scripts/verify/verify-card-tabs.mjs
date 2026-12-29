@@ -48,8 +48,11 @@
 // Each part has a time limit, and a part past it fails, saying what it waited on.
 //
 // Run:  BASE=http://localhost:3011 node scripts/verify/verify-card-tabs.mjs
-//       PARTS=fixtures reads the two sample pages alone, PARTS=live the pane's.
+//       PARTS=fixtures reads the two sample pages alone, PARTS=live the pane's,
+//       PARTS=liquity-v2,ebisu those subjects' (or aave-v3, spark). Production
+//       serves no sample page: against it, run the live ones.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
@@ -74,6 +77,7 @@ const TRADE = {
  *  for each part the event's sheet states something of. */
 const PANE_SUBJECTS = [
   {
+    part: "liquity-v2",
     name: "Liquity V2 Trove …870154",
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
     id: "0x6b124d875bcd9a5ba55e9cc18a91268b8239444d057192d65b7e8f97cb1cf506_157",
@@ -82,6 +86,7 @@ const PANE_SUBJECTS = [
     map: true,
   },
   {
+    part: "ebisu",
     name: "Ebisu WBTC …647638",
     path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
     id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
@@ -89,6 +94,7 @@ const PANE_SUBJECTS = [
     figureTabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   {
+    part: "aave-v3",
     name: "Aave V3 0xc593…5948",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
@@ -96,6 +102,7 @@ const PANE_SUBJECTS = [
     figureTabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   {
+    part: "spark",
     name: "SparkLend 0x0298…ad71",
     path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
     id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
@@ -113,20 +120,31 @@ const CELL = "[data-figure]";
 const landing = (s) => `${s.path}${s.path.includes("?") ? "&" : "?"}at=${encodeURIComponent(s.id)}`;
 const rowSel = (id) => `[data-event-id="${id}"]`;
 
-/** `PARTS=fixtures` reads the sample pages, `PARTS=live` the live ones; unset, both. */
+/** `PARTS=fixtures` reads the sample pages, `PARTS=live` the live ones, and a
+ *  live subject's name that one; unset, all. */
 const PARTS = process.env.PARTS ? process.env.PARTS.split(",").map((x) => x.trim()) : null;
 const inPart = (part) => !PARTS || PARTS.includes(part);
+const PART_NAMES = ["fixtures", "live", ...PANE_SUBJECTS.map((s) => s.part)];
+for (const p of PARTS ?? []) if (!PART_NAMES.includes(p)) throw new Error(`PARTS: ${p} is none of ${PART_NAMES}`);
+
+/** A live subject's limit at one width. Two subjects at two widths come to 800
+ *  seconds, under run-all.mjs's cap for one part (900). */
+const LIVE_SECONDS = 200;
 
 let checked = 0;
 let failures = 0;
-/** What the run waits on, for a part stopped at its limit. */
-let waitingOn = "";
-/** The part running, its open context, and whether its limit passed. */
-let current = null;
+/** The part a check or a wait belongs to: `{ ctx, stopped, waitingOn }`. Each
+ *  part's code carries its own, so one still running past its limit neither
+ *  counts nor speaks for the part after it. */
+const parts = new AsyncLocalStorage();
+/** Names what the part waits on next, for its limit to say. */
+const waitFor = (what) => {
+  parts.getStore().waitingOn = what;
+};
 function check(name, ok, detail = "") {
   // A part stopped at its limit goes on to its end with its page closed: what
   // it finds there says nothing.
-  if (current?.stopped) return false;
+  if (parts.getStore()?.stopped) return false;
   checked += 1;
   if (!ok) failures += 1;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
@@ -136,11 +154,9 @@ function check(name, ok, detail = "") {
 /** Run one part, for `seconds` at most. Past that its page is closed and the
  *  part fails with what it was waiting on. */
 async function part(name, seconds, run) {
-  const mine = { ctx: null, stopped: false };
-  current = mine;
-  waitingOn = "the page to open";
+  const mine = { ctx: null, stopped: false, waitingOn: "the page to open" };
   let timer;
-  const done = run().then(
+  const done = parts.run(mine, run).then(
     () => null,
     (err) => String(err?.message ?? err).split("\n")[0],
   );
@@ -149,11 +165,10 @@ async function part(name, seconds, run) {
   });
   const got = await Promise.race([done, late]);
   clearTimeout(timer);
-  if (got === "late") check(`${name}: stopped after ${seconds} seconds`, false, `waiting on ${waitingOn}`);
-  else if (got) check(`${name}: ran to its end`, false, `${got}, waiting on ${waitingOn}`);
   mine.stopped = true;
+  if (got === "late") check(`${name}: stopped after ${seconds} seconds`, false, `waiting on ${mine.waitingOn}`);
+  else if (got) check(`${name}: ran to its end`, false, `${got}, waiting on ${mine.waitingOn}`);
   await mine.ctx?.close().catch(() => {});
-  await Promise.race([done, new Promise((r) => setTimeout(r, 10_000).unref())]);
 }
 
 const browser = await chromium.launch();
@@ -164,7 +179,10 @@ async function open(width, path, { touch = false, figuresFirst = false } = {}) {
     hasTouch: touch,
     isMobile: touch,
   });
-  current.ctx = ctx;
+  const mine = parts.getStore();
+  mine.ctx = ctx;
+  // Its limit passed while the context was opening: `part` had none to close.
+  if (mine.stopped) await ctx.close();
   if (figuresFirst)
     await ctx.addInitScript(() => {
       try {
@@ -182,7 +200,7 @@ async function open(width, path, { touch = false, figuresFirst = false } = {}) {
 
 /** Wait for the row's opened card to draw its strip. */
 async function waitStrip(row, timeout = 60000) {
-  waitingOn = "the opened card's tab strip";
+  waitFor("the opened card's tab strip");
   return row
     .locator("[data-card-tab]")
     .first()
@@ -236,12 +254,14 @@ const textLeft = (loc) =>
     })
     .catch(() => null);
 
-const figuresDrawn = (scope) =>
-  scope
+const figuresDrawn = (scope) => {
+  waitFor("the card's figures");
+  return scope
     .locator(CELL)
     .first()
     .waitFor({ state: "attached", timeout: 15000 })
     .catch(() => {});
+};
 
 if (inPart("fixtures")) {
   const s = REDEEMER;
@@ -280,7 +300,7 @@ if (inPart("fixtures")) {
       !!st && st.t3 && st.figures === 0,
       JSON.stringify(st && { t3: st.t3, figures: st.figures }),
     );
-    waitingOn = "the Figures tab";
+    waitFor("the Figures tab");
     const moved = await showCardTab(row, "figures");
     await figuresDrawn(row);
     const fig = await readStrip(row).catch(() => null);
@@ -296,12 +316,12 @@ if (inPart("fixtures")) {
   await part(`a. ${s.name}'s card @390`, 120, async () => {
     const { page, errors } = await open(390, landing(s), { touch: true });
     const row = page.locator(rowSel(s.id)).first();
-    waitingOn = "the event's row";
+    waitFor("the event's row");
     const toggle = row.locator("[data-spine-toggle]").first();
     await toggle.waitFor({ state: "attached", timeout: 60000 }).catch(() => {});
     // Below 640px the opened card's panel is in the event drawer.
     const drawer = page.locator("[data-event-drawer]").first();
-    waitingOn = "the event drawer";
+    waitFor("the event drawer");
     for (let i = 0; i < 5 && (await drawer.locator(CARD_TAB_OPEN).count()) === 0; i++) {
       await toggle.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
       await toggle.tap({ timeout: 3000 }).catch(() => {});
@@ -333,7 +353,7 @@ if (inPart("fixtures")) {
     );
     const b = page.locator(rowSel(bId)).first();
     const head = b.locator('[data-anatomy~="T1"] [data-row-control][role="button"]').first();
-    waitingOn = "the second card to open";
+    waitFor("the second card to open");
     for (
       let i = 0;
       i < 4 && (await head.getAttribute("aria-expanded", { timeout: 5000 }).catch(() => null)) !== "true";
@@ -391,7 +411,7 @@ if (inPart("fixtures")) {
   // ── d: the event page stands the explanation above the figures, no strip ───
   await part("d. the event page", 90, async () => {
     const { page, errors } = await open(1280, TRADE.path);
-    waitingOn = "the event page's figures";
+    waitFor("the event page's figures");
     await page
       .locator(`[data-anatomy~="T2"] ${CELL}`)
       .first()
@@ -426,7 +446,7 @@ if (inPart("fixtures")) {
 // ── p, q: the pane's tabs beside the timeline ────────────────────────────
 async function paneTabs(s, width) {
   const { page, errors } = await open(width, landing(s), { touch: width < 640 });
-  waitingOn = "the event's row, to select it";
+  waitFor("the event's row, to select it");
   const selected = await selectRow(page, s.id, { timeout: 60000 });
   if (!check(`p. ${s.name} @${width}: a press on the row selects it in the pane`, selected)) return;
   /** What the pane shows for the event `id`. Its cards are all in the DOM, the
@@ -509,7 +529,7 @@ async function paneTabs(s, width) {
     );
   };
   const said = (r) => JSON.stringify(r && { ...r, tabs: r.tabs.map((t) => t.text) });
-  waitingOn = "the event's figures in the pane";
+  waitFor("the event's figures in the pane");
   await openPaneTab(page, "explanation");
   await paneReadLands(page, s.id);
   await paneBody(page, "figures", s.id)
@@ -543,7 +563,7 @@ async function paneTabs(s, width) {
     said(over),
   );
   for (const part of want.slice(1).map((t) => PART_OF[t])) {
-    waitingOn = `the ${part} tab`;
+    waitFor(`the ${part} tab`);
     const pressed = await openFigureTab(page, part);
     const r = await readPane(s.id).catch(() => null);
     check(
@@ -563,7 +583,7 @@ async function paneTabs(s, width) {
   }
   // At 390 the chart has no tab: `tabsOk` reads it over the row.
   if (!phone) {
-    waitingOn = "the Chart tab";
+    waitFor("the Chart tab");
     await openPaneTab(page, "chart");
     const chart = await readPane(s.id).catch(() => null);
     check(
@@ -572,9 +592,10 @@ async function paneTabs(s, width) {
       said(chart),
     );
   }
+  waitFor("the Figures tab, then its Debt tab");
   await openPaneTab(page, "figures");
   await openFigureTab(page, "debt");
-  waitingOn = "another event's figures";
+  waitFor("another event's figures");
   const other = await page
     .locator("[data-event-id]:has([data-pane-card])")
     .evaluateAll((els, id) => els.map((e) => e.getAttribute("data-event-id")).find((x) => x !== id) ?? null, s.id);
@@ -599,9 +620,9 @@ async function paneTabs(s, width) {
   );
   check(`p. ${s.name} @${width}: no page error`, errors.length === 0, errors.join("; "));
 }
-if (inPart("live"))
-  for (const s of PANE_SUBJECTS)
-    for (const width of [1280, 390]) await part(`p. ${s.name} @${width}`, 240, () => paneTabs(s, width));
+for (const s of PANE_SUBJECTS)
+  if (inPart("live") || inPart(s.part))
+    for (const width of [1280, 390]) await part(`p. ${s.name} @${width}`, LIVE_SECONDS, () => paneTabs(s, width));
 
 await browser.close();
 console.log(

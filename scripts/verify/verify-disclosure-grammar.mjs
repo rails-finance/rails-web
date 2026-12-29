@@ -14,7 +14,7 @@
 // after its heading, no ⋮, the position card's price strip and no card
 // chevron. An Aave V4 position on the main spoke: its card's liquidation row.
 // A card opened in place (its tools, number column, Explanation | Figures
-// strip, event ⋮, T6 and the tools' reveal: 2d to 2h, 4a to 4e, 5l, 5m, 5o,
+// strip, event ⋮ and the tools' reveal: 2d to 2h, 4a to 4d, 5l, 5m, 5o,
 // 5q) is read by verify-cards-in-place.mjs, on a redeemer's sample page.
 // Aave V3 on Ethereum, SparkLend, Fluid, Ebisu, Asymmetry and PWN, whose
 // pages have the pane too: a row's word alone, as the Liquity V2 Trove's.

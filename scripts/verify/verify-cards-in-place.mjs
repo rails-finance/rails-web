@@ -21,6 +21,7 @@
 //           shown at once on keyboard focus.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-cards-in-place.mjs
+//       against a dev server or preview: production serves no sample page.
 
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";

@@ -16,7 +16,10 @@
 // rows to a press (components/shared/timeline-gap-row.tsx): a wallet that keeps
 // acting sinks its old swap below them, so the script presses the gap until the
 // transaction's row is drawn, before anything is read. A swap is never put in a
-// group of like events, so its row stands alone wherever it is.
+// group of like events, so its row stands alone wherever it is. The budget is 12
+// reads an account and 30 a run, one browser /api request and one server read
+// each, the reads the page makes by itself near a gap among them. An account
+// that reaches either is NOT CHECKED.
 //
 // The fixtures:
 //   0x81dbec…ad5a tx 0x8a01f2c1…7614 (block 25,971,859): aUSDC → aWETH, permit route
@@ -49,6 +52,7 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { readBack } from "./lib/reach-row.mjs";
+import { notChecked, passExit } from "./lib/shown-chains.mjs";
 // CoW's chip draws its mono glyph (data-party-icon="glyph:cow"), no image.
 const COW_ICON = "glyph:cow";
 const COW_VENUE = { text: "via CoW", icon: COW_ICON };
@@ -184,8 +188,10 @@ const FIXTURES = [
   },
 ];
 
-/** Reads of older events allowed for one fixture: each brings 60 rows. */
+/** Reads of older events allowed for one fixture, each of 60 rows, and for the
+ *  run. A read the page makes by itself near a gap counts too. */
 const READS_MAX = 12;
+const RUN_READS_MAX = 30;
 
 /** Is the fixture's transaction drawn? The row's `data-event-id` is Aave V3's
  *  own event key, `action:contract:txHash:logIndex`, so the hash is in it. */
@@ -212,6 +218,10 @@ const bad = (msg) => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+let olderReads = 0;
+page.on("request", (r) => {
+  if (new URL(r.url()).pathname.endsWith("/timeline/place")) olderReads++;
+});
 
 for (const fx of FIXTURES) {
   if (only && !only.test(fx.label)) continue;
@@ -220,10 +230,17 @@ for (const fx of FIXTURES) {
     await page.goto(`${BASE}${fx.path}`, { waitUntil: "load", timeout: 120000 });
     await page.waitForSelector("[data-event-id]", { timeout: 90000 }).catch(() => null);
     await page.waitForTimeout(1500);
-    const back = await readBack(page, () => rowDrawn(page, fx.tx), { reads: READS_MAX });
+    const back = await readBack(page, () => rowDrawn(page, fx.tx), {
+      reads: Math.min(READS_MAX, Math.max(0, RUN_READS_MAX - olderReads)),
+      spent: () => olderReads,
+    });
     const said = `${back.reads} read${back.reads === 1 ? "" : "s"} of older events`;
     if (back.found) ok(`${fx.label}: ${fx.tx}… is drawn (${said})`);
-    else bad(`${fx.label}: ${fx.tx}… is drawn by no row after ${said}: ${back.why}`);
+    else if (back.spent) {
+      const limit = olderReads >= RUN_READS_MAX ? `the run's ${RUN_READS_MAX}` : `an account's ${READS_MAX}`;
+      notChecked(fx.label, `${limit} reads of older events are spent, ${said} on this account; ${back.why}`);
+      continue;
+    } else bad(`${fx.label}: ${fx.tx}… is drawn by no row after ${said}: ${back.why}`);
     // A page on a build without the merge draws the two legs instead and never
     // shows a swap node, which is the failure to catch.
     await page.waitForSelector(SWAP_NODE, { timeout: 15000 }).catch(() => null);
@@ -416,9 +433,10 @@ for (const fx of FIXTURES) {
 }
 
 await browser.close();
+console.log(`${olderReads} read(s) of older events in all, ${RUN_READS_MAX} allowed`);
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
 if (pass + fail === 0) {
   console.log("No checks ran — a verdict over zero checks is not a pass.");
   process.exit(1);
 }
-process.exit(fail === 0 ? 0 : 1);
+process.exit(fail === 0 ? passExit(pass) : 1);

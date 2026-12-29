@@ -92,7 +92,12 @@ test("a history past 1,000 events: its rows, their numbers and the newest notes 
   const got = readAaveCopy(md);
   assert.deepEqual([got.listed, got.events], [50, 1_150]);
   assert.deepEqual(got.rows, numbered(1_101, 1_150));
-  assert.deepEqual([got.notes, got.notesListed, got.notesOf, got.receipts], [113, 6, 113, 6]);
+  assert.deepEqual([got.notes, got.notesListed, got.notesOf, got.receipts.length], [113, 6, 113, 6]);
+  // Each ends at the block of its own event's reading, the newest six.
+  assert.deepEqual(
+    got.receipts,
+    numbered(1_145, 1_150).map((n) => ({ live: false, block: 20_000_000 + (n - 1) * 10 - 5 })),
+  );
 });
 
 test("a copy kept under 40 KB lists fewer rows, one of the sizes allowed", () => {
@@ -106,6 +111,22 @@ test("a short history and few notes: every row and note is listed, with no sente
   assert.doesNotMatch(md, /notes are listed/);
   const got = readAaveCopy(md);
   assert.deepEqual([got.listed, got.events, got.rows], [12, 12, numbered(1, 12)]);
-  assert.deepEqual([got.notes, got.notesListed, got.notesOf, got.receipts], [3, 3, 3, 3]);
+  assert.deepEqual([got.notes, got.notesListed, got.notesOf, got.receipts.length], [3, 3, 3, 3]);
   assert.deepEqual([...new Set(copySizes(12))], [12]);
+});
+
+test("a live note's later end is told from a historical one's", () => {
+  const receipt = (later) =>
+    `- Receipt: rate after the position's own action: the reserve's log at block 7, tx 0x1, log 2; ${later}.`;
+  const got = readAaveCopy(
+    [
+      receipt("rate before the position's next event: its ReserveDataUpdated at block 9, tx 0x2, log 3"),
+      receipt("rate now: the Pool's getReserveData, read live at block 12"),
+    ].join("\n\n"),
+  );
+  assert.deepEqual(got.receipts, [
+    { live: false, block: 9 },
+    { live: true, block: 12 },
+  ]);
+  assert.equal(got.listed, null);
 });

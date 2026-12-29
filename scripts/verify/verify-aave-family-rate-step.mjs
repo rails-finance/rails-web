@@ -1005,8 +1005,23 @@ for (const p of PAGES) {
   // The section lists the newest few of many notes, and says so.
   check(
     `8a. the Market notes section says how many of the ${total} it lists, with a receipt each`,
-    copy.section && copy.notesOf === total && copy.notesListed > 0 && copy.receipts === copy.notesListed,
-    `${copy.notesListed} of ${copy.notesOf} said, ${copy.receipts} receipt line(s)`,
+    copy.section && copy.notesOf === total && copy.notesListed > 0 && copy.receipts.length === copy.notesListed,
+    `${copy.notesListed} of ${copy.notesOf} said, ${copy.receipts.length} receipt line(s)`,
+  );
+  // The live notes come last, after the historical ones by the event they end
+  // at. A historical note's later end lies between its own two events, and no
+  // two stretches overlap, so the block says which stretch it is.
+  const pastListed = copy.receipts.filter((r) => !r.live);
+  const newestPast = pastListed.length
+    ? [...exp.historical].sort((a, b) => a.to - b.to || a.from - b.from).slice(-pastListed.length)
+    : [];
+  check(
+    "8d. the notes listed are the newest: every live one it has room for, then the latest historical ones",
+    copy.receipts.length > 0 &&
+      copy.receipts.length - pastListed.length === Math.min(exp.above.length, copy.receipts.length) &&
+      newestPast.length === pastListed.length &&
+      pastListed.every((r, i) => r.block >= newestPast[i].from && r.block <= newestPast[i].to),
+    `${copy.receipts.length - pastListed.length} live of ${exp.above.length}; historical to ${pastListed.map((r) => blk(r.block)).join(", ") || "none"}, wanted up to ${newestPast.map((n) => blk(n.to)).join(", ") || "none"}`,
   );
   check(
     "8b. the section's receipts name both as-of rules in words",
@@ -1028,8 +1043,8 @@ for (const p of PAGES) {
   const annotations = (md.match(/market note: the \w+ (?:borrow|supply) rate was /g) ?? []).length;
   check(
     `8c. the timeline table annotates every note anchored inside the exported slice (${wantAnnotations} of ${exp.historical.length})`,
-    annotations === wantAnnotations,
-    `${annotations} annotation(s)`,
+    copy.listed != null && annotations === wantAnnotations,
+    copy.listed == null ? "the heading states no count" : `${annotations} annotation(s)`,
   );
 }
 

@@ -129,6 +129,12 @@ const SPLIT = {
   // Its fixture pages apart from its live ones, so a live page slow to answer
   // cannot run the fixtures out of time (the dry pass of 24 Dec 2026).
   "verify-disclosure-grammar.mjs": { env: "PARTS", parts: [["fixtures"], ["live"]] },
+  // Two of its four live subjects a part: each part's own time limits come to
+  // less than the cap, so the script says what it waited on before the cap stops it.
+  "verify-card-tabs.mjs": {
+    env: "PARTS",
+    parts: [["fixtures"], ["liquity-v2", "ebisu"], ["aave-v3", "spark"]],
+  },
   "verify-receipt-inputs.mjs": {
     env: "PAGES",
     parts: [
@@ -426,6 +432,13 @@ const CHAIN_OF = {
 for (const [file, chain] of Object.entries(CHAIN_OF))
   if (!shownChain(chain) && !SKIPS[file]) SKIPS[file] = pausedReason(`every page and read is on chain ${chain}`);
 
+// The sample pages are served by a dev server and by preview (railFixturesAllowed,
+// lib/shared/rail-map/fixture.ts), never by production.
+const NO_SAMPLES = /^https:\/\/(www\.)?rails\.finance(\/|$)/.test(BASE)
+  ? "reads sample pages alone (?fixture=), which production does not serve"
+  : null;
+if (NO_SAMPLES) SKIPS["verify-cards-in-place.mjs"] = NO_SAMPLES;
+
 // The checks with no server, browser or network run on every change (lib/in-npm-test.mjs).
 for (const file of IN_NPM_TEST)
   if (!SUITE_TOO.includes(file)) SKIPS[file] = "runs in `npm test` (scripts/test/replays.test.mjs)";
@@ -477,6 +490,7 @@ function jobsFor(file) {
       label: `${file} [${part.join(",")}]`,
       env: { [split.env]: part.join(",") },
       ...(paused ? { skip: pausedReason(`every fixture in this part is on chain ${chains[0]}`) } : {}),
+      ...(NO_SAMPLES && split.env === "PARTS" && part.join() === "fixtures" ? { skip: NO_SAMPLES } : {}),
     };
   });
 }
