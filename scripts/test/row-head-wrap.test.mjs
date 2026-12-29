@@ -1,6 +1,7 @@
 // A timeline row's word from 640px keeps clear of the row's date, whatever its
 // length (ui-jobs 1115): it wraps where the line is short. Lido's saved history
-// is drawn (lido-history.dom.tsx) with a long word in a row's head. Skipped
+// is drawn (lido-history.dom.tsx) with a long word in a row's head. A head of two
+// clauses takes the line under the word at the row's whole width (ui-jobs 1309). Skipped
 // without a launchable Chromium, a failure with REQUIRE_BROWSER=1.
 // Run: npm test
 import test from "node:test";
@@ -33,5 +34,23 @@ test("a row's long word wraps before the row's date", async (t) => {
       word.right <= date.left,
       `the word ends at ${word.right}, the date starts at ${date.left}, at ${width}px`,
     );
+  }
+  for (const width of [640, 768, 1023]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [date, head, row] = await page.evaluate(() => {
+      const word = document.querySelector("[data-t1-head]:has([data-t1-word])");
+      const head = word.nextElementSibling;
+      head.innerHTML = '<span data-head-clause="">Trove 963000…0003</span><span data-head-clause="">at 0.70%</span>';
+      return [
+        word.closest(".evt-row").querySelector("[data-spine-wide-stamp] > *"),
+        head,
+        word.closest(".spine-t1"),
+      ].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { top: r.top, right: r.right, bottom: r.bottom };
+      });
+    });
+    assert.ok(head.top >= date.bottom, `the clauses start under the date at ${width}px`);
+    assert.ok(Math.abs(head.right - row.right) <= 1, `the clauses have the row's width at ${width}px`);
   }
 });
