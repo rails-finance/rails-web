@@ -88,7 +88,7 @@ export function PhoneHeading<T>({
     <DataTableHeader
       data-phone-col={id}
       align={right ? "right" : "left"}
-      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} [&_button]:h-11`}
+      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} [&_button]:py-3.5`}
       sort={sort}
       after={sort && tip ? <HeadingMark text={label} tip={tip} /> : undefined}
       label={
