@@ -215,7 +215,14 @@ function StabilityPoolCard({ data, readBy }: { data: LiquityV1SystemChainRespons
         </Stat>
         <Stat label="Against system debt">
           {coverage != null ? (
-            <Prov {...figureReceipt(stampServerRead(spCoverageProv(), readBy), coverage)}>{ratio(coverage)}</Prov>
+            <Prov
+              {...figureReceipt(
+                stampServerRead(spCoverageProv({ deposits: data.spDeposits, debt: data.systemDebt }), readBy),
+                coverage,
+              )}
+            >
+              {ratio(coverage)}
+            </Prov>
           ) : (
             "—"
           )}
@@ -330,7 +337,7 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
           ) : (
             <Prov
               {...readReceipt(
-                stampServerRead(queueDebtTotalProv(), readBy),
+                stampServerRead(queueDebtTotalProv(data.queue.length), readBy),
                 data.queueDebtTotal,
                 data.exact?.queueDebtTotal,
               )}
@@ -355,7 +362,7 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
           {belowMinimum == null ? (
             "—"
           ) : (
-            <Prov info={stampServerRead(queueBelowMinimumProv(), readBy)}>
+            <Prov info={stampServerRead(queueBelowMinimumProv(belowMinimum, data.queue.length), readBy)}>
               <span className={belowMinimum > 0 ? "text-red-500" : undefined}>{belowMinimum}</span>
             </Prov>
           )}

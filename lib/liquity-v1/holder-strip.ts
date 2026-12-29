@@ -25,6 +25,7 @@ import type { LiquityV1DepositRow } from "@/lib/sources/api/liquity-v1-sp";
 import type { LiquityV1StakeRow } from "@/lib/sources/api/liquity-v1-staking";
 import { formatNumber } from "@/lib/utils/format";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
+import { sumRows } from "@/lib/shared/sum-receipt";
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL, LIQUITY_V1_ADDRESSES } from "./asset-catalog";
 import { big, units } from "./sp-math";
 import { kindsLine } from "@/lib/liquity/holder-deposits";
@@ -61,14 +62,20 @@ function trovesLine(t: { open: number; closed: number; liquidated: number }): st
   return `${head}${closed}${liq}.`;
 }
 
-const sumProv = (summary: string, via: string, contract: Provenance["contract"], formula: string): Provenance => ({
+/** `working`: a sum's formula and its rows, or the rule of a figure read as it is. */
+const legProv = (
+  summary: string,
+  via: string,
+  contract: Provenance["contract"],
+  working: Pick<Provenance, "formula" | "inputs" | "rule">,
+): Provenance => ({
   kind: "chain",
   pclass: "indexed",
   verify: { kind: "recompute", text: "Add the figure on each open card under this strip." },
   summary,
   contract,
   via,
-  formula,
+  ...working,
 });
 
 /** Build the strip for a wallet search's Troves, deposit and stake. A kind
@@ -130,6 +137,11 @@ export function liquityV1HolderStrip(
   }
 
   const legs: HolderLeg[] = [];
+  const trovesAdded = sumRows({
+    events: openTroves.length,
+    of: "open Troves",
+    within: "each as of its last event",
+  });
   const coll = openTroves.reduce((s, t) => s + t.collateral, 0);
   if (coll > 0) {
     legs.push({
@@ -139,11 +151,11 @@ export function liquityV1HolderStrip(
       approx: false,
       tip: LEG_TIP.collateral,
       figure: { amount: coll, tokens: [{ symbol: COLLATERAL_SYMBOL, address: COLLATERAL_ADDRESS }], usd: null },
-      prov: sumProv(
+      prov: legProv(
         "All the ETH the wallet's open Troves hold: the sum of each Trove's collateral, from the index. Redistribution gains since each Trove's last event are not in it.",
         `${TROVES_VIA} · Σ collateral over the open rows`,
         TROVE_MANAGER,
-        "Σ collateral over the wallet's open Troves",
+        { formula: "Σ collateral over the wallet's open Troves", inputs: trovesAdded },
       ),
     });
   }
@@ -171,11 +183,11 @@ export function liquityV1HolderStrip(
       approx: false,
       tip: LEG_TIP.debt,
       figure: { amount: debt, tokens: [{ symbol: DEBT_SYMBOL }], usd: receipt.usd, usdProv: receipt.prov },
-      prov: sumProv(
+      prov: legProv(
         "All the LUSD the wallet's open Troves owe: the sum of each Trove's debt, from the index. Liquity V1 charges no interest; redistributed debt since each Trove's last event is not in it.",
         `${TROVES_VIA} · Σ debt over the open rows`,
         TROVE_MANAGER,
-        "Σ debt over the wallet's open Troves",
+        { formula: "Σ debt over the wallet's open Troves", inputs: trovesAdded },
       ),
     });
   }
@@ -189,11 +201,11 @@ export function liquityV1HolderStrip(
       approx: true,
       tip: LEG_TIP.deposit,
       figure: { amount: deposit, tokens: [{ symbol: DEBT_SYMBOL }], usd: null },
-      prov: sumProv(
+      prov: legProv(
         "The LUSD the wallet's deposit held at its last deposit, withdrawal or claim, from the index. Liquidations since then burn part of it; the deposit's page reads the pool at the latest block.",
         `${DEPOSIT_VIA} · deposit`,
         POOL,
-        "deposit at the last deposit, withdrawal or claim",
+        { rule: "The index's record of the deposit after its last event." },
       ),
     });
   }
@@ -207,11 +219,11 @@ export function liquityV1HolderStrip(
       approx: false,
       tip: LEG_TIP.stake,
       figure: { amount: stake, tokens: [{ symbol: "LQTY" }], usd: null },
-      prov: sumProv(
+      prov: legProv(
         "The LQTY the wallet has staked, from the index: the stake its last event left, which LQTYStaking's stakes(staker) holds until the next.",
         `${STAKE_VIA} · stake`,
         STAKING,
-        "stake at the last event",
+        { rule: "The index's record of the stake after its last event." },
       ),
     });
   }
