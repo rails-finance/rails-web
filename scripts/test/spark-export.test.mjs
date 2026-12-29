@@ -69,4 +69,7 @@ test("a copy with room for less lists the newest rows and notes, and says how ma
   assert.ok(rows < 50, `${rows} rows`);
   assert.match(md, new RegExp(`The newest ${rows} of 60 notes are listed\\.`));
   assert.ok(Buffer.byteLength(md) < 40_000, `${Buffer.byteLength(md)} bytes`);
+  const all = sparkPositionToMarkdown({ ...args, notes: notes.slice(0, 5), most: 50 });
+  assert.match(all, /^## Market notes$/m);
+  assert.doesNotMatch(all, /notes are listed/);
 });
