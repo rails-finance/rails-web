@@ -3240,7 +3240,8 @@ table.dt-stacked.dt-compact {
   .dt-phone-scroll :is(.dt-phone-pin, [data-reveal-tip]):has([data-reveal-tip-bubble]) {
     z-index: 30;
   }
-  .dt-phone-scroll:is([data-pressing], :has([data-reveal-tip-bubble]))::after {
+  .dt-phone-scroll[data-pressing]::after,
+  .dt-phone-scroll:has([data-reveal-tip-bubble])::after {
     opacity: 0;
   }
 }

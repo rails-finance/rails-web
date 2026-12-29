@@ -305,6 +305,18 @@ test("a finger's press on a row answers, and a swipe or a scroll does not", asyn
   await touch("touchEnd");
   await page.waitForTimeout(800);
   assert.equal(await pressed(), 1, "the row waits for its page");
+  // Brought back from the browser's memory, the page has no row filled.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  assert.equal(await pressed(), 0);
+
+  // A finger that rested and then moves is a scroll, and the row lets go.
+  await touch("touchStart", X, at);
+  await page.waitForTimeout(200);
+  assert.equal(await pressed(), 1);
+  for (let i = 1; i <= 4; i++) await touch("touchMove", X - i * 9, at);
+  assert.equal(await pressed(), 0);
+  await touch("touchEnd");
+  await page.evaluate(() => (document.querySelector("[data-dt-frame]").scrollLeft = 0));
 
   // An asset's icon opens its words and no row.
   const icon = await page.evaluate(() => {
