@@ -191,7 +191,7 @@
   --surface-raised: rgb(255 255 255); /* cards, panels, inputs, active in-place control */
   --page-button: var(--color-rb-200); /* a page button's fill under the pointer (PAGE_BUTTON_HOVER) */
   --surface-sunken: var(--color-rb-200); /* segmented tracks, inset chips, recessed wells */
-  --edge-row-line: var(--color-rb-200); /* the hairline between the house table's rows (D1) */
+  --edge-row-line: var(--color-rb-200); /* a table heading's rule, and a stacked row's (D1) */
   --edge-raised: rgb(236 236 236); /* a hairline on a raised ground: the card's rule, a cell's rules */
   /* The timeline's hairlines and the fill of its hovered or chosen row: one
      solid colour, so a line that meets the fill is lost in it. */
@@ -2814,7 +2814,7 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
    In a layer, so a cell's own utilities win. */
 @layer components {
   table.dt > tbody > tr > :is(td, th) {
-    border-bottom: 1px solid var(--dt-row-line, var(--edge-row-line));
+    border-bottom: 1px solid var(--timeline-row);
     transition: border-color 150ms;
   }
   /* A row that continues the group above it (`data-dt-cont`: a protocol's
@@ -3165,9 +3165,7 @@ table.dt-stacked.dt-compact {
     overflow-x: auto;
     scrollbar-width: none;
   }
-  /* Its row lines are a step fainter than its heading's and the pinned edge. */
   table.dt-scroll {
-    --dt-row-line: var(--timeline-row);
     width: max-content;
     min-width: 100%;
   }
