@@ -42,6 +42,7 @@ import {
   type MoonwellDeployment,
 } from "@/lib/moonwell/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
+import { noPriceOf, type NoPrice } from "@/lib/shared/left-out";
 
 const MTOKEN_ABI = parseAbi([
   "function exchangeRateStored() view returns (uint256)",
@@ -287,8 +288,11 @@ export interface MoonwellMarketRow {
   totalReservesUnderlying: number | null;
 
   /** USD per whole underlying token from the Comptroller's own oracle — a
-   *  Chainlink wrapper, so the grade is chain-derived. Null when it answers 0. */
+   *  Chainlink wrapper, so the grade is chain-derived. Null when it answers 0
+   *  or was not read. */
   priceUsd: number | null;
+  /** Why `priceUsd` is null (lib/shared/left-out.ts). */
+  noPrice?: NoPrice;
   totalSupplyUsd: number | null;
   totalBorrowsUsd: number | null;
 
@@ -610,6 +614,7 @@ async function readMarkets(client: PublicClient, deployment: MoonwellDeployment)
       totalReservesUnderlying,
 
       priceUsd,
+      ...noPriceOf(priceRaw),
       totalSupplyUsd: priceUsd != null && totalSupplyUnderlying != null ? totalSupplyUnderlying * priceUsd : null,
       totalBorrowsUsd: priceUsd != null && totalBorrowsUnderlying != null ? totalBorrowsUnderlying * priceUsd : null,
 
