@@ -68,6 +68,18 @@ test("a liquidation's row names both sides, under each token", opts, async () =>
   assert.match(await copyOf("reopened"), /\| −34\.268612 seized \| −82,306\.988589 cleared \|/);
 });
 
+test("a liquidation whose balance after was not read states no amount taken", opts, async () => {
+  const cut = ({ events }) => ({
+    events: events.map((e) => {
+      const { liqSupplyAfter, ...data } = e.context.data;
+      return liqSupplyAfter == null ? e : { ...e, context: { ...e.context, data } };
+    }),
+  });
+  const md = await copyOf("reopened", cut, "half-read");
+  assert.match(md, /\| not read \| −82,306\.988589 cleared \|/);
+  assert.doesNotMatch(md, / seized \|/);
+});
+
 test("a position closed for good has no second peak, and a page with no More names none", opts, async () => {
   const md = await copyOf("shares");
   assert.doesNotMatch(md, /^## (Largest balances|Balances|More)|under More/m);

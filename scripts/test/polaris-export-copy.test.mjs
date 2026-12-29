@@ -55,6 +55,17 @@ test("the live section keeps what the overview does not state", opts, async () =
   assert.doesNotMatch(md, /^## (Position now|Since its|Against holding)/m);
 });
 
+test("a liquidator's compensation that was not read says so, and never 0", opts, async () => {
+  const cut = ({ initialEvents }) => ({
+    initialEvents: initialEvents.map((e) => {
+      const { collateralComp: _, ...data } = e.context.data;
+      return data.eventType === "liquidate" ? { ...e, context: { ...e.context, data } } : e;
+    }),
+  });
+  const { md } = await copyOf("liquidated", cut, "no-comp");
+  assert.match(md, /liquidator's collateral compensation \(not read\)/);
+});
+
 test("a liquidation's row names the pETH taken and the debt cleared", opts, async () => {
   const { md } = await copyOf("liquidated");
   assert.match(md, /^\| 11 \| [^\n]*\| 0 \(156\.790148 pETH taken\) \| 0 \(1,031,837\.033551 USDp cleared\) \|/m);

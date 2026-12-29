@@ -278,8 +278,8 @@ function forensicsSection(events: BaseActivityEvent[], colSym: string, debtSym: 
     if (d.eventType !== "liquidated" && d.eventType !== "absorbed") return;
     const price = d.oraclePriceAtBlock;
     if (!price) return;
-    const seized = settledImpact(d.liqSupplyBefore ?? "0", d.liqSupplyAfter ?? "0")?.value ?? NaN;
-    const cleared = settledImpact(d.liqBorrowBefore ?? "0", d.liqBorrowAfter ?? "0")?.value ?? NaN;
+    const seized = settledImpact(d.liqSupplyBefore, d.liqSupplyAfter)?.value ?? NaN;
+    const cleared = settledImpact(d.liqBorrowBefore, d.liqBorrowAfter)?.value ?? NaN;
     if (!(seized > 0) || !(cleared > 0)) return;
     const seizedValue = seized * price.debtPerCol;
     const premium = (seizedValue / cleared - 1) * 100;
@@ -352,11 +352,13 @@ function timelineTable(
     let colD: string;
     let debtD: string;
     if (d.eventType === "liquidated" || d.eventType === "absorbed") {
-      const seized = settledImpact(d.liqSupplyBefore ?? "0", d.liqSupplyAfter ?? "0")?.value ?? NaN;
-      const cleared = settledImpact(d.liqBorrowBefore ?? "0", d.liqBorrowAfter ?? "0")?.value ?? NaN;
+      const took = (before: string | undefined, after: string | undefined, verb: string) => {
+        const moved = settledImpact(before, after);
+        return moved == null ? "not read" : moved.value > 0 ? `−${amt(moved.value)} ${verb}` : "—";
+      };
       action = d.eventType === "absorbed" ? "Absorbed (bad-debt sweep)" : "Liquidated (settled attribution)";
-      colD = seized > 0 ? `−${amt(seized)} seized` : "—";
-      debtD = cleared > 0 ? `−${amt(cleared)} cleared` : "—";
+      colD = took(d.liqSupplyBefore, d.liqSupplyAfter, "seized");
+      debtD = took(d.liqBorrowBefore, d.liqBorrowAfter, "cleared");
     } else {
       action = d.eventType === "mint" ? "Mint (position NFT)" : d.eventType === "transfer" ? "NFT transfer" : "Operate";
       colD = sign(d.colDelta);
