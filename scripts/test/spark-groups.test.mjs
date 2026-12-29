@@ -1,7 +1,9 @@
 // A SparkLend history read without the index's grouping draws the groups of
 // transfers and liquidations the index serves (ui-jobs 1314): a withdrawal
 // through the WETH gateway is no transfer, and a liquidation's fee is one. The
-// expected groups are rails-server's `groupIntoRows` over the same rows.
+// expected groups are those of rails-server's `groupIntoRows` over the same
+// rows, its owner's groups left out: this reading draws those events as single
+// rows (the third saved history begins with six).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -46,7 +48,7 @@ const drawn = JSON.parse(
   ),
 );
 
-test("the saved histories' groups are the index's", () => {
+test("the saved histories' transfer groups are the index's", () => {
   const spans = drawn.slice(0, -1).map((c) => c.map((g) => [g.kind, g.from, g.to]));
   assert.deepEqual(spans, [[], [["transfer", 15, 20]], [], []]);
 });
