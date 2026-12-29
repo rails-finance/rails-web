@@ -105,7 +105,7 @@ const INDEX_CLAIM: Record<FlowGrowth["basis"], string> = {
   "aave-rows":
     "The index runs in a straight line between the two rows around the day, so this is the Pool's balance to within how the reserve's rate moved between them.",
   "polaris-rows":
-    "The line runs straight between the two rows around the day, so this is the CDP's entire figure to within how the rate and the mints and redemptions at the peg stability module (PSM) moved between them.",
+    "The line runs straight between the two rows around the day, so this is the CDP's entire figure to within how the rate moved, and what was minted and redeemed at the peg stability module (PSM), between them.",
 };
 /** Where a basis grows a balance by more than interest (a Polaris CDP: the
  *  interest, stability gains, reward pETH and PSM shares its next row writes

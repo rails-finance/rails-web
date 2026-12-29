@@ -100,7 +100,7 @@ export function polarisFlowsContent(stable: string): LearnMoreContent {
     intro: `The bars add up every change Polaris made to the position, and the line draws what it held and owed each day. A testnet has no market price, so the chart is in ${stable}, at the price the market's feed gives for pETH.`,
     stepsHeading: "How it's built:",
     steps: [
-      "Collateral = deposited + reward pETH + PSM shares added − withdrawn − PSM shares taken − liquidated, plus Market move.",
+      "Collateral = deposited + reward pETH + peg stability module (PSM) shares added − withdrawn − PSM shares taken − liquidated, plus Market move.",
       "Debt = borrowed + interest + PSM shares added + minted to the holder − repaid − stability gains − PSM shares cleared − liquidated; the mint brings a debt below zero back to zero.",
     ],
     detailsHeading: "Key concepts:",

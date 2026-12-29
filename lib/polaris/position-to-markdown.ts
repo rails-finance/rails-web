@@ -112,7 +112,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
       `the protocol's own testnet oracles. The position is an NFT in the ${stable} market; the holder is whoever ` +
       `holds the NFT. ALL UNITS ARE NATIVE: collateral in pETH (the protocol's own collateral token, bought with ETH from its bonding curve), debt in ` +
       `${stable}. Rates are algorithmic, set by the market. Interest accrues continuously ` +
-      `and is written into the debt at each event; stability gains, reward pETH and the pro-rata shares of the peg stability module (PSM) are ` +
+      `and is written into the debt at each event; stability gains, reward pETH and the pro-rata peg stability module (PSM) shares are ` +
       `applied the same way. Not financial advice.`,
   );
   lines.push("");

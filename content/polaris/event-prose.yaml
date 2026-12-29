@@ -1005,7 +1005,7 @@ L5:
       - bold: |-
           Two rates
         text: |-
-          the primary (Base Rate) follows peg stability module (PSM) swaps at a governance-set strength; the secondary (Health Rate) rises as collateral health weakens.
+          the primary (Base Rate) follows peg stability module (PSM) swaps at a governance-set strength; the secondary (Health Rate) charges leverage, rising as health weakens.
     links:
       - label: |-
           Opening a mint position

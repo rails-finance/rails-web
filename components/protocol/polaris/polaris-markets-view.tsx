@@ -136,7 +136,7 @@ function MarketCard({
                   ) : (
                     "no dollar figure"
                   )}{" "}
-                  · the market&rsquo;s total, PSM shares included
+                  · the market&rsquo;s total, peg stability module (PSM) shares included
                 </>
               }
             >
