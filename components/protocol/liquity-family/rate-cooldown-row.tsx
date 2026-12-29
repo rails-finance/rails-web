@@ -24,8 +24,8 @@ import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import {
-  cooldownFeeWords,
   liquityRateCooldownContent,
+  rateCooldownWords,
   type LiquityForkLearnMoreParams,
 } from "@/lib/shared/learn-more-content";
 import { EXPLAIN_TEXT } from "@/lib/shared/ui-grammar";
@@ -222,20 +222,6 @@ export function CooldownEventLink({
       {STARTED[clock.start]}
     </LinkedValue>
   );
-}
-
-/** The row's sentences in a deployment's words (`terms`: Liquity V2's, or a
- *  fork's), so the row names the fee as the Learn more does. */
-export function rateCooldownWords(batched: boolean, terms: LiquityFamilyTerms) {
-  const { fee, size } = cooldownFeeWords(terms);
-  return {
-    fee,
-    rule: batched
-      ? `Until then, leaving the batch at any other rate adds ${fee} to the debt${size}.`
-      : `Until then, a rate change adds ${fee} to the debt${size}.`,
-    same: batched ? "Leaving at the batch's rate adds no fee." : "A change to the same rate adds no fee.",
-    batchRule: `A batch rate change before then adds ${fee} to the batch's debt, shared across its Troves.`,
-  };
 }
 
 /** The open row's words: the rule until the end date, the same-rate line and

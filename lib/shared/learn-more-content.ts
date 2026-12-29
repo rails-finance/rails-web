@@ -1766,6 +1766,20 @@ export function cooldownFeeWords(t: LiquityFamilyTerms): { fee: string; size: st
   };
 }
 
+/** The cooldown row's sentences in a deployment's words (`terms`: Liquity V2's, or a
+ *  fork's), so the row names the fee as the Learn more does. */
+export function rateCooldownWords(batched: boolean, terms: LiquityFamilyTerms) {
+  const { fee, size } = cooldownFeeWords(terms);
+  return {
+    fee,
+    rule: batched
+      ? `Until then, leaving the batch at any other rate adds ${fee} to the debt${size}.`
+      : `Until then, a rate change adds ${fee} to the debt${size}.`,
+    same: batched ? "Leaving at the batch's rate adds no fee." : "A change to the same rate adds no fee.",
+    batchRule: `A batch rate change before then adds ${fee} to the batch's debt, shared across its Troves.`,
+  };
+}
+
 /** True where the deployment calls the fee by Liquity V2's name. */
 const liquityFeeName = (t: LiquityFamilyTerms) => t.upfrontFeeText === "Upfront Borrowing Fee";
 

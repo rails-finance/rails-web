@@ -1,19 +1,15 @@
 #!/usr/bin/env node
-// Five single loads on a preview head, from ops's read of its difference
+// Four kinds of single load on a preview head, from ops's read of its difference
 // (25 Dec 2026). Each view's /api reads stop at VIEW_MAX (30): the next is not
 // sent and that case is NOT CHECKED.
 //
-// 1. The browser's queue for grouped reads (lib/shared/level-reads.ts `turn`):
-//    one chain in the tab, shared by every family. Liquity V1's event reads
-//    (lib/liquity-v1/use-event-read.ts) and LlamaLend's block reads
-//    (hooks/useLlamalendFlows.ts) stop when the page is left (hooks/
-//    useLeaveSignal.ts, 54ab427b4), which drops the groups behind the one in
-//    flight and gives up the turn. A Liquity V1 Trove opens; while one of its
-//    groups is in flight the page goes in the app to a LlamaLend position, and
-//    the check is whether that page's first group waits behind the first page's.
-//    A group aborted on leaving gave up its turn; one of the first page's
-//    still sent after the link holds it (lib/queue-wait.mjs).
-// 2. On that LlamaLend page, once it is quiet: at most 36 blocks it has not
+// 1. Dropped (29 Dec 2026). It followed a link from a Liquity V1 Trove to a
+//    LlamaLend position while one of the Trove's grouped reads was in flight;
+//    those answers are stored now, so none is ever in flight. That a page left
+//    gives up the browser's one queue for grouped reads, and the next page's
+//    first group goes out at once, is scripts/test/leave-reads.test.mjs, from
+//    Liquity V1 to LlamaLend among others.
+// 2. A LlamaLend position, once it is quiet: at most 36 blocks it has not
 //    stored are asked for (lib/llamalend/flows.ts LLAMALEND_BLOCK_READS, three
 //    groups of 12). Under 36, every unstored block was asked for and the page
 //    says of no event that it did not ask (lib/shared/not-asked.ts); at 36 the
@@ -35,21 +31,20 @@
 // 5. Aave V3's USDC asset page loaded twice, each in a fresh browser context:
 //    the time to its figures and its /api reads, cold then warm.
 //
-// Reads (by the code; manager 25 Dec): 7 views, each held to 30 /api. About 13
-// for the Trove (its opening reads and its event reads 12 a request), 11 for
+// Reads (by the code; manager 25 Dec): 6 views, each held to 30 /api. About 11 for
 // the LlamaLend position (3 grouped block reads at most), 16 for the Aave V3
 // wallet, about 9 and 10 for the Maker vault and the Morpho position, and 8 for
-// each asset load: about 75 in all. A wallet with a debt its events miss adds
+// each asset load: about 62 in all. A wallet with a debt its events miss adds
 // what its opened events read.
 //
-// Usage: BASE=https://… node scripts/verify/verify-preview-singles.mjs [CASES=1,2,3,4,5]
+// Usage: BASE=https://… node scripts/verify/verify-preview-singles.mjs [CASES=2,3,4,5]
 import { tsImport } from "tsx/esm/api";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { askedOf } from "./lib/level-reads.mjs";
 import { figuresText, openPaneTab, selectRow } from "./lib/event-pane.mjs";
 import { WHOLE_GROUP, chooseGroup } from "./lib/group-rows.mjs";
-import { queueWait, settleRead } from "./lib/queue-wait.mjs";
+import { settleRead } from "./lib/queue-wait.mjs";
 import { tally } from "./lib/tally.mjs";
 import { unseenDebts } from "./lib/unseen-debt.mjs";
 
@@ -57,8 +52,7 @@ const { untracedInputs } = await tsImport("../../lib/shared/prov-untraced.ts", i
 
 const ORIGIN = new URL(BASE).origin;
 const VIEW_MAX = Number(process.env.VIEW_MAX ?? 30);
-const CASES = new Set((process.env.CASES ?? "1,2,3,4,5").split(",").map((s) => s.trim()));
-const TROVE = process.env.TROVE ?? "/ethereum/liquity-v1/0x04ca2a945ccba92ca2443024c07c99f81e71547f";
+const CASES = new Set((process.env.CASES ?? "2,3,4,5").split(",").map((s) => s.trim()));
 const LLAMA =
   process.env.LLAMA ??
   "/ethereum/llamalend/0x100daa78fc509db39ef7d04de0c1abd299f4c6ce/0xe32a8cf93af8661ec4708ef627b255801184ad2f";
@@ -68,7 +62,6 @@ const MORPHO =
   process.env.MORPHO ??
   "/ethereum/morpho/ebd23a871b52e0a8c92bd719f4413600101b69e946cb72923b3a33fb5bc6ec85-0xebb870a0aaaa7bc55ead925d03a4af4a8db79a03";
 const ASSET = process.env.ASSET ?? "/ethereum/aave-v3/assets/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
-const RELEASE_MS = 500;
 const ROWS_3 = 3;
 /** A past figure's reason, and the overview's line for the same debt. */
 const UNSEEN = "that the account's events do not show";
@@ -83,19 +76,18 @@ const endOf = (r) => r.done ?? r.aborted ?? r.broke ?? null;
 const isGroup = (u) => u.searchParams.has("blocks") || u.searchParams.has("block");
 
 /** A view's /api reads with their start and answer times (ms from `t0`), each
- *  held to VIEW_MAX; `phase` names the page a read belongs to. */
+ *  held to VIEW_MAX. */
 async function watched(page) {
-  const w = { t0: Date.now(), phase: 1, reads: [], stopped: false };
+  const w = { t0: Date.now(), reads: [], stopped: false };
   await page.route(
     (url) => url.origin === ORIGIN && url.pathname.startsWith("/api/"),
     (route) => {
-      const mine = w.reads.filter((r) => r.phase === w.phase).length;
-      if (mine >= VIEW_MAX) {
+      if (w.reads.length >= VIEW_MAX) {
         w.stopped = true;
         return route.abort();
       }
       const req = route.request();
-      w.reads.push({ phase: w.phase, url: new URL(req.url()), at: Date.now() - w.t0, done: null, req });
+      w.reads.push({ url: new URL(req.url()), at: Date.now() - w.t0, done: null, req });
       return route.fallback();
     },
   );
@@ -174,113 +166,52 @@ function short(receipts) {
 
 const browser = await chromium.launch();
 
-// ── 1 and 2: the queue across an in-app link, then LlamaLend's block reads ──
-if (CASES.has("1") || CASES.has("2")) {
-  console.log(`\n1. The grouped reads' queue across an in-app link: ${TROVE} → ${LLAMA}`);
+// ── 2. LlamaLend's block reads ──
+if (CASES.has("2")) {
+  console.log(`\n2. LlamaLend's unstored blocks and their Explanation: ${LLAMA}`);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
-  const { page, w, ok, why } = await open(ctx, TROVE);
-  if (!ok) skip("1. the Trove", why);
+  const { page, w, ok, why } = await open(ctx, LLAMA);
+  if (!ok) skip("2. the LlamaLend position", why);
   else {
-    // A group of the Trove's in flight: the link is followed then.
-    const t = Date.now();
-    let inFlight = null;
-    while (!inFlight && Date.now() - t < 60_000 && !w.stopped) {
-      inFlight = w.reads.find((r) => r.phase === 1 && isGroup(r.url) && endOf(r) == null) ?? null;
-      if (!inFlight) await page.waitForTimeout(100);
-    }
-    const p1 = w.reads.filter((r) => r.phase === 1);
-    note(`the Trove: ${p1.length} /api by then, ${p1.filter((r) => isGroup(r.url)).length} grouped`);
-    const linked = inFlight
-      ? await page
-          .evaluate((to) => {
-            const r = window.next?.router;
-            if (!r?.push) return false;
-            r.push(to);
-            return true;
-          }, LLAMA)
-          .catch(() => false)
-      : false;
-    if (!inFlight)
-      skip("1. the queue", "no grouped read of the Trove's was in flight within 60 s (its reads are stored)");
-    else if (!linked) skip("1. the queue", "the page offers no in-app router to follow a link with");
-    else {
-      const at = Date.now() - w.t0;
-      w.phase = 2;
-      await page
-        .waitForURL((u) => u.pathname === new URL(LLAMA, "http://x").pathname, { timeout: 30_000 })
-        .catch(() => {});
-      const settled = await quiet(page, w);
-      const isLlama = (r) => isGroup(r.url) && LLAMA_READ.test(r.url.pathname);
-      const first2 = w.reads.find((r) => r.phase === 2 && isLlama(r));
-      // The Trove's groups sent after the link: ones the queue still held.
-      const late = w.reads.filter((r) => r.phase === 2 && isGroup(r.url) && !isLlama(r));
-      const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
-      note(
-        `link at ${sec(at)}; the Trove's group in flight then ${
-          inFlight.done != null
-            ? `answered at ${sec(inFlight.done)}`
-            : inFlight.aborted != null
-              ? `was aborted at ${sec(inFlight.aborted)}`
-              : inFlight.broke != null
-                ? `failed at ${sec(inFlight.broke)}`
-                : "never ended"
-        }; LlamaLend's first group started at ${first2 ? sec(first2.at) : "never"}`,
-      );
-      if (late.length) note(`${late.length} of the Trove's groups were sent after the link`);
-      if (w.stopped) skip("1. the queue", `a view's ${VIEW_MAX} /api reads were spent`);
-      else if (!first2) skip("1. the queue", "the LlamaLend page asked for no grouped read");
-      else {
-        const { waited, why } = queueWait({ befores: [inFlight, ...late], first: first2, releaseMs: RELEASE_MS });
-        if (waited == null) skip("1. the queue", `${why}: not attributable`);
-        else
-          check("1. the second page's first grouped read does not wait behind the first page's", !waited, why) &&
-            note(why);
-      }
-
-      // ── 2. LlamaLend's reads, on the page the link opened ──
-      if (CASES.has("2")) {
-        console.log(`\n2. LlamaLend's unstored blocks and their Explanation: ${LLAMA}`);
-        const p2 = w.reads.filter((r) => r.phase === 2);
-        const groups = p2.filter(isLlama);
-        const names = new Set(groups.flatMap((r) => askedOf(r.url.toString())));
-        note(`${p2.length} /api, ${groups.length} grouped, ${names.size} blocks asked for`);
-        if (!settled) skip("2. the block reads", "the page was still reading after 90 s");
-        else if (w.stopped) skip("2. the block reads", `the view's ${VIEW_MAX} /api reads were spent`);
-        else check("2. at most 36 unstored blocks are asked for", names.size <= 36, `${names.size}`);
-        // The Explanation is kept mounted behind its closed tab and a closed
-        // <details>: read each paragraph's textContent, which hidden text is in.
-        const NOTE = "main [data-llamalend-flows-note]";
-        const noted = await page.locator(NOTE).count();
-        const said = await page
-          .$$eval(`${NOTE} p, ${NOTE} li`, (els) => els.map((e) => e.textContent ?? ""))
-          .then((ps) =>
-            ps
-              .flatMap((t) => t.split(/(?<=[.!?])\s+/))
-              .filter((s) =>
-                /nearest price read within|did not ask for|no price read within|not read from the chain/i.test(s),
-              )
-              .map((s) => s.trim()),
+    const settled = await quiet(page, w);
+    const groups = w.reads.filter((r) => isGroup(r.url) && LLAMA_READ.test(r.url.pathname));
+    const names = new Set(groups.flatMap((r) => askedOf(r.url.toString())));
+    note(`${w.reads.length} /api, ${groups.length} grouped, ${names.size} blocks asked for`);
+    if (!settled) skip("2. the block reads", "the page was still reading after 90 s");
+    else if (w.stopped) skip("2. the block reads", `the view's ${VIEW_MAX} /api reads were spent`);
+    else check("2. at most 36 unstored blocks are asked for", names.size <= 36, `${names.size}`);
+    // The Explanation is kept mounted behind its closed tab and a closed
+    // <details>: read each paragraph's textContent, which hidden text is in.
+    const NOTE = "main [data-llamalend-flows-note]";
+    const noted = await page.locator(NOTE).count();
+    const said = await page
+      .$$eval(`${NOTE} p, ${NOTE} li`, (els) => els.map((e) => e.textContent ?? ""))
+      .then((ps) =>
+        ps
+          .flatMap((t) => t.split(/(?<=[.!?])\s+/))
+          .filter((s) =>
+            /nearest price read within|did not ask for|no price read within|not read from the chain/i.test(s),
           )
-          .catch(() => null);
-        for (const s of [...new Set(said ?? [])].slice(0, 6)) note(`says: ${s.slice(0, 200)}`);
-        const notAsked = (said ?? []).some((s) => /did not ask for/i.test(s));
-        if (!settled || w.stopped) skip("2b. what the page did not ask for", "the block reads were not checked");
-        else if (noted === 0) skip("2b. what the page did not ask for", "the page draws no Explanation");
-        else if (said == null) skip("2b. what the page did not ask for", "the Explanation could not be read");
-        else if (names.size < 36)
-          check(
-            "2b. under 36 blocks asked for, the page says of no event that it did not ask",
-            !notAsked,
-            "a sentence says the page did not ask, though it asked for every unstored block",
-          );
-        else if (notAsked) check("2b. at 36 blocks, the Explanation counts the events it did not ask about", true);
-        else
-          skip(
-            "2b. what the page did not ask for",
-            "36 blocks asked for and no event left out: exactly 36 may have been unstored",
-          );
-      }
-    }
+          .map((s) => s.trim()),
+      )
+      .catch(() => null);
+    for (const s of [...new Set(said ?? [])].slice(0, 6)) note(`says: ${s.slice(0, 200)}`);
+    const notAsked = (said ?? []).some((s) => /did not ask for/i.test(s));
+    if (!settled || w.stopped) skip("2b. what the page did not ask for", "the block reads were not checked");
+    else if (noted === 0) skip("2b. what the page did not ask for", "the page draws no Explanation");
+    else if (said == null) skip("2b. what the page did not ask for", "the Explanation could not be read");
+    else if (names.size < 36)
+      check(
+        "2b. under 36 blocks asked for, the page says of no event that it did not ask",
+        !notAsked,
+        "a sentence says the page did not ask, though it asked for every unstored block",
+      );
+    else if (notAsked) check("2b. at 36 blocks, the Explanation counts the events it did not ask about", true);
+    else
+      skip(
+        "2b. what the page did not ask for",
+        "36 blocks asked for and no event left out: exactly 36 may have been unstored",
+      );
   }
   await ctx.close();
 }
