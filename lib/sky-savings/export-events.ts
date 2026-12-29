@@ -8,26 +8,28 @@ import { isSkySavingsEvent, type BaseActivityEvent } from "@/lib/shared/types/ev
 import { skyT1Caption } from "@/lib/sky-savings/event-label";
 import { skyEventBullets, type SkyPreviousEvent } from "@/lib/sky-savings/explainer-clauses";
 
-/** One of the timeline's rows in its card's sentences, for its copy and the position's. */
+/** One of the timeline's rows in its card's sentences, for its copy; `full`
+ *  gives their amounts every digit (ui-jobs 1322). */
 export const tellSkyEvent =
-  (previousOf: ReadonlyMap<string, SkyPreviousEvent | null | undefined>): TellEvent =>
+  (previousOf: ReadonlyMap<string, SkyPreviousEvent | null | undefined>, full = false): TellEvent =>
   (e, notes) => {
     if (!isSkySavingsEvent(e)) return null;
-    const said = skyEventBullets(e.context.data, previousOf.get(e.id)).map((b) => sentenceWords(b, notes));
+    const said = skyEventBullets(e.context.data, previousOf.get(e.id), { full }).map((b) => sentenceWords(b, notes));
     return {
       title: skyT1Caption(e.context.data),
       sentences: said.some((s) => s == null) ? null : (said as string[]),
     };
   };
 
-/** `held` oldest first; `notes` takes the key of each note a marked word opens. */
+/** The position's copy lists no Figures, so its sentences hold every digit.
+ *  `held` oldest first; `notes` takes the key of each note a marked word opens. */
 export function skyExportEvents(
   held: readonly BaseActivityEvent[],
   numberOf: (e: BaseActivityEvent) => number,
   previousOf: ReadonlyMap<string, SkyPreviousEvent | null | undefined>,
   notes: Set<string>,
 ): ExportedEvent[] {
-  const tell = tellSkyEvent(previousOf);
+  const tell = tellSkyEvent(previousOf, true);
   return held.slice(-EXPORT_SENTENCE_EVENTS).map((e) => ({
     n: numberOf(e),
     timestamp: e.timestamp,
