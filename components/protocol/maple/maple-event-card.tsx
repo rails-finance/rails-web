@@ -9,11 +9,10 @@ import type { BaseActivityEvent, MapleContext } from "@/lib/shared/types/event-s
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { ownerPaidGas } from "@/components/shared/event-price-row";
 
-import { externalActor } from "@/lib/shared/external-actor";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { flankedLegProv, sharesLegProv, type MapleCoords } from "@/lib/maple/event-provenance";
-import { mapleExplainerTeaser } from "@/lib/maple/explainer-clauses";
+import { mapleActedBy, mapleExplainerTeaser } from "@/lib/maple/explainer-clauses";
 import { useMapleHeadSpec } from "./maple-event-header";
 import { MAPLE_T1, mapleT1Caption, TRANSFER_LABEL } from "@/lib/maple/event-label";
 import { useMapleCells } from "./maple-cells";
@@ -55,10 +54,7 @@ export function MapleEventCard({ event, isLast, eventNumber, times }: MapleEvent
   // Third-party action: the owner neither signed the tx nor was the event's
   // own caller (a deposit made on behalf, a queue bot fill is NOT external —
   // fills carry no caller and are the queue working as designed).
-  const extBy =
-    ctx.eventType === "request_fill"
-      ? null
-      : externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, event.wallet);
+  const extBy = mapleActedBy(ctx, event.wallet);
 
   // The spine value is the header's flanked leg (flankedLegProv).
   const coords: MapleCoords = {

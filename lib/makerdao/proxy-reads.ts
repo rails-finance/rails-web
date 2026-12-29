@@ -12,6 +12,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { UpstreamGroupedTimeline } from "@/lib/sources/api/timeline-folder-wire";
 import { makerServedFolder } from "@/lib/sources/api/lender-folder-wire";
 import type { TimelineRowPlanEntry } from "@/lib/shared/timeline-folder";
+import { makerActionName } from "@/lib/makerdao/action-names";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { resolveOpeningAssetKeys, type UpstreamOpeningBalance } from "@/lib/shared/timeline-opening-balance-wire";
 import { proxyFail, proxyOk, type ProxyAnswer } from "@/lib/shared/proxy-answer";
@@ -24,31 +25,6 @@ interface VaultsRawResponse {
   limit: number;
   offset: number;
 }
-
-/** frob sub-keys → the client's composed labels, modulo the debt symbol. */
-const FROB_LABELS: Record<string, string | ((debtSymbol: string) => string)> = {
-  "frob:open": "Open Vault",
-  "frob:lock-draw": "Deposit & Generate",
-  "frob:lock-wipe": "Deposit & Repay",
-  "frob:free-draw": "Withdraw & Generate",
-  "frob:free-wipe": "Repay & Withdraw",
-  "frob:lock": "Deposit",
-  "frob:free": "Withdraw",
-  "frob:draw": (sym) => `Generate ${sym}`,
-  "frob:wipe": (sym) => `Repay ${sym}`,
-  "frob:zero": "Adjust Vault",
-};
-
-/** Raw non-frob actions → the labels the transform gives them (the client
- *  keys those events by label too — all except `grab`, which keys as itself). */
-const ACTION_LABELS: Record<string, string> = {
-  "fork-out": "Move to Another Vault",
-  "fork-in": "Move from Another Vault",
-  give: "Ownership Transferred",
-  "lse-kick": "Auction Started",
-  "lse-take": "Auction Sale",
-  "lse-remove": "Auction Settled",
-};
 
 /** Answers `/api/makerdao/vaults`. */
 export async function readMakerVaults(
@@ -183,10 +159,6 @@ export async function readMakerOpeningBalance(
   const upstream = (await response.json()) as UpstreamOpeningBalance & { ilk?: string | null };
   const debtSymbol = ilkDebtSymbol(upstream.ilk ?? "");
   const opening = resolveOpeningAssetKeys(upstream, () => undefined);
-  opening.byAction = opening.byAction.map(({ key, count }) => {
-    const frob = FROB_LABELS[key];
-    const label = frob != null ? (typeof frob === "function" ? frob(debtSymbol) : frob) : ACTION_LABELS[key];
-    return { key: label ?? key, count };
-  });
+  opening.byAction = opening.byAction.map(({ key, count }) => ({ key: makerActionName(key, debtSymbol), count }));
   return proxyOk(opening, proxyCacheControl(response, LISTING_CACHE_CONTROL));
 }

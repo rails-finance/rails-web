@@ -96,8 +96,9 @@ export const drawsPane = (path) => {
   );
 };
 /** Beside a pane, draw each event as its own row: "Group like events" makes a
- *  run one row there, which nothing opens and which holds no event's id. Any
- *  other page keeps its own groups. A served folder is a row either way.
+ *  group one row there, which nothing opens and which holds no event's id. A
+ *  served group's events are read as its place comes near the window. Any
+ *  other page keeps its groups.
  *  `target` is a context or a page, before it opens anything. */
 export const ungroupBesidePane = (target) =>
   target.addInitScript(`try {

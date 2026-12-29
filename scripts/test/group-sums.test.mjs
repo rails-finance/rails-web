@@ -421,3 +421,13 @@ test("Aave V4: a card compares with the event just before, or states no figure",
   ]);
   assert.deepEqual(unread[1].total, ["Not read on this page", "Not read on this page"]);
 });
+
+test("a group's side lists an asset once where a row that did not move it gives no address", () => {
+  assert.deepEqual(
+    made.lanesNoAddress.map(({ before, after, icons }) => [before, after, icons]),
+    [
+      ["7", "8", ["wstETH"]],
+      ["100", "150", ["USDC"]],
+    ],
+  );
+});

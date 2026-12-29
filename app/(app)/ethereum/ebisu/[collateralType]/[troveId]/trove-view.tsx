@@ -4,7 +4,7 @@
 // Asymmetry share (components/protocol/liquity-fork/position-page.tsx).
 
 import { LiquityForkPositionPage, type LiquityForkPage } from "@/components/protocol/liquity-fork/position-page";
-import { EBISU_FORK, EbisuEventCard } from "@/components/protocol/ebisu/ebisu-event-card";
+import { EBISU_DEPLOYMENT, EBISU_FORK, EbisuEventCard } from "@/components/protocol/ebisu/ebisu-event-card";
 import type { LiquityForkTroveSeed } from "@/hooks/useLiquityForkTrove";
 import { fetchEbisuGroupedTimeline, fetchEbisuTimeline } from "@/lib/api/fetch-ebisu-timeline";
 import { fetchEbisuTroves } from "@/lib/api/fetch-ebisu-troves";
@@ -21,6 +21,7 @@ const EBISU: LiquityForkPage = {
   protocol: "ebisu",
   is: isEbisuEvent,
   words: EBISU_FORK,
+  deployment: EBISU_DEPLOYMENT,
   branch: (collateralType) => {
     const b = resolveBranch(collateralType);
     return (

@@ -4,6 +4,7 @@
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";
+import { fitExportPage, type ExportPage } from "@/lib/shared/export-page";
 import {
   frankencoinPositionToMarkdown,
   type FrankencoinPositionMarkdownArgs,
@@ -13,8 +14,11 @@ export function frankencoinExports({
   csvFilename,
   scopeNote,
   fetchAllEvents,
+  page: readPage,
   ...markdownArgs
-}: Omit<FrankencoinPositionMarkdownArgs, "generatedAt"> & {
+}: Omit<FrankencoinPositionMarkdownArgs, "generatedAt" | "page"> & {
+  /** What the page says and holds, read at the press. */
+  page: () => ExportPage;
   /** Output file name for the CSV download, including the `.csv` extension. */
   csvFilename: string;
   /** Loads the position's whole history for the CSV, on a page that drew a
@@ -27,7 +31,10 @@ export function frankencoinExports({
   scopeNote?: string;
 }): PositionCardExports {
   return {
-    buildMarkdown: () => frankencoinPositionToMarkdown({ ...markdownArgs, generatedAt: new Date() }),
+    buildMarkdown: () =>
+      fitExportPage(readPage(), (page) =>
+        frankencoinPositionToMarkdown({ ...markdownArgs, page, generatedAt: new Date() }),
+      ),
     events: markdownArgs.events,
     fetchAllEvents,
     csvFilename,

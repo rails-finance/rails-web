@@ -15,7 +15,8 @@ import type { ReactNode } from "react";
 import { BlockRef } from "@/components/shared/block-ref";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { Prov } from "@/components/shared/provenance";
-import { LEG_NAME, PENDLE_CHAIN_ID, amountText, exact, symbolOf } from "@/lib/pendle/format";
+import { LEG_NAME, PENDLE_CHAIN_ID, amountText, exact } from "@/lib/pendle/format";
+import { boundaryHead, coverageHead, noMarketCount, noMarketHead } from "@/lib/pendle/note-heads";
 import { boundaryProv } from "@/lib/pendle/provenance";
 import { pendleWalletHref } from "@/lib/pendle/routes";
 import type { PendleBoundary, PendleMarketTokens, PendlePosition, PendleWalletPositions } from "@/lib/pendle/types";
@@ -25,11 +26,8 @@ const n = (v: number) => v.toLocaleString("en-US");
 
 function BoundaryRow({ b, tokens }: { b: PendleBoundary; tokens: PendleMarketTokens }) {
   const leg = LEG_NAME[b.leg];
-  const tok = b.leg === "pt" ? tokens.pt : b.leg === "yt" ? tokens.yt : tokens.market;
-  const name = b.leg === "lp" ? "LP" : symbolOf(tok);
-  const inward = b.kind === "unrouted-in";
-  const amount = amountText(b.amount, tok.decimals);
-  const head = `${leg} moved outside the routers`;
+  const { tok, name, head, amount, way, label } = boundaryHead(b, tokens);
+  const inward = way === "in";
   const amountFig = (
     <Prov info={boundaryProv(leg, b.block)} value={exact(b.amount, tok.decimals) ?? b.amount}>
       {amount}
@@ -39,13 +37,13 @@ function BoundaryRow({ b, tokens }: { b: PendleBoundary; tokens: PendleMarketTok
     <NoteRowShell
       icon="custody"
       isLast
-      label={`${head}: ${amount} ${name} ${inward ? "in" : "out"}`}
+      label={label}
       marker={{ attr: "data-pendle-boundary", value: `${b.leg}:${b.kind}` }}
       header={
         <span className="inline-flex flex-wrap items-center gap-1.5 text-foreground">
           <span className="font-semibold">{head}</span>
           <span className="text-rb-500">
-            {amountFig} {name} {inward ? "in" : "out"}
+            {amountFig} {name} {way}
           </span>
         </span>
       }
@@ -78,19 +76,17 @@ function CoverageRow({
   coverage: { fromBlock: number; toBlock: number };
   through: number | null;
 }) {
-  const span = coverage.toBlock - coverage.fromBlock + 1;
+  const { head, unread } = coverageHead(coverage);
   return (
     <NoteRowShell
       icon="boundary"
       isLast
-      label={`Router record reaches block ${n(coverage.fromBlock - 1)}`}
+      label={head}
       marker={{ attr: "data-pendle-coverage", value: String(coverage.fromBlock) }}
       header={
         <span className="inline-flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-foreground">Router record reaches block {n(coverage.fromBlock - 1)}</span>
-          <span className="text-rb-500">
-            {n(span)} newer {span === 1 ? "block" : "blocks"} not read yet
-          </span>
+          <span className="font-semibold text-foreground">{head}</span>
+          <span className="text-rb-500">{unread}</span>
         </span>
       }
     >
@@ -108,8 +104,7 @@ function CoverageRow({
 }
 
 function NoMarketRow({ count, wallet }: { count: number; wallet: string }) {
-  const events = `${n(count)} router ${count === 1 ? "event" : "events"}`;
-  const head = `${events} of this wallet ${count === 1 ? "names" : "name"} no market`;
+  const head = noMarketHead(count);
   return (
     <NoteRowShell
       icon="boundary"
@@ -134,7 +129,7 @@ function NoMarketRow({ count, wallet }: { count: number; wallet: string }) {
 
 /** Null where the position has none of them. */
 export function pendleNoteRows(p: PendlePosition, data: PendleWalletPositions): ReactNode {
-  const noMarket = data.timeline.filter((r) => r.market == null).length;
+  const noMarket = noMarketCount(data);
   if (!data.coverage && p.boundaries.length === 0 && noMarket === 0) return null;
   return (
     <div className="flex flex-col" data-pendle-notes="">

@@ -5,6 +5,7 @@
 
 import {
   EXPORT_SENTENCE_EVENTS,
+  fitRows,
   notesMarkdown,
   sentencesMarkdown,
   sentencesNote,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTotalEvents, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import { moreMarkdown, overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
-import { NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
+import { explanationNotLoaded, NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
 import { amt } from "@/lib/shared/position-markdown";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -73,7 +74,9 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
     const n = tl.eventNumberOf(e);
     if (events.has(e.id)) counted.push(n);
     if (events.has(e.id) || added(e)) numbers.push(n);
-    return { n: tl.drawn?.unnumbered?.has(e.id) || n === 0 ? null : n, timestamp: e.timestamp, ...said };
+    // Its card says this in place of sentences that state amounts.
+    const unread = e.decimalsUnread?.length ? { sentences: [explanationNotLoaded(e.decimalsUnread)] } : null;
+    return { n: tl.drawn?.unnumbered?.has(e.id) || n === 0 ? null : n, timestamp: e.timestamp, ...said, ...unread };
   });
   const before = rows
     .slice(
@@ -105,16 +108,9 @@ export function heldTimeline(events: BaseActivityEvent[], history: MarkdownHisto
   return { sortedEvents: events, eventNumberOf: (e) => at.get(e.id) ?? 0 };
 }
 
-/** The bytes a copy stays under. */
-const EXPORT_BYTES = 40_000;
-
-/** The copy `build` writes, its table listing fewer of the newest rows where long sentences leave no room for all. */
+/** The copy `build` writes, its table fitted (`fitRows`). */
 export function fitExportPage(page: ExportPage, build: (page: ExportPage) => string): string {
-  const bytes = (md: string) => new TextEncoder().encode(md).length;
-  let md = build(page);
-  for (let most = page.most - 10; most >= EXPORT_SENTENCE_EVENTS && bytes(md) >= EXPORT_BYTES; most -= 10)
-    md = build({ ...page, most });
-  return md;
+  return fitRows(page.most, (most) => build({ ...page, most }));
 }
 
 /** The page draws its overview, which then states the position. */
@@ -125,6 +121,9 @@ export const drawsOverview = (page: ExportPage | undefined): page is ExportPage 
 export function exportPageHead(
   page: ExportPage | undefined,
   history: MarkdownHistoryScope | undefined,
+  /** `whole` false where the CSV holds the same part of the history; `among`
+   *  names the events the page holds where newer ones are left out. */
+  held: { whole?: boolean; among?: string } = {},
 ): { of: string; events: string } {
   if (!page) return { of: "", events: "" };
   const listed = Math.min(page.rows.length, page.most);
@@ -133,7 +132,7 @@ export function exportPageHead(
   const { events: carried, last } = page.carried;
   const newest = last === total;
   const among = history?.folderMembers && !newest ? " outside collapsed groups" : "";
-  const said = sentencesNote(carried, listed, total, true, among);
+  const said = sentencesNote(carried, listed, total, held.whole, held.among ?? among);
   return {
     of: `of [this Rails page](${page.url}) `,
     events: [said, page.missing].flatMap((s) => (s ? [`${s} `] : [])).join(""),

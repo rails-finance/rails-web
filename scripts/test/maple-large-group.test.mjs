@@ -42,27 +42,32 @@ async function open(history, { hold = false, chartFails = false } = {}) {
     held,
     asked: () => [...reads].sort(),
     text: () => page.evaluate(() => document.body.innerText.replace(/\s+/g, " ")),
-    openGroup: () =>
-      page
-        .getByRole("button", { name: /^Show .*grouped events/ })
-        .first()
-        .click(),
+    /** Turns "Group like events" off and presses the large group's Load. */
+    loadGroup: async () => {
+      await page.evaluate(() => window.t.group(false));
+      await page.locator("[data-group-load] button").first().click();
+    },
   };
 }
 
 test(
-  "a deposit router's page asks for its one group only when it is opened, and says its size as it loads",
+  "a deposit router's page asks for its one group only when the reader presses for it, and says its size as it loads",
   opts,
   async () => {
     const p = await open(SAMPLES.router(1_100), { hold: true });
     assert.deepEqual(p.asked(), ["positions", "timeline"]);
     assert.match(await p.text(), /2,200/);
-    await p.openGroup();
-    await p.page.locator("[data-group-large]").waitFor();
-    assert.match(await p.text(), /All 2,200 events in this group load together/);
+    // With the grouping off it is still one row, and nothing is read for it.
+    await p.page.evaluate(() => window.t.group(false));
+    await p.page.waitForTimeout(600);
+    assert.match(await p.text(), /Load 2,200 events/);
+    assert.deepEqual(p.asked(), ["positions", "timeline"]);
+    await p.loadGroup();
+    await p.page.locator('[data-group-wait][data-group-page="reading"]').waitFor();
+    assert.match(await p.text(), /Loading events 1 to 2,200…/);
     p.held.release();
     await p.page.locator("[data-event-id]").first().waitFor();
-    assert.equal(await p.page.locator("[data-group-large]").count(), 0);
+    assert.equal(await p.page.locator("[data-group-load], [data-group-wait]").count(), 0);
     assert.deepEqual(p.asked(), ["group", "positions", "timeline"]);
     await p.ctx.close();
   },
@@ -81,16 +86,16 @@ test("a lender's figures come from the whole history the flows panel reads, and 
   await p.ctx.close();
 });
 
-test("where that read failed, they wait for the large group and are stated once it is opened", opts, async () => {
+test("where that read failed, they wait for the large group and are stated once it is loaded", opts, async () => {
   const p = await open(SAMPLES.lender(501), { chartFails: true });
   assert.deepEqual(p.asked(), ["positions", "timeline", "whole history"]);
   assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [1, 1]);
   const before = await p.text();
   assert.match(before, /Since its last event ?— USDC/);
-  assert.match(before, /worked out once the group of 501 events is opened/);
+  assert.match(before, /worked out once the group of 501 events is loaded/);
   assert.match(before, /It has earned [\d.]+K USDC since 1 Mar 2025\./);
   assert.match(before, /1 Mar 2025 time in the pool not read/);
-  await p.openGroup();
+  await p.loadGroup();
   await p.page.locator("[data-event-id]").first().waitFor();
   await p.page.waitForTimeout(300);
   const text = await p.text();

@@ -11,7 +11,7 @@ import { ExplainBullet } from "@/components/shared/explain-groups";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { shortAddress } from "@/lib/maple/asset-catalog";
-import { waitedGroups, type MapleHoldingWait, type MaplePoolHolding } from "@/lib/maple/row-times";
+import { LOAD_GROUP_WAY, waitedGroups, type MapleHoldingWait, type MaplePoolHolding } from "@/lib/maple/row-times";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 
@@ -118,7 +118,7 @@ export function MaplePositionLines({
         return wait && Date.now() / 1000 - wait.firstAt >= YIELD_LEAST_DAYS * 86400 ? (
           <ExplainBullet key={p.pool} data-maple-waits="yield">
             How much {pool}&rsquo;s rate rose while it held shares is worked out once {waitedGroups(wait.folders)} in
-            the timeline {wait.folders.length === 1 ? "is" : "are"} opened.
+            the timeline {wait.folders.length === 1 ? "is" : "are"} loaded. {LOAD_GROUP_WAY}
           </ExplainBullet>
         ) : null;
       })}
