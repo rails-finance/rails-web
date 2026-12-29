@@ -37,6 +37,18 @@ export function surplusClaimOf(
   return read && txHash && read.creditTx.toLowerCase() === txHash.toLowerCase() ? read.claimed : undefined;
 }
 
+/** What a head says of a surplus, by its claim (`surplusClaimOf`), and its date:
+ *  undefined while it is still the owner's to claim, null with none to give. */
+export function surplusWord(
+  claim: { timestamp?: number | null } | null | undefined,
+  words: { unread: string; claimable: string; claimed: string },
+): { word: string; claimedAt: number | null | undefined } {
+  if (claim === undefined) return { word: words.unread, claimedAt: null };
+  return claim
+    ? { word: words.claimed, claimedAt: claim.timestamp ?? null }
+    : { word: words.claimable, claimedAt: undefined };
+}
+
 export function collSurplusClaimEvent(args: {
   source: ClaimSource | null | undefined;
   family: CollSurplusClaimContext["family"];

@@ -336,7 +336,7 @@ export interface ChainTruthRowSpec {
   };
   /** A liquidation's collateral surplus, claimable by the owner; muted, with
    *  the date, once claimed. */
-  surplus?: { amount: number; symbol: string; word: string; claimed?: { timestamp?: number | null } };
+  surplus?: { amount: number; symbol: string; word: string; claimed?: { timestamp?: number | null }; unread?: boolean };
   /** The zombie flag before the time: a redemption that left the debt under
    *  the minimum. */
   zombie?: { word: string; title: string };
@@ -1163,7 +1163,11 @@ export function HeadSurplusChip({ surplus }: { surplus: NonNullable<ChainTruthRo
       {surplus.claimed.timestamp != null && <> {formatDate(surplus.claimed.timestamp)}</>}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium bg-green-500/20 text-green-700 dark:text-green-400">
+    <span
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium ${
+        surplus.unread ? "bg-rb-500/15 text-rb-500" : "bg-green-500/20 text-green-700 dark:text-green-400"
+      }`}
+    >
       <span>{surplus.amount.toFixed(4)}</span>
       <TokenChipIcon symbol={surplus.symbol} size={16} />
       {surplus.word}

@@ -39,7 +39,10 @@ test("a liquidation says its surplus was claimed, waits to be, or that the page 
     /share and went to the branch.s surplus pool for the owner to claim\. This page hasn.t read whether it was claimed\./,
   ];
   assert.equal(got.surplus.length, 3);
-  got.surplus.forEach(({ words, page }, i) => {
+  const heads = [/ claimed$/, / claimable$/, / surplus$/];
+  got.surplus.forEach(({ title, headed, words, page }, i) => {
+    assert.match(title, heads[i]);
+    assert.ok(headed, title);
     assert.match(words, says[i]);
     assert.match(page, says[i]);
     assert.equal(/claimable by the owner/.test(page), i === 1);

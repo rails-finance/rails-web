@@ -2,6 +2,7 @@
 // copy (lib/liquity/trove-to-markdown.ts; ui-jobs 1244). Each from the rows and
 // the replay the page holds.
 
+import { surplusClaimOf } from "@/lib/shared/liquity-coll-surplus-claim";
 import {
   claimSentences,
   type CollSurplusClaimEvent,
@@ -22,7 +23,7 @@ function claimWords(event: CollSurplusClaimEvent): string[] | null {
 
 /** The sentences that need the read of the surplus: whether it was claimed, and
  *  the loss counted after it. */
-const OF_SURPLUS = new Set(["liq.surplus", "liq.loss"]);
+const OF_SURPLUS = new Set(["liq.surplus_unread", "liq.loss"]);
 
 /** A liquidation that left the borrower collateral, whose claim is not read. */
 const awaitsSurplus = (e: BaseActivityEvent, surplus: CollSurplusState | null): boolean =>
@@ -66,9 +67,8 @@ export function troveExportEvents(
     const at = { n: numberOf(e), timestamp: e.timestamp, title: troveEventLabel(e) ?? "" };
     if (isCollSurplusClaimEvent(e)) return { ...at, sentences: claimWords(e) };
     if (!isLiquityEvent(e)) return { ...at, title: at.title || e.actionLabel, sentences: null };
-    const credited = surplus?.creditTx.toLowerCase() === e.txHash.toLowerCase() ? surplus.claimed : null;
-    const claim = e.context.data.operation === "liquidate" ? credited : null;
-    const prose = liquityEventProseHeld(e as LiquityEvent, events[from + i - 1], claim?.timestamp, held);
+    const claim = e.context.data.operation === "liquidate" ? surplusClaimOf(surplus, e.txHash) : undefined;
+    const prose = liquityEventProseHeld(e as LiquityEvent, events[from + i - 1], claim, held);
     const said = explanationRuns(prose).flatMap((run) => run.sentences);
     const open = awaitsSurplus(e, surplus);
     return { ...at, sentences: said.filter((s) => !open || !OF_SURPLUS.has(s.sentence_id)).map((s) => s.text) };

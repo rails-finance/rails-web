@@ -17,12 +17,8 @@ export interface CollSurplusState {
 
 export const CollSurplusCtx = createContext<CollSurplusState | null>(null);
 
-/** The claim that paid out the surplus this transaction credited, if any. */
-export function useSurplusClaimFor(txHash: string | undefined): CollSurplusClaim | null {
-  return useSurplusClaimRead(txHash) ?? null;
-}
-
-/** The same, undefined where the page has not read the pool (surplusClaimOf). */
+/** The claim that paid out the surplus this transaction credited: null while
+ *  unclaimed, undefined where the page has not read the pool (surplusClaimOf). */
 export function useSurplusClaimRead(txHash: string | undefined): CollSurplusClaim | null | undefined {
   return surplusClaimOf(useContext(CollSurplusCtx), txHash);
 }

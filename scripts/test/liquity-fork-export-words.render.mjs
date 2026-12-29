@@ -207,7 +207,14 @@ const surplus = [{ claimed: { timestamp: 1_797_500_000 } }, { claimed: null }, n
     { value: { title: "Event", timestamp, contract } },
     h(CollSurplusCtx.Provider, { value: held.surplus }, h(LiquityForkEventCard, { event, fork })),
   );
-  return { words: tellForkEvent(fork, held)(event, new Set()).sentences.join(" "), page: drawnText(card) };
+  const said = tellForkEvent(fork, held)(event, new Set());
+  const row = h(CollSurplusCtx.Provider, { value: held.surplus }, h(LiquityForkEventCard, { event, fork }));
+  return {
+    title: said.title,
+    headed: headSays(row, said.title),
+    words: said.sentences.join(" "),
+    page: drawnText(card),
+  };
 });
 
 const cards = drawnCards.filter((_, i) => i % 7 === 0);
