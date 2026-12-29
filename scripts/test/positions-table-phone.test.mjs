@@ -336,7 +336,9 @@ test("a finger's press on a row answers, and a swipe or a scroll does not", asyn
     const row = document.querySelectorAll("tbody > tr")[1];
     return {
       links: [...row.querySelectorAll("a")].filter((a) => a.checkVisibility() && !a.closest("[aria-hidden]")).length,
-      arrows: [...row.querySelectorAll("[data-row-opens]")].filter((e) => e.closest("[aria-hidden]")).length,
+      arrows: [...row.querySelectorAll("[data-row-opens]")].filter(
+        (e) => e.checkVisibility() && e.closest("[aria-hidden]"),
+      ).length,
     };
   });
   assert.deepEqual(said, { links: 1, arrows: 1 });

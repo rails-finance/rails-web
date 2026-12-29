@@ -11,9 +11,9 @@
 //
 // "None" is a side that holds nothing; a dash is a figure that is not here.
 
-import { ChevronRight, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { DataTableHeader } from "@/components/shared/data-table/data-table";
+import { DataTableHeader, RowOpens } from "@/components/shared/data-table/data-table";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { MountedAge } from "@/components/shared/mounted-age";
 import { OldPriceLabel } from "@/components/shared/old-price-label";
@@ -258,8 +258,7 @@ function usdCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>)
   );
 }
 
-/** The holder's name, or the address, on the address's width, then the arrow
- *  that says the row opens; a row with no holder has its first tag. The pinned face before it holds the row's link. */
+/** The holder's whole name, or the address, then the arrow that says the row opens; a row with no holder has its first tag. The pinned face before it holds the row's link. */
 function PhoneName({
   owner,
   tag,
@@ -273,10 +272,10 @@ function PhoneName({
   const word = name ?? (owner ? null : typeof tag === "object" && tag ? tag.word : tag || null);
   return (
     <span aria-hidden className="flex items-center gap-0.5">
-      <span className="block w-22 truncate" title={name ? `${name} · ${owner}` : (owner ?? undefined)}>
+      <span className="block min-w-22 whitespace-nowrap" title={name ? `${name} · ${owner}` : (owner ?? undefined)}>
         {word ?? <span className="font-mono text-[13px]">{owner && shortAddress(owner)}</span>}
       </span>
-      {opens && <ChevronRight size={14} strokeWidth={2.25} className="shrink-0 text-rb-500/70" data-row-opens="" />}
+      {opens && <RowOpens shown />}
     </span>
   );
 }
