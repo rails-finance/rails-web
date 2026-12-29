@@ -16,7 +16,6 @@ import { fetchLiquityV1DepositChain, type LiquityV1DepositChain } from "@/lib/ap
 import { depositLife } from "@/lib/liquity-v2/sp-life";
 import { DEPOSIT_WORDS } from "@/lib/liquity-v1/pool-first-view-words";
 import type { PoolPageFixture } from "@/lib/liquity-v1/pool-page-fixture";
-import { liquityV1DepositEventPage } from "@/lib/liquity-v1/sp-explorer";
 import { spDepositFlows, spDepositFlowsFromDays } from "@/lib/liquity-v1/sp-flow-timelines";
 import { depositLifetime, depositNow, depositNowFromChain, priceUnits } from "@/lib/liquity-v1/sp-math";
 import { liquityV1DepositHref, LIQUITY_V1_SP_PATH } from "@/lib/liquity-v1/sp-routes";
@@ -149,7 +148,6 @@ export default function DepositView({
             )
           : undefined
       }
-      eventPage={(slot) => liquityV1DepositEventPage({ ...slot, depositor, row: rowById.get(slot.event.id) })}
       renderCard={(event, meta) => {
         const r = rowById.get(event.id);
         return r ? <LiquityV1DepositEventCard row={r} isLast={meta.isLast} eventNumber={meta.eventNumber} /> : null;

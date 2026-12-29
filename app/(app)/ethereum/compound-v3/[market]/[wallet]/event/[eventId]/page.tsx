@@ -52,12 +52,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-// The event page (rails-ops TO-DO-ui-jobs 236): the parent position page's
-// server half, same params; its client half (`CompoundPositionView`) reads
-// `eventId` from the route and draws the sub-nav and the event's card in page
-// mode with the shared column (`ChainTruthTimeline`'s `eventPage`). A one
-// map line's filter (`?box=&by=`, L13·compound-v3) is the position page's
-// alone: the event page draws one card and no notice, so the two are dropped.
+// An event's address (ui-jobs 236, 1204): the parent position page's server
+// half, same params; its client half (`CompoundPositionView`) reads `eventId`
+// from the route and opens the position with that event chosen
+// (lib/shared/event-landing.ts). A one map line's filter (`?box=&by=`,
+// L13·compound-v3) is not carried to an event's address, so the two are
+// dropped.
 export default async function CompoundEventPage(props: Props) {
   return compoundEventToPosition(CompoundPositionPage, props);
 }

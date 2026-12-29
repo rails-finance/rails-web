@@ -18,7 +18,6 @@ import type {
   llamalendNextRowMap,
   llamalendPreviousStatedMap,
 } from "@/lib/llamalend/event-figures";
-import { llamalendExplorer } from "@/lib/llamalend/explorer";
 import { LLAMALEND_LIQUIDATION_RUNS } from "@/lib/llamalend/timeline-runs";
 import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
@@ -83,15 +82,6 @@ export function LlamalendPositionPage({
       closed={view ? view.status !== "open" : undefined}
       csvExportCeiling={DRAINED_ROW_CEILING}
       persistKeyPrefix="llamalend"
-      eventPage={(slot) =>
-        llamalendExplorer.eventPage({
-          ...slot,
-          controller,
-          user,
-          marketLabel: view?.marketLabel,
-          loanMark: neighbours.loanMarks?.get(slot.event.id) ?? null,
-        })
-      }
       runs={LLAMALEND_LIQUIDATION_RUNS}
       renderCard={(event, meta) =>
         isLlamalendEvent(event) ? (

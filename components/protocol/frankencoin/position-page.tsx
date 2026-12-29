@@ -15,7 +15,6 @@ import {
 import { useFrankencoinReadAfter } from "@/components/protocol/frankencoin/read-after";
 import type { FrankencoinPositionView } from "@/components/protocol/frankencoin/frankencoin-position-card";
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
-import { frankencoinExplorer } from "@/lib/frankencoin/explorer";
 import { FrankencoinPageFactsProvider, type FrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import { FRANKENCOIN_AUCTION_RUNS } from "@/lib/frankencoin/timeline-runs";
 import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -62,14 +61,6 @@ export function FrankencoinPositionPage({
       closed={view.status !== "open"}
       csvExportCeiling={DRAINED_ROW_CEILING}
       persistKeyPrefix="frankencoin"
-      eventPage={(slot) =>
-        frankencoinExplorer.eventPage({
-          ...slot,
-          position,
-          collateralSymbol: view.collateralSymbol,
-          owner: view.owner,
-        })
-      }
       runs={FRANKENCOIN_AUCTION_RUNS}
       renderCard={(event, meta) =>
         isFrankencoinEvent(event) ? (

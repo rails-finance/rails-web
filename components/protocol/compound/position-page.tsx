@@ -16,7 +16,6 @@ import { CompoundEventCard } from "@/components/protocol/compound/compound-event
 import { CompoundFlowsNote, compoundFlowsContent } from "@/components/protocol/compound/compound-flows-note";
 import { CompoundFlowReplayContext } from "@/components/protocol/compound/compound-ledger";
 import type { CometMarket } from "@/lib/compound/asset-catalog";
-import { compoundExplorer } from "@/lib/compound/explorer";
 import { previousPastFolders } from "@/lib/compound/row-facts";
 import { COMPOUND_FOLDER_REGISTER, COMPOUND_LIQUIDATION_RUNS } from "@/lib/compound/timeline-runs";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
@@ -86,7 +85,6 @@ export function CompoundV3PositionPage({
       around={around}
       csvExportCeiling={null}
       persistKeyPrefix="compound"
-      eventPage={(slot) => compoundExplorer.eventPage({ ...slot, wallet, deployment: "ethereum" })}
       runs={COMPOUND_LIQUIDATION_RUNS}
       folderRegister={COMPOUND_FOLDER_REGISTER}
       renderCard={(event, meta) =>

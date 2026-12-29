@@ -25,7 +25,7 @@ import { positionExports } from "@/lib/shared/position-exports";
 import { marketPair, positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { uniExplorer } from "@/lib/uniswap/deployments";
-import { uniActivity, uniMoved, uniswapExplorer } from "@/lib/uniswap/explorer";
+import { uniActivity, uniMoved } from "@/lib/uniswap/explorer";
 import { uniFlows } from "@/lib/uniswap/flow-timeline";
 import { poolPosition } from "@/lib/uniswap/position";
 import { exportCut, uniHistory, type UniEvent } from "@/lib/uniswap/position-events";
@@ -117,7 +117,6 @@ export function UniswapPosition({ r }: { r: UniPositionRead }) {
     liveWindow: { none: "A Uniswap position has no rate-change cooldown.", standard: "S106" },
     loadOlder: { none: "The answer holds every event of the position that was read.", standard: "S109" },
     persistKeyPrefix: `${session}:${p.id}`,
-    eventPage: (slot) => uniswapExplorer.eventPage({ ...slot, e: byId.get(slot.event.id)!, p }),
     emptyLabel: "This position has no event.",
     renderCard: (event, at) => {
       const e = byId.get(event.id);
