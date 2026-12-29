@@ -130,6 +130,13 @@ export const SAVED_PAGES = {
     pages: ["sample", "liquidated"],
     served: (name) => read(`liquity-v1-trove-page/${name}`),
   },
+  "liquity-v1-pool": {
+    pages: ["deposit-open", "deposit-closed", "stake-open", "stake-closed"],
+    served: (name) => ({
+      kind: name.split("-")[0],
+      fixture: { ...read(`liquity-v1-pool-pages/${name}`), name },
+    }),
+  },
   "liquity-v2": {
     pages: ["sample", "liquidated"],
     async served(name) {
