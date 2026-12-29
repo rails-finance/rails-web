@@ -38,7 +38,7 @@
 // Pure: tested offline in scripts/verify/verify-makerdao-flows.ts.
 
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, MakerDAOEventType } from "@/lib/shared/types/event-shape";
 import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
@@ -768,6 +768,7 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
           }
         : {}),
     },
+    ...estimatedNow(open, [last.ev.inkAfter, o.live?.ink], [last.ev.debtAfter, o.live?.debt]),
     todayPrices: { ...(priceNow != null ? { [coll]: priceNow } : {}), [debt]: 1 },
     dailyPrices: {
       [coll]: [...collObs].map(([d, [usd, block]]) => [d, usd, block] as DayObs).sort((a, b) => a[0] - b[0]),

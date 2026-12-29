@@ -310,8 +310,11 @@ test("the samples' lifetime flows are the figures they were", () => {
     const flows = morphoFlowEvents(timeline.events, 1, new Map(prices ?? []));
     const drawn = [true, false].map((nearOnly) => morphoFlowTimeline(flows, { ...o, nearOnly }));
     // The events' counts and dates (`plain`) are the receipts', and a line's
-    // `flow` says whether the bars count it: no figure in either.
-    const figures = JSON.stringify(drawn, (key, value) => (key === "plain" || key === "flow" ? undefined : value));
+    // `flow` says whether the bars count it, and `lastFrom` names what the last
+    // point rests on: no figure in any.
+    const figures = JSON.stringify(drawn, (key, value) =>
+      ["plain", "flow", "lastFrom"].includes(key) ? undefined : value,
+    );
     return createHash("sha256").update(figures).digest("hex").slice(0, 12);
   };
   assert.deepEqual(Object.fromEntries(["sample", "closed", "repaid", "supply"].map((n) => [n, digest(n)])), {
@@ -320,6 +323,17 @@ test("the samples' lifetime flows are the figures they were", () => {
     repaid: "8b81126f3601",
     supply: "95cb9b4f84ce",
   });
+});
+
+test("without the live read the chart's last point is estimated, and a closed position's is not", () => {
+  const { timeline, position, chain } = load("sample");
+  const flows = morphoFlowEvents(timeline.events, 1, new Map());
+  const o = { ...opts, lltv: position.lltv, now: chain.timestamp };
+  assert.equal(morphoFlowTimeline(flows, { ...o, live: null }).lastFrom, "estimated");
+  const { collateral: coll, currentDebt: debt, supply } = chain;
+  assert.equal(morphoFlowTimeline(flows, { ...o, live: { coll, debt, supply: supply ?? 0 } }).lastFrom, undefined);
+  const closed = morphoFlowEvents(load("closed").timeline.events, 1, new Map());
+  assert.equal(morphoFlowTimeline(closed, { ...opts, live: null }).lastFrom, undefined);
 });
 
 test("the Markdown's interest is the debt before less the previous row's stored debt, and the served one across a folder", async () => {

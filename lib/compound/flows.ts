@@ -51,7 +51,7 @@ import type {
   FlowTimeline,
   FlowUnsure,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced, unreadToday } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, flowLeg, livePriced, unreadToday } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
 import {
   cometAbsorbValueNote,
@@ -1124,6 +1124,7 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
       debtUsd: open ? nowDebt * priceNow(base) : 0,
       assets,
     },
+    ...estimatedNow(open, [1, o.live?.base]),
     todayPrices,
     dailyPrices,
     seriesCarry: true,

@@ -143,6 +143,10 @@ interface PaneState {
   /** The page draws the position as it stands today in the pane
    *  (first-view/pane-today.tsx), so the timeline has a row for it. */
   today: boolean;
+  /** What that row's figures rest on where today's balances were not read
+   *  (lib/shared/flows-last-point.ts): the row's words and the pane's heading;
+   *  null where they were. */
+  notToday: { word: string; reading: string } | null;
   /** The events at the place: the row's, a run's all of them. */
   events: readonly string[];
   /** The row at the line, set as it is reached. */
@@ -250,6 +254,7 @@ function createPane(still = false): EventPane {
     card: null,
     tx: null,
     today: false,
+    notToday: null,
     events: [],
     at: null,
     before: false,

@@ -48,7 +48,7 @@
 
 import { fxExternalActor } from "@/lib/fx/external-actor";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
@@ -806,6 +806,7 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
           }
         : {}),
     },
+    ...estimatedNow(open, [last.coll, o.live?.coll], [last.debt, o.live?.debt]),
     todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G },
     dailyPrices: { [COLL]: [...collObs].sort((a, b) => a[0] - b[0]), [DEBT]: unitObs },
     ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),

@@ -43,7 +43,7 @@
 import { actedByOther } from "@/lib/shared/external-actor";
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import type { FlowBucket, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, MapleContext, MapleEventType } from "@/lib/shared/types/event-shape";
 import { isMapleEvent } from "@/lib/shared/types/event-shape";
@@ -489,6 +489,7 @@ export function mapleFlowTimeline(rp: MapleFlowReplay, o: MapleFlowOptions): Flo
           ? [{ side: "collateral", symbol: o.assetSymbol, amount: nowClaim, usd: nowClaim * G }]
           : [],
     },
+    ...estimatedNow(open, [last.claim, o.live?.claim]),
     todayPrices: { [CLAIM]: G },
     dailyPrices: { [CLAIM]: claimObs },
     seriesCarry: true,

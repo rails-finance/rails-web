@@ -13,6 +13,7 @@ import { useRowTarget } from "@/components/shared/row-target";
 export function TodayRow({ alone = false }: { alone?: boolean }) {
   const pane = useEventPane();
   const chosen = useEventPaneState((s) => s.card === TODAY_CARD);
+  const notToday = useEventPaneState((s) => s.notToday);
   const row = useRef<HTMLDivElement>(null);
   // A list with no rows holds no place, so the row chooses itself.
   useEffect(() => {
@@ -43,13 +44,13 @@ export function TodayRow({ alone = false }: { alone?: boolean }) {
           type="button"
           className="absolute inset-0 z-20 cursor-pointer rounded-xl"
           data-spine-toggle=""
-          aria-label="Up to date, latest reading"
+          aria-label={notToday ? `${notToday.word}, ${notToday.reading.toLowerCase()}` : "Up to date, latest reading"}
           aria-controls="event-pane-panel"
           aria-current={chosen ? "true" : undefined}
           onClick={choose}
         />
       </div>
-      <div className="pane-row-title">Up to date</div>
+      <div className="pane-row-title">{notToday?.word ?? "Up to date"}</div>
     </div>
   );
 }

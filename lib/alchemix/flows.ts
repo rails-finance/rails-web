@@ -34,7 +34,7 @@
 
 import { digitsSum, integerDigits, negated } from "@/lib/shared/figure-receipt";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline, FlowUnsure } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import { repayTakenRaw } from "@/lib/alchemix/repay-credit";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import { tokenSums, type FlowSums } from "@/lib/shared/flow-sums";
@@ -691,6 +691,7 @@ export function alchemixFlowTimeline(rp: AlchemixFlowReplay, o: AlchemixFlowOpti
       debtUsd: open ? nowDebt * G : 0,
       assets,
     },
+    ...estimatedNow(open, [last.shares, live?.shares], [last.debt, live?.debt]),
     todayPrices: { ...(priceNow != null ? { [MYT]: priceNow * G } : {}), [DEBT]: G },
     dailyPrices: { [MYT]: mytObs, [DEBT]: [[firstDay, G]] },
     seriesCarry: true,

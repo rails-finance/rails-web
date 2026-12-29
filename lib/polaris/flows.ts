@@ -56,7 +56,7 @@ import type {
   FlowLeg,
   FlowTimeline,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
@@ -771,6 +771,7 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
           }
         : {}),
     },
+    ...estimatedNow(open, [last.coll, live?.entireColl], [last.debt, live?.entireDebt]),
     todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G },
     dailyPrices: { [COLL]: [...collObs].sort((a, b) => a[0] - b[0]), [DEBT]: unitObs },
     ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),

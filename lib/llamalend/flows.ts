@@ -78,7 +78,7 @@ import type {
   FlowUnsure,
 } from "@/lib/shared/flows-timeline";
 import { tokenSums, type FlowSums } from "@/lib/shared/flow-sums";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, LlamalendContext, LlamalendEventType } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
@@ -1008,6 +1008,7 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
       ...(pending.length > 0 ? { pending } : {}),
       ...(liveUnsure.length > 0 ? { unsure: liveUnsure } : {}),
     },
+    ...estimatedNow(open, [last.coll, o.live?.coll], [last.debt, o.live?.debt]),
     todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G, ...(convNow ? { [CONV]: G } : {}) },
     dailyPrices: {
       [COLL]: [...collObs].sort((a, b) => a[0] - b[0]),

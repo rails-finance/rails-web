@@ -42,7 +42,7 @@ import { actedByOther } from "@/lib/shared/external-actor";
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline, FlowUnsure } from "@/lib/shared/flows-timeline";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, MorphoContext, MorphoEventType } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
@@ -876,6 +876,7 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
           }
         : {}),
     },
+    ...estimatedNow(open, [last.coll, o.live?.coll], [last.debt, o.live?.debt], [last.supply, o.live?.supply]),
     todayPrices: {
       ...(roles.borrower ? { ...(pricedNow != null ? { [COLL]: pricedNow * G } : {}), [DEBT]: G } : {}),
       ...(roles.lender ? { [SUPPLY]: G } : {}),

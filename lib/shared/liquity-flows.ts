@@ -29,7 +29,7 @@
 // Pure: tested offline in scripts/verify/verify-liquity-flows.ts.
 
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
 import type { ProvInput } from "@/components/shared/provenance";
 import { amountText, shownUsd } from "@/lib/shared/shown-usd";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
@@ -831,6 +831,7 @@ export function liquityFlowTimeline(events: LiquityFlowEvent[], o: LiquityFlowOp
         : [],
       ...(pending.length ? { pending } : {}),
     },
+    ...estimatedNow(open, [last.collAfter, o.live?.coll], [last.debtAfter, o.live?.debt]),
     todayPrices: { [coll]: pricedNow, [debt]: 1 },
     dailyPrices: {
       [coll]: [...collObs.values()].sort((a, b) => a[0] - b[0]),

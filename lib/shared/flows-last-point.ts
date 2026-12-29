@@ -42,6 +42,8 @@ export interface LastPointWords {
   step: string;
   /** The Key's name for the bars' dashed outline. */
   outline: string;
+  /** The panel's heading over the figures of the timeline's row for today. */
+  reading: string;
 }
 
 export function lastPointWords(m: FlowModel, nowSec: number): LastPointWords {
@@ -58,6 +60,7 @@ export function lastPointWords(m: FlowModel, nowSec: number): LastPointWords {
       at: `${m.words.close?.toLowerCase() ?? "at close"}, ${day}`,
       step: "the close",
       outline: "Length at close",
+      reading: "At close",
     };
   if (kind === "event")
     return {
@@ -70,6 +73,7 @@ export function lastPointWords(m: FlowModel, nowSec: number): LastPointWords {
       at: `as of ${day}`,
       step: "the last event",
       outline: "Length at the last event",
+      reading: "At the last event",
     };
   const est = kind === "estimated" ? ", estimated" : "";
   return {
@@ -82,5 +86,6 @@ export function lastPointWords(m: FlowModel, nowSec: number): LastPointWords {
     at: `today (${dayStamp(nowSec)})${est}`,
     step: "today",
     outline: est ? "Today's estimated length" : "Today's length",
+    reading: est ? "Estimated from the last event" : "Latest reading",
   };
 }

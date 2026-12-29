@@ -51,7 +51,7 @@ import type {
   FlowTimeline,
   FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, estimatedNow, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { externalActor } from "@/lib/shared/external-actor";
 import { NEAR_DAYS, nearestRead, type DatedRead } from "@/lib/shared/near-price";
@@ -888,6 +888,7 @@ export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOpt
     days,
     ...(Object.keys(addresses).length > 0 ? { addresses } : {}),
     live: { collateralUsd, debtUsd, assets },
+    ...estimatedNow(open, [1, o.live ? 1 : null]),
     todayPrices,
     dailyPrices,
     seriesCarry: true,
