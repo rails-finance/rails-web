@@ -16,6 +16,7 @@ const FORMULA_STOPWORDS = new Set([
   "at",
   "to",
   "per",
+  "each",
   "and",
   "or",
   "wei",
@@ -25,11 +26,20 @@ const FORMULA_STOPWORDS = new Set([
   "sum",
   "floor",
   "ceil",
+  // Fixed-point units and the units of time.
+  "wad",
+  "ray",
+  "rad",
+  "seconds",
+  "days",
 ]);
 
 /** A plain number with its unit: the number is kept. So an operand with a
  *  capital in it ("LTV") is missed where no operator stands before it. */
 const UNIT = /(?<![\w.^,])(\d[\d,]*(?:\.\d+)?) (?:[a-z0-9]*[A-Z]\w*|(?:second|minute|hour|day|year)s?\b)/g;
+
+/** A constant said in words: no operand. */
+const CONSTANT = /\b(?:second|minute|hour|day|week)s (?:per|a|in a) (?:year|day)\b| for the year\b/g;
 
 /** How a figure is cut to the places it shows: no operand. */
 const CUT = /, cut to \d+ decimals/g;
@@ -82,6 +92,7 @@ export function untracedInputs(
       (
         named
           .replace(CUT, "")
+          .replace(CONSTANT, "")
           .replace(UNIT, "$1")
           .match(/\b[A-Za-z_][A-Za-z0-9_]{2,}\b/g) ?? []
       ).filter((t) => {

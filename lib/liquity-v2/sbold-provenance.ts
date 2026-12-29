@@ -120,7 +120,7 @@ const sboldYieldProv_ = (
   summary: `BOLD yield pending — the BOLD yield each Stability Pool's getDepositorYieldGainWithPending(sBOLD) answers${atBlock(c)}, summed over the three pools: ${r.sumRaw} raw BOLD.`,
   contract: vaultContract,
   via: `${LANE} · Σ StabilityPool.getDepositorYieldGainWithPending(sBOLD) @ the pinned block`,
-  formula: "WETH pool + wstETH pool + rETH pool",
+  formula: r.pools.map((p) => `${p.branch} pool`).join(" + "),
   inputs: r.pools.map((p) => ({
     label: `getDepositorYieldGainWithPending · ${p.branch} pool`,
     value: p.raw,
@@ -202,7 +202,8 @@ const sboldReconcileProv_ = (
   summary: `The rows against total assets — the three Stability Pool deposits, their BOLD yield pending and the vault's BOLD balance${atBlock(c)} sum to ${r.sumRaw} raw BOLD; totalAssets() answers ${r.totalRaw}; totalAssets() less the sum is ${r.diffRaw}.`,
   contract: vaultContract,
   via: `${LANE} · Σ getCompoundedBoldDeposit(sBOLD) + Σ getDepositorYieldGainWithPending(sBOLD) + BOLD.balanceOf(sBOLD) vs sBOLD.totalAssets() @ the pinned block`,
-  formula: "totalAssets() − (three deposits + three yields pending + idle BOLD)",
+  formula:
+    "totalAssets() − (each getCompoundedBoldDeposit + each getDepositorYieldGainWithPending + BOLD.balanceOf(sBOLD))",
   inputs: [
     ...r.deposits.map((d) => ({
       label: `getCompoundedBoldDeposit · ${d.branch} pool`,
@@ -350,7 +351,7 @@ const sboldHolderDiffProv_ = (
   summary: `Pro-rata less convertToAssets(balance) — balance × totalAssets() ÷ totalSupply() for ${h.holder}${atBlock(c)}, ${h.proRataRaw} raw BOLD rounded down to the wei, less convertToAssets(balance), ${h.claimRaw} raw BOLD: ${h.diffRaw} raw BOLD.`,
   contract: vaultContract,
   via: `${LANE} · balanceOf × totalAssets ÷ totalSupply − convertToAssets(balance) @ the pinned block`,
-  formula: "floor(balanceOf × totalAssets ÷ totalSupply) − convertToAssets(balanceOf)",
+  formula: "pro-rata − convertToAssets(balance)",
   inputs: [
     { label: "pro-rata (wei)", value: h.proRataRaw, kind: "chain-derived", pclass: "state", step: true },
     { label: "convertToAssets(balance)", value: h.claimRaw, kind: "chain", pclass: "state", contract: vaultContract },
