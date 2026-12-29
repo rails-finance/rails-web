@@ -96,18 +96,25 @@ test(
   async () => {
     const over = { chart: "drawn", over: true };
     const head = async (after) => (await walk([["e0"], false, "day", { ...over, after }], [], css))[0];
-    const [close, reading, ready, without] = [
+    const [close, reading, ready, without, unread] = [
       await head(undefined),
       await head("reading"),
       await head({ why: null }),
       await head({ why: null, without: "without MORPHO" }),
+      await head({ why: "the position after this event was not read" }),
     ];
     assert.deepEqual(
-      [close, reading, ready, without].map((r) => r.note),
-      ["Chart shows the day’s close", null, null, "Chart leaves out MORPHO"],
+      [close, reading, ready, without, unread].map((r) => r.note),
+      [
+        "Chart shows the day’s close",
+        null,
+        null,
+        "Chart leaves out MORPHO",
+        "Chart shows the day’s close; the position after this event was not read",
+      ],
     );
     assert.ok(close.head > 0);
-    assert.deepEqual([reading.head, ready.head, without.head], [close.head, close.head, close.head]);
+    for (const r of [reading, ready, without, unread]) assert.equal(r.head, close.head);
   },
 );
 
