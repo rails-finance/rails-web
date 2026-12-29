@@ -127,11 +127,11 @@ test("every positions table fits a phone, with its longest names", async (t) => 
         return {
           over: document.querySelector("[data-positions-table] table").getBoundingClientRect().right - innerWidth + 16,
           tall: Math.max(...[...document.querySelectorAll("tbody > tr")].map((r) => r.offsetHeight)),
-          count: cell("transactions")?.checkVisibility() ? cell("transactions").innerText : null,
+          count: cell("transactions")?.checkVisibility() ? cell("transactions").innerText.trim() : null,
           cutId: [...document.querySelectorAll("tbody [data-position-tag]")]
             .filter((e) => /^\S{4,6}…\S{4}$/.test(e.innerText) && e.scrollWidth > e.clientWidth)
             .map((e) => e.innerText),
-          redemptions: cell("redemptions")?.checkVisibility() ? cell("redemptions").innerText : null,
+          redemptions: cell("redemptions")?.checkVisibility() ? cell("redemptions").innerText.trim() : null,
         };
       });
       if (process.env.TABLE_SHOTS) await page.screenshot({ path: `${process.env.TABLE_SHOTS}/${name}-${width}.png` });

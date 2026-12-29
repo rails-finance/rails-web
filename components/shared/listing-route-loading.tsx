@@ -36,12 +36,13 @@ import { usePathname } from "next/navigation";
 import { protocolForPathname, subPageForPathname } from "@/lib/shared/protocols";
 import { RailHeader } from "@/components/shared/rail-header";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
+import { tabLoading } from "@/components/shared/tab-loading";
 import { ChainTruthListLoadingSkeleton } from "@/components/shared/chain-truth-list-loading-skeleton";
 import { useSkeletonSizes } from "@/hooks/useSkeletonSizes";
 
 /** A control's shape, filled like the skeleton bars: a round button, or the
  *  resting Status pill. */
-const CONTROL = "skel-wait shrink-0 rounded-full bg-edge-raised";
+const CONTROL = "skel-wait shrink-0 rounded-full bg-[var(--edge-raised)]";
 const ROUND = `${CONTROL} size-11 sm:size-10`;
 
 /** The toolbar (list-toolbar.tsx) as filled shapes where its controls stand: the
@@ -82,6 +83,8 @@ export function ListingRouteLoading({ table = false }: { table?: boolean | "scro
       : subPageForPathname(entry, pathname)
         ? ("subPage" as const)
         : ("listing" as const);
+  // A tab that draws sections or a table waits in that shape.
+  const Tab = venue === "subPage" ? tabLoading(pathname) : null;
   return (
     <div className="py-8">
       {entry && (
@@ -89,13 +92,19 @@ export function ListingRouteLoading({ table = false }: { table?: boolean | "scro
           <RailHeader session={entry.session} venue={venue} stamp={venue === "listing"} />
         </div>
       )}
-      <div aria-busy="true">
-        {remembered["listing-header-extra"] != null && (
-          <SkeletonBlock height={remembered["listing-header-extra"]} className="mb-6" />
-        )}
-        <ToolbarPlaceholder />
-        <ChainTruthListLoadingSkeleton table={venue === "listing" && table} />
-      </div>
+      {Tab ? (
+        <div aria-busy="true" data-tab-loading="">
+          <Tab />
+        </div>
+      ) : (
+        <div aria-busy="true">
+          {remembered["listing-header-extra"] != null && (
+            <SkeletonBlock height={remembered["listing-header-extra"]} className="mb-6" />
+          )}
+          <ToolbarPlaceholder />
+          <ChainTruthListLoadingSkeleton table={venue === "listing" && table} />
+        </div>
+      )}
     </div>
   );
 }

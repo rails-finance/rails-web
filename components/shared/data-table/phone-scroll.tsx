@@ -5,7 +5,8 @@
 // so a header row inside it cannot stay with the page: this bar stands before
 // the frame, takes the columns' widths and moves with them. Its words show once
 // they have those widths (`data-placed`), before the browser paints a table
-// drawn after the page has loaded. A screen reader has the table's header row. From sm it draws its children alone.
+// drawn after the page has loaded. A screen reader has the table's header row.
+// From sm it draws its children alone.
 
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
