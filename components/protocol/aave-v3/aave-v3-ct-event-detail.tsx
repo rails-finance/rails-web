@@ -328,7 +328,9 @@ export function useAaveV3EventBody({
       : a.side === "supply"
         ? supplyBeforeProv(a.symbol, coords)
         : debtBeforeProv(a.symbol, coords);
-    const zero = a.zeroBefore ? zeroBeforeProv(a.symbol, a.side, coords) : undefined;
+    const zero = a.zeroBefore
+      ? zeroBeforeProv(a.symbol, a.side, coords, { after: a.principalAfter, change: a.change })
+      : undefined;
     return {
       label: a.label,
       // The exact decimal: the cell compacts it, and its USD reads a unit price from it.
@@ -355,7 +357,7 @@ export function useAaveV3EventBody({
         change: a.change,
         changeProv: a.changeProv,
         beforeProv: zero ?? beforeProv,
-        before: zero ? "0" : beforeProv.formula === "after − change" ? undefined : beforeOf(a),
+        before: zero ? "0" : beforeOf(a),
       }),
       interestSincePrevious: interestOf(a),
     };

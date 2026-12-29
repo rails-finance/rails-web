@@ -5,7 +5,7 @@
 // states its change instead.
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import { formatExactDecimal } from "../utils/format";
+import { decimalSub, formatExactDecimal } from "../utils/format";
 
 export type LaneSide = "supply" | "debt";
 
@@ -49,6 +49,17 @@ export const laneSymbol = (row: LaneRow, side: LaneSide): string | undefined =>
  *  After − change can come to a unit or two of the token's rounding there. */
 export const opensLane = (before: string | null | undefined): boolean =>
   before != null && before !== "" && Number(before) === 0;
+
+/** One line for a receipt where the balance before and the change come to a
+ *  unit or two of the token's last decimal off the balance after; "" where
+ *  they meet, or stand further apart than rounding does. */
+export function roundingLine(o: { before?: string | null; after?: string | null; change?: string | null }): string {
+  if (o.before == null || o.after == null || o.change == null) return "";
+  const off = decimalSub(decimalSub(o.after, o.change) ?? "", o.before);
+  const places = off?.split(".")[1]?.length ?? 0;
+  if (!off || places < 6 || Number(off.replace(".", "")) ** 2 > 4) return "";
+  return " The balance before plus the change misses the balance after by a unit or two of the token's last decimal, which its rounding leaves.";
+}
 
 /** The previous row's scaled balance, where it comes to this row's stored
  *  balance before at this row's index (a wei or two of rounding apart). A row

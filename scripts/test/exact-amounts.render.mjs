@@ -74,7 +74,14 @@ for (const [family, build] of [
       const cells = (body?.cells ?? []).filter((x) => x.value?.before);
       lanes.forEach((before, i) => {
         if (opensLane(before) && cells[i])
-          opened.push({ id: e.id, basis: d.balanceBasis, before: cells[i].value.before.value });
+          opened.push({
+            id: e.id,
+            basis: d.balanceBasis,
+            before: cells[i].value.before.value,
+            after: cells[i].value.after.value,
+            change: cells[i].value.delta?.value,
+            says: cells[i].value.before.info.summary,
+          });
       });
     }
 }

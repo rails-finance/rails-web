@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { formatUnitsExact } = await import("../../lib/utils/format.ts");
+const { formatUnitsExact, decimalSub } = await import("../../lib/utils/format.ts");
 const { eventMoves } = await import("../../lib/shared/event-moves.ts");
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const { amounts, opened, unit } = JSON.parse(
@@ -47,6 +47,15 @@ test("a row that opens a balance draws 0 before it", () => {
     [],
   );
   assert.deepEqual(unit, { derived: "0.000000000000000001", stated: "0", opening: "0" });
+});
+
+test("where 0 plus the change misses the balance after, the receipt says it is the token's rounding", () => {
+  const plain = (s) => s.replace(/[,+]/g, "").replace("\u2212", "-");
+  const off = (o) => decimalSub(plain(o.after), plain(o.change)) !== "0";
+  const chain = opened.filter((o) => o.basis === "chain" && o.change);
+  assert.ok(chain.some(off) && !chain.every(off));
+  for (const o of chain)
+    assert.equal(/which its rounding leaves\.$/.test(o.says), off(o), `${o.id} ${o.after} ${o.change}`);
 });
 
 /** Every saved event with flows, by family. */
