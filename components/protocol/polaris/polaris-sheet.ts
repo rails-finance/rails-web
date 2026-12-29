@@ -279,17 +279,19 @@ export function polarisSheet(
   const liqSplit = (token: "coll" | "debt"): SheetRow[] => {
     const field = (f: PolarisLiquidationField, key: string, label: string): SheetRow | null => {
       const v = ctx[f];
-      if (v == null || num(v) === 0) return null;
+      // The two shares taken out of the pool's: unread, they say so.
+      const unread = v == null && (f === "collateralComp" || f === "collSurplus");
+      if (!unread && num(v) === 0) return null;
       return {
         key,
         label,
         amount: {
-          text: fmtAmount(token)(num(v)),
-          symbol: token === "coll" ? PETH.symbol : stable,
+          text: unread ? W.sheet_figure_not_read : fmtAmount(token)(num(v)),
+          symbol: unread ? undefined : token === "coll" ? PETH.symbol : stable,
           address: token === "coll" ? d.contracts.tokens.peth : stableAddr,
           info: liquidationFieldProv(d, f, coords, ctx.raw?.[f]),
           // The exact figure the head's legs register.
-          value: formatExact(num(v)),
+          value: unread ? W.sheet_figure_not_read : formatExact(num(v)),
         },
         tip: W[`tip_liq_${key.replace(/-/g, "_")}` as keyof typeof W],
       };
@@ -306,12 +308,12 @@ export function polarisSheet(
             key: "coll-pool",
             label: W.sheet_liq_coll_pool,
             amount: {
-              text: formatPeth(figures.leg),
-              symbol: PETH.symbol,
+              text: figures.leg == null ? W.sheet_figure_not_read : formatPeth(figures.leg),
+              symbol: figures.leg == null ? undefined : PETH.symbol,
               address: d.contracts.tokens.peth,
               info: polarisPoolLegProv(d, ctx, coords),
             },
-            tip: W.tip_liq_coll_pool,
+            tip: figures.leg == null ? W.tip_liq_coll_pool_unread : W.tip_liq_coll_pool,
           }
         : null;
     return [

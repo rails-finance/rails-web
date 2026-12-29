@@ -38,6 +38,9 @@ import {
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { formatExact, numberText } from "@/lib/utils/format";
 
+/** A receipt's input that was not read. */
+const NOT_READ = "not read";
+
 /** The deployment's own liquidation constants, read on BOTH markets'
  *  cdpManagers at block 11,674,201 (2026-09-10) — identical on each:
  *  `LIQUIDATION_PENALTY_SP()` 0.05e18, `LIQUIDATION_PENALTY_REDISTRIBUTION()`
@@ -86,14 +89,16 @@ export interface PolarisLiquidationFigures {
   /** Which constant the protocol applied — the Earn Pool's or the
    *  redistribution's. */
   path: "sp" | "redistribution";
-  /** The collateral leg the penalty applies to, in pETH. */
-  leg: number;
+  /** The collateral leg the penalty applies to, in pETH; null where the owner's
+   *  surplus or the liquidator's compensation was not read, which leaves the
+   *  leg's value and the premium unknown too (ui-jobs 1299). */
+  leg: number | null;
   /** That leg valued at the block's feed price, in the market's own unit. */
-  legValue: number;
+  legValue: number | null;
   /** The debt the leg cleared, at face, in the market's own unit. */
   cleared: number;
   /** legValue ÷ cleared − 1. */
-  premium: number;
+  premium: number | null;
   /** The ENTIRE seized collateral valued at the same price ÷ the same debt —
    *  the CDP's collateral ratio at the moment it fired. */
   icrAtFire: number;
@@ -121,25 +126,24 @@ export function polarisLiquidationFigures(ctx: PolarisContext): PolarisLiquidati
   const clearedSp = num(ctx.debtLiquidated);
   const redistColl = num(ctx.collRedistributed);
   const redistDebt = num(ctx.debtRedistributed);
-  const surplus = num(ctx.collSurplus);
-  const comp = num(ctx.collateralComp);
 
   const spPath = clearedSp > 0;
   const redistPath = redistDebt > 0;
   if (spPath === redistPath) return undefined; // neither, or a mixed row (see above)
 
-  const leg = spPath ? seized - surplus - comp : redistColl - surplus - comp;
-  const cleared = spPath ? clearedSp : redistDebt;
-  if (!(leg > 0) || !(cleared > 0)) return undefined;
-
-  const legValue = leg * price;
   const wholeSeized = spPath ? seized : redistColl;
+  const cleared = spPath ? clearedSp : redistDebt;
+  const unread = ctx.collSurplus == null || ctx.collateralComp == null;
+  const leg = unread ? null : wholeSeized - num(ctx.collSurplus) - num(ctx.collateralComp);
+  if (!((leg ?? wholeSeized) > 0) || !(cleared > 0)) return undefined;
+
+  const legValue = leg == null ? null : leg * price;
   return {
     path: spPath ? "sp" : "redistribution",
     leg,
     legValue,
     cleared,
-    premium: legValue / cleared - 1,
+    premium: legValue == null ? null : legValue / cleared - 1,
     icrAtFire: (wholeSeized * price) / cleared,
     priceInDebt: price,
   };
@@ -167,7 +171,7 @@ export function buildPolarisLiquidationForensics(
       symbol: stable,
       usd: f.legValue,
       usdProv: liqLegValueProv(d, legName, coords, {
-        amount: `${formatExact(f.leg)} ${PETH.symbol}`,
+        amount: f.leg == null ? NOT_READ : `${formatExact(f.leg)} ${PETH.symbol}`,
         priceInDebt: `${exactPrice} ${stable}`,
       }),
     },
@@ -178,7 +182,7 @@ export function buildPolarisLiquidationForensics(
     },
     premium: f.premium,
     premiumProv: liqPremiumProv(d, coords, {
-      legValue: `${value(f.legValue)} ${stable}`,
+      legValue: f.legValue == null ? NOT_READ : `${value(f.legValue)} ${stable}`,
       clearedValue: `${value(f.cleared)} ${stable}`,
       constant: constant.label,
       fn: constant.fn,
@@ -219,9 +223,10 @@ export function buildPolarisLiquidationForensics(
 /** The receipt for the derived pool-leg row in the detail's native-unit grid —
  *  built here so the row and the card cannot disagree about the subtraction. */
 export function polarisPoolLegProv(d: PolarisDeployment, ctx: PolarisContext, coords: PolarisCoords) {
+  const said = (v?: string) => (v == null ? NOT_READ : `${formatExact(num(v))} ${PETH.symbol}`);
   return liqPoolLegProv(d, coords, {
-    seized: `${formatExact(num(ctx.collLiquidated))} ${PETH.symbol}`,
-    surplus: `${formatExact(num(ctx.collSurplus))} ${PETH.symbol}`,
-    comp: `${formatExact(num(ctx.collateralComp))} ${PETH.symbol}`,
+    seized: said(ctx.collLiquidated),
+    surplus: said(ctx.collSurplus),
+    comp: said(ctx.collateralComp),
   });
 }

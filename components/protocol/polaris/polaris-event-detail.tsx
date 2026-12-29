@@ -83,6 +83,7 @@ export interface PolarisEventBody {
   price?: EventPriceChip;
 }
 
+const NOT_READ = POLARIS_WORDS.sheet_figure_not_read;
 const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Math.abs(Number(human))));
 const num = (s?: string): number => {
   const n = Number(s ?? "0");
@@ -209,13 +210,15 @@ export function polarisEventBody(
   };
   const liq = (field: PolarisLiquidationField, label: string, symbol: string, address: string): void => {
     const v = ctx[field];
-    if (v == null || num(v) === 0) return;
+    // The two shares taken out of the pool's: unread, they say so.
+    const unread = v == null && (field === "collateralComp" || field === "collSurplus");
+    if (!unread && num(v) === 0) return;
     // The exact figure the head's legs register (polarisLiquidationDeltas, the surplus clause), shown as before.
     stats.push({
       label,
-      value: formatExact(num(v)),
-      display: fmt(v),
-      symbol,
+      ...(unread
+        ? { value: NOT_READ, display: NOT_READ, symbol: "" }
+        : { value: formatExact(num(v)), display: fmt(v), symbol }),
       address,
       prov: liquidationFieldProv(d, field, coords, ctx.raw?.[field]),
     });
@@ -299,8 +302,9 @@ export function polarisEventBody(
     if (figures?.path === "sp")
       stats.push({
         label: "Of which to the Earn Pool",
-        value: formatNumber(figures.leg),
-        symbol: PETH.symbol,
+        ...(figures.leg == null
+          ? { value: NOT_READ, display: NOT_READ, symbol: "" }
+          : { value: formatNumber(figures.leg), symbol: PETH.symbol }),
         address: d.contracts.tokens.peth,
         prov: polarisPoolLegProv(d, ctx, coords),
       });

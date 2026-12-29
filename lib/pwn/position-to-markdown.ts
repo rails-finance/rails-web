@@ -160,7 +160,7 @@ export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
     view.extendedDueAt !== Number(view.dueValue)
   )
     lines.push(
-      `- **Due (extended):** ${fmtUtc(view.extendedDueAt)}, moved ${view.extensionCount ?? 0} ${(view.extensionCount ?? 0) === 1 ? "time" : "times"} from the struck ${fmtUtc(Number(view.dueValue))} — past this moment an unpaid loan is claimable as defaulted`,
+      `- **Due (extended):** ${fmtUtc(view.extendedDueAt)}, moved ${view.extensionCount ? `${view.extensionCount} ${view.extensionCount === 1 ? "time" : "times"} ` : ""}from the struck ${fmtUtc(Number(view.dueValue))} — past this moment an unpaid loan is claimable as defaulted`,
     );
   else if (view.dueKind === "expiration" && view.dueValue)
     lines.push(
@@ -184,12 +184,14 @@ export function pwnPositionToMarkdown(args: PwnPositionMarkdownArgs): string {
 /** Both sides of a default: the collateral the lender took, and what was owed for it. */
 function defaultSides(e: BaseActivityEvent, d: PwnContext, creditSym: string): string {
   const nft = d.collateralCategory === "ERC721" || d.collateralCategory === "ERC1155";
-  const amount = Number(d.collateralAmount ?? 0);
+  const amount = d.collateralAmount == null ? null : Number(d.collateralAmount);
   const taken = !d.collateralSymbol
     ? "collateral"
     : nft && d.collateralId != null
-      ? `${amount > 1 ? `${amount}× ` : ""}${d.collateralSymbol} #${d.collateralId}`
-      : `${unreadToken(e, d.collateralAsset ?? d.collateralSymbol) ? NOT_LOADED_CELL : amt(amount)} ${d.collateralSymbol}`;
+      ? `${amount != null && amount > 1 ? `${amount}× ` : ""}${d.collateralSymbol} #${d.collateralId}`
+      : amount == null
+        ? `${d.collateralSymbol} (amount not read)`
+        : `${unreadToken(e, d.collateralAsset ?? d.collateralSymbol) ? NOT_LOADED_CELL : amt(amount)} ${d.collateralSymbol}`;
   const owed = d.loanRepayAmount ?? d.accrued?.total;
   const unread = unreadToken(e, d.creditAsset ?? d.creditSymbol);
   return `${taken} taken by the lender${owed != null ? `, ${unread ? NOT_LOADED_CELL : amt(Number(owed))} ${d.creditSymbol ?? creditSym} left unpaid` : ""} — the loan expired unpaid`;
