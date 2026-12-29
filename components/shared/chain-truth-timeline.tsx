@@ -3602,10 +3602,10 @@ function ChainTruthTimelineBody({
                 is out, then the notice it ends on in the same room. The list
                 otherwise renders as it would have without `at`. */}
             <ListWait
-              wait={eventWaits ? landingWait! : tl.reach === "reading" ? (placed?.filterWait ?? null) : null}
-              ask={() => (eventWaits ? placed?.pressEvent(landingWantedId!) : placed?.retryFilter())}
+              wait={eventWaits ? landingWait! : null}
+              ask={() => landingWantedId && placed?.pressEvent(landingWantedId)}
               asked={tl.filterKey}
-              event={eventWaits}
+              event
               notice={
                 landingNotFoundId && !retryHistory ? (
                   <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
@@ -3623,7 +3623,14 @@ function ChainTruthTimelineBody({
                 ) : null
               }
             >
-              {eventWaits ? "The event this page opens on is not read yet." : "The filtered events are not read yet."}
+              The event this page opens on is not read yet.
+            </ListWait>
+            <ListWait
+              wait={tl.reach === "reading" ? (placed?.filterWait ?? null) : null}
+              ask={() => placed?.retryFilter()}
+              asked={tl.filterKey}
+            >
+              The filtered events are not read yet.
             </ListWait>
             {/* The month being loaded: a skeleton sized from its days, under its
           label, in place of the rows (0019, amendment 2026-09-24, rule 3). */}

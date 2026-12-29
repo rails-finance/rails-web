@@ -182,6 +182,25 @@ for (const width of [360, 390, 768, 1280])
         assert.ok(await page.locator(notice).isVisible());
         assert.equal(await listTop(page), under);
         await ctx.close();
+        if (tooLong) return;
+        // The event's wait ends while a filter's goes on.
+        const both = await open(browser, { width, pane: false });
+        await both.page.evaluate((id) => window.t.land(id), `0x${"ab".repeat(32)}`);
+        await both.page.waitForTimeout(100);
+        await both.page.evaluate((w) => {
+          window.t.eventWait(w);
+          window.t.wait(w);
+        }, SLOW);
+        const at = await listTop(both.page);
+        await both.page.evaluate((e) => {
+          window.t.eventWait(null);
+          window.t.endEvent(e);
+        }, end);
+        await both.page.waitForSelector(notice);
+        assert.equal(await listTop(both.page), at);
+        await both.page.evaluate(() => window.t.wait(null));
+        assert.equal(await listTop(both.page), at);
+        await both.ctx.close();
       },
     );
 

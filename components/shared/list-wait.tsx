@@ -61,9 +61,9 @@ export function ListWait({
   /** What is not here. */
   children: string;
 }) {
-  const [room, setRoom] = useState<{ asked: string; words: string; event: boolean } | null>(null);
-  if (wait ? room?.asked !== asked || (event && !room.event) : room && room.asked !== asked)
-    setRoom(wait ? { asked, words: children, event } : null);
+  /** What was asked for as the room was made. */
+  const [room, setRoom] = useState<string | null>(null);
+  if (room !== asked && (wait || room != null)) setRoom(wait ? asked : null);
   // The reader has scrolled since asking. The page scrolls by itself too, as a
   // filter changes beside a pane, so a scroll counts once they have reached for one.
   const scrolled = useRef(false);
@@ -79,20 +79,14 @@ export function ListWait({
       for (const type of SCROLLS) window.removeEventListener(type, hear);
     };
   }, [asked]);
-  // A notice stands over a filter's line, and in an event's room once that wait has ended.
-  const inside = room?.event === true && !wait;
   return (
-    <HeldRows
-      over={JSON.stringify([room?.asked, room?.event, notice != null && (inside ? "inside" : "over")])}
-      scrolled={scrolled}
-    >
-      {!inside && notice}
-      {room ? (
+    <HeldRows over={JSON.stringify([room, notice != null])} scrolled={scrolled}>
+      {room != null ? (
         <div className="grid *:col-start-1 *:row-start-1" data-prov-exempt="" data-timeline-wait="">
           <p aria-hidden className={`invisible ${LINE}`}>
-            {room.words} {LONGEST}
+            {children} {LONGEST}
           </p>
-          {room.event && (
+          {event && (
             <p
               aria-hidden
               className={`invisible min-h-[45px] border-b pb-3 pointer-coarse:min-h-[57px] ${NOTICE_TEXT}`}
@@ -107,10 +101,12 @@ export function ListWait({
               </WaitLine>
             </p>
           ) : (
-            inside && notice
+            notice
           )}
         </div>
-      ) : null}
+      ) : (
+        notice
+      )}
     </HeldRows>
   );
 }
