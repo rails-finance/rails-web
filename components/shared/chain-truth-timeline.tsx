@@ -312,7 +312,7 @@ function EventReadFailedNotice({ again, wait }: { again?: () => void; wait?: Rea
 function ListWait({ wait, ask, children }: { wait: ReadWait; ask: () => void; children: ReactNode }) {
   return (
     <div className="relative z-20 h-0" data-prov-exempt="" data-timeline-wait="">
-      <p className="absolute inset-x-0 bottom-0 text-center text-sm text-rb-500">
+      <p className="absolute inset-x-0 bottom-1.5 text-center text-sm text-rb-500 max-sm:text-xs">
         <span className="rounded bg-[var(--spine-ground,var(--background))] px-2">
           <WaitLine wait={wait} ask={ask}>
             {children}
