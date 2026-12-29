@@ -64,7 +64,7 @@ import {
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { viewFromSummary, type SparkPositionView } from "@/components/protocol/spark/spark-position-card";
 import { SparkPositionPage } from "@/components/protocol/spark/position-page";
-import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider, unseenDebtOf } from "@/components/shared/unlisted-debt-context";
 import { aaveFamilyUnlistedDebts } from "@/lib/aave-family/unlisted-debt";
 import { SparkFirstView } from "@/components/protocol/spark/spark-first-view";
 import { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";
@@ -96,7 +96,11 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { sparkTrail } from "@/components/protocol/spark/spark-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
+import { emodeChangesMissing } from "@/lib/aave-v3/markdown-sections";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { readExportPage } from "@/lib/shared/export-page";
+import { numbersOfRows } from "@/lib/shared/timeline-folder";
+import { tellSparkEvent } from "@/lib/spark/export-events";
 import { type AaveFamilyNoteOptions } from "@/lib/aave-v3/market-notes";
 import { SPARK_ADDRESSES } from "@/lib/spark/asset-catalog";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
@@ -539,8 +543,41 @@ export default function SparkPositionDetail({
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   // The configurator log the markdown export's "Protocol changes" section reads.
   const configLog = useExportConfigLog("spark");
+  // The overview's rule for a debt the pool reads and the history does not show.
+  const unlisted =
+    cardView == null
+      ? []
+      : aaveFamilyUnlistedDebts(
+          chain && !chain.chainStale ? chain : null,
+          cardView.borrows,
+          { events: sparkEvents, folders: servedFolders },
+          cardView.priceByAddress,
+        );
+  // The timeline's numbers, whichever stretch of it is drawn.
+  const numbers =
+    list?.placed.numbers ??
+    numbersOfRows(
+      servedRows ?? timelineEvents.map((event) => ({ kind: "event" as const, event })),
+      (opening?.totalEvents ?? 0) + 1,
+    );
+  const exportPage = () =>
+    readExportPage(
+      {
+        sortedEvents: sparkEvents,
+        eventNumberOf: (e) => numbers.get(e.id) ?? 0,
+        drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
+        missing: emodeChangesMissing(read.switchesRead),
+      },
+      tellSparkEvent({
+        neighbours: read.neighbours,
+        sharedBlocks: read.sharedBlocks,
+        readBefore: read.readBefore,
+        unlisted: unseenDebtOf(unlisted),
+      }),
+    );
   const exports = view
     ? sparkExports({
+        page: exportPage,
         configLog,
         wallet,
         view: cardView ?? view,
@@ -590,16 +627,6 @@ export default function SparkPositionDetail({
         <PositionLoading />
       </div>
     );
-  // The overview's rule for a debt the pool reads and the history does not show.
-  const unlisted =
-    cardView == null
-      ? []
-      : aaveFamilyUnlistedDebts(
-          chain && !chain.chainStale ? chain : null,
-          cardView.borrows,
-          { events: sparkEvents, folders: servedFolders },
-          cardView.priceByAddress,
-        );
   return (
     <UnseenDebtProvider debts={unlisted}>
       <SparkPositionPage

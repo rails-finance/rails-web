@@ -1,14 +1,16 @@
 // A SparkLend position's copy carries its page's overview (ui-jobs 1298) and
-// notice, and stays under the size of a copy, its table and market notes cut to
-// the newest (ui-jobs 1291).
+// notice and its newest events' sentences (ui-jobs 1300), and stays under the
+// size of a copy, its table and market notes cut to the newest (ui-jobs 1291).
+// That an event's words equal its card's is spark-export-words.test.mjs's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
+import { longer, section, told } from "./export-page.mjs";
 
 registerAppResolver();
-const { fitRows } = await import("../../lib/shared/export-sentences.ts");
+const { fitExportPage } = await import("../../lib/shared/export-page.ts");
 const { sparkPositionToMarkdown } = await import("../../lib/spark/position-to-markdown.ts");
 
 const fixture = (name) => {
@@ -25,8 +27,9 @@ const opts = { skip: browser ? false : "Chromium did not start" };
 let js;
 
 /** The copy of a fixture's page, and what the page says at the press. */
-async function copyOf(name) {
-  const { wallet, positions, events, chain, flows } = fixture(name);
+async function copyOf(name, history = (events) => events) {
+  const { wallet, positions, events: read, chain, flows } = fixture(name);
+  const events = history(read);
   js ??= await bundle("spark-export.dom.tsx");
   const { ctx, page } = await openPage(browser, { html: shell(""), js });
   const none = { cutoffBlock: null, opening: null, grouped: null, place: null, whole: null, earlier: null };
@@ -44,10 +47,13 @@ async function copyOf(name) {
       (el) => /^(.+?)\1/.exec(el.children[0].textContent)?.[1] ?? "",
     ),
   }));
+  const before = await page.evaluate(() => window.probe.asked.length);
   await page.getByRole("button", { name: "Share and export" }).first().click();
   await page.getByText("Copy as Markdown for LLMs").first().click();
   await page.waitForFunction(() => window.probe.copied.length > 0);
-  const md = await page.evaluate(() => window.probe.copied.pop());
+  const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
+  assert.deepEqual(asked, [], "nothing is asked for at the press");
+  if (process.env.OUT) writeFileSync(`${process.env.OUT}/spark-${name}-${events.length}.md`, md);
   await ctx.close();
   return { md, ...said };
 }
@@ -60,6 +66,8 @@ for (const [name, opening] of [
 ])
   test(`${name}: the copy opens with the page's overview, and states no figure of it again`, opts, async () => {
     const { md, notice, labels } = await copyOf(name);
+    assert.match(md, /Every event listed carries its sentences from the page/);
+    assert.equal(told(md).length, fixture(name).events.length);
     const overview = md.slice(md.indexOf("## Overview"), md.indexOf("## Lifetime"));
     assert.ok(overview.includes(opening), overview);
     assert.equal(labels.length, 2);
@@ -72,6 +80,21 @@ for (const [name, opening] of [
     );
     assert.ok(Buffer.byteLength(md) < 40_000);
   });
+
+test(
+  "a long history: the newest 20 events told and 50 listed, and the copy says how many of how many",
+  opts,
+  async () => {
+    const { md } = await copyOf("sample", (events) => longer(events, 120));
+    assert.equal(told(md).length, 20);
+    assert.match(told(md)[0], /^### 101 · /);
+    assert.match(md, /The newest 20 events carry their sentences from the page; the table lists 50 of 120\./);
+    assert.match(md, /^\| 71 \| /m);
+    assert.doesNotMatch(md, /^\| 70 \| /m);
+    assert.ok(Buffer.byteLength(md) < 40_000, `${Buffer.byteLength(md)} bytes`);
+    assert.match(section(md, "What each event did"), /^- /m);
+  },
+);
 
 const point = (e) => ({
   block: e.blockNumber,
@@ -97,16 +120,25 @@ const view = { ...positions.data[0], status: "closed", peakSupplies: [], peakBor
 const long = Array.from({ length: 90 }, (_, i) => ({ ...events[i % events.length], id: `e${i}` }));
 const args = { wallet, view, chain: null, captions: null, events: long, generatedAt: new Date(0) };
 
-test("a copy with room for less lists the newest rows and notes, and says how many", () => {
+test("a copy with room for less lists fewer rows, and says how many", () => {
   const notes = Array.from({ length: 60 }, (_, i) => note(i));
-  const md = fitRows(50, (most) =>
-    sparkPositionToMarkdown({ ...args, notes, page: { overview: [], more: ["x".repeat(22_000)] }, most }),
-  );
+  const said = long
+    .slice(-20)
+    .map((e, i) => ({ n: 71 + i, timestamp: e.timestamp, title: "Supply", sentences: ["x".repeat(1_100)] }));
+  const page = {
+    ...{ url: "https://dom.test/", overview: [], more: ["x".repeat(4_000)], notes: [], rows: long, told: said },
+    ...{ numberOf: (e) => long.indexOf(e) + 1, carried: { events: 20, last: 90 }, missing: null, most: 50 },
+  };
+  const md = fitExportPage(page, (held) => sparkPositionToMarkdown({ ...args, notes, page: held }));
   const rows = Number(/last (\d+) of 90 events/.exec(md)[1]);
   assert.ok(rows < 50, `${rows} rows`);
-  assert.match(md, new RegExp(`The newest ${rows} of 60 notes are listed\\.`));
+  assert.match(
+    md,
+    new RegExp(`The newest 20 events carry their sentences from the page; the table lists ${rows} of 90\\.`),
+  );
+  assert.match(md, /The newest 6 of 60 notes are listed\./);
   assert.ok(Buffer.byteLength(md) < 40_000, `${Buffer.byteLength(md)} bytes`);
-  const all = sparkPositionToMarkdown({ ...args, notes: notes.slice(0, 5), most: 50 });
+  const all = sparkPositionToMarkdown({ ...args, notes: notes.slice(0, 5), page });
   assert.match(all, /^## Market notes$/m);
   assert.doesNotMatch(all, /notes are listed/);
 });

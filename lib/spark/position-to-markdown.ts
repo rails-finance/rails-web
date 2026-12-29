@@ -30,10 +30,13 @@ import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markd
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
   drawsOverview,
+  eventNumber,
+  exportPageEvents,
+  exportPageHead,
   exportPageOverview,
   peaksNotDrawn,
   statesAmount,
-  type DrawnOverview,
+  type ExportPage,
 } from "@/lib/shared/export-page";
 import { sparkLiquidationRead, type SparkCardCaptions } from "./economics";
 import {
@@ -84,11 +87,14 @@ export interface SparkPositionMarkdownArgs {
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
-  /** The page's overview and what is under it (`readOverview`). */
-  page?: DrawnOverview;
-  /** The most rows the table lists, and the most market notes; absent, `MARKDOWN_EVENT_ROWS` and every note. */
-  most?: number;
+  /** What the page says and holds at the press of the copy. */
+  page?: ExportPage;
 }
+
+/** A page's copy carries its events' sentences too, so it lists no more than
+ *  this many of the market's changes and of the notes, the newest. */
+const PAGE_CHANGES = 20;
+const PAGE_NOTES = 6;
 
 /** Oracle USD for one side, with the card's strict per-total guard: null the
  *  moment any contributing reserve is unpriced (a partial total is never
@@ -132,6 +138,7 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   const { wallet, view, chain, events, generatedAt, page } = args;
   // Where the page draws its overview, that states the position.
   const drawn = drawsOverview(page) ? page : null;
+  const head = exportPageHead(page, args.history);
   const lines: string[] = [];
 
   const terminal = view.status !== "open";
@@ -139,11 +146,11 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push("");
   lines.push(
     terminal
-      ? `> Snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+      ? `> Snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
           `The position is ${view.status} — no open balances remain. Balances below are each reserve's ` +
           `PEAK balance (largest running scaled claim over every captured flow, spToken transfers ` +
           `included, valued at the index of the moment it stood — interest to then included). Not financial advice.`
-      : `> Point-in-time snapshot generated ${fmtUtc(generatedAt.getTime() / 1000)}. ` +
+      : `> Point-in-time snapshot ${head.of}generated ${fmtUtc(generatedAt.getTime() / 1000)}. ${head.events}` +
           `Balances are the indexed scaled-balance reduction (equal to the spToken / variable-debt balanceOf), ` +
           `USD is SparkLend's own on-chain oracle, and the health factor is the Pool's own getUserAccountData. ` +
           `Everything drifts as the market and position change. Not financial advice.`,
@@ -167,6 +174,7 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     args.configLog,
     [...view.supplies, ...view.borrows, ...view.peakSupplies, ...view.peakBorrows],
     markdownFirstTimestamp(events, args.history),
+    page && PAGE_CHANGES,
   );
   const notesLine = marketNotesLine(allNotes, args.notesFrom);
   if (notesLine) lines.push(notesLine);
@@ -226,8 +234,8 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
     lines.push("");
     lines.push(...changesSection);
-    lines.push(...marketNotesSection(allNotes, args.most));
-    lines.push(...timelineTable(events, args.history, anchoredNotes, args.most));
+    lines.push(...marketNotesSection(allNotes, page && PAGE_NOTES));
+    lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, anchoredNotes, page));
     return lines.join("\n");
   }
 
@@ -259,8 +267,8 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push("");
 
   lines.push(...changesSection);
-  lines.push(...marketNotesSection(allNotes, args.most));
-  lines.push(...timelineTable(events, args.history, anchoredNotes, args.most));
+  lines.push(...marketNotesSection(allNotes, page && PAGE_NOTES));
+  lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, anchoredNotes, page));
   return lines.join("\n");
 }
 
@@ -355,7 +363,7 @@ function headlines({ view, chain, captions }: SparkPositionMarkdownArgs): string
 }
 
 /** An open position's figures that its page's overview does not state. */
-function besideOverview({ view, chain, captions }: SparkPositionMarkdownArgs, page: DrawnOverview): string[] {
+function besideOverview({ view, chain, captions }: SparkPositionMarkdownArgs, page: ExportPage): string[] {
   const states = (label: string) => page.overview.some((line) => line.toLowerCase().includes(`${label}:**`));
   const side = (reserves: SparkReserveAmount[], label: string, interest: string[]) => {
     const held = reserves.filter((r) => r.amount > 0 || r.decimalsUnread);
@@ -385,10 +393,10 @@ function timelineTable(
    *  annotate the row's last cell and change nothing else: the numbering, the
    *  row count and every figure read as they would with no notes at all. */
   anchoredNotes: ReadonlyMap<string, MarketNote[]>,
-  most: number | undefined,
+  page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
   out.push(heading);
   out.push("");
   if (rows.length === 0) {
@@ -422,7 +430,7 @@ function timelineTable(
     const debtAfter = fig(d.debtAfter, d.reserveSymbol);
     const noted = (anchoredNotes.get(e.id) ?? []).map(marketNoteRowAnnotation).join("; ");
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} |${txTail(e, noted)}`,
+      `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label, noted)} | ${asset} | ${amount} | ${supplyAfter} | ${debtAfter} |${txTail(e, noted)}`,
     );
   });
   out.push("");
