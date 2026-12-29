@@ -73,12 +73,13 @@ export const PETH_ABOVE_WATERMARK_WORDS =
 
 const EFFECT_WORD = Object.fromEntries(PETH_EFFECTS.map((e) => [e.key, e.label]));
 
+/** `address`: the token whose mark follows; null for a total of ETH and WETH, which has none. */
 function amountCell(
   key: string,
   label: string,
   raw: bigint,
   symbol: string,
-  address: string,
+  address: string | null,
   info: Provenance,
 ): EventCellSpec {
   return {
@@ -88,9 +89,8 @@ function amountCell(
     changed: true,
     figure: `polaris-peth-${key}`,
     value: {
-      after: { text: `${pethAmountText(raw)} ${symbol}`, info, value: exactUnits(raw) },
-      icon: symbol,
-      iconAddress: address,
+      after: { text: `${pethAmountText(raw)} ${symbol}`, info, value: exactUnits(raw), symbol },
+      ...(address != null ? { icon: symbol, iconAddress: address } : {}),
     },
   };
 }
@@ -230,28 +230,10 @@ export function PolarisPethEventCard({
     },
     ...lineCells,
     ...(ethIn > ZERO
-      ? [
-          amountCell(
-            "eth-in",
-            "ETH in",
-            ethIn,
-            NATIVE_ETH.symbol,
-            NATIVE_ETH.address,
-            pethRowEthProv(deployment, row, "ethIn"),
-          ),
-        ]
+      ? [amountCell("eth-in", "ETH in", ethIn, NATIVE_ETH.symbol, null, pethRowEthProv(deployment, row, "ethIn"))]
       : []),
     ...(ethOut > ZERO
-      ? [
-          amountCell(
-            "eth-out",
-            "ETH out",
-            ethOut,
-            NATIVE_ETH.symbol,
-            NATIVE_ETH.address,
-            pethRowEthProv(deployment, row, "ethOut"),
-          ),
-        ]
+      ? [amountCell("eth-out", "ETH out", ethOut, NATIVE_ETH.symbol, null, pethRowEthProv(deployment, row, "ethOut"))]
       : []),
     ...(fee > ZERO
       ? [

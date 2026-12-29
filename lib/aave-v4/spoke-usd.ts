@@ -6,6 +6,7 @@
 // same figure.
 
 import type { AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
+import { asOfWords } from "@/lib/shared/as-of";
 import { aaveV4UsdReceipt, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 
 export type AaveV4SpokeSide = "supply" | "collateral" | "debt" | "nonCollateral";
@@ -60,7 +61,9 @@ export function aaveV4SpokeSideUsd(spoke: AaveSpokeCardInfo, side: AaveV4SpokeSi
     rows: legs.map((l) => ({
       symbol: l.symbol,
       amount: l.amount,
-      amountNote: "the position's balance from its events, the live read having not answered",
+      amountNote: spoke.balancesAsOf
+        ? `the position's balance ${asOfWords(spoke.balancesAsOf)}, its last event`
+        : "the position's balance from its events; the live read did not answer",
       price: { usd: l.price, source: entryOf(l.symbol)?.source ?? null, block: read?.blockNumber ?? null },
     })),
     face: legs.length === 1 ? "cents" : "compact",

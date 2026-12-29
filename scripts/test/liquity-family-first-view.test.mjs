@@ -230,7 +230,7 @@ test("a Liquity V1 Trove's notice: Recovery Mode, a liquidation open now, a Trov
   );
   has("v1NoticeRecovery", "142");
   has("v1NoticeRecovery", "145.0%");
-  has("v1NoticeBand", "lets anyone liquidate the Trove");
+  has("v1NoticeBand", "Recovery Mode lets the Trove be liquidated now");
   lacks("v1NoticeBand", "130.0%");
   assert.match(got.v1NoticeSuperseded.html, /data-trove-position-notice=""/);
 });

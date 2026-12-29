@@ -34,12 +34,13 @@ import {
   seedLiquityV1Reads,
   useLiquityV1EventReads,
   useLiquityV1EventReadState,
-  useLiquityV1Surplus,
+  useLiquityV1SurplusState,
   type LiquityV1SeededReads,
 } from "@/lib/liquity-v1/use-event-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import { collSurplusClaimEvent } from "@/lib/shared/liquity-coll-surplus-claim";
+import { liquityV1SurplusUnread } from "@/lib/liquity-v1/surplus-unread";
 import { liquityFlowTimeline, liquityFocusEvents } from "@/lib/shared/liquity-flows";
 import { startLiveRead } from "@/lib/shared/live-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
@@ -222,7 +223,14 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     (lastType === "liquidation" || (lastType === "redemption" && Number(lastRow.context.data.debtAfter) <= 1e-9))
       ? lastRow.txHash
       : null;
-  const surplus = useLiquityV1Surplus(closingTx, wallet);
+  const { surplus, failed: surplusFailed } = useLiquityV1SurplusState(closingTx, wallet);
+  // The closing receipt says whether ETH was left where the pool's read failed.
+  const receiptTx = surplusFailed && lastType === "liquidation" ? (closingTx ?? undefined) : undefined;
+  const { read: closingReceipt, pending: receiptPending } = useLiquityV1EventReadState(receiptTx, wallet);
+  const surplusUnread =
+    surplusFailed && lastRow && !(receiptTx && receiptPending)
+      ? liquityV1SurplusUnread(lastRow.context.data, closingReceipt)
+      : null;
   // The read builds a fresh object each render, so the row is keyed on the
   // claim's own figures.
   const claimNow = collSurplusClaimEvent({
@@ -420,6 +428,8 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     fetchAllHistory,
     closingTx,
     surplus,
+    /** What was left over, where the pool's read failed. */
+    surplusUnread,
     claimRow,
     ownerOutcome,
     redemptions,

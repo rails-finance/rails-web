@@ -32,12 +32,16 @@ export interface HeldTimeline {
   missing?: string | null;
 }
 
-export interface ExportPage {
-  url: string;
-  /** The overview's lines, empty where the page draws none. */
+/** The overview as the page draws it. */
+export interface DrawnOverview {
+  /** Its lines, empty where the page draws none. */
   overview: string[];
   /** Its notice and the text under its "More" (`underOverview`). */
   more: string[];
+}
+
+export interface ExportPage extends DrawnOverview {
+  url: string;
   /** The key of each note a marked word opens, the events' after the overview's. */
   notes: string[];
   /** The timeline's events, oldest first. */
@@ -57,9 +61,16 @@ export interface ExportPage {
 /** One event's word on the timeline and its sentences; null for an event the family cannot word, which keeps its place. */
 export type TellEvent = (e: BaseActivityEvent, notes: Set<string>) => Omit<ExportedEvent, "n" | "timestamp"> | null;
 
+const firstView = () => document.querySelector("[data-first-view-stack]");
+
+/** The page's overview and what is under it, read at the press. */
+export function readOverview(drawn: Element | null = firstView()): DrawnOverview {
+  return { overview: overviewMarkdown(drawn) ?? [], more: underOverview(drawn) };
+}
+
 /** What the page says and holds, read at the press. */
 export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
-  const drawn = document.querySelector("[data-first-view-stack]");
+  const drawn = firstView();
   const { origin, pathname } = window.location;
   const notes = new Set(overviewNotes(drawn));
   const newest = tl.sortedEvents.slice(-EXPORT_SENTENCE_EVENTS);
@@ -89,8 +100,7 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
   const last = together ? counted[counted.length - 1] - before.length : null;
   return {
     url: `${origin}${pathname}`,
-    overview: overviewMarkdown(drawn) ?? [],
-    more: underOverview(drawn),
+    ...readOverview(drawn),
     notes: [...notes],
     rows: tl.sortedEvents,
     numberOf: tl.eventNumberOf,
@@ -115,7 +125,7 @@ export function fitExportPage(page: ExportPage, build: (page: ExportPage) => str
 }
 
 /** The page draws its overview, which then states the position. */
-export const drawsOverview = (page: ExportPage | undefined): page is ExportPage =>
+export const drawsOverview = <P extends DrawnOverview>(page: P | undefined): page is P =>
   page != null && page.overview.length > 0;
 
 /** The head's words on the page, for after "snapshot ", and on its events. */
@@ -148,7 +158,7 @@ export const eventNumber = (page: ExportPage | undefined, e: BaseActivityEvent, 
 };
 
 /** The overview and the text under it. */
-export const exportPageOverview = (page: ExportPage): string[] => [
+export const exportPageOverview = (page: DrawnOverview): string[] => [
   "## Overview",
   "",
   ...page.overview,
@@ -168,7 +178,7 @@ export interface Peak {
 }
 
 /** The overview states this amount of the asset. */
-export const statesAmount = (page: ExportPage, { symbol, amount }: Peak): boolean =>
+export const statesAmount = (page: DrawnOverview, { symbol, amount }: Peak): boolean =>
   page.overview.some((line) =>
     [...line.matchAll(/([\d,]+(?:\.\d+)?) (\S+?)(?=[\s,;.]|$)/g)].some(
       ([, n, of]) => of === symbol && Math.abs(Number(n.replace(/,/g, "")) - amount) <= Math.abs(amount) * 1e-6,
@@ -178,7 +188,7 @@ export const statesAmount = (page: ExportPage, { symbol, amount }: Peak): boolea
 /** A closed position's largest balances over its whole history that the
  *  overview, whose peaks are the last life's, does not state. */
 export function peaksNotDrawn(
-  page: ExportPage,
+  page: DrawnOverview,
   supplies: readonly Peak[],
   borrows: readonly Peak[],
   over = "over the whole history",

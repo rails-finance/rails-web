@@ -10,6 +10,8 @@ import type { HeldAsset, PositionsTableParts } from "@/components/shared/positio
 import { formatDate } from "@/lib/date";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { lltvTag } from "@/lib/shared/position-name";
+import { morphoDebtAsOf } from "@/lib/morpho/debt-as-of";
+import { asOfWords, type AsOf } from "@/lib/shared/as-of";
 import {
   NO_LATER_EVENT,
   NO_LIQUIDATIONS,
@@ -56,6 +58,14 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
       word: "debt",
       empty: "No debt",
       held: (r) => loan(r, r.currentDebt?.amount ?? r.borrowed.amount),
+      leavesOut: (r) => {
+        const from = morphoDebtAsOf({ currentDebt: r.currentDebt, lastTs: r.activity.lastTs }, true);
+        // The table gives the day; the card has the block.
+        return (
+          from &&
+          `${asOfWords({ ...from.asOf, block: undefined } as AsOf)}${from.noInterest ? ", interest left out" : ""}`
+        );
+      },
       value: NO_DOLLARS,
       peak: { label: CARD_VOCAB.peakDebt, held: (r) => loan(r, r.peak.borrowed) },
     },

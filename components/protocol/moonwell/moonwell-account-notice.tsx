@@ -1,7 +1,7 @@
 "use client";
 
 // What an Ethereum Moonwell account's page states above its strip: a live
-// read that failed, a shortfall and who may liquidate for what, what each
+// read that failed, a shortfall, with who may liquidate for what in Learn more, what each
 // supply counts for and earns, and an asset with no price. The words are
 // content/moonwell/event-prose.yaml's `position_words`.
 
@@ -9,21 +9,23 @@ import { PositionNotice, type NoticeSentence } from "@/components/shared/positio
 import type { MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import { moonwellLiveAnswer, type MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
+import { positionWords } from "@/lib/moonwell/event-templates";
 import { positionNodes } from "@/lib/moonwell/position-nodes";
 import { listWords } from "@/lib/shared/flows-sum";
 import { formatUsd } from "@/lib/shared/format-event";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
-/** The sentences on a liquidation that can happen now, in order: the
- *  shortfall, who may repay how much for what, and the pause Rails does not
- *  read. A close factor or an incentive of 0 is a read that did not answer,
- *  and states nothing. */
-function pastLine(chain: MoonwellChainResponse): NoticeSentence[] {
-  if (!(chain.shortfallUsd > 0)) return [];
-  const out: NoticeSentence[] = [
-    { id: "shortfall", node: positionNodes("past_line", { shortfall_usd: formatUsd(chain.shortfallUsd) }) },
-  ];
-  if (!(chain.closeFactor > 0 && chain.liquidationIncentive > 1)) return out;
+/** That the account can be liquidated now. */
+const shortfall = (chain: MoonwellChainResponse): NoticeSentence[] =>
+  chain.shortfallUsd > 0
+    ? [{ id: "shortfall", node: positionNodes("past_line", { shortfall_usd: formatUsd(chain.shortfallUsd) }) }]
+    : [];
+
+/** Learn more's words on it: who may repay how much for what, and the pause
+ *  Rails does not read. A close factor or an incentive of 0 is a read that did
+ *  not answer, and states nothing. */
+function pastLine(chain: MoonwellChainResponse): string | null {
+  if (!(chain.shortfallUsd > 0 && chain.closeFactor > 0 && chain.liquidationIncentive > 1)) return null;
   const next = liquidationNext({
     who: "not_borrower",
     repay: "close_factor",
@@ -31,15 +33,13 @@ function pastLine(chain: MoonwellChainResponse): NoticeSentence[] {
     bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
     pause: { state: "unread" },
   });
-  out.push({
-    id: "next",
-    node: positionNodes(sayKey(next.key, ["next_not_borrower_close_factor_figure"]), {
+  return [
+    positionWords(sayKey(next.key, ["next_not_borrower_close_factor_figure"]), {
       close_factor: next.vars.close_factor,
       bonus: next.vars.bonus,
     }),
-  });
-  if (next.pauseKey) out.push({ id: "pause", node: positionNodes(sayKey(next.pauseKey, ["pause_unread"])) });
-  return out;
+    positionWords("pause_unread"),
+  ].join(" ");
 }
 
 /** The sentences on what the account supplies: whether it backs a debt, and
@@ -129,5 +129,7 @@ export function MoonwellAccountNotice({ view, live }: { view: MoonwellPositionVi
         ]
       : []),
   ];
-  return <PositionNotice caution={chain ? pastLine(chain) : []} lines={lines} />;
+  return (
+    <PositionNotice caution={chain ? shortfall(chain) : []} lines={lines} pastLine={chain ? pastLine(chain) : null} />
+  );
 }

@@ -12,6 +12,8 @@ import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { MorphoEventCard } from "@/components/protocol/morpho/morpho-event-card";
 import { MorphoFlowsNote, morphoFlowsContent } from "@/components/protocol/morpho/morpho-flows-note";
+import { morphoLiquidationSaid } from "@/components/protocol/morpho/morpho-position-explanation";
+import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { useMorphoReadAfter } from "@/components/protocol/morpho/read-after";
 import { morphoExplorer } from "@/lib/morpho/explorer";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
@@ -30,6 +32,8 @@ export interface MorphoPositionPageProps extends TextPageServed {
   events: BaseActivityEvent[];
   folders: readonly ServedFolder[] | null;
   flows: ReturnType<typeof useMorphoFlows>;
+  /** The live read of an open position; null while it is out. */
+  chain: MorphoChainPositionResponse | null;
 }
 
 export function MorphoPositionPage({
@@ -39,6 +43,7 @@ export function MorphoPositionPage({
   events,
   folders,
   flows,
+  chain,
   liveOut,
   ...page
 }: MorphoPositionPageProps) {
@@ -69,7 +74,7 @@ export function MorphoPositionPage({
               ),
               inText: "all",
               liveOut,
-              learnMore: morphoFlowsContent("Morpho Blue"),
+              learnMore: morphoFlowsContent("Morpho Blue", morphoLiquidationSaid(chain)),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : supplyOnly

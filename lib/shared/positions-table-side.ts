@@ -89,5 +89,7 @@ export function readSide<T>(
             ? valued.title(row)
             : valued?.title,
     old: (!ended && !lone && usd != null && valued?.old?.(row)) || null,
+    /** What an open position's amounts leave out, or when they are from. */
+    short: (!ended && !lone && held.length > 0 && side.leavesOut?.(row)) || null,
   };
 }

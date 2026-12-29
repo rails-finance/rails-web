@@ -4,7 +4,10 @@
 // stop.
 
 const BETA_PILL =
-  "rounded-full border border-rb-300 px-1.5 text-[9px] font-semibold uppercase leading-[14px] tracking-wider text-rb-500 dark:border-rb-500";
+  "rounded-full border border-rb-300 text-[9px] font-semibold uppercase leading-[14px] text-rb-500 dark:border-rb-500";
+const ROOMY = "px-1.5 tracking-wider";
+/** The side panel's two columns leave a long name little room beside it (ui-jobs 1297). */
+const TIGHT = "px-1 tracking-normal";
 
 export function BetaBadge({
   note,
@@ -14,7 +17,12 @@ export function BetaBadge({
   placement: "chooser" | "directory" | "heading" | "coverage";
 }) {
   return (
-    <span className={`shrink-0 ${BETA_PILL}`} title={note} data-beta-badge={placement} data-anatomy="H25">
+    <span
+      className={`shrink-0 ${BETA_PILL} ${placement === "chooser" ? TIGHT : ROOMY}`}
+      title={note}
+      data-beta-badge={placement}
+      data-anatomy="H25"
+    >
       Beta
     </span>
   );
@@ -24,7 +32,7 @@ export function BetaBadge({
  *  with no hover text, since it stands for every badge in the matrix above. */
 export function BetaLegendTag() {
   return (
-    <span className={`shrink-0 ${BETA_PILL}`} data-beta-legend-tag="">
+    <span className={`shrink-0 ${BETA_PILL} ${ROOMY}`} data-beta-legend-tag="">
       Beta
     </span>
   );

@@ -606,6 +606,7 @@ export default function MorphoPositionView({
           }
         }
         supplyOnly={supplyOnly != null}
+        chain={closed ? null : chain}
         heading={topRow}
         overview={overview}
         events={morphoEvents}

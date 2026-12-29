@@ -48,10 +48,12 @@ export function pastLineSays<R extends PastLineReserve>(
 /** The sentence says a paused or inactive reserve stops a liquidation. */
 export const saysStopped = (say: AaveV3PastLineSay): boolean => /^(pause_on|inactive|stopped)_/.test(say.id);
 
+export const PAST_LINE_TITLE = "Past the liquidation line";
+
 /** Learn more's entry on the line, from its sentences. */
-export const pastLineDetail = (text: string | null | undefined) =>
-  text ? [{ bold: "Past the liquidation line", text: text[0].toLowerCase() + text.slice(1) }] : [];
+export const pastLineDetail = (text: string | null | undefined, title = PAST_LINE_TITLE) =>
+  text ? [{ bold: title, text: text[0].toLowerCase() + text.slice(1) }] : [];
 
 /** The copy's line, from the same sentences. */
-export const pastLineCopy = (text: string | null | undefined): string[] =>
-  text ? [`- **Past the liquidation line:** ${text}`] : [];
+export const pastLineCopy = (text: string | null | undefined, title = PAST_LINE_TITLE): string[] =>
+  text ? [`- **${title}:** ${text}`] : [];

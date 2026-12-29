@@ -169,6 +169,9 @@ const NOTICE = () =>
       { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
     ),
   ));
+/** What the notice's Learn more says past the line, as the copy takes it. */
+const behind = (html) =>
+  [...html.matchAll(/data-past-line="([^"]*)"/g)].map((m) => m[1].replace(/&#x27;/g, "'")).join(" ");
 const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 const said = (html) => [...html.matchAll(/data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 
@@ -188,12 +191,12 @@ test("the notice names a failed read, a limit passed, idle collateral, a depreca
   assert.match(n.twoUnpriced, /WETH.* and .*wstETH/);
 });
 
-test("an account past the liquidation point is warned with the penalty's range and the pause Rails does not read", () => {
+test("an account past the liquidation point is warned, and Learn more has the penalty's range and the pause Rails does not read", () => {
   const { past } = NOTICE();
   assert.match(past, /data-notice-caution/);
-  assert.deepEqual(warned(past), ["verdict", "next", "pause"]);
+  assert.deepEqual(warned(past), ["verdict"]);
   // The collaterals' liquidation factors are 0.95 and 0.92.
-  assert.match(past, /5(\.0+)?%/);
-  assert.match(past, /8(\.0+)?%/);
+  assert.match(behind(past), /anyone may call absorb on it\. Absorb takes all .* 5% to 8% penalty.* pause guardian/);
+  assert.match(past, /can be liquidated now\./);
   assert.deepEqual(said(past), warned(past));
 });

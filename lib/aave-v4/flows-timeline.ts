@@ -10,6 +10,7 @@
 // two reserves of it, and the scrubber values the token, so the event's
 // snapshot of the spoke is summed per symbol.
 
+import { aaveV4Held, aaveV4Owed } from "@/lib/aave-v4/last-balances";
 import { AAVE_V4_SERVED_NOTE, aaveV4PriceNote, type AaveV4PriceSource } from "./price-notes";
 import type { AaveV4SnapshotItem, BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
@@ -171,8 +172,8 @@ export function aaveV4FlowLive(
   const assets: FlowAssetHeld[] = [];
   for (const r of reserves) {
     const p = priceOf(r.symbol);
-    const supplied = r.currentSupplied ?? Math.max(0, r.supplied - r.withdrawn - r.liquidatedCollateral);
-    const owed = r.currentBorrowed ?? Math.max(0, r.borrowed - r.repaid - r.liquidatedDebt);
+    const supplied = aaveV4Held(r);
+    const owed = aaveV4Owed(r);
     if (supplied > 0)
       assets.push({
         side: "collateral",

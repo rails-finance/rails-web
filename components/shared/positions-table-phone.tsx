@@ -97,14 +97,24 @@ const AmountIs = ({ word, says }: { word: string; says: string }) => (
   </Pressed>
 );
 
+const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;
+
+/** A clock that opens to when a figure is from, or what it leaves out. */
+const ClockMark = ({ says, ...mark }: { says: string } & Record<`data-${string}`, string>) => (
+  <Pressed says={says}>
+    <Clock size={13} aria-hidden className="text-rb-500" {...mark} />
+  </Pressed>
+);
+
 /** One asset's icon, which opens to its name, and amount; several assets'
  *  icons, which open to the amounts. A side with no dollars has no column for "Peak", so it stands here. */
 function amountCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>): ReactNode {
-  const { held, lone, label, peakTitle, noFigure } = readFor(side, first, r);
+  const { held, lone, label, peakTitle, noFigure, short } = readFor(side, first, r);
   const is = lone ? (
     <AmountIs word={lone.short} says={lone.words} />
   ) : (
-    r.status.ended && !featureOn(side.value) && <AmountIs word="Peak" says={`${label}. ${peakTitle}`} />
+    (r.status.ended && !featureOn(side.value) && <AmountIs word="Peak" says={`${label}. ${peakTitle}`} />) ||
+    (short && <ClockMark says={sentence(short)} data-amount-as-of="" />)
   );
   if (held.length === 0)
     return noFigure ? <Dash why={noFigure} name={label} /> : <span className="text-rb-500">None</span>;
@@ -198,12 +208,8 @@ function statusCell<T>({ status, past }: PhoneRow<T>): ReactNode {
 }
 
 function ChangedMark({ words, block }: { words: string; block: number }) {
-  const said = `${words[0].toUpperCase()}${words.slice(1)}, at block ${count(block)}. The amounts are from before that.`;
-  return (
-    <Pressed says={said}>
-      <Clock size={13} aria-hidden className="text-rb-500" data-row-changed-mark="" />
-    </Pressed>
-  );
+  const says = `${sentence(words)}, at block ${count(block)}. The amounts are from before that.`;
+  return <ClockMark says={says} data-row-changed-mark="" />;
 }
 
 /** A tag under its column's heading, which says the word it starts with. */

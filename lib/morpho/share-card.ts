@@ -16,6 +16,7 @@
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { shortSubject } from "@/lib/shared/page-metadata";
+import { morphoDebtAsOf } from "@/lib/morpho/debt-as-of";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import type { PositionCardModel } from "@/lib/share/position-card";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -50,6 +51,9 @@ export function morphoShareCardModel(
     const debtAmount = position.currentDebt?.amount ?? position.borrowed.amount;
     if (debtAmount > DUST && !position.loanDecimalsUnread) {
       stats.push({ label: CARD_VOCAB.debt, value: `${formatCompact(debtAmount)} ${position.loanSymbol}` });
+      // An older debt dates the image.
+      const from = morphoDebtAsOf({ currentDebt: position.currentDebt, lastTs: position.activity.lastTs }, true);
+      if (from?.asOf.at != null) asOf = new Date(from.asOf.at * 1000);
     }
     // A supply is stated where it is all the position holds, as on the listing
     // card, and the image is dated by the totals it is priced at.

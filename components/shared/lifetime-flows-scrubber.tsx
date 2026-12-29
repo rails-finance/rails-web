@@ -75,7 +75,6 @@ import {
   prevEventDay,
   sideAxis,
   spokenUsd,
-  holdsAtEnd,
   stateAt,
   withUnseenDebt,
   unitOf,
@@ -118,6 +117,7 @@ import {
 import { fetchFlowBinSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { flowPriceSeries } from "@/lib/shared/flows-price";
 import { flowsLife, type FlowsLife } from "@/lib/shared/flows-combined";
+import { lastPointWords } from "@/lib/shared/flows-last-point";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
@@ -814,7 +814,6 @@ function panelWords(
   /** The Key's name for the dashed outline, where there is more than one stop. */
   outline: string | null;
 } {
-  const closed = !holdsAtEnd(model);
   const opens = longDay(dayStart(bars, 0));
   const n = (k: number) => k.toLocaleString("en-US");
   const hasDebt = model.buckets.some((b) => b.side === "debt");
@@ -832,7 +831,7 @@ function panelWords(
     chart.push("Asterisk: a figure rests on a price or read the page lacks");
   return {
     chart,
-    outline: model.liveStop > 0 ? (closed ? "Length at close" : "Today's length") : null,
+    outline: model.liveStop > 0 ? lastPointWords(model, 0).outline : null,
     lines: [
       { label: model.labels.collateral, side: "collateral" as const },
       ...(hasDebt ? [{ label: model.labels.debt, side: "debt" as const }] : []),
@@ -993,24 +992,16 @@ function ScrubberBody({
   useEffect(() => {
     if (open && !(openSeg && openSeg.width > 0)) setOpen(null);
   }, [open, openSeg]);
-  // Closed: nothing held after the last event, so the last stop is its close.
-  const closed = !holdsAtEnd(model);
-  // A closed position's last stop is stated as the close: its day, its prices.
-  const atClose = s.isLive && closed;
-  const closeDay = dayStamp(dayStart(model, model.lastDay));
-  const dateText = atClose
-    ? `At close, ${closeDay}`
-    : s.isLive
-      ? (model.words.live ?? "At the latest block's price")
-      : dayStamp(dayStart(model, stop));
-  const when = atClose ? `the close on ${closeDay}` : s.isLive ? "now" : `the end of ${dateText}`;
+  const lastPoint = lastPointWords(model, Date.now() / 1000);
+  const dateText = s.isLive ? lastPoint.value : dayStamp(dayStart(model, stop));
+  const when = s.isLive ? lastPoint.when : `the end of ${dateText}`;
   // The readout states the date alone (Miles, 1 Oct 2026).
-  const dateLine = s.isLive && !atClose ? (model.words.live ?? "Today") : dateText;
+  const dateLine = s.isLive ? lastPoint.date : dateText;
   // Receipts read the live stop as the close's where the position closed.
-  const liveReceipts = s.isLive && !closed;
+  const liveReceipts = s.isLive && (lastPoint.kind === "read" || lastPoint.kind === "estimated");
   // The Key goes to the panel's Explanation. Its dashed outline, which marks
   // where each bar ends at the last stop, is named wherever there is another stop.
-  const keyOutline = model.liveStop > 0 ? (closed ? "Length at close" : "Today's length") : null;
+  const keyOutline = model.liveStop > 0 ? lastPointWords(model, 0).outline : null;
   useEffect(() => {
     onKey({ items: keyItems, outline: keyOutline });
   }, [onKey, keyItems, keyOutline]);
@@ -1049,7 +1040,7 @@ function ScrubberBody({
     setStop(to);
   };
   const cursor = {
-    at: atClose ? `at close, ${closeDay}` : s.isLive ? `today (${dayStamp(Date.now() / 1000)})` : `at ${dateText}`,
+    at: s.isLive ? lastPoint.at : `at ${dateText}`,
     prev: () => go(prevEventDay(model, stop)),
     next: () => go(nextEventDay(model, stop)),
     canPrev: stop > 0,
@@ -1170,7 +1161,7 @@ function ScrubberBody({
                   borderColor: "var(--rb-tooltip-border)",
                 }}
               >
-                {atClose ? "Close" : s.isLive ? "Today" : dateText}
+                {s.isLive ? lastPoint.word : dateText}
               </span>
             )}
           </div>
@@ -1189,7 +1180,7 @@ function ScrubberBody({
               ))}
             </div>
           )}
-          <TrackEnds start={dayStamp(dayStart(model, 0))} end={closed ? closeDay : "Today"} />
+          <TrackEnds start={dayStamp(dayStart(model, 0))} end={lastPoint.end} />
         </div>
 
         <div
@@ -1208,7 +1199,7 @@ function ScrubberBody({
             }}
             on={{
               name: "Next event",
-              end: closed ? "the close" : "today",
+              end: lastPoint.step,
               more: stop < model.liveStop,
               step: () => go(nextEventDay(model, stop)),
               toEnd: () => go(model.liveStop),

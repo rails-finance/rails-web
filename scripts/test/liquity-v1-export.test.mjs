@@ -53,7 +53,43 @@ test("a liquidation's row names what left the Trove, what stayed the owner's and
   assert.match(md, /\| -60 left the Trove, 4\.347193 of it the owner's to claim \| -100,000 cleared \|/);
   const unread = await copyOf("liquidated", ({ reads }) => ({ reads: { ...reads, surplus: {} } }), "no-surplus");
   assert.match(unread, /\| -60 taken \| -100,000 cleared \|/);
+  assert.match(md, /ETH[^\n]* is left over; the wallet that held the Trove can claim it/);
+  assert.match(unread, /ETH was left over for the owner; the page has not read whether it was claimed\./);
 });
+
+test("a liquidated Trove's overview says when its owner claimed the ETH left over", opts, async () => {
+  const md = await copyOf(
+    "liquidated",
+    ({ reads }) => {
+      const [[tx, read]] = Object.entries(reads.surplus);
+      const claimed = { block: 12_600_000, txHash: `0x${"c".repeat(64)}`, timestamp: 1_623_300_000 };
+      const surplus = {
+        [tx]: { ...read, balanceRaw: "0", claimableRaw: "0", claimed: { ...claimed, paidRaw: read.surplusRaw } },
+      };
+      return { reads: { ...reads, surplus } };
+    },
+    "surplus-claimed",
+  );
+  assert.match(
+    md,
+    /The owner [^\n]*LUSD[^\n]*\. 4\.3472[^\n]* ETH was left over, and the owner claimed it on 10 Jun 2021\./,
+  );
+  assert.doesNotMatch(md, /has not read|is left over/);
+});
+
+test(
+  "past the line, the copy says who can liquidate and for what, which the page keeps behind Learn more",
+  opts,
+  async () => {
+    const md = await copyOf("sample", ({ chain }) => ({ chain: { ...chain, icr: 1.05 } }), "past-line");
+    assert.match(md, /^The Trove can be liquidated now\.$/m);
+    assert.match(
+      md,
+      /^- \*\*Past the liquidation line:\*\* Anyone can liquidate the Trove now: .* Liquity V1 has no pause\. Where the debt and the ETH go: /m,
+    );
+    assert.doesNotMatch(md, /Learn more/);
+  },
+);
 
 test("a live read that failed: no figure is of a block", opts, async () => {
   assert.doesNotMatch(await copyOf("sample", () => ({ chain: null }), "no-chain"), /at block 26125428|open Troves/);

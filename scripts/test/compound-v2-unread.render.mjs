@@ -114,6 +114,10 @@ for (const [k, over] of Object.entries(cases)) {
     unread: summaries(card).filter((s) => /was not (read|worked out)/.test(s)),
     first: text(h(CompoundV2FirstView, { v: view, live: chain, flows, priceAssets: [], menu: null })),
     notice: text(h(CompoundV2AccountNotice, { view, live: chain })),
+    // What its Learn more says past the line.
+    behind: (
+      /data-past-line="([^"]*)"/.exec(markup(h(CompoundV2AccountNotice, { view, live: chain })))?.[1] ?? ""
+    ).replace(/&#x27;/g, "'"),
     markdown: compoundV2PositionToMarkdown({ wallet: A(5), view, chain, events: [], generatedAt: new Date(0) }),
     listing: {
       card: text(h(CompoundV2PositionCard, { v: viewFromSummary(row) })),

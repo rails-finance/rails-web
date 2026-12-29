@@ -89,3 +89,14 @@ test("the table: every other row draws as it does without the part", () => {
   assert.ok(out.unread.supply, "the unread row carries a supply");
   assert.match(out.unread.table.status, /Not loaded/);
 });
+
+test("a listed debt says when it is from: old totals their date, no totals the last event and no interest", () => {
+  assert.match(out.borrowsToo.text, /as of 20 Dec 2026, block 26,400,000/);
+  assert.match(out.borrowsToo.table.debt, /as of 20 Dec 2026/);
+  assert.match(out.debtNoTotals.text, /3\.9K|3,900/);
+  assert.match(out.debtNoTotals.text, /as of 27 Oct 2024, interest left out/);
+  assert.match(out.debtNoTotals.table.debt, /as of 27 Oct 2024, interest left out/);
+  assert.equal(out.borrowsToo.share.asOf, "2026-12-20T10:00:00.000Z");
+  assert.equal(out.debtNoTotals.share.asOf, "2024-10-27T03:33:20.000Z");
+  assert.doesNotMatch(out.debtFresh.text + out.debtFresh.table.debt, /as of/);
+});

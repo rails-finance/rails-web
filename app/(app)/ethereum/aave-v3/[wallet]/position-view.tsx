@@ -504,9 +504,14 @@ export default function AaveV3PositionDetail({
     () => ({ path: "/api/aave-v3/flows/series", params: { wallet, market } }),
     [wallet, market],
   );
+  // A closed account holds what its last event left, with no read of today.
+  const balancesRead = !chainSettled || view?.status !== "open" || (chain != null && !chain.chainStale);
   const flowSeriesTimeline = useMemo(
-    () => (flowSeries ? aaveV3FlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress) : null),
-    [flowSeries, towerData, view],
+    () =>
+      flowSeries && !liveView?.figuresHeld
+        ? aaveV3FlowSeriesTimeline(flowSeries, towerData, view?.priceByAddress, balancesRead)
+        : null,
+    [flowSeries, towerData, view, liveView?.figuresHeld, balancesRead],
   );
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices
@@ -540,11 +545,15 @@ export default function AaveV3PositionDetail({
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeriesFailed
+        ? "failed"
+        : (flowSeries || fixture) && !liveView?.figuresHeld
+          ? "done"
+          : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
+    [flowSeries, flowSeriesFailed, liveView?.figuresHeld, flowTimeline, flowFocus.model, fixture],
   );
   // How a closed account's last life went, where the page holds its every
   // event, else its first event's date where the page knows it.

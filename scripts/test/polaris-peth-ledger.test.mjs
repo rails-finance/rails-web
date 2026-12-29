@@ -318,6 +318,16 @@ test("a Swap router trade into vpETH or a stablecoin is in no ETH figure; a Swap
     pethRowBullets({ ...base, eth_in_raw: "1000000000000000000", zap: zap(NAMES.peth.address) }, named),
     ["This address paid 1 ETH, counted in ETH in."],
   );
+  // Native ETH by either address a log names it by, paid in and paid out.
+  for (const eth of [`0x${"0".repeat(40)}`, `0x${"Ee".repeat(20)}`]) {
+    assert.deepEqual(pethRowBullets({ ...base, zap: { ...zap(usdp), token_in: eth } }, named), [
+      "This Swap router trade to USDp is in no ETH figure or valuation.",
+    ]);
+    assert.deepEqual(pethRowBullets({ ...base, zap: { ...zap(eth), token_in: usdp } }, named), [
+      "This Swap router trade from USDp is in no ETH figure or valuation.",
+    ]);
+    assert.deepEqual(pethRowBullets({ ...base, zap: { ...zap(NAMES.weth.address), token_in: eth } }, named), []);
+  }
   // A curve buy and an ETH→vpETH Swap router trade in one transaction: both bullets.
   assert.deepEqual(
     pethRowBullets(

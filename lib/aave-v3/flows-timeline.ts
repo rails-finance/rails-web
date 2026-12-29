@@ -638,19 +638,20 @@ export function towerAssets(tower: ChainTruthTowerData, collateralInterest: bool
 
 /**
  * The scrubber's timeline from the index's day rows, or null where there is
- * nothing to draw. `tower` supplies the live stop when the ledger is valued;
- * otherwise the route's own live figures (balances after the last event at the
- * latest recorded price) stand.
+ * nothing to draw. `tower` supplies the live stop where its balances were read
+ * (`read`), an asset with no price named and left out; otherwise the chart ends
+ * on the last event's balances, at its date.
  */
 export function aaveV3FlowSeriesTimeline(
   series: FlowSeries,
   tower: ChainTruthTowerData | null,
   todayPrices: Record<string, number> | undefined,
+  read = true,
 ): FlowTimeline | null {
   const t = flowSeriesTimeline(
     series,
     AAVE_V3_FLOW_BUCKETS,
-    tower?.valued === true ? aaveV3FlowLive(tower) : null,
+    tower && read ? aaveV3FlowLive(tower) : null,
     todayPrices,
     AAVE_V3_SERVED_NOTE,
   );
@@ -658,8 +659,8 @@ export function aaveV3FlowSeriesTimeline(
 }
 
 /** Any family's day rows as the scrubber's timeline. `live` is the ledger's
- *  live stop; null takes the route's (balances after the last event at the
- *  latest recorded price). */
+ *  live stop; null where no balance of today was read: the last event's stand,
+ *  at its date (`FlowTimeline.lastFrom`). */
 export function flowSeriesTimeline(
   series: FlowSeries,
   bucketDefs: FlowBucket[],
@@ -721,6 +722,7 @@ export function flowSeriesTimeline(
     ),
     priceSource: "AaveOracle, the last price recorded each day",
     today: series.today,
+    ...(live ? {} : { lastFrom: "event" as const }),
     totalEvents: series.totalEvents,
     ...(series.totalTxs != null ? { totalTxs: series.totalTxs } : {}),
     // With the reserves' indexes a day between events grows each balance by

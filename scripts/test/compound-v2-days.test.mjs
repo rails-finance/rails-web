@@ -36,7 +36,7 @@ const { compoundV2FlowRows } = await import("../../lib/compound-v2/flows.ts");
 const { compoundV2DaysTimeline } = await import("../../lib/compound-v2/flow-days.ts");
 const { ctokenFlowMarks, ctokenFlowReplay } = await import("../../lib/shared/ctoken-flows.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
-const { closeStop } = await import("../../lib/shared/flows-combined.ts");
+const { endStop } = await import("../../lib/shared/flows-last-point.ts");
 
 const now = 1_701_600_000;
 const o = { vocab: { brand: "Compound", receipt: "cToken" }, now, live: null };
@@ -76,9 +76,9 @@ test("an open account's scrubber runs to today, a closed one's to its last event
   const { days } = cases[0];
   const of = (open) =>
     buildFlowModel(compoundV2DaysTimeline({ totalEvents: 21, days, markets: [] }, { open, now, words: {} }));
-  assert.equal(closeStop(of(true)), null);
+  assert.equal(endStop(of(true)), null);
   assert.equal(of(true).liveStop, Math.floor(now / 86_400) - days[0][0]);
-  assert.equal(closeStop(of(false)), days.at(-1)[0] - days[0][0]);
+  assert.equal(endStop(of(false)), days.at(-1)[0] - days[0][0]);
 });
 
 test("a life on one day draws no scrubber", () => {

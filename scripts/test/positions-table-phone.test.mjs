@@ -46,6 +46,7 @@ const scrolled = async () => {
   const out = {
     more: frame.scrollLeft,
     heights: [...frame.querySelectorAll("tbody > tr")].map((r) => r.getBoundingClientRect().height),
+    asOf: frame.querySelectorAll("[data-amount-as-of]").length,
     pinned: row.firstElementChild.getBoundingClientRect().left - frame.getBoundingClientRect().left,
     cells: lefts(row.children),
     labels: lefts(document.querySelectorAll("[data-dt-phone-label]")),
@@ -56,6 +57,10 @@ const scrolled = async () => {
 
 /** The tables that stay cards under 640 (ui-jobs 1290). */
 const CARDS = new Set(["morpho-base"]);
+
+/** The amounts drawn that are not now's: both sides of two rows on Aave V4,
+ *  their debts on Morpho. */
+const AS_OF = { "aave-v4": 4, morpho: 2, "morpho, unread": 2 };
 
 /** The families whose rows count redemptions, and of those the ones with an
  *  interest rate too: they have no room for the transaction count, and the
@@ -94,6 +99,7 @@ test("every positions table fits a phone, with its longest names", async (t) => 
         assert.equal(m.over, 0, `${name} ${width}: the page is as wide as the screen`);
         assert.ok(s.more > 0, `${name} ${width}: the table has more to its right`);
         assert.deepEqual([...new Set(s.heights)], [44], `${name} ${width}: rows of one height`);
+        assert.equal(s.asOf, AS_OF[name] ?? 0, `${name} ${width}: a clock beside an amount that is not now's`);
         assert.equal(s.pinned, 0, `${name} ${width}: the first column stays at the edge`);
         assert.deepEqual(s.labels, s.cells, `${name} ${width}: each heading stands over its column`);
         continue;
