@@ -96,7 +96,8 @@ import { exactAbs, exactNumber, formatNumber, formatUsdValue } from "@/lib/utils
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
-import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
+import { aaveReadState, useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
+import type { CardRead } from "@/lib/shared/event-copy";
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import {
   findReserve,
@@ -157,6 +158,7 @@ export interface AaveV3EventBody {
   groupLanes?: GroupLane[];
   /** The grid's data attributes: the read's state. */
   cellsData?: Record<string, string>;
+  reads: CardRead[];
   /** Lines under the grid: a liquidation's figures, a fee's, a missing read. */
   notes?: ReactNode;
   /** The prices the cells' USD figures use. */
@@ -1012,6 +1014,16 @@ export function useAaveV3EventBody({
         ? { "data-position-state": "ready", "data-position-complete": ready.complete ? "true" : "false" }
         : undefined,
     notes,
+    // A row with no market, or a fee's, reads nothing.
+    reads:
+      !market || feeOf || (active && state == null)
+        ? []
+        : [
+            { what: "the account's position at this event", state: aaveReadState(state) },
+            ...(previous
+              ? [{ what: "the account's position at the previous event", state: aaveReadState(prevState) }]
+              : []),
+          ],
     prices: priceChips(pricePills),
     state: ready,
     stateCoords,

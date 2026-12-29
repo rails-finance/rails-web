@@ -677,6 +677,8 @@ export function useSparkEventBody({
           }
         : undefined,
     notes,
+    // Before the card opens its reads are still to come.
+    reads: !active && market ? [{ what: "the account's position at this event", state: "out" }] : read.reads,
     prices: priceChips(pricePills),
     state: ready,
     stateCoords: v3Coords,

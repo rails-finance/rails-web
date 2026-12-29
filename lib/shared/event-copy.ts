@@ -8,6 +8,7 @@ import type { EventCells } from "@/components/shared/event-cells";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { cellsMarkdown } from "@/lib/shared/cells-markdown";
+import { EVENT_PAGE_WORDS } from "@/lib/shared/event-page-words";
 import { explanationNotLoaded } from "@/lib/shared/decimals-unread";
 import { learnMoreMarkdown } from "@/lib/shared/event-prose/markdown";
 import { notesMarkdown, type ExportedNote } from "@/lib/shared/export-sentences";
@@ -21,7 +22,9 @@ export interface EventCopyInput {
   /** The event's word, and its position's name. */
   title: string;
   position: string;
+  /** Its number, and how many events the position has. */
   n?: number;
+  of?: number;
   timestamp: number;
   txHash: string;
   block: number;
@@ -33,8 +36,8 @@ export interface EventCopyInput {
   sheet: EventSheet | null | undefined;
   /** What the card draws where it has no sheet. */
   cells?: EventCells;
-  /** The page has not loaded every detail its sentences state. */
-  notLoaded?: boolean;
+  /** What the copy is without, a sentence each. */
+  missing?: string[];
   learnMore: LearnMoreContent | null;
 }
 
@@ -48,27 +51,23 @@ export function eventCopyMarkdown(
         ? cellsMarkdown(e.cells)
         : ["The page states no figures for this event."]
       : e.sheet === null
-        ? [
-            "The page had not loaded this event's figures when this was copied. Opening Figures on the event loads them.",
-          ]
+        ? ["The page could not read this event's figures."]
         : sheetMarkdown(e.sheet);
   const out = [
     `# ${e.title}, ${e.position}`,
     "",
-    ...(e.n != null ? [`- **Event:** ${e.n.toLocaleString("en-US")}`] : []),
+    ...(e.n != null && e.of != null
+      ? [`- **Event:** ${EVENT_PAGE_WORDS.event_of(e.n, e.of)}, counted from the first`]
+      : []),
     `- **Date:** ${fmtUtc(e.timestamp)}`,
     `- **Block:** ${e.block.toLocaleString("en-US")}`,
     `- **Transaction:** ${e.txHash}`,
-    `- **Rails page:** ${e.url}`,
+    `- **Event page:** ${e.url}`,
+    ...(e.url.includes("/event/") ? [`- **Position page:** ${e.url.split("/event/")[0]}`] : []),
     "",
     "## What happened",
     "",
-    ...(e.notLoaded
-      ? [
-          `The page had not loaded every detail of this event when this was copied.${e.sheet === null ? " Opening Figures on the event loads them." : ""}`,
-          "",
-        ]
-      : []),
+    ...(e.missing?.length ? [...e.missing, ""] : []),
     ...(e.sentences?.map((s) => `- ${s}`) ?? ["This event's sentences could not be copied. The page has them."]),
     "",
     "## Figures",
@@ -81,25 +80,58 @@ export function eventCopyMarkdown(
   return out.join("\n");
 }
 
-/** The copy of `event` in its family's words, with what its card draws. */
+/** A read an event's figures or sentences need: what it reads, as a noun
+ *  ("the account's position at this event"), and how it stands. */
+export interface CardRead {
+  what: string;
+  state: "out" | "held" | "failed";
+}
+
+/** How many events the position has, where its pane counts them. */
+export const eventCount = (pane: { total: number; at: { uncounted?: true } | null } | undefined): number | undefined =>
+  pane && !pane.at?.uncounted && pane.total > 0 ? pane.total : undefined;
+
+/** How long a copy waits for an event's reads. */
+export const COPY_WAIT_SECONDS = 15;
+
+const missing = ({ what, state }: CardRead): string[] =>
+  state === "held"
+    ? []
+    : [
+        `${state === "failed" ? `The read of ${what} failed` : `The read of ${what} had not answered after ${COPY_WAIT_SECONDS} seconds`}, so what it states is missing here.`,
+      ];
+
+type Card = Pick<EventCopyInput, "of" | "url" | "sheet" | "cells" | "learnMore"> & { reads: readonly CardRead[] };
+
+/** The copy of `event` in its family's words, with what its card draws.
+ *  `whole`: no read is on its way, so waiting adds nothing. */
 export function eventCopy(
   { event, n, tell, position }: { event: BaseActivityEvent; n: number; tell: TellEvent; position: () => string },
-  card: Pick<EventCopyInput, "url" | "sheet" | "cells" | "learnMore">,
-): string {
+  { reads, ...card }: Card,
+): { text: string; whole: boolean } {
   const notes = new Set<string>();
   const said = tell(event, notes) ?? { title: event.actionLabel, sentences: null };
   // Its card says this in place of sentences that state amounts.
   const unread = event.decimalsUnread?.length ? [explanationNotLoaded(event.decimalsUnread)] : null;
-  return eventCopyMarkdown({
-    ...card,
-    title: said.title,
-    position: position(),
-    ...(n > 0 ? { n } : {}),
-    timestamp: event.timestamp,
-    txHash: event.txHash,
-    block: event.blockNumber,
-    sentences: unread ?? said.sentences,
-    notLoaded: said.notLoaded,
-    notes,
-  });
+  const named = reads.flatMap(missing);
+  const failed = reads.some((r) => r.state === "failed");
+  return {
+    whole:
+      reads.every((r) => r.state !== "out") &&
+      card.sheet !== null &&
+      !(card.cells && "pending" in card.cells) &&
+      (!said.notLoaded || failed),
+    text: eventCopyMarkdown({
+      ...card,
+      title: said.title,
+      position: position(),
+      ...(n > 0 ? { n } : {}),
+      timestamp: event.timestamp,
+      txHash: event.txHash,
+      block: event.blockNumber,
+      sentences: unread ?? said.sentences,
+      missing: named.length || !said.notLoaded ? named : ["Some details of this event could not be read."],
+      notes,
+    }),
+  };
 }

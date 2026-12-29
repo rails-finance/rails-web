@@ -3,7 +3,13 @@
 // amount with every digit its receipt holds (ui-jobs 1244).
 
 import type { ReactNode } from "react";
-import type { EventSheet, SheetFigure, SheetRow, SheetStat } from "@/components/shared/event-sheet";
+import {
+  SHEET_WORDS,
+  type EventSheet,
+  type SheetFigure,
+  type SheetRow,
+  type SheetStat,
+} from "@/components/shared/event-sheet";
 import { exactText } from "@/lib/shared/overview-markdown";
 import { sentenceWords } from "@/lib/shared/sentence-words";
 
@@ -22,24 +28,35 @@ function amounts({ amount, usd }: Pick<SheetRow, "amount" | "usd">): string {
   return [named, dollars && (named ? `(${dollars})` : dollars)].filter(Boolean).join(" ");
 }
 
-const row = (r: SheetRow): string =>
-  `- **${words(r.label)}:** ${amounts(r) || "no figure"}${r.note ? `, ${words(r.note).replace(/^· /, "")}` : ""}`;
+/** A row's muted words; a price alone says what it is. */
+const noted = (note: string): string => note.replace(/^· /, "").replace(/^\$[\d.,]+$/, "at $& each");
 
-const stat = ({ label, value }: SheetStat): string =>
+const row = (r: SheetRow): string =>
+  `- **${words(r.label)}:** ${amounts(r) || "no figure"}${r.note ? `, ${noted(words(r.note))}` : ""}`;
+
+const stat = ({ label, value, tip }: SheetStat): string =>
   `- **${words(label)}:** ${
     "pending" in value
       ? "not loaded"
       : "none" in value
         ? `${value.none || "no figure"}${value.why ? ` (${value.why})` : ""}`
         : figure(value)
-  }`;
+  }${tip ? ` — ${tip}` : ""}`;
 
 const PANEL = { risk: "Risk", limits: "Limits", "to-date": "To date" } as const;
+
+/** What the carry-forward rows' names mean, for a reader without the page. */
+const legend = (last: boolean): string =>
+  `${last ? `${SHEET_WORDS.last} is the balance once the previous event had run. ` : ""}${SHEET_WORDS.before} is the balance just before this one, and ${SHEET_WORDS.after} the balance just after it. The lines between them are what changed.`;
 
 /** The sheet's sides, then its panels, each under its name. */
 export function sheetMarkdown(sheet: EventSheet): string[] {
   const out: string[] = [];
   const block = (name: string, lines: string[]) => lines.length > 0 && out.push(`### ${name}`, "", ...lines, "");
+  if (sheet.sides.some((s) => s.before))
+    out.push(legend(sheet.sides.some((s) => s.carry.some((r) => r.key === "last"))), "");
+  const levels = sheet.panels.filter((p) => p.panel !== "to-date").map((p) => p.name ?? PANEL[p.panel]);
+  if (levels.length) out.push(`The figures under ${levels.join(" and ")} stand after this event.`, "");
   for (const s of sheet.sides) {
     const total = "none" in s.total ? null : s.total;
     const after = amounts({ amount: s.totalAmount, usd: total ?? undefined });

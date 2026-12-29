@@ -43,9 +43,12 @@ export const EventPageContext = createContext<EventPageShell | null>(null);
 
 /** The event's Copy for LLM build, from a family's card to the column, which
  *  renders inside the card. A function where the event's `.md` route serves the
- *  text too; `copyOnly` where the card alone makes it. Null where the family has
+ *  text too; `copyOnly` where the card alone makes it, a promise while the
+ *  event's reads are on their way. Null where the family has
  *  none (`ExplorerAdapter.eventMarkdown`). */
-export const EventMarkdownContext = createContext<(() => string) | { copyOnly: () => string } | null>(null);
+export const EventMarkdownContext = createContext<(() => string) | { copyOnly: () => string | Promise<string> } | null>(
+  null,
+);
 
 /** The page's h1 (ui-jobs 307): the kind word and the event's main amounts, each
  *  with its token icon, as the family's contract states them. The figures
@@ -240,15 +243,14 @@ function EventPageRows({ c, close }: { c: EventPageContract; close: () => void }
 export function EventMarkdownRows({ close }: { close: () => void }) {
   const shareHref = useEventShareHref();
   const made = useContext(EventMarkdownContext);
-  const [copied, copy] = useMenuCopied();
+  const [copied, copy, pending] = useMenuCopied();
   if (!made || !shareHref) return null;
   const copyOnly = typeof made === "object";
-  const build = copyOnly ? made.copyOnly : made;
   const href = eventMarkdownHref(shareHref);
   const read = () =>
     fetch(href, { cache: "no-store" })
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`))))
-      .catch(() => build());
+      .catch(() => (made as () => string)());
   return (
     <>
       {!copyOnly && (
@@ -266,9 +268,19 @@ export function EventMarkdownRows({ close }: { close: () => void }) {
         item="copy-for-llm"
         icon={copied === "llm" ? <Check size={16} /> : <Copy size={16} />}
         title={W.copy_llm}
-        subtitle={copied === "llm" ? W.copied : W.copy_llm_hint}
+        subtitle={
+          copied === "llm"
+            ? W.copied
+            : pending
+              ? pending.state === "copying"
+                ? W.copying
+                : W.not_copied
+              : W.copy_llm_hint
+        }
         copied={copied === "llm"}
-        onClick={() => copy("llm", copyOnly ? build() : read())}
+        onClick={() => {
+          if (pending?.state !== "copying") copy("llm", copyOnly ? made.copyOnly() : read());
+        }}
       />
     </>
   );

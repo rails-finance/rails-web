@@ -92,7 +92,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { sentByOther, type SentFacts } from "@/lib/shared/external-actor";
 import { ExplainerLeadOnTitleContext } from "@/components/shared/explainer-lead-context";
-import { eventCopy } from "@/lib/shared/event-copy";
+import { COPY_WAIT_SECONDS, eventCopy, eventCount, type CardRead } from "@/lib/shared/event-copy";
 import { useCopiedEvent } from "@/components/shared/event-copy-context";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { splitFirstSentence } from "@/lib/shared/explainer-prose";
@@ -219,6 +219,10 @@ interface EventCardSlotsCommon {
   learnMore: Feature<ReactElement<{ content?: LearnMoreContent }>>;
   /** A full-width strip under T1 (Morpho Base vaults' allocation). */
   band?: ReactNode;
+  /** The reads the open card makes for its figures and sentences, for its copy
+   *  (Copy for LLM), which waits for them and names one that failed. "out"
+   *  before the card opens. */
+  reads?: readonly CardRead[];
   /** Run on pointer-over or focus of the row (a prefetch). */
   onIntent?: () => void;
   /** Run while the body is open: a family whose cells need a read starts it
@@ -248,7 +252,7 @@ interface EventCardSlotsStandIn {
 export type EventCardSlots = EventCardSlotsCommon & (EventCardSlotsOfEvent | EventCardSlotsStandIn);
 
 /** The slots `useOpened` returns once the body opens. */
-export type EventCardOpened = Partial<Pick<EventCardSlots, "cells" | "sheet" | "notes" | "price">>;
+export type EventCardOpened = Partial<Pick<EventCardSlots, "cells" | "sheet" | "notes" | "price" | "reads">>;
 
 /** What stands under the sheet, or in its place: shown under Overview alone
  *  where Figures has tabs (lib/shared/figure-tabs.ts), and mounted under every
@@ -277,6 +281,17 @@ function NoParts() {
 
 /** A card with no figures but its notes: a group while its sheet is read. */
 const notesAlone = (sheet: EventSheet | null | undefined, cells: EventCells) => sheet === undefined && "none" in cells;
+
+/** The event's copy once its reads have answered, or as it stands when the
+ *  wait is up. */
+async function wholeCopy(now: { readonly current: () => { text: string; whole: boolean } }): Promise<string> {
+  const until = Date.now() + COPY_WAIT_SECONDS * 1000;
+  for (;;) {
+    await new Promise((go) => setTimeout(go, 100));
+    const { text, whole } = now.current();
+    if (whole || Date.now() >= until) return text;
+  }
+}
 
 /** The slots an opened card states: one it leaves undefined is the closed card's. */
 const definedOf = (opened: EventCardOpened | null): EventCardOpened =>
@@ -746,18 +761,31 @@ function EventCardView(props: EventCardProps) {
   // with what this card draws (components/shared/event-copy-context.tsx).
   const familyCopy = useContext(EventMarkdownContext);
   const copied = useCopiedEvent();
+  const copyNow = () => {
+    const { sheet, cells, reads } = { ...props.slots, ...definedOf(openedRef.current) };
+    return eventCopy(copied!, {
+      of: eventCount(pane?.get()),
+      url: `${window.location.origin}${shareHref ?? window.location.pathname}`,
+      sheet,
+      cells,
+      reads: reads ?? [],
+      learnMore: featureOn(props.slots.learnMore)?.props.content ?? null,
+    });
+  };
+  // As the last render drew it, for a copy that waits on the event's reads.
+  const copyNowRef = useRef(copyNow);
+  useEffect(() => {
+    copyNowRef.current = copyNow;
+  });
   const copies =
     familyCopy ??
     (copied && props.slots.event && copied.event.id === props.slots.event.id
       ? {
+          // The press makes the reads Figures makes, where they were not made.
           copyOnly: () => {
-            const { sheet, cells } = { ...props.slots, ...definedOf(openedRef.current) };
-            return eventCopy(copied, {
-              url: `${window.location.origin}${shareHref ?? window.location.pathname}`,
-              sheet,
-              cells,
-              learnMore: featureOn(props.slots.learnMore)?.props.content ?? null,
-            });
+            pane?.set({ eventSeen: true });
+            const now = copyNow();
+            return now.whole ? now.text : wholeCopy(copyNowRef);
           },
         }
       : null);

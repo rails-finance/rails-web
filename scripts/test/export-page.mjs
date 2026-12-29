@@ -46,7 +46,6 @@ export function sameEvent(md, page) {
     .slice(2)
     .join(" · ");
   assert.ok(md.startsWith(`# ${title}, `), `${title}\n${md}`);
-  assert.equal(/ \(some details not loaded\)$/.test(head), md.includes("had not loaded every detail of this event"));
   assert.ok(md.includes(said.join("\n")), md);
 }
 export const section = (md, heading) => md.split(/^(?=## )/m).find((s) => s.startsWith(`## ${heading}`)) ?? "";
@@ -56,13 +55,13 @@ export const told = (md) =>
     .slice(1);
 
 /** The browser over a family's entry; `opts` skips a test where none started. */
-export async function copies(entry, prefix) {
-  const browser = await launch();
+export async function copies(entry, prefix, engine = "chromium") {
+  const browser = await launch(engine);
   const js = browser ? await bundle(entry) : null;
   // Styled, since a figure's parts are told apart by how they are laid out.
   const css = browser ? await stylesheet(["../components", "../lib"]) : "";
   return {
-    opts: { skip: browser ? false : "Chromium did not start" },
+    opts: { skip: browser ? false : `${engine} did not start` },
     close: () => browser?.close(),
     /** The copy of the page `saved` mounts, its rules checked. */
     async copyOf(name, saved) {
@@ -99,12 +98,38 @@ export async function copies(entry, prefix) {
       assert.ok(told(md).every((e) => /^- \S/m.test(e)));
       return md;
     },
+    /** What the browser's clipboard holds after Copy for LLM on the event `id`,
+     *  whose reads are still to be made, pasted into a text area. */
+    async pasted(saved, id) {
+      const at = { origin: "https://dom.test", query: "?clipboard" };
+      const { ctx, page } = await openPage(browser, { html: shell(css), js, ...at });
+      page.setDefaultTimeout(20_000);
+      await page.evaluate((x) => window.probe.mount(x), saved);
+      const row = page.locator(`[data-event-id="${id}"]`).first();
+      await row.waitFor({ state: "attached" });
+      await page.waitForTimeout(1500);
+      await row.locator("[data-pane-card]").first().click();
+      await page.getByRole("button", { name: "Event menu" }).last().click();
+      const item = page.locator('[data-menu-item="copy-for-llm"]').first();
+      await item.click();
+      await item.getByText("Copying…").waitFor();
+      await item.getByText("Copied", { exact: true }).waitFor();
+      await page.evaluate(() => {
+        document.body.innerHTML = "<textarea></textarea>";
+        document.querySelector("textarea").focus();
+      });
+      await page.keyboard.press("ControlOrMeta+V");
+      const text = await page.locator("textarea").inputValue();
+      await ctx.close();
+      return text;
+    },
     /** The copy of the event `id` on the page `saved` mounts, taken from its
-     *  menu beside the open pane, its rules checked. `reads`: how long the
-     *  card's reads take to answer, or to fail; `figures`: Figures is opened. */
-    async eventCopyOf(name, saved, id, { reads = 500, figures = true } = {}) {
+     *  menu beside the open pane, its rules checked, with the words the row
+     *  says from the press on. The pane opens on its chart, so the press makes
+     *  the reads Figures makes; `figures` opens Figures first. */
+    async eventCopyOf(name, saved, id, { figures = false } = {}) {
       const { ctx, page } = await openPage(browser, { html: shell(css), js });
-      page.setDefaultTimeout(10_000);
+      page.setDefaultTimeout(20_000);
       await page.evaluate((x) => window.probe.mount(x), saved);
       const row = page.locator(`[data-event-id="${id}"]`).first();
       await row.waitFor({ state: "attached" });
@@ -112,26 +137,31 @@ export async function copies(entry, prefix) {
       await row.locator("[data-pane-card]").first().click();
       const menu = page.getByRole("button", { name: "Event menu" }).last();
       await menu.waitFor();
-      if (figures) await page.getByRole("tab", { name: "Figures" }).last().click();
-      await page.waitForTimeout(reads);
-      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${prefix}-${name}.png` });
-      const before = await page.evaluate(() => window.probe.asked.length);
+      if (figures) {
+        await page.getByRole("tab", { name: "Figures" }).last().click();
+        await page.waitForTimeout(2500);
+      }
       await menu.click();
-      await page.getByText("Copy for LLM", { exact: true }).first().click();
+      const item = page.locator('[data-menu-item="copy-for-llm"]').first();
+      await item.click();
+      const says = [await item.innerText()];
+      const early = await page.evaluate(() => window.probe.copied.length);
       await page.waitForFunction(() => window.probe.copied.length > 0);
-      const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
+      await item.getByText("Copied", { exact: true }).waitFor();
+      const [md, asked] = await page.evaluate(() => [window.probe.copied.pop(), window.probe.asked]);
       await ctx.close();
       if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-event-${name}.md`, md);
-      assert.deepEqual(asked, [], "nothing is asked for at the press");
+      if (!early) assert.match(says[0], /Copying…/, "the row says Copied only once it is");
       assert.match(
         md,
-        /^# \S.*\n\n(- \*\*Event:\*\* [\d,]+\n)?- \*\*Date:\*\* .+\n- \*\*Block:\*\* [\d,]+\n- \*\*Transaction:\*\* 0x[0-9a-f]{64}\n- \*\*Rails page:\*\* http/,
+        /^# \S.*\n\n- \*\*Event:\*\* [\d,]+ of [\d,]+, counted from the first\n- \*\*Date:\*\* .+\n- \*\*Block:\*\* [\d,]+\n- \*\*Transaction:\*\* 0x[0-9a-f]{64}\n- \*\*Event page:\*\* http\S+\/event\/\S+\n- \*\*Position page:\*\* http\S+\n/,
       );
       assert.match(section(md, "What happened"), /^- \S/m);
-      if (figures) assert.match(section(md, "Figures"), /^- \*\*/m);
+      assert.match(section(md, "Figures"), /^- \*\*/m);
+      assert.match(md, /^Links: \[[^\]]+\]\(https:/m);
       assert.ok(!/undefined|NaN|\[object|•|^- ,|not copied|no figure/m.test(md));
       assert.ok(Buffer.byteLength(md) < CEILING);
-      return md;
+      return { md, asked, waited: !early };
     },
   };
 }

@@ -220,6 +220,7 @@ export function SparkEventCard({
     // A fee's row states its change alone: its balances are the liquidation's.
     groupLanes: feeOf ? body.groupLanes?.map((l) => ({ ...l, before: undefined, after: undefined })) : body.groupLanes,
     cellsData: body.cellsData,
+    reads: body.reads,
     ledgers: stateMarket
       ? {
           provider: (children) => (

@@ -26,7 +26,9 @@ export function probeCopy<Saved>(
 ) {
   const asked: string[] = [];
   const copied: string[] = [];
-  Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => void copied.push(t) } });
+  // `?clipboard`: the browser's.
+  if (!location.search.includes("clipboard"))
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => void copied.push(t) } });
   window.fetch = async (input) => {
     asked.push(String(input));
     return new Response("", { status: 404 });

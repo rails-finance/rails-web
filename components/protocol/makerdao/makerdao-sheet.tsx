@@ -15,6 +15,7 @@ import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { useContext } from "react";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useEventShareHref } from "@/components/shared/event-share-context";
+import type { CardRead } from "@/lib/shared/event-copy";
 import { useMakerIlkAt } from "@/lib/makerdao/use-chain-history";
 import { fillText, MAKER_WORDS } from "@/lib/makerdao/event-templates";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
@@ -160,6 +161,16 @@ export function makerTotals(
       : { none: "No price read at this block" },
     debt: { text: debt > 0 ? sheetUsd(owed.usd) : "$0", cents: owed.usd, info: owed.prov },
   };
+}
+
+/** The reads the sheet waits on, for the event's copy. */
+export function useMakerReads(ctx: MakerDAOContext, block: number | undefined, open = false): CardRead[] {
+  const heldPage = useMakerVaultHistory().ilkAt.get(block ?? -1);
+  const ask = open && !heldPage && block != null;
+  const own = useMakerIlkAt(ask ? ctx.ilk : null, ask ? [block] : []);
+  if (block == null || !statesVault(ctx)) return [];
+  const state = heldPage || own?.reads.has(block) ? "held" : own ? "failed" : "out";
+  return [{ what: `${ctx.ilk}'s price, minimum ratio and minimum debt at this block`, state }];
 }
 
 /** The sheet; undefined where the cells stand: an auction marker, or a row whose
@@ -334,7 +345,11 @@ export function useMakerSheet(
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: fmtDai(debtLast), symbol: debtSym, info: debtLastProv(debtSym, coords, ctx) },
+        amount: {
+          text: fmtDai(debtLast),
+          symbol: debtSym,
+          info: debtLastProv(debtSym, coords, ctx),
+        },
         usd: usdCell(faceUsd(debtSym, "Debt after the previous event", debtLast)),
         tip: TIP.debtLast,
       });

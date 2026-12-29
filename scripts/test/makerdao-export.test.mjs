@@ -105,10 +105,15 @@ const event = (at, name = "sample", cut, as = `${name}-${at}`) => {
 
 test("one event's copy: the words the page's copy gives it, its figures and its Learn more", opts, async () => {
   const page = told(await copyOf("sample"));
-  for (const at of [1, 2, 5]) sameEvent(await event(at), page[at]);
+  for (const at of [1, 2, 5]) sameEvent((await event(at)).md, page[at]);
 });
 
-test("one event whose read is out says so", opts, async () => {
-  const md = await event(-1, "sample", ({ reads }) => ({ reads: { ...reads, ilkAt: {}, auctions: [] } }), "no-read");
-  assert.match(md, /had not loaded every detail of this event/);
+test("one event whose read failed names it", opts, async () => {
+  const { md } = await event(
+    -1,
+    "sample",
+    ({ reads }) => ({ reads: { ...reads, ilkAt: {}, auctions: [] } }),
+    "no-read",
+  );
+  assert.match(md, /The read of ETH-A's price, minimum ratio and minimum debt at this block failed/);
 });

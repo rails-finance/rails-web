@@ -176,34 +176,33 @@ test("an e-mode change is told in its place, and the counts are the events'", ()
 });
 
 /** The copy of the fixture's `at`th event, its position read answered or out. */
-async function eventAt(at, { read = true, ...opts } = {}) {
+async function eventAt(at, { read = true, figures } = {}) {
   const { saved, read: page } = await served("sample");
   const positionStates = read ? fixtureStates(page.events, page.chain, page.flows, []) : {};
-  const name = `sample-${at}${read ? "" : "-unread"}${opts.figures === false ? "-shut" : ""}`;
-  return eventCopyOf(name, { ...saved, positionStates }, page.events[at].id, { reads: read ? 2500 : 7000, ...opts });
+  const name = `sample-${at}${read ? "" : "-unread"}${figures ? "-open" : ""}`;
+  return eventCopyOf(name, { ...saved, positionStates }, page.events[at].id, { figures });
 }
 
-test("one event's copy: the words the page's copy gives it, its figures and its Learn more", opts, async () => {
+test("one event's copy makes the reads Figures makes, and is the same once they are held", opts, async () => {
   const page = told((await copyOf("sample")).md);
   for (const at of [0, 6, 9]) {
-    const md = await eventAt(at);
-    assert.doesNotMatch(md, /not loaded/);
+    const { md, waited } = await eventAt(at);
+    assert.ok(waited, "the press waits for the reads");
+    assert.doesNotMatch(md, /failed|not answered|could not/);
     // The page's copy was taken before the event's read: it leaves out what the read adds.
     const words = page[at].split("\n").filter((l) => l.startsWith("- "));
     assert.ok(section(md, "What happened").includes(words[0].slice(0, -1)), md);
+    if (at === 6) {
+      assert.match(md, /\*\*Repay:\*\* −0\.0499688 cbBTC/);
+      const open = await eventAt(at, { figures: true });
+      assert.deepEqual([open.md, open.waited], [md, false]);
+    }
   }
 });
 
-test("one event whose position read is out states its row's figures and no total as 0", opts, async () => {
-  const md = await eventAt(6, { read: false });
-  assert.match(md, /had not loaded every detail of this event/);
+test("one event whose position reads failed names them, and states no total as 0", opts, async () => {
+  const { md } = await eventAt(6, { read: false });
+  assert.match(md, /The read of the account's position at this event failed/);
+  assert.match(md, /The read of the account's position at the previous event failed/);
   assert.doesNotMatch(section(md, "Figures"), /\*\* 0\b/);
-});
-
-test("one event whose Figures were never opened says how to load them", opts, async () => {
-  const md = await eventAt(6, { figures: false, reads: 500 });
-  assert.match(
-    section(md, "Figures"),
-    /had not loaded this event's figures .* Opening Figures on the event loads them/,
-  );
 });

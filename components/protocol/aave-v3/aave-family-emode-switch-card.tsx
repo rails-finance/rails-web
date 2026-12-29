@@ -21,7 +21,7 @@ import { bpsPct } from "@/lib/aave-v3/position-state";
 import { hfLabelV4 } from "@/lib/aave-v4/format";
 import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import type { V3PoolIdentity } from "@/lib/aave-v3/pool-context";
-import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
+import { aaveReadState, useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import { sparkEventState } from "@/lib/spark/event-state";
 import { EventPageContext } from "@/components/shared/event-page-aside";
@@ -215,6 +215,7 @@ export function AaveFamilyEmodeSwitchCard({
   const sep = (protocol === "spark" ? SPARK_HEAD_WORDS : V3_HEAD_WORDS).sep;
 
   const slots: EventCardSlots = {
+    reads: here ? [{ what: "the account's position at this event", state: aaveReadState(here) }] : [],
     event: {
       id: event.id,
       family: persistPrefix,

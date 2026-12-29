@@ -41,12 +41,13 @@ import type { FxBefore } from "@/lib/fx/event-before";
 import { fxSheet, useFxSheet } from "./fx-sheet";
 import { FxEventExplainer, fxLearnMoreContent } from "./fx-event-explainer";
 import { useFxHeldReads, useFxPoolTerms } from "@/lib/fx/use-event-state";
+import { useEventPane } from "@/components/shared/event-pane";
 import { EventMarkdownContext } from "@/components/shared/event-page-aside";
 import { useEventShareHref } from "@/components/shared/event-share-context";
 import { fxEventClauses } from "@/lib/fx/event-sentences";
 import { fxEventTitle } from "@/lib/fx/explorer";
 import { useFxSocializedReads } from "@/lib/fx/socialized-reads";
-import { eventCopyMarkdown } from "@/lib/shared/event-copy";
+import { eventCopyMarkdown, eventCount } from "@/lib/shared/event-copy";
 import { eventTitleWords } from "@/lib/shared/event-title";
 import { positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -309,6 +310,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
   };
   const held = useFxHeldReads(useFxSocializedReads()?.reads ?? null);
   const shareHref = useEventShareHref();
+  const pane = useEventPane();
   const copyOnly = () => {
     const notes = new Set<string>();
     const read = held(ctx, event.blockNumber, event.txHash);
@@ -316,6 +318,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
       title: eventTitleWords(fxEventTitle(event)),
       position: positionTitle("f(x)", { market: tokenSym, noun: POSITION_NOUN.fx, id: ctx.positionId }),
       n: eventNumber,
+      of: eventCount(pane?.get()),
       timestamp: event.timestamp,
       txHash: event.txHash,
       block: event.blockNumber,

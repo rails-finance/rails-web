@@ -92,15 +92,18 @@ export async function launch(engine = "chromium") {
  *  `stored` is the flows collapse store's value before anything runs.
  *  `json` answers other paths on the page's origin: its value for a path,
  *  served as JSON; any path it does not name is refused. `viewport`: the
- *  page's size, where the default (1280×720) is not the one under test. */
-export async function openPage(browser, { html, js = "", stored, local = {}, json = {}, viewport, hasTouch }) {
+ *  page's size, where the default (1280×720) is not the one under test.
+ *  `origin`: https where the page needs a secure one (the clipboard). */
+export async function openPage(
+  browser,
+  { html, js = "", stored, local = {}, json = {}, viewport, hasTouch, origin = "http://dom.test", query = "" },
+) {
   const ctx = await browser.newContext({ ...(viewport && { viewport }), ...(hasTouch && { hasTouch }) });
   await ctx.route("**/*", (r) => {
     const url = r.request().url();
-    if (url === "http://dom.test/") return r.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-    if (url === "http://dom.test/bundle.js")
-      return r.fulfill({ contentType: "text/javascript; charset=utf-8", body: js });
-    const path = url.startsWith("http://dom.test/") ? url.slice("http://dom.test".length) : null;
+    if (url === `${origin}/${query}`) return r.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+    if (url === `${origin}/bundle.js`) return r.fulfill({ contentType: "text/javascript; charset=utf-8", body: js });
+    const path = url.startsWith(`${origin}/`) ? url.slice(origin.length) : null;
     if (path != null && Object.hasOwn(json, path))
       return r.fulfill({ contentType: "application/json", body: JSON.stringify(json[path]) });
     return r.abort();
@@ -111,7 +114,7 @@ export async function openPage(browser, { html, js = "", stored, local = {}, jso
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("http://dom.test/");
+  await page.goto(`${origin}/${query}`);
   if (errors.length) throw new Error(`the page threw: ${errors.join("; ")}`);
   return { ctx, page };
 }

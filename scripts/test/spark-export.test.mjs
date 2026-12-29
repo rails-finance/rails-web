@@ -7,11 +7,12 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
-import { longer, section, told } from "./export-page.mjs";
+import { copies, longer, section, told } from "./export-page.mjs";
 
 registerAppResolver();
 const { fitExportPage } = await import("../../lib/shared/export-page.ts");
 const { sparkPositionToMarkdown } = await import("../../lib/spark/position-to-markdown.ts");
+const { sparkFixtureStates } = await import("../../lib/spark/position-page-fixture.ts");
 
 const fixture = (name) => {
   const read = JSON.parse(
@@ -95,6 +96,37 @@ test(
     assert.match(section(md, "What each event did"), /^- /m);
   },
 );
+
+const event = await copies("spark-export.dom.tsx", "spark");
+test.after(event.close);
+
+/** The copy of the sample's `at`th event, its position reads answered or failed. */
+async function eventAt(at, read = true) {
+  const { wallet, positions, events, chain, flows } = fixture("sample");
+  const [initialPosition] = positions.data;
+  const none = { cutoffBlock: null, opening: null, grouped: null, place: null, whole: null, earlier: null };
+  const saved = {
+    ...{ wallet, initialPosition, fixtureChain: chain, fixtureFlows: flows },
+    seed: { events, ...none, positionsFailed: false, sinceZero: null, lastLife: null, tooLong: false },
+    positionStates: read ? sparkFixtureStates({ events, flows, position: initialPosition }) : {},
+  };
+  return event.eventCopyOf(`${at}${read ? "" : "-unread"}`, saved, events[at].id);
+}
+
+test("one event's copy states both of its debts, and waits for the reads Figures makes", opts, async () => {
+  const { md, waited } = await eventAt(9);
+  assert.ok(waited);
+  assert.doesNotMatch(md, /failed|not answered|could not/);
+  const debt = section(md, "Figures").split("### Debt")[1].split("### ")[0];
+  assert.match(debt, /\*\*DAI:\*\* [\d,.]+ DAI/);
+  assert.match(debt, /\*\*USDS:\*\* [\d,.]+ USDS/);
+});
+
+test("one event whose position reads failed names them", opts, async () => {
+  const { md } = await eventAt(9, false);
+  assert.match(md, /The read of the account's position at this event failed/);
+  assert.match(md, /The read of the account's position at the previous event failed/);
+});
 
 const point = (e) => ({
   block: e.blockNumber,

@@ -22,7 +22,7 @@ import { debtDeltaOf, type MakerCoords } from "@/lib/makerdao/event-provenance";
 import { useMakerHeadSpec } from "./makerdao-event-header";
 import { MakerLedgerProvider } from "./makerdao-ledger";
 import { useMakerCells, useMakerOpened } from "./makerdao-cells";
-import { makerCoords, useMakerSheet } from "./makerdao-sheet";
+import { makerCoords, useMakerReads, useMakerSheet } from "./makerdao-sheet";
 import { MakerDAOEventExplainer, MakerExplainerLead, useMakerRowExtras } from "./makerdao-event-explainer";
 import { makerEventModal } from "@/lib/makerdao/event-prose";
 import { LearnMore } from "@/components/shared/learn-more-modal";
@@ -159,6 +159,7 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
   });
   const cells = useMakerCells(ctx, coords, event.id);
   const sheet = useMakerSheet(ctx, coords);
+  const reads = useMakerReads(ctx, event.blockNumber);
 
   const slots: EventCardSlots = {
     event: {
@@ -188,7 +189,12 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
         </MakerLedgerProvider>
       ),
     },
-    useOpened: () => ({ ...useMakerOpened(ctx, coords, event.id, undefined), sheet: useMakerSheet(ctx, coords, true) }),
+    reads,
+    useOpened: () => ({
+      ...useMakerOpened(ctx, coords, event.id, undefined),
+      sheet: useMakerSheet(ctx, coords, true),
+      reads: useMakerReads(ctx, event.blockNumber, true),
+    }),
     // The event page's title is the Explanation's first sentence (rails-ops
     // decision 0045, "Ruled since"); the pane there opens on the second.
     explainer: {

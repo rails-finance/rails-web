@@ -380,6 +380,7 @@ export function AaveV3CtEventCard({
     sheet: body.sheet,
     groupLanes: body.groupLanes,
     cellsData: body.cellsData,
+    reads: body.reads,
     ledgers: readLane
       ? {
           provider: (children) => (

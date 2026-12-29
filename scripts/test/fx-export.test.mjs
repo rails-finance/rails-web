@@ -166,7 +166,7 @@ test("one event's copy: its sentences, its place, and the \"?\" panel's text", o
   const whole = events((await p.position())[0]).at(-1);
   const [md, asked] = await p.event();
   assert.deepEqual(asked, []);
-  assert.match(md, /^- \*\*Event:\*\* 17$/m);
+  assert.match(md, /^- \*\*Event:\*\* 17 of 17, counted from the first$/m);
   // The same sentences in both copies.
   const bullets = (s) => s.split("\n").filter((l) => l.startsWith("- "));
   assert.deepEqual(bullets(section(md, "What happened")), bullets(whole));

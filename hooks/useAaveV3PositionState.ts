@@ -26,6 +26,7 @@
 import { useEffect, useState } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import { usePageFixture, type PageFixture } from "@/components/shared/page-fixture";
+import type { CardRead } from "@/lib/shared/event-copy";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import type { GroupedReads } from "@/lib/shared/level-reads";
 
@@ -33,6 +34,10 @@ export type AaveV3PositionStateResult =
   | { status: "loading" }
   | { status: "ready"; data: AaveV3PositionState }
   | { status: "unavailable"; code: string; /** A refusal a reload cannot change (400, 404). */ lasting: boolean };
+
+/** The read as a card's copy hears of it: "out" too where none was started. */
+export const aaveReadState = (read: AaveV3PositionStateResult | null): CardRead["state"] =>
+  read == null || read.status === "loading" ? "out" : read.status === "ready" ? "held" : "failed";
 
 type Settled = Exclude<AaveV3PositionStateResult, { status: "loading" }>;
 
