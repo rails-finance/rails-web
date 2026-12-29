@@ -45,9 +45,11 @@ export function aaveV4StaleRow(
 export function aaveV4RowAtLastEvent(row: AaveV4SpokePositionRow): AaveV4SpokePositionRow {
   const at = row.chainHfStale ? row.balancesAtLastEvent : undefined;
   // Every held reserve is described by the row; one that is not leaves the row as it is.
-  if (!at || at.reserves.some((h) => !row.reserves.some((r) => r.reserveId === h.reserveId))) return row;
+  // The wallet's stored rows give the reserve's id as text.
+  const heldBy = (r: { reserveId?: number | string }) => at?.reserves.find((h) => h.reserveId === Number(r.reserveId));
+  if (!at || at.reserves.length !== row.reserves.filter(heldBy).length) return row;
   const reserves = row.reserves.flatMap((r) => {
-    const held = at.reserves.find((h) => h.reserveId === r.reserveId);
+    const held = heldBy(r);
     return held ? [{ ...r, supplyBalanceRaw: held.supplyBalanceRaw, debtBalanceRaw: held.debtBalanceRaw }] : [];
   });
   let backing = 0;
@@ -57,5 +59,11 @@ export function aaveV4RowAtLastEvent(row: AaveV4SpokePositionRow): AaveV4SpokePo
     if (r.isCollateral) backing += scaleChainBalance(r.supplyBalanceRaw, r.decimals) * usd * (r.lt ?? 0);
     debt += scaleChainBalance(r.debtBalanceRaw, r.decimals) * usd;
   }
-  return { ...row, reserves, healthFactor: row.healthFactor != null && debt > 0 ? backing / debt : row.healthFactor };
+  // The wallet's stored row has no health factor at all where its read is old.
+  const priced = reserves.every((r) => r.usdPrice != null);
+  return {
+    ...row,
+    reserves,
+    healthFactor: debt > 0 && (priced || row.healthFactor != null) ? backing / debt : row.healthFactor,
+  };
 }

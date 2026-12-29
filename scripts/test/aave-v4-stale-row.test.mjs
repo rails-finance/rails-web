@@ -35,3 +35,11 @@ test("the balances after the last event stand with their date where the server s
   assert.match(got.table.dated, /1,050|1\.05K|1\.1K/, got.table.dated);
   assert.match(got.table.dated, /as of 6 Dec 2026/);
 });
+
+test("the wallet's stored row has no health factor: it is worked out where it can be, never unlimited", () => {
+  assert.match(got.card.wallet, /Not read/);
+  assert.doesNotMatch(got.card.wallet, /∞/);
+  // 2,100 × 0.8 ÷ 1,050.
+  assert.match(got.card.walletDated, /~ ?1\.60/, got.card.walletDated);
+  assert.match(got.card.walletDated, /1,050\.00/);
+});

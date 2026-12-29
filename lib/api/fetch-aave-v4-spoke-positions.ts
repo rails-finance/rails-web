@@ -42,7 +42,8 @@ export type AaveV4SpokePositionStatus = "open" | "closed" | "liquidated";
  *  card can label the figure's provenance. Using them client-side means the
  *  listing's calculation arrives at the same totals the server reports. */
 export interface AaveV4SpokeReserveSummary {
-  reserveId?: number;
+  /** Text on the wallet's stored rows. */
+  reserveId?: number | string;
   symbol: string;
   address: string;
   decimals: number;

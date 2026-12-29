@@ -365,7 +365,8 @@ export function AaveV4PositionListingCard({
                 {hfLabelV4(healthFactor)}
               </Prov>
             ) : (
-              <span className="text-rb-500">∞</span>
+              // A debt with no health factor is one the row's read does not cover.
+              <span className="text-rb-500">{stale ? "Not read" : "∞"}</span>
             ),
             // The hard on-chain fact the detail card's panel states; a listing
             // row's pill is the lifecycle one.

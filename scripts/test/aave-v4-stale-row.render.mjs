@@ -66,7 +66,17 @@ const table = (r) =>
   );
 console.log(
   JSON.stringify({
-    card: { stale: card(row(true)), read: card(row(false)), dated: card(dated) },
+    card: {
+      stale: card(row(true)),
+      read: card(row(false)),
+      dated: card(dated),
+      wallet: card({ ...row(true), healthFactor: null }),
+      walletDated: card({
+        ...dated,
+        healthFactor: null,
+        reserves: dated.reserves.map((r) => ({ ...r, reserveId: String(r.reserveId) })),
+      }),
+    },
     table: { stale: table(row(true)), read: table(row(false)), ended: table(row(true, "closed")), dated: table(dated) },
   }),
 );
