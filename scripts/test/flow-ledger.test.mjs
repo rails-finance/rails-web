@@ -794,6 +794,19 @@ test("on the page's first day, a closed group that may hold a later event leaves
   }
 });
 
+test("on the page's first day, a later event with a price in the row alone leaves the card's sum not exact (ui-jobs 1308)", () => {
+  const { events } = twoBorrows({ face: false, amounts: [500, 70] });
+  const older = { ...events[0], id: "older", ts: T0 + 1, legs: [{ ...events[0].legs[0], amount: 1000, usd: 1000 }] };
+  const m = model([older, ...events]);
+  const bare = (e) => ({ ...e, legs: e.legs.map((l) => ({ ...l, usd: null, price: null })) });
+  const page = [events[0], bare(events[1])];
+  const cum = eventCum(m, page, "e0");
+  assert.deepEqual([cum.exact, cum.after.bor], [false, 500], "the later event's 70 is not counted at this one");
+  // With no price in the row either, nothing of it is in the total.
+  const both = eventCum(model([older, ...page]), page, "e0");
+  assert.deepEqual([both.exact, both.after.bor], [true, 1500]);
+});
+
 test("legs priced at $1 may lose half a cent each, and that is no Market move", () => {
   const n = 50;
   const many = smallBorrows(false)

@@ -492,14 +492,23 @@ export function eventCum(
   const after: Record<string, number> = {};
   // A page that holds the newest events lacks the oldest ones of its first day:
   // there the totals are the day's close less the events after this one, unless
-  // a closed group may hold one of those.
+  // a closed group may hold one of those, or one has no price on the page and
+  // may have one in the row.
   const today = dayOf(ev.ts);
+  const later = (index.days.get(today) ?? []).filter((i) => i > last);
+  // A served row lists no legs, so it cannot say.
+  const rowPrices = (id: string, { bucket, symbol }: FlowLeg) =>
+    !model.hasLegs ||
+    row.legs.some((l) => l.event === id && l.bucket === bucket && l.symbol === symbol && l.usd != null);
   const fromClose =
-    !day.exact && dayOf(events[0].ts) === today && !groups?.some((g) => g.lastAt >= ev.ts && dayOf(g.firstAt) <= today);
+    !day.exact &&
+    dayOf(events[0].ts) === today &&
+    !later.some((i) => events[i].legs.some((l) => isGap(l) && rowPrices(events[i].id, l))) &&
+    !groups?.some((g) => g.lastAt >= ev.ts && dayOf(g.firstAt) <= today);
   const exact = day.exact || fromClose;
   if (fromClose) {
     for (const { key } of model.buckets) after[key] = row.cum[key] ?? 0;
-    for (const i of index.days.get(today) ?? []) if (i > last) addLegs(after, events[i], -1);
+    for (const i of later) addLegs(after, events[i], -1);
   } else
     for (const { key } of model.buckets) {
       const s = day.after.get(key);
@@ -522,12 +531,12 @@ export function eventCum(
   onRead(cum, "parts", () => {
     if (!model.hasLegs) return servedParts(row);
     if (fromClose) {
-      const later = new Set((index.days.get(today) ?? []).filter((i) => i > last).map((i) => events[i].id));
+      const ids = new Set(later.map((i) => events[i].id));
       return partsTo(
         model,
         sums,
         ri - 1,
-        row.legs.filter((l) => l.event == null || !later.has(l.event)),
+        row.legs.filter((l) => l.event == null || !ids.has(l.event)),
       );
     }
     const own: FlowLeg[] = [];
