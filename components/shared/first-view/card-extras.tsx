@@ -177,6 +177,17 @@ export function openSpan({ from, to }: { from: number; to: number }, tip: string
   return <Prov info={info}>{spanWords(to - from)}</Prov>;
 }
 
+/** The end of the day a position closed: ", after 21 days", or from `last`
+ *  where it had an earlier life: ", 21 days after it was last opened". */
+export const afterSpan = (span: ReactNode, last: string | false | undefined): ReactNode =>
+  last ? (
+    <>
+      , {span} after {last}
+    </>
+  ) : (
+    <>, after {span}</>
+  );
+
 /** The day a position closed, for the sentence that says so, with how long it
  *  had been open: "27 Dec 2026, after 21 days". `last` words the opening the days
  *  count from where the position had an earlier life: "27 Dec 2026, 21 days after
@@ -190,14 +201,10 @@ export function endedOn(
 ): ReactNode {
   if (!life || life.from <= 0) return <>{day} (opening not read)</>;
   if (life.to == null) return day;
-  const span = { from: life.from, to: life.to };
-  return last ? (
+  return (
     <>
-      {day}, {openSpan(span, tip)} after {last}
-    </>
-  ) : (
-    <>
-      {day}, after {openSpan(span, tip)}
+      {day}
+      {afterSpan(openSpan({ from: life.from, to: life.to }, tip), last)}
     </>
   );
 }

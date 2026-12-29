@@ -31,6 +31,12 @@ test("a closed position's day says how long it was open, and says so where the o
     day: "17 Nov 2025, after less than a day",
     unread: "17 Nov 2025 (opening not read)",
     notEnded: "17 Nov 2025",
+    pools: { v1: "2025, after 22 months.", stake: "2025, after 22 months.", v2: "2025, after 22 months." },
+    poolsAgain: {
+      v1: "2025, 22 months after it was last opened.",
+      stake: "2025, 22 months after it was last opened.",
+      v2: "2025, 22 months after it was last opened.",
+    },
     summary:
       "How long it was open. From the event that last opened it to the one that emptied it. Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.",
     inputs: [

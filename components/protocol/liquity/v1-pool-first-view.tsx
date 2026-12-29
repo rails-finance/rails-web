@@ -9,7 +9,7 @@
 // where the index is behind the chain they are the events' alone, with their date.
 
 import type { ReactNode } from "react";
-import { FirstViewWithReceipts, NoAmount, endedOn } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, LAST_OPENING, NoAmount, endedOn } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -222,7 +222,12 @@ const openedOf = (life: DepositLife | null, closed: boolean, pending: boolean, w
   if (!life) return closed && !pending ? [w.openedUnread] : [];
   if (!closed) return [said(w.opened, { opened: formatDate(life.from) })];
   if (life.to == null) return [];
-  const closedOn = endedOn(formatDate(life.to), life, life.again ? w.openForAgainTip : w.openForTip);
+  const closedOn = endedOn(
+    formatDate(life.to),
+    life,
+    life.again ? w.openForAgainTip : w.openForTip,
+    life.again && LAST_OPENING,
+  );
   return [said(w.openedClosed, { opened: formatDate(life.from), closed: closedOn })];
 };
 

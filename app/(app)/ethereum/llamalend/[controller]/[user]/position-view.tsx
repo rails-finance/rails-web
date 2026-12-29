@@ -187,7 +187,6 @@ export default function LlamalendPositionView({
       chain && !chain.chainStale
         ? {
             price: chain.priceOracle,
-            ...(chain.borrowedIsCrvusd ? {} : { unit: chain.borrowedSymbol }),
             coll: chain.hasLoan ? chain.collateral : 0,
             debt: chain.hasLoan ? chain.debt : 0,
             converted: chain.hasLoan ? chain.converted : 0,
@@ -250,10 +249,11 @@ export default function LlamalendPositionView({
       }
     : null;
 
-  // The price list: the AMM's oracle price of the collateral, in dollars where
-  // the borrowed token is crvUSD (~$1), else in the token borrowed.
+  // The top row's price dropdown: the AMM's own oracle price of the
+  // collateral — only where the borrowed token is crvUSD (~$1); a WETH-
+  // denominated price is not a dollar and never renders as one.
   const stripAssets = useMemo<LatestPriceAsset[]>(() => {
-    if (!chain || chain.chainStale) return [];
+    if (!chain || chain.chainStale || !chain.borrowedIsCrvusd) return [];
     if (typeof chain.priceOracle !== "number" || chain.priceOracle <= 0) return [];
     return [
       {

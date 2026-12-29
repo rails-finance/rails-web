@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { FirstViewWithReceipts, NoAmount, endedOn } from "@/components/shared/first-view/card-extras";
+import { FirstViewWithReceipts, LAST_OPENING, NoAmount, endedOn } from "@/components/shared/first-view/card-extras";
 import {
   NOT_READ,
   glanceSharePct,
@@ -289,7 +289,12 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
       said.push(
         n(w.openedClosed, {
           opened: formatDate(life.from),
-          closed: endedOn(formatDate(life.to), life, life.again ? w.openForAgainTip : w.openForTip),
+          closed: endedOn(
+            formatDate(life.to),
+            life,
+            life.again ? w.openForAgainTip : w.openForTip,
+            life.again && LAST_OPENING,
+          ),
         }),
       );
     else if (closed && !life && !pending) said.push(w.openedUnread);

@@ -18,7 +18,7 @@ import { liquityV2Mcr, fmtMaxLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
-import { spanWords } from "@/components/shared/first-view/card-extras";
+import { afterSpan, spanWords } from "@/components/shared/first-view/card-extras";
 import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
 import { DelegateDeprecationNotice } from "@/components/protocol/liquity-family/delegate-deprecation";
 import { NO_FIGURE_WHY } from "@/components/shared/first-view/card-extras";
@@ -820,7 +820,10 @@ function closedSlots({
       ) : (
         formatDate(ended)
       )}
-      , after <Prov info={troveOpenForProv(formatDate(opened), formatDate(ended))}>{spanWords(ended - opened)}</Prov>
+      {afterSpan(
+        <Prov info={troveOpenForProv(formatDate(opened), formatDate(ended))}>{spanWords(ended - opened)}</Prov>,
+        false,
+      )}
     </>
   );
   const liquidation = econ?.liquidation;

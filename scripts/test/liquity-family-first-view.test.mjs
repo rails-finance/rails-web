@@ -196,6 +196,7 @@ test("the history is told from the events, with how much of it the page holds", 
   has("v1Reopened", "This Trove on Liquity V1 opened on 22 Dec 2025 with 12.50 ETH");
   has("v1Reopened", "it had paid 25.00 LUSD of borrowing fees");
   has("v1Reopened", "Told from the one event of its last opening, of 3 in its history.");
+  has("v1ReopenedClosed", "60 days after it was last opened");
   has("basedollarUnread", "Its history is not read yet, so this tells today's figures alone.");
   has(
     "basedollarClosedUnread",

@@ -20,6 +20,8 @@ import {
   type FirstViewTipFigure,
 } from "@/components/shared/first-view/slots";
 import {
+  LAST_OPENING,
+  afterSpan,
   cardFigureIds,
   cardFigures,
   FirstViewWithReceipts,
@@ -473,7 +475,10 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
       <Prov info={troveEndedProv(c.blockNumber, c.txHash)} echo>
         {ended}
       </Prov>
-      , after <Prov info={troveOpenForProv(opened, ended)}>{spanWords(end.ts - from)}</Prov>
+      {afterSpan(
+        <Prov info={troveOpenForProv(opened, ended, life.reopened)}>{spanWords(end.ts - from)}</Prov>,
+        life.reopened && LAST_OPENING,
+      )}
     </>
   );
   if (p.ending === "closed") return n(h.closed, { closed });
