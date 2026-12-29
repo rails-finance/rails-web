@@ -5,9 +5,8 @@
 // where a supply also turned the reserve on as collateral; the liquidation's
 // word in the critical red), the moved amount as a magnitude (the event type
 // carries the direction), a liquidation's two legs, a collateral toggle's
-// reserve, the borrow rate on a borrow or repay, the acting party where it is
-// not the owner, and "2 of 3" first where the transaction holds several of the
-// position's operations.
+// reserve, the acting party where it is not the owner, and "2 of 3" first where
+// the transaction holds several of the position's operations.
 //
 // The timeline's head (mode "row", rails-ops decision 0045) is words
 // (`aaveV4T1Kind`, lib/aave-v4/event-label.ts): the past-participle kind, the
@@ -17,18 +16,11 @@
 import { formatExactFromString } from "@/lib/utils/format";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
-import { movedBorrowAPR } from "@/lib/aave-v4/borrow-rate";
-import { v4Apy } from "@/lib/aave-v4/rates";
 import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import { AAVE_V4_LABELS, aaveV4Label, aaveV4T1Kind } from "@/lib/aave-v4/event-label";
 import type { Provenance } from "@/components/shared/provenance";
 import type { ChainTruthDelta, ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
-import {
-  eventLogProv,
-  externalActorProv,
-  heldDebtRateProv,
-  positionOwnerProv,
-} from "@/lib/aave-v4/position-provenance";
+import { eventLogProv, externalActorProv, positionOwnerProv } from "@/lib/aave-v4/position-provenance";
 import { cowVenueParty, cowVenueProv } from "@/lib/aave-v3/event-provenance";
 import { protocolIconSrc } from "@/lib/shared/protocols";
 import { chainIdForSpokeAddress } from "@/lib/aave-v4/spoke-meta";
@@ -173,7 +165,7 @@ export function useAaveV4HeadSpec({
    *  page's card, with the figures. */
   mode?: "row" | "title";
 }): ChainTruthRowSpec {
-  const { showInterestRates, showTickerLabels } = useTimelineDisplay();
+  const { showTickerLabels } = useTimelineDisplay();
   const coord = { spokeName: ctx.spokeName, spokeAddress: ctx.spokeAddress, txHash, blockNumber };
   // The symbol beside each icon, under the Display menu's ticker-label toggle.
   const suffix = (sym?: string | null) => (showTickerLabels && sym ? aaveV4DisplaySymbol(sym) : undefined);
@@ -236,18 +228,6 @@ export function useAaveV4HeadSpec({
     });
   }
 
-  // The rate pill only on a borrow or repay, where it follows the moved
-  // asset's icon and is that asset's borrow APY; an echo of the detail's
-  // Borrow APY row.
-  const apr = movedBorrowAPR(ctx);
-  const ratePill =
-    showInterestRates && !swap && (ctx.eventType === "borrow" || ctx.eventType === "repay") && apr
-      ? {
-          pct: v4Apy(parseFloat(apr)) * 100,
-          prov: heldDebtRateProv({ ...coord, asset: ctx.reserveSymbol }, parseFloat(apr)),
-        }
-      : undefined;
-
   const externalActor =
     !isLiq && externalBy && ctx.owner && ctx.txFrom && ctx.caller
       ? {
@@ -307,7 +287,6 @@ export function useAaveV4HeadSpec({
       ctx.eventType === "collateral_toggle" && ctx.reserveSymbol
         ? { symbol: ctx.reserveSymbol, text: aaveV4DisplaySymbol(ctx.reserveSymbol) }
         : undefined,
-    ratePill,
     externalActor,
     party,
     sameBlock,

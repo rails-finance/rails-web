@@ -26,7 +26,6 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
-import { AAVE_V4_DISPLAY_ITEMS } from "@/lib/aave-v4/timeline-display-items";
 import { AAVE_V4_TIMELINE_RUNS } from "@/lib/aave-v4/timeline-runs";
 import { AaveV4FlowsNote } from "@/components/protocol/aave-v4/aave-v4-flows-note";
 import { useAaveV4LifetimeTotals, type AaveV4LifetimeTotalsInput } from "@/hooks/useAaveV4LifetimeTotals";
@@ -278,7 +277,6 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
           tl={tl}
           countDetail={countDetail}
           runs={AAVE_V4_TIMELINE_RUNS}
-          displayItems={AAVE_V4_DISPLAY_ITEMS}
           retryHistory={timelineState === "failed" ? retry : undefined}
           emptyLabel={`No activity on the ${spokeName} spoke for this wallet.`}
           toolbarLeading={
