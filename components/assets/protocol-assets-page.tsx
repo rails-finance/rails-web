@@ -36,6 +36,7 @@ import { AssetPriceChart } from "@/components/assets/asset-price-chart";
 import { AsOfLine, AsOfPending, OracleTable } from "@/components/assets/asset-oracles";
 import { AssetSectionBody } from "@/components/assets/asset-now-stream";
 import { AssetReceipts } from "@/components/assets/asset-receipts";
+import { AssetsLoading } from "@/components/shared/tab-loading";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { BoldLivePrice } from "@/components/assets/bold-live-price";
 import {
@@ -159,9 +160,7 @@ export function ProtocolAssetsPage({ id, searchParams }: { id: string; searchPar
           <RailHeader session={e.session} venue="subPage" />
           <h1 className="sr-only">{`${e.label} assets`}</h1>
         </div>
-        <Suspense
-          fallback={<div className="h-96 animate-pulse rounded-xl bg-raised" data-protocol-assets-pending="" />}
-        >
+        <Suspense fallback={<AssetsLoading />}>
           <ProtocolAssetsList id={id} searchParams={searchParams} />
         </Suspense>
       </div>
