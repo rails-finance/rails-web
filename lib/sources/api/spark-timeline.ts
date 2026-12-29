@@ -83,6 +83,9 @@ export interface MvRow {
    *  on an inflow, the recipient on an outflow. NULL on Pool actions; optional
    *  so the transform tolerates a backend that predates the column. */
   counterparty?: string | null;
+  /** Under `fees=1`, on a transfer to the treasury: whether it is a
+   *  liquidation's fee. Absent from a server older than ui-jobs 1326. */
+  liquidation_fee?: boolean;
   supply_before: string | null;
   supply_after: string | null;
   debt_before: string | null;
@@ -450,6 +453,7 @@ export function sparkRowsToEvents(
       // event, not a verdict about who acted (renders as the neutral to/from
       // chip, not the external-actor pink).
       ...(isTransfer && r.counterparty ? { counterparty: r.counterparty.toLowerCase() } : {}),
+      ...(r.liquidation_fee != null ? { liquidationFee: r.liquidation_fee } : {}),
       // The acting parties, when this event type carries them (supply/borrow/
       // repay — pool_caller is NULL otherwise): the tx signer + the Pool's
       // msg.sender. The card derives third-party marking from these.
