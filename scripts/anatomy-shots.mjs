@@ -21,8 +21,8 @@
 //   ONLY   comma-separated shot names, to regenerate a few
 //
 // Parts that cannot carry the attribute are reached by selector instead
-// (FALLBACKS below): the tower files frozen under ui-jobs item 206, a pill each
-// protocol renders itself, and the "?" that protocol event cards pass in.
+// (FALLBACKS below): a pill each protocol renders itself, and the "?" that
+// protocol event cards pass in.
 //
 // The check (`--check`) lists codes used in the code that the key lacks, and
 // key codes that no element or fallback carries (retired codes excepted). It
@@ -52,8 +52,6 @@ const FALLBACKS = {
   C6: '[data-anatomy~="C5"] > span > :first-child:not([data-anatomy]), [data-anatomy~="C5"] > div > span > :first-child:not([data-anatomy])',
   // Protocol event cards pass their own <LearnMore> into the footer.
   T4: '[data-anatomy~="T6"] button[aria-label="Learn more"]',
-  // The economics tower: components/shared/chain-truth-tower.tsx, frozen under item 206.
-  F15: '[data-skel-section="detail-economics"]:not([data-lifetime-flows-panel])',
   // The shared count line's tooltip, where a page sets one (`countTooltip`).
   "L1.2.1": '[data-anatomy~="L1.2"] [data-reveal-tip]',
 };
@@ -521,11 +519,7 @@ async function shoot() {
       await page.goto(BASE + path, { waitUntil: "networkidle", timeout: 180000 }).catch(() => {});
       await page.addStyleTag({ content: "nextjs-portal{display:none!important} *{caret-color:transparent!important}" });
       // The page's three sections, or the listing's rows, are what "loaded" means.
-      await seen(
-        page,
-        [sel("P3"), sel("N2"), sel("I1"), sel("S1"), sel("F15"), "[data-position-row]"].join(", "),
-        120000,
-      );
+      await seen(page, [sel("P3"), sel("N2"), sel("I1"), sel("S1"), "[data-position-row]"].join(", "), 120000);
       if (path.includes("/aave-v3/0x") || path.includes("/trove/")) await seen(page, sel("F4"), 60000);
       await page.waitForTimeout(1500);
       try {
