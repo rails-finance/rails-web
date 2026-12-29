@@ -1347,6 +1347,15 @@ const dayOfWord = (w) => {
     Date.UTC(2000 + Number(m[3]), "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[2]) / 3, Number(m[1])) / 86_400_000
   );
 };
+/** The first and last day of a group's dates: "12 – 16 Aug '25", or
+ *  "12 Sep – 12 Oct '25" (lib/shared/place-line.ts); null on one day's. */
+const daysOfSpan = (w) => {
+  const [from, to] = w.split(" – ").map((d) => d.trim());
+  if (!to) return null;
+  const tail = to.split(" ");
+  const parts = from.split(" ");
+  return [dayOfWord([...parts, ...tail.slice(parts.length)].join(" ")), dayOfWord(to)];
+};
 /** The charts stand in a pane beside the timeline on the Trove's page
  *  (components/shared/event-pane.tsx): the steps, a key and a press there
  *  go through the list, which the cursor follows. A one-day life has the price
@@ -1417,6 +1426,45 @@ function hfLabel(hf) {
   return hf < 1.1 ? hf.toFixed(4) : hf.toFixed(2);
 }
 
+/** The asset picker as it stands, and the words on the page that say something
+ *  is still loading. `redrawn`: drawn again since it was pressed, so its list
+ *  went with the old one. */
+const pickerNow = (page) =>
+  page.evaluate(() => {
+    const picker = document.querySelector("button[data-price-picker]");
+    const words = [...document.querySelectorAll("[data-pane-none], [role=status], p")]
+      .filter((e) => e.checkVisibility())
+      .map((e) => e.textContent.trim())
+      .filter((w) => /^(loading|reading)\b/i.test(w));
+    return {
+      open: picker?.getAttribute("aria-expanded") ?? "no picker",
+      redrawn: picker != null && !picker.hasAttribute("data-was-pressed"),
+      loading: [...new Set(words)],
+    };
+  });
+/** Opens the asset list and reads it. Where it is empty, `why` says how the
+ *  page stood at the press and after the wait for the list, what the list held a
+ *  second later, and the reads that ended in all that time. */
+async function pressedList(page, open) {
+  const ended = [];
+  const onEnd = (r) => {
+    const { pathname } = new URL(r.url());
+    if (pathname.startsWith("/api/")) ended.push(pathname);
+  };
+  page.on("requestfinished", onEnd).on("requestfailed", onEnd);
+  const pressed = (await pickerNow(page)).loading;
+  await open();
+  const list = await listedAssets(page);
+  let why = "";
+  if (list.length === 0) {
+    const waited = await pickerNow(page);
+    await page.waitForTimeout(1000);
+    const later = { ...(await pickerNow(page)), list: await listedAssets(page) };
+    why = `; loading at the press: ${JSON.stringify(pressed)}; after the wait: ${JSON.stringify(waited)}; a second later: ${JSON.stringify(later)}; reads that ended meanwhile: ${ended.join(" ") || "none"}`;
+  }
+  page.off("requestfinished", onEnd).off("requestfailed", onEnd);
+  return { list, why };
+}
 /** Beside a pane the liquidation prices are read once the reader asks: the
  *  chart opens on an asset's price with the toggle asking and no level drawn;
  *  the press keeps the asset. Each asset then has the toggle where its level is
@@ -1429,6 +1477,7 @@ async function askLevels(page, tag, pg) {
   const picker = page.locator("button[data-price-picker]");
   const open = async () => {
     if ((await picker.count()) === 0) return;
+    await picker.evaluate((e) => e.setAttribute("data-was-pressed", ""));
     await picker.click();
     await page.waitForSelector('[role="listbox"] [data-price-asset]', { timeout: 5000 }).catch(() => {});
   };
@@ -1447,8 +1496,7 @@ async function askLevels(page, tag, pg) {
         ),
       };
     }, PANE);
-  await open();
-  const listedBefore = await listedAssets(page);
+  const { list: listedBefore, why } = await pressedList(page, open);
   if ((await picker.count()) > 0) await page.keyboard.press("Escape");
   const before = await read();
   if (
@@ -1461,7 +1509,7 @@ async function askLevels(page, tag, pg) {
         listedBefore.length > 0 &&
         before.asset != null &&
         !listedBefore.includes(label),
-      `${JSON.stringify(before)}, listed ${listedBefore.join(",")}`,
+      `${JSON.stringify(before)}, listed ${listedBefore.join(",")}${why}`,
     )
   )
     return false;
@@ -4649,10 +4697,12 @@ async function checkEventView(page, tag, pg, rows) {
   await page.waitForTimeout(1500);
   const r = await read();
   const ts = rows?.find((e) => e.id === id)?.ts;
-  const want = ts == null ? dayOfWord(r.date) : Math.floor(ts / DAY);
+  // A closed position's last day reads "At close, 28 Nov '25", or "Last redemption, …".
+  const date = dayOfWord(r.date.replace(/^[^,]+, (?=\d)/, ""));
+  const want = ts == null ? date : Math.floor(ts / DAY);
   check(
     `${t}: a tap on a row selects it and opens the view with the cursor on its day`,
-    r.view === "open" && r.row === id && want != null && dayOfWord(r.date) === want && r.day === want,
+    r.view === "open" && r.row === id && want != null && date === want && r.day === want,
     `${show(r)}, day ${r.day} of ${want}, selected ${r.row?.slice(0, 12)} of ${id.slice(0, 12)}`,
   );
   check(`${t}: the view's Close button shuts it`, await closeEventView(page));
@@ -5184,9 +5234,9 @@ const paneRow = (page) =>
 
 /** The steps on a page with a pane, at All and zoomed to 30D: they go by the
  *  list's rows, so two presses on one day leave the cursor where it is and
- *  move the row selected. ⏮ selects the oldest row, its day the first stop; each
- *  › the row above; ⏭ goes to the last stop at the plot's right end; each ‹
- *  the row below; a press on the chart moves the cursor, freezing nothing. */
+ *  move the row selected. ⏮ selects the oldest row, its day the first stop,
+ *  or a closed group's last day; each › the row above; ⏭ goes to the last stop
+ *  at the plot's right end; each ‹ the row below; a press on the chart moves the cursor, freezing nothing. */
 async function checkPaneSteps(page, tag, touch) {
   await onChart(page);
   const settled = async () => {
@@ -5218,10 +5268,21 @@ async function checkPaneSteps(page, tag, touch) {
     await range.click();
     await page.waitForTimeout(600);
     const a = await press(PREV, TO_END);
+    // A closed group stands at its last event's day, which its dates end on;
+    // its first is then the first stop.
+    const stood = await page.evaluate((pane) => {
+      const q = (s) => document.querySelector(`${pane} ${s}`);
+      return {
+        word: q("[data-pane-place] [data-flow-cursor-word]")?.textContent.trim() ?? "",
+        day: Number(q("[data-pane-slot=chart] [data-flow-lw-cursor-day]")?.getAttribute("data-flow-lw-cursor-day")),
+      };
+    }, PANE);
+    const span = daysOfSpan(stood.word);
+    const onOldest = span ? stood.day === span[1] && a.now === span[1] - span[0] : a.now === 0;
     check(
-      `${t}: ⏮ selects the oldest row and puts the cursor on the first stop, in the plot`,
-      a.now === 0 && inPlot(a) && a.row.n > 1 && a.row.at === a.row.n - 1,
-      show(a),
+      `${t}: ⏮ selects the oldest row and puts the cursor on the first stop, or a group's last day, in the plot`,
+      onOldest && inPlot(a) && a.row.n > 1 && a.row.at === a.row.n - 1,
+      `${show(a)}, ${stood.word}`,
     );
     // Up the list until the day changes, a row a press.
     let b = a;
@@ -5726,6 +5787,12 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         for (let i = 0; i < target % 7; i++) await page.keyboard.press("ArrowRight");
       }
       await page.waitForTimeout(150);
+      // Beside a pane the price chart is out of sight while the day's events load.
+      const there = await page
+        .waitForSelector("[data-price-readout]", { state: "attached", timeout: 30_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!check(`${tag}: stop ${target}, the chart reads a price or says there is none`, there)) continue;
       const r = await page.$eval("[data-price-readout]", (e) => ({
         day: e.getAttribute("data-price-day"),
         block: e.getAttribute("data-price-block"),
