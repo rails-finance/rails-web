@@ -3,6 +3,7 @@
 // as the card and the table print them, with the block they were read at.
 
 import { formatDate } from "@/lib/date";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { assetText, sharePriceText } from "@/lib/shared/vault-amount-text";
 import type { VaultSummary } from "@/lib/vaults/summary";
 import { changeText, jumpTail, yieldPct, YIELD_LABEL, type VaultYield } from "@/lib/vaults/yield";
@@ -66,15 +67,14 @@ export function vaultCardMarkdown(v: VaultSummary, y: VaultYield | undefined, m:
   return lines.join("\n");
 }
 
-const cell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-
-export function vaultCardCsv(v: VaultSummary, y: VaultYield | undefined, m: VaultExportModel): string {
-  const rows: string[][] = [
+export function vaultCardCsv(v: VaultSummary, y: VaultYield | undefined, m: VaultExportModel): CsvFile {
+  return csvFile(
     ["section", "label", "value", "share_of_this_vault"],
-    ...[...headlines(v, y), ...m.stats].map(([l, t]) => ["figure", l, t, ""]),
-    ...m.rows.map(([a, b, c]) => ["where the assets are", a, b, c]),
-  ];
-  return rows.map((r) => r.map(cell).join(",")).join("\n");
+    [
+      ...[...headlines(v, y), ...m.stats].map(([l, t]) => ["figure", l, t, ""]),
+      ...m.rows.map(([a, b, c]) => ["where the assets are", a, b, c]),
+    ],
+  );
 }
 
 /** "Where the assets are" alone, for its section's ⋮. */
@@ -93,24 +93,22 @@ export function vaultAssetsMarkdown(v: VaultSummary, m: VaultExportModel): strin
   ].join("\n");
 }
 
-export function vaultAssetsCsv(v: VaultSummary, m: VaultExportModel): string {
-  const rows: string[][] = [
+export function vaultAssetsCsv(v: VaultSummary, m: VaultExportModel): CsvFile {
+  return csvFile(
     ["venue", `amount_${v.asset.symbol}`, "share_of_this_vault", "block"],
-    ...m.rows.map(([a, b, c]) => [a, b, c, String(v.readAt.block)]),
-  ];
-  return rows.map((r) => r.map(cell).join(",")).join("\n");
+    m.rows.map(([a, b, c]) => [a, b, c, String(v.readAt.block)]),
+  );
 }
 
 /** A daily-lines section's points, one row per point and getter (the sBOLD
  *  strip, ui-jobs 749): block, UTC time, getter, raw answer, value in words. */
 export function vaultPointsCsv(
   rows: readonly { block: number; time: number; getter: string; raw: string; value: string }[],
-): string {
-  const out: string[][] = [
+): CsvFile {
+  return csvFile(
     ["block", "utc_time", "getter", "raw", "value"],
-    ...rows.map((r) => [String(r.block), new Date(r.time * 1000).toISOString(), r.getter, r.raw, r.value]),
-  ];
-  return out.map((r) => r.map(cell).join(",")).join("\n");
+    rows.map((r) => [String(r.block), new Date(r.time * 1000).toISOString(), r.getter, r.raw, r.value]),
+  );
 }
 
 /** The section ⋮'s exports for "Where the assets are". */

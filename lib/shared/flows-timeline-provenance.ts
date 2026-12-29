@@ -253,14 +253,15 @@ export function legsProv(
       key,
       () => legRows(legs, what),
     );
-  if (legs.length > 1 && legs.every(atFace)) {
+  if (legs.length > 0 && legs.every(atFace)) {
     const token = legs[0].symbol ?? "token";
+    const many = legs.length > 1;
     return lazyProv(
       {
         kind: "derived",
-        summary: `${what}. The events' ${token} added up, 1 ${token} counted as $1. ${FACE}`,
-        via: "the position's events · their tokens added up · × $1",
-        formula: "Σ amount × $1",
+        summary: `${what}. ${many ? `The events' ${token} added up` : `The event's ${token}`}, 1 ${token} counted as $1. ${FACE}`,
+        via: `the position's events${many ? " · their tokens added up" : ""} · × $1`,
+        formula: many ? "Σ amount × $1" : "amount × $1",
       },
       key,
       () => legRows(legs, what),

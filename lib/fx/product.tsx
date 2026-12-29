@@ -16,6 +16,7 @@
 // reads are on the info page ("How Rails reads it").
 
 import { shownUsd } from "@/lib/shared/shown-usd";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { assetKey } from "@/lib/shared/asset-family";
 import { useEffect, useState, type ReactNode } from "react";
 import { AssetUnit } from "@/components/shared/asset-unit";
@@ -838,12 +839,7 @@ function TickTable({ c }: { c: Ctx }) {
   );
 }
 
-const csvCell = (v: string | number | null | undefined) => {
-  const t = v == null ? "" : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
-function ticksCsv(p: FxPoolSystem): string {
+function ticksCsv(p: FxPoolSystem): CsvFile {
   const head = [
     "tick",
     "debt_ratio_min_price",
@@ -857,22 +853,18 @@ function ticksCsv(p: FxPoolSystem): string {
   ];
   const rows = [...p.ticks]
     .sort((a, b) => b.tick - a.tick)
-    .map((t) =>
-      [
-        t.tick,
-        t.debtRatio,
-        t.rawDebt,
-        t.shareOfDebt,
-        t.rawColl,
-        t.debtSharesRaw,
-        t.collSharesRaw,
-        t.dust ? "yes" : "",
-        t.pastLiquidate ? "yes" : "",
-      ]
-        .map(csvCell)
-        .join(","),
-    );
-  return [head.join(","), ...rows].join("\n");
+    .map((t) => [
+      t.tick,
+      t.debtRatio,
+      t.rawDebt,
+      t.shareOfDebt,
+      t.rawColl,
+      t.debtSharesRaw,
+      t.collSharesRaw,
+      t.dust ? "yes" : "",
+      t.pastLiquidate ? "yes" : "",
+    ]);
+  return csvFile(head, rows);
 }
 
 // ── Funding and fees ─────────────────────────────────────────────────────────

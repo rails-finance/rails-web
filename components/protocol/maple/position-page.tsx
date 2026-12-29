@@ -22,7 +22,6 @@ import type { useMapleFlows } from "@/hooks/useMapleFlows";
 import type { AfterRead } from "@/lib/shared/after-event";
 import { isMapleEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { claimAfterProv } from "@/lib/maple/event-provenance";
-import { mapleExplorer } from "@/lib/maple/explorer";
 import type { MapleRowTimes } from "@/lib/maple/row-times";
 import { MAPLE_FOLDER_REGISTER, MAPLE_QUEUE_FILL_RUNS } from "@/lib/maple/timeline-runs";
 
@@ -115,7 +114,6 @@ export function MaplePositionPage({
     ...served,
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     persistKeyPrefix: "maple",
-    eventPage: (slot) => mapleExplorer.eventPage({ ...slot, wallet }),
     emptyLabel: "Maple has recorded no event for this wallet.",
     runs: MAPLE_QUEUE_FILL_RUNS,
     folderRegister: MAPLE_FOLDER_REGISTER,

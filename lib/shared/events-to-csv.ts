@@ -33,7 +33,7 @@ import {
 import { eventMoves } from "./event-moves";
 import type { QueuedExportProtocol } from "./queued-export";
 import { compoundV2LiquidationValues } from "@/lib/compound-v2/liquidation-values";
-import { toPlainDecimal } from "@/lib/utils/format";
+import { csvFile, csvLine, type CsvFile } from "./csv";
 import { exportActionLabel } from "@/lib/shared/event-filter-helpers";
 import { NOT_LOADED_CELL, unreadToken } from "./decimals-unread";
 import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
@@ -44,15 +44,6 @@ type Column = {
   header: string;
   get: (e: BaseActivityEvent) => string | number | undefined | null;
 };
-
-/** RFC-4180 field escaping: wrap in quotes and double any embedded quote when
- *  the value contains a comma, quote, or newline. */
-export function csvCell(value: string | number | undefined | null): string {
-  if (value == null) return "";
-  const s = typeof value === "number" ? toPlainDecimal(value) : value;
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
-}
 
 export function isoDate(ts: number): string {
   if (!ts) return "";
@@ -376,37 +367,33 @@ const FAMILY_COLUMNS: Record<CsvFamily, Column[]> = {
 
 /** The header line of a family's file (no line end). */
 export function timelineCsvHeader(family: CsvFamily): string {
-  return FAMILY_COLUMNS[family].map((c) => csvCell(c.header)).join(",");
+  return csvLine(FAMILY_COLUMNS[family].map((c) => c.header));
 }
 
 /** A family's data lines for these events (no line ends). An amount in a
  *  token whose decimals did not load reads "not loaded". */
 export function timelineCsvLines(events: BaseActivityEvent[], family: CsvFamily): string[] {
   const columns = FAMILY_COLUMNS[family];
-  return events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
+  return events.map((e) => csvLine(columns.map((c) => c.get(e))));
 }
 
 /** Serialize an activity timeline to a CSV string (CRLF line endings, header
  *  row first). With a `family`, its fixed columns; without, the core columns
  *  plus a protocol block for each protocol that appears in `events`. `note`, what
  *  the list leaves out, stands under the header in the Action column. */
-export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily, note?: string | null): string {
-  const under = (columns: Column[]) =>
-    note ? [columns.map((c) => (c.header === "Action" ? csvCell(note) : "")).join(",")] : [];
-  if (family)
-    return [timelineCsvHeader(family), ...under(FAMILY_COLUMNS[family]), ...timelineCsvLines(events, family)].join(
-      "\r\n",
-    );
-  const columns: Column[] = [
-    ...CORE_COLUMNS,
-    ...(events.some(isLiquityEvent) ? LIQUITY_COLUMNS : []),
-    ...(events.some(isAaveV4Event) ? AAVE_COLUMNS : []),
-    ...(events.some(isLidoLendEvent) ? LIDO_LEND_COLUMNS : []),
-  ];
+export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily, note?: string | null): CsvFile {
+  const columns: Column[] = family
+    ? FAMILY_COLUMNS[family]
+    : [
+        ...CORE_COLUMNS,
+        ...(events.some(isLiquityEvent) ? LIQUITY_COLUMNS : []),
+        ...(events.some(isAaveV4Event) ? AAVE_COLUMNS : []),
+        ...(events.some(isLidoLendEvent) ? LIDO_LEND_COLUMNS : []),
+      ];
   // One side heads the column only where every row counts from it.
   const sides = new Set(events.map((e) => FLOWS_HEAD[e.context?.protocol ?? ""]));
-  const side = sides.size === 1 ? [...sides][0] : undefined;
-  const header = columns.map((c) => csvCell((c.header === FLOWS_PLAIN && side) || c.header)).join(",");
-  const rows = events.map((e) => columns.map((c) => csvCell(c.get(e))).join(","));
-  return [header, ...under(columns), ...rows].join("\r\n");
+  const side = !family && sides.size === 1 ? [...sides][0] : undefined;
+  const head = columns.map((c) => (c.header === FLOWS_PLAIN && side) || c.header);
+  const under = note ? [columns.map((c) => (c.header === "Action" ? note : ""))] : [];
+  return csvFile(head, [...under, ...events.map((e) => columns.map((c) => c.get(e)))], "\r\n");
 }

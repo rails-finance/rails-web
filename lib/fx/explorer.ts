@@ -1,9 +1,7 @@
-// f(x)'s explorer adapter (rails-ops TO-DO-ui-jobs 307): the contracts the
-// shared units read. For now the event page's (ui-jobs 236): the pool, the
-// position and its owner, then the shared rows.
+// The words for one f(x) event: its title, and the name and description its
+// address gives the page. An event's address opens the position with that event
+// chosen (lib/shared/event-landing.ts).
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
-import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
 import { isFxEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, kindTitle, type EventTitle } from "@/lib/shared/event-title";
@@ -15,22 +13,10 @@ import { FX_POOLS, isFxPoolKey, type FxPoolKey } from "@/lib/fx/asset-catalog";
 
 const WORDS = {
   timeline_link: "See the whole history in the timeline.",
-  pool: "Pool",
-  position: "Position",
-  copy_position: "Copy the position's id",
-  owner: "Owner",
+
   description: (token: string, positionId: string, day: string) =>
     `One transaction from the f(x) ${token} position #${positionId}, on ${day}.`,
 };
-
-const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-export interface FxEventPageInput extends EventPageSlot {
-  pool: FxPoolKey;
-  positionId: string;
-  /** The position's owner now; null while the read has not answered. */
-  owner: string | null;
-}
 
 /** The event's title where the card has no teaser: T1's words (rails-ops
  *  decision 0045). A pool-wide liquidation's "Debt written off" needs the
@@ -64,32 +50,3 @@ export function fxEventHeading(event: BaseActivityEvent): string {
 export function fxEventPageDescription(pool: FxPoolKey, positionId: string, timestamp: number): string {
   return `${WORDS.description(FX_POOLS[pool].tokenSymbol, positionId, formatDateLong(timestamp))} ${WORDS.timeline_link}`;
 }
-
-export const fxExplorer: ExplorerAdapter<FxEventPageInput> = {
-  eventPage: ({ pool, positionId, owner, event, ...slot }) => ({
-    heading: fxEventHeading(event),
-    title: fxEventTitle(event),
-    facts: [
-      { key: "pool", label: WORDS.pool, value: `${FX_POOLS[pool].tokenSymbol} pool` },
-      { key: "position", label: WORDS.position, value: positionId, mono: true, copy: WORDS.copy_position },
-      ...(owner
-        ? [
-            {
-              key: "owner",
-              label: WORDS.owner,
-              value: shortAddress(owner),
-              full: owner,
-              mono: true,
-              href: listingHrefForWallet("fx", owner) ?? undefined,
-            },
-          ]
-        : []),
-    ],
-    ...slot,
-    blockNumber: event.blockNumber,
-    txHash: event.txHash,
-    eventId: event.id,
-    description: fxEventPageDescription(pool, positionId, event.timestamp),
-  }),
-  eventMarkdown: "copy",
-};

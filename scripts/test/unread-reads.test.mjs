@@ -146,3 +146,12 @@ test("aave-v4: a curve or liquidation terms with one value unread are missing, a
   assert.ok(read.supply > 0);
   assert.deepEqual(failed, { curve: null, liquidation: null, supply: null });
 });
+
+test("an oracle's 0 and a price that was not read are told apart", () => {
+  for (const family of ["compoundV2", "moonwell", "dolomite", "aave"]) {
+    assert.deepEqual(got.noPrice.failed[family], [null, "unread"], family);
+    assert.deepEqual(got.noPrice.zero[family], [null, "zero"], family);
+    const [price, why] = got.noPrice.priced[family];
+    assert.ok(price > 0 && why === null, family);
+  }
+});

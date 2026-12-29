@@ -18,6 +18,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { startHolderFacts } from "@/lib/shared/holder-facts-server";
 import { HolderFactsGate } from "@/components/shared/holder-facts-gate";
 import { AimGate } from "@/components/shared/aim-gate";
+import { lastHeldBy } from "@/components/protocol/uniswap/last-held-by";
 import { poolTokenKeys } from "@/components/protocol/uniswap/pool-focus-keys";
 import { UniswapPositionFocus } from "@/components/protocol/uniswap/uniswap-focus";
 import { UniswapPositionCard } from "@/components/protocol/uniswap/uniswap-position-card";
@@ -246,6 +247,7 @@ async function Answered({ version, id, protocol = "uniswap", chainId = 1, search
             })}
             priceReason={ORACLE_USD_REASON[session]}
             owner={{
+              prefix: lastHeldBy({ p, r }),
               wallet: p.holder,
               filterProtocol: null,
               href: holderHref,

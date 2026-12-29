@@ -94,7 +94,7 @@ export function LiquityV1DepositSinceTouchRow({
           kind: "chain-derived",
           pclass: "oracle",
           summary: `ETH paid in, in USD — the ETH liquidations have paid the deposit since its last event, times the PriceFeed's price for ETH ${atHead}.`,
-          formula: "getDepositorETHGain(depositor) × price",
+          formula: "ETH paid in × ETH in USD",
           inputs: [
             { label: "ETH paid in since last event", value: exactUnits(eth), kind: "chain", pclass: "state" },
             { label: "ETH in USD", value: String(price), kind: "chain", pclass: "oracle" },
@@ -107,7 +107,7 @@ export function LiquityV1DepositSinceTouchRow({
           kind: "chain-derived",
           pclass: "oracle",
           summary: `Change in USD since the last event — the ETH paid in since the last event at the PriceFeed, less the LUSD burned, LUSD counted at $1, ${atHead}. The LQTY accrued is not valued. The depositor did nothing inside this window.`,
-          formula: "ETH paid in × price − burned",
+          formula: "ETH paid in, in USD − LUSD burned",
           inputs: [
             { label: "ETH paid in, in USD", value: String(ethValue), kind: "chain-derived", pclass: "oracle" },
             {
@@ -141,7 +141,7 @@ export function LiquityV1DepositSinceTouchRow({
                 {
                   key: "burned",
                   label: "Burned since last event",
-                  amount: lu(-burned, `−${fmt(burned)}`, spPendingLossProv()),
+                  amount: lu(-burned, `−${fmt(burned)}`, spPendingLossProv(exactUnits(recorded), exactUnits(now))),
                   tip: "LUSD liquidations have used from the deposit since its last event, in exchange for the ETH paid in. The next event writes it.",
                 },
               ]

@@ -111,7 +111,7 @@ export function LiquityV2DepositSinceTouchRow({
           kind: "chain-derived",
           pclass: "oracle",
           summary: `${c} paid in, in USD — the ${c} liquidations have paid the deposit since its last event, times the branch price feed's price for ${c} ${atHead}.`,
-          formula: "getDepositorCollGain(depositor) × price",
+          formula: `${c} paid in × ${c} in USD`,
           inputs: [
             { label: `${c} paid in since last event`, value: exactUnits(paidIn), kind: "chain", pclass: "state" },
             { label: `${c} in USD`, value: String(price), kind: "chain", pclass: "oracle" },
@@ -124,7 +124,7 @@ export function LiquityV2DepositSinceTouchRow({
           kind: "chain-derived",
           pclass: "oracle",
           summary: `Change in USD since the last event — the ${c} paid in since the last event at the branch price feed, plus the ${S} yield pending, less the ${S} burned, ${S} counted at $1, ${atHead}. The depositor did nothing inside this window.`,
-          formula: `${c} paid in × price + yield − burned`,
+          formula: `${c} paid in, in USD + yield − burned`,
           inputs: [
             { label: `${c} paid in, in USD`, value: String(collValue), kind: "chain-derived", pclass: "oracle" },
             { label: `${S} yield since last event`, value: exactUnits(gain), kind: "chain", pclass: "state" },
@@ -160,7 +160,7 @@ export function LiquityV2DepositSinceTouchRow({
     kind: "chain-derived",
     pclass: "state",
     summary: `Deposit before the next event — the deposit now, getCompoundedBoldDeposit(depositor), plus the ${S} yield pending, getDepositorYieldGainWithPending(depositor), ${atHead}: what the next event starts from before it claims or moves anything.`,
-    formula: "getCompoundedBoldDeposit(depositor) + yield",
+    formula: "deposit now + yield",
     inputs: [
       { label: "deposit now", value: exactUnits(now), kind: "chain", pclass: "state" },
       { label: `${S} yield since last event`, value: exactUnits(gain), kind: "chain", pclass: "state" },
@@ -188,7 +188,11 @@ export function LiquityV2DepositSinceTouchRow({
                 {
                   key: "burned",
                   label: "Burned since last event",
-                  amount: bo(-burned, `−${fmt(burned)}`, spPendingLossProv(c, dep)),
+                  amount: bo(
+                    -burned,
+                    `−${fmt(burned)}`,
+                    spPendingLossProv(c, exactUnits(recorded), exactUnits(now), dep),
+                  ),
                   tip: tips.sheet.burned,
                 },
               ]

@@ -58,11 +58,11 @@ import {
 } from "@/lib/aave-v3/flows-timeline";
 import type { AaveV3FlowSeries, FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { sparkRowsToEvents } from "@/lib/sources/api/spark-timeline";
-import { sparkFlowEvents, sparkFlowSeriesTimeline } from "@/lib/spark/flows-timeline";
+import { sparkFlowEvents, sparkFlowSeriesTimeline, sparkFocusEvents } from "@/lib/spark/flows-timeline";
 import { computeSparkEconomics } from "@/lib/spark/economics";
 import type { SparkPositionView } from "@/components/protocol/spark/spark-position-card";
 import type { TowerLine } from "@/lib/shared/chain-truth-economics";
-import { aaveV4FlowSeriesTimeline, aaveV4FlowTimeline } from "@/lib/aave-v4/flows-timeline";
+import { aaveV4FlowSeriesTimeline, aaveV4FlowTimeline, aaveV4FocusEvents } from "@/lib/aave-v4/flows-timeline";
 import { aaveV3RowsToEvents, type MvRow } from "@/lib/sources/api/aave-v3-timeline";
 import {
   oldPriceAt,
@@ -1674,14 +1674,14 @@ test("the event card's sum by asset: each asset's lines and its interest add to 
   );
 });
 
-test("the event card's sum where the page lacks some of a day's events: the day's close, said so", () => {
+test("the event card's sum where the page lacks some of a day's events: at the event, said so", () => {
   const series = readJson<AaveV3FlowSeries>("lifetime-flows-series-fb93.json");
   const route = buildFlowModel(aaveV3FlowSeriesTimeline(series, tower, fixture.view.priceByAddress)!) as FlowModel;
   const all = aaveV3FocusEvents(fixture.events, fixture.view.priceByAddress);
   // A day with two or more events, one of them left off the page.
   const byDay = new Map<number, typeof all>();
   for (const e of all) byDay.set(Math.floor(e.ts / 86_400), [...(byDay.get(Math.floor(e.ts / 86_400)) ?? []), e]);
-  const busyDay = [...byDay.values()].find((xs) => xs.length >= 2 && xs.some((x) => x.legs.length > 0));
+  const busyDay = [...byDay.values()].slice(1).find((xs) => xs.length >= 2 && xs.some((x) => x.legs.length > 0));
   assert.ok(busyDay, "the fixture has a day with two events");
   const dropped = busyDay[busyDay.length - 1];
   const page = all.filter((e) => e.id !== dropped.id);
@@ -1689,7 +1689,60 @@ test("the event card's sum where the page lacks some of a day's events: the day'
   if (dropped.legs.some((l) => (l.usd ?? 0) > 1)) {
     assert.equal(cum.exact, false);
     const row = route.rows.find((r) => r.day === cum.stop)!;
-    for (const b of route.buckets) assert.ok(near(cum.after[b.key], row.cum[b.key] ?? 0, 1e-6));
+    const gone = (key: string) => dropped.legs.reduce((s, l) => s + (l.bucket === key ? (l.usd ?? 0) : 0), 0);
+    const last = eventCum(
+      route,
+      page,
+      page.filter((e) => Math.floor(e.ts / 86_400) === Math.floor(dropped.ts / 86_400)).at(-1)!.id,
+    )!;
+    for (const b of route.buckets) assert.ok(near(last.after[b.key], (row.cum[b.key] ?? 0) - gone(b.key), 1));
+  }
+});
+
+test("a page that starts part way through a day: each card's sum is the whole history's at that event (ui-jobs 1308)", () => {
+  const v4 = readJson<{ cases: { wallet: string; spoke: string; events: BaseActivityEvent[] }[] }>(
+    "aave-v4-flow-legs.json",
+  );
+  const v4Case = (wallet: string, file: string) => {
+    const c = v4.cases.find((x) => x.wallet === wallet)!;
+    const none = { collateralUsd: 0, debtUsd: 0 };
+    return [
+      aaveV4FlowSeriesTimeline(readJson<FlowSeries>(file), none, undefined),
+      aaveV4FocusEvents(c.events, wallet, c.spoke, undefined),
+    ] as const;
+  };
+  const sparkAt = (wallet: string, file: string) => {
+    const { events, series } = sparkCase(wallet, file);
+    return [sparkFlowSeriesTimeline(series, null, undefined), sparkFocusEvents(events, undefined)] as const;
+  };
+  const series = readJson<AaveV3FlowSeries>("lifetime-flows-series-fb93.json");
+  const cases = {
+    "Aave V3": [
+      aaveV3FlowSeriesTimeline(series, tower, fixture.view.priceByAddress),
+      aaveV3FocusEvents(fixture.events, fixture.view.priceByAddress),
+    ],
+    "Aave V4 b0dd": v4Case("0xb0dd3df3f4f9b4767e5cc68de3a41c91624bff76", "lifetime-flows-series-v4-b0dd.json"),
+    "Aave V4 0fc9": v4Case("0x0fc9b8b7a341da6b41638c2f58cd1509bfa0afd3", "lifetime-flows-series-v4-0fc9.json"),
+    "SparkLend 685f": sparkAt("0x685ffd82e8395229974a4dc4e9034fe6108f128c", "lifetime-flows-series-spark-685f.json"),
+  } as const;
+  for (const [name, [timeline, all]] of Object.entries(cases)) {
+    const m = buildFlowModel(timeline!) as FlowModel;
+    const dayOfEvent = (e: { ts: number }) => Math.floor(e.ts / 86_400);
+    let read = 0;
+    for (let k = 1; k < all.length; k++) {
+      if (dayOfEvent(all[k]) !== dayOfEvent(all[k - 1]) || all[k].tx === all[k - 1].tx) continue;
+      const page = all.slice(k);
+      for (const e of page.filter((x) => dayOfEvent(x) === dayOfEvent(page[0]))) {
+        const whole = eventCum(m, all, e.id)!;
+        const part = eventCum(m, page, e.id)!;
+        for (const b of m.buckets)
+          for (const at of ["before", "after"] as const)
+            assert.ok(near(part[at][b.key], whole[at][b.key], 1), `${name} ${b.key} ${at} ${e.id}`);
+        assert.equal(part.exact, true, name);
+        read++;
+      }
+    }
+    assert.ok(read > 0, `${name}: a day the page starts inside`);
   }
 });
 

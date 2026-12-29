@@ -36,6 +36,7 @@ import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { resolveErc20Meta, scaleRaw } from "./erc20-meta";
 import { withHeadSnapshot } from "@/lib/sources/api/head-snapshot";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
+import { noPriceOf } from "@/lib/shared/left-out";
 import type { AaveMarketOverviewResponse, AaveMarketReserve } from "@/lib/api/fetch-aave-market-overview";
 
 const POOL_ABI = parseAbi([
@@ -508,10 +509,8 @@ async function readMarket(src: AaveMarketSource, clientOf: () => PublicClient): 
       const pRes = mixed[n + i];
       if (pRes?.status === "success" && pRes.result != null) {
         const usd = Number(pRes.result as bigint) / PRICE_SCALE;
-        if (usd > 0) {
-          priceOf.set(addr, usd);
-          priceRawOf.set(addr, pRes.result as bigint);
-        }
+        priceRawOf.set(addr, pRes.result as bigint);
+        if (usd > 0) priceOf.set(addr, usd);
       }
       const iRes = mixed[2 * n + i];
       if (iRes?.status === "success" && iRes.result != null) incomeOf.set(addr, iRes.result as bigint);
@@ -622,7 +621,7 @@ async function readMarket(src: AaveMarketSource, clientOf: () => PublicClient): 
           supplied: [totals[i * 2], decimals],
           borrowed: [totals[i * 2 + 1], decimals],
           virtualBalance: [virtualRaw, decimals],
-          priceUsd: [priceRawOf.get(addr), 8],
+          priceUsd: [priceRawOf.get(addr) || null, 8],
         }),
         address: addr,
         symbol: src.symbolByAddr?.[addr] ?? meta?.symbol ?? `${addr.slice(0, 6)}…${addr.slice(-4)}`,
@@ -630,6 +629,7 @@ async function readMarket(src: AaveMarketSource, clientOf: () => PublicClient): 
         supplied,
         borrowed,
         priceUsd: priceOf.get(addr) ?? null,
+        ...noPriceOf(priceRawOf.get(addr)),
         lt: ltBps > 0 ? ltBps / PRECISION_BPS : null,
         ltv: ltvBps > 0 ? ltvBps / PRECISION_BPS : null,
         supplyApr: Number(d.currentLiquidityRate) / RAY,

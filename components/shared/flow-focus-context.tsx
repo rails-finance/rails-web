@@ -23,6 +23,7 @@ import {
   type FlowFocusState,
   type FlowFocusStore,
   type FocusEvent,
+  type GroupSpan,
 } from "@/lib/shared/flow-focus";
 
 export interface FlowFocusValue {
@@ -41,6 +42,8 @@ export interface FlowFocusValue {
    *  older ones are left out, a group's first event where the page holds it
    *  closed. Null where it misses none; unset where the page does not say. */
   unheldFrom?: number | null;
+  /** The groups the page holds closed, whose events `events` lacks. */
+  groups?: readonly GroupSpan[] | null;
   /** Where the read behind `model` stands, which ends the cards' wait when it
    *  ends without a model (`flowModelStanding`). Unset, the cards wait until
    *  the model lands. */

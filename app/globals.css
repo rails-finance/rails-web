@@ -1097,14 +1097,15 @@ body {
     .spine-head-pad :has(> [data-t1-head]) {
       flex-wrap: wrap;
     }
-    .spine-head-pad [data-t1-head] {
-      height: auto;
-      min-width: 0;
-      min-height: 24px;
-      flex-shrink: 1;
-    }
     .spine-head-pad .spine-pill-word {
       white-space: normal;
+    }
+    /* A head of two clauses or more takes the line under its word, below the
+       stamp and the ⋮, so it has the row's whole width. */
+    .spine-head-pad [data-t1-head]:has([data-t1-word]) + :has(> [data-head-clause] ~ [data-head-clause]) {
+      flex: none;
+      width: calc(100% + var(--row-cols-w));
+      margin-right: calc(-1 * var(--row-cols-w));
     }
     .spine-cols {
       display: flex;
@@ -1524,23 +1525,22 @@ body {
   display: none;
 }
 
-/* Icon buttons */
+/* Icon buttons, with the page buttons' hover (PAGE_BUTTON_HOVER). */
 .btn-icon {
   @apply inline-flex items-center justify-center shrink-0 rounded-lg transition-colors;
   color: var(--text-muted);
-  &:hover {
-    color: var(--text-muted-hover);
-    background: var(--surface-hover);
+  /* A tap leaves no fill behind on a touch screen. */
+  @media (hover: hover) {
+    &:hover {
+      color: var(--foreground);
+      background: var(--page-button);
+    }
   }
 }
 
-/* The pane's help button, one of the page's buttons (PAGE_BUTTON_HOVER). */
+/* The pane's help button. */
 [data-event-pane] .btn-icon {
   border-radius: 9999px;
-}
-[data-event-pane] .btn-icon:hover {
-  color: var(--foreground);
-  background: var(--page-button);
 }
 
 /* Dropdown / popover containers */
@@ -2307,7 +2307,8 @@ label[for] {
 }
 .prov-operands {
   display: grid;
-  grid-template-columns: 9px max-content minmax(0, 1fr);
+  /* A long name wraps at half the width, so its amount keeps the rest. */
+  grid-template-columns: 9px fit-content(50%) minmax(0, 1fr);
   gap: 8px 12px;
   align-items: start;
 }
@@ -2326,6 +2327,7 @@ label[for] {
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--color-rb-500);
+  overflow-wrap: anywhere;
 }
 .prov-row-cell {
   display: flex;
@@ -2834,9 +2836,11 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
   table.dt > tbody > tr:has(+ tr[data-dt-cont]) > :is(td, th) {
     border-bottom-style: dashed;
   }
-  /* What a `:has()` rule restyles is named, never `*`: with `*` the browser
-     looks at every element again whenever the page's DOM changes, so on every
-     frame of a scroll that moves a chart. */
+  /* What a `:has()` rule restyles is named, never `*`, where its `:has()` reads
+     the rows around it: with `*` the browser looks at every element again
+     whenever the page's DOM changes, so on every frame of a scroll that moves a
+     chart. A rule on `:has(:focus-visible)` takes `*` at no such cost (measured,
+     ui-jobs 1123). */
   table.dt > tbody > tr:last-child > *,
   table.dt > tbody > tr:has(+ tr.hidden:last-child) > :is(td, th),
   table.dt > tbody > tr:has(+ tr[data-dt-drawer]:not(.hidden)) > :is(td, th),

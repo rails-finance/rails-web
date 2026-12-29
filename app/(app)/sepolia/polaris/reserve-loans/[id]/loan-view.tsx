@@ -113,6 +113,8 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
       coll: big(chain.collRaw),
       debt,
       cost: max0(debt - lifetime.netBorrowed),
+      netBorrowed: lifetime.netBorrowed,
+      floor: big(chain.floorPriceRaw),
       atFloor: atFloor(chain.collRaw, chain.floorPriceRaw),
     };
   }, [chain, lifetime, open]);

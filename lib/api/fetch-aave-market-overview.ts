@@ -18,6 +18,7 @@
 import type { ReadDigits } from "@/lib/shared/read-digits";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import type { StoredHeadRead } from "@/lib/shared/server-head-read";
+import type { NoPrice } from "@/lib/shared/left-out";
 
 export interface AaveMarketReserve {
   /** Lowercased underlying token address. */
@@ -32,6 +33,8 @@ export interface AaveMarketReserve {
   borrowed: number;
   /** USD per whole token from the market's own IAaveOracle; null if unpriced. */
   priceUsd: number | null;
+  /** Why `priceUsd` is null (lib/shared/left-out.ts). */
+  noPrice?: NoPrice;
   /** The oracle returns a fixed figure here, not a market price (Seamless:
    *  SEAM, DEGEN, BRETT at $1.00). `priceUsd` is then null, so the reserve
    *  stays out of the dollar totals. */

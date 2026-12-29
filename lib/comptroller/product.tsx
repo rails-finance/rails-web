@@ -16,7 +16,16 @@
 // paused on all of Compound V2, every Base borrow cap closed) is said once on
 // the head; a row carries only what sets it apart.
 
-import { marketTotals, noPriceWords, sideText, usageNote, usageText, withoutOf } from "@/lib/shared/left-out";
+import {
+  leftOutOnce,
+  marketTotals,
+  noPriceWords,
+  sideText,
+  usageNote,
+  usageText,
+  withoutOf,
+} from "@/lib/shared/left-out";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { Without } from "@/components/shared/product/left-out";
 import { readSum, whenRead } from "@/lib/shared/read-digits";
 import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
@@ -509,11 +518,6 @@ function UtilBar({ m, value }: { m: ComptrollerMarket; value: ReactNode }) {
 
 // ── Exports ──────────────────────────────────────────────────────────────────
 
-const csvCell = (v: string | number | null | undefined) => {
-  const t = v == null ? "" : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
 /** The CSV's rate: the stored per-period rate as a simple year, as Morpho and
  *  Aave V4 export it (Compound V2 on 2,628,000 blocks, Moonwell on 31,536,000
  *  seconds); the page carries the APY. */
@@ -525,7 +529,7 @@ function storedYear(x: Ctx, m: ComptrollerMarket, side: "supply" | "borrow"): nu
   return apy != null ? yearOfApy(apy, x.f.apy.steps) : null;
 }
 
-function marketsCsv(x: Ctx): string {
+function marketsCsv(x: Ctx): CsvFile {
   const head = [
     "market",
     "market_symbol",
@@ -546,31 +550,27 @@ function marketsCsv(x: Ctx): string {
     "supply_paused",
     "borrow_paused",
   ];
-  const rows = x.read.markets.map((m) =>
-    [
-      m.market,
-      m.marketSymbol,
-      m.underlying ?? "",
-      m.symbol,
-      m.priceUsd,
-      m.supplied,
-      m.borrowed,
-      m.cash,
-      m.reserves,
-      storedYear(x, m, "supply"),
-      storedYear(x, m, "borrow"),
-      m.collateralFactor ?? 0,
-      m.reserveFactor,
-      utilisationOf(m),
-      m.supplyCapOneUnit ? "one base unit" : m.supplyCap,
-      m.borrowCapOneUnit ? "one base unit" : m.borrowCap,
-      m.mintPaused ? "yes" : "",
-      m.borrowPaused ? "yes" : "",
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  return [head.join(","), ...rows].join("\n");
+  const rows = x.read.markets.map((m) => [
+    m.market,
+    m.marketSymbol,
+    m.underlying ?? "",
+    m.symbol,
+    m.priceUsd,
+    m.supplied,
+    m.borrowed,
+    m.cash,
+    m.reserves,
+    storedYear(x, m, "supply"),
+    storedYear(x, m, "borrow"),
+    m.collateralFactor ?? 0,
+    m.reserveFactor,
+    utilisationOf(m),
+    m.supplyCapOneUnit ? "one base unit" : m.supplyCap,
+    m.borrowCapOneUnit ? "one base unit" : m.borrowCap,
+    m.mintPaused ? "yes" : "",
+    m.borrowPaused ? "yes" : "",
+  ]);
+  return csvFile(head, rows);
 }
 
 const sizeText = (m: ComptrollerMarket, n: number | null) =>
@@ -583,8 +583,8 @@ function marketsMarkdown(x: Ctx): string {
     `# ${x.f.name} markets on ${chain}`,
     "",
     `- Markets listed: ${x.read.markets.length}`,
-    `- Supplied: ${sideText(t.supplied, usdText(t.supplied.usd))}`,
-    `- Borrowed: ${sideText(t.borrowed, usdText(t.borrowed.usd))}`,
+    `- Supplied: ${sideText(t.supplied, usdText(t.supplied.usd), "market")}`,
+    `- Borrowed: ${sideText(t.borrowed, usdText(t.borrowed.usd), "market")}`,
     `- Utilization: ${usageText(t, pct(t.usage))}`,
     "",
     "| Asset | Market | Supplied | Borrowed | Available | Supply APY | Borrow APY | Collateral factor | Utilization |",
@@ -605,7 +605,7 @@ function marketsMarkdown(x: Ctx): string {
 function totals(x: Ctx) {
   const t = marketTotals(
     x.read.markets.map((m) => {
-      const part = { symbol: m.symbol, priced: m.priceUsd != null };
+      const part = { key: m.market, symbol: m.symbol, priced: m.priceUsd != null, noPrice: m.noPrice };
       return {
         supplied: { ...part, amount: m.supplied, usd: usdOf(m, m.supplied) },
         borrowed: { ...part, amount: m.borrowed, usd: usdOf(m, m.borrowed) },
@@ -653,7 +653,7 @@ const marketsWord = (n: number, total: number) =>
 
 function MarketsExplainer({ x }: { x: Ctx }) {
   const t = totals(x);
-  const out = [...new Set([...t.supplied.out, ...t.borrowed.out])];
+  const out = leftOutOnce(t.supplied.out, t.borrowed.out);
   const k = counts(x);
   const c = coordsOf(x);
   const chain = chainMeta(x.f.chainId).name;
@@ -669,7 +669,7 @@ function MarketsExplainer({ x }: { x: Ctx }) {
           Suppliers have put in <Fig bold>{usdText(t.supplied.usd)}</Fig> and borrowers owe{" "}
           <Fig bold>{usdText(t.borrowed.usd)}</Fig>.
         </ExplainBullet>
-        {out.length > 0 && <ExplainBullet>{noPriceWords(out)}</ExplainBullet>}
+        {out.length > 0 && <ExplainBullet>{noPriceWords(out, "market")}</ExplainBullet>}
         {t.usage != null && (
           <ExplainBullet>
             Utilization <Fig bold>{pct(t.usage)}</Fig> is the share of the supply on loan.
@@ -928,7 +928,7 @@ function marketHead(x: Ctx): ProductHead {
             <Without words={withoutOf(t.supplied.out)} />
           </span>
         ),
-        ...(t.supplied.out.length > 0 ? { tip: noPriceWords(t.supplied.out) } : {}),
+        ...(t.supplied.out.length > 0 ? { tip: noPriceWords(t.supplied.out, "market") } : {}),
       },
       {
         slot: "sizeOut",
@@ -941,7 +941,7 @@ function marketHead(x: Ctx): ProductHead {
             <Without words={withoutOf(t.borrowed.out)} />
           </span>
         ),
-        ...(t.borrowed.out.length > 0 ? { tip: noPriceWords(t.borrowed.out) } : {}),
+        ...(t.borrowed.out.length > 0 ? { tip: noPriceWords(t.borrowed.out, "market") } : {}),
       },
       {
         slot: "usage",
@@ -953,7 +953,7 @@ function marketHead(x: Ctx): ProductHead {
             <Without words={t.usage != null ? withoutOf(t.supplied.out) : null} />
           </span>
         ),
-        tip: `Borrowed ÷ supplied, both in USD at the oracle's prices: the two figures beside it in this band.${usageNote(t)}`,
+        tip: `Borrowed ÷ supplied, both in USD at the oracle's prices: the two figures beside it in this band.${usageNote(t, "market")}`,
       },
     ],
     notes: <HeadNotes x={x} />,

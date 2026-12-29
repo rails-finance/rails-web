@@ -30,7 +30,6 @@ import { LiquityForkPositionNotice } from "@/components/protocol/liquity-fork/li
 import type { LiquityForkDeployment } from "@/components/protocol/liquity-fork/liquity-fork-event-card";
 import { useForkReadAfter } from "@/components/protocol/liquity-fork/read-after";
 import { forkRoomToBorrow, liquityForkPanelColumns } from "@/components/protocol/liquity-fork/liquity-fork-risk-slot";
-import { liquityForkExplorer } from "@/lib/liquity-fork/explorer";
 import { forkLastHolderProv } from "@/lib/liquity-fork/holder-provenance";
 import { tellForkEvent } from "@/lib/liquity-fork/export-events";
 import { troveWords } from "@/lib/liquity/event-templates";
@@ -182,17 +181,6 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
     csvExportCeiling: INDEX_ROW_CEILING,
     // The event card's persist prefix: a landed card opens on its first mount.
     persistKeyPrefix: protocol,
-    eventPage: (slot) =>
-      liquityForkExplorer.eventPage({
-        ...slot,
-        deployment: protocol,
-        collateralType,
-        troveId,
-        owner: view?.owner ?? null,
-        lastOwner: view?.lastOwner ?? null,
-        ownerEns: view?.ownerEns ?? null,
-        changedHands: view?.changedHands,
-      }),
     closed: view ? closed : undefined,
     liveWindow: t.cooldown,
     tl: withDelegateRateGlyph(t.tl),

@@ -143,12 +143,23 @@ export function FrankencoinEventCard({ event, isLast, eventNumber }: Frankencoin
     return legs.length > 0 ? legs : undefined;
   })();
 
+  // A row that moved nothing and still changed something says what: the price
+  // the owner declared, the copy, the challenge that ended.
+  const priceMove =
+    ctx.liqPriceBefore != null && ctx.liqPrice != null ? num(ctx.liqPrice) - num(ctx.liqPriceBefore) : 0;
+  const changed = ((): Pick<SpineColumnProps, "icon" | "iconDirection"> => {
+    if (tokens) return {};
+    if (ctx.eventType === "clone") return { icon: "clone" };
+    if (ctx.eventType === "challenge_averted") return { icon: "averted" };
+    return priceMove !== 0 ? { icon: "price", iconDirection: priceMove > 0 ? "up" : "down" } : {};
+  })();
+
   const spine: SpineColumnProps =
     critical || caution
       ? { icon: "warning", warningTone: critical ? "critical" : "caution", warningLegs, isLast: !!isLast }
       : ctx.eventType === "ownership_transferred"
         ? { icon: "handover", isLast: !!isLast }
-        : { tokens, isLast: !!isLast };
+        : { tokens, ...changed, isLast: !!isLast };
 
   const actionLabel =
     ctx.eventType === "auction_settlement" && forcedTx ? FRANKENCOIN_WORDS.forced_settlement : event.actionLabel;

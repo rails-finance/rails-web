@@ -13,7 +13,8 @@
 // time in the head's stamp with the block and contracts in its receipt, the
 // Pool and oracle pages in the head's ⋮.
 
-import { USAGE_UNSTATED, noPriceWords, withoutWords } from "@/lib/shared/left-out";
+import { USAGE_UNSTATED, leftOutOnce, noPriceWords, sideText, withoutOf } from "@/lib/shared/left-out";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { Without } from "@/components/shared/product/left-out";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
 import { readStampProv } from "@/components/shared/read-stamp";
@@ -153,9 +154,9 @@ function totalOf(view: AaveMarketView, side: "supplied" | "borrowed") {
   return {
     none,
     display,
-    title: out.length > 0 ? `${title}. ${noPriceWords(out)}` : title,
-    without: out.length > 0 ? withoutWords(out) : null,
-    text: out.length > 0 ? `${display} (${withoutWords(out)}: no usable oracle price)` : display,
+    title: out.length > 0 ? `${title}. ${noPriceWords(out, "reserve")}` : title,
+    without: withoutOf(out),
+    text: sideText({ out }, display, "reserve"),
   };
 }
 
@@ -174,9 +175,9 @@ function usageOf(view: AaveMarketView) {
   const out = view.leftOut.supplied;
   return {
     display: pct(view.borrowedUsd / view.suppliedUsd),
-    without: out.length > 0 ? withoutWords(out) : null,
+    without: withoutOf(out),
     unstated: null,
-    note: out.length > 0 ? ` ${noPriceWords(out)}` : "",
+    note: out.length > 0 ? ` ${noPriceWords(out, "reserve")}` : "",
   };
 }
 
@@ -187,7 +188,7 @@ function MarketExplainer({ view, terms }: { view: AaveMarketView; terms: AaveFam
   const supplied = totalOf(view, "supplied").display;
   const borrowed = totalOf(view, "borrowed").display;
   const usage = usageOf(view);
-  const out = [...new Set([...view.leftOut.supplied, ...view.leftOut.borrowed])];
+  const out = leftOutOnce(view.leftOut.supplied, view.leftOut.borrowed);
   const closed = view.rows.filter((r) => r.closed.length > 0).length;
   return (
     <>
@@ -198,7 +199,7 @@ function MarketExplainer({ view, terms }: { view: AaveMarketView; terms: AaveFam
         <ExplainBullet>
           Suppliers have put in <Fig bold>{supplied}</Fig> and borrowers owe <Fig bold>{borrowed}</Fig>.
         </ExplainBullet>
-        {out.length > 0 && <ExplainBullet>{noPriceWords(out)}</ExplainBullet>}
+        {out.length > 0 && <ExplainBullet>{noPriceWords(out, "reserve")}</ExplainBullet>}
         {usage != null && !usage.unstated && (
           <ExplainBullet>
             {terms.utilization} <Fig bold>{usage.display}</Fig> is the share of the supply on loan.
@@ -251,12 +252,7 @@ function marketMarkdown(m: AaveMarketConfig, view: AaveMarketView): string {
   return lines.join("\n");
 }
 
-const csvCell = (v: string | number | null | undefined) => {
-  const t = v == null ? "" : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
-function reservesCsv(view: AaveMarketView): string {
+function reservesCsv(view: AaveMarketView): CsvFile {
   const head = [
     "symbol",
     "address",
@@ -271,25 +267,21 @@ function reservesCsv(view: AaveMarketView): string {
     "liquidation_threshold",
     "utilisation",
   ];
-  const rows = view.rows.map((r) =>
-    [
-      r.symbol,
-      r.address,
-      r.supplied,
-      r.priceUsd != null ? centsOf(r.suppliedUsd) : "",
-      r.borrowed,
-      r.priceUsd != null ? centsOf(r.borrowedUsd) : "",
-      availableTokens(r),
-      r.supplyApr,
-      r.borrowApr,
-      r.ltv ?? "",
-      r.lt ?? "",
-      r.utilization ?? "",
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  return [head.join(","), ...rows].join("\n");
+  const rows = view.rows.map((r) => [
+    r.symbol,
+    r.address,
+    r.supplied,
+    r.priceUsd != null ? centsOf(r.suppliedUsd) : "",
+    r.borrowed,
+    r.priceUsd != null ? centsOf(r.borrowedUsd) : "",
+    availableTokens(r),
+    r.supplyApr,
+    r.borrowApr,
+    r.ltv ?? "",
+    r.lt ?? "",
+    r.utilization ?? "",
+  ]);
+  return csvFile(head, rows);
 }
 
 /** The head of a market: its panel on the roster (A1) and its page (A2). */

@@ -291,7 +291,7 @@ async function readModalLinks(page) {
 }
 /** Press the "?" in `scope` until its modal shows: a press before hydration is lost. */
 async function openModalIn(scope, page) {
-  const btn = scope.locator('button[aria-label="Learn more"]').first();
+  const btn = scope.locator('button[aria-label^="Learn more"]').first();
   for (let i = 0; i < 6; i++) {
     await btn.click({ timeout: 5000 }).catch(() => {});
     const shown = await page
@@ -474,14 +474,14 @@ if (inPart("live")) {
   {
     const page = await context.newPage();
     await page.goto(`${BASE}/sepolia/polaris/markets`, { waitUntil: "domcontentloaded", timeout: 180000 });
-    const btns = page.locator('button[aria-label="Learn more"]');
+    const btns = page.locator('button[aria-label^="Learn more"]');
     await btns.first().waitFor({ state: "visible", timeout: 60000 });
     // The board's loading state carries a hidden copy of each market card's
     // trigger for about a second after the first one shows; counted then, the
     // loop presses a button that has left the page.
     await page
       .waitForFunction(
-        () => [...document.querySelectorAll('button[aria-label="Learn more"]')].every((b) => b.checkVisibility()),
+        () => [...document.querySelectorAll('button[aria-label^="Learn more"]')].every((b) => b.checkVisibility()),
         null,
         { timeout: 60000 },
       )

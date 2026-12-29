@@ -24,6 +24,7 @@ import {
   pwnFlowReplay,
   pwnFlowTimeline,
   pwnFocusEvents,
+  pwnOwedRaw,
   type PwnFlowFacts,
   type PwnFlowLoan,
   type PwnFlowReplay,
@@ -128,14 +129,17 @@ export function usePwnFlows(p: PwnFlowsInput): {
   const unscaled = [p.view?.collateral, p.view?.credit].flatMap((a) =>
     a?.decimalsUnread ? [{ label: a.symbol }] : [],
   );
+  // Terms with no repay total and no interest give no debt to draw.
+  const noOwed = loan != null && pwnOwedRaw(loan, loan.createdAt) == null;
+  const unread = unscaled.length > 0 ? decimalsWere(unscaled) : noOwed ? "the loan's repay total was" : undefined;
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
-      : unscaled.length > 0
+      : unread
         ? "failed"
         : now == null || p.view == null
           ? "reading"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, ...(unscaled.length > 0 ? { unread: decimalsWere(unscaled) } : {}), focus, facts, replay };
+  return { timeline, read, ...(unread ? { unread } : {}), focus, facts, replay };
 }

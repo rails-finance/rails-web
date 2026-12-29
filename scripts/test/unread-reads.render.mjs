@@ -263,4 +263,33 @@ out.deficit = {
     }).map(([k, f]) => [k, { curve: f.curve, liquidation: f.liquidation, supply: f.supplyApr }]),
   );
 }
+// The price of a market the pages leave out of their dollar totals.
+const { loadAaveMarketOverview } = await import("@/lib/sources/chain/aave-market-overview");
+out.noPrice = {};
+const reason = (m) => [m.priceUsd, m.noPrice ?? null];
+for (const [k, answer] of [
+  ["failed", failed],
+  ["zero", n(0)],
+  ["priced", n(10) ** n(18)],
+])
+  out.noPrice[k] = await (async () => {
+    const got = {};
+    for (const [family, load] of [
+      ["compoundV2", async () => fromCompoundV2(await loadCompoundV2Markets()).markets[0]],
+      ["moonwell", async () => fromMoonwell(await loadMoonwellMarkets(), "moonwell").markets[0]],
+    ]) {
+      stub({ ...comptroller, getUnderlyingPrice: answer });
+      got[family] = reason(await load());
+    }
+    stub({
+      getNumMarkets: n(1),
+      getMarketTokenAddress: A(12),
+      getMarketPrice: typeof answer === "function" ? answer : { value: answer },
+    });
+    got.dolomite = reason((await loadDolomiteMarkets()).markets[0]);
+    stub({ getReservesList: [A(12)], getAssetPrice: answer });
+    got.aave = reason((await loadAaveMarketOverview({ pool: A(3), oracle: A(4) })).reserves[0]);
+    return got;
+  })();
+
 process.stdout.write(`${JSON.stringify(out)}\n`, () => process.exit(0));

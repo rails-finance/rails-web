@@ -14,7 +14,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { MAINNET_CHAIN_ID, chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
-import { noPriceWords } from "@/lib/shared/left-out";
+import { noPriceWords, type LeftOut } from "@/lib/shared/left-out";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { ComptrollerRateModel } from "@/lib/comptroller/rate-model";
 
@@ -137,21 +137,21 @@ export const cmRosterProv = stamped(
 );
 
 /** On Ethereum the total names what it leaves out (lib/shared/left-out.ts). */
-const sumOver = (f: ComptrollerVocabFamily, out: readonly string[]) =>
+const sumOver = (f: ComptrollerVocabFamily, out: readonly LeftOut[]) =>
   f.chainId !== MAINNET_CHAIN_ID
     ? "every priced market"
     : out.length > 0
       ? "each market with an oracle price"
       : "every market";
-const leftOutWords = (f: ComptrollerVocabFamily, out: readonly string[]) =>
+const leftOutWords = (f: ComptrollerVocabFamily, out: readonly LeftOut[]) =>
   f.chainId !== MAINNET_CHAIN_ID
     ? " A market the oracle prices at zero is left out of the sum."
     : out.length > 0
-      ? ` ${noPriceWords(out)}`
+      ? ` ${noPriceWords(out, "market")}`
       : "";
 
 export const cmSummaryValueProv = stamped(
-  (f, c, side: Side, out: readonly string[]): Provenance => ({
+  (f, c, side: Side, out: readonly LeftOut[]): Provenance => ({
     kind: "chain-derived",
     pclass: "oracle",
     source: { block: c.blockNumber },

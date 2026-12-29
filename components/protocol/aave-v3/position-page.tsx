@@ -18,10 +18,9 @@ import { AfterHistory, BeforeUnread, type CardWaits } from "@/components/protoco
 import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
 import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
 import { useAaveV3ReadAfter } from "@/components/protocol/aave-v3/read-after";
-import { MARKET_NAME, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
+import { type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
 import { aaveV3EconomicsContent, aaveV3EconomicsExplanation } from "@/lib/aave-v3/economics-explanation";
 import type { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
-import { aaveV3Explorer } from "@/lib/aave-v3/explorer";
 import { aaveV3FlowMarks } from "@/lib/aave-v3/flows-timeline";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { AAVE_V3_FOLDER_REGISTER, AAVE_V3_TIMELINE_RUNS } from "@/lib/aave-v3/timeline-runs";
@@ -104,15 +103,6 @@ export function AaveV3PositionPage({
       }
       csvExportCeiling={null}
       persistKeyPrefix="aave-v3"
-      eventPage={(slot) =>
-        aaveV3Explorer.eventPage({
-          ...slot,
-          market: MARKET_NAME[market] ?? "Core",
-          wallet,
-          deployment: "ethereum",
-          siblings: neighbours.get(slot.event.id)?.siblings,
-        })
-      }
       runs={AAVE_V3_TIMELINE_RUNS}
       folderRegister={AAVE_V3_FOLDER_REGISTER}
       renderCard={(event, meta) => {

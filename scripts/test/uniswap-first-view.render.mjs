@@ -11,6 +11,12 @@ const { uniswapExplanation } = await import("@/components/protocol/uniswap/unisw
 const { poolPosition } = await import("@/lib/uniswap/position");
 const { uniHistory } = await import("@/lib/uniswap/position-events");
 
+const { lastHeldBy } = await import("@/components/protocol/uniswap/last-held-by");
+
+const context = (name) => {
+  const r = JSON.parse(readFileSync(`scripts/fixtures/uniswap-position-page/${name}.json`, "utf8"));
+  return { p: poolPosition(r), r };
+};
 const draw = (name, change = () => {}) => {
   const r = JSON.parse(readFileSync(`scripts/fixtures/uniswap-position-page/${name}.json`, "utf8"));
   change(r);
@@ -56,6 +62,9 @@ process.stdout.write(
     out: draw("out"),
     hook: draw("hook"),
     closed: draw("closed"),
+    burned: draw("burned"),
+    burnedHeading: words(lastHeldBy(context("burned"))),
+    closedHeading: lastHeldBy(context("closed")) ?? null,
     tailOpen: draw("sample", unreadTail()),
     tailHook: draw("hook", unreadTail()),
     tailClosed: draw("closed", unreadTail()),
