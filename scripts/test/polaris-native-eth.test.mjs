@@ -31,9 +31,19 @@ test("a pETH account's ETH figures draw ETH's mark", () => {
   only(R.places, "eth", "fpETH at the floor");
 });
 
-test("an event's ETH figures draw ETH's mark", () => {
+test("ETH in and ETH out count WETH too: each says ETH and draws no mark", () => {
+  for (const said of R.headSays) assert.match(said, /^ETH (in|out) .*?1\.00 .*?ETH/);
+  // Held at spot, held at the floor, the gap between them, the spot price and the floor price.
+  assert.equal(R.headMarks, 5);
+  assert.deepEqual([R.ethIn.open, R.ethOut.open], [[], []]);
+  only(R.wethOnly.row, "weth", "a row paid only in WETH");
+  only(R.wethOnly.open, "weth", "its open card");
+  assert.match(R.wethOnlySays, /WETH paid 50 WETH ETH in 50 ETH /);
+});
+
+test("an event's ETH valuations draw ETH's mark", () => {
   assert.deepEqual(R.noEth, { row: [], open: [] }, "a row with no ETH draws none");
-  for (const k of ["ethIn", "ethOut", "valuedThen", "valuedArrival"]) only(R[k].open, "eth", k);
+  for (const k of ["valuedThen", "valuedArrival"]) only(R[k].open, "eth", k);
 });
 
 test("a leg paid in ETH draws ETH's mark, and one paid in WETH draws WETH's", () => {
