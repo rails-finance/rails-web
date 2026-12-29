@@ -3,10 +3,10 @@
 // a long name, each as an ended row and as an open one liquidated before.
 // Tables come from each family's own parts, so a new tag or word is measured.
 import type { ReactNode } from "react";
-import { createRoot, hydrateRoot } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { flushSync } from "react-dom";
-import { PositionsTable, type PositionsTableParts } from "@/components/shared/positions-table";
+import { PositionsTable, type PositionsTableParts, type PositionsTableSort } from "@/components/shared/positions-table";
 import { AAVE_V3_POSITIONS_TABLE } from "@/components/protocol/aave-v3/positions-table";
 import { AAVE_V4_POSITIONS_TABLE } from "@/components/protocol/aave-v4/positions-table";
 import { ASYMMETRY_POSITIONS_TABLE } from "@/components/protocol/asymmetry/positions-table";
@@ -312,7 +312,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
 const root = createRoot(document.getElementById("root") as HTMLElement);
 const show = (node: ReactNode) => flushSync(() => root.render(node));
 /** The table, its `count` first rows or all four, in the listing's gutter on a phone. */
-const listing = (name: string, count = 4) => {
+const listing = (name: string, count = 4, sort?: PositionsTableSort) => {
   const { parts, row } = TABLES[name];
   const rows = [ADDRESS, NAMED].flatMap((who) => [row(who, "liquidated"), row(who, "open")]).slice(-count);
   return (
@@ -323,6 +323,8 @@ const listing = (name: string, count = 4) => {
         parts={parts}
         hrefFor={() => "/x"}
         keyFor={(r) => String(rows.indexOf(r))}
+        sort={sort}
+        bodyKey={sort && `${sort.by} ${sort.order}`}
       />
     </main>
   );
@@ -330,13 +332,14 @@ const listing = (name: string, count = 4) => {
 const probe = {
   names: Object.keys(TABLES),
   render: (name: string, count?: number) => show(listing(name, count)),
-  /** Drawn afresh as the app draws it: React chooses when its effects run. */
-  redraw: (name: string) => {
-    show(null);
-    root.render(listing(name));
+  /** The listing's sort, as its headings set it; every sort the parts name is offered. */
+  sort: (name: string, by = "", order: "asc" | "desc" = "desc") => {
+    const options = Object.values(TABLES[name].parts.sorts ?? {}).map((value) => ({ value }));
+    probe.sorted = { by, order };
+    show(listing(name, 4, { by, order, options, onChange: (b, o) => probe.sort(name, b, o) }));
   },
-  /** The server's markup, and React taking it over in `#served`. */
+  sorted: { by: "", order: "desc" },
+  /** The server's markup. */
   markup: (name: string) => renderToString(listing(name)),
-  hydrate: (name: string) => void hydrateRoot(document.getElementById("served") as HTMLElement, listing(name)),
 };
 (window as unknown as { probe: typeof probe }).probe = probe;

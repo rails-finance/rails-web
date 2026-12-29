@@ -27,8 +27,8 @@ export function HeadingMark({ text, note, tip }: { text: string; note?: ReceiptN
   const says = armed && note ? <ReceiptNoteWords note={note} /> : tip;
   if (!says) return null;
   return (
-    <span data-anatomy={note ? "D11" : undefined}>
-      <HeadingTip text={<Info size={13} aria-hidden />} name={text} tip={says} />
+    <span className="inline-flex" data-anatomy={note ? "D11" : undefined}>
+      <HeadingTip text={<Info size={13} aria-hidden className="block" />} name={text} tip={says} />
     </span>
   );
 }

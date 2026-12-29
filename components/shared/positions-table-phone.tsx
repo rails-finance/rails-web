@@ -62,22 +62,32 @@ export interface PhoneColumn<T> {
   flush?: true;
   /** The sort its figure takes, where the listing has it. */
   sorted?: SortedColumn;
+  /** The other column of an amount and its dollars, whose sort this one's
+   *  heading sets where it has none. */
+  pair?: SortedColumn;
   cell: (r: PhoneRow<T>) => ReactNode;
 }
 
 /** On a heading aligned right: the caret before its words, which end where its figures do. */
 export const CARET_FIRST = "[&_button]:flex-row-reverse [&_button]:items-baseline";
 
-/** A column's heading: a button as tall as its row where it sorts. */
+type HeadingSort = ComponentProps<typeof DataTableHeader>["sort"];
+
+/** A column's heading: a press as tall as its row where it sorts or explains. The caret
+ *  stands on the column the listing sorts by; one that sets its pair's sort
+ *  has none. */
 export function PhoneHeading<T>({
   column: { id, label, said, tip, right, flush },
-  sort,
+  sort: own,
+  pairSort,
   last,
 }: {
   column: PhoneColumn<T>;
-  sort?: ComponentProps<typeof DataTableHeader>["sort"];
+  sort?: HeadingSort;
+  pairSort?: HeadingSort;
   last: boolean;
 }) {
+  const sort = own ?? (pairSort && { ...pairSort, dir: null });
   const words = (
     <>
       {said && <span className="sr-only">{said}</span>}
@@ -88,7 +98,7 @@ export function PhoneHeading<T>({
     <DataTableHeader
       data-phone-col={id}
       align={right ? "right" : "left"}
-      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} [&_button]:py-3.5`}
+      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} ${own ? "" : "[&_button>span:last-child]:hidden"} [&_[data-reveal-tip]]:h-11 [&_button]:py-3.5`}
       sort={sort}
       after={sort && tip ? <HeadingMark text={label} tip={tip} /> : undefined}
       label={
@@ -209,7 +219,7 @@ function usdCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>)
     return (
       <span {...mark}>
         <Dash
-          name={`${side.label}, USD`}
+          name={`${side.label}, in USD`}
           why={
             // A side of several assets has no total where one of them has no price.
             usd === null && held.length > 1
@@ -335,14 +345,16 @@ export function phoneColumns<T>(
       {
         id: i ? "debt" : "supplied",
         sorted: i ? "debt" : "supplied",
+        pair: i ? "debt-usd" : "supplied-usd",
         label: side.label,
         cell: (r) => amountCell(side, i === 0, r),
       },
       featureOn(side.value) !== undefined && {
         id: i ? "debt-usd" : "supplied-usd",
         sorted: i ? "debt-usd" : "supplied-usd",
+        pair: i ? "debt" : "supplied",
         label: "USD",
-        said: `${side.label}, USD`,
+        said: `${side.label}, in USD`,
         cell: (r) => usdCell(side, i === 0, r),
       },
     ]),

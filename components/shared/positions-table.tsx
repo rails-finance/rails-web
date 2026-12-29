@@ -494,20 +494,19 @@ export function PositionsTable<T>({
   bodyClassName?: string;
 }) {
   /** The first press puts the largest or the newest first; the next turns it. */
-  const sortOf = (said: string, ...columns: SortedColumn[]) => {
+  const sortOf = (...columns: SortedColumn[]) => {
     const by = columns.map((c) => parts.sorts?.[c]).find((v) => v && sort?.options.some((o) => o.value === v));
     if (!sort || !by) return undefined;
     const dir = sort.by === by ? sort.order : null;
     return {
       dir,
-      ariaLabel: `Sort by ${said}`,
       onSort: () => sort.onChange(by, dir === "desc" ? "asc" : "desc"),
     };
   };
   /** A heading's words, and what opens its note or tip: the words where they
    *  are text, a mark beside them where they sort. */
   const heading = (label: string, { note, tip }: { note?: ReceiptNote; tip?: string }, ...columns: SortedColumn[]) => {
-    const sorted = sortOf(label, ...columns);
+    const sorted = sortOf(...columns);
     if (sorted) return { label, sort: sorted, after: <HeadingMark text={label} note={note} tip={tip} /> };
     return { label: note ? <NotedHeading text={label} note={note} /> : <TipLabel text={label} tip={tip} /> };
   };
@@ -532,7 +531,7 @@ export function PositionsTable<T>({
   const phone = !wallet && parts.phone ? phoneColumns(parts, parts.phone) : null;
   const table = (
     <>
-      <HeadingNotes notes={noted} className="lg:hidden" />
+      <HeadingNotes notes={noted} className={`lg:hidden ${phone ? "max-sm:px-4" : ""}`} />
       <DataTable
         caption={parts.caption}
         stacked
@@ -555,7 +554,8 @@ export function PositionsTable<T>({
             <PhoneHeading
               key={c.id}
               column={c}
-              sort={c.sorted && sortOf(c.said ?? c.label, c.sorted)}
+              sort={c.sorted && sortOf(c.sorted)}
+              pairSort={c.pair && sortOf(c.pair)}
               last={i === phone.length - 1}
             />
           ))}
