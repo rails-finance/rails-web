@@ -25,6 +25,8 @@ export function moonwellBaseShareCardModel(
   wallet: string,
 ): PositionCardModel | null {
   if (!position || position.markets.length === 0) return null;
+  // No credit limit, or a debt with no price: no figures to state.
+  if (position.gap || position.debtValueUsd == null) return null;
 
   // "Supplied": every supplied market, entered or not, as the card's headline
   // (ui-jobs 644); `collateralValueUsd` is the entered markets alone.

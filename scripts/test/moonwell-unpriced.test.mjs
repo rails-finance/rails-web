@@ -57,6 +57,12 @@ test("a debt with no price shows its token amount, and no debt total", () => {
   assert.match(got.debtZero.notice, /USDT has no oracle price now, so its side is shown in tokens/);
 });
 
+test("Base's share card states no figure over a gap, and no debt under a cent", () => {
+  assert.equal(got.fine.share.find((s) => s.label === "Debt")?.value, "$4,194");
+  assert.equal(got.debtZero.chain.debtValueUsd, null);
+  for (const [name, c] of Object.entries(got)) if (c.chain.gap) assert.equal(c.share, null, name);
+});
+
 test("an entered market with nothing in it takes no side's total away", () => {
   const { chain, notice } = got.emptyEntered;
   assert.deepEqual(owed(got.emptyEntered), ["USDT"]);

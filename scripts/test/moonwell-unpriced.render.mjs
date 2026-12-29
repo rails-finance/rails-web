@@ -114,6 +114,7 @@ const { MoonwellAccountNotice } = await import("@/components/protocol/moonwell/m
 const { MoonwellPositionExplanation } = await import("@/components/protocol/moonwell/moonwell-position-explanation");
 const { moonwellRiskRows } = await import("@/components/protocol/moonwell/moonwell-risk-slot");
 const { moonwellPositionToMarkdown } = await import("@/lib/moonwell/position-to-markdown");
+const { moonwellBaseShareCardModel } = await import("@/lib/moonwell-base/share-card");
 const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
 
 const text = (el) =>
@@ -182,6 +183,8 @@ for (const [name, w] of Object.entries(CASES)) {
     notice: text(h(MoonwellAccountNotice, { view, live: chain })),
     explained: text(h(MoonwellPositionExplanation, { chain })),
     rows: moonwellRiskRows(chain, true).map((r) => [r.id, r.unavailable ?? text(h(React.Fragment, null, r.value))]),
+    // Base's share card over the same answer, by its stats.
+    share: moonwellBaseShareCardModel(chain, position.wallet)?.stats ?? null,
     copied: moonwellPositionToMarkdown({ wallet: position.wallet, view, chain, events: [], generatedAt: new Date(0) }),
   };
 }

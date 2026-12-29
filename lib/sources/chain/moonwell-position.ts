@@ -183,7 +183,11 @@ export async function loadMoonwellPositionFromChain(
     const inForce = oracleRead ? (named && BigInt(named) !== ZERO ? named : null) : asked;
     const again =
       inForce != null && inForce !== asked.toLowerCase()
-        ? ((await client.multicall({ allowFailure: true, contracts: pricesFrom(inForce) })) as Answer[])
+        ? ((await client.multicall({
+            allowFailure: true,
+            blockNumber: head.number,
+            contracts: pricesFrom(inForce),
+          })) as Answer[])
         : null;
     // With no address, or no answer at all from the one it names, no price was read.
     const pricesRead = inForce != null && (again == null || again.some((r) => r.status === "success"));
