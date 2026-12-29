@@ -3142,6 +3142,11 @@ table.dt-stacked.dt-compact {
     }
   }
 }
+@keyframes dt-phone-words {
+  from {
+    opacity: 0;
+  }
+}
 /* A phone's table that scrolls sideways (`DataTable phoneScroll` in a
    `PhoneScroll`): the frame runs to the screen's edges, its first column is
    pinned, and its header row is `PhoneScroll`'s bar, which docks under the
@@ -3207,6 +3212,13 @@ table.dt-stacked.dt-compact {
     overflow-x: clip;
     background-color: var(--background);
     border-bottom: 1px solid var(--edge-row-line);
+  }
+  /* The heading's words wait for their places (`data-placed`), a second at most. */
+  .dt-phone-words {
+    animation: dt-phone-words 0s 1s backwards;
+  }
+  .dt-phone-scroll[data-placed] .dt-phone-words {
+    animation: none;
   }
   .dt-phone-scroll::after {
     content: "";
