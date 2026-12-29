@@ -26,6 +26,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -43,7 +44,7 @@ import { LinkedValue } from "@/components/shared/linked-value";
 import { explorerPageOf } from "@/lib/shared/chains";
 import { recordFigure } from "@/lib/shared/drawn-figures";
 import { DustToggle } from "@/components/shared/dust-reserves";
-import { useModalFocus } from "@/components/shared/use-modal-focus";
+import { toTopLayer, useModalFocus } from "@/components/shared/use-modal-focus";
 import { untracedInputs } from "@/lib/shared/prov-untraced";
 import { notationApplies } from "@/lib/shared/prov-notation";
 import { resolveClass, weakestClass } from "@/lib/shared/prov-class";
@@ -631,6 +632,11 @@ function LadderRung({ cls, name, children }: { cls: ProvClass; name: string; chi
  *  close the popover with it). */
 function ProvModal({ ariaLabel, onClose, children }: { ariaLabel: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
+  // In the top layer, as a receipt in a modal is (prov-inspector.tsx), and
+  // opened after it.
+  useLayoutEffect(() => {
+    if (dialog.current) toTopLayer(dialog.current);
+  }, []);
   useModalFocus(dialog);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -655,7 +661,8 @@ function ProvModal({ ariaLabel, onClose, children }: { ariaLabel: string; onClos
     <div
       ref={dialog}
       tabIndex={-1}
-      className="fixed inset-0 z-[var(--z-modal-over-popover)] overflow-y-auto focus:outline-none"
+      popover="manual"
+      className="fixed inset-0 z-[var(--z-modal-over-popover)] m-0 size-auto overflow-y-auto border-0 bg-transparent p-0 text-inherit focus:outline-none"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

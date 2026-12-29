@@ -2542,6 +2542,17 @@ label[for] {
     0 12px 32px rgb(13 148 136 / 0.16),
     0 2px 8px rgb(0 0 0 / 0.1);
 }
+/* in the top layer, where it stands in a modal (prov-inspector.tsx) */
+.prov-inspect-pop[popover] {
+  height: auto;
+  margin: 0;
+  color: inherit;
+  overscroll-behavior: contain;
+}
+.prov-inspect-pop[popover]:not(.prov-inspect-sheet) {
+  right: auto;
+  bottom: auto;
+}
 .dark .prov-inspect-pop {
   background: rgb(15 40 37); /* deep teal ground */
   border-color: rgb(45 212 191 / 0.3);

@@ -6,7 +6,10 @@
 
 import { useEffect, type RefObject } from "react";
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+/** What Tab stops at. */
+const FOCUSABLE = ["button", "input", "select", "textarea", "summary", "[href]", "[contenteditable=true]", "[tabindex]"]
+  .map((s) => `${s}:not(:disabled, [tabindex^="-"])`)
+  .join();
 
 /** Whether a layer is mounted closed (the wallet panel stays mounted so it can
  *  slide). */
@@ -27,6 +30,33 @@ export function modalOver(el: Element): boolean {
   return false;
 }
 
+/** Shows an element with `popover="manual"` in the browser's top layer: over
+ *  the page and every transform, scroll and z-index, the last one shown on top. */
+export function toTopLayer(el: HTMLElement) {
+  if (el.showPopover && !el.matches(":popover-open")) el.showPopover();
+}
+
+/** Moves a Tab press to the next stop in `el`, round from the last to the
+ *  first, unless a later modal stands over it or another listener has taken the
+ *  press. Every press is moved here: Safari's own Tab passes over buttons, so
+ *  it can leave from any stop. */
+export function keepTab(el: Element, e: KeyboardEvent) {
+  if (e.key !== "Tab" || e.defaultPrevented || modalOver(el)) return;
+  e.preventDefault();
+  const all = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (f) =>
+      f.checkVisibility?.({ visibilityProperty: true }) !== false &&
+      f.getClientRects().length > 0 &&
+      !f.closest("[inert]"),
+  );
+  const at = document.activeElement;
+  const from = at && at !== el && el.contains(at) ? at : null;
+  const side = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  const order = e.shiftKey ? all.reverse() : all;
+  const next = from && order.find((f) => f !== from && from.compareDocumentPosition(f) & side);
+  (next ?? order[0])?.focus();
+}
+
 /** For a modal mounted only while it is open. `ref`: the `aria-modal` element,
  *  with `tabIndex={-1}` so it can take the focus and be read out. */
 export function useModalFocus(ref: RefObject<HTMLElement | null>) {
@@ -35,20 +65,7 @@ export function useModalFocus(ref: RefObject<HTMLElement | null>) {
     if (!el) return;
     const opener = document.activeElement as HTMLElement | null;
     el.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || e.defaultPrevented || modalOver(el)) return;
-      const all = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (f) => f.getClientRects().length > 0 && !f.closest("[inert]"),
-      );
-      if (!all.length) return e.preventDefault();
-      const at = document.activeElement;
-      const out = !el.contains(at) || at === el;
-      const to =
-        e.shiftKey && (out || at === all[0]) ? all.at(-1) : !e.shiftKey && (out || at === all.at(-1)) ? all[0] : null;
-      if (!to) return;
-      e.preventDefault();
-      to.focus();
-    };
+    const onKey = (e: KeyboardEvent) => keepTab(el, e);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);

@@ -50,6 +50,7 @@ import { sameTargets, type LocatedTargets } from "@/lib/shared/receipt-key";
 import { LADDER_TITLE } from "@/lib/shared/prov-class-words";
 import { useParams, usePathname } from "next/navigation";
 import { setProvPreference, useProvPreference } from "@/lib/shared/prov-preference";
+import { keepTab, toTopLayer } from "@/components/shared/use-modal-focus";
 import { provPreferenceAllows } from "@/lib/shared/prov-preference-routes";
 
 /** Put the inspector down from a control the reader pressed (Escape's
@@ -148,20 +149,75 @@ export function ProvInspectorIndicator() {
 
 const POP_WIDTH = 400;
 
+const TOP_LAYER = typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
+/** Whether something fixed in `el` stands still while `el` moves. */
+const holdsStill = (el: Element | null): boolean => {
+  for (; el; el = el.parentElement) {
+    const s = getComputedStyle(el);
+    if ([s.transform, s.translate, s.filter, s.backdropFilter].some((v) => v && v !== "none")) return false;
+  }
+  return true;
+};
+const dialogOf = (el: Element) => {
+  const dialog = el.closest<HTMLElement>('[role="dialog"]');
+  // Without a top layer (Safari before 17) a receipt in a dialog that slides
+  // would move with it, and be cut by it.
+  return dialog && (TOP_LAYER || holdsStill(dialog)) ? dialog : null;
+};
+
+/** The dialog the figure stands in, if any: any element with `role="dialog"`,
+ *  modal or live, with nothing more to declare. The receipt closes when the
+ *  dialog closes, or draws another event in the figure's place. */
+function useReceiptDialog(figure: HTMLElement): HTMLElement | null {
+  const [dialog, setDialog] = useState(() => dialogOf(figure));
+  useEffect(() => {
+    const look = () => {
+      const now = dialogOf(figure);
+      if (dialog && (!figure.isConnected || figure.closest("[inert]"))) provInspector.unpin();
+      else setDialog(now);
+    };
+    const seen = new MutationObserver(look);
+    // The side panel becomes a dialog as it fills the window, and stops being one.
+    seen.observe(document.body, { subtree: true, childList: dialog != null, attributeFilter: ["role", "inert"] });
+    return () => seen.disconnect();
+  }, [figure, dialog]);
+  return dialog;
+}
+
 function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [sheet, setSheet] = useState(false);
   // A modal hides the rest of the page from a screen reader and keeps Tab
-  // inside it, so a figure in one that hosts receipts (learn-more-modal.tsx)
-  // has its receipt drawn there. The receipt takes the focus and is read out;
-  // closing it gives the figure the focus back.
-  const [host] = useState(() => pin.el.closest<HTMLElement>("[data-receipt-host]"));
+  // inside it, so a receipt opened on a figure in a dialog is drawn in it, in
+  // the browser's top layer: the dialog's slide or drag does not move the receipt,
+  // and its scroll does not cut it. The receipt takes the focus and is read
+  // out; closing it gives the figure the focus back.
+  const host = useReceiptDialog(pin.el);
+  useLayoutEffect(() => {
+    if (host && ref.current) toTopLayer(ref.current);
+  }, [host]);
   const placed = sheet || pos != null;
   useEffect(() => {
-    if (!host || !placed) return;
-    ref.current?.focus({ preventScroll: true });
+    const el = ref.current;
+    if (!host || !placed || !el) return;
+    el.focus({ preventScroll: true });
+    // Tab goes round a modal with the receipt in it, and passes through a
+    // dialog the page stays in use behind. The modal's own handler does not
+    // move it a second time.
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || host.getAttribute("aria-modal") !== "true") return;
+      keepTab(host, e);
+      if (e.defaultPrevented) e.stopPropagation();
+    };
+    // A drag in the receipt scrolls it, and is no swipe of the dialog's.
+    const own = (e: TouchEvent) => e.stopPropagation();
+    const touches = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
+    host.addEventListener("keydown", onTab);
+    for (const t of touches) el.addEventListener(t, own, { passive: true });
     return () => {
+      host.removeEventListener("keydown", onTab);
+      for (const t of touches) el.removeEventListener(t, own);
       const at = document.activeElement;
       if (pin.el.isConnected && (!at || at === document.body)) pin.el.focus({ preventScroll: true });
     };
@@ -253,6 +309,7 @@ function InspectorPopover({ pin }: { pin: ProvInspectorPin }) {
       aria-label={`Provenance: ${receiptLabel(pin.entry.info)}`}
       data-prov-chrome=""
       tabIndex={host ? -1 : undefined}
+      popover={host && TOP_LAYER ? "manual" : undefined}
     >
       <ReceiptCard entry={pin.entry} onClose={() => provInspector.unpin()} />
     </div>,
