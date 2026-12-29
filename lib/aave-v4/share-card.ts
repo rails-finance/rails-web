@@ -30,12 +30,7 @@ import { shortSubject } from "@/lib/shared/page-metadata";
 import type { PositionCardModel } from "@/lib/share/position-card";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { formatCompact } from "@/lib/shared/format-compact";
-
-/** Neutral HF headline — matches the V3/Spark mappers' identical reading (the
- *  ratio stops meaning anything as a number once it clears 100). */
-function hfLabel(hf: number): string {
-  return hf >= 100 ? "∞" : hf.toFixed(2);
-}
+import { healthFactorText } from "@/lib/shared/health-factor-text";
 
 interface Amount {
   symbol: string;
@@ -137,7 +132,7 @@ export function aaveV4SpokeShareCardModel(
     const topDebt = largest(borrows);
     if (topDebt) stats.push({ label: CARD_VOCAB.debt, value: `${formatCompact(topDebt.amount)} ${topDebt.symbol}` });
     if (chain?.healthFactor != null && chain.healthFactor > 0) {
-      stats.push({ label: ratioLabel("pooled"), value: hfLabel(chain.healthFactor) });
+      stats.push({ label: ratioLabel("pooled"), value: healthFactorText(chain.healthFactor) });
     }
   } else {
     // The live card's outcome word.

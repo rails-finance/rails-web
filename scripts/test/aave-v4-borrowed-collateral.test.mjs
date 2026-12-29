@@ -152,6 +152,14 @@ const markdown = (spoke) =>
     generatedAt: new Date(0),
   });
 
+test("the copy words the health factor as the page does", () => {
+  const c = cardOf({ coll: { WETH: 10 }, debt: { USDC: 8000 } });
+  const said = (healthFactor) => /Health factor:\*\* (\S+)/.exec(markdown({ ...c, healthFactor }))?.[1];
+  assert.equal(said(316.44), ">100");
+  assert.equal(said(0.99997), "0.9999");
+  assert.equal(said(1.62), "1.62");
+});
+
 test("one collateral, another asset owed: the price and the drop stand", () => {
   const c = cardOf({ coll: { WETH: 10 }, debt: { USDC: 8000 } });
   const b = P.liquidationBuffer(c);

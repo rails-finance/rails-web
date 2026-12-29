@@ -181,3 +181,9 @@ test("a listing card's notice puts no control in the card's link", () => {
   assert.ok(!/role="button"|<button/.test(got.cardNotice.listing));
   assert.match(got.cardNotice.detail, /role="button"[^>]*>WETH/);
 });
+
+test("a capped health factor is words in a sentence and a figure on its own (ui-jobs 1325)", () => {
+  assert.deepEqual(got.health, { capped: ["over 100", ">100"], plain: ["1.62", "1.62"] });
+  for (const card of ["aave-v3/aave-v3-position-card", "aave-v4/aave-v4-spoke-card", "spark/spark-position-card"])
+    assert.match(readFileSync(path.join(REPO, `components/protocol/${card}.tsx`), "utf8"), /<HealthFactorFigure hf=/);
+});

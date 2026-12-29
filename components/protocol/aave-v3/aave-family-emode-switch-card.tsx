@@ -20,6 +20,7 @@ import { healthFactorProv } from "@/lib/aave-v3/event-provenance";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { bpsPct } from "@/lib/aave-v3/position-state";
 import { hfLabelV4 } from "@/lib/aave-v4/format";
+import { healthFactorProse } from "@/lib/shared/health-factor-text";
 import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import type { V3PoolIdentity } from "@/lib/aave-v3/pool-context";
 import { useAaveV3PositionState, useAccountReads } from "@/hooks/useAaveV3PositionState";
@@ -77,12 +78,7 @@ export function emodeSwitchHealth(data: AaveV3PositionState): { before: number; 
 }
 
 /** The card's explanation, a sentence each. */
-export function emodeSwitchSentences(
-  s: Switch,
-  em: string,
-  hf: ReturnType<typeof emodeSwitchHealth>,
-  hfFormat: (hf: number | null) => string,
-): string[] {
+export function emodeSwitchSentences(s: Switch, em: string, hf: ReturnType<typeof emodeSwitchHealth>): string[] {
   const limits =
     s.ltvBps != null && s.liquidationThresholdBps != null
       ? ` (borrow up to ${bpsPct(s.ltvBps)}, liquidation at ${bpsPct(s.liquidationThresholdBps)})`
@@ -98,7 +94,7 @@ export function emodeSwitchSentences(
         ]),
     ...(hf
       ? [
-          `Nothing was supplied or borrowed; the health factor went from ${hfFormat(hf.before)} to ${hfFormat(hf.after)}.`,
+          `Nothing was supplied or borrowed; the health factor went from ${healthFactorProse(hf.before)} to ${healthFactorProse(hf.after)}.`,
         ]
       : []),
   ];
@@ -272,7 +268,7 @@ export function AaveFamilyEmodeSwitchCard({
     explainer: {
       body: (
         <p className="text-sm leading-relaxed">
-          {emodeSwitchSentences(s, em, read.raw && emodeSwitchHealth(read.raw), hfFormat).join(" ")}
+          {emodeSwitchSentences(s, em, read.raw && emodeSwitchHealth(read.raw)).join(" ")}
         </p>
       ),
     },

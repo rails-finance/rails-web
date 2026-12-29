@@ -15,7 +15,6 @@ import { v3StateRead } from "@/lib/aave-v3/event-state";
 import { V3_HEAD_WORDS } from "@/lib/aave-v3/event-templates";
 import { aaveFamilyEmodeWords } from "@/lib/aave-v3/head-words";
 import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
-import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { TellEvent } from "@/lib/shared/export-page";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
@@ -43,12 +42,7 @@ export const tellAaveV3Event =
       const data = shared ? undefined : heldAaveV3PositionState({ wallet, market: `chain:${market}`, block, txHash });
       return {
         title: category ? `${kind} ${V3_HEAD_WORDS.sep} ${category}` : kind,
-        sentences: emodeSwitchSentences(
-          change,
-          aaveFamilyTerms("aave-v3").emode,
-          data && emodeSwitchHealth(data),
-          hfLabelV3,
-        ),
+        sentences: emodeSwitchSentences(change, aaveFamilyTerms("aave-v3").emode, data && emodeSwitchHealth(data)),
         notLoaded: !shared && !data,
       };
     }

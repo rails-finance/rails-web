@@ -40,6 +40,7 @@ import { pickMainAsset, splitSupplied } from "@/lib/shared/main-asset";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
+import { HealthFactorFigure } from "@/components/shared/health-factor-figure";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
   positionSupplyProv,
@@ -63,7 +64,7 @@ import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/econom
 import { sparkPeakTip } from "@/lib/spark/ending";
 import { sparkPositionModal } from "@/lib/spark/event-templates";
 import { formatUsd } from "@/lib/shared/format-event";
-import { fmtLiqPrice, hfLabelV4 } from "@/lib/aave-v4/format";
+import { fmtLiqPrice } from "@/lib/aave-v4/format";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { positionName } from "@/lib/shared/position-name";
 import type { LagStated } from "@/lib/aave-family/index-lag";
@@ -347,13 +348,6 @@ function PeakNone() {
       None
     </span>
   );
-}
-
-/** Neutral HF headline (Rails doesn't color-code risk): "∞" above 100, where
- *  the figure stops meaning anything as a ratio, else the family's format
- *  (four decimals below 1.1, as the event tiles and the prose). */
-function hfLabel(hf: number): string {
-  return hf >= 100 ? "∞" : hfLabelV4(hf);
 }
 
 /** "$12.34 since 12 Sep 2026, at today's price": the interest inside a side's balance, added
@@ -674,7 +668,9 @@ export function useSparkCardSlots({
         ) : noDebtRead ? null : v.healthFactor == null ? (
           <span className="text-rb-400">No debt</span>
         ) : (
-          <Prov info={accountDataProv("Health factor", "healthFactor", v.readBy)}>{hfLabel(v.healthFactor)}</Prov>
+          <Prov info={accountDataProv("Health factor", "healthFactor", v.readBy)}>
+            <HealthFactorFigure hf={v.healthFactor} />
+          </Prov>
         ),
       });
     }
