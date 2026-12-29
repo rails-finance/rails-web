@@ -2,15 +2,16 @@
 
 // Escape closes the most recently opened (i) panel, on every card that draws
 // one through the shared disclosures (info-disclosure.tsx: position cards via
-// PositionCardShell, event cards, market notes), and focus returns to that
-// panel's (i) button. One press closes one panel; the next press closes the
+// PositionCardShell, event cards, market notes) and on "Timeline settings"
+// (filter-sheet.tsx), and focus returns to that panel's button. One press closes one panel; the next press closes the
 // one opened before it.
 //
 // One listener on `window` in the capture phase serves every panel, so the
 // order panels opened in is the order Escape closes them. It stands aside when
 // something above the panels owns Escape: a modal, menu or listbox that does
 // not contain the panel (a Learn more modal opened from the panel closes
-// first), or the armed provenance inspector. A layer that is mounted closed
+// first), or a receipt the inspector has open. The inspector stays on until no
+// panel is left open. A layer that is mounted closed
 // (`aria-hidden="true"`, `inert`, or `display: none`; the wallet panel stays
 // mounted so it can slide) owns nothing and is passed over. A press it handles
 // is marked `defaultPrevented`, which the phone card sheet (mobile-sheet.tsx)
@@ -43,7 +44,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   const top = stack[stack.length - 1];
   if (!top) return;
-  if (provInspector.getArmed()) return;
+  if (provInspector.getPin()) return;
   const target = top.focusTarget();
   for (const layer of document.querySelectorAll(LAYER)) {
     if (layerClosed(layer)) continue;

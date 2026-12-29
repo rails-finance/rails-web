@@ -115,6 +115,9 @@ async function openMenu(heading) {
  *  next click. */
 async function dismiss() {
   await page.keyboard.press("Escape");
+  // A filter's open list in the panel goes first, and the panel on the next press.
+  await page.waitForTimeout(150);
+  if ((await page.locator('[data-filter-sheet="inline"]').count()) > 0) await page.keyboard.press("Escape");
   // The Filters sheet leaves through its history entries before it goes.
   await page
     .locator("[data-filter-sheet]")

@@ -87,6 +87,7 @@ import {
   OptionSearchNote,
 } from "@/components/shared/filter-bar/option-search";
 import { RangeControl } from "@/components/shared/filter-bar/range-control";
+import { useEscapeClose } from "@/components/shared/use-escape-close";
 
 export interface FilterSheetProps<F> {
   dimensions: FilterDimension<F>[];
@@ -617,21 +618,15 @@ function Sheet<F>({
 
   // Escape closes; in the dialog Tab cycles inside it and the page does not
   // scroll. In the page (from sm, in the toolbar's slot) the filters are no
-  // modal: the page scrolls, Tab moves on through it, and Escape is the
-  // panel's only while focus is in it, on its button (or a live panel's row) or
-  // nowhere.
+  // modal: the page scrolls, Tab moves on through it, and Escape closes the
+  // page's open panels in turn, the last opened first (use-escape-close.ts).
+  useEscapeClose(!modal, () => closeSheetRef.current(), buttonRef);
+  // A filter's own list goes back to the filters first, with the edits kept;
+  // the focus goes to its row (above).
+  useEscapeClose(!modal && openId != null, leaveSub, () => null);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) {
-        const at = document.activeElement;
-        const ours =
-          modal ||
-          at == null ||
-          at === document.body ||
-          at === buttonRef.current ||
-          panelRef.current?.contains(at) ||
-          (live && at.closest("[data-filters-keep]") != null);
-        if (!ours) return;
+      if (modal && e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
         closeSheetRef.current();
         return;
