@@ -7,10 +7,11 @@ import {
   ArrowRightToLine,
   ChartLine,
   ChartPie,
-  CircleEqual,
-  CircleHelp,
   Clock,
+  Copy,
+  Equal,
   Hourglass,
+  Flame,
   Gauge,
   KeyRound,
   Layers,
@@ -19,15 +20,19 @@ import {
   Pause,
   Play,
   Plug,
+  Plus,
   RadioTower,
   ScrollText,
   Settings2,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   ShieldOff,
   SlidersHorizontal,
   Snowflake,
   Timer,
+  TrendingDown,
+  TrendingUp,
   Unplug,
   UserMinus,
   UserPlus,
@@ -64,15 +69,19 @@ export type SpineIcon =
   | "delegate" // Delegation change: lucide `user-plus` for a batch-manager join, `user-minus` for a leave (iconDirection), neutral ink
   | "handover" // The position's ownership handed to another account (a MakerDAO give, a Fluid or f(x) NFT transfer, a Frankencoin ownership transfer): lucide `key-round`, neutral ink
   | "external" // Third-party action with nothing to draw (pink user icon) — the FALLBACK for `externalParty`; cards pass the flag, not this
-  | "mint" // Token minted into existence (e.g. a loan NFT) — plus-in-circle
+  | "mint" // Token minted into existence (e.g. a loan NFT) — lucide `plus`
   | "burn" // Token burned / destroyed (e.g. a settled loan NFT) — flame
   | "extend" // Term renegotiated / duration extended / a cooldown started — lucide `hourglass` (the clock is the state card's)
   | "close" // The holder closed the position in one step with nothing left to draw (e.g. an Alchemix self-liquidation, collateral paying the debt) — lucide `log-out`, neutral ink: a holder action, never a hazard
   | "dead-end" // Debt repaid from the position's collateral, with nothing else moved — an Alchemix V2 `Liquidate`: the account holder selling their own collateral shares to clear their own debt, never a third party (rails-ops reference/alchemix-v2-frozen-record.md) — lucide `arrow-right-to-line`, neutral ink: a holder action, never a hazard
   | "touch" // A touch that moved nothing the holder chose and rewrote the position's figures (a Polaris CDP's interest and PSM share written in, ui-jobs 404) — lucide `fingerprint-pattern`, neutral ink
-  | "no-change" // Operation that moved nothing (zero-delta adjust) — lucide `circle-equal`
-  | "unknown" // What the operation moved is not known on this page (a Liquity V2 run with nothing before it to compare) — lucide `circle-help`, neutral ink
-  | "custody" // Position moved between accounts (a receipt-token transfer run, or a position NFT's transfer: a Liquity V2 Trove, a Polaris position) — the paper plane in a neutral disc, the same custody mark a single row wears as `badge: "send"`
+  | "price" // The owner's declared liquidation price raised or lowered with nothing moved (Frankencoin) — lucide `trending-up` / `trending-down` (iconDirection)
+  | "clone" // A position copied from another, nothing deposited yet (Frankencoin) — lucide `copy`
+  | "averted" // A challenge ended with the collateral bought or withdrawn, the position kept (Frankencoin) — lucide `shield-check`
+  | "active" // Waiting collateral began to count (Lido Lend) — lucide `shield`, the collateral switch's mark
+  | "no-change" // Operation that moved nothing (zero-delta adjust) — lucide `equal`
+  | "unknown" // What the operation moved is not known on this page (a Liquity V2 run with nothing before it to compare) — a question mark, neutral ink
+  | "custody" // Position moved between accounts (a receipt-token transfer run, or a position NFT's transfer: a Liquity V2 Trove, a Polaris position) — the paper plane a single row wears as `badge: "send"`
   | "swap" // A position swap: one asset became another under an order the owner signed, both legs staying in the position (rails-ops TO-DO-ui-jobs §15, §19) — a bare arrow-down-up at 45° in its axis hues, the legs stacked on the right flank (`swapLegs`)
   | "market" // A market note — a receipted fact about the MARKET between two of the account's events (components/shared/market-note-row.tsx): the glyph `noteGlyph` names (a rate's `chart-line`, a vault's terms `scroll-text`, a PSM share `chart-pie`), neutral ink in a disc, never a party colour
   | "protocol-change" // A protocol change in the event history (components/shared/protocol-change-row.tsx, ui-jobs 448): a setting the protocol moved for every position, the pink diamond of the Lifetime flows events row. Lucide `sliders-horizontal` in neutral ink. A reserve's change log (components/shared/config-change-timeline.tsx, M3.6) names the setting's family with `changeGlyph`: caps `gauge`, rates and fees the rate-change % mark, collateral terms `shield`, liquidation settings `shield-alert`, a freeze `snowflake`, a pause `pause` (`play` on unpause), a switch `plug` / `unplug`, the price source `radio-tower`, a listing `list-plus`, eMode membership `layers`; the default `sliders-horizontal` for anything else. Caps, rates and fees, and collateral terms moved one way take `iconDirection`'s arrow on the right; a freeze, a pause, a line off or halted and borrowing off draw the glyph in `changeTone`, the node alone
@@ -223,6 +232,86 @@ function quietGlyph(icon: SpineIcon, note: SpineNoteGlyph, change: ChangeGlyph, 
   return <Timer {...g} />;
 }
 
+/** The nodes drawn bare: the warning triangle, the swap's arrows beside its
+ *  amounts, the state card's clock, the boundary's stack, and no node. Every
+ *  other icon is an event or a note with no amount, and stands in the disc on
+ *  the unbroken line (`circledGlyph`). */
+const BARE_ICONS = ["warning", "swap", "moment", "boundary", "none"] as const;
+type BareIcon = (typeof BARE_ICONS)[number];
+type QuietIcon = "market" | "protocol-change" | "cooldown" | "live-window";
+const isBareIcon = (icon: SpineIcon): icon is BareIcon => (BARE_ICONS as readonly SpineIcon[]).includes(icon);
+
+/** An icon's glyph for the disc, 14px and with no circle in it; the person
+ *  of a third party in the party pink. A new `SpineIcon` that is not in
+ *  `BARE_ICONS` fails the typecheck until it is given one here. */
+function circledGlyph(icon: Exclude<SpineIcon, BareIcon | QuietIcon>, direction?: "up" | "down"): ReactNode {
+  const g = { size: 14, strokeWidth: 2, color: SPINE_COLORS.default, "aria-hidden": true } as const;
+  switch (icon) {
+    case "rate-change":
+      return <SettingGlyph mark="rate" />;
+    case "emode":
+      return <SettingGlyph mark="emode" />;
+    case "delegate":
+      return <SettingGlyph mark={direction === "down" ? "delegate-leave" : "delegate-join"} />;
+    case "handover":
+      return <KeyRound {...g} />;
+    case "external":
+      return <UserIcon size={14} color={SPINE_COLORS.party} />;
+    case "mint":
+      return <Plus {...g} />;
+    case "burn":
+      return <Flame {...g} />;
+    case "extend":
+      return <Hourglass {...g} />;
+    case "unknown":
+      return <QuestionIcon size={14} />;
+    case "price":
+      return direction === "down" ? <TrendingDown {...g} /> : <TrendingUp {...g} />;
+    case "clone":
+      return <Copy {...g} />;
+    case "averted":
+      return <ShieldCheck {...g} />;
+    case "active":
+      return <SettingGlyph mark="collateral-on" />;
+    case "no-change":
+      return <Equal {...g} />;
+    case "touch":
+      return <TouchIcon size={14} />;
+    case "custody":
+      return (
+        <span className="flex" style={{ color: SPINE_COLORS.default }}>
+          <SendGlyph size={13} />
+        </span>
+      );
+    case "close":
+      return <LogOut {...g} />;
+    case "dead-end":
+      return <ArrowRightToLine {...g} />;
+    default:
+      return icon satisfies never;
+  }
+}
+
+/** A question mark: lucide `circle-help` less its circle. */
+function QuestionIcon({ size }: { size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="4 4 16 16"
+      fill="none"
+      stroke={SPINE_COLORS.default}
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
+
 /** Pulsing dot color matching the node's tone */
 const DOT_COLORS: Record<"default" | Tone, string> = {
   default: "bg-green-400",
@@ -293,7 +382,7 @@ export interface SpineTokenRow {
   display?: string;
   /** Optional badge overlay on the token icon. "check"/"cross" are an
    *  event's own meaning (a collateral toggle); "send" is the custody mark —
-   *  the paper plane in a neutral disc, the asset changed hands. "swap" is the
+   *  the paper plane in a small neutral disc, the asset changed hands. "swap" is the
    *  swap mark on a flow: a withdraw and swap, whose value left the position
    *  (rails-ops TO-DO-ui-jobs §15, D3). */
   badge?: "check" | "cross" | "send" | "swap";
@@ -618,21 +707,6 @@ function SendGlyph({ size }: { size: number }) {
   );
 }
 
-/** The custody node for a run of transfers — the plane in a token-sized
- *  neutral disc. The position changed hands, nothing entered or left the
- *  protocol, so the disc is rb, never a valence colour. Same glyph as the
- *  single row's `badge: "send"`, so one mark means custody everywhere. */
-function CustodyIcon({ size }: { size: number }) {
-  return (
-    <div
-      className="rounded-full flex items-center justify-center text-white"
-      style={{ width: size, height: size, backgroundColor: "var(--color-rb-500)" }}
-    >
-      <SendGlyph size={Math.round(size * 0.5)} />
-    </div>
-  );
-}
-
 /** The swap mark — two offset harpoons, one each way. Not the full ⇄, which is
  *  the mixed-folder badge (lib/shared/run-folders.tsx). */
 function SwapGlyph({ size }: { size: number }) {
@@ -941,47 +1015,6 @@ function ActorBadge({
   );
 }
 
-// Mint — a token brought into existence (the loan NFT). Plus-in-circle reads as
-// "created", pairing with the flame (burn). Neutral rb-500 (a lifecycle marker,
-// not a valence signal).
-function MintIcon({ size }: { size: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--color-rb-500)"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M8 12h8" />
-      <path d="M12 8v8" />
-    </svg>
-  );
-}
-
-// Burn — a token destroyed (the loan NFT once the loan settles). Flame is the
-// universal burn glyph; neutral rb-500.
-function BurnIcon({ size }: { size: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--color-rb-500)"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-    </svg>
-  );
-}
-
 /** Green circle with white checkmark — overlaid bottom-right of token icon */
 function CheckBadge({ size }: { size: number }) {
   const r = Math.round(size * 0.48);
@@ -1260,7 +1293,7 @@ export function SpineColumn({
     icon ?? (tokens?.length ? undefined : externalParty ? "external" : "no-change");
   // The node's halo takes the timeline's ground (`--spine-ground`,
   // else the page's): the list's line
-  // (spine-line.tsx) stops 4px short of every glyph.
+  // (spine-line.tsx) stops 4px short of a token or a bare glyph.
   const ground = "var(--spine-ground, var(--background))";
 
   // The lead-in dot takes a warning event's tone. The line is the list's
@@ -1305,6 +1338,10 @@ export function SpineColumn({
   ];
   const badged = !NO_BADGE.includes(effectiveIcon);
   const shownActor: SpineActor = badged ? actor : "owner";
+  // A disc stands inset in its token-sized box, so its badge comes in with it.
+  const discInset = (scale.tokenSize - MARK_DISC) / 2;
+  const discBadgeAt =
+    effectiveIcon && !isBareIcon(effectiveIcon) ? { top: discInset - 2, left: discInset - 12 } : undefined;
   /** A glyph with the actor's badge in its corner. */
   const withBadge = (glyph: ReactNode) =>
     shownActor === "owner" ? (
@@ -1312,7 +1349,7 @@ export function SpineColumn({
     ) : (
       <div className="relative">
         {glyph}
-        <ActorBadge size={scale.tokenSize} actor={shownActor} />
+        <ActorBadge size={scale.tokenSize} actor={shownActor} at={discBadgeAt} />
       </div>
     );
   const isDotted = byParty || !!undrawn || effectiveIcon === "warning";
@@ -1435,84 +1472,10 @@ export function SpineColumn({
         );
         return warningTip ? <RevealTip tip={warningTip}>{legs}</RevealTip> : legs;
       }
-      case "rate-change": {
-        if (rateSpan) return nodeRow(<RateIcon size={T} />, rateFlank(rateSpan));
-        return nodeRow(
-          <RateIcon size={T} />,
-          iconDirection ? (
-            <>
-              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
-              <span />
-            </>
-          ) : undefined,
-        );
-      }
-      case "emode":
-        return nodeRow(
-          <Layers size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
-          iconDirection ? (
-            <>
-              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
-              <span />
-            </>
-          ) : undefined,
-        );
-      case "delegate": {
-        // A delegation is a people event, not a rate tweak: iconDirection up
-        // = join (setInterestBatchManager), down = leave (removeFromBatch).
-        // A join's `rateSpan` puts the delegate's rate on the right flank.
-        const Person = iconDirection === "down" ? UserMinus : UserPlus;
-        return nodeRow(
-          <Person size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
-          rateSpan ? rateFlank(rateSpan) : undefined,
-        );
-      }
-      case "handover":
-        return nodeRow(<KeyRound size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
-      case "external":
-        // A third-party action with NOTHING TO DRAW: the person glyph in the
-        // pink external-party tint (color-grammar.md §4b) stands alone, with
-        // no join/leave badge. Where the event moved tokens, the flow renders
-        // and the person glyph rides it as the actor badge instead.
-        return nodeRow(<UserIcon size={T} color="var(--color-pink-500)" />);
-      case "mint":
-        return nodeRow(<MintIcon size={T} />);
-      case "burn":
-        return nodeRow(<BurnIcon size={T} />);
-      case "extend":
-        return nodeRow(<Hourglass size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
-      case "unknown":
-        return nodeRow(<CircleHelp size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
-      case "no-change":
-        return nodeRow(<CircleEqual size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
-      case "touch":
-        return nodeRow(<TouchIcon size={T} />);
-      case "custody":
-        return nodeRow(<CustodyIcon size={T} />);
       case "swap":
         return nodeRow(
           <SwapIcon size={T} axis={swapAxis} />,
           swapLegs?.length ? <SwapLegs legs={swapLegs} /> : undefined,
-        );
-      case "market":
-      case "protocol-change":
-      case "cooldown":
-      case "live-window":
-        // Drawn on its disc (`quietGlyph`), in the row's grid under the pill.
-        return null;
-      case "close":
-        return nodeRow(
-          <LogOut size={T} strokeWidth={1.5} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
-        );
-      case "dead-end":
-        return nodeRow(
-          <ArrowRightToLine
-            size={T}
-            strokeWidth={1.5}
-            absoluteStrokeWidth
-            color="var(--color-rb-500)"
-            aria-hidden="true"
-          />,
         );
       case "moment":
         // The state card's node: a clock in the boundary's neutral ink. The
@@ -1529,8 +1492,40 @@ export function SpineColumn({
       case "none":
         // A group with no asset legs, or the boundary card: no node.
         return null;
+      case "market":
+      case "protocol-change":
+      case "cooldown":
+      case "live-window":
+        // Drawn in the row's grid under the pill (`quietGlyph`).
+        return null;
+      default: {
+        // An event with no amount: its glyph in the disc, in a box the size
+        // of a token, so the row stands as tall as one with a token.
+        const mark = (
+          <div className="flex items-center justify-center" style={{ width: T, height: T }}>
+            {disc(circledGlyph(effectiveIcon, iconDirection), effectiveIcon)}
+          </div>
+        );
+        const rate = effectiveIcon === "rate-change" || effectiveIcon === "delegate";
+        const arrow = (effectiveIcon === "rate-change" || effectiveIcon === "emode") && iconDirection;
+        return nodeRow(
+          mark,
+          rate && rateSpan ? (
+            rateFlank(rateSpan)
+          ) : arrow ? (
+            <>
+              <DirectionArrow direction={arrow} size={Math.round(scale.arrowSize * 0.7)} />
+              <span />
+            </>
+          ) : undefined,
+        );
+      }
     }
   })();
+  // The disc carries the timeline's ground, and the line runs into it; a bare
+  // glyph and a token stand clear of the line on a ground of their own.
+  const halo: CSSProperties =
+    effectiveIcon && !isBareIcon(effectiveIcon) ? {} : { backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}` };
 
   // ── A row with a word ────────────────────────────────────
   // Each flow runs out to its flank on a plain line from a junction node on
@@ -1765,12 +1760,7 @@ export function SpineColumn({
     const pillEl = (
       <div className="relative z-10 flex h-7 shrink-0 items-center justify-center" style={{ width: 2 * PILL_SPINE_X }}>
         {glyph ? (
-          <div
-            className="flex"
-            data-spine-node=""
-            {...nodeAttrs}
-            style={{ backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}` }}
-          >
+          <div className="flex" data-spine-node="" {...nodeAttrs} style={halo}>
             {glyph}
           </div>
         ) : (
@@ -1979,7 +1969,7 @@ export function SpineColumn({
         // While the amount's tooltip is open the node stands above the other
         // rows' nodes, the number column and a group's range (z-40).
         className={`relative z-10${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon ? "" : " flex flex-col gap-y-1 items-center"}`}
-        style={{ backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}`, paddingBottom: hasBadge ? 6 : undefined }}
+        style={{ ...halo, paddingBottom: hasBadge ? 6 : undefined }}
       >
         {leadIn}
         {effectiveIcon ? node : tokenRows}

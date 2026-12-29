@@ -2,10 +2,9 @@
 
 // Compound V3's T2 as a balance sheet (rails-ops TO-DO-ui-jobs 330), from the
 // page's replay of the position (lib/compound/flows.ts, handed down through
-// `CompoundFlowReplayContext`): the figures the cells and their ledgers state
-// (compound-event-detail.tsx, compound-ledger.tsx), laid out as the shared
-// sheet (components/shared/event-sheet.tsx) the way the Aave family's
-// multi-asset sheet lays them out.
+// `CompoundFlowReplayContext`), laid out on the shared sheet
+// (components/shared/event-sheet.tsx) as the Aave family's multi-asset sheet
+// is.
 //
 // Collateral holds the assets posted and the base while it is lent (the side
 // is named "Lent" where it holds the lent base alone); Debt holds the base

@@ -77,3 +77,14 @@ test("a row states no total while another side of the position holds something",
   assert.deepEqual(got.both, { status: "none", why: "the event's Figures state no total" });
   assert.deepEqual(got.foreign, { status: "none", why: "this event does not state the position after it" });
 });
+
+test("a debt that was not read is not No debt, in the Figures' total or their risk", () => {
+  for (const [i, none] of ["Not loaded", "Not read at this block"].entries()) {
+    const { debt, risk } = got.unread[i];
+    assert.deepEqual(debt, { none });
+    assert.deepEqual(risk, [
+      [{ none }, null],
+      [{ none }, null],
+    ]);
+  }
+});

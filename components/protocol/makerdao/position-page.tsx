@@ -16,7 +16,6 @@ import { useMakerReadAfter } from "@/components/protocol/makerdao/read-after";
 import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
 import type { MakerFlowsFacts } from "@/hooks/useMakerFlows";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
-import { makerdaoExplorer } from "@/lib/makerdao/explorer";
 import { MakerFlowPricesContext, type MakerFlowPrices } from "@/lib/makerdao/flow-prices";
 import { MAKERDAO_FOLDER_REGISTER, MAKERDAO_LIQUIDATION_RUNS } from "@/lib/makerdao/timeline-runs";
 import { MakerVaultHistoryProvider, type MakerVaultHistory } from "@/lib/makerdao/vault-history";
@@ -93,7 +92,6 @@ export function MakerdaoPositionPage({
       around={around}
       csvExportCeiling={null}
       persistKeyPrefix="makerdao"
-      eventPage={(slot) => makerdaoExplorer.eventPage({ ...slot, vault, ilk: ilk ?? "", owner: view?.owner ?? null })}
       runs={MAKERDAO_LIQUIDATION_RUNS}
       folderRegister={MAKERDAO_FOLDER_REGISTER}
       marksKey={<MakerMarksKey />}

@@ -40,7 +40,7 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { pwnExports } from "@/components/protocol/pwn/pwn-export-menu";
 import { loanCostProv, viewFromSummary } from "@/components/protocol/pwn/pwn-position-card";
 import { usePwnFlows } from "@/hooks/usePwnFlows";
-import { accrueTo, isAccruing, loanCost, loanDeadlineAt, loanDueAt, pwnLoanState } from "@/lib/pwn/economics";
+import { accrueTo, costGap, isAccruing, loanCost, loanDeadlineAt, loanDueAt, pwnLoanState } from "@/lib/pwn/economics";
 import { PwnDeadlinePassedRow } from "@/components/protocol/pwn/pwn-loan-clock";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import { positionCollateralProv } from "@/lib/pwn/event-provenance";
@@ -592,7 +592,7 @@ export default function PwnLoanView({
                 owed={
                   cost && view.credit
                     ? { amount: cost.total, symbol: view.credit.symbol, prov: loanCostProv(view, cost) }
-                    : null
+                    : (costGap(view) ?? "read")
                 }
                 collateral={
                   view.collateral

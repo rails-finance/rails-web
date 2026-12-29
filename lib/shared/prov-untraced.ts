@@ -16,7 +16,6 @@ const FORMULA_STOPWORDS = new Set([
   "at",
   "to",
   "per",
-  "each",
   "and",
   "or",
   "wei",
@@ -26,12 +25,6 @@ const FORMULA_STOPWORDS = new Set([
   "sum",
   "floor",
   "ceil",
-  // Fixed-point units and the units of time.
-  "wad",
-  "ray",
-  "rad",
-  "seconds",
-  "days",
 ]);
 
 /** A plain number with its unit: the number is kept. So an operand with a

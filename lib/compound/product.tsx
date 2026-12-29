@@ -17,6 +17,7 @@
 // reads are on the info page ("How Rails reads it").
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { rowAssetKeys } from "@/lib/shared/focus-row-keys";
 import type { ReactNode } from "react";
 import { AssetUnit } from "@/components/shared/asset-unit";
@@ -833,12 +834,7 @@ const COLLATERAL_HELP: LearnMoreContent = {
   links: [{ label: "Collateral and borrowing", url: `${DOCS}/collateral-and-borrowing/` }],
 };
 
-const csvCell = (v: string | number | null | undefined) => {
-  const t = v == null ? "" : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-};
-
-function collateralCsv(m: CompoundV3MarketRow): string {
+function collateralCsv(m: CompoundV3MarketRow): CsvFile {
   const headRow = [
     "symbol",
     "token",
@@ -851,23 +847,19 @@ function collateralCsv(m: CompoundV3MarketRow): string {
     "liquidate_collateral_factor",
     "liquidation_factor",
   ];
-  const rows = m.collateral.map((x) =>
-    [
-      x.symbol,
-      x.asset,
-      x.totalSupplied,
-      x.supplyCap,
-      x.capUsed,
-      x.price,
-      x.suppliedValue,
-      x.borrowCollateralFactor,
-      x.liquidateCollateralFactor,
-      x.liquidationFactor,
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  return [headRow.join(","), ...rows].join("\n");
+  const rows = m.collateral.map((x) => [
+    x.symbol,
+    x.asset,
+    x.totalSupplied,
+    x.supplyCap,
+    x.capUsed,
+    x.price,
+    x.suppliedValue,
+    x.borrowCollateralFactor,
+    x.liquidateCollateralFactor,
+    x.liquidationFactor,
+  ]);
+  return csvFile(headRow, rows);
 }
 
 function sections(c: Ctx): ProductSection[] {

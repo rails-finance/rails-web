@@ -45,7 +45,7 @@ test("Ethereum's reads are unchanged: no chain, no versions", () => {
   assert.equal(positionsPath(W, "uniswap", 1), `/api/at-block/uniswap/positions?owner=${W.toLowerCase()}`);
   assert.equal(pairPath("eth", "0xabc", "uniswap", 1), "/api/at-block/uniswap/pair?a=eth&b=0xabc");
   assert.equal(pairPath("eth", "0xabc", "uniswap", 1, "v4"), "/api/at-block/uniswap/pair?a=eth&b=0xabc");
-  assert.equal(positionPath("v4", "50101", "uniswap", 1), "/api/at-block/uniswap/position?version=v4&id=50101");
+  assert.equal(positionPath("v3", "50101", "uniswap", 1), "/api/at-block/uniswap/position?version=v3&id=50101");
 });
 
 test("no other deployment asks for V4", () => {
@@ -57,4 +57,18 @@ test("no other deployment asks for V4", () => {
     ["pancakeswap", 42161],
   ])
     assert.equal(q(positionsPath(W, p, c)).has("versions"), false, `${p}:${c}`);
+});
+
+test("only Ethereum's Uniswap V4 position read asks for a burned position (ui-jobs 1230)", () => {
+  assert.equal(
+    positionPath("v4", "50101", "uniswap", 1),
+    "/api/at-block/uniswap/position?version=v4&id=50101&burned=show",
+  );
+  for (const [v, p, c] of [
+    ["v3", "uniswap", 1],
+    ["v4", "uniswap", 8453],
+    ["v4", "uniswap", 42161],
+    ["v3", "pancakeswap", 8453],
+  ])
+    assert.equal(q(positionPath(v, "1", p, c)).has("burned"), false, `${v} ${p}:${c}`);
 });

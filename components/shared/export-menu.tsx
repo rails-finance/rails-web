@@ -25,6 +25,7 @@
 // and hands the reader a link to collect it within 24 hours.
 
 import { useContext, useState, type ReactNode } from "react";
+import { csvFileName, type CsvFile } from "@/lib/shared/csv";
 import { Copy, FileText, Download } from "lucide-react";
 import { eventsToCsv } from "@/lib/shared/events-to-csv";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -71,7 +72,7 @@ export type ExportMenuProps = {
   /** What the CSV's rows leave out, for its first line; null where they are the history. */
   csvNote?: (rows: BaseActivityEvent[]) => string | null;
   /** The CSV whole, where the page builds its own (lib/shared/position-exports.ts). */
-  buildCsv?: () => string;
+  buildCsv?: () => CsvFile;
   /** Output file name for the CSV download, including the `.csv` extension. */
   csvFilename: string;
   /** Accessible label for the trigger. */
@@ -198,7 +199,7 @@ export function ExportMenu({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = csvFilename;
+    link.download = csvFileName(csvFilename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

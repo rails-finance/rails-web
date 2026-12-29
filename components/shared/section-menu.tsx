@@ -17,6 +17,7 @@
 // `data-prov-scope` with the section's name.
 
 import { useState, type ReactNode } from "react";
+import { csvFileName, type CsvFile } from "@/lib/shared/csv";
 import { Copy, Download, ExternalLink, FileText, ArrowRight, ToggleLeft, ToggleRight } from "lucide-react";
 import { Icon } from "@/components/icons/icon";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -39,7 +40,7 @@ export interface SectionMenuExports {
    *  opens it in a new tab. */
   markdown?: { build: () => string; copySubtitle?: string };
   /** The section's table as CSV. */
-  csv?: { filename: string; build: () => string; subtitle?: string };
+  csv?: { filename: string; build: () => CsvFile; subtitle?: string };
 }
 
 /** A switch row that changes what the section shows (the Morpho roster's
@@ -60,11 +61,11 @@ function openText(text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function download(text: string, filename: string) {
+function download(text: CsvFile, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = csvFileName(filename);
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }

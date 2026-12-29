@@ -12,7 +12,6 @@ import { LidoLendEventCard, type LidoLendEvent } from "@/components/protocol/lid
 import { useLidoLendReadAfter } from "@/components/protocol/lido-lend/read-after";
 import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import { LidoLendFlowsNote, lidoLendFlowsContent } from "@/components/protocol/lido-lend/lido-lend-flows-note";
-import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
 import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
 
 export interface LidoLendPositionPageProps extends TextPageServed {
@@ -58,7 +57,6 @@ export function LidoLendPositionPage({
       closed={!open}
       persistKeyPrefix="lido-lend"
       emptyLabel="No Lido Lend event names this position."
-      eventPage={(slot) => lidoLendExplorer.eventPage({ ...slot, marketId, account })}
       renderCard={(event, meta) =>
         isLidoLendEvent(event) ? (
           <LidoLendEventCard event={event as LidoLendEvent} eventNumber={meta.eventNumber} isLast={meta.isLast} />

@@ -391,8 +391,8 @@ export function MaplePoolPage({
 
   return (
     <ProvReceiptsScope registry={registry}>
-      <VaultFinder noun="pool" />
       <VaultCard
+        finder={<VaultFinder noun="pool" />}
         vault={v}
         yieldFigure={{ none: "no-series" }}
         holdersHref={null}

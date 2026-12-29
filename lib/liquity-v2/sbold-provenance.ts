@@ -202,8 +202,10 @@ const sboldReconcileProv_ = (
   summary: `The rows against total assets — the three Stability Pool deposits, their BOLD yield pending and the vault's BOLD balance${atBlock(c)} sum to ${r.sumRaw} raw BOLD; totalAssets() answers ${r.totalRaw}; totalAssets() less the sum is ${r.diffRaw}.`,
   contract: vaultContract,
   via: `${LANE} · Σ getCompoundedBoldDeposit(sBOLD) + Σ getDepositorYieldGainWithPending(sBOLD) + BOLD.balanceOf(sBOLD) vs sBOLD.totalAssets() @ the pinned block`,
-  formula:
-    "totalAssets() − (each getCompoundedBoldDeposit + each getDepositorYieldGainWithPending + BOLD.balanceOf(sBOLD))",
+  formula: `totalAssets() − (${[
+    ...r.deposits.map((d) => `getCompoundedBoldDeposit(${d.branch})`),
+    ...r.deposits.map((d) => `getDepositorYieldGainWithPending(${d.branch})`),
+  ].join(" + ")} + BOLD.balanceOf(sBOLD))`,
   inputs: [
     ...r.deposits.map((d) => ({
       label: `getCompoundedBoldDeposit · ${d.branch} pool`,

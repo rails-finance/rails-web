@@ -119,9 +119,8 @@ const OWNER_RUN_ICON: Record<string, FolderRegisterEntry["spineIcon"]> = {
 const BATCH_RATE_FOLDER: FolderRegisterEntry = {
   memberNoun: "batch rate change",
   tone: "neutral",
-  // Its members move nothing and draw the no-change glyph; the closed row
-  // draws it too.
-  spineIcon: "no-change",
+  // Its members change the rate and draw the % mark; the closed row draws it too.
+  spineIcon: "rate-change",
   byOwner: false,
 };
 

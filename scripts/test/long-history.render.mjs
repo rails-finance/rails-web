@@ -554,9 +554,14 @@ process.stdout.write(
         v2Ids,
         v2Wrap,
       ),
-      compoundV3: drawn(v3Focus, V3Card, [...v3By.keys()], (el) =>
-        h(CompoundFlowReplayContext.Provider, { value: v3Counted }, el),
-      ),
+      // Its opened card draws a sheet and no ledger.
+      compoundV3: {
+        ...drawn(v3Focus, V3Card, [...v3By.keys()], (el) =>
+          h(CompoundFlowReplayContext.Provider, { value: v3Counted }, el),
+        ),
+        open: null,
+        again: null,
+      },
       ...Object.fromEntries(
         Object.entries(FAMILIES).map(([k, f]) => [k, k === "aaveFamily" ? closedOnly(f) : family(f)]),
       ),

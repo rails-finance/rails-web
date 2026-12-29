@@ -12,7 +12,6 @@ import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { DolomiteEventCard } from "@/components/protocol/dolomite/dolomite-event-card";
 import { DolomiteFlowsNote, dolomiteFlowsContent } from "@/components/protocol/dolomite/dolomite-flows-note";
-import { dolomiteExplorer } from "@/lib/dolomite/explorer";
 import { DOLOMITE_LIQUIDATION_RUNS } from "@/lib/dolomite/timeline-runs";
 import { DRAINED_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isDolomiteEvent, type BaseActivityEvent, type DolomiteContext } from "@/lib/shared/types/event-shape";
@@ -83,7 +82,6 @@ export function DolomitePositionPage({
       around={around}
       csvExportCeiling={DRAINED_ROW_CEILING}
       persistKeyPrefix="dolomite"
-      eventPage={(slot) => dolomiteExplorer.eventPage({ ...slot, owner, accountNumber })}
       runs={DOLOMITE_LIQUIDATION_RUNS}
       renderCard={(event, meta) =>
         isDolomiteEvent(event) ? (

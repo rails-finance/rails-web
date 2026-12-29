@@ -14,6 +14,7 @@
 // ?before=block-txIndex-logIndex).
 
 import { useCallback, useMemo, useState } from "react";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { FilterDropdown } from "@/components/shared/filter-dropdown";
 import { SpineTipContext } from "@/components/shared/spine-column";
 import { EventDateContext } from "@/components/shared/event-time";
@@ -59,27 +60,38 @@ const GROUP_OF: Record<PendleEventKind, Group> = {
 const keyOf = (r: PendleMarketEvent) => `${r.txHash}-${r.logIndex}`;
 
 /** The loaded rows as CSV: one row per leg, raw amounts. */
-function eventsCsv(rows: PendleMarketEvent[]): string {
-  const head = "block,timestamp,tx_hash,log_index,router,event,kind,caller,receiver,leg,token,amount_raw";
+function eventsCsv(rows: PendleMarketEvent[]): CsvFile {
+  const head = [
+    "block",
+    "timestamp",
+    "tx_hash",
+    "log_index",
+    "router",
+    "event",
+    "kind",
+    "caller",
+    "receiver",
+    "leg",
+    "token",
+    "amount_raw",
+  ];
   const lines = rows.flatMap((r) =>
-    (r.legs.length ? r.legs : [null]).map((l) =>
-      [
-        r.block,
-        new Date(r.timestamp * 1000).toISOString(),
-        r.txHash,
-        r.logIndex,
-        r.router,
-        r.event,
-        r.kind,
-        r.caller ?? "",
-        r.receiver ?? "",
-        l?.leg ?? "",
-        l?.token ?? "",
-        l?.amount ?? "",
-      ].join(","),
-    ),
+    (r.legs.length ? r.legs : [null]).map((l) => [
+      r.block,
+      new Date(r.timestamp * 1000).toISOString(),
+      r.txHash,
+      r.logIndex,
+      r.router,
+      r.event,
+      r.kind,
+      r.caller ?? "",
+      r.receiver ?? "",
+      l?.leg ?? "",
+      l?.token ?? "",
+      l?.amount ?? "",
+    ]),
   );
-  return [head, ...lines].join("\n");
+  return csvFile(head, lines);
 }
 
 export function PendleMarketEvents({

@@ -179,9 +179,6 @@ export function AlchemixV2PositionView({
 
   return (
     <AlchemixV2PositionPage
-      deployment={deployment}
-      position={p}
-      events={events}
       tl={tl}
       heading={
         <DetailTopRow

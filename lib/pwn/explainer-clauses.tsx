@@ -200,7 +200,9 @@ export function pwnEventSlots(
                 by the minute from origination until repayment.
               </>,
             )
-          : null;
+          : hasRepay
+            ? null
+            : clause(<>What the borrower owes back was not read.</>);
       const extended = ctx.finalDeadline != null && (ctx.extensionCount ?? 0) > 0;
       const fixedNote: ClauseInput = hasRepay
         ? clause(

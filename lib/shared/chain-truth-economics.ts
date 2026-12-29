@@ -1,6 +1,6 @@
-// Shared economics-tower contract for the chain-state tier (MakerDAO, Morpho,
-// Spark). One normalized shape each protocol's settle logic emits, rendered by
-// the single <ChainTruthTower>. Keeps the faithful primitive — principal vs accrued
+// Shared lifetime-flows contract for the chain-state tier (MakerDAO, Morpho,
+// Spark). One normalized shape each protocol's settle logic emits, read by the
+// position's explanations, captions and exports. Keeps the faithful primitive — principal vs accrued
 // interest, which is SAME-TOKEN and therefore stackable with no price — central,
 // so the three explorers can't drift apart.
 //
@@ -250,9 +250,6 @@ export interface ChainTruthTowerData {
    *  compact, as every other feeder renders. */
   fullUsdAmounts?: boolean;
 }
-
-/** The scalar a tower stacks by: USD when valued, else the token amount. */
-export const lineScalar = (l: TowerLine, valued: boolean): number => (valued ? (l.usd ?? 0) : l.amount);
 
 /** Whether replayed lifetime flows reconcile to the current chain-state balance.
  *  Lifetime flows are only chain-state if the captured event history is COMPLETE

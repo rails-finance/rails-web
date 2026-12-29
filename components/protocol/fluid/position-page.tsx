@@ -9,12 +9,11 @@ import type { useFluidFlows } from "@/hooks/useFluidFlows";
 import { type TextPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
 import { FluidEventCard } from "@/components/protocol/fluid/fluid-event-card";
 import { FluidFlowsNote, fluidFlowsContent } from "@/components/protocol/fluid/fluid-flows-note";
-import { fluidLegName, fluidPairText, type FluidPositionView } from "@/components/protocol/fluid/fluid-position-card";
+import { fluidLegName, type FluidPositionView } from "@/components/protocol/fluid/fluid-position-card";
 import { FluidSheetProvider, type FluidSheetFacts } from "@/components/protocol/fluid/fluid-sheet";
 import { useFluidReadAfter } from "@/components/protocol/fluid/read-after";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import type { FluidEvent } from "@/lib/fluid/explainer-clauses";
-import { fluidExplorer } from "@/lib/fluid/explorer";
 import { FLUID_LIQUIDATION_RUNS } from "@/lib/fluid/timeline-runs";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isFluidEvent } from "@/lib/shared/types/event-shape";
@@ -89,15 +88,6 @@ export function FluidPositionPage({
       // `FluidEventCard`'s persist prefix: a landed card opens on its first
       // mount.
       persistKeyPrefix="fluid"
-      eventPage={(slot) =>
-        fluidExplorer.eventPage({
-          ...slot,
-          nftId,
-          pair: view ? fluidPairText(view, chain) : null,
-          vault: view?.vault ?? null,
-          owner: view?.owner ?? null,
-        })
-      }
       runs={FLUID_LIQUIDATION_RUNS}
       renderCard={(event, meta) =>
         isFluidEvent(event) ? (

@@ -414,7 +414,8 @@ function riskPanels(a: Args, read: LidoLendAtBlock | null): SheetPanel[] {
   if (!read) return limits.length ? [{ panel: "limits", rows: limits }] : [];
   const num = (raw: bigint, decimals: number) => Number(units(raw, decimals));
   const coll = big(row.coll_after) ?? ZERO;
-  const debt = big(row.debt_after) ?? ZERO;
+  const stated = big(row.debt_after);
+  const debt = stated ?? ZERO;
   const collAfter = num(coll, m.collateral.decimals);
   const debtAfter = num(debt, m.loan.decimals);
   const collBefore = num(coll - (big(row.coll) ?? ZERO), m.collateral.decimals);
@@ -432,10 +433,16 @@ function riskPanels(a: Args, read: LidoLendAtBlock | null): SheetPanel[] {
       : null;
   const after = ltvAt(debtAfter, collAfter, price);
   const before = ltvAt(debtBefore, collBefore, price);
-  const moves = after != null && before != null;
+  const moves = stated != null && after != null && before != null;
   const unread = read.status === "loading" ? SHEET_PENDING : { none: W.noRead };
   const figure = (make: () => SwapFigure | { none: string }): SheetStat["value"] =>
-    debtAfter > 0 ? (v && after != null ? make() : unread) : { none: W.noDebt };
+    stated == null
+      ? { none: a.held ? W.noRead : W.notLoaded }
+      : debtAfter > 0
+        ? v && after != null
+          ? make()
+          : unread
+        : { none: W.noDebt };
   const across = (what: string, name: string, a: number, b: number) =>
     acrossEventProv(
       `${what}, its move across this event`,

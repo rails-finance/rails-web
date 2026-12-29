@@ -1,9 +1,7 @@
-// Liquity V1's explorer adapter (rails-ops TO-DO-ui-jobs 307): the contracts
-// the shared units read. For now the event page's (ui-jobs 236): the market
-// and the borrower's account, then the shared rows.
+// The words for one Liquity V1 event: its title, and the name and description
+// its address gives the page. An event's address opens the position with that
+// event chosen (lib/shared/event-landing.ts).
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
-import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
 import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle, type EventTitleAmount } from "@/lib/shared/event-title";
@@ -24,18 +22,11 @@ import {
 
 const WORDS = {
   timeline_link: "See the whole history in the timeline.",
-  market: "Market",
-  market_value: "ETH / LUSD",
-  account: "Borrower",
-  copy_account: "Copy the borrower's address",
+
   description: (account: string, day: string) => `One transaction from the Liquity V1 Trove of ${account}, on ${day}.`,
 };
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-export interface LiquityV1EventPageInput extends EventPageSlot {
-  wallet: string;
-}
 
 /** The event's title: T1's word and the amounts its head states (an open's and
  *  adjust's verbs on each axis, a redemption's cleared LUSD and reduced ETH, a
@@ -128,27 +119,3 @@ export function liquityV1EventHeading(event: BaseActivityEvent): string {
 export function liquityV1EventPageDescription(wallet: string, timestamp: number): string {
   return `${WORDS.description(short(wallet), formatDateLong(timestamp))} ${WORDS.timeline_link}`;
 }
-
-export const liquityV1Explorer: ExplorerAdapter<LiquityV1EventPageInput> = {
-  eventPage: ({ wallet, event, ...slot }) => ({
-    heading: liquityV1EventHeading(event),
-    title: liquityV1EventTitle(event),
-    facts: [
-      { key: "market", label: WORDS.market, value: WORDS.market_value },
-      {
-        key: "account",
-        label: WORDS.account,
-        value: wallet,
-        mono: true,
-        copy: WORDS.copy_account,
-        href: listingHrefForWallet("liquity-v1", wallet) ?? undefined,
-      },
-    ],
-    ...slot,
-    blockNumber: event.blockNumber,
-    txHash: event.txHash,
-    eventId: event.id,
-    description: liquityV1EventPageDescription(wallet, event.timestamp),
-  }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
-};

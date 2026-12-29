@@ -1,9 +1,7 @@
-// Fluid's explorer adapter (rails-ops TO-DO-ui-jobs 307): the contracts the
-// shared units read. For now the event page's (ui-jobs 236): the vault, the
-// position and its owner, then the shared rows.
+// The words for one Fluid event: its title, and the name and description its
+// address gives the page. An event's address opens the position with that event
+// chosen (lib/shared/event-landing.ts).
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
-import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
 import { isFluidEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
@@ -12,26 +10,10 @@ import { settledImpact } from "@/lib/fluid/liquidation-impact";
 
 const WORDS = {
   timeline_link: "See the whole history in the timeline.",
-  vault: "Vault",
-  position: "Position",
-  copy_position: "Copy the position's NFT id",
-  owner: "Owner",
+
   description: (pair: string | null, nftId: string, day: string) =>
     `One transaction from the Fluid ${pair ? `${pair} ` : ""}vault position #${nftId}, on ${day}.`,
 };
-
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-export interface FluidEventPageInput extends EventPageSlot {
-  nftId: string;
-  /** The vault's pair as the position card names it; null, with `vault`,
-   *  until the position's row is read. */
-  pair: string | null;
-  /** The vault contract. */
-  vault: string | null;
-  /** Null where the read has no owner. */
-  owner: string | null;
-}
 
 /** The event's title: T1's word and the amounts its head states (a
  *  liquidation's seized collateral and cleared debt, else the collateral and
@@ -67,39 +49,3 @@ export function fluidEventHeading(event: BaseActivityEvent): string {
 export function fluidEventPageDescription(pair: string | null, nftId: string, timestamp: number): string {
   return `${WORDS.description(pair, nftId, formatDateLong(timestamp))} ${WORDS.timeline_link}`;
 }
-
-export const fluidExplorer: ExplorerAdapter<FluidEventPageInput> = {
-  eventPage: ({ nftId, pair, vault, owner, event, ...slot }) => ({
-    heading: fluidEventHeading(event),
-    title: fluidEventTitle(event),
-    facts: [
-      ...(pair && vault ? [{ key: "vault", label: WORDS.vault, value: pair, full: vault }] : []),
-      {
-        key: "position",
-        label: WORDS.position,
-        value: `#${nftId}`,
-        full: nftId,
-        mono: true,
-        copy: WORDS.copy_position,
-      },
-      ...(owner
-        ? [
-            {
-              key: "owner",
-              label: WORDS.owner,
-              value: short(owner),
-              full: owner,
-              mono: true,
-              href: listingHrefForWallet("fluid", owner) ?? undefined,
-            },
-          ]
-        : []),
-    ],
-    ...slot,
-    blockNumber: event.blockNumber,
-    txHash: event.txHash,
-    eventId: event.id,
-    description: fluidEventPageDescription(pair, nftId, event.timestamp),
-  }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
-};

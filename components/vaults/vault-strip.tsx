@@ -12,6 +12,7 @@
 // (components/shared/section-menu.tsx).
 
 import type { ReactNode } from "react";
+import { csvFile, type CsvFile } from "@/lib/shared/csv";
 import { Prov } from "@/components/shared/provenance";
 import { ProvSection, SectionHeading, SectionMenu } from "@/components/shared/section-menu";
 import { formatDate } from "@/lib/date";
@@ -239,10 +240,8 @@ const pointsOf = (w: SeriesWindow): readonly VaultYieldRead[] => ("points" in w 
 const stripHasDays = (s: VaultStripSeries) =>
   [s.totalAssets, s.sharePrice, s.holders].some((x) => pointsOf(x.window).length > 0);
 
-const csvCell = (t: string) => (/[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
-
 /** The stored days as CSV: one row a day, each series' read and its block. */
-function stripCsv(v: VaultSummary, s: VaultStripSeries): string {
+function stripCsv(v: VaultSummary, s: VaultStripSeries): CsvFile {
   const d = v.asset.decimals;
   const unit = (raw: string) => formatUnitsExact(raw, d);
   const by = (w: SeriesWindow) => new Map(pointsOf(w).map((p) => [p.day, p]));
@@ -250,33 +249,31 @@ function stripCsv(v: VaultSummary, s: VaultStripSeries): string {
   const sp = by(s.sharePrice.window);
   const ho = by(s.holders.window);
   const days = [...new Set([...ta.keys(), ...sp.keys(), ...ho.keys()])].sort((a, b) => a - b);
-  const rows = [
-    [
-      "date",
-      `total_assets_${v.asset.symbol}`,
-      "total_assets_block",
-      `share_price_${v.asset.symbol}`,
-      "share_price_block",
-      "holders",
-      "holders_block",
-    ],
-    ...days.map((day) => {
-      const a = ta.get(day);
-      const p = sp.get(day);
-      const h = ho.get(day);
-      return [
-        new Date(day * 86_400_000).toISOString().slice(0, 10),
-        // An asset whose decimals disagree exports empty amounts (ui-jobs 664).
-        a && !v.assetScale ? unit(a.raw) : "",
-        a ? String(a.block) : "",
-        p && !v.assetScale ? unit(p.raw) : "",
-        p ? String(p.block) : "",
-        h ? h.raw : "",
-        h ? String(h.block) : "",
-      ];
-    }),
+  const head = [
+    "date",
+    `total_assets_${v.asset.symbol}`,
+    "total_assets_block",
+    `share_price_${v.asset.symbol}`,
+    "share_price_block",
+    "holders",
+    "holders_block",
   ];
-  return rows.map((r) => r.map(csvCell).join(",")).join("\n");
+  const rows = days.map((day) => {
+    const a = ta.get(day);
+    const p = sp.get(day);
+    const h = ho.get(day);
+    return [
+      new Date(day * 86_400_000).toISOString().slice(0, 10),
+      // An asset whose decimals disagree exports empty amounts (ui-jobs 664).
+      a && !v.assetScale ? unit(a.raw) : "",
+      a ? String(a.block) : "",
+      p && !v.assetScale ? unit(p.raw) : "",
+      p ? String(p.block) : "",
+      h ? h.raw : "",
+      h ? String(h.block) : "",
+    ];
+  });
+  return csvFile(head, rows);
 }
 
 export function VaultStrip({

@@ -1,13 +1,11 @@
-// Balancer V3's explorer adapter: the contracts the shared units read. An event
-// of a wallet in a pool as the shared timeline's record, and the event page's
-// title and rows. Server-safe: the event page's metadata reads the title.
+// A Balancer V3 event of a wallet in a pool as the shared timeline's record,
+// its title, and the description its address gives the page. Server-safe: the
+// event route's metadata reads the title.
 
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
 import { formatDateLong } from "@/lib/date";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
-import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
+import { makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { balChain } from "./chains";
 import { BAL_KIND_LABEL } from "./event-label";
 import { units, type BalPosition } from "./position";
 import type { BalEvent } from "./position-events";
@@ -92,35 +90,3 @@ export function balEventTitle(e: BalEvent, p: BalPosition): EventTitle {
 
 export const balEventDescription = (p: BalPosition, time: number): string =>
   `One event of ${short(p.wallet)} in Balancer V3's ${p.symbol} pool, on ${formatDateLong(time)}. See the whole history in the timeline.`;
-
-export interface BalEventPageInput extends EventPageSlot {
-  e: BalEvent;
-  p: BalPosition;
-}
-
-export const balancerExplorer: ExplorerAdapter<BalEventPageInput> = {
-  eventPage: ({ e, p, event, ...slot }) => {
-    const title = balEventTitle(e, p);
-    return {
-      heading: eventTitleWords(title),
-      title,
-      facts: [
-        { key: "market", label: "Pool", value: p.symbol },
-        {
-          key: "wallet",
-          label: "Wallet",
-          value: p.wallet,
-          mono: true,
-          copy: "Copy the wallet's address",
-          href: `${balChain(p.chainId).home}/${p.wallet.toLowerCase()}`,
-        },
-      ],
-      ...slot,
-      blockNumber: event.blockNumber,
-      txHash: event.txHash,
-      eventId: event.id,
-      description: balEventDescription(p, event.timestamp),
-    };
-  },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
-};

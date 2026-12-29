@@ -36,6 +36,25 @@ const daysAgoText = (from: number, now: number): string => {
   return d < 1 ? `${formatDuration(from, now)} ago` : `${d.toLocaleString("en-US")} ${d === 1 ? "day" : "days"} ago`;
 };
 
+/** What the loan owed when the deadline passed ("50.205 USDC"), with its
+ *  receipt; else why it is not stated (`costGap`). */
+type Owed = { amount: number; symbol: string; prov: Provenance } | "read" | "scale";
+
+/** The end of the row's first sentence. */
+export function OwedAtDeadline({ owed }: { owed: Owed }) {
+  if (owed === "scale") return ". The amount it owed is not stated, because the token's decimals were not read.";
+  if (owed === "read") return ". What it owed was not read.";
+  return (
+    <>
+      , owing{" "}
+      <Prov info={owed.prov}>
+        {formatNumber(owed.amount)} {owed.symbol}
+      </Prov>
+      .
+    </>
+  );
+}
+
 export function PwnDeadlinePassedRow({
   deadline,
   extended,
@@ -54,8 +73,7 @@ export function PwnDeadlinePassedRow({
   dueKind: "expiration" | "duration" | null;
   loanId: string;
   version: string | null;
-  /** What the loan owed when the deadline passed ("50.205 USDC"), with its receipt. */
-  owed: { amount: number; symbol: string; prov: Provenance } | null;
+  owed: Owed;
   /** What stays in escrow, with its receipt: a fungible amount, or a token
    *  named by its id ("PWN Bundle #29"); null when the terms name none. */
   collateral: { amount: number; symbol: string; prov: Provenance } | { name: string; prov: Provenance } | null;
@@ -88,15 +106,7 @@ export function PwnDeadlinePassedRow({
             The {extended ? "extended deadline" : "terms set the deadline"} at{" "}
             <span className="text-foreground">{utcMinuteText(deadline)}</span>. No repayment came before it, and the
             loan contract refuses one after it, so the loan defaulted at that minute
-            {owed ? (
-              <>
-                , owing{" "}
-                <Prov info={owed.prov}>
-                  {formatNumber(owed.amount)} {owed.symbol}
-                </Prov>
-              </>
-            ) : null}
-            .
+            <OwedAtDeadline owed={owed} />
           </p>
           <p className="leading-relaxed">
             Nothing is written on chain when a deadline passes: this row is read from the terms and the clock, and no

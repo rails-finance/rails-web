@@ -328,7 +328,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
     if (key && !cellStats.some((c) => c.key === key)) cellStats.push({ ...st, key });
     else notes.push(st);
   }
-  const cells = useChainTruthCells(cellStats);
+  const owedUnread = flowRow && !ledgerCells && ctx.accruingInterestApr == null && !rowRepay(ctx, coords);
+  const cells = useChainTruthCells(cellStats).map((c) =>
+    owedUnread && c.key === "repay" ? { ...c, value: { none: "Not read" } } : c,
+  );
   // T2 as a balance sheet (ui-jobs 330): the creation, a repayment and the
   // default claim draw it once the loan's replay has run (the cells
   // placeholders stand until then), and the sheet states every figure the notes

@@ -1,10 +1,8 @@
-// Polaris's explorer adapter (rails-ops TO-DO-ui-jobs 307): the contracts the
-// shared units read. For now the event page's (ui-jobs 236): the market, the
-// CDP and its holder, then the shared rows.
+// The words for one Polaris event: its title, and the name and description its
+// address gives the page. An event's address opens the position with that event
+// chosen (lib/shared/event-landing.ts).
 
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
-import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
-import { listingHrefForWallet } from "@/lib/shared/protocols";
 import { formatDateLong } from "@/lib/date";
 import { isPolarisEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
@@ -14,28 +12,10 @@ import { polarisSurplusLabel } from "@/lib/polaris/surplus-claim";
 
 const WORDS = {
   timeline_link: "See the whole history in the timeline.",
-  market: "Market",
-  cdp: "Position",
-  copy_cdp: "Copy the position's number",
-  holder: "Holder",
-  last_holder: "Last holder",
+
   description: (stable: string, cdpId: string, day: string) =>
     `One transaction from the Polaris ${stable} position #${cdpId}, on ${day}.`,
 };
-
-const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-export interface PolarisEventPageInput extends EventPageSlot {
-  deployment: PolarisDeployment;
-  market: PolarisMarket;
-  cdpId: string;
-  /** The NFT's holder now, or the last holder once the CDP is closed; null
-   *  while neither read has answered. */
-  holder: string | null;
-  /** The CDP is closed and its NFT passed between two wallets: the holder
-   *  reads "Last holder" only then (ui-jobs 702). */
-  lastHolder: boolean;
-}
 
 /** The event's title: T1's word and the amounts its head states (an
  *  open's or adjust's collateral and debt with their verbs, a close's two
@@ -101,32 +81,3 @@ export function polarisEventPageDescription(market: PolarisMarket, cdpId: string
   const stable = POLARIS_MARKET_CONFIG[market].stable.symbol;
   return `${WORDS.description(stable, cdpId, formatDateLong(timestamp))} ${WORDS.timeline_link}`;
 }
-
-export const polarisExplorer: ExplorerAdapter<PolarisEventPageInput> = {
-  eventPage: ({ deployment, market, cdpId, holder, lastHolder, event, ...slot }) => ({
-    heading: polarisEventHeading(event),
-    title: polarisEventTitle(deployment, event),
-    facts: [
-      { key: "market", label: WORDS.market, value: `${POLARIS_MARKET_CONFIG[market].stable.symbol} market` },
-      { key: "cdp", label: WORDS.cdp, value: cdpId, mono: true, copy: WORDS.copy_cdp },
-      ...(holder
-        ? [
-            {
-              key: "holder",
-              label: lastHolder ? WORDS.last_holder : WORDS.holder,
-              value: shortAddress(holder),
-              full: holder,
-              mono: true,
-              href: listingHrefForWallet(deployment.session, holder) ?? undefined,
-            },
-          ]
-        : []),
-    ],
-    ...slot,
-    blockNumber: event.blockNumber,
-    txHash: event.txHash,
-    eventId: event.id,
-    description: polarisEventPageDescription(market, cdpId, event.timestamp),
-  }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
-};
