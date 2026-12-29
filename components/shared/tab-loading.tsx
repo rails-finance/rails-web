@@ -96,6 +96,7 @@ function Table({
   const [grid, flat, tall] =
     from === "sm" ? ["sm:grid", "hidden sm:block", "sm:hidden"] : ["lg:grid", "hidden lg:block", "lg:hidden"];
   const n = columns.split("_").length;
+  const line = `border-b border-[var(--edge-row-line)] ${from === "sm" ? "sm:border-[var(--timeline-row)]" : "lg:border-[var(--timeline-row)]"}`;
   return (
     <div aria-hidden data-skel-placeholder="" className="skel-wait">
       <div
@@ -107,11 +108,9 @@ function Table({
           <span key={i}>{bar(i ? 44 : 64)}</span>
         ))}
       </div>
-      {group && (
-        <div className={`flex items-center border-b border-[var(--edge-row-line)] px-3 ${group}`}>{bar(140)}</div>
-      )}
+      {group && <div className={`flex items-center px-3 ${line} ${group}`}>{bar(140)}</div>}
       {Array.from({ length: ROWS }, (_, i) => (
-        <div key={i} data-tab-row="" className={`border-b border-[var(--edge-row-line)] ${row}`}>
+        <div key={i} data-tab-row="" className={`${line} ${row}`}>
           <div className={`h-full items-center px-3 ${flat}`}>
             <div className="grid h-full items-center" style={{ gridTemplateColumns: columns.replaceAll("_", " ") }}>
               {Array.from({ length: n }, (_, c) => (

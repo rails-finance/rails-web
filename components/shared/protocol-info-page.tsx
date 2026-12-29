@@ -382,8 +382,8 @@ function assetsView(session: SessionProtocol, href: string): InfoView {
   };
 }
 
-/** The house hairline (`--edge-row-line`, the rule between the house table's
- *  rows, D1), in light and dark. */
+/** The house hairline (`--edge-row-line`, the rule under the house table's
+ *  heading, D1), in light and dark. */
 const RULE = "border-[var(--edge-row-line)]";
 const HAIRLINE = `border-t ${RULE} pt-5`;
 const INTRO_KEY = "intro";

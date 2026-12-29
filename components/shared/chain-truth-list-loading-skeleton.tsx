@@ -72,7 +72,7 @@ const TABLE_HEAD = (
 );
 
 const TABLE_ROW = (
-  <div className={`h-[88px] border-b border-[var(--edge-row-line)] lg:h-[61px] xl:h-12 ${TABLE_COLUMNS}`}>
+  <div className={`h-[88px] border-b border-[var(--timeline-row)] lg:h-[61px] xl:h-12 ${TABLE_COLUMNS}`}>
     <span className="flex items-center justify-between max-lg:h-10">
       <SkeletonBar width={150} wait={false} />
       <span className="lg:hidden">

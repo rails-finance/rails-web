@@ -7,7 +7,7 @@
 // ----------------------------------------------------------------------------
 // A real <table>: a caption or label, `<th scope="col">` headers, an optional
 // `<th scope="row">` cell. Rows sit on the page's ground, a hairline between
-// them (`--edge-row-line`). A hovered row lifts into a rounded block
+// them (`--timeline-row`). A hovered row lifts into a rounded block
 // (`--surface-row-hover`) whose top and bottom lie on the hairlines above and
 // below it (which it replaces while hovered, so nothing moves) and whose ends
 // reach past them by the 8px corner radius, into the frame's padding. The row visuals live in
