@@ -58,7 +58,7 @@ export const told = (md) =>
 export function goodEvent(md) {
   assert.match(
     md,
-    /^# \S.*\n\n- \*\*Event:\*\* [\d,]+ of [\d,]+, counted from the first\n- \*\*Date:\*\* .+\n- \*\*Block:\*\* [\d,]+\n- \*\*Transaction:\*\* 0x[0-9a-f]{64}\n- \*\*Event page:\*\* http\S+\/event\/\S+\n- \*\*Position page:\*\* http\S+\n/,
+    /^# \S.*\n\n- \*\*Event:\*\* [\d,–]+ of [\d,]+, counted from the first\n- \*\*Date:\*\* .+\n- \*\*Block:\*\* [\d,]+\n- \*\*Transaction:\*\* 0x[0-9a-f]{64}\n- \*\*Event page:\*\* http\S+\/event\/\S+\n- \*\*Position page:\*\* http\S+\n/,
   );
   assert.match(section(md, "What happened"), /^- \S/m);
   assert.match(section(md, "Figures"), /^- \*\*/m);
@@ -150,7 +150,7 @@ export async function copies(entry, prefix, engine = "chromium") {
         await page.keyboard.press("Escape");
         const kind = md.match(/^# (.*?), /)[1];
         if (got.some((g) => g.kind === kind)) continue;
-        const n = md.match(/\*\*Event:\*\* ([\d,]+) of/)?.[1];
+        const n = md.match(/\*\*Event:\*\* ([\d,–]+) of/)?.[1];
         if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-event-${name}-${n}.md`, md);
         const drawn = await page.locator("body").evaluate((body) => body.textContent);
         goodEvent(md);
@@ -165,7 +165,7 @@ export async function copies(entry, prefix, engine = "chromium") {
      *  the words the page's copy gives it. A page copied elsewhere comes as
      *  what mounts it and its copy. */
     async sameEvents(name, { saved, md } = kept.get(name)) {
-      const pages = new Map(told(md).map((p) => [p.match(/^### ([\d,]+) · /)?.[1], p]));
+      const pages = new Map(told(md).map((p) => [p.match(/^### ([\d,–]+) · /)?.[1], p]));
       const got = (await this.eventCopies(name, saved)).filter(({ n }) => pages.has(n));
       assert.ok(got.length > 0, "none is among the page's");
       for (const one of got) sameEvent(one.md, pages.get(one.n));

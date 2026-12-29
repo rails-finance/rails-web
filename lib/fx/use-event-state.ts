@@ -8,7 +8,7 @@
 // split its unexplained debt change into what rebalances cleared and the rest.
 
 import { CARD_READS } from "@/lib/shared/card-reads";
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import type { FxEventState, FxStateAt } from "@/lib/sources/chain/fx-event-state";

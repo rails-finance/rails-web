@@ -5,9 +5,9 @@
 // uses too, and the position's name. The card adds what it draws
 // (components/shared/event-card.tsx; lib/shared/event-copy.ts `eventCopy`).
 
-import { createContext, useContext, useEffect, useId, useMemo, type ReactNode } from "react";
-import type { ReadWords } from "@/lib/shared/card-reads";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { CardRead } from "@/lib/shared/event-copy";
+import { ReadsContext } from "@/lib/shared/told-reads";
 import type { TellEvent } from "@/lib/shared/export-page";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -27,9 +27,6 @@ const EventContext = createContext<
 >(null);
 
 type RenderCard = (event: BaseActivityEvent, meta: { eventNumber: number; isLast: boolean }) => ReactNode;
-
-/** The reads a card's hooks report, by the hook. */
-const ReadsContext = createContext<Map<string, CardRead> | null>(null);
 
 function CopiedEvent({
   event,
@@ -89,25 +86,6 @@ export function CopiedRun({
       {children}
     </CopiedEvent>
   );
-}
-
-/** Tells the card's copy of a read made for the open card, from whichever hook
- *  makes it: the copy waits for it and names it where it failed. A null
- *  `state` reads nothing. */
-export function useCardRead([what, gives]: ReadWords, state: CardRead["state"] | null): void {
-  const reads = useContext(ReadsContext);
-  const key = useId();
-  useEffect(() => {
-    if (!reads || !state) return;
-    reads.set(key, { what, gives, state });
-    return () => void reads.delete(key);
-  }, [reads, key, what, gives, state]);
-}
-
-/** The reads told so far, each once however many of the card's parts make it. */
-export function useToldReads(): () => CardRead[] {
-  const reads = useContext(ReadsContext);
-  return () => [...new Map([...(reads?.values() ?? [])].map((r) => [r.what, r])).values()];
 }
 
 /** Null where the page gives its events no copy. */

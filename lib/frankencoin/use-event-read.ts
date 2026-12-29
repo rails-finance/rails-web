@@ -11,7 +11,7 @@
 // waits; while one is in flight the card says so.
 
 import { CARD_READS } from "@/lib/shared/card-reads";
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { useEffect, useState } from "react";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import { cutGroups, readGroups, type GroupedReads } from "@/lib/shared/level-reads";

@@ -16,7 +16,7 @@ import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { useContext } from "react";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useEventShareHref } from "@/components/shared/event-share-context";
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { useMakerIlkAt } from "@/lib/makerdao/use-chain-history";
 import { fillText, MAKER_WORDS } from "@/lib/makerdao/event-templates";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";

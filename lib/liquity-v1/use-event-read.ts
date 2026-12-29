@@ -12,7 +12,7 @@
 // (`seedLiquityV1Reads`) and asks the routes for none.
 
 import { CARD_READS } from "@/lib/shared/card-reads";
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { useEffect, useMemo, useState } from "react";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import { useLeaveSignal } from "@/hooks/useLeaveSignal";

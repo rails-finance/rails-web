@@ -25,7 +25,7 @@ import { resultingState } from "@/lib/makerdao/event-figures";
 import { makerRowExtras, makerRowTx } from "@/lib/makerdao/row-extras";
 import { ownContextTx, useMakerVaultHistory } from "@/lib/makerdao/vault-history";
 import { useMakerFixtureReads } from "@/lib/makerdao/fixture-reads";
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { txContextsOut, useMakerTxContexts } from "@/lib/makerdao/use-chain-history";
 import { useIlkAtRow } from "./makerdao-cells";
 

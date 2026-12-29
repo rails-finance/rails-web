@@ -7,7 +7,7 @@
 
 import type { ReadWords } from "@/lib/shared/card-reads";
 import { useEffect, useMemo, useState } from "react";
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { paneShowsBody, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { startAtRest, type PageRead } from "@/lib/shared/page-read";
 

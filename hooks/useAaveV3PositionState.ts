@@ -27,7 +27,7 @@ import { CARD_READS, type ReadWords } from "@/lib/shared/card-reads";
 import { useEffect, useState } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
 import { usePageFixture, type PageFixture } from "@/components/shared/page-fixture";
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import type { CardRead } from "@/lib/shared/event-copy";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import type { GroupedReads } from "@/lib/shared/level-reads";

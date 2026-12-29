@@ -95,7 +95,8 @@ import { ExplainerLeadOnTitleContext } from "@/components/shared/explainer-lead-
 import type { TellEvent } from "@/lib/shared/export-page";
 import { eventCopy, eventCount } from "@/lib/shared/event-copy";
 import { wholeCopy } from "@/lib/shared/whole-copy";
-import { useCopiedEvent, useToldReads } from "@/components/shared/event-copy-context";
+import { useCopiedEvent } from "@/components/shared/event-copy-context";
+import { useToldReads } from "@/lib/shared/told-reads";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { splitFirstSentence } from "@/lib/shared/explainer-prose";
 import { fetchAddressKind, type AddressKind } from "@/lib/api/fetch-address-kind";

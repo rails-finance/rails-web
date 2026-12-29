@@ -7,7 +7,7 @@
 // and the Lifetime flows (hooks/useLlamalendFlows.ts); the card's read starts
 // when it is opened.
 
-import { useCardRead } from "@/components/shared/event-copy-context";
+import { useCardRead } from "@/lib/shared/told-reads";
 import { CARD_READS, type ReadWords } from "@/lib/shared/card-reads";
 import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
