@@ -10,8 +10,8 @@
 // ten-minute shared-cache TTL. The caching is only defensible because every one
 // of them names the block it read at, so this verifier holds three things:
 //
-//   A. the block stamp renders — "Chain snapshot · [block icon] N" with a real
-//      number, the sentence a cached render leans on to state its own age; on
+//   A. the block stamp renders — the heading's "[block icon] N" with a real
+//      number, which a cached render leans on to state its own age; on
 //      a migrated product page the read stamp ("Read 10:12 UTC") carries the
 //      block on its hook (`data-read-block`) and in its receipt;
 //   B. the figures render — the page's own table is on the page and the
@@ -111,12 +111,9 @@ for (const view of SHOWN_VIEWS) {
   if (view.client) await page.waitForSelector("[data-read-stamp][data-read-block]", { timeout: 60000 }).catch(() => {});
   const text = await page.evaluate(() => document.body.innerText);
 
-  // Non-greedy to the FIRST "block" after the stamp opens: several stamps name
-  // a second block further along the same line (Morpho's roster census), and a
-  // greedy match would read that one, or the word "block" in the prose.
-  // The block is a BlockRef (`f245752`), whose icon puts a line break before
-  // the number in innerText.
-  const stamp = text.match(/Chain snapshot[^\n]*?\s*(?:block\s*)?(\d[\d,]{4,})/);
+  // The heading's block (sub-page-header.tsx).
+  const heading = page.locator("header [data-block-ref]");
+  const stamp = (await heading.count()) ? ((await heading.first().textContent()) ?? "").match(/(\d[\d,]{4,})/) : null;
   // A migrated product page (ui-jobs 549/550) states the time of its read,
   // "Read 10:12 UTC", with the block on the stamp's hook and in its receipt.
   const readBlock = stamp

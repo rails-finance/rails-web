@@ -105,9 +105,9 @@ if (inPart("live")) {
       '1a. the markets page carries data-skel-section="page-table"',
       html.includes('data-skel-section="page-table"'),
     );
-    const stampIdx = html.search(/chain snapshot/i);
-    const stamp = stampIdx >= 0 ? html.slice(stampIdx, stampIdx + 400) : "";
-    const stampBlock = Number((/etherscan\.io\/block\/(\d+)/.exec(stamp) ?? [])[1]);
+    // The heading's block (sub-page-header.tsx), 0 where it prints none.
+    const stamp = /<a\b[^>]*data-block-ref[^>]*>/.exec(html)?.[0] ?? "";
+    const stampBlock = Number(/etherscan\.io\/block\/(\d+)/.exec(stamp)?.[1] ?? 0);
     const gap = Math.abs(stampBlock - Number(board.blockNumber));
     check(
       "1b. the stamp names a block within 20 of the board read in the same second",
@@ -366,7 +366,8 @@ if (inPart("fixtures")) {
     if (
       check(
         "5b. liquidated: the Lifetime flows open their modal",
-        await openModalIn(page.locator(STANDING).first(), page),
+        // "Learn more" stands beside the copy button where the text is in the summary.
+        await openModalIn(page.locator(`${STANDING}, [data-standing-learn]`), page),
       )
     )
       await checkModal("the Lifetime flows", await readModalLinks(page), { fetches: inPart("live") });
