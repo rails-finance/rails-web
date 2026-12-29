@@ -3198,6 +3198,20 @@ table.dt-stacked.dt-compact {
     border-inline: 0;
     border-radius: 0;
   }
+  /* The row a finger is on, its page then opening (phone-scroll.tsx), takes the hover
+     fill from edge to edge, in place of the browser's own flash. */
+  .dt-phone-scroll [data-row-cover],
+  .dt-phone-scroll [data-row-link] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  table.dt-scroll > tbody > tr[data-pressed] > *::before {
+    background-color: var(--surface-row-hover);
+    transition: none;
+  }
+  table.dt-scroll > tbody > tr[data-pressed] > *,
+  table.dt-scroll > tbody > tr:has(+ tr[data-pressed]) > :is(td, th) {
+    border-bottom-color: transparent;
+  }
   .dt-phone-pin {
     position: sticky;
     left: 0;
@@ -3222,11 +3236,11 @@ table.dt-stacked.dt-compact {
   .dt-phone-scroll[data-more]::after {
     opacity: 1;
   }
-  /* An open tip stands over the pinned column and the fade. */
+  /* An open tip stands over the pinned column and the fade, and a pressed row's fill has none. */
   .dt-phone-scroll :is(.dt-phone-pin, [data-reveal-tip]):has([data-reveal-tip-bubble]) {
     z-index: 30;
   }
-  .dt-phone-scroll:has([data-reveal-tip-bubble])::after {
+  .dt-phone-scroll:is([data-pressing], :has([data-reveal-tip-bubble]))::after {
     opacity: 0;
   }
 }
