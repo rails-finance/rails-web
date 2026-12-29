@@ -96,7 +96,7 @@ export function LatestPrices({
    *  keeps its height when the prices land: the button overhangs its line,
    *  by no more than the gap to the next where the row wraps. Its values
    *  stand the bar's gap apart, the button's glyph included. On a phone they
-   *  are the bar's own flex items, so its values wrap as one row, and the
+   *  are the bar's flex items, so its values wrap as one row, and the
    *  panel hangs from the bar, which is `relative` there. */
   oneLine?: boolean;
   /** The prices are still being read: with no asset to list, a bar stands in
