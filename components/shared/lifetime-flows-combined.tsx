@@ -2126,8 +2126,10 @@ function StripSlider({
   };
   const pressX = useRef<number | null>(null);
   const dragged = useRef(false);
-  /** The press began on a figure's tag. */
+  /** The press began on a figure's tag, and has moved too far for a click. */
   const onTag = useRef(false);
+  const strayed = useRef(false);
+  const pressY = useRef(0);
   const [grabbing, setGrabbing] = useState(false);
   // Fingers down: a second one is a pinch (the chart's zoom), which ends the
   // drag where it stands and freezes nothing.
@@ -2148,7 +2150,19 @@ function StripSlider({
     const t = setInterval(() => edgeStep.current(), 80);
     return () => clearInterval(t);
   }, [grabbing, edge]);
+  /** The press no longer moves the focus, so the arrow keys are given it. */
+  const focusSlider = (el: HTMLElement) => {
+    const slider = mirror ? el.closest("[data-pane-charts]")?.querySelector<HTMLElement>("[data-flow-strip]") : el;
+    if (!slider) return;
+    // A focus a press gave draws no ring until a key is used: a browser
+    // counts any focus given from code as the keyboard's.
+    slider.setAttribute("data-pressed", "");
+    slider.focus({ preventScroll: true });
+  };
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    // A finger's drag ends in no click, so each press starts from nothing.
+    onTag.current = false;
+    strayed.current = false;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // A press on the tip is the tip's (its asset list, its toggle, its
     // receipts), not the strip's.
@@ -2168,6 +2182,7 @@ function StripSlider({
     if (i == null) return;
     dragging.current = true;
     pressX.current = e.clientX;
+    pressY.current = e.clientY;
     dragged.current = false;
     if (hand === "read") return;
     // Held by the tag until the press drags, so a click stays the tag's.
@@ -2176,16 +2191,22 @@ function StripSlider({
     if (!freeze && !(hand && e.pointerType === "touch")) onPick(i);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!dragging.current || hand === "read") return;
+    if (!dragging.current) return;
+    // A finger tapping a small tag moves more than a pointer clicking it.
+    const slack = onTag.current ? (e.pointerType === "touch" ? 8 : 5) : freeze ? 5 : 0;
+    if (Math.hypot(e.clientX - (pressX.current ?? e.clientX), e.clientY - pressY.current) >= slack)
+      strayed.current = true;
+    if (hand === "read") return;
     if (hand && e.pointerType === "touch" && !dragged.current && Math.abs(e.clientX - (pressX.current ?? 0)) < 6)
       return;
     lastX.current = e.clientX;
     const i = nearest(e.clientX);
     if (i == null) return;
-    // A finger tapping a small tag moves more than a pointer clicking it.
-    const slack = onTag.current ? (e.pointerType === "touch" ? 8 : 5) : freeze ? 5 : 0;
     if (!dragged.current && Math.abs(e.clientX - (pressX.current ?? e.clientX)) < slack) return;
-    if (onTag.current && !dragged.current) e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (onTag.current && !dragged.current) {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      focusSlider(e.currentTarget);
+    }
     // The hand closes only once the press drags: at rest the strip shows a
     // crosshair (Miles, 1 Oct 2026).
     if (!dragged.current) setGrabbing(true);
@@ -2258,14 +2279,10 @@ function StripSlider({
       className={`relative mt-0.5 ${grabbing ? "cursor-grabbing" : "cursor-crosshair"} ${hand ? "touch-pan-y" : "touch-none"} select-none rounded-md outline-none not-data-pressed:focus-visible:ring-2 focus-visible:ring-rb-400`}
       onMouseDown={(e) => {
         if (!holdSelection(e)) return;
-        // The press no longer moves the focus, so the arrow keys are given it.
-        const el = e.currentTarget;
-        const slider = mirror ? el.closest("[data-pane-charts]")?.querySelector<HTMLElement>("[data-flow-strip]") : el;
-        if (!slider) return;
-        // A focus a press gave draws no ring until a key is used: a browser
-        // counts any focus given from code as the keyboard's.
-        slider.setAttribute("data-pressed", "");
-        slider.focus({ preventScroll: true });
+        // A tag's figure keeps the focus its press gives, and Enter opens it again.
+        const figure = (e.target as Element).closest<HTMLElement>("[data-flow-scale-label] [data-prov-pickable]");
+        if (figure) figure.focus({ preventScroll: true });
+        else focusSlider(e.currentTarget);
       }}
       onPointerDown={onDown}
       onPointerMove={onMove}
@@ -2277,8 +2294,7 @@ function StripSlider({
       }}
       onClickCapture={(e) => {
         // The end of a drag from a tag is no click on it.
-        if (!onTag.current || !dragged.current || e.detail === 0) return;
-        onTag.current = false;
+        if (!onTag.current || !strayed.current || e.detail === 0) return;
         e.stopPropagation();
         e.preventDefault();
       }}
