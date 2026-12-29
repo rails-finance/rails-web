@@ -631,7 +631,7 @@ export function PositionsTable<T>({
                     data-prov-exempt=""
                     className={`${PHONE_CELL} ${c.flush ? "pl-0!" : ""} ${i === phone.length - 1 ? "pr-4" : ""}`}
                   >
-                    {c.cell({ row, owner, status, past, at, movedAt, alone, recorded })}
+                    {c.cell({ row, owner, opens: href != null, status, past, at, movedAt, alone, recorded })}
                   </DataTableCell>
                 ))}
                 {parts.sides.map((side, i) => (

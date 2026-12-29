@@ -175,10 +175,12 @@ const headings = () => ({
   heads: [...document.querySelectorAll("[data-dt-frame] thead th")]
     .filter((e) => e.checkVisibility())
     .map((e) => ({
-      col: e.dataset.phoneCol ?? e.innerText.replace(/[▲▼]/, "").trim(),
+      col: e.dataset.phoneCol ?? e.innerText.trim(),
       width: e.getBoundingClientRect().width,
       sort: e.getAttribute("aria-sort"),
       press: e.querySelector("button")?.offsetHeight ?? 0,
+      shows: e.querySelector("[data-heading-sort]")?.dataset.headingSort ?? null,
+      arrow: e.querySelector("[data-heading-sort] > svg:last-child")?.getBoundingClientRect().width ?? 0,
     })),
 });
 
@@ -200,6 +202,10 @@ test("a heading sorts by its column's figure, and nothing moves", async (t) => {
       const sorts = rest.heads.filter((h) => h.press);
       assert.ok(sorts.length > 0, `${name} ${width}: no heading sorts`);
       assert.ok(rest.heads.every((h) => !h.sort));
+      for (const h of rest.heads) {
+        assert.equal(h.shows, h.press ? "none" : null, `${name} ${width}: ${h.col} at rest`);
+        assert.equal(h.arrow, h.press ? 12 : 0, `${name} ${width}: ${h.col} has an arrow only where it sorts`);
+      }
       assert.equal(rest.over, 0, `${name} ${width}: the page is as wide as the screen`);
       if (width === 390)
         assert.ok(
@@ -216,10 +222,16 @@ test("a heading sorts by its column's figure, and nothing moves", async (t) => {
           assert.equal(now.sorted.order, order, place);
           assert.equal(now.at, at, `${place}: the sideways place`);
           const marked = now.heads.filter((h) => h.sort);
-          assert.equal(marked.length, 1, `${place}: one heading has the caret`);
+          assert.equal(marked.length, 1, `${place}: one heading states the sort`);
           // An amount's heading and its dollars' set one sort.
           assert.equal(marked[0].col.replace("-usd", ""), col.replace("-usd", ""), place);
           assert.equal(marked[0].sort, `${order}ending`, place);
+          // Polaris offers its dollars or its tokens, never both as here.
+          if (name !== "polaris")
+            assert.ok(!marked[0].col.endsWith("-usd"), `${place}: the amount's heading states it`);
+          // The heading pressed shows the sort, and so does the amount's.
+          for (const c of [col, marked[0].col])
+            assert.equal(now.heads.find((h) => h.col === c).shows, order, `${place}: ${c} shows it`);
           assert.deepEqual(
             now.heads.map((h) => h.width),
             rest.heads.map((h) => h.width),
@@ -229,4 +241,103 @@ test("a heading sorts by its column's figure, and nothing moves", async (t) => {
       }
     }
   }
+});
+
+test("a finger's press on a row answers, and a swipe or a scroll does not", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("Chromium does not start here");
+  t.after(() => browser.close());
+  const [css, js] = await Promise.all([stylesheet(["../components/shared"]), bundle("positions-table-phone.dom.tsx")]);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+  const { page } = await openPage(browser, { html, js, viewport: { width: 390, height: 844 } });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const touch = (type, x, y) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x == null ? [] : [{ x, y }] });
+  await page.evaluate(() => {
+    window.probe.render("aave-v3");
+    document.body.style.minHeight = "3000px";
+    // The page a tap opens never comes.
+    document.addEventListener("click", (e) => e.preventDefault());
+    window.marks = 0;
+    new MutationObserver((l) => {
+      window.marks += l.filter((m) => m.target.hasAttribute("data-pressed")).length;
+    }).observe(document.querySelector("tbody"), {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-pressed"],
+    });
+  });
+  // The address: a cell with no press of its own.
+  const X = 120;
+  const pressed = () => page.locator("tr[data-pressed]").count();
+  const at = await page.evaluate(() => {
+    const row = document.querySelectorAll("tbody > tr")[1].getBoundingClientRect();
+    return row.top + row.height / 2;
+  });
+
+  for (const [dx, dy] of [
+    [-18, 0],
+    [0, -18],
+  ]) {
+    await touch("touchStart", X, at);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", X + (dx * i) / 2, at + dy * i);
+    await touch("touchEnd");
+    await page.waitForTimeout(450);
+    assert.equal(await page.evaluate(() => window.marks), 0, "a moving finger marks no row");
+  }
+  await page.evaluate(() => {
+    document.querySelector("[data-dt-frame]").scrollLeft = 0;
+    window.scrollTo(0, 0);
+  });
+
+  // A finger at rest: every cell shown takes the fill, the pinned one with them.
+  await touch("touchStart", X, at);
+  await page.waitForTimeout(200);
+  const fills = await page.evaluate(() =>
+    [...document.querySelector("tr[data-pressed]").children]
+      .filter((e) => e.checkVisibility())
+      .map((e) => getComputedStyle(e, "::before").backgroundColor),
+  );
+  assert.equal(new Set(fills).size, 1);
+  assert.notEqual(fills[0], "rgba(0, 0, 0, 0)");
+  // Lifted, it keeps the fill while the page is on its way.
+  await touch("touchEnd");
+  await page.waitForTimeout(800);
+  assert.equal(await pressed(), 1, "the row waits for its page");
+  // Brought back from the browser's memory, the page has no row filled.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  assert.equal(await pressed(), 0);
+
+  // A finger that rested and then moves is a scroll, and the row lets go.
+  await touch("touchStart", X, at);
+  await page.waitForTimeout(200);
+  assert.equal(await pressed(), 1);
+  for (let i = 1; i <= 4; i++) await touch("touchMove", X - i * 9, at);
+  assert.equal(await pressed(), 0);
+  await touch("touchEnd");
+  await page.evaluate(() => (document.querySelector("[data-dt-frame]").scrollLeft = 0));
+
+  // An asset's icon opens its words and no row.
+  const icon = await page.evaluate(() => {
+    const r = document
+      .querySelectorAll("tbody > tr")[1]
+      .querySelector("[data-phone-col=supplied] [data-reveal-tip]")
+      .getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  });
+  await touch("touchStart", ...icon);
+  await touch("touchEnd");
+  await page.waitForSelector("[data-reveal-tip-bubble]");
+  assert.equal(await pressed(), 0);
+
+  // A row is one link to a screen reader, and the arrow is not said.
+  const said = await page.evaluate(() => {
+    const row = document.querySelectorAll("tbody > tr")[1];
+    return {
+      links: [...row.querySelectorAll("a")].filter((a) => a.checkVisibility() && !a.closest("[aria-hidden]")).length,
+      arrows: [...row.querySelectorAll("[data-row-opens]")].filter((e) => e.closest("[aria-hidden]")).length,
+    };
+  });
+  assert.deepEqual(said, { links: 1, arrows: 1 });
 });
