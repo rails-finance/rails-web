@@ -27,7 +27,7 @@ async function copyOf(name, cut, as = name) {
   return { md: await copy(as, { wallet, tail }), tail };
 }
 
-for (const name of ["sample", "shortfall", "closed", "reopened", "unpriced"])
+for (const name of ["sample", "shortfall", "closed", "reopened", "unpriced", "no-price"])
   test(`${name}: under the overview, the newest events carry their sentences`, opts, async () => {
     const { md, tail } = await copyOf(name);
     assert.equal(told(md).length, 20);

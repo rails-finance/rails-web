@@ -1082,6 +1082,16 @@ function mwView(o = {}) {
 // 1,179.46 USDC + 3,016.11 USDT × $0.99964 = $4,194.48 owed.
 const MW_COLL = 1.1327692491659564 * 2693.39 + 0.032385076874509054 * 85020.99107764;
 const MW_DEBT = 1179.459222 + 3016.112004 * 0.99964;
+/** An entered supply the oracle gives no price, as the reader answers it. */
+const MW_UNPRICED = {
+  markets: [{ entered: true, supplyUnderlying: 1, borrowUnderlying: 0, priceUsd: null }],
+  liquidityUsd: null,
+  shortfallUsd: null,
+  collateralValueUsd: null,
+  collateralCapacityUsd: null,
+  healthFactor: null,
+  gap: { kind: "no-price", symbols: ["WETH"] },
+};
 const mwChain = {
   wallet: "0x33a7ec1055edd4cc35ef289156c7a7a078043474",
   blockNumber: 26_099_776,
@@ -1829,7 +1839,7 @@ process.stdout.write(
     }),
     mwUnpriced: mw(mwView(), {
       ...mwChain,
-      markets: [{ entered: true, supplyUnderlying: 1, borrowUnderlying: 0, priceUsd: null }],
+      ...MW_UNPRICED,
     }),
     compoundUnpriced: compound(
       compoundView(),
@@ -1851,7 +1861,7 @@ process.stdout.write(
     }),
     mwUnpricedNoDebt: mw(mwView({ borrows: [], peakBorrows: [] }), {
       ...mwChain,
-      markets: [{ entered: true, supplyUnderlying: 1, borrowUnderlying: 0, priceUsd: null }],
+      ...MW_UNPRICED,
       debtValueUsd: 0,
       healthFactor: null,
     }),
@@ -2040,7 +2050,7 @@ process.stdout.write(
     }),
     mwRepaid: mw(mwView(), {
       ...mwChain,
-      markets: [{ entered: true, supplyUnderlying: 1, borrowUnderlying: 0, priceUsd: null }],
+      ...MW_UNPRICED,
       debtValueUsd: 0,
       healthFactor: null,
     }),
