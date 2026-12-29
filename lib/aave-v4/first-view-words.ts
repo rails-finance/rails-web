@@ -3,6 +3,7 @@
 // collateral back every debt on it.
 
 import type { AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { LIQUIDATION_WORDS } from "@/lib/shared/liquidation-words";
 
 const GLANCE = "The collateral's value in blue and the debt in green, on one scale, at the spoke oracle's prices.";
 const LAST = "since it last started from nothing";
@@ -55,9 +56,6 @@ export const aaveV4FirstViewWords = (spoke: string) =>
     earnedTip: `The interest the position's supplies earned between its events ${LAST}, in dollars at the spoke oracle's price at each event, added up over every asset.`,
     seized: "Collateral seized",
     seizedTip: `The collateral the position's liquidations took ${LAST}, in dollars at the spoke oracle's price at each liquidation, added up over every asset.`,
-    endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
-    liquidatedOn: (date: string) => `It was last liquidated on ${date}.`,
-    liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
-    liquidatedBefore: (date: string) => `It was liquidated on ${date}, before it last started from nothing.`,
+    ...LIQUIDATION_WORDS,
     unpriced: "An event behind this figure has no on-chain price, so it is not shown.",
   }) as const satisfies AaveFamilyFirstViewWords & Record<string, unknown>;

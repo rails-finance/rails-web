@@ -54,7 +54,7 @@ import { HeadingSearch, type HeadingSearchProps } from "@/components/shared/data
 import Link from "next/link";
 import { ListLink } from "@/components/shared/list-link";
 import { createPortal } from "react-dom";
-import { Check, ChevronRight, EllipsisVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, EllipsisVertical } from "lucide-react";
 import {
   createContext,
   useContext,
@@ -188,8 +188,10 @@ export function DataTableBody({ className, children }: { className?: string; chi
   );
 }
 
-/** A sort control for a header: the label and the direction's caret. Used by
- *  `DataTableHeader`, and alone where one header sorts two keys. */
+/** A sort control for a header: the label and an arrow, faint until its key is
+ *  the sort, then dark and pointing the sort's way. The arrow's room is the
+ *  same either way, so no column moves. Used by `DataTableHeader`, and alone
+ *  where one header sorts two keys. */
 export function DataTableSortButton({
   label,
   dir,
@@ -205,20 +207,25 @@ export function DataTableSortButton({
   /** The id of text that says how the column sorts, read with the button. */
   describedBy?: string;
 }) {
+  const Arrow = dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <button
       type="button"
       onClick={onSort}
       aria-label={ariaLabel}
       aria-describedby={describedBy}
-      className={`inline-flex cursor-pointer items-center gap-1 rounded-sm focus-ring hover:text-foreground ${
-        dir ? "text-foreground" : ""
+      data-heading-sort={dir ?? "none"}
+      className={`group/sort inline-flex cursor-pointer items-center gap-1 rounded-sm focus-ring hover:text-foreground active:text-foreground ${
+        dir ? "text-foreground" : "text-foreground/75"
       }`}
     >
       {label}
-      <span aria-hidden className={`text-[10px] ${dir ? "" : "invisible"}`}>
-        {dir === "asc" ? "▲" : "▼"}
-      </span>
+      <Arrow
+        aria-hidden
+        size={12}
+        strokeWidth={dir ? 3 : 2.25}
+        className={`shrink-0 group-active/sort:opacity-100 ${dir ? "" : "opacity-45"}`}
+      />
     </button>
   );
 }
@@ -335,8 +342,23 @@ export function DataTableRow({
   );
 }
 
-/** The row's one focusable link, in foreground (the row's border is its cue).
- *  It never prefetches (`ListLink`). */
+/** The arrow after the name of a row that opens a page, where no pointer
+ *  hovers to say so: in the phone's scrolling table (`shown`), and on every
+ *  other table under sm (`.dt-row-opens`). */
+export function RowOpens({ shown = false }: { shown?: boolean }) {
+  return (
+    <ChevronRight
+      aria-hidden
+      size={14}
+      strokeWidth={2.25}
+      className={`shrink-0 text-rb-500/70 ${shown ? "" : "dt-row-opens"}`}
+      data-row-opens=""
+    />
+  );
+}
+
+/** The row's one focusable link, in foreground (the row's border is its cue,
+ *  and on a phone the arrow after its name). It never prefetches (`ListLink`). */
 export function DataTableRowLink({
   href,
   className = "",
@@ -349,6 +371,7 @@ export function DataTableRowLink({
   return (
     <ListLink href={href} data-row-link="" className={`text-foreground outline-none ${className}`} {...rest}>
       {children}
+      <RowOpens />
     </ListLink>
   );
 }

@@ -3,6 +3,7 @@
 // enters as collateral set its credit limit, each up to its collateral factor.
 
 import type { AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { LIQUIDATION_WORDS } from "@/lib/shared/liquidation-words";
 
 const GLANCE =
   "The supplies entered as collateral in blue and the debt in green, on one scale, at Moonwell's oracle prices.";
@@ -45,9 +46,6 @@ export const MOONWELL_FIRST_VIEW = {
   seized: "Collateral seized",
   seizedTip:
     "The supplies the account's liquidations took since it last started from nothing, in dollars at Moonwell's oracle price at each liquidation, added up over every market.",
-  endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
-  liquidatedOn: (date: string) => `It was last liquidated on ${date}.`,
-  liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
-  liquidatedBefore: (date: string) => `It was liquidated on ${date}, before it last started from nothing.`,
+  ...LIQUIDATION_WORDS,
   unpriced: "An event behind this figure has no oracle price, so it is not shown.",
 } as const satisfies AaveFamilyFirstViewWords & Record<string, unknown>;

@@ -176,7 +176,7 @@ placeholders:
   seizures:
     rounding: text
     means: |-
-      how often liquidators seized collateral (3 times, at least once)
+      how often liquidators seized collateral, with the day of the last one where it is known (3 times, last on 6 Apr 2025; at least once)
   peak_coll:
     rounding: morpho_amount
     means: |-

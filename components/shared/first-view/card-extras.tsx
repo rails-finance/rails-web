@@ -31,6 +31,7 @@ import {
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
 import { pricedAtText } from "@/lib/shared/against-holding";
+import type { LiquidationWords } from "@/lib/shared/liquidation-words";
 
 /** A figure the overview states: the card's head or panel row by its id,
  *  or the first of several the card draws one of ("liquidates-at" or
@@ -389,7 +390,8 @@ export function liquidationNote(
     open: boolean;
     owes: boolean;
     everLiquidated: boolean;
-    liquidationCount: number;
+    /** How many times in all; null, or 0, where it is not known. */
+    liquidationCount: number | null;
     liquidations?: readonly { at: number }[];
     /** Whether the outcome reads Liquidated. Given, a closed position whose
      *  lives are not known has its liquidations told here where the outcome
@@ -397,22 +399,23 @@ export function liquidationNote(
     outcomeLiquidated?: boolean;
   },
   life: { from: number } | null,
-  words: {
-    endedBorrowing: (date: string) => string;
-    liquidatedOn: (date: string) => string;
-    liquidatedTimes: (n: number) => string;
-    liquidatedBefore: (date: string) => string;
-  },
+  words: LiquidationWords,
 ): string | null {
   if (!p.everLiquidated) return null;
   const dates = (p.liquidations ?? []).map((l) => l.at);
   const last = dates.at(-1);
+  // The index can be a row behind the page's.
+  const n = p.liquidationCount ? Math.max(p.liquidationCount, dates.length) : null;
   if (p.open) {
-    if (last == null) return words.liquidatedTimes(Math.max(1, p.liquidationCount));
-    return p.owes ? words.liquidatedOn(formatDate(last)) : words.endedBorrowing(formatDate(last));
+    if (last == null) return n != null ? words.liquidatedTimes(n) : null;
+    return (p.owes ? words.liquidatedOn : words.endedBorrowing)(formatDate(last), n);
   }
   // Closed: a liquidation inside the last life is the outcome's.
-  if (!life) return p.outcomeLiquidated === false ? words.liquidatedTimes(Math.max(1, p.liquidationCount)) : null;
+  if (!life) {
+    if (p.outcomeLiquidated !== false) return null;
+    if (n != null) return words.liquidatedTimes(n);
+    return last != null ? words.liquidatedOn(formatDate(last), null) : null;
+  }
   const earlier = dates.filter((at) => at < life.from).at(-1);
   return earlier != null ? words.liquidatedBefore(formatDate(earlier)) : null;
 }
