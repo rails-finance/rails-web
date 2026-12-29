@@ -192,7 +192,9 @@ test("the reading a browser keeps stands from the first paint, so the prices do 
     stylesheet(["../components/shared", "../components/wallet"]),
     bundle("price-line.dom.tsx"),
   ]);
-  const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+  // The icons are refused here, and the server's markup has no script to put a
+  // letter in their place: their names, on two lines, take no room.
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css} img{font-size:0}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
   const { page } = await openPage(browser, { html, js, viewport: { width: 390, height: 844 } });
   const at = () =>
     page.evaluate(() => ({
