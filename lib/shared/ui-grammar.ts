@@ -79,10 +79,10 @@ export const PAGE_BUTTON_HOVER = "hover:bg-[var(--page-button)] hover:text-foreg
 export const CTRL_OFF = `text-rb-500 ${PAGE_BUTTON_HOVER}`;
 
 /** An idle in-place control that rests on a fill (a section's Show and Hide):
- *  a step past the page buttons' fill on hover, which in light is the fill it
- *  rests on. */
+ *  the step buttons' fill at rest, their tone up on hover, and body ink, since
+ *  muted ink on that fill is under 4.5:1. */
 export const CTRL_FILLED =
-  "bg-sunken text-rb-500 hover:bg-rb-300 hover:text-foreground dark:hover:bg-[var(--page-button)]";
+  "bg-[var(--page-button)] text-ink-body hover:bg-rb-300 hover:text-foreground dark:hover:bg-rb-500/50";
 
 /** Engaged/open in-place control: holds the same soft fill CTRL_OFF shows on
  * hover, so an open control simply looks "hovered" for as long as it's engaged. */
