@@ -19,11 +19,11 @@ import {
 import { FxOwnerOutcomeLine } from "@/components/protocol/fx/fx-loans-line";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import {
+  type CardFigure,
   cardFirstViewSlots,
+  endedOn,
   FirstViewWithReceipts,
   lifeUnread,
-  openForFigure,
-  type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
@@ -224,7 +224,7 @@ function closedFigures(
   missing: string,
 ): FirstViewFigure[] {
   const dash = (label: string, tip = missing): FirstViewFigure => ({ label, value: "—", tip });
-  if (!life) return [dash(W.openFor), dash(W.funding), ...(liquidated ? [dash(W.seized), dash(W.cleared)] : [])];
+  if (!life) return [dash(W.funding), ...(liquidated ? [dash(W.seized), dash(W.cleared)] : [])];
   const P = FX_LIFE_PROV;
   const sym = v.normalizedSymbol;
   const read = (label: string, tip: string, value: (t: FxLifeTaken) => ReactNode): FirstViewFigure =>
@@ -234,11 +234,6 @@ function closedFigures(
         ? { label, value: null, tip, pending: true }
         : dash(label, W.failed);
   return [
-    openForFigure(life, {
-      label: W.openFor,
-      tip: life.reopened ? W.openForLastTip : W.openForTip,
-      unread: W.unread,
-    }),
     read(W.funding, W.fundingTip, (t) => amount(t.funding, sym, P.funding(t.times.funding))),
     ...(life.liquidations > 0
       ? [
@@ -331,7 +326,7 @@ export function FxOverview({
       if (!told)
         return fillNodes(
           ended == null ? W.ended.closedUndated : liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
-          { market, ended: ended ?? "—" },
+          { market, ended: endedOn(ended ?? "—", null, W.openForTip) },
           NAME,
         );
       const text = told.endedByLiquidation
@@ -339,13 +334,15 @@ export function FxOverview({
         : liquidated
           ? W.ended.liquidatedThenClosed
           : W.ended.closed;
+      const on = (day: string) =>
+        endedOn(day, told, told.reopened ? W.openForLastTip : W.openForTip, told.reopened && W.lastOpening);
+      const liquidatedOn = told.liquidatedAt ? formatDate(told.liquidatedAt) : "—";
       return fillNodes(
         told.reopened ? W.sinceReopened(text, told.from > 0) : text,
         {
           market,
-          ended: told.to ? formatDate(told.to) : "—",
-          liquidated: told.liquidatedAt ? formatDate(told.liquidatedAt) : "—",
-          opened: formatDate(told.from),
+          ended: on(told.to ? formatDate(told.to) : "—"),
+          liquidated: told.endedByLiquidation ? on(liquidatedOn) : liquidatedOn,
           coll: told.peakCollateral != null ? said(told.peakCollateral, v.normalizedSymbol) : W.unstated,
           debt: told.peakDebt != null ? said(told.peakDebt, DEBT) : W.unstated,
         },

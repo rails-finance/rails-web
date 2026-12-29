@@ -8,7 +8,8 @@ import { SavePositionRow } from "@/components/shared/saved-items";
 import type { ReactNode } from "react";
 import { useLiquityV1Trove, type LiquityV1TroveSeed } from "@/hooks/useLiquityV1Trove";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
-import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { DetailMenu } from "@/components/shared/position-card";
 import { PositionPage, type PositionTimeline } from "@/components/shared/position-page/position-page";
@@ -202,7 +203,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
             priceUsd={priceNow}
             endedBy={t.endedBy}
             ownerOutcome={t.ownerOutcome}
-            priceAssets={closing?.assets ?? assets}
+            priceAssets={closed ? (closing?.assets ?? []) : assets}
             {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
             readBlock={chain?.blockNumber ?? null}
             readAt={blockTimeOf(chain)}

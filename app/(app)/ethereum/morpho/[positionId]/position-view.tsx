@@ -50,7 +50,8 @@ import { fetchMorphoPosition, type MorphoChainPositionResponse } from "@/lib/api
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
-import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import { morphoTrail } from "@/components/protocol/morpho/morpho-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oraclePriceProv } from "@/lib/morpho/position-provenance";

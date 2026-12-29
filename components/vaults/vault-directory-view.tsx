@@ -63,7 +63,6 @@ export function VaultDirectoryView({
       <ProvSection scope={ROSTER_SCOPE} as="div">
         <VaultRoster
           initialSearch={initialSearch}
-          readTime={readBy?.blockTime}
           vaults={vaults}
           yieldOf={(v) => yields[v.address]}
           kindOf={(v) => v.releaseLabel}
@@ -77,7 +76,6 @@ export function VaultDirectoryView({
           receiptsOf={(v) => metaMorphoRowReceipts({ ...coords, chainId }, v)}
           hooksOf={(v) => ({ "data-family": v.release ?? "" })}
           emptyCountProv={(count) => vaultDirectoryEmptyCountProv(coords, count, catalogSize)}
-          head={{ drawer: null }}
         />
       </ProvSection>
     </>

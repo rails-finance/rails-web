@@ -49,10 +49,8 @@ import { whenRead } from "@/lib/shared/read-digits";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import type { FrankencoinSystemChainResponse } from "@/lib/sources/chain/frankencoin-system";
 import type { FrankencoinBook } from "@/lib/sources/api/frankencoin-system-book";
-import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
 import { AmountText } from "@/components/shared/amount-text";
-import { BlockRef } from "@/components/shared/block-ref";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 
 const dateOf = (unix: number): string => formatDate(unix);
@@ -392,12 +390,10 @@ export function FrankencoinSystemView({ data, book }: { data: FrankencoinSystemC
 }
 
 /** The page header's live-read stamp — the block every chain figure was read at. */
-export function FrankencoinSystemStamp({ data }: { data: FrankencoinSystemChainResponse }) {
+export function FrankencoinSystemNote({ data }: { data: FrankencoinSystemChainResponse }) {
   if (data.chainStale || data.blockNumber === 0) return null;
   return (
     <p className="mt-2 text-[11px] text-rb-500">
-      Chain snapshot · <BlockRef block={data.blockNumber} chainId={MAINNET_CHAIN_ID} />
-      {" · "}
       <AmountText value={data.zchfSupply} format="compact" /> ZCHF outstanding against{" "}
       {whenRead(data.reserveBalance, (n) => (
         <AmountText value={n} format="compact" />

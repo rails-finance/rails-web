@@ -25,12 +25,13 @@ import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import {
   cardFirstViewSlots,
+  LAST_OPENING,
+  endedOn,
   FirstViewWithReceipts,
   lastLifePeaks,
   lifePending,
   lifeUnread,
   liquidationNote,
-  openForFigure,
   NO_FIGURE_WHY,
   roomForAllTime,
   wholeHistoryPeaks,
@@ -44,7 +45,7 @@ import {
   type FirstViewHeadline,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
@@ -168,7 +169,6 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
   const absorbed = v.everLiquidated;
   if (!life)
     return [
-      dash(W.openFor, W.unread),
       ...(v.peak.borrowedBase > 0 ? [dash(W.paid, W.unread)] : []),
       ...(v.peak.lentBase > 0 ? [dash(W.earned, W.unread)] : []),
       ...(absorbed ? [dash(W.seized, W.unread), dash(W.cleared, W.unread)] : []),
@@ -182,9 +182,6 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
   ): FirstViewFigure =>
     n == null ? dash(label, W.interestUnstated) : { label, value: amount(n, sym, info, digits), tip };
   return [
-    life.to == null
-      ? dash(W.openFor, W.dustLeft)
-      : openForFigure({ from: life.from, to: life.to }, { label: W.openFor, tip: W.openForTip, unread: W.unread }),
     ...(life.borrowed
       ? [interest(W.paid, life.paid, paidProv(life.times.paid), W.paidTip(sym), life.digits.paid)]
       : []),
@@ -281,6 +278,8 @@ export interface CompoundFirstViewProps {
   /** The page's Lifetime flows (`useCompoundFlows`'s result). */
   flows: CompoundLifeFlows;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   menu: ReactNode;
   /** The page's loaded events, which a debt the read finds is looked for in. */
   history?: LoadedHistory;
@@ -292,6 +291,7 @@ export function CompoundFirstView({
   flows: loaded,
   history,
   priceAssets,
+  pricesAt,
   menu,
 }: CompoundFirstViewProps) {
   const { kept, release } = useUnreadAtShow(
@@ -412,8 +412,8 @@ export function CompoundFirstView({
             ? W.lastPeaks(liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread, borrowedAtPeak)
             : told?.reopened
               ? liquidated
-                ? W.ended.liquidatedLast
-                : W.ended.closedLast
+                ? W.ended.liquidatedUnread
+                : W.ended.closedUnread
               : liquidated
                 ? W.ended.liquidated
                 : borrowedAtPeak
@@ -422,8 +422,10 @@ export function CompoundFirstView({
         ),
         {
           market: v.marketLabel,
-          opened: last ? formatDate(last.from) : "—",
-          ended: closedAt != null ? formatDate(closedAt) : (ended ?? "—"),
+          ended: ((day: string) =>
+            reading && !life ? day : endedOn(day, life, W.openForTip, life?.reopened && LAST_OPENING))(
+            closedAt != null ? formatDate(closedAt) : (ended ?? "—"),
+          ),
           liquidated: absorbedAt != null ? formatDate(absorbedAt) : "—",
           coll: said["peak-collateral"] ?? coll,
           debt: said["peak-debt"] ?? debt,
@@ -433,7 +435,12 @@ export function CompoundFirstView({
     foot: {
       readBlock: chain?.blockNumber ?? null,
       readAt: blockTimeOf(chain),
-      prices: { assets: priceAssets, subject: noun },
+      prices: {
+        assets: priceAssets,
+        pending: v.status === "open" && live === null,
+        subject: noun,
+        ...(pricesAt ? { at: pricesAt } : {}),
+      },
     },
   });
   // A lender's one headline is what it supplies; the shared sentence would

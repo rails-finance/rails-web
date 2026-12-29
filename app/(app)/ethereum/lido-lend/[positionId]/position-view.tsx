@@ -7,6 +7,7 @@
 // parts are drawn by components/protocol/lido-lend/position-page.tsx.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { lidoLendClosingPrices } from "@/lib/lido-lend/closing-prices";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { lidoLendTrail } from "@/components/protocol/lido-lend/lido-lend-trail";
 import { LidoLendFirstView, LidoLendHeadingMenuRows } from "@/components/protocol/lido-lend/lido-lend-first-view";
@@ -154,15 +155,16 @@ export default function LidoLendPositionView({
   const stripAssets = useMemo<LatestPriceAsset[]>(() => {
     const C = market.collateral;
     const L = market.loan;
-    const price = live && live.market.oraclePrice > 0 ? live.market.oraclePrice : undefined;
+    const price = live && live.market.oraclePrice > 0 ? live.market.oraclePrice : null;
+    if (!live || price == null) return [];
     return [
       {
         symbol: C.symbol,
         address: C.address,
         price,
-        unit: price ? L.symbol : undefined,
+        unit: L.symbol,
         label: `${C.symbol} in ${L.symbol} (the market's oracle)`,
-        info: live && price ? headOraclePriceProv(market, live.market.blockNumber, live.market.priceRaw) : undefined,
+        info: headOraclePriceProv(market, live.market.blockNumber, live.market.priceRaw),
       },
       { symbol: L.symbol, address: L.address, label: `${L.symbol}, the market's loan asset` },
     ];
@@ -192,6 +194,8 @@ export default function LidoLendPositionView({
   const identityText = () => positionTitle("Lido Lend", named);
   const name = positionName(named).text;
   const read = liveFailed ? undefined : live;
+  const closed = position != null && !open;
+  const closing = closed ? lidoLendClosingPrices(flowRows, market) : undefined;
   return (
     <LidoLendPricesContext value={fixturePrices ?? null}>
       <LidoLendPositionPage
@@ -212,8 +216,8 @@ export default function LidoLendPositionView({
               owner={{ wallet: account, trail: lidoLendTrail(account), position: named }}
               assets={stripAssets}
               priceReason={ORACLE_USD_REASON["lido-lend"]}
-              closed={position != null && !open}
-              closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+              closed={closed}
+              closing={closing}
               tools={false}
               showPrices={false}
               showStamp={false}
@@ -226,7 +230,8 @@ export default function LidoLendPositionView({
               p={served}
               live={read}
               rows={flowRows}
-              priceAssets={stripAssets}
+              priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
+              pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
               menu={
                 <DetailMenu
                   pill={{ noun }}

@@ -58,7 +58,7 @@ export default async function PendleMarketPage({
     return (
       <div className="min-h-screen">
         <div className="py-8">
-          <SubPageHeader protocol={PROTOCOL} title={`${m.slice(0, 6)}…${m.slice(-4)}`} />
+          <SubPageHeader protocol={PROTOCOL} item title={`${m.slice(0, 6)}…${m.slice(-4)}`} />
           <PendleReadNotice failure={read} />
         </div>
       </div>

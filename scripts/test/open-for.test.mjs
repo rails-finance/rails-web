@@ -1,4 +1,4 @@
-// The receipt of a closed position's "Open for" states the one life it measures.
+// A closed position's sentence says how long it was open, with a receipt of the one life it measures (ui-jobs 1283).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { out, none } = JSON.parse(
+const out = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -23,23 +23,25 @@ const { out, none } = JSON.parse(
     .at(-1),
 );
 
-test("Open for: the receipt gives the dates the life opened and ended", () => {
+test("a closed position's day says how long it was open, and says so where the opening is not read", () => {
   assert.deepEqual(out, {
-    said: "22 months",
-    tip: "From the event that last opened it to the one that emptied it.",
+    said: "17 Nov 2025, after 22 months",
+    again: "17 Nov 2025, 22 months after it was last opened",
+    undated: "17 Nov 2025 (opening not read)",
+    day: "17 Nov 2025, after less than a day",
+    unread: "17 Nov 2025 (opening not read)",
+    notEnded: "17 Nov 2025",
+    pools: { v1: "2025, after 22 months.", stake: "2025, after 22 months.", v2: "2025, after 22 months." },
+    poolsAgain: {
+      v1: "2025, 22 months after it was last opened.",
+      stake: "2025, 22 months after it was last opened.",
+      v2: "2025, 22 months after it was last opened.",
+    },
     summary:
-      "Open for. From the event that last opened it to the one that emptied it. Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.",
+      "How long it was open. From the event that last opened it to the one that emptied it. Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.",
     inputs: [
       ["opened", "24 Jan 2024, 00:00 UTC"],
       ["emptied", "17 Nov 2025, 00:00 UTC"],
     ],
   });
-  const notEnded = "The events listed here do not show the position ending, so this figure is not shown.";
-  assert.deepEqual(
-    none.map((f) => [f.value, f.tip]),
-    [
-      ["—", "?"],
-      ["—", notEnded],
-    ],
-  );
 });

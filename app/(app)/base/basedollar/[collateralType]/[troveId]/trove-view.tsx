@@ -93,7 +93,8 @@ import {
   liquityForkRedemptionOutcome,
 } from "@/lib/shared/liquity-fork-economics-explanation";
 import { DEBT_SYMBOL } from "@/lib/basedollar/asset-catalog";
-import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import { liquityForkExports } from "@/components/protocol/liquity-fork/liquity-fork-export-menu";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { forkLiveVocab, forkReadBy } from "@/lib/shared/liquity-fork-live-provenance";

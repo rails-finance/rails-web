@@ -616,7 +616,7 @@ checkRows(p137, "137: the unpaid 1.234 fxUSD is named", /did not cover the last 
 checkRows(
   p137,
   "137: the reopened row says so",
-  /Reopened position/.test(p137.text) && /On its last loan, opened on 20 Jan 2025/.test(p137.overview),
+  /Reopened position/.test(p137.text) && /14 days\s+after its last loan was opened/.test(p137.overview),
 );
 checkAbsent(p137, "137: 'seizure is quoted' copy is gone", !/quoted in the pool/.test(p137.text + p137.overview));
 

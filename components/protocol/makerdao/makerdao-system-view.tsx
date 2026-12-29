@@ -79,9 +79,7 @@ import { decimalSub, formatExactFromString, formatTinyNonZero, formatUsdValue, s
 import { priceDigits } from "@/lib/shared/price-operand";
 import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { MakerIlkRow, MakerSystemChainResponse, MakerCeilingState } from "@/lib/sources/chain/makerdao-system";
-import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
-import { BlockRef } from "@/components/shared/block-ref";
 import { INLINE_LINK, INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 import { makerIlkHref } from "@/lib/makerdao/ilk-page";
 import { usdPrice } from "@/lib/makerdao/price-format";
@@ -796,15 +794,5 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
 
       <ProvenanceInfoTabs className="mt-6" />
     </ProvReceiptsScope>
-  );
-}
-
-/** The header's block stamp — rendered by the page, beside the title. */
-export function MakerSystemStamp({ data }: { data: MakerSystemChainResponse }) {
-  if (data.chainStale || data.blockNumber === 0) return null;
-  return (
-    <p className="mt-2 text-[11px] text-rb-500">
-      Chain snapshot · <BlockRef block={data.blockNumber} chainId={MAINNET_CHAIN_ID} />
-    </p>
   );
 }

@@ -12,12 +12,13 @@ import type { DecimalSum } from "@/lib/utils/format";
 import type { ComponentProps, ReactNode } from "react";
 import { alchemixChip } from "@/components/protocol/alchemix/alchemix-position-card";
 import {
+  type CardFigure,
   cardFirstViewSlots,
+  LAST_OPENING,
+  endedOn,
   FirstViewWithReceipts,
   lifeUnread,
-  openForFigure,
   spanWords,
-  type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import {
@@ -26,7 +27,7 @@ import {
   type FirstViewFigure,
   type FirstViewGlance,
 } from "@/components/shared/first-view/slots";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardHead, PositionCardSlots, PositionPanelRow } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
@@ -232,11 +233,6 @@ function endedFigures(life: AlchemixLife | null, sym: string): FirstViewFigure[]
       ? { label, value: "—", tip: life ? W.unstated : W.unread }
       : { label, tip, value: receipted(n, sym, info, digits) };
   return [
-    openForFigure(life, {
-      label: W.openFor,
-      tip: life?.reopenedAfter != null ? W.openForLastTip : W.openForTip,
-      unread: W.unread,
-    }),
     row(W.minted, W.mintedTip, life?.minted, P.minted(life?.times.minted ?? []), life?.digits.minted),
     row(W.paid, W.paidTip, life?.paid, P.paid(life?.times.paid ?? []), life?.digits.paid),
     // The note tells the redemptions of a position that was liquidated.
@@ -258,6 +254,8 @@ export interface AlchemixFirstViewProps {
   /** Unix seconds: the live read's time, else the newest row's. */
   now: number;
   priceAssets: LatestPriceAsset[];
+  /** Set on a closed position: its closing block, where `priceAssets` stood. */
+  pricesAt?: PricesAt;
   priceReason: string | undefined;
   menu: ReactNode;
   note: ReactNode;
@@ -273,6 +271,7 @@ export function AlchemixFirstView({
   underlyingSymbol: under,
   now,
   priceAssets,
+  pricesAt,
   priceReason,
   menu,
   note,
@@ -302,7 +301,16 @@ export function AlchemixFirstView({
     liquidated: ended === "liquidated",
     endedAt: (ended === "liquidated" ? lastLiquidation : life?.to) ?? undefined,
     endedSummary: () => {
-      if (!life?.ending || life.to == null) return fillNodes(W.ended.undated, { market: sym }, NAME);
+      if (!life?.ending || life.to == null)
+        return fillNodes(life ? W.ended.undated : W.ended.unread, { market: sym }, NAME);
+      const on = (day: string) =>
+        endedOn(
+          day,
+          life,
+          life.reopenedAfter != null ? W.openForLastTip : W.openForTip,
+          life.reopenedAfter != null && LAST_OPENING,
+        );
+      const liquidatedOn = lastLiquidation != null ? formatDate(lastLiquidation) : "—";
       const text =
         life.liquidations.length > 0
           ? life.ending === "liquidated"
@@ -328,8 +336,8 @@ export function AlchemixFirstView({
                 : W.peakColl),
         {
           market: sym,
-          ended: formatDate(life.to),
-          liquidated: lastLiquidation != null ? formatDate(lastLiquidation) : "—",
+          ended: on(formatDate(life.to)),
+          liquidated: life.ending === "liquidated" ? on(liquidatedOn) : liquidatedOn,
           coll: life.peakDeposit == null ? "—" : said(life.peakDeposit, under),
           debt: said(life.peakDebt, sym),
         },
@@ -338,7 +346,12 @@ export function AlchemixFirstView({
     },
     foot: {
       readBlock: live?.asOfBlock ?? null,
-      prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN.alchemix },
+      prices: {
+        assets: priceAssets,
+        reason: priceReason,
+        subject: POSITION_NOUN.alchemix,
+        ...(pricesAt ? { at: pricesAt } : {}),
+      },
     },
   });
   if (!slots) return null;

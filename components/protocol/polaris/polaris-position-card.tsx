@@ -742,7 +742,7 @@ export function polarisCardSlots(
   }
 
   // A CDP under the minimum ratio carries its warning above the headlines. The
-  // testnet is said once, by the pill in the page heading (ProtocolIdentity).
+  // testnet is said once, by the pill in the page heading (ProtocolPageHeading).
   const notice =
     detail && !ended && v.basis === "chain" && v.icr != null && v.mcr != null && v.icr < v.mcr ? (
       <div className="notice-caution flex items-start gap-2 p-3 mb-3 text-sm text-caution-700 dark:text-caution-400">

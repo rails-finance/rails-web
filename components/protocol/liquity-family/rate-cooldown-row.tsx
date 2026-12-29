@@ -28,7 +28,7 @@ import {
   liquityRateCooldownContent,
   type LiquityForkLearnMoreParams,
 } from "@/lib/shared/learn-more-content";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { EXPLAIN_TEXT } from "@/lib/shared/ui-grammar";
 import { LIQUITY_FAMILY_TERMS, type LiquityFamilyTerms } from "@/lib/liquity/ltv";
 import { formatTimestamp } from "@/lib/shared/format-event";
 import { useChainId } from "@/lib/shared/chain-context";
@@ -256,7 +256,7 @@ export function RateCooldownBody({
       <button
         type="button"
         onClick={onLearnMore}
-        className={`cursor-pointer focus-ring rounded-sm ${INLINE_LINK}`}
+        className={`cursor-pointer focus-ring rounded-sm ${EXPLAIN_TEXT}`}
         data-rate-cooldown-learn-more=""
       >
         Learn more

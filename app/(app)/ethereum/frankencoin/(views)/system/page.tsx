@@ -17,7 +17,7 @@
 
 import {
   FrankencoinSystemView,
-  FrankencoinSystemStamp,
+  FrankencoinSystemNote,
 } from "@/components/protocol/frankencoin/frankencoin-system-view";
 import { frankencoinModal } from "@/lib/frankencoin/event-templates";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
@@ -60,7 +60,8 @@ export default async function FrankencoinSystemPage() {
           protocol={PROTOCOL}
           title="System & equity"
           learnMore={frankencoinModal("book")}
-          stamp={<FrankencoinSystemStamp data={data} />}
+          block={data.chainStale ? null : data.blockNumber}
+          note={<FrankencoinSystemNote data={data} />}
         />
 
         <AimGate keys={FOCUS_KEYS} chain={1} what="Frankencoin's system">

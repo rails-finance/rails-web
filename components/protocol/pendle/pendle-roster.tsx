@@ -476,6 +476,7 @@ export function PendleRosterTable({
       </SectionHeading>
       <div className="mt-3">
         <ListToolbar
+          oneLine
           dimensions={dimensions}
           filters={state}
           onChange={onToolbar}

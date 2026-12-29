@@ -68,7 +68,9 @@ const header = (page) =>
     const menu = [...document.querySelectorAll("[data-sections-menu] [role='menuitem']:not([data-sections-chain])")];
     return {
       identityTag: id?.tagName ?? null,
-      identityLinks: id ? id.querySelectorAll("a").length + (id.closest("a") ? 1 : 0) : -1,
+      identityLinks: id
+        ? id.querySelectorAll(":scope a:not([role='menuitem'])").length + (id.closest("a") ? 1 : 0)
+        : -1,
       entries: menu.map((a) => a.textContent.trim()),
       hrefs: menu.map((a) => a.getAttribute("href")),
       current: menu.find((a) => a.getAttribute("aria-current") === "page")?.textContent.trim() ?? null,
@@ -82,7 +84,7 @@ await go(page, "/ethereum/aave-v3/assets");
 await page.waitForSelector('[data-asset-table="protocol"]', { timeout: 120_000 });
 const h = await header(page);
 check(
-  "1a H3's name is plain text",
+  "1a H3's name opens the pages and links to none",
   h.identityTag === "SPAN" && h.identityLinks === 0,
   `${h.identityTag}, ${h.identityLinks} links`,
 );

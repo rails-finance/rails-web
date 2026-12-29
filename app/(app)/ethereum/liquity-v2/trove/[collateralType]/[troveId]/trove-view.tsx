@@ -89,7 +89,8 @@ import { troveExports } from "@/components/trove/TroveExportMenu";
 import { troveExportEvents, troveExportUnread } from "@/lib/liquity/trove-export-events";
 import { overviewMarkdown, overviewNotes } from "@/lib/shared/overview-markdown";
 import { underOverview } from "@/lib/shared/page-text";
-import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { closingPricesAt } from "@/lib/shared/closing-prices";
 import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { Provenance } from "@/components/shared/provenance";
@@ -950,7 +951,7 @@ export default function TroveView({
       againstHolding={againstHolding}
       queue={shutdown ? null : queue}
       shutDown={shutdown != null}
-      priceAssets={closing?.assets ?? stripAssets}
+      priceAssets={troveData.status !== "open" ? (closing?.assets ?? []) : stripAssets}
       {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
       priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
       menu={menu}

@@ -2,7 +2,7 @@
 // decomposed by ilk. The static `system` segment sits beside `[vaultId]`; Next
 // resolves static before dynamic, so a vault can never shadow it.
 
-import { MakerSystemView, MakerSystemStamp } from "@/components/protocol/makerdao/makerdao-system-view";
+import { MakerSystemView } from "@/components/protocol/makerdao/makerdao-system-view";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { loadMakerSystemFromChain } from "@/lib/sources/chain/makerdao-system";
 import { protocolForHref } from "@/lib/shared/protocols";
@@ -33,7 +33,7 @@ export default async function MakerSystemPage() {
   return (
     <div className="min-h-screen">
       <div className="py-8">
-        <SubPageHeader protocol={PROTOCOL} title="The Vat" stamp={<MakerSystemStamp data={data} />} />
+        <SubPageHeader protocol={PROTOCOL} title="The Vat" block={data.chainStale ? null : data.blockNumber} />
 
         {/* Focus (ui-jobs 557): the Vat counts by DAI, MKR and the collateral of
             the ilks a wallet can open a vault in (ETH as WETH). */}

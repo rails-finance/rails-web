@@ -24,6 +24,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAlchemistEvent, isAlchemixV2Event } from "@/lib/shared/types/event-shape";
 import { type AlchemixV2Event } from "@/components/protocol/alchemix/v2-event-card";
 import { linesForChain, v3PositionPath } from "@/lib/alchemix/lines";
+import { alchemixClosingPrices } from "@/lib/alchemix/closing-prices";
 import { alchemixPriceAssets, alchemixPriceReason } from "@/lib/alchemix/price-list";
 import {
   AlchemixIdentity,
@@ -419,6 +420,10 @@ export function useAlchemistPosition({
     () => alchemixPriceAssets(priceView, mytSymbol, sym, { coords, mytAddress }),
     [priceView, mytSymbol, sym, coords, mytAddress],
   );
+  const closingPrices = useMemo(
+    () => alchemixClosingPrices(alchemistEvents, flowUnder, { myt: mytSymbol, synthetic: sym }, { coords, mytAddress }),
+    [alchemistEvents, flowUnder, mytSymbol, sym, coords, mytAddress],
+  );
   const priceReason = alchemixPriceReason(priceView?.underlying?.symbol ?? null, mytSymbol, sym);
 
   // The card's slots (rails-ops TO-DO-position-card 322, 323): Deposit and
@@ -585,6 +590,8 @@ export function useAlchemistPosition({
     flowsNow,
     flowUnder,
     priceAssets,
+    /** A share's price at the newest event's block, for a closed position. */
+    closingPrices,
     priceReason,
     name,
     cardSlots,

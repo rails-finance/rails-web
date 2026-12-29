@@ -4,7 +4,7 @@ import { createContext, useState, useCallback, useContext, useEffect, useRef, ty
 import { createPortal } from "react-dom";
 import { CopyProse } from "@/components/shared/copy-prose";
 import { sentenceCase } from "@/lib/shared/sentence-case";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { EXPLAIN_TEXT, INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { provInspector } from "@/components/shared/provenance";
 import { OutArrow } from "@/components/shared/out-arrow";
 
@@ -343,7 +343,7 @@ export function LearnMoreWords({
         onClick={() => setOpen(true)}
         aria-label={`Learn more: ${content.title}`}
         aria-haspopup="dialog"
-        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${INLINE_LINK}`}
+        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${EXPLAIN_TEXT}`}
         data-anatomy={anatomy}
         data-learn-more-words=""
         // The copy leaves the control out (lib/shared/overview-markdown.ts).
@@ -387,7 +387,7 @@ export function LearnMore({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="cursor-pointer text-left text-sm text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rb-400 rounded-sm dark:text-[var(--text-link)]"
+          className={`cursor-pointer text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rb-400 rounded-sm ${EXPLAIN_TEXT}`}
           data-anatomy={anatomy ?? "T4"}
           data-event-page-learn-more=""
         >

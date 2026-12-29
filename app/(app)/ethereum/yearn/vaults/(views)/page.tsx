@@ -20,6 +20,7 @@ import { secondWait } from "@/lib/api/within-wait";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RailHeader } from "@/components/shared/rail-header";
+import { RosterHeadingStamp } from "@/components/vaults/roster-read-stamp";
 import { YearnVaultDirectoryView } from "@/components/vaults/yearn-vault-directory-view";
 import {
   yearnEthereumVaultDirectoryForReader,
@@ -66,12 +67,26 @@ export default async function YearnVaultRosterPage({ searchParams }: { searchPar
     ),
   ]);
 
+  const vaults = yearnVaultSummaries(data, census);
+
   return (
     <div className="min-h-screen">
       <div className="py-8">
         {/* The rail alone, as on IPOR Fusion's roster (ui-jobs 771); the h1 is for screen readers. */}
         <header className="mb-5" data-skel-section="page-header">
-          <RailHeader session={PROTOCOL.session} venue="subPage" />
+          <RailHeader
+            session={PROTOCOL.session}
+            venue="subPage"
+            stamp={
+              data.chainStale ? null : (
+                <RosterHeadingStamp
+                  block={data.blockNumber}
+                  at={serverReadOf(data)?.blockTime}
+                  timestamp={vaults.find((v) => v.readAt.block === data.blockNumber)?.readAt.timestamp}
+                />
+              )
+            }
+          />
           <h1 className="sr-only">Yearn V3 vaults</h1>
         </header>
 
@@ -80,7 +95,7 @@ export default async function YearnVaultRosterPage({ searchParams }: { searchPar
         <div data-roster-panel>
           <YearnVaultDirectoryView
             initialSearch={initialSearch}
-            vaults={yearnVaultSummaries(data, census)}
+            vaults={vaults}
             yields={yields}
             blockNumber={data.blockNumber}
             readBy={serverReadOf(data)}

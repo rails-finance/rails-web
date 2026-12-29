@@ -39,11 +39,11 @@ export interface FamilyFirstViewWords {
     collPeak: string;
     debtPeak: string;
     ended: string | null;
+    /** The page has read its opening. */
+    openingRead: boolean;
   }) => string;
   /** A closed Trove's four lifetime figures. */
   life: {
-    openFor: string;
-    openForTip: (opened: string, closed: string) => string;
     lastRate: string;
     lastRateTip: string;
     redemptions: string;
@@ -123,9 +123,9 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
         : `${GLANCE} The orange mark is where the ${n.ratio.ratioText} falls to ${whose} ${n.ratio.limitText}, ${limit}: there the Trove can be liquidated.`;
     },
     outcome: "Outcome",
-    endedSummary: ({ status, coll, collPeak, debtPeak, ended }) => {
+    endedSummary: ({ status, coll, collPeak, debtPeak, ended, openingRead }) => {
       const peak = `At its peak it held ${collPeak} ${coll} against ${debtPeak} ${n.debtSymbol} of debt.`;
-      const on = ended ? ` on ${ended}` : "";
+      const on = ended ? ` on ${ended}${openingRead ? "" : " (opening not read)"}` : "";
       const end =
         status === "liquidated"
           ? `was liquidated${on}`
@@ -135,8 +135,6 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       return `This Trove on ${n.protocol}${where(coll)} ${end}. ${peak}`;
     },
     life: {
-      openFor: "Open for",
-      openForTip: (opened, closed) => `From its opening on ${opened} to the event that emptied it on ${closed}.`,
       lastRate: "Last rate",
       lastRateTip: "The yearly interest rate the Trove paid before it closed.",
       redemptions: "Redemptions",

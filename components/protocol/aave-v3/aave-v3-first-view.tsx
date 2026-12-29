@@ -73,7 +73,10 @@ export function AaveV3FirstView({
   history?: LoadedHistory;
   /** The line for a closed account whose balances left as aToken transfers. */
   ended?: string | null;
-} & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
+} & Pick<
+  AaveFamilyFirstViewProps,
+  "life" | "openedAt" | "liquidations" | "priceAssets" | "pricesAt" | "menu" | "map"
+>) {
   // A read whose calls failed carries zeros.
   const chain = served && !served.chainStale ? served : null;
   const unlisted = aaveFamilyUnlistedDebts(chain, listed.v.borrows, history, listed.v.priceByAddress);

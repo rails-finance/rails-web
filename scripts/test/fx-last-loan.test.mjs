@@ -31,7 +31,10 @@ test("liquidated, funded again and closed by its owner, a position ended closed"
   assert.equal(s.image, "Closed");
   // The count beside the outcome is the whole record's.
   assert.match(s.card, /OutcomeClosed.*Liquidated 1 time/);
-  assert.match(s.says, /OutcomeClosed15 Jun 2025.*was closed on 15 Jun 2025\./);
+  assert.match(
+    s.says,
+    /OutcomeClosed15 Jun 2025.*was closed on 15 Jun 2025, less than a day after its last loan was opened\./,
+  );
   assert.match(s.says, /An earlier loan on this position was liquidated on 15 Jun 2025\./);
   assert.match(s.export, /\*\*Status:\*\* Closed\n- \*\*Earlier loans on this NFT:\*\* liquidated once, on /);
   assert.match(s.export, /the position is closed on the pool's own books/);
@@ -50,7 +53,7 @@ test("funded again and then liquidated, it ended liquidated", () => {
   assert.deepEqual(s.lastLoan, { liquidations: 1, before: null });
   assert.equal(s.image, "Liquidated");
   assert.match(s.card, /OutcomeLiquidated/);
-  assert.match(s.says, /was liquidated on 15 Jun 2025\./);
+  assert.match(s.says, /was liquidated on 15 Jun 2025, less than a day after its last loan was opened\./);
   assert.match(s.export, /\*\*Status:\*\* Closed · has been liquidated\n/);
 });
 

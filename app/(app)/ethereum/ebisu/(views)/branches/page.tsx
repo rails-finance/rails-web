@@ -11,7 +11,7 @@ import { LIQUITY_FAMILY_TERMS } from "@/lib/liquity/ltv";
 import { branchScopeKeys } from "@/lib/shared/asset-family";
 import {
   LiquityForkBranchesView,
-  LiquityForkBranchesStamp,
+  LiquityForkBranchesNote,
 } from "@/components/protocol/liquity-fork/liquity-fork-branches-view";
 import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { loadLiquityForkBranchesFromChain } from "@/lib/sources/chain/liquity-fork-branches";
@@ -51,7 +51,8 @@ export default async function EbisuBranchesPage() {
         <SubPageHeader
           protocol={PROTOCOL}
           title={branchesPageTitle(data.branches)}
-          stamp={<LiquityForkBranchesStamp data={data} />}
+          block={data.chainStale ? null : data.blockNumber}
+          note={<LiquityForkBranchesNote data={data} />}
         />
 
         <LiquityForkBranchesView

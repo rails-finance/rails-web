@@ -83,6 +83,12 @@ export const CTRL_ON = "bg-rb-100 dark:bg-rb-800 text-foreground";
  *  keeps the foreground (§3). */
 export const INPLACE_TEXT = "text-teal-700 dark:text-teal-400 hover:underline underline-offset-2";
 
+/** A text button that opens an explanation over the page ("Learn more"): the
+ *  copy icon's muted ink at rest, the foreground on hover, as a disclosure has
+ *  (rails-ops standards/control-affordances.md §3; ui-jobs 1282). Blue words
+ *  go to another page. */
+export const EXPLAIN_TEXT = "text-rb-500 hover:text-foreground";
+
 /** Engaged in-place control carrying a semantic accent (e.g. an active date
  *  filter). Teal — it's an in-place control state, which is the utility hue's
  *  job (color-grammar.md §4c); NOT a status, so not a caution/orange. */
@@ -420,6 +426,9 @@ export const NEW_HEADING = {
   /** The protocol line and the position line; each keeps its gap from the row
    *  above (`--stack-gap`) until it sticks under it. */
   what: "contents [&>*:first-child]:[--stack-gap:1.25rem] md:[&>*:first-child]:[--stack-gap:1.5rem]",
+  /** The two lines with no wallet row over them: the first is level with the
+   *  profile control. */
+  alone: "contents [&>*:first-child]:pr-14",
   protocol:
     "flex min-w-0 items-center gap-x-2.5 text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-heading md:text-[34px] md:leading-10",
   icon: "size-7 shrink-0 md:size-8",
