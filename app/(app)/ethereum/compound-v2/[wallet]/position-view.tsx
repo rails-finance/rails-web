@@ -526,6 +526,7 @@ export default function CompoundV2PositionView({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <CompoundV2PositionPage
+        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
         liveOut={!chainSettled}
         wallet={wallet}
         heading={topRow}

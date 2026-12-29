@@ -365,6 +365,7 @@ export default function DolomitePositionView({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <DolomitePositionPage
+        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
         liveOut={!chainSettled}
         owner={owner}
         accountNumber={accountNumber}

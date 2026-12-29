@@ -15,20 +15,21 @@ registerAppResolver();
 const { readAaveV3PageFixture } = await import("../../lib/aave-v3/position-page-fixture.ts");
 const { exportPageHead, readExportPage } = await import("../../lib/shared/export-page.ts");
 const { emodeChangesMissing } = await import("../../lib/aave-v3/markdown-sections.ts");
+const { fixtureStates } = await import("../../lib/aave-v3/fixture-states.ts");
 const { sentencesMarkdown } = await import("../../lib/shared/export-sentences.ts");
 const { aaveFamilySeed, NO_PLACE } = await import("../../lib/aave-v3/family-place.ts");
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/aave-v3-position-page");
-const { opts, close, copyOf: copy } = await copies("aave-v3-export.dom.tsx", "aave-v3");
+const { opts, close, copyOf: copy, eventCopyOf } = await copies("aave-v3-export.dom.tsx", "aave-v3");
 test.after(close);
 
-/** The copy of a fixture's page. `cut` changes what the page was served. */
-async function copyOf(name, cut, as = name) {
+/** What a fixture's page is served. `cut` changes it. */
+async function served(name, cut) {
   const file = path.join(DIR, `${name}.json`);
   const { wallet, market } = JSON.parse(readFileSync(file, "utf8"));
   const read = await readAaveV3PageFixture(file, wallet, market);
   const { seed, ...more } = cut?.(read) ?? {};
-  const md = await copy(as, {
+  const saved = {
     wallet: wallet.toLowerCase(),
     market,
     initialPosition: read.position,
@@ -37,8 +38,13 @@ async function copyOf(name, cut, as = name) {
     fixtureFlows: read.flows ?? undefined,
     fixtureReads: read.reads ?? undefined,
     ...more,
-  });
-  return { md, read };
+  };
+  return { saved, read };
+}
+/** The copy of a fixture's page. */
+async function copyOf(name, cut, as = name) {
+  const { saved, read } = await served(name, cut);
+  return { md: await copy(as, saved), read };
 }
 
 const NAMES = [
@@ -167,4 +173,37 @@ test("an e-mode change is told in its place, and the counts are the events'", ()
   } finally {
     Object.assign(globalThis, { document, window });
   }
+});
+
+/** The copy of the fixture's `at`th event, its position read answered or out. */
+async function eventAt(at, { read = true, ...opts } = {}) {
+  const { saved, read: page } = await served("sample");
+  const positionStates = read ? fixtureStates(page.events, page.chain, page.flows, []) : {};
+  const name = `sample-${at}${read ? "" : "-unread"}${opts.figures === false ? "-shut" : ""}`;
+  return eventCopyOf(name, { ...saved, positionStates }, page.events[at].id, { reads: read ? 2500 : 7000, ...opts });
+}
+
+test("one event's copy: the words the page's copy gives it, its figures and its Learn more", opts, async () => {
+  const page = told((await copyOf("sample")).md);
+  for (const at of [0, 6, 9]) {
+    const md = await eventAt(at);
+    assert.doesNotMatch(md, /not loaded/);
+    // The page's copy was taken before the event's read: it leaves out what the read adds.
+    const words = page[at].split("\n").filter((l) => l.startsWith("- "));
+    assert.ok(section(md, "What happened").includes(words[0].slice(0, -1)), md);
+  }
+});
+
+test("one event whose position read is out states its row's figures and no total as 0", opts, async () => {
+  const md = await eventAt(6, { read: false });
+  assert.match(md, /had not loaded every detail of this event/);
+  assert.doesNotMatch(section(md, "Figures"), /\*\* 0\b/);
+});
+
+test("one event whose Figures were never opened says how to load them", opts, async () => {
+  const md = await eventAt(6, { figures: false, reads: 500 });
+  assert.match(
+    section(md, "Figures"),
+    /had not loaded this event's figures .* Opening Figures on the event loads them/,
+  );
 });

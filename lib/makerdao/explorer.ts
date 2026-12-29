@@ -105,5 +105,5 @@ export const makerdaoExplorer: ExplorerAdapter<MakerdaoEventPageInput> = {
     eventId: event.id,
     description: makerdaoEventPageDescription(ilk, vault, event.timestamp),
   }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
+  eventMarkdown: "copy",
 };

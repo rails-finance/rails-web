@@ -352,6 +352,7 @@ export default function MoonwellPositionView({
   return (
     <UnseenDebtProvider debts={cardView ? unlistedOf(cardView, live, history) : []}>
       <MoonwellPositionPage
+        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
         liveOut={!chainSettled}
         wallet={wallet}
         heading={topRow}

@@ -199,6 +199,7 @@ export default function LidoLendPositionView({
   return (
     <LidoLendPricesContext value={fixturePrices ?? null}>
       <LidoLendPositionPage
+        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
         liveOut={live == null && !liveFailed}
         marketId={market.id}
         account={account}

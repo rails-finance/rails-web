@@ -79,6 +79,7 @@ export function AlchemixPositionPage({
   return (
     <LendingPositionPage
       {...page}
+      copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
       focus={flows.focus}
       flows={{
         read: flows.read,

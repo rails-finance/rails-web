@@ -183,6 +183,7 @@ export default function AaveV4PositionView({
   return (
     <UnseenDebtProvider debts={aaveV4UnlistedDebts(p.positionEvents, chainPosition)} noun="position">
       <AaveV4PositionPage
+        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
         wallet={wallet}
         spokeName={spokeName}
         heading={topRow}

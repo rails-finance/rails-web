@@ -355,6 +355,7 @@ export default function FrankencoinPositionView({
     );
   return (
     <FrankencoinPositionPage
+      copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
       position={position}
       view={view}
       chain={chain}

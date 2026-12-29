@@ -333,6 +333,7 @@ export default function LlamalendPositionView({
   }
   return (
     <LlamalendPositionPage
+      copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
       controller={controller}
       user={user}
       view={liveView}

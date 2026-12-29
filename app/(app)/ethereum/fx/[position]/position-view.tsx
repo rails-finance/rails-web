@@ -513,6 +513,7 @@ export default function FxPositionView({
 
   return (
     <FxPositionPage
+      copies={{ none: "f(x)'s event card builds its copy itself.", standard: "S140" }}
       pool={pool}
       positionId={positionId}
       view={view}

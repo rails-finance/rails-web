@@ -469,6 +469,7 @@ export default function FluidPositionView({
   return (
     <LandingRowContext.Provider value={landingRow}>
       <FluidPositionPage
+        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
         liveOut={!chainSettled}
         nftId={nftId}
         view={view}

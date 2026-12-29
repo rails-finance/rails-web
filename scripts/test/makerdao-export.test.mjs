@@ -8,18 +8,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { copies, longer, section, told } from "./export-page.mjs";
+import { copies, longer, section, told, sameEvent } from "./export-page.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/makerdao-position-page");
-const { opts, close, copyOf: copy } = await copies("makerdao-export.dom.tsx", "makerdao");
+const { opts, close, copyOf: copy, eventCopyOf } = await copies("makerdao-export.dom.tsx", "makerdao");
 test.after(close);
 
-/** The copy of a fixture's page. `cut` changes what the page was served. */
-async function copyOf(name, cut, as = name) {
+/** What a fixture's page is served. `cut` changes it. */
+function served(name, cut) {
   const read = JSON.parse(readFileSync(path.join(DIR, `${name}.json`), "utf8"));
   const saved = { ...read, events: read.timeline.events, timeline: undefined };
-  return copy(as, { ...saved, ...cut?.(saved) });
+  return { ...saved, ...cut?.(saved) };
 }
+/** The copy of a fixture's page. */
+const copyOf = (name, cut, as = name) => copy(as, served(name, cut));
 
 for (const name of ["sample", "unpriced", "lockstake", "liquidated", "waiting", "reopened", "seized-twice"])
   test(`${name}: every event carries its sentences, under the overview`, opts, async () => {
@@ -93,4 +95,20 @@ test("a long history the page holds the newest part of keeps its numbers", opts,
   );
   assert.match(md, /The newest 20 events carry their sentences from the page; the table lists 50 of 1,200\./);
   assert.match(told(md).at(-1), /^### 1,200 · /);
+});
+
+/** The copy of the fixture's `at`th event. */
+const event = (at, name = "sample", cut, as = `${name}-${at}`) => {
+  const saved = served(name, cut);
+  return eventCopyOf(as, saved, saved.events.at(at).id);
+};
+
+test("one event's copy: the words the page's copy gives it, its figures and its Learn more", opts, async () => {
+  const page = told(await copyOf("sample"));
+  for (const at of [1, 2, 5]) sameEvent(await event(at), page[at]);
+});
+
+test("one event whose read is out says so", opts, async () => {
+  const md = await event(-1, "sample", ({ reads }) => ({ reads: { ...reads, ilkAt: {}, auctions: [] } }), "no-read");
+  assert.match(md, /had not loaded every detail of this event/);
 });

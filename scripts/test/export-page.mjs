@@ -37,6 +37,18 @@ const underMore = (page) =>
     return out;
   });
 
+/** An event's copy gives it the words `page`, its part of the position's copy, does. */
+export function sameEvent(md, page) {
+  const [head, , ...said] = page.trimEnd().split("\n");
+  const title = head
+    .replace(/ \(some details not loaded\)$/, "")
+    .split(" · ")
+    .slice(2)
+    .join(" · ");
+  assert.ok(md.startsWith(`# ${title}, `), `${title}\n${md}`);
+  assert.equal(/ \(some details not loaded\)$/.test(head), md.includes("had not loaded every detail of this event"));
+  assert.ok(md.includes(said.join("\n")), md);
+}
 export const section = (md, heading) => md.split(/^(?=## )/m).find((s) => s.startsWith(`## ${heading}`)) ?? "";
 export const told = (md) =>
   section(md, "What each event did")
@@ -85,6 +97,40 @@ export async function copies(entry, prefix) {
       // Two figures, or a figure and its reason, never run together.
       assert.doesNotMatch(overview, /\d[KMBT]?[+$]|—[A-Z]/);
       assert.ok(told(md).every((e) => /^- \S/m.test(e)));
+      return md;
+    },
+    /** The copy of the event `id` on the page `saved` mounts, taken from its
+     *  menu beside the open pane, its rules checked. `reads`: how long the
+     *  card's reads take to answer, or to fail; `figures`: Figures is opened. */
+    async eventCopyOf(name, saved, id, { reads = 500, figures = true } = {}) {
+      const { ctx, page } = await openPage(browser, { html: shell(css), js });
+      page.setDefaultTimeout(10_000);
+      await page.evaluate((x) => window.probe.mount(x), saved);
+      const row = page.locator(`[data-event-id="${id}"]`).first();
+      await row.waitFor({ state: "attached" });
+      await page.waitForTimeout(1500);
+      await row.locator("[data-pane-card]").first().click();
+      const menu = page.getByRole("button", { name: "Event menu" }).last();
+      await menu.waitFor();
+      if (figures) await page.getByRole("tab", { name: "Figures" }).last().click();
+      await page.waitForTimeout(reads);
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${prefix}-${name}.png` });
+      const before = await page.evaluate(() => window.probe.asked.length);
+      await menu.click();
+      await page.getByText("Copy for LLM", { exact: true }).first().click();
+      await page.waitForFunction(() => window.probe.copied.length > 0);
+      const [md, asked] = await page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
+      await ctx.close();
+      if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-event-${name}.md`, md);
+      assert.deepEqual(asked, [], "nothing is asked for at the press");
+      assert.match(
+        md,
+        /^# \S.*\n\n(- \*\*Event:\*\* [\d,]+\n)?- \*\*Date:\*\* .+\n- \*\*Block:\*\* [\d,]+\n- \*\*Transaction:\*\* 0x[0-9a-f]{64}\n- \*\*Rails page:\*\* http/,
+      );
+      assert.match(section(md, "What happened"), /^- \S/m);
+      if (figures) assert.match(section(md, "Figures"), /^- \*\*/m);
+      assert.ok(!/undefined|NaN|\[object|•|^- ,|not copied|no figure/m.test(md));
+      assert.ok(Buffer.byteLength(md) < CEILING);
       return md;
     },
   };

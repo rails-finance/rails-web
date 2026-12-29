@@ -9,14 +9,20 @@ import {
   PathParamsContext,
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { PageFixtureProvider } from "@/components/shared/page-fixture";
+import { PageFixtureProvider, type PageFixture } from "@/components/shared/page-fixture";
 import { PositionCardStripProvider } from "@/components/shared/position-card-strip";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 
 /** `page` answers the fixture's page: its element, its address and its route's params. */
 export function probeCopy<Saved>(
-  page: (saved: Saved) => { element: ReactElement; path: string; params: Record<string, string> },
+  page: (saved: Saved) => {
+    element: ReactElement;
+    path: string;
+    params: Record<string, string>;
+    /** The position reads its cards ask for, by transaction. */
+    positionStates?: PageFixture["positionStates"];
+  },
 ) {
   const asked: string[] = [];
   const copied: string[] = [];
@@ -29,14 +35,14 @@ export function probeCopy<Saved>(
     asked,
     copied,
     mount(saved: Saved) {
-      const { element, path, params } = page(saved);
+      const { element, path, params, positionStates } = page(saved);
       history.replaceState(null, "", path);
       const within = [
         [AppRouterContext.Provider, router],
         [PathnameContext.Provider, path],
         [SearchParamsContext.Provider, new URLSearchParams()],
         [PathParamsContext.Provider, params],
-        [PageFixtureProvider, { name: "sample" }],
+        [PageFixtureProvider, { name: "sample", positionStates }],
         [PositionCardStripProvider, undefined],
       ] as [never, unknown][];
       flushSync(() =>

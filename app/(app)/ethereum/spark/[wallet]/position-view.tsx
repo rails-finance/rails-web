@@ -639,6 +639,7 @@ export default function SparkPositionDetail({
   return (
     <UnseenDebtProvider debts={unlisted}>
       <SparkPositionPage
+        copies={{ off: "No Copy for LLM is built for this family's events yet.", standard: "S140" }}
         wallet={wallet}
         heading={topRow}
         overview={

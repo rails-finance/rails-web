@@ -15,7 +15,8 @@ import {
   type PositionParts,
   type PositionTimeline,
 } from "@/components/shared/position-page/position-page";
-import type { Feature } from "@/lib/shared/feature-off";
+import { CopiedEvent, EventTellingProvider, type EventTelling } from "@/components/shared/event-copy-context";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 
 /** What the page hands its family's file, which passes it on unread. */
@@ -38,6 +39,8 @@ export interface LendingPageServed
     | "retryHistory"
   > {
   heading: ReactNode;
+  /** The family's words for one event, for its Copy for LLM. */
+  copies: Feature<EventTelling>;
   /** The overview, or the position's slot while its read is out. */
   overview: ReactNode;
 }
@@ -72,25 +75,34 @@ export function LendingPositionPage({
   focus,
   around = null,
   figureTabs = FIGURE_PARTS,
+  copies,
+  renderCard,
   ...family
 }: LendingPositionPageProps) {
   const timeline: PositionTimeline = {
     liveWindow: { off: "No live row is built for this family's head yet.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     ...family,
+    renderCard: (event, meta) => (
+      <CopiedEvent event={event} n={meta.eventNumber}>
+        {renderCard(event, meta)}
+      </CopiedEvent>
+    ),
   };
   return (
-    <PositionPage
-      heading={heading}
-      overview={overview}
-      notice={positionNotice}
-      flows={flows}
-      map={{ off: "The position's map is not drawn on this page yet.", standard: "S280" }}
-      activity={{ none: "Nothing the whole market does has a tab for this family.", standard: "S87" }}
-      timeline={timeline}
-      figureTabs={figureTabs ?? undefined}
-      around={around}
-      focus={focus}
-    />
+    <EventTellingProvider value={featureOn(copies) ?? null}>
+      <PositionPage
+        heading={heading}
+        overview={overview}
+        notice={positionNotice}
+        flows={flows}
+        map={{ off: "The position's map is not drawn on this page yet.", standard: "S280" }}
+        activity={{ none: "Nothing the whole market does has a tab for this family.", standard: "S87" }}
+        timeline={timeline}
+        figureTabs={figureTabs ?? undefined}
+        around={around}
+        focus={focus}
+      />
+    </EventTellingProvider>
   );
 }
