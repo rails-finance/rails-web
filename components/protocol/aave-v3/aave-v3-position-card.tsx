@@ -219,13 +219,6 @@ const dustUsdOf =
   (r: AaveV3ReserveAmount): number | null =>
     r.decimalsUnread ? null : reserveUsd(v, r.address, r.amount);
 
-/** Neutral HF headline (Rails doesn't color-code risk): "∞" above 100 — the
- *  figure stops meaning anything as a ratio there — else the family's format
- *  (four decimals below 1.1, as the event tiles and the prose). */
-function hfLabel(hf: number): string {
-  return hf >= 100 ? "∞" : hfLabelV3(hf);
-}
-
 function rawBigInt(raw: string | null | undefined): bigint {
   if (raw == null || raw === "") return BigInt(0);
   try {
@@ -703,7 +696,7 @@ export function useAaveV3CardSlots({
           labelTip: detail && ratioLabel("pooled") === "Health factor" ? HF_TIP : undefined,
           pending: !hfRead,
           value: !hfRead ? null : noDebtRead ? null : v.healthFactor == null ? null : (
-            <Prov info={hfProv(v.market, v.atBlock, v.readBy)}>{hfLabel(v.healthFactor)}</Prov>
+            <Prov info={hfProv(v.market, v.atBlock, v.readBy)}>{hfLabelV3(v.healthFactor)}</Prov>
           ),
         }
       : null;

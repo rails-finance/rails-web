@@ -1,0 +1,40 @@
+// A lending health factor prints ∞ for no debt alone; a debt's factor of 100 or
+// more prints ">100", on the cards, the exports and the share images (ui-jobs
+// 1325). Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { HF_CAP, healthFactorProse, healthFactorText } from "../../lib/shared/health-factor-text.ts";
+
+test("∞ is no debt; a debt's factor is capped", () => {
+  assert.equal(healthFactorText(null), "∞");
+  for (const hf of [HF_CAP, 100.4, 1e9, Infinity]) assert.equal(healthFactorText(hf), ">100");
+  assert.equal(healthFactorText(99.99), "99.99");
+  assert.equal(healthFactorProse(250), "over 100");
+  assert.equal(healthFactorProse(1.62), "1.62");
+});
+
+test("near the line it keeps four decimals and never rounds up to it", () => {
+  assert.equal(healthFactorText(0.99997), "0.9999");
+  assert.equal(healthFactorText(1.0004), "1.0004");
+  assert.equal(healthFactorText(1.0999), "1.0999");
+  assert.equal(healthFactorText(1.1), "1.10");
+  assert.equal(healthFactorText(0), "0.0000");
+});
+
+test("no file words a large health factor as ∞ by itself", () => {
+  const root = join(import.meta.dirname, "..", "..");
+  // Morpho on Base and Arbitrum keeps its own until its lane resumes.
+  const kept = new Set(["lib/morpho-base/share-card.ts"]);
+  const found = ["app", "components", "lib"].flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true })
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((f) => `${dir}/${f}`)
+      .filter((f) => />= ?(100|HF_CAP)\s*\?\s*"[^"]*∞/.test(readFileSync(join(root, f), "utf8"))),
+  );
+  assert.deepEqual(
+    found.filter((f) => !kept.has(f)),
+    [],
+  );
+});

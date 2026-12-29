@@ -6,6 +6,7 @@
 
 import { formatCompactTitled } from "@/lib/shared/format-compact";
 import { numberText } from "@/lib/utils/format";
+import { healthFactorProse, healthFactorText } from "@/lib/shared/health-factor-text";
 
 // A compact dollar figure ("$575.4K", "$0.40") with its cents for the
 // tooltip. Only dust collapses to "< $0.01", where the cents-rounding would
@@ -40,25 +41,9 @@ export function fmtTokenAmount(n: number): string {
   return numberText(n, { maximumFractionDigits: decimals });
 }
 
-/** A health factor at or above this reads as a capped figure (">100"). */
-export const HF_CAP = 100;
-
-/** The Aave V4 and SparkLend health-factor label, the Aave V3 family's format
- *  (`hfLabelV3`): four decimals below 1.1, so a position at 1.0004 does not
- *  read as 1.000, the liquidation line; two above. RULE: "∞" only where no
- *  debt remains (null); a finite factor however large is capped at ">100". */
-export function hfLabelV4(hf: number | null): string {
-  if (hf == null) return "∞";
-  if (hf >= HF_CAP) return `>${HF_CAP}`;
-  // Below 1 round down, so a liquidatable 0.99997 never reads 1.0000.
-  if (hf < 1) return (Math.floor(hf * 1e4 + 1e-9) / 1e4).toFixed(4);
-  return hf < 1.1 ? hf.toFixed(4) : hf.toFixed(2);
-}
-
-/** The health factor in a sentence: "over 100" where the label reads ">100". */
-export function hfProseV4(hf: number | null): string {
-  return hf != null && hf >= HF_CAP ? `over ${HF_CAP}` : hfLabelV4(hf);
-}
+/** The Aave V4 and SparkLend health factor (lib/shared/health-factor-text.ts). */
+export const hfLabelV4 = healthFactorText;
+export const hfProseV4 = healthFactorProse;
 
 /** A health factor this close above 1 (under 1% of collateral value to spare)
  *  is at the liquidation line: the runway rounds to 0%. */
