@@ -35,6 +35,7 @@ const debt = (r: MakerVaultSummary, amount: number | null): HeldAsset[] =>
 
 export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
   caption: "MakerDAO vaults",
+  phone: { tags: ["Vault", "Collateral type"] },
   owner: (r) => r.owner,
   tags: (r) => [listingTagId(r.cdpId ?? r.urn), r.ilk],
   sides: [
@@ -77,9 +78,11 @@ export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
  *  row gives no share. `ilkArt` is the type's total normalized debt. */
 export const makerIlkPositionsTable = (ilkArt: string | null): PositionsTableParts<MakerVaultSummary> => ({
   ...MAKER_POSITIONS_TABLE,
+  phone: { tags: ["Vault"] },
   tags: (r) => [listingTagId(r.cdpId ?? r.urn)],
   measure: {
     label: "Share of collateral type debt",
+    short: "Share of debt",
     of: (r) => {
       const share = r.status === "open" ? ilkVaultShare(r.debt.artRaw, ilkArt) : null;
       if (share == null) return null;

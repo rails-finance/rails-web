@@ -23,6 +23,7 @@ const NO_PEAK = { none: "The listing's route returns no peaks.", standard: "S3" 
 
 export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSummary> = {
   caption: "LlamaLend positions",
+  phone: { tags: ["Market"] },
   owner: (r) => r.user,
   tags: (r) => [r.marketLabel],
   sides: [

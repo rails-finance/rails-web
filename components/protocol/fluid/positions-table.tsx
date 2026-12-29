@@ -35,6 +35,7 @@ const borrow = (r: FluidPositionSummary, exact: string, note?: string) =>
 
 export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = {
   caption: "Fluid positions",
+  phone: { tags: ["ID", "Pair"] },
   owner: (r) => r.owner,
   tags: (r) => [r.nftId, pairLabel(r.supplySymbol, r.borrowSymbol, r.supplyPoolPair, r.borrowPoolPair)],
   sides: [

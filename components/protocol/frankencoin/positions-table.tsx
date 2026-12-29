@@ -13,6 +13,7 @@ const zchf = (amount: number): HeldAsset[] => (amount > 0 ? [{ symbol: "ZCHF", a
 
 export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositionSummary> = {
   caption: "Frankencoin positions",
+  phone: { tags: ["Contract", "Hub"] },
   owner: (r) => r.owner,
   tags: (r) => [listingTagId(r.position), hubTag(r.hub)],
   sides: [
@@ -38,6 +39,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
   ],
   measure: {
     label: "Challenges",
+    isCount: true,
     of: (r) => ({ text: r.challengeCount.toLocaleString("en-US") }),
   },
   status: (r) => POSITION_STATUS[r.status],

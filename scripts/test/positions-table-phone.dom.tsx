@@ -3,7 +3,8 @@
 // a long name, each as an ended row and as an open one liquidated before.
 // Tables come from each family's own parts, so a new tag or word is measured.
 import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { flushSync } from "react-dom";
 import { PositionsTable, type PositionsTableParts } from "@/components/shared/positions-table";
 import { AAVE_V3_POSITIONS_TABLE } from "@/components/protocol/aave-v3/positions-table";
@@ -310,23 +311,32 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
 
 const root = createRoot(document.getElementById("root") as HTMLElement);
 const show = (node: ReactNode) => flushSync(() => root.render(node));
+/** The table, its `count` first rows or all four, in the listing's gutter on a phone. */
+const listing = (name: string, count = 4) => {
+  const { parts, row } = TABLES[name];
+  const rows = [ADDRESS, NAMED].flatMap((who) => [row(who, "liquidated"), row(who, "open")]).slice(-count);
+  return (
+    <main className="px-4">
+      <PositionsTable
+        key={name}
+        rows={rows}
+        parts={parts}
+        hrefFor={() => "/x"}
+        keyFor={(r) => String(rows.indexOf(r))}
+      />
+    </main>
+  );
+};
 const probe = {
   names: Object.keys(TABLES),
-  render(name: string) {
-    const { parts, row } = TABLES[name];
-    const rows = [ADDRESS, NAMED].flatMap((who) => [row(who, "liquidated"), row(who, "open")]);
-    show(
-      // The listing's gutter on a phone.
-      <main className="px-4">
-        <PositionsTable
-          key={name}
-          rows={rows}
-          parts={parts}
-          hrefFor={() => "/x"}
-          keyFor={(r) => String(rows.indexOf(r))}
-        />
-      </main>,
-    );
+  render: (name: string, count?: number) => show(listing(name, count)),
+  /** Drawn afresh as the app draws it: React chooses when its effects run. */
+  redraw: (name: string) => {
+    show(null);
+    root.render(listing(name));
   },
+  /** The server's markup, and React taking it over in `#served`. */
+  markup: (name: string) => renderToString(listing(name)),
+  hydrate: (name: string) => void hydrateRoot(document.getElementById("served") as HTMLElement, listing(name)),
 };
 (window as unknown as { probe: typeof probe }).probe = probe;

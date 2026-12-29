@@ -30,6 +30,7 @@ const debtTitle = (p: PolarisPositionSummary) =>
 
 export const polarisPositionsTable = (d: PolarisDeployment): PositionsTableParts<PolarisPositionSummary> => ({
   caption: "Polaris positions",
+  phone: { tags: ["Market", "ID"] },
   owner: (p) => p.formerHold?.movedTo ?? (p.owner || null),
   tags: (p) => [p.stableSymbol, `ID ${p.cdpId}`, p.formerHold && passedOn(p.formerHold.movedAt)],
   sides: [

@@ -109,6 +109,9 @@ export interface PositionsTableSide<T> {
 export interface PositionsTableAlone {
   held: HeldAsset;
   words: string;
+  /** The words beside the amount on a phone, where a press opens the whole
+   *  ("Supplied"). */
+  short: string;
 }
 
 export interface PositionsTableStatus {
@@ -131,9 +134,10 @@ export type PositionsTableTag = string | { word: string; tip: string };
 export interface PositionsTableParts<T> {
   /** Read before the table ("Aave V3 positions"). */
   caption: string;
-  /** Under sm, one-line rows that scroll sideways in place of the cards; `tags`
-   *  heads the column its tags take there ("Market"). */
-  phone?: { tags: string };
+  /** Under sm, one-line rows that scroll sideways in place of the cards. `tags`
+   *  heads the column each of the row's tags takes there, in their order
+   *  ("Market", "LLTV"); null leaves out a tag the collateral's icon states. */
+  phone?: { tags: readonly (string | null)[] };
   /** The position's holder; null where the index names none, and the row is
    *  then named by its first tag. */
   owner: (row: T) => string | null;
@@ -152,7 +156,15 @@ export interface PositionsTableParts<T> {
   risk?: { label: string; note?: ReceiptNote; of: (row: T) => { text: string; title?: string } | null };
   /** One more figure a listing states in a column of its own, before the
    *  status (a vault's share of its type's debt); null draws "—". */
-  measure: Feature<{ label: string; note?: ReceiptNote; of: (row: T) => { text: string; title?: string } | null }>;
+  measure: Feature<{
+    label: string;
+    /** The heading on a phone, where the label is wider than its figures. */
+    short?: string;
+    /** It counts events, and stands beside the transactions on a phone. */
+    isCount?: true;
+    note?: ReceiptNote;
+    of: (row: T) => { text: string; title?: string } | null;
+  }>;
   /** How many times the position was used, under a heading that names what is
    *  counted; its tip says what the count leaves out. Null draws "—". */
   transactions: Feature<{ label: string; tip?: string; of: (row: T) => number | null | undefined }>;
