@@ -2,11 +2,11 @@
 // whether or not it backs the borrowing: which of them do is a chain read, made
 // on the position page.
 
+import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import type { SparkPositionSummary, SparkReserveAmount } from "@/lib/sources/api/spark-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
-  NO_LATER_EVENT,
   NO_LIQUIDATIONS,
   NO_MEASURE,
   NO_REDEMPTIONS,
@@ -46,5 +46,8 @@ export const SPARK_POSITIONS_TABLE: PositionsTableParts<SparkPositionSummary> = 
   redemptions: NO_REDEMPTIONS,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
-  changedSince: NO_LATER_EVENT,
+  changedSince: {
+    words: AAVE_V3_CHANGED_SINCE_REFRESH,
+    block: (r) => (r.latestEventBlock != null && r.latestEventBlock > r.lastBlockNumber ? r.latestEventBlock : null),
+  },
 };

@@ -85,6 +85,7 @@ import { morphoPositionModal, type MorphoPositionModalOpts } from "@/lib/morpho/
 import { morphoBasePositionHref } from "@/lib/morpho-base/routes";
 import { morphoArbitrumPositionHref } from "@/lib/morpho-arbitrum/routes";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
+import { morphoDebtAsOf } from "@/lib/morpho/debt-as-of";
 import { morphoHasDebt } from "@/lib/morpho/position-legs";
 import { AsOfLine } from "@/components/shared/as-of-line";
 import { AmountText } from "@/components/shared/amount-text";
@@ -535,13 +536,8 @@ export function useMorphoCardSlots({
       <Prov info={positionBorrowedProv(v.loanSymbol, v.atBlock, coords)}>{loanFigure(v.borrowed)}</Prov>
     ) : null;
     // An amount with no icon or USD line on the detail card: named (decision 0066 point 2).
-    const index = v.currentDebt?.index;
-    const debtAsOf =
-      !detail || listed || !hasDebt || live === null || chain || index?.atHead ? null : index ? (
-        <AsOfLine asOf={{ at: Date.parse(index.readAt) / 1000, block: index.block }} />
-      ) : !v.currentDebt && v.lastTs != null ? (
-        <AsOfLine asOf={{ at: v.lastTs }} noInterest />
-      ) : null;
+    const asOf = listed || !hasDebt || (detail && (live === null || chain)) ? null : morphoDebtAsOf(v, !detail);
+    const debtAsOf = asOf && <AsOfLine {...asOf} />;
     heads = [
       collateral,
       {

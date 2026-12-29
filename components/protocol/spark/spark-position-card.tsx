@@ -15,6 +15,7 @@
 // carries no health factor (rails-ops decision 0018): the position page's
 // Pool.getUserAccountData read is the only health factor the card shows.
 
+import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { fallText } from "@/lib/shared/price-fall";
 import { RevealTip, TitleTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
@@ -117,6 +118,8 @@ export interface SparkPositionView extends LagStated {
   /** True when no live read stands behind `healthFactor`: every listing
    *  view, and the position page until its chain read lands. */
   chainHfStale?: boolean;
+  /** Listing: the account's newest event, where it is after the row's. */
+  changedAfterIndex?: number;
   /** The position page only, while `chainHfStale`: the live read is out
    *  ("reading") or failed ("unread"). */
   hfRead?: "reading" | "unread";
@@ -444,6 +447,16 @@ export function useSparkCardSlots({
     liquidationCount: v.liquidationCount,
     countNote: v.liquidationCount > 0 ? LIQ_FEE_ROW_NOTE : undefined,
     ...(detail ? { order: "age-last" as const } : {}),
+    // The account moved after the row was refreshed, as on Aave V3's row.
+    ...(!detail && v.changedAfterIndex != null
+      ? {
+          extra: (
+            <span className="text-xs text-rb-500" data-row-changed-after={v.changedAfterIndex}>
+              {AAVE_V3_CHANGED_SINCE_REFRESH}
+            </span>
+          ),
+        }
+      : {}),
   };
   // The protocol name is redundant inside the SparkLend explorer (one
   // market), so the listing row names the wallet; the position page names it
@@ -902,6 +915,9 @@ export function viewFromSummary(s: SparkPositionSummary): SparkPositionView {
     priceByAddress: s.priceByAddress,
     priceBlock: s.priceBlock ?? null,
     indexBlock: s.lastBlockNumber,
+    ...(s.latestEventBlock != null && s.latestEventBlock > s.lastBlockNumber
+      ? { changedAfterIndex: s.latestEventBlock }
+      : {}),
     // A listing view never carries a health factor (0018): the row's snapshot
     // HF is not read, and the position page's own live read is the only one
     // the card shows.
