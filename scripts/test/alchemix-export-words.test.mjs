@@ -21,6 +21,10 @@ test("the copied sentences equal the page's, for every kind of card and each way
   });
 });
 
+test("an event the timeline does not number is told without a number", () => {
+  assert.deepEqual(got.unnumbered, [[null, null]]);
+});
+
 test("a title reads as the card's head", () => {
   assert.deepEqual(got.unnamed, []);
 });

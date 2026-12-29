@@ -592,7 +592,7 @@ test("1286: Aave V3's page says why a read, a Max LTV of 0, a debt with no colla
       totalCollateralUsd: 0,
       ltv: 0,
     }),
-    "Interest still adds to the debt.",
+    "No collateral is left to take, and interest still adds to the debt.",
   );
 });
 

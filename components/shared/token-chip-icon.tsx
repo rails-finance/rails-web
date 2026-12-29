@@ -27,7 +27,7 @@ import { createContext, useContext, useState } from "react";
 import { Ticker, tickerWord, useInSentence } from "@/components/shared/in-sentence";
 import { UnknownTokenSvg } from "@/components/shared/unknown-token-svg";
 import { useChainId } from "@/lib/shared/chain-context";
-import { NATIVE } from "@/lib/shared/asset-roster";
+import { NATIVE, namedToken } from "@/lib/shared/asset-roster";
 import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID, ROBINHOOD_CHAIN_ID } from "@/lib/shared/chains";
 import { KindRing, kindRingInner } from "@/components/shared/token-kind-ring";
 import { getLocalTokenIcon } from "@/lib/shared/local-token-icons";
@@ -35,8 +35,6 @@ import { artworkAddress, polarisRingedToken, type PolarisRingedToken } from "@/l
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { PT_UNDERLYING_BASE, PT_UNDERLYING_MAINNET } from "@/lib/shared/pt-underlying";
 import { getTokenAddress } from "@/lib/shared/token-addresses";
-
-const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 const TokenFilterCtx = createContext<((symbol: string) => void) | null>(null);
 export function useTokenFilterCtx() {
@@ -216,7 +214,7 @@ export function TokenChipIcon({
   //    address Uniswap V4 and Lido's events name it by, takes the plain ETH
   //    mark (eth.png): the wrapped mark's dashed ring says WETH (Miles,
   //    20 Nov 2026).
-  const native = lookup.toLowerCase() === "eth" && (address?.toLowerCase() === NATIVE || address === ZERO_ADDRESS);
+  const native = lookup.toLowerCase() === "eth" && namedToken(lookup, address)?.toLowerCase() === NATIVE;
   const iconSymbol = native ? "eth" : lookup.toLowerCase() === "eth" ? "weth" : lookup;
   const localBySymbol = getLocalTokenIcon(iconSymbol);
   if (localBySymbol) srcs.push(localBySymbol);

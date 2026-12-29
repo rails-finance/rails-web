@@ -31,6 +31,7 @@ import { polarisPsmOutcome } from "@/lib/polaris/economics-explanation";
 import { polarisExplorer } from "@/lib/polaris/explorer";
 import { tellPolarisEvent } from "@/lib/polaris/export-events";
 import { curvePriceAtBlockProv, liveCurvePriceProv, liveMedianiserProv } from "@/lib/polaris/live-provenance";
+import { NATIVE_ETH } from "@/lib/polaris/peth-ledger";
 import { POLARIS_XAU_FALLBACK } from "@/lib/polaris/price-notes";
 import { readExportPage } from "@/lib/shared/export-page";
 import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
@@ -74,7 +75,7 @@ function pricesNow(
     ...(ethUsd != null && ethUsd > 0
       ? [
           {
-            symbol: "ETH",
+            ...NATIVE_ETH,
             price: ethUsd,
             label: ethState === "fallback" ? "ETH/USD: the medianiser's last accepted price" : ETH_USD_LABEL,
             info: liveMedianiserProv(d, "eth", false, blockNumber, ethState),
@@ -110,7 +111,7 @@ function pricesThen(d: PolarisDeployment, ctx: PolarisContext, block: number): L
     ...(p.ethUsd != null && p.ethUsd > 0
       ? [
           { symbol: PETH.symbol, address: d.contracts.tokens.peth, price: p.curve * p.ethUsd },
-          { symbol: "ETH", price: p.ethUsd, label: ETH_USD_LABEL },
+          { ...NATIVE_ETH, price: p.ethUsd, label: ETH_USD_LABEL },
         ]
       : []),
     ...(stableUsd != null

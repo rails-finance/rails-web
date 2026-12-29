@@ -144,7 +144,7 @@ console.log(`Market notes — against ${BASE}\n`);
   );
   check(
     "2c. the row's node is the rate's chart line",
-    (await row.locator('[data-spine-node] svg[data-spine-note-glyph="rate"]').count()) >= 1,
+    (await row.locator('[data-spine-mark="market"] [data-spine-note-glyph="rate"]').count()) >= 1,
   );
 
   // The row is a card of the list: chosen as an event is, its panel in the

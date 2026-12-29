@@ -15,3 +15,7 @@ test("the copied sentences equal the page's, for every event and each way it is 
 test("a title reads as the card's head", () => {
   assert.deepEqual(got.unnamed, []);
 });
+
+test("an event the timeline does not number is told without a number", () => {
+  assert.equal(got.unnumbered, null);
+});

@@ -3,11 +3,11 @@
 // sentences its Explanation states, from the row's figures and the
 // FeesAccrued index in force at it.
 
-import { big, exactUnits, feeAtTouch } from "./sp-loan-math";
+import { big, feeAtTouch, sentenceUnits } from "./sp-loan-math";
 import type { PolarisLoanEventRow } from "@/lib/sources/api/polaris-sp-loans";
 
 const ZERO = BigInt(0);
-const amt = (v: bigint, symbol: string) => `${exactUnits(v)} ${symbol}`;
+const amt = (v: bigint, symbol: string) => `${sentenceUnits(v)} ${symbol}`;
 
 export function loanEventLabel(r: PolarisLoanEventRow): string {
   if (r.event_type === "opened") return "Opened";

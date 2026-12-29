@@ -59,7 +59,7 @@ import { asOfMark, asOfWords, fmtRowPrice } from "@/components/assets/asset-pric
 import { loadAssetPrices } from "@/lib/api/fetch-asset-prices";
 import { rowFor, type AssetPriceList } from "@/lib/shared/asset-prices";
 import { PRICELESS_WHY } from "@/lib/shared/asset-explorer";
-import { assetHref, NATIVE } from "@/lib/shared/asset-roster";
+import { assetHref, namedToken, NATIVE } from "@/lib/shared/asset-roster";
 import { usesWords, viaName, withVia } from "@/lib/shared/asset-via";
 import { viaForPathname, viaValue } from "@/lib/shared/asset-via-links";
 import { pendleMarketOfPt, type PtMarket } from "@/lib/pendle/pt-markets";
@@ -114,7 +114,7 @@ export function AssetPopover({
   const panelId = useId();
   const pageChain = useChainId();
   const chain = chainId ?? pageChain;
-  const contract = address ?? getTokenContract(symbol, chain);
+  const contract = namedToken(symbol, address) ?? getTokenContract(symbol, chain);
   const label = WORDS.about(tickerWord(symbol, contract) ?? symbol);
   // Inside another control (the position card's breakdown button) the icon
   // opens nothing: a button may not sit in a button.
@@ -298,7 +298,8 @@ function hasPage(list: AssetPriceList, chain: number, token: string): boolean {
 export function useAssetPageHref(symbol: string, address?: string): string | null {
   const pageChain = useChainId();
   const pathname = usePathname();
-  const contract = address ?? getTokenContract(symbol, pageChain) ?? (symbol === "ETH" ? NATIVE : null);
+  const contract =
+    namedToken(symbol, address) ?? getTokenContract(symbol, pageChain) ?? (symbol === "ETH" ? NATIVE : null);
   const [href, setHref] = useState<string | null>(null);
   const fixture = usePageFixture() != null;
   useEffect(() => {

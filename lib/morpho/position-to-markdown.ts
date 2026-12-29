@@ -330,16 +330,16 @@ function timelineTable(
     if (!isMorphoEvent(e)) return;
     const d = withHeldDebt(e.id, e.context.data, previousOf).ctx;
     const label = (d.eventType[0].toUpperCase() + d.eventType.slice(1)).replace(/_/g, " ");
-    // On a page's copy a liquidation's row names both sides, the debt cleared and the collateral taken.
-    const cleared = page && d.eventType === "liquidation" ? d.loanRepaid : undefined;
+    // On a page's copy a liquidation's row names both sides, the collateral seized and the debt repaid.
+    const repaid = page && d.eventType === "liquidation" ? d.loanRepaid : undefined;
     const side = d.side === "collateral" ? d.collateralSymbol : d.loanSymbol;
-    const token = cleared != null ? `${d.loanSymbol} / ${side}` : side;
+    const token = repaid != null ? `${side} / ${d.loanSymbol}` : side;
     // A figure in a token whose decimals did not load, or a running balance the
     // answer did not carry, reads "not loaded".
     const fig = (v: string | undefined, sym: string) =>
       v == null || unreadToken(e, sym) ? NOT_LOADED_CELL : amt(parseFloat(v));
     const moved = unreadToken(e, side) ? NOT_LOADED_CELL : amt(Math.abs(parseFloat(d.assetsDelta)));
-    const amount = cleared != null ? `${fig(cleared, d.loanSymbol)} cleared / ${moved} taken` : moved;
+    const amount = repaid != null ? `${moved} seized / ${fig(repaid, d.loanSymbol)} repaid` : moved;
     const debtCells = chainDebt
       ? `${fig(d.debtAfter, d.loanSymbol)} | ${d.interestSincePrevious != null ? fig(d.interestSincePrevious, d.loanSymbol) : ""}`
       : fig(d.borrowedAfter, d.loanSymbol);

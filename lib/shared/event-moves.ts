@@ -18,6 +18,7 @@ export const TAKEN_WORDS = {
   cleared: "of debt cleared",
   writtenOff: "of debt written off",
   settled: "taken in settlement",
+  byLender: "taken by the lender",
 } as const;
 
 export interface EventMove {
@@ -75,6 +76,17 @@ function takenBy(e: BaseActivityEvent): { words: Taken; debt: string | null | un
       return c.data.src === "settle" && c.data.role !== "lender"
         ? { words: { ...LIQUIDATED, collateral: TAKEN_WORDS.settled }, debt: null }
         : null;
+    // The loan's holder liquidating it, and a liquidator, act for themselves.
+    case "llamalend":
+      return c.data.eventType === "liquidation" && (c.data.role ?? "borrower") === "borrower" && !c.data.selfLiquidation
+        ? { words: LIQUIDATED, debt: c.data.borrowedSymbol }
+        : null;
+    // The lender's claim of a defaulted loan's collateral, where the lender is not the wallet viewed.
+    case "pwn":
+      return c.data.eventType === "claimed" && c.data.defaulted && c.data.viewerRole !== "lender"
+        ? { words: { ...LIQUIDATED, collateral: TAKEN_WORDS.byLender }, debt: null }
+        : null;
+    // Polaris's and Dolomite's rows carry no flows for what a liquidation took.
     case "liquity-v1":
       if (c.data.eventType === "liquidation") return { words: LIQUIDATED, debt: "LUSD" };
       return c.data.eventType === "redemption" ? { words: REDEEMED, debt: "LUSD" } : null;

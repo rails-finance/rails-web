@@ -15,10 +15,9 @@
 //
 // Prices between events. With a daily series (`dailyPrices`: the last oracle
 // price recorded on or before each day's end), a held asset is valued at its
-// day's price; a stretch where the series records nothing for more than
-// `SERIES_GAP_DAYS` keeps its older price and is marked. Without one, an asset
-// keeps the price its last event carried and a price older than `STALE_DAYS`
-// is marked. Nothing is interpolated.
+// day's price, or the last one before it where the series records none. Without
+// one, an asset keeps the price its last event carried. A price more than
+// `NEAR_DAYS` old is marked. Nothing is interpolated.
 //
 // Balances between events. Where the timeline carries the reserves' indexes
 // (`indexes`: the Aave family's route), a balance on a day after the event
@@ -27,7 +26,7 @@
 // it stays as the event recorded it.
 
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
-import { smallWithout } from "@/lib/shared/near-price";
+import { NEAR_DAYS, smallWithout } from "@/lib/shared/near-price";
 import type { LineSpan } from "@/lib/shared/sum-receipt";
 import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
@@ -561,8 +560,6 @@ export interface FlowTimeline {
    *  whose price each takes: the entry there is that day's price, or not a
    *  number where the day has none (null). */
   priceStands?: Record<string, PriceStands>;
-  /** Days a carried price may age before it is old, in place of the panel's rule. */
-  oldAfter?: number;
   /** A $1-face side's interest factor (Maker's debt), per asset and day: the
    *  family's words for where its rate comes from, on the factor's row. */
   factorNotes?: Record<string, Record<number, string>>;
@@ -610,7 +607,7 @@ export interface FlowTimeline {
   /** The daily series holds prices only on the days a price was recorded (a
    *  family with no daily price lane builds it from its events): a day or a
    *  line's bin between keeps the last one, and a price older than
-   *  STALE_DAYS is stated as such. */
+   *  NEAR_DAYS is stated as such. */
   seriesCarry?: boolean;
   /** The reserves' indexes at each held day's close: a balance between events
    *  is grown by interest from the event that recorded it. */
@@ -997,11 +994,6 @@ export interface FlowState {
 
 export const DAY_MS = 86_400_000;
 const DAY_S = 86_400;
-/** Event prices only: a price older than this at a date is stated as such. */
-export const STALE_DAYS = 30;
-/** Daily series: a stretch longer than this with no recorded price keeps the
- *  older price, stated as such. */
-export const SERIES_GAP_DAYS = 7;
 /** A held position below this many dollars is not named as stale. */
 export const STALE_FLOOR_USD = 1;
 /** A repricing is marked when it moves its side's value by this share. */
@@ -1292,7 +1284,6 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const startDay = days[0].day;
   const start = startDay * DAY_MS;
   const daily = !!t.dailyPrices && Object.keys(t.dailyPrices).length > 0;
-  const gapDays = t.oldAfter ?? (daily && !t.seriesCarry ? SERIES_GAP_DAYS : STALE_DAYS);
   const outOf = (side: FlowSide, c: Record<string, number>) =>
     t.buckets.filter((b) => b.side === side && b.dir === "out").reduce((s, b) => s + (c[b.key] ?? 0), 0);
 
@@ -1525,8 +1516,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
       if (carried && p && p.day !== stop && usd >= STALE_FLOOR_USD)
         note({ side: h.side, why: `${h.symbol} is valued at its price of ${dayStampOf(p.ts)}: ${carried}` });
       if (p && usd >= STALE_FLOOR_USD) {
-        const old = daily ? stop - p.day > gapDays : (startDay + stop + 1) * DAY_S - p.ts > gapDays * DAY_S;
-        if (old) staleHere.push({ symbol: h.symbol, side: h.side, pricedAt: p.ts, usd });
+        if (stop - p.day > NEAR_DAYS) staleHere.push({ symbol: h.symbol, side: h.side, pricedAt: p.ts, usd });
       }
     }
     // Collateral under a cent with no price: the day's figure stands without it.
@@ -1557,10 +1547,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
         const was = prevPrice.get(asset);
         const now = priceNow.get(asset);
         if (!was || !now || now.ts <= was.ts) continue;
-        const staleBefore = daily
-          ? stop - 1 - was.day > gapDays
-          : (startDay + stop) * DAY_S - was.ts > gapDays * DAY_S || now.ts - was.ts > gapDays * DAY_S;
-        if (!staleBefore) continue;
+        if (stop - 1 - was.day <= NEAR_DAYS) continue;
         const step = Math.abs(h.amount * (now.usd - was.usd));
         const sideUsd = h.side === "collateral" ? before.collateral : before.debt;
         if (
@@ -1757,7 +1744,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     unsure,
     unsureFlows,
     daily,
-    gapDays,
+    gapDays: NEAR_DAYS,
     totalEvents: t.totalEvents ?? last.events,
     totalTxs: t.totalTxs ?? last.txs ?? null,
     labels: t.labels ?? { collateral: "Collateral", debt: "Debt" },

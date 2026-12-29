@@ -2241,19 +2241,25 @@ function StripSlider({
                   "data-anatomy": priceOnly ? "F19" : "F4 F19",
                 }),
           })}
-      className={`relative mt-0.5 ${grabbing ? "cursor-grabbing" : "cursor-crosshair"} ${hand ? "touch-pan-y" : "touch-none"} select-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-rb-400`}
+      className={`relative mt-0.5 ${grabbing ? "cursor-grabbing" : "cursor-crosshair"} ${hand ? "touch-pan-y" : "touch-none"} select-none rounded-md outline-none not-data-pressed:focus-visible:ring-2 focus-visible:ring-rb-400`}
       onMouseDown={(e) => {
         if (!holdSelection(e)) return;
         // The press no longer moves the focus, so the arrow keys are given it.
         const el = e.currentTarget;
         const slider = mirror ? el.closest("[data-pane-charts]")?.querySelector<HTMLElement>("[data-flow-strip]") : el;
-        slider?.focus({ preventScroll: true });
+        if (!slider) return;
+        // A focus a press gave draws no ring until a key is used: a browser
+        // counts any focus given from code as the keyboard's.
+        slider.setAttribute("data-pressed", "");
+        slider.focus({ preventScroll: true });
       }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onCancel}
       onLostPointerCapture={onCancel}
+      onKeyDownCapture={(e) => e.currentTarget.removeAttribute("data-pressed")}
+      onBlur={(e) => e.currentTarget.removeAttribute("data-pressed")}
       onKeyDown={mirror ? undefined : onKey}
     >
       {children}

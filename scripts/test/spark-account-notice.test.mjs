@@ -206,7 +206,7 @@ test("every supply seized and debt left (derived): no liquidator's terms, and wh
       reserves: SPARK.reserves.map((r) => (r.address === CBBTC ? { ...r, supplyBalanceRaw: "0" } : r)),
     }),
   );
-  assert.equal(text(html), "Interest still adds to the debt.");
+  assert.equal(text(html), "No collateral is left to take, and interest still adds to the debt.");
   assert.doesNotMatch(html, /data-spark-past-line/);
 });
 

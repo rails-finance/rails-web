@@ -38,8 +38,8 @@ test("an open position keeps the oracle, the split, the capacity and the queue u
 
 test("a settlement's and a liquidation's row name both sides", opts, async () => {
   const md = await copyOf("closed");
-  assert.match(md, /\| 2\.439 WETH cancelled \/ 2 wstETH taken \|/);
-  assert.match(md, /\| 15\.361 WETH repaid \/ 13 wstETH taken \|/);
+  assert.match(md, /\| 2 wstETH taken \/ 2\.439 WETH cancelled \|/);
+  assert.match(md, /\| 13 wstETH seized \/ 15\.361 WETH repaid \|/);
   assert.doesNotMatch(md, /^## (Headlines|Balances)/m);
 });
 
