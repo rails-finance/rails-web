@@ -34,20 +34,16 @@ const laid = (order) => ({
 const mixed = laid([OUT, IN, OUT, OUT, IN, OUT, ETH, OUT, IN, FEE, OUT, IN, OUT, ETH, ETH, ETH, ETH, ETH]);
 
 const groups = JSON.parse(
-  execFileSync(
-    process.execPath,
-    [path.join(REPO, "node_modules/tsx/dist/cli.mjs"), "scripts/test/spark-groups.render.mjs"],
-    {
-      cwd: REPO,
-      encoding: "utf8",
-      // It takes under a second. Past a minute it fails with ETIMEDOUT.
-      timeout: 60_000,
-      input: JSON.stringify({
-        cases: [...saved.cases, mixed],
-        metas: Object.entries(saved.tokens),
-      }),
-    },
-  ),
+  execFileSync(process.execPath, ["--import", "tsx", "--no-warnings", "scripts/test/spark-groups.render.mjs"], {
+    cwd: REPO,
+    encoding: "utf8",
+    // It takes under a second. Past a minute it fails with ETIMEDOUT.
+    timeout: 60_000,
+    input: JSON.stringify({
+      cases: [...saved.cases, mixed],
+      metas: Object.entries(saved.tokens),
+    }),
+  }),
 );
 
 const drawn = groups.map((c) => c.map(({ exported, ...g }) => g));

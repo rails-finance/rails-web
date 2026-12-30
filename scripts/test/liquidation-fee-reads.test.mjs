@@ -70,7 +70,7 @@ const CASES = ["aave-v3", "spark"].flatMap((family) =>
 const { asked, out } = JSON.parse(
   execFileSync(
     process.execPath,
-    [path.join(REPO, "node_modules/tsx/dist/cli.mjs"), "scripts/test/liquidation-fee-reads.render.mjs"],
+    ["--import", "tsx", "--no-warnings", "scripts/test/liquidation-fee-reads.render.mjs"],
     {
       cwd: REPO,
       encoding: "utf8",

@@ -1032,7 +1032,7 @@ function PlaceCount() {
   if (!text) return null;
   const [n, rest] = text.split(" of ");
   return (
-    <span className="whitespace-nowrap text-rb-500" data-place-count="">
+    <span className="block truncate text-rb-500" data-place-count="">
       <span className="font-semibold text-foreground">{n}</span> of {rest}
     </span>
   );
@@ -1060,14 +1060,18 @@ const FOOT_VALUE = steppedReading<FootValue>("rails.pane-foot-value", ["count", 
 function PaneFoot() {
   const pane = useEventPane();
   const at = useEventPaneState((s) => s.at);
+  const total = useEventPaneState((s) => s.total);
+  // Where the line is short the value is cut; the button and the menu stay whole.
   return (
     <div
+      className="[&>[data-pane-slot]]:shrink-0"
       data-pane-foot=""
       data-anatomy="Z3.2"
       data-prov-exempt=""
       data-event-share={at?.href ?? undefined}
       data-event-tx-hash={at?.tx ?? undefined}
       data-event-block={at?.block ?? undefined}
+      data-event-count={(at && placeCountText(at, total)) ?? undefined}
     >
       {pane && at?.href && <Slot name="copies" pane={pane} />}
       <span className="ml-auto inline-flex min-w-0 items-center gap-1.5">
@@ -1092,8 +1096,8 @@ function FootValueLine({ at }: { at: PanePlace | null }) {
   const shown = can(chosen) ? chosen : FOOT_VALUE.next(chosen, can);
   const next = FOOT_VALUE.next(shown, can);
   const value = shown === "count" ? <PlaceCount /> : shown === "block" ? block : shortAddr(tx);
-  const look = `whitespace-nowrap text-rb-500 ${shown === "hash" ? "font-mono" : ""}`;
-  if (next === shown) return <span className={look}>{value}</span>;
+  const look = `min-w-0 text-rb-500 ${shown === "hash" ? "font-mono" : ""}`;
+  if (next === shown) return <span className={`truncate ${look}`}>{value}</span>;
   const said = `${W.foot_value[shown](shown === "count" ? count! : shown === "block" ? `${block}` : tx)} ${W.foot_next[next]}.`;
   return (
     <button
@@ -1107,7 +1111,7 @@ function FootValueLine({ at }: { at: PanePlace | null }) {
       className={`focus-ring relative cursor-pointer rounded-sm transition-colors after:absolute after:-inset-y-3.5 after:-left-2 after:right-0 after:content-[''] hover:text-foreground ${look}`}
       data-foot-value={shown}
     >
-      {value}
+      <span className="block truncate">{value}</span>
     </button>
   );
 }
@@ -1117,7 +1121,7 @@ function FootMenu({ at, tx }: { at: PanePlace; tx: string }) {
   const chainId = useChainId();
   const markdown = useEventPaneState((s) => s.markdown);
   return (
-    <span className="-mr-1.5 inline-flex">
+    <span className="-mr-1.5 inline-flex shrink-0">
       <ToolsMenu variant="event" label="Event menu" heading="Event" up>
         {(close) => (
           <>

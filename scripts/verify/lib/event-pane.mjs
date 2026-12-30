@@ -531,9 +531,9 @@ export async function paneEndNumbers(page, within = 8) {
       const marked = () => card.evaluate((el) => el.hasAttribute("data-pane-selected"), null, { timeout: 1000 });
       if (!(await pressRow(page, card, marked, 3))) continue;
       const said = await page
-        .locator("[data-pane-foot] [data-place-count]")
+        .locator("[data-pane-foot]")
         .first()
-        .textContent({ timeout: 2000 })
+        .getAttribute("data-event-count", { timeout: 2000 })
         .catch(() => null);
       const m = /^\s*([\d,]+)(?:–([\d,]+))? of ([\d,]+)\s*$/.exec(said ?? "");
       const n = (v) => Number(v.replace(/,/g, ""));

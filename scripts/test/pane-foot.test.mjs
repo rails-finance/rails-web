@@ -54,7 +54,7 @@ test("a press steps from the number to the block, the hash and round again", { s
   assert.equal((await menu.boundingBox()).x, at);
   await value(page).click();
   assert.equal(await value(page).innerText(), `${tx.slice(0, 6)}…${tx.slice(-4)}`);
-  assert.equal(await value(page).getAttribute("title"), `Transaction ${tx}. Press to show the event's number.`);
+  assert.equal(await value(page).getAttribute("title"), `Transaction ${tx}. Press to show the event number.`);
   assert.equal((await menu.boundingBox()).x, at);
   await value(page).click();
   assert.match(await value(page).innerText(), /^\d+ of \d+$/);
@@ -146,5 +146,51 @@ for (const width of [390, 320])
       assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `on one line: ${tops}`);
       await value(page).click();
     }
+    await ctx.close();
+  });
+
+// The longest a foot holds at 320, its words put in place of the sample's: a
+// transaction of several events drawn as one, and a copy the browser refused.
+for (const [name, count, refused] of [
+  ["a transaction's range of numbers", "1,234–1,236 of 12,345", false],
+  ["a copy that failed", "12,345 of 12,345", true],
+])
+  test(`at 320 the value is cut before the button or the menu: ${name}`, { skip }, async () => {
+    const { ctx, page } = await opened(320);
+    await lone(page).first().click();
+    await value(page).waitFor();
+    const button = foot(page).locator("[data-copy-llm]");
+    if (refused) {
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error("refused"));
+      });
+      await button.click();
+    }
+    const words = refused ? "Not copied. Press again." : "Copy event for LLM";
+    await button.getByText(words, { exact: true }).waitFor();
+    const seen = await foot(page).evaluate((el, text) => {
+      const at = el.querySelector("[data-place-count]");
+      at.textContent = text;
+      const said = el.querySelector("[data-copy-llm]");
+      const range = document.createRange();
+      range.selectNodeContents(said);
+      const wide = (x) => x.getBoundingClientRect();
+      const end = wide(el.querySelector("[data-foot-value]")).right;
+      return {
+        words: range.getBoundingClientRect().width <= wide(said).width + 0.5,
+        apart: wide(el.querySelector("[data-foot-value]")).left - wide(said).right,
+        menuAfter: wide(el.querySelector("[data-event-menu] > button")).left >= end,
+        menuPast: wide(el.querySelector("[data-event-menu] svg")).right - wide(el).right,
+        cut: [at, at.parentElement].some((x) => x.scrollWidth > x.clientWidth),
+        page: document.documentElement.scrollWidth,
+      };
+    }, count);
+    assert.equal(await button.innerText(), words);
+    assert.ok(seen.words, "the button's words are whole");
+    assert.ok(seen.apart >= 12, `${seen.apart}px between the button and the value`);
+    assert.ok(seen.menuAfter, "the menu stands after the value");
+    assert.ok(seen.menuPast <= 0.5, `the menu's dots ${seen.menuPast}px past the foot`);
+    assert.ok(seen.cut, "the value is cut");
+    assert.equal(seen.page, 320);
     await ctx.close();
   });
