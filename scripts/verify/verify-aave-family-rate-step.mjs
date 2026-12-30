@@ -64,6 +64,7 @@ import { headNotes, FLAT_PP } from "./lib/head-notes.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, openedNote, setMarketNotes, showLiveGroup, showNoteRows } from "./lib/market-notes.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
+import { copySizes, readAaveCopy } from "./lib/aave-copy.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const FLOOR_STUBBED = process.env.FLOOR_STUBBED === "1";
@@ -988,24 +989,39 @@ for (const p of PAGES) {
   await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(700);
   const md = await page.evaluate(() => navigator.clipboard.readText());
-  const tableRows = (md.match(/^\| \d+ \| /gm) ?? []).length;
-  // The Aave V3 and Spark snapshots bound their transcript to the most recent
-  // MARKDOWN_EVENT_ROWS (50, lib/shared/markdown-history.ts) and the heading
-  // says what it left out — a cap that predates market notes entirely, and the
-  // reason this is not the route's own row count the way it is on Polaris,
-  // whose export lists every row. What a note must not do is MOVE it.
-  const MARKDOWN_EVENT_ROWS = 50;
-  const wantRows = Math.min(data.rows, MARKDOWN_EVENT_ROWS);
+  // The copy lists the newest events of the history, 50 of them or, to stay
+  // under 40 KB, as few as 20 (lib/aave-copy.mjs); its heading says how many.
+  // What a note must not do is add a row.
+  const copy = readAaveCopy(md);
   check(
     `8. the export states "Market notes: ${total}" and adds no row to the event table`,
-    new RegExp(`\\*\\*Market notes:\\*\\*\\s*${total}\\b`).test(md) && tableRows === wantRows,
-    `table rows ${tableRows}, the snapshot's own cap is ${wantRows} of ${data.rows}; ${md.match(/\*\*Market notes:\*\*[^\n]*/)?.[0] ?? "no line"}`,
+    copy.notes === total &&
+      copy.events === data.rows &&
+      copySizes(data.rows).includes(copy.listed) &&
+      copy.rows.length === copy.listed &&
+      copy.rows.every((n, i) => n === data.rows - copy.listed + 1 + i),
+    `${copy.rows.length} table row(s), ${copy.rows[0]} to ${copy.rows.at(-1)}; the heading says ${copy.listed} of ${copy.events}, the route ${data.rows}; ${md.match(/\*\*Market notes:\*\*[^\n]*/)?.[0] ?? "no line"}`,
   );
-  const receipts = (md.match(/^- Receipt: rate after the position's own action/gm) ?? []).length;
+  // The section lists the newest few of many notes, and says so.
   check(
-    `8a. the Market notes section lists all ${total} with a receipt each`,
-    md.includes("## Market notes") && receipts === total,
-    `${receipts} receipt line(s)`,
+    `8a. the Market notes section says how many of the ${total} it lists, with a receipt each`,
+    copy.section && copy.notesOf === total && copy.notesListed > 0 && copy.receipts.length === copy.notesListed,
+    `${copy.notesListed} of ${copy.notesOf} said, ${copy.receipts.length} receipt line(s)`,
+  );
+  // The live notes come last, after the historical ones by the event they end
+  // at. A historical note's later end lies between its own two events, and no
+  // two stretches overlap, so the block says which stretch it is.
+  const pastListed = copy.receipts.filter((r) => !r.live);
+  const newestPast = pastListed.length
+    ? [...exp.historical].sort((a, b) => a.to - b.to || a.from - b.from).slice(-pastListed.length)
+    : [];
+  check(
+    "8d. the notes listed are the newest: every live one it has room for, then the latest historical ones",
+    copy.receipts.length > 0 &&
+      copy.receipts.length - pastListed.length === Math.min(exp.above.length, copy.receipts.length) &&
+      newestPast.length === pastListed.length &&
+      pastListed.every((r, i) => r.block >= newestPast[i].from && r.block <= newestPast[i].to),
+    `${copy.receipts.length - pastListed.length} live of ${exp.above.length}; historical to ${pastListed.map((r) => blk(r.block)).join(", ") || "none"}, wanted up to ${newestPast.map((n) => blk(n.to)).join(", ") || "none"}`,
   );
   check(
     "8b. the section's receipts name both as-of rules in words",
@@ -1017,7 +1033,7 @@ for (const p of PAGES) {
   // anchor rule is the shared one, restated: the first displayed event in
   // ascending order at or past the note's `to` block.
   const asc = [...data.events].sort((a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id));
-  const slice = new Set(asc.slice(-MARKDOWN_EVENT_ROWS).map((e) => e.id));
+  const slice = new Set((copy.listed ? asc.slice(-copy.listed) : []).map((e) => e.id));
   const wantAnnotations = exp.historical.filter((n) => {
     const anchor = asc.find((e) => e.blockNumber >= n.to);
     return anchor != null && slice.has(anchor.id);
@@ -1027,8 +1043,8 @@ for (const p of PAGES) {
   const annotations = (md.match(/market note: the \w+ (?:borrow|supply) rate was /g) ?? []).length;
   check(
     `8c. the timeline table annotates every note anchored inside the exported slice (${wantAnnotations} of ${exp.historical.length})`,
-    annotations === wantAnnotations,
-    `${annotations} annotation(s)`,
+    copy.listed != null && annotations === wantAnnotations,
+    copy.listed == null ? "the heading states no count" : `${annotations} annotation(s)`,
   );
 }
 

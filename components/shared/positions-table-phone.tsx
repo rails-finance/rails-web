@@ -5,14 +5,15 @@
 // under the table's header row, which moves with them. The holder's face is
 // pinned at the left, and the rest, the name first, slides under it. This list
 // is the one statement of those columns, their order and their cells.
-// What a cell leaves out for room (a ticker, a status's word, why a figure is
-// missing) opens on a press and is read by a screen reader.
+// A press anywhere on a row opens the position, save on an asset's icon, a clock
+// and the dash of a figure not here, which open to their words. What else a cell
+// leaves out for room (a status's word) is read by a screen reader.
 //
 // "None" is a side that holds nothing; a dash is a figure that is not here.
 
 import { Clock } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { DataTableHeader } from "@/components/shared/data-table/data-table";
+import { DataTableHeader, RowOpens } from "@/components/shared/data-table/data-table";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { MountedAge } from "@/components/shared/mounted-age";
 import { OldPriceLabel } from "@/components/shared/old-price-label";
@@ -34,7 +35,7 @@ import type {
 } from "@/components/shared/positions-table";
 import { HeadingMark } from "@/components/shared/noted-heading";
 import { PositionTag } from "@/components/shared/position-tag";
-import { RevealTip } from "@/components/shared/reveal-tip";
+import { QuietTipsContext, RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot } from "@/components/shared/status-dot";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { featureOn } from "@/lib/shared/feature-off";
@@ -43,6 +44,8 @@ import { amountText, heldText, readSide, usdText } from "@/lib/shared/positions-
 export interface PhoneRow<T> {
   row: T;
   owner: string | null;
+  /** It has a page. */
+  opens: boolean;
   status: PositionsTableStatus;
   past: number | boolean;
   at: number | null;
@@ -62,22 +65,25 @@ export interface PhoneColumn<T> {
   flush?: true;
   /** The sort its figure takes, where the listing has it. */
   sorted?: SortedColumn;
-  /** The other column of an amount and its dollars, whose sort this one's
-   *  heading sets where it has none. */
+  /** The column of the amount's dollars, which this one's heading stands over
+   *  too, and whose sort it sets where the amount has none. */
   pair?: SortedColumn;
+  /** The dollars of the amount before it, which have no heading. */
+  dollars?: true;
   cell: (r: PhoneRow<T>) => ReactNode;
 }
 
-/** On a heading aligned right: the caret before its words, which end where its figures do. */
-export const CARET_FIRST = "[&_button]:flex-row-reverse [&_button]:items-baseline";
+/** On a heading aligned right: the arrow before its words, which end where its figures do
+ *  and keep the other headings' baseline. */
+export const CARET_FIRST =
+  "[&_button]:flex-row-reverse [&_button]:items-baseline [&_[data-heading-sort]>svg]:translate-y-0.5";
 
 type HeadingSort = ComponentProps<typeof DataTableHeader>["sort"];
 
-/** A column's heading: a press as tall as its row where it sorts or explains. The caret
- *  stands on the column the listing sorts by; one that sets its pair's sort
- *  has none. */
+/** A column's heading: a press as tall as its row where it sorts or explains. An amount's
+ *  is one press over its column and its dollars'. */
 export function PhoneHeading<T>({
-  column: { id, label, said, tip, right, flush },
+  column: { id, label, said, tip, right, flush, pair },
   sort: own,
   pairSort,
   last,
@@ -87,7 +93,7 @@ export function PhoneHeading<T>({
   pairSort?: HeadingSort;
   last: boolean;
 }) {
-  const sort = own ?? (pairSort && { ...pairSort, dir: null });
+  const sort = pairSort?.dir ? pairSort : (own ?? pairSort);
   const words = (
     <>
       {said && <span className="sr-only">{said}</span>}
@@ -97,8 +103,9 @@ export function PhoneHeading<T>({
   return (
     <DataTableHeader
       data-phone-col={id}
+      colSpan={pair ? 2 : undefined}
       align={right ? "right" : "left"}
-      className={`${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} ${own ? "" : "[&_button>span:last-child]:hidden"} [&_[data-reveal-tip]]:h-11 [&_button]:py-3.5`}
+      className={`${pair ? "[&_button]:w-full [&>span]:w-full" : ""} ${flush ? "pl-0!" : ""} ${last ? "pr-4" : ""} ${right ? CARET_FIRST : ""} [&_[data-reveal-tip]]:h-11 [&_button]:py-3.5`}
       sort={sort}
       after={sort && tip ? <HeadingMark text={label} tip={tip} /> : undefined}
       label={
@@ -117,7 +124,17 @@ export function PhoneHeading<T>({
 /** The class of a phone's cell: every tip in it takes a press as tall as the row. */
 export const PHONE_CELL = "whitespace-nowrap tabular-nums [&_[data-reveal-tip]]:-my-0.5 [&_[data-reveal-tip]]:h-11";
 
-/** A mark or a dash that opens to its words. */
+/** A mark whose words a screen reader has; a press on it is the row's. */
+const Said = ({ words, children }: { words: string; children: ReactNode }) => (
+  <span className="inline-flex items-center">
+    <span aria-hidden className="inline-flex items-center">
+      {children}
+    </span>
+    <span className="sr-only">{words}</span>
+  </span>
+);
+
+/** Icons, a clock or a dash, which open to their words. */
 function Pressed({ words, says, children }: { words?: string; says: ReactNode; children: ReactNode }) {
   return (
     <RevealTip
@@ -132,6 +149,7 @@ function Pressed({ words, says, children }: { words?: string; says: ReactNode; c
   );
 }
 
+/** A figure not read or not priced, which opens to why. */
 const Dash = ({ why, name }: { why: string; name: string }) => (
   <Pressed words={`${name}: ${why}`} says={why}>
     <span className="text-rb-500">—</span>
@@ -149,9 +167,9 @@ const ICONS = 3;
 /** What an amount is where its column's heading does not say: a peak, or what a
  *  row holds alone. */
 const AmountIs = ({ word, says }: { word: string; says: string }) => (
-  <Pressed words={says} says={says}>
-    <span className="tip-underline text-rb-500">{word}</span>
-  </Pressed>
+  <Said words={says}>
+    <span className="text-rb-500">{word}</span>
+  </Said>
 );
 
 const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;
@@ -231,6 +249,7 @@ function usdCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>)
     );
   return (
     <span className="flex items-center gap-1.5 text-rb-500">
+      <span className="sr-only">In USD: </span>
       <span title={usdTitle} {...mark}>
         {usdText(usd)}
       </span>
@@ -239,14 +258,24 @@ function usdCell<T>(side: PositionsTableSide<T>, first: boolean, r: PhoneRow<T>)
   );
 }
 
-/** The holder's name, or the address, on the address's width; a row with no
- *  holder has its first tag. The pinned face before it holds the row's link. */
-function PhoneName({ owner, tag }: { owner: string | null; tag?: PositionsTableTag | null | false }) {
+/** The holder's whole name, or the address, then the arrow that says the row opens; a row with no holder has its first tag. The pinned face before it holds the row's link. */
+function PhoneName({
+  owner,
+  tag,
+  opens,
+}: {
+  owner: string | null;
+  tag?: PositionsTableTag | null | false;
+  opens: boolean;
+}) {
   const name = useEnsName(owner);
   const word = name ?? (owner ? null : typeof tag === "object" && tag ? tag.word : tag || null);
   return (
-    <span aria-hidden className="block w-22 truncate" title={name ? `${name} · ${owner}` : (owner ?? undefined)}>
-      {word ?? <span className="font-mono text-[13px]">{owner && shortAddress(owner)}</span>}
+    <span aria-hidden className="flex items-center gap-0.5">
+      <span className="block min-w-22 whitespace-nowrap" title={name ? `${name} · ${owner}` : (owner ?? undefined)}>
+        {word ?? <span className="font-mono text-[13px]">{owner && shortAddress(owner)}</span>}
+      </span>
+      {opens && <RowOpens shown />}
     </span>
   );
 }
@@ -256,10 +285,12 @@ function PhoneName({ owner, tag }: { owner: string | null; tag?: PositionsTableT
 function statusCell<T>({ status, past }: PhoneRow<T>): ReactNode {
   return (
     <span className="flex items-center gap-1.5" data-card-status-dot={status.tone}>
-      <Pressed words={status.tip ? `${status.word}. ${status.tip}` : status.word} says={status.tip ?? status.word}>
+      <Said words={status.tip ? `${status.word}. ${status.tip}` : status.word}>
         <StatusDot tone={status.tone} size="size-2.5" square={status.ended} />
-      </Pressed>
-      <PastLiquidations n={past} />
+      </Said>
+      <QuietTipsContext.Provider value={true}>
+        <PastLiquidations n={past} />
+      </QuietTipsContext.Provider>
     </span>
   );
 }
@@ -273,13 +304,7 @@ function ChangedMark({ words, block }: { words: string; block: number }) {
 function PhoneTag({ tag, heading }: { tag: PositionsTableTag; heading: string }) {
   const { word, tip } = typeof tag === "string" ? { word: tag, tip: null } : tag;
   const drawn = <PositionTag>{word.startsWith(`${heading} `) ? word.slice(heading.length + 1) : word}</PositionTag>;
-  return tip ? (
-    <Pressed words={`${word}: ${tip}`} says={tip}>
-      {drawn}
-    </Pressed>
-  ) : (
-    drawn
-  );
+  return tip ? <Said words={`${word}: ${tip}`}>{drawn}</Said> : drawn;
 }
 
 /** A column for each kind of tag; the last also has what a few rows add to it
@@ -338,23 +363,21 @@ export function phoneColumns<T>(
       label: "Position",
       said: "Address",
       flush: true,
-      cell: ({ row, owner }) => <PhoneName owner={owner} tag={tagsOf?.(row)[0]} />,
+      cell: ({ row, owner, opens }) => <PhoneName owner={owner} tag={tagsOf?.(row)[0]} opens={opens} />,
     },
     { id: "status", label: "Status", cell: statusCell },
     ...parts.sides.flatMap((side, i): (PhoneColumn<T> | false)[] => [
       {
         id: i ? "debt" : "supplied",
         sorted: i ? "debt" : "supplied",
-        pair: i ? "debt-usd" : "supplied-usd",
+        pair: featureOn(side.value) && (i ? "debt-usd" : "supplied-usd"),
         label: side.label,
         cell: (r) => amountCell(side, i === 0, r),
       },
       featureOn(side.value) !== undefined && {
         id: i ? "debt-usd" : "supplied-usd",
-        sorted: i ? "debt-usd" : "supplied-usd",
-        pair: i ? "debt" : "supplied",
-        label: "USD",
-        said: `${side.label}, in USD`,
+        dollars: true,
+        label: `${side.label}, in USD`,
         cell: (r) => usdCell(side, i === 0, r),
       },
     ]),

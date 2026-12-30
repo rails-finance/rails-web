@@ -50,6 +50,7 @@ const MTOKEN_ABI = parseAbi([
   "function supplyRatePerTimestamp() view returns (uint256)",
 ]);
 const ORACLE_ABI = parseAbi(["function getUnderlyingPrice(address mToken) view returns (uint256)"]);
+const COMPTROLLER_ORACLE_ABI = parseAbi(["function oracle() view returns (address)"]);
 
 const SECONDS_PER_YEAR = 31_536_000;
 
@@ -78,6 +79,8 @@ export interface MoonwellMarketState {
  *  live (`head`), its stored snapshot (`stored`), or neither (the chain). */
 export interface MoonwellMarketRead {
   blockNumber: number;
+  /** The oracle's address or its prices were not read. */
+  pricesUnread?: true;
   head?: PositionHeadStamp;
   stored?: StoredHeadRead;
 }
@@ -96,13 +99,14 @@ export async function resolveMoonwellMarketState(): Promise<MoonwellMarketStateM
     const { value, stored } = await withHeadSnapshot(
       { surface: MARKET_STATE_SURFACE, chainId: MAINNET_CHAIN_ID, reader: "moonwell-market-state" },
       readMarketState,
-      (map) => map.size > 0,
+      (map) => map.size > 0 && !map.read?.pricesUnread,
     );
     const block = value.read?.blockNumber;
     if (block != null && value.size > 0) {
       const head = stored ? undefined : serverHeadStampAt(MAINNET_CHAIN_ID, block);
       value.read = {
         blockNumber: stored?.blockNumber ?? block,
+        ...(value.read?.pricesUnread ? { pricesUnread: true } : {}),
         ...(head ? { head } : {}),
         ...(stored ? { stored } : {}),
       };
@@ -115,39 +119,63 @@ export async function resolveMoonwellMarketState(): Promise<MoonwellMarketStateM
 }
 
 /** The four catalog markets, whichever rows a page holds, at one block, so
- *  that a stored snapshot answers any page. Throws where the block cannot be read. */
+ *  that a stored snapshot answers any page. Throws where the block cannot be read.
+ *  The oracle written down is a first guess: the Comptroller's is read beside
+ *  it, and where it names another the prices are asked again of that one. */
 async function readMarketState(client: PublicClient): Promise<MoonwellMarketStateMap> {
   const out: MoonwellMarketStateMap = new Map();
   const blockNumber = await client.getBlockNumber();
 
-  const calls = MOONWELL_MARKETS.flatMap(
+  const priceCall = (oracle: string, mtoken: string) =>
+    ({
+      address: oracle as `0x${string}`,
+      abi: ORACLE_ABI,
+      functionName: "getUnderlyingPrice",
+      args: [mtoken as `0x${string}`],
+    }) as const;
+  const marketCalls = MOONWELL_MARKETS.flatMap(
     (m) =>
       [
         { address: m.mtoken as `0x${string}`, abi: MTOKEN_ABI, functionName: "exchangeRateStored" },
         { address: m.mtoken as `0x${string}`, abi: MTOKEN_ABI, functionName: "borrowRatePerTimestamp" },
         { address: m.mtoken as `0x${string}`, abi: MTOKEN_ABI, functionName: "supplyRatePerTimestamp" },
-        {
-          address: MOONWELL_ADDRESSES.ORACLE as `0x${string}`,
-          abi: ORACLE_ABI,
-          functionName: "getUnderlyingPrice",
-          args: [m.mtoken as `0x${string}`],
-        },
+        priceCall(MOONWELL_ADDRESSES.ORACLE, m.mtoken),
       ] as const,
   );
+  const oracleCall = {
+    address: MOONWELL_ADDRESSES.COMPTROLLER as `0x${string}`,
+    abi: COMPTROLLER_ORACLE_ABI,
+    functionName: "oracle",
+  } as const;
 
-  let results: { status: string; result?: unknown }[] = [];
+  type Answers = { status: string; result?: unknown }[];
+  let results: Answers = [];
+  let again: Answers | null = null;
+  let oracle: string | null = null;
   try {
-    results = (await client.multicall({ allowFailure: true, blockNumber, contracts: calls })) as {
-      status: string;
-      result?: unknown;
-    }[];
+    results = (await client.multicall({
+      allowFailure: true,
+      blockNumber,
+      contracts: [...marketCalls, oracleCall],
+    })) as Answers;
+    const named = results[marketCalls.length];
+    if (named?.status === "success" && named.result != null && BigInt(named.result as string) !== BigInt(0))
+      oracle = (named.result as string).toLowerCase();
+    if (oracle != null && oracle !== MOONWELL_ADDRESSES.ORACLE)
+      again = (await client.multicall({
+        allowFailure: true,
+        blockNumber,
+        contracts: MOONWELL_MARKETS.map((m) => priceCall(oracle!, m.mtoken)),
+      })) as Answers;
   } catch (err) {
     rethrowAtBuild(err);
     return out;
   }
+  const pricesRead = oracle != null && (again == null || again.some((r) => r.status === "success"));
 
   MOONWELL_MARKETS.forEach((m, i) => {
-    const [rate, borrowRate, supplyRate, price] = results.slice(i * 4, i * 4 + 4);
+    const [rate, borrowRate, supplyRate, guessed] = results.slice(i * 4, i * 4 + 4);
+    const price = !pricesRead ? undefined : again ? again[i] : guessed;
     if (rate?.status !== "success" || rate.result == null) return; // no rate → skip market entirely
     const rateRaw = rate.result as bigint;
     // exchangeRateStored scale: 1e(18 + underlyingDecimals − mTokenDecimals).
@@ -168,7 +196,8 @@ async function readMarketState(client: PublicClient): Promise<MoonwellMarketStat
     });
   });
 
-  if (out.size > 0) out.read = { blockNumber: Number(blockNumber) };
+  if (out.size > 0)
+    out.read = { blockNumber: Number(blockNumber), ...(!pricesRead ? { pricesUnread: true as const } : {}) };
   return out;
 }
 

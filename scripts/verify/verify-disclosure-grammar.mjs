@@ -15,9 +15,8 @@
 // page, whose chart stands in its pane: no Lifetime flows header and no
 // position card. An Aave V4 position on the main spoke: its card's liquidation row.
 // A card opened in place (its tools, number column, Explanation | Figures
-// strip, event ⋮, T6 and the tools' reveal: 2d to 2h, 4a to 4e, 5l, 5m, 5o,
-// 5q) is read by verify-cards-in-place.mjs, which waits for a page whose cards
-// open in place on a shown chain.
+// strip, event ⋮ and the tools' reveal: 2d to 2h, 4a to 4d, 5l, 5m, 5o,
+// 5q) is read by verify-cards-in-place.mjs, on a redeemer's sample page.
 // Aave V3 on Ethereum, SparkLend, Fluid, Ebisu, Asymmetry and PWN, whose
 // pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
@@ -75,7 +74,7 @@ const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?marke
 /** The page's fixture, for its rows' words. It reads nothing at an event's block, so it draws no sheet. */
 const SPARK = "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample";
 /** Its cards stand beside a pane. Its cards opened in place were read here
- *  until the page moved onto PositionPage; those checks wait in
+ *  until the page moved onto PositionPage; those checks are in
  *  verify-cards-in-place.mjs. */
 /** Lifetime flows on a page without a pane, where its header (F1) is drawn. */
 const REDEEMER = "/ethereum/liquity-v2/redeemer/0x9630000000000000000000000000000000000002?fixture=sample";
