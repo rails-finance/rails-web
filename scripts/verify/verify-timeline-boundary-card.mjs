@@ -968,7 +968,7 @@ async function readPageTab(page) {
       document.querySelector('[aria-label^="Liquidated "]')?.getAttribute("aria-label") ??
       [...document.querySelectorAll("span")]
         .map((e) => (e.textContent ?? "").trim())
-        .find((t) => /^Liquidated [\d,]+ times?$/.test(t)) ??
+        .find((t) => /^Liquidated (once|[\d,]+ times)$/.test(t)) ??
       null;
     // OPEN OR CLOSED, in the page's own words. The tenure eyebrow reads
     // "Active since <date>" on a live position and "Opened <date>" on a closed
@@ -1849,8 +1849,8 @@ for (const f of FIXTURES) {
       const listing = await getJson(f.liquidations);
       const row = (listing.rows ?? listing.data ?? [])[0];
       const indexCount = row ? Number(row.liquidationCount) : null;
-      const badge = r.liqBadge?.match(/^Liquidated ([\d,]+) times?$/);
-      const shown = badge ? num(badge[1]) : null;
+      const badge = r.liqBadge?.match(/^Liquidated (?:(once)|([\d,]+) times)$/);
+      const shown = badge ? (badge[1] ? 1 : num(badge[2])) : null;
       // How many of them the DRAWN rows hold — the figure the header used to
       // state. Stated so the report can say the cut hid some.
       const drawn =
