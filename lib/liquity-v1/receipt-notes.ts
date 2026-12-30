@@ -120,9 +120,22 @@ export const V1_TABLE_NOTES = note({
   },
 });
 
-/** The figures of one event that Liquity V2 has no like of. The rest take the
+/** The figures of one event that Liquity V2 lacks. The rest take the
  *  shared set (lib/liquity/event-notes.ts). */
 export const V1_EVENT_NOTES = note({
+  price: { says: "The price of the collateral that Liquity had stored at the end of this event's block." },
+  collateralUsd: {
+    says: "What the collateral was worth at the price Liquity had stored for it at the end of this event's block.",
+  },
+  collateralMovedUsd: {
+    says: "What the collateral this event moved was worth at the price Liquity had stored for it at the end of this event's block.",
+  },
+  changeAtPrice: {
+    says: "The figure after this event, less the figure before it, both at the price Liquity had stored at the end of this event's block.",
+  },
+  ratio: {
+    says: "What the collateral was worth at the price Liquity had stored for it at the end of this event's block, as a share of the debt.",
+  },
   received: { says: "The LUSD the owner was paid: what the event added to the debt, less the borrowing fee." },
   receivedOnOpen: {
     says: "The LUSD the owner was paid: what the event added to the debt, less the borrowing fee and the liquidation reserve.",
@@ -133,7 +146,7 @@ export const V1_EVENT_NOTES = note({
   reserveMinted: { says: "LUSD added to the Trove's debt as it opened, and set aside to pay whoever liquidates it." },
   reserveHeld: { says: "Part of the Trove's debt, set aside as it opened to pay whoever liquidates it." },
   reserveBurned: {
-    says: "The LUSD set aside when the Trove opened. Closing it burned this, which cleared as much debt.",
+    says: "The LUSD set aside when the Trove opened. Closing the Trove burned it, clearing as much debt.",
   },
   reserveRedeemed: {
     says: "The LUSD set aside when the Trove opened. It was burned to clear the last of the debt after the redemption.",
@@ -141,6 +154,12 @@ export const V1_EVENT_NOTES = note({
   reservePaid: { says: "The LUSD set aside when the Trove opened, which went to whoever liquidated it." },
   clearedWithReserve: {
     says: "The debt a full redemption cleared: the redeemer's LUSD paid for all but the last part, and the liquidation reserve for that.",
+  },
+  redemptionTaken: {
+    says: "The collateral given up for the debt redeemed. The redemption fee is taken out of it before the redeemer is paid.",
+  },
+  redemptionNetStored: {
+    says: "The debt the redemption cleared, less what the collateral taken is worth at the last price Liquity stored. The price now was not read.",
   },
   leftAfterRedemption: {
     says: "The ETH still in the Trove once the redemption had cleared its debt, set aside for its owner to claim.",
@@ -154,12 +173,21 @@ export const V1_EVENT_NOTES = note({
   liquidatorPaid: {
     says: "What went to whoever called the liquidation: the liquidation reserve and a small part of the ETH.",
   },
+  overDebt: {
+    says: "How much more the Trove's collateral was worth than its debt, as a share of that debt. Below zero, the collateral was worth less.",
+  },
+  overDebtCapped: {
+    says: "How much more the Trove's collateral was worth than its debt, as a share of that debt. The liquidation took only part of it, and the rest was set aside for the owner.",
+  },
   leftAfterLiquidation: { says: "The ETH the liquidation left over, set aside for the owner to claim." },
   redemptionsNet: {
     says: "The debt redemptions cleared, less what the ETH taken from the Trove was worth at the time of each.",
   },
   redemptionsNetNow: {
-    says: "The debt redemptions cleared, less what the ETH taken from the Trove is worth at Liquity's latest price.",
+    says: "The debt redemptions cleared, less what the ETH taken from the Trove is worth at the price Liquity uses now.",
+  },
+  redemptionsNetStored: {
+    says: "The debt redemptions cleared, less what the ETH taken from the Trove is worth at the last price Liquity stored. The price now was not read.",
   },
 });
 
@@ -193,7 +221,7 @@ export const V1_DEPOSIT_NOTES = note({
     working: "the LQTY each event paid, added up",
   },
   used: { says: DEPOSIT_WORDS.usedTip },
-  ethEarned: { says: "All the ETH liquidations have paid the deposit, with what is still to claim." },
+  ethEarned: { says: DEPOSIT_WORDS.ethEarnedTip },
   lqtyEarned: {
     says: "All the LQTY issued to the deposit, with what is still to claim and without any front end's share.",
   },
@@ -203,7 +231,10 @@ export const V1_DEPOSIT_NOTES = note({
     says: "What the ETH to claim is worth at the last price Liquity stored. The price now was not read.",
   },
   netSince: {
-    says: "What the ETH to claim is worth at Liquity's latest price, less the LUSD liquidations used for it. LQTY is not counted.",
+    says: "What the ETH to claim is worth at the price Liquity uses now, less the LUSD liquidations used for it. LQTY is not counted.",
+  },
+  netSinceStored: {
+    says: "What the ETH to claim is worth at the last price Liquity stored, less the LUSD liquidations used for it. The price now was not read, and LQTY is not counted.",
   },
   depositLast: { says: "The LUSD in the deposit after the event before this one." },
   usedBefore: { says: "The LUSD liquidations used between the event before and this one." },

@@ -7,14 +7,8 @@ import { EVENT_NOUNS, eventNotes } from "../shared/event-notes.ts";
 
 export const EVENT_NOTES = {
   ...eventNotes(EVENT_NOUNS.liquity),
-  redemptionTaken: {
-    says: "The collateral given up for the debt redeemed. The redemption fee is taken out of it before the redeemer is paid.",
-  },
   redemptionNet: { says: "The debt the redemption cleared, less what the collateral taken was worth at the time." },
   redemptionNetNow: {
-    says: "The debt the redemption cleared, less what the collateral taken is worth at Liquity's latest price.",
-  },
-  liquidationNet: {
-    says: "How much more the collateral taken was worth than the debt it cleared, as a share of that debt.",
+    says: "The debt the redemption cleared, less what the collateral taken is worth at the price Liquity uses now.",
   },
 };

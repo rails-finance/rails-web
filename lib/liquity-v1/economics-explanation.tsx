@@ -10,9 +10,13 @@ import { fmtUsdSigned } from "@/lib/liquity-v1/event-figures";
 
 /** The redemption net outcome, a bullet of the panel's Totals: the net at each
  *  redemption's price, and at today's price. */
-export function liquityV1RedemptionOutcome(t: LiquityV1RedemptionTotals | null, priceNow?: number | null): ReactNode {
+export function liquityV1RedemptionOutcome(
+  t: LiquityV1RedemptionTotals | null,
+  priceNow?: number | null,
+  priceStale?: boolean,
+): ReactNode {
   if (!t) return undefined;
-  const { netThen, netNow, thenProv, nowProv } = liquityV1RedemptionOutcomeProvs(t, priceNow);
+  const { netThen, netNow, thenProv, nowProv } = liquityV1RedemptionOutcomeProvs(t, priceNow, priceStale);
   const shownThen = Math.abs(netThen) < 0.005 ? 0 : netThen;
   return (
     // A bullet of the Lifetime flows Explanation's Totals.
