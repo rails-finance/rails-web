@@ -66,7 +66,7 @@ function ListingCard({ p, w }: { p: PendlePosition; w: PendleWalletPositions }) 
         value:
           total == null ? null : (
             <Prov
-              info={zero ? syZeroProv("total", t, w.block) : valueProv("total", t, w.block, p.maturity.expired)}
+              info={zero ? syZeroProv("total", t, w.block) : valueProv("total", t, w.block, p.maturity.expired, p)}
               value={exact(total, dec) ?? ""}
             >
               {amountText(total, dec)}
@@ -83,7 +83,7 @@ function ListingCard({ p, w }: { p: PendlePosition; w: PendleWalletPositions }) 
             ) ? (
             `— ${fixedApyReason(p.apy.entry.ptWeighted)}`
           ) : (
-            <Prov info={entryApyProv(p.apy.entry.buys, p.apy.entry.unpriced)} value={p.apy.entry.ptWeighted.toFixed(6)}>
+            <Prov info={entryApyProv(p.apy.entry, t)} value={p.apy.entry.ptWeighted.toFixed(6)}>
               {apyText(p.apy.entry.ptWeighted)}
             </Prov>
           ),

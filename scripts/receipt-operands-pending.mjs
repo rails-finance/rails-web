@@ -7,7 +7,6 @@ export const PENDING = {
   "components/protocol/maple/maple-sheet.tsx": 1,
   "components/protocol/maple/maple-since-last-event.tsx": 1,
   "components/protocol/morpho/morpho-sheet.ts": 1,
-  "components/protocol/pendle/read-after.ts": 1,
   "components/protocol/polaris/polaris-peth-sheet.ts": 2,
   "components/protocol/polaris/polaris-psm-gap-row.tsx": 1,
   "components/protocol/polaris/polaris-sheet.ts": 2,
@@ -33,7 +32,6 @@ export const PENDING = {
   "lib/makerdao/market-note-provenance.ts": 2,
   "lib/makerdao/system-provenance.ts": 7,
   "lib/morpho/rail-map.ts": 1,
-  "lib/pendle/provenance.ts": 10,
   "lib/polaris/economics-explanation.tsx": 2,
   "lib/polaris/holder-strip.ts": 2,
   "lib/polaris/live-provenance.ts": 5,
@@ -42,6 +40,5 @@ export const PENDING = {
   "lib/pwn/event-provenance.ts": 7,
   "lib/shared/flows-timeline-provenance.ts": 7,
   "lib/sky-savings/provenance.ts": 2,
-  "lib/uniswap/provenance.ts": 8,
   "lib/wallet/deposit-claim.ts": 2,
 };

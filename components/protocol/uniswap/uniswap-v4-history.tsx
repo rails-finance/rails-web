@@ -157,7 +157,7 @@ export function UniswapV4History({
                     {e.blockFees && !e.blockFees.carries ? (
                       <FeesCell e={e} p={p} r={r} />
                     ) : (
-                      <Prov info={info}>
+                      <Prov info={v4EventProv(e, h.events, c, "fees")}>
                         <FeesCell e={e} p={p} r={r} />
                       </Prov>
                     )}

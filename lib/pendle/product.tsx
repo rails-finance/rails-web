@@ -448,11 +448,7 @@ function headOf(x: Ctx): ProductHead {
     ) : (
       <InAsset symbol={a} address={x.assetAddress}>
         <Prov
-          info={
-            x.zero
-              ? syZeroProv(`${leg} price`, t, block)
-              : priceProv(leg, marks.source, marks.twapSeconds, block, a, x.expired)
-          }
+          info={x.zero ? syZeroProv(`${leg} price`, t, block) : priceProv(leg, marks, t, block, x.expired)}
           value={String(v)}
         >
           {priceText(v)}
@@ -512,7 +508,7 @@ function headOf(x: Ctx): ProductHead {
             ) : (
               <InAsset symbol={a} address={x.assetAddress}>
                 <Prov
-                  info={tvlProv(t.market.address, block)}
+                  info={tvlProv(t, block, { tvlSy: m.live.tvl.sy, syToAsset: marks.syToAsset })}
                   value={exact(m.live.tvl.asset, dec) ?? m.live.tvl.asset}
                   symbol={a}
                 >

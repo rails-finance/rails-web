@@ -27,6 +27,7 @@
 //
 // Every market figure keeps its receipt.
 
+import { PENDLE_MARKET_NOTES } from "@/lib/pendle/receipt-notes";
 import {
   useCallback,
   useEffect,
@@ -75,12 +76,12 @@ import {
 } from "@/lib/pendle/format";
 import {
   impliedApyProv,
-  markProv,
+  priceProv,
   maturityProv,
   syZeroProv,
   tvlProv,
   underlyingProv,
-  valueProv,
+  type LegMarks,
 } from "@/lib/pendle/provenance";
 import { PENDLE_WORDS } from "@/lib/pendle/words";
 import { emptyPool, syRateZero } from "@/lib/pendle/rules";
@@ -127,6 +128,16 @@ const emptyOf = (m: PendleRosterEntry) => emptyPool(m.expired, m.tvl, m.tokens.s
 
 /** The SY's exchangeRate() reads 0 (lib/pendle/rules.ts): the PT is worth 0, no implied APY. */
 const zeroOf = (m: PendleRosterEntry) => syRateZero(m);
+
+/** The roster's rates: RouterStatic's spot rate for the PT, and the SY's. */
+const spotMarks = (m: PendleRosterEntry): LegMarks => ({
+  source: "routerstatic-spot",
+  twapSeconds: 0,
+  ptToSy: m.ptToSy,
+  ytToSy: null,
+  lpToSy: null,
+  syToAsset: m.syToAsset,
+});
 
 /** The PT's price in the asset: ptToSy × SY.exchangeRate(), both 1e18-scaled. */
 function ptToAsset(m: PendleRosterEntry): string | null {
@@ -227,6 +238,7 @@ function countProv(shown: number, total: number, block: number, criteria: string
   return {
     kind: "derived",
     pclass: "indexed",
+    words: PENDLE_MARKET_NOTES.shown,
     summary: `Markets shown. ${n(shown)} of the ${n(total)} markets the router record names through block ${n(block)}${criteria.length ? `, narrowed by ${criteria.join("; ")}` : ""}.`,
     verify: { kind: "rollup", text: "The rows of the table." },
   };
@@ -650,7 +662,11 @@ function Row({ m, block, at }: { m: PendleRosterEntry; block: number; at: number
         PENDLE_WORDS.liquidity,
         m.tvl?.asset == null || tvl == null ? null : (
           <InAsset m={m}>
-            <Prov info={tvlProv(t.market.address, block)} value={exact(m.tvl.asset, dec) ?? m.tvl.asset} symbol={asset}>
+            <Prov
+              info={tvlProv(t, block, { tvlSy: m.tvl.sy, syToAsset: m.syToAsset })}
+              value={exact(m.tvl.asset, dec) ?? m.tvl.asset}
+              symbol={asset}
+            >
               {formatCompact(tvl)}
             </Prov>
           </InAsset>
@@ -665,9 +681,7 @@ function Row({ m, block, at }: { m: PendleRosterEntry; block: number; at: number
               info={
                 zeroOf(m)
                   ? syZeroProv("PT price", t, block)
-                  : m.expired
-                    ? valueProv("PT", t, block, true)
-                    : markProv("PT", "routerstatic-spot", 900, block)
+                  : priceProv("PT", spotMarks(m), t, block, m.expired === true)
               }
               value={pt}
             >

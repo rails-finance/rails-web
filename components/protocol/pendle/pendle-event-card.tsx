@@ -164,7 +164,7 @@ export function PendleEventCard({
       value: {
         after: {
           text: `${amountText(raw, assetDecimals(tokens))} ${asset}`,
-          info: eventAssetProv(row, asset!),
+          info: eventAssetProv(row, tokens),
           value: exact(raw, assetDecimals(tokens)) ?? raw,
         },
       },
@@ -178,7 +178,13 @@ export function PendleEventCard({
       changed: false,
       value: fixedApyWithheld(row.impliedApy)
         ? { none: `— ${fixedApyReason(row.impliedApy)}` }
-        : { after: { text: apyText(row.impliedApy), info: tradeApyProv(row), value: row.impliedApy.toFixed(6) } },
+        : {
+            after: {
+              text: apyText(row.impliedApy),
+              info: tradeApyProv(row, tokens!),
+              value: row.impliedApy.toFixed(6),
+            },
+          },
     });
   const router = ROUTER_NAME[row.router];
   cells.push({

@@ -4,13 +4,14 @@
 // the blocks they were read at. The surface names no function or block
 // (decision 0059 point 1); this module is where they live.
 
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import { UNI_EVENT_NOTES, UNI_POSITION_NOTES } from "@/lib/uniswap/receipt-notes";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { uniDeployment, type UniDeployment } from "@/lib/uniswap/deployments";
 import type { PoolPosition } from "@/lib/uniswap/position";
 import { dayGridPhrase, type UniPositionRead, type UniToken } from "@/lib/uniswap/types";
 import type { UniEvent, uniTotals } from "@/lib/uniswap/position-events";
 import type { V4EventRow } from "@/lib/uniswap/v4-history";
-import { TERMS, V4_HISTORY, type RowKey } from "@/lib/uniswap/words";
+import { TERMS, V4_HISTORY, shown, type RowKey } from "@/lib/uniswap/words";
 import { numberText } from "@/lib/utils/format";
 
 /** The contracts a deployment's receipts name (lib/uniswap/deployments.ts). */
@@ -99,6 +100,7 @@ export function cardProv(
     case "price":
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.price,
         pclass: "state",
         source: head,
         summary: `Pool price — the pool's square-root price at ${at(r.head)}, squared and scaled by the tokens' decimals: ${fig(p.price)} ${Q} per ${p.base.symbol}.`,
@@ -110,6 +112,7 @@ export function cardProv(
     case "holds":
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.holds,
         pclass: "state",
         source: head,
         summary: `Tokens — the two amounts the position's liquidity ${r.liquidity} holds between ticks ${r.tickLower} and ${r.tickUpper} at the pool's square-root price at ${at(r.head)}.`,
@@ -127,6 +130,7 @@ export function cardProv(
     case "worth":
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.worth,
         pclass: "state",
         source: head,
         summary: `Value — the position's two amounts valued in ${Q} at the pool's price at ${at(r.head)}: ${fig(p.valueNow)} ${Q}.`,
@@ -142,6 +146,7 @@ export function cardProv(
     case "uncollected":
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.uncollected,
         pclass: "state",
         source: head,
         summary: `${TERMS[p.protocol].uncollected} — the fees owed on record plus the liquidity times the growth of fees inside the range since the position last settled, at ${at(r.head)}, valued in ${Q} at the pool's price.`,
@@ -165,6 +170,7 @@ export function cardProv(
     case "opened":
       return {
         kind: "chain",
+        words: UNI_POSITION_NOTES.opened,
         pclass: "emitted",
         source: { block: r.opened?.block ?? r.head.block },
         summary:
@@ -177,6 +183,7 @@ export function cardProv(
     case "burned":
       return {
         kind: "chain",
+        words: UNI_POSITION_NOTES.burned,
         pclass: "emitted",
         source: { block: r.burned?.block ?? r.head.block },
         summary: `Burned — the PositionManager's Transfer log to the zero address for token id ${p.id} ${historyWhere(c)} is at ${r.burned ? at(r.burned) : "no block"}, sent from ${r.owner}, the wallet that held it last.`,
@@ -187,6 +194,7 @@ export function cardProv(
       const st = p.staked;
       return {
         kind: "chain",
+        words: st ? UNI_POSITION_NOTES.cake : UNI_POSITION_NOTES.notStaked,
         pclass: "state",
         source: head,
         summary: st
@@ -206,12 +214,13 @@ export function cardProv(
     case "range":
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.range,
         pclass: "state",
         source: head,
         summary: `Range — the position's ticks ${r.tickLower} to ${r.tickUpper} from ${positionCall(c)}${r.burned ? ` at block ${n(r.burned.block - 1)}, the one before its NFT was burned` : ""}, and the pool's tick ${r.now.tick} at ${at(r.head)}; a tick's price is 1.0001^tick, scaled by the tokens' decimals.`,
         contract: positionContract(c),
         via: via(c, r.burned ? `blocks ${n(r.burned.block - 1)} and ${n(r.head.block)}` : `block ${n(r.head.block)}`),
-        formula: "in range when tickLower ≤ tick < tickUpper",
+        rule: "in range when tickLower ≤ tick < tickUpper",
         inputs: [
           chain(`tickLower, tickUpper${ticksAt(c)}`, `${r.tickLower}, ${r.tickUpper}`),
           chain(`${slot0(c)} · tick`, String(r.now.tick)),
@@ -224,6 +233,21 @@ export function cardProv(
   }
 }
 
+/** A receipt under another figure's words. */
+const saying = (info: Provenance | null, words: ReceiptNote): Provenance | null => info && { ...info, words };
+
+/** Impermanent loss with the window's fees added back. */
+function withFeesProv(c: UniReceiptContext): Provenance | null {
+  const loss = partProv("against", "yours", c);
+  if (!loss || c.p.fees30d === null) return null;
+  return {
+    ...loss,
+    words: UNI_POSITION_NOTES.lossWithFees,
+    formula: "(worth now + fees) ÷ held then − 1",
+    inputs: [...(loss.inputs ?? []), derived(`fees, 30 days, ${c.p.quote.symbol}`, fig(c.p.fees30d))],
+  };
+}
+
 /** A readout row's receipt; null where the row states no read. */
 export function lineProv(key: RowKey, c: UniReceiptContext): Provenance | null {
   switch (key) {
@@ -231,12 +255,13 @@ export function lineProv(key: RowKey, c: UniReceiptContext): Provenance | null {
     case "token:1":
       return holdsProv(c);
     case "days":
-      return partProv("range", "yours", c);
+      return saying(partProv("range", "yours", c), UNI_POSITION_NOTES.days);
     case "earned":
       return c.p.fees30d === null ? null : partProv("fees", "yours", c);
     case "against":
-    case "withEarned":
       return partProv("against", "yours", c);
+    case "withEarned":
+      return withFeesProv(c);
     case "deposits":
       return partProv("against", "pool", c);
     case "share":
@@ -251,7 +276,10 @@ export function lineProv(key: RowKey, c: UniReceiptContext): Provenance | null {
       return c.p.burned ? cardProv("burned", c) : null;
     case "price":
     case "move":
-      return c.r.past ? partProv("range", "pool", c) : cardProv("price", c);
+      if (!c.r.past) return cardProv("price", c);
+      return key === "price"
+        ? saying(partProv("range", "pool", c), UNI_POSITION_NOTES.priceBoth)
+        : partProv("range", "pool", c);
     case "balance:0":
     case "balance:1":
     case "balances":
@@ -259,6 +287,7 @@ export function lineProv(key: RowKey, c: UniReceiptContext): Provenance | null {
     case "fullRange":
       return partProv("fees", "pool", c);
     case "lpFee":
+      return saying(partProv("steward", "pool", c), UNI_POSITION_NOTES.poolFee);
     case "protocolFee":
       return partProv("steward", "pool", c);
     default:
@@ -274,6 +303,7 @@ function holdsProv(c: UniReceiptContext): Provenance {
   if (!past || past.positionLiquidity === null || !p.holdsThen) return now;
   return {
     ...now,
+    words: UNI_POSITION_NOTES.holdsBoth,
     summary: `Tokens — the two amounts the position's liquidity holds between ticks ${r.tickLower} and ${r.tickUpper}: ${r.liquidity} at the pool's square-root price at ${at(r.head)}, and ${past.positionLiquidity} at the square-root price at ${at(r.then)}.`,
     via: via(c, `blocks ${n(r.then.block)} and ${n(r.head.block)}`),
     inputs: [
@@ -305,10 +335,13 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
         ],
       };
     }
-    case "range:pool":
+    case "range:pool": {
       if (!past) return null;
+      // The price the way round the row states it.
+      const s = shown(p);
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.priceMove,
         pclass: "state",
         source: head,
         summary: `Price change — the pool's square-root price at ${at(r.then)} and at ${at(r.head)}, squared and scaled by the tokens' decimals.`,
@@ -318,12 +351,16 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
         inputs: [
           chain(`sqrtPriceX96 · ${at(r.then)}`, past.sqrtPriceX96),
           chain(`sqrtPriceX96 · ${at(r.head)}`, r.now.sqrtPriceX96),
+          derived(`price then, ${s.unit}`, s.then === null ? "not read" : fig(s.then)),
+          derived(`price now, ${s.unit}`, fig(s.price)),
         ],
       };
+    }
     case "fees:yours": {
       if (p.fees30d === null) return p.uncollected > 0 ? cardProv("uncollected", c) : null;
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.fees,
         pclass: "state",
         source: head,
         summary: `Swap fees — the position's liquidity ${r.liquidity}, the same at both blocks, times the growth of fees inside its range between ${both(c)}, valued in ${Q} at the pool's price now.`,
@@ -346,12 +383,13 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       if (!past || p.pool30d.fullRangeFees === null) return null;
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.fullRange,
         pclass: "state",
         source: head,
         summary: `Full range fees — the growth of the pool's global fee counters between ${both(c)}, as a share of a full-range position's value at the price now. A donation to the pool raises these counters as a fee does.`,
         contract: poolContract(c),
         via: via(c, `blocks ${n(r.then.block)} and ${n(r.head.block)}`),
-        formula: "(Δg0 × P + Δg1) ÷ (2 × √P), with g in units of 2^128",
+        rule: "(Δg0 × P + Δg1) ÷ (2 × √P), with g in units of 2^128",
         inputs: [
           chain(
             `feeGrowthGlobal0/1X128 · ${at(r.head)}`,
@@ -365,17 +403,17 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       if (p.againstHolding === null || p.holdThen === null) return null;
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.loss,
         pclass: "state",
         source: head,
         summary: `Impermanent loss — how much less the position is worth now than the tokens the same liquidity held at ${at(r.then)}, valued at the pool's price at ${at(r.head)}, before and after its 30-day fees.`,
         contract: poolContract(c),
         via: via(c, `blocks ${n(r.then.block)} and ${n(r.head.block)}`),
-        formula: "1 − worth now ÷ held then valued now; with fees, (worth now + fees) ÷ the same − 1",
+        formula: "1 − worth now ÷ held then",
         inputs: [
           chain(`sqrtPriceX96 · ${at(r.then)}`, past?.sqrtPriceX96 ?? "–"),
-          derived(`held then, valued now, ${Q}`, fig(p.holdThen)),
+          derived(`held then, ${Q}, at the price now`, fig(p.holdThen)),
           derived(`worth now, ${Q}`, fig(p.valueNow)),
-          derived(`fees, 30 days, ${Q}`, fig(p.fees30d ?? 0)),
         ],
       };
     case "against:pool": {
@@ -385,17 +423,21 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       if (p.v4History?.kind === "read") return v4AgainstProv(c, sd, p.v4History.events.length);
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.deposits,
         pclass: "emitted",
         source: head,
         summary: `Against deposits — ${sd.events.increase} IncreaseLiquidity, ${sd.events.decrease} DecreaseLiquidity and ${sd.events.collect} Collect logs ${historyWhere(c)} for token id ${p.id}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}. What was put in is valued at the pool's price now; Collect pays out withdrawn tokens and fees together.`,
         contract: positionContract(c),
         via: historyVia(c),
-        formula: "(worth now + uncollected + every Collect) ÷ deposits valued now − 1",
+        formula: "all of it now ÷ if held − 1",
         inputs: [
           derived(`put in, ${p.base.symbol} and ${Q}`, `${fig(sd.deposited.base)}, ${fig(sd.deposited.quote)}`),
           derived(`collected, ${p.base.symbol} and ${Q}`, `${fig(sd.collected.base)}, ${fig(sd.collected.quote)}`),
-          derived(`if held, ${Q}`, fig(sd.holdValue)),
-          derived(`all of it now, ${Q}`, fig(sd.nowWithEverything)),
+          { ...derived(`if held, ${Q}`, fig(sd.holdValue)), note: "what was put in, at the price now" },
+          {
+            ...derived(`all of it now, ${Q}`, fig(sd.nowWithEverything)),
+            note: `the position ${fig(p.valueNow)}, its fees not yet paid ${fig(p.uncollected)}, and what was paid out`,
+          },
         ],
       };
     }
@@ -403,6 +445,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       if (!p.inRange)
         return {
           kind: "derived",
+          words: UNI_POSITION_NOTES.shareNone,
           pclass: "state",
           source: head,
           summary: `Active liquidity share — 0: the pool's price is outside the position's range at ${at(r.head)}, so none of its liquidity is in use.`,
@@ -415,6 +458,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
         };
       return {
         kind: "derived",
+        words: UNI_POSITION_NOTES.share,
         pclass: "state",
         source: head,
         summary: `Active liquidity share — the position's liquidity over the pool's liquidity in range at ${at(r.head)}.`,
@@ -431,6 +475,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       if (!b) return null;
       return {
         kind: "chain",
+        words: UNI_POSITION_NOTES.balances,
         pclass: "state",
         source: head,
         summary: `Pool balances — each token's balanceOf the pool ${p.pool} at ${at(r.head)}${p.pool30d.balancesThen ? ` and at ${at(r.then)}` : ""}.`,
@@ -445,6 +490,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
     case "withdrawals:yours":
       return {
         kind: "derived",
+        words: p.hooks ? UNI_POSITION_NOTES.hook : p.staked ? UNI_POSITION_NOTES.staked : UNI_POSITION_NOTES.noHook,
         pclass: "state",
         source: head,
         summary: p.hooks
@@ -460,6 +506,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
       if (!p.hasSubscriber) return null;
       return {
         kind: "chain",
+        words: UNI_POSITION_NOTES.subscriber,
         pclass: "state",
         source: head,
         summary: `Subscriber — the low byte of the position's PositionInfo from the PositionManager marks a subscriber at ${at(r.head)}.`,
@@ -469,6 +516,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
     case "steward:pool":
       return {
         kind: "chain",
+        words: UNI_POSITION_NOTES.protocolFee,
         pclass: "state",
         source: head,
         summary:
@@ -500,17 +548,21 @@ function v4AgainstProv(
   const through = historyThrough(c);
   return {
     kind: "derived",
+    words: sd.feesUnknown > 0 ? UNI_POSITION_NOTES.depositsShort : UNI_POSITION_NOTES.deposits,
     pclass: "emitted",
     source: { block: r.head.block },
     summary: `Against deposits — ${events} ModifyLiquidity events of token id ${p.id} ${historyWhere(c)}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}, each with its token amounts worked out from its liquidity change and the pool's price before it, and the fees it settled. What was put in is valued at the pool's price now; a withdrawal pays out its tokens and fees together.${sd.feesUnknown > 0 ? ` The fees of ${sd.feesUnknown} of the events cannot be split from one reading at their block, so their payout is the principal alone and the total is short by those fees.` : ""}`,
     contract: positionContract(c),
     via: historyVia(c),
-    formula: "(worth now + uncollected + every payout) ÷ deposits valued now − 1",
+    formula: "all of it now ÷ if held − 1",
     inputs: [
       derived(`put in, ${p.base.symbol} and ${Q}`, `${fig(sd.deposited.base)}, ${fig(sd.deposited.quote)}`),
       derived(`paid out, ${p.base.symbol} and ${Q}`, `${fig(sd.collected.base)}, ${fig(sd.collected.quote)}`),
-      derived(`if held, ${Q}`, fig(sd.holdValue)),
-      derived(`all of it now, ${Q}`, fig(sd.nowWithEverything)),
+      { ...derived(`if held, ${Q}`, fig(sd.holdValue)), note: "what was put in, at the price now" },
+      {
+        ...derived(`all of it now, ${Q}`, fig(sd.nowWithEverything)),
+        note: `the position ${fig(p.valueNow)}, its fees not yet paid ${fig(p.uncollected)}, and what was paid out`,
+      },
       ...(sd.feesUnknown > 0 ? [derived("events with fees not known", String(sd.feesUnknown))] : []),
     ],
   };
@@ -540,8 +592,30 @@ function feesSentence(e: V4EventRow, events: readonly V4EventRow[]): string {
   return `Its fees are the liquidity before it times the growth of fees inside the range since the last event, from getPositionInfo at block ${n(e.block)}: ${v.fees0}, ${v.fees1} raw.`;
 }
 
+/** What a V4 event's figure says, by the case its receipt is in. */
+function v4Words(e: V4EventRow, part: "moved" | "fees"): ReceiptNote {
+  if (part === "moved") return e.v4.hookDelta ? UNI_EVENT_NOTES.movedHook : UNI_EVENT_NOTES.movedV4;
+  if (e.v4.feesSplit === "unknown") return UNI_EVENT_NOTES.feesUnknown;
+  return e.blockFees ? UNI_EVENT_NOTES.feesBlock : UNI_EVENT_NOTES.feesV4;
+}
+
+/** Where an event's price came from, in words. */
+const priceWords = (e: UniEvent): ReceiptNote =>
+  e.price?.at === "near"
+    ? UNI_EVENT_NOTES.priceNear
+    : e.v4
+      ? UNI_EVENT_NOTES.priceBefore
+      : e.kind === "collect"
+        ? UNI_EVENT_NOTES.priceInBlock
+        : UNI_EVENT_NOTES.priceWorked;
+
 /** A V4 event's receipt: the price used and where it came from, the amounts, the fees and the hook. */
-export function v4EventProv(e: V4EventRow, events: readonly V4EventRow[], c: UniReceiptContext): Provenance {
+export function v4EventProv(
+  e: V4EventRow,
+  events: readonly V4EventRow[],
+  c: UniReceiptContext,
+  part: "moved" | "fees" = "moved",
+): Provenance {
   const { p, r } = c;
   const v = e.v4;
   const tok = (raw: string | null, t: UniToken) =>
@@ -552,13 +626,13 @@ export function v4EventProv(e: V4EventRow, events: readonly V4EventRow[], c: Uni
       : `${e.kind === "increase" ? "added" : "removed"} liquidity ${e.liquidity} between ticks ${r.tickLower} and ${r.tickUpper}`;
   return {
     kind: "derived",
+    words: v4Words(e, part),
     pclass: "emitted",
     source: { block: e.block, txHash: v.txHash },
     summary: `${V4_HISTORY.kind[e.kind]}, event ${e.n} — the position's ModifyLiquidity at block ${n(e.block)} (tx ${v.txHash}, log index ${v.logIndex}) ${change}. Its token amounts are worked out from that change, rounded as the PoolManager rounds them, at the pool's price before it: ${priceSource(e)}. ${feesSentence(e, events)}${v.hookDelta ? " The pool's hook can return a delta when liquidity changes, so what the wallet paid or received can differ from these amounts." : ""}`,
     contract: positionContract(c),
     via: `${historyVia(c)}; the pool's logs in block ${n(e.block)}${v.price.source === "slot0" ? ` and getSlot0 at block ${n(v.price.block)}` : ""}`,
-    formula:
-      "Uniswap's amounts for the liquidity change over [√Pa, √Pb] at √P, with the case chosen by the pool's tick",
+    rule: "Uniswap's amounts for the liquidity change over [√Pa, √Pb] at √P, with the case chosen by the pool's tick",
     inputs: [
       chain(
         "ModifyLiquidity · liquidityDelta",
@@ -605,6 +679,7 @@ export function uniEventProv(
             : "worked out from the two amounts the event moved for its liquidity change";
     return {
       kind: "derived",
+      words: priceWords(e),
       pclass: "state",
       source: { block: pr?.block ?? e.block },
       summary: `Pool price — ${Q} per ${B} for this event: ${how}.`,
@@ -617,6 +692,7 @@ export function uniEventProv(
   if (part === "after")
     return {
       kind: "derived",
+      words: UNI_EVENT_NOTES.after,
       pclass: "emitted",
       source,
       summary: `After this event — the liquidity left once the position's events up to this one are added up, ${e.after.liquidity}, split between the two tokens at the event's price${e.after.worth == null ? "" : ` and valued in ${Q} at it`}.`,
@@ -635,21 +711,34 @@ export function uniEventProv(
       e.v4,
       events.flatMap((x) => (x.v4 ? [x.v4] : [])),
       c,
+      // What a V4 collection pays out is its fees alone.
+      part === "moved" ? "moved" : "fees",
     );
   const log = V3_LOG[e.kind];
   if (part === "fees")
     return {
       kind: "derived",
+      words: UNI_EVENT_NOTES.fees,
       pclass: "emitted",
       source,
       summary: `Fees collected — a Collect log pays out withdrawn tokens and fees together. What the position's DecreaseLiquidity logs had withdrawn and no Collect had paid yet is taken off this one ${where} first, and the rest is fees.`,
       contract: positionContract(c),
       via: historyVia(c),
-      formula: "collected − withdrawn and not yet collected, per token, never under 0",
-      inputs: [...pair("collected", e.paid), ...pair("fees", e.fees)],
+      formula: "collected − withdrawn and not yet collected",
+      inputs: [
+        ...pair("collected", e.paid),
+        ...pair(
+          "withdrawn and not yet collected",
+          e.paid && e.fees
+            ? { base: Math.max(0, e.paid.base - e.fees.base), quote: Math.max(0, e.paid.quote - e.fees.quote) }
+            : null,
+        ),
+        ...pair("fees", e.fees),
+      ],
     };
   return {
     kind: "chain",
+    words: part === "paid" ? UNI_EVENT_NOTES.paid : UNI_EVENT_NOTES.moved,
     pclass: "emitted",
     source,
     summary: `${log} — the two amounts on the position's ${log} log for token id ${p.id} ${where}.`,
@@ -672,12 +761,13 @@ export function uniTotalProv(
   const [B, Q] = [c.p.base.symbol, c.p.quote.symbol];
   return {
     kind: "derived",
+    words: t.feesUnknown > 0 ? UNI_POSITION_NOTES.totalShort : UNI_POSITION_NOTES.total,
     pclass: "emitted",
     source: { block: c.r.tail ? c.r.tail.from - 1 : c.r.head.block },
     summary: `${label} — the tokens the position's ${n(events)} events moved, ${B} valued in ${Q} at the pool's price at each event.${t.feesUnknown > 0 ? ` The fees of ${t.feesUnknown} of the events cannot be split from one reading at their block, so the total is short by them.` : ""}`,
     contract: positionContract(c),
     via: historyVia(c),
-    formula: "Σ (base amount × price at the event + quote amount)",
+    rule: "base amount × price at the event + quote amount, summed over the events",
     inputs: [
       derived(`${B} and ${Q}`, `${fig(t.amounts.base)}, ${fig(t.amounts.quote)}`),
       ...(t.value == null ? [] : [derived(label, `${fig(t.value)} ${Q}`)]),

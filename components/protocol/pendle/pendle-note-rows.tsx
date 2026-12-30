@@ -29,7 +29,7 @@ function BoundaryRow({ b, tokens }: { b: PendleBoundary; tokens: PendleMarketTok
   const { tok, name, head, amount, way, label } = boundaryHead(b, tokens);
   const inward = way === "in";
   const amountFig = (
-    <Prov info={boundaryProv(leg, b.block)} value={exact(b.amount, tok.decimals) ?? b.amount}>
+    <Prov info={boundaryProv(b, tok.decimals)} value={exact(b.amount, tok.decimals) ?? b.amount}>
       {amount}
     </Prov>
   );

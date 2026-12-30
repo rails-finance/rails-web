@@ -53,6 +53,8 @@ export interface PendleFlowsModel {
   undrawn: PendleUndrawn[];
   /** Each drawn token's raw balance right after an event, by the event's id. */
   after: ReadonlyMap<string, Partial<Record<PendleLeg, string>>>;
+  /** What the wallet had received of it by then, raw. */
+  received: ReadonlyMap<string, Partial<Record<PendleLeg, string>>>;
 }
 
 /** A market token under the name its figures wear. */
@@ -71,6 +73,8 @@ interface Replay {
   held: bigint;
   /** The balance after each row, in the rows' order. */
   after: bigint[];
+  /** What was received up to and with each row. */
+  received: bigint[];
   why: string | null;
 }
 
@@ -87,10 +91,16 @@ function replay(
   let held = ZERO;
   let events = 0;
   let below = false;
+  let into = ZERO;
+  const received: bigint[] = [];
   const after = rows.map((r) => {
     const legs = r.legs.filter((l) => l.leg === leg && l.amount !== "0");
     if (legs.length) events++;
-    for (const l of legs) held += BigInt(l.amount);
+    for (const l of legs) {
+      held += BigInt(l.amount);
+      if (!l.amount.startsWith("-")) into += BigInt(l.amount);
+    }
+    received.push(into);
     if (held < ZERO) below = true;
     return held;
   });
@@ -108,7 +118,7 @@ function replay(
             : held !== BigInt(balance) || below || p.boundaries.some((b) => b.leg === leg)
               ? `${left} some of it moved outside Pendle's routers, so its balance on past days is not known.`
               : null;
-  return { leg, events, held, after, why };
+  return { leg, events, held, after, received, why };
 }
 
 const IN = (leg: PendleLeg) => `pendle-${leg}-in`;
@@ -147,13 +157,15 @@ export function pendleFlows(
       scale: unitScaleFor(units(into, tok.decimals!)),
     };
   });
-  if (drawn.length === 0) return { timeline: null, focus: [], drawn, undrawn, after: new Map() };
+  if (drawn.length === 0) return { timeline: null, focus: [], drawn, undrawn, after: new Map(), received: new Map() };
 
   const G = (d: PendleDrawn) => 10 ** d.scale;
   const after = new Map<string, Partial<Record<PendleLeg, string>>>();
+  const received = new Map<string, Partial<Record<PendleLeg, string>>>();
   const events: FlowEvent[] = rows.map((r, i) => {
     const id = eventId(r);
     after.set(id, Object.fromEntries(kept.map((k) => [k.leg, k.after[i].toString()])));
+    received.set(id, Object.fromEntries(kept.map((k) => [k.leg, k.received[i].toString()])));
     const legs = drawn.flatMap((d) =>
       r.legs
         .filter((l) => l.leg === d.leg && l.amount !== "0")
@@ -258,5 +270,5 @@ export function pendleFlows(
     tx: e.tx,
     legs: e.legs.map((l) => ({ ...l, amount: (l.usd ?? 0) / scaleOf.get(l.bucket)! })),
   }));
-  return { timeline, focus, drawn, undrawn, after };
+  return { timeline, focus, drawn, undrawn, after, received };
 }

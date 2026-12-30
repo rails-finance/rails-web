@@ -100,6 +100,7 @@ export function readStampProv({
     label: c.name,
     value: c.reads,
     kind: "chain",
+    words: { says: "When the figures here were read from the chain. They stand as they were then." },
     pclass: "state",
     contract: { name: c.name, address: c.address },
     verify: { kind: "etherscan", href: explorerUrl(chainId, "address", c.address), text: `${c.name} on ${explorer}` },
