@@ -32,3 +32,8 @@ export const figureText = (el: unknown): string =>
   read(el as TextNode)
     .replace(/\s+/g, " ")
     .trim();
+
+/** A receipt's head: the figure, then its token where the figure names no unit
+ *  of its own. A dollar figure's unit is its sign. */
+export const figureHead = (display: string, symbol: string | null | undefined): string =>
+  !symbol || display.includes("$") || display.endsWith(` ${symbol}`) ? display : `${display} ${symbol}`;

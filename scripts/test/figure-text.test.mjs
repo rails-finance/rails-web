@@ -2,7 +2,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { figureText } from "../../lib/shared/figure-text.ts";
+import { figureHead, figureText } from "../../lib/shared/figure-text.ts";
 
 const text = (nodeValue) => ({ nodeType: 3, nodeValue, childNodes: [] });
 const el = (attrs, ...kids) => ({
@@ -32,4 +32,12 @@ test("the parts of one number stay together", () => {
 test("decoration is left out, and takes no space", () => {
   const icon = el({ "data-prov-hidden": "" }, "E");
   assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "  42 "), icon)), "42");
+});
+
+test("a head names its figure's unit once", () => {
+  assert.equal(figureHead("1.2K", "WETH"), "1.2K WETH");
+  assert.equal(figureHead("1.2K WETH", "WETH"), "1.2K WETH");
+  assert.equal(figureHead("$2,000.80", "USDaf"), "$2,000.80");
+  assert.equal(figureHead("\u2212$5", "WETH"), "\u2212$5");
+  assert.equal(figureHead("145%", null), "145%");
 });
