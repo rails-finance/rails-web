@@ -123,8 +123,18 @@ export const V1_TABLE_NOTES = note({
 /** The figures of one event that Liquity V2 lacks. The rest take the
  *  shared set (lib/liquity/event-notes.ts). */
 export const V1_EVENT_NOTES = note({
+  price: { says: "The price of the collateral that Liquity had stored at the end of this event's block." },
+  collateralUsd: {
+    says: "What the collateral was worth at the price Liquity had stored for it at the end of this event's block.",
+  },
+  collateralMovedUsd: {
+    says: "What the collateral this event moved was worth at the price Liquity had stored for it at the end of this event's block.",
+  },
+  changeAtPrice: {
+    says: "The figure after this event, less the figure before it, both at the price Liquity had stored at the end of this event's block.",
+  },
   ratio: {
-    says: "What the collateral was worth, as a share of the debt, at the price Liquity had stored for it at the end of this event's block.",
+    says: "What the collateral was worth at the price Liquity had stored for it at the end of this event's block, as a share of the debt.",
   },
   received: { says: "The LUSD the owner was paid: what the event added to the debt, less the borrowing fee." },
   receivedOnOpen: {

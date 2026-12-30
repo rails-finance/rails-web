@@ -16,18 +16,8 @@ export const EVENT_NOTES = note({
   debtLast: { says: "What the Trove owed after the event before this one." },
   collateralAfter: { says: "The collateral in the Trove once this event was done." },
   debtAfter: { says: "What the Trove owed once this event was done." },
-  price: { says: "The price of the collateral that Liquity had stored at the end of this event's block." },
-  collateralUsd: {
-    says: "What the collateral was worth at the price Liquity had stored for it at the end of this event's block.",
-  },
-  collateralMovedUsd: {
-    says: "What the collateral this event moved was worth at the price Liquity had stored for it at the end of this event's block.",
-  },
   fee: { says: "A fee this event charged once and added to the Trove's debt." },
   change: { says: "The figure after this event, less the figure before it." },
-  changeAtPrice: {
-    says: "The figure after this event, less the figure before it, both at the price Liquity had stored at the end of this event's block.",
-  },
   redemptionNet: { says: "The debt the redemption cleared, less what the collateral taken was worth at the time." },
   redemptionNetNow: {
     says: "The debt the redemption cleared, less what the collateral taken is worth at the price Liquity uses now.",
