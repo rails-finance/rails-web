@@ -255,7 +255,7 @@ export function useMorphoCells(
                 reconstructTransition({
                   after: ctx.debtAfter,
                   change: ctx.debtChange,
-                  changeProv: debtChangeProv(ctx.loanSymbol, coords),
+                  changeProv: debtChangeProv(ctx.loanSymbol, coords, ctx),
                   beforeProv: debtBeforeProv(ctx.loanSymbol, coords, ctx),
                 }),
                 ctx.debtBefore,
@@ -289,7 +289,10 @@ export function useMorphoCells(
                   after: ctx.borrowedAfter,
                   change: ctx.assetsDelta,
                   changeProv: assetsDeltaProv(ctx.loanSymbol, "loan", coords, ctx.eventType),
-                  beforeProv: borrowedBeforeProv(ctx.loanSymbol, coords),
+                  beforeProv: borrowedBeforeProv(ctx.loanSymbol, coords, {
+                    after: ctx.borrowedAfter,
+                    change: ctx.assetsDelta,
+                  }),
                 })
               : undefined,
         },
@@ -396,6 +399,7 @@ export function useMorphoOpened(
       priceBlock: move.priceBlock,
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
+      noDebt: (side === "before" ? move.hfBefore : move.hfAfter) == null,
     });
     const hfText = (hf: number | null) => (hf == null ? "no debt" : healthFactorText(hf));
     const ltvText = (l: number | null) =>
@@ -485,7 +489,7 @@ export function useMorphoOpened(
           named: { note: `market oracle at ${atBlockText(move.priceBlock, move.priceBlockTime)}` },
           info: move.liquidationPrice
             ? liqPriceUsedProv(collSym, loanSym, coords, move.priceExact ?? move.price, move.priceBlock)
-            : atBlockOraclePriceProv(collSym, loanSym, coords, move.priceExact ?? move.price),
+            : atBlockOraclePriceProv(collSym, loanSym, coords, move.priceExact ?? move.price, move.priceBlock),
           value: move.priceExact ?? String(move.price),
         }
       : null;

@@ -14,8 +14,9 @@
 // wMulDown steps, BigInt-exact — verified against live borrowers by
 // scripts/verify-morpho-chain.mjs. The summaries say so.
 
+import { MORPHO_MARKET_NOTES, MORPHO_POSITION_NOTES } from "./receipt-notes";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { publishedText } from "./oracle-age";
 import { MORPHO_APY_FORMULA } from "./terms";
@@ -91,10 +92,12 @@ export const capacityProv = (
   inputs: ProvInput[],
   c?: MorphoChainCoords,
   readBy?: ServerRead | null,
+  words?: ReceiptNote,
 ): Provenance =>
   stampServerRead(
     {
       kind: "chain-derived",
+      words,
       pclass: "state",
       summary: `${label}${marketNote(c)} — arithmetic over the position's slots, the market's oracle price and the lltv, all read at the same head. In loan-asset units (the oracle's numeraire), with no USD figure.`,
       contract: blueOf(c),
@@ -112,7 +115,14 @@ export const morphoLtvProv = (
   readBy?: ServerRead | null,
 ): Provenance => {
   const rows = morphoHeadRows(r);
-  return capacityProv("Loan-to-value", "live debt ÷ collateral value", [rows.debt, rows.collateralValue], c, readBy);
+  return capacityProv(
+    "Loan-to-value",
+    "live debt ÷ collateral value",
+    [rows.debt, rows.collateralValue],
+    c,
+    readBy,
+    MORPHO_POSITION_NOTES.ltv,
+  );
 };
 
 /** The health factor as the docs define it (docs.morpho.org, "Collateral,
@@ -133,6 +143,7 @@ export const morphoHealthFactorProv = (
   stampServerRead(
     {
       kind: "chain-derived",
+      words: MORPHO_POSITION_NOTES.health,
       pclass: "state",
       summary: `Health factor${marketNote(c)}. The collateral's value at the market's oracle times the LLTV, over the debt, all read at the same head. Above 1 the position is healthy; below 1 it can be liquidated.`,
       contract: blueOf(c),
@@ -177,6 +188,7 @@ export const morphoSupplyNowProv = (
   stampServerRead(
     {
       kind: "chain-derived",
+      words: MORPHO_POSITION_NOTES.supplied,
       pclass: "state",
       summary: `Supplied (${p.loanSymbol})${marketNote(c)}. The position's supply shares at the market's supply totals, interest accrued to the read block, rounded down as Morpho rounds a lender's claim.`,
       contract: blueOf(c),
@@ -201,6 +213,7 @@ export const morphoSupplyRateNowProv = (
   stampServerRead(
     {
       kind: "chain-derived",
+      words: MORPHO_MARKET_NOTES.supplyRate,
       pclass: "state",
       summary: `Supply APY now${marketNote(c)}. The market's per-second borrow rate times utilization, less the market's fee, compounded over a year as Morpho's docs state it. It moves with the market's utilization.`,
       contract: blueOf(c),
@@ -233,6 +246,7 @@ export const oraclePriceProv = (
   c?: MorphoChainCoords,
 ): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.price,
   pclass: "oracle",
   summary: `The market's oracle price${marketNote(c)} — 1 whole ${p.collSym} in ${p.loanSym}, from price() on the market's oracle (fixed in its immutable params) at block ${p.block.toLocaleString("en-US")}, scaled by 1e(36 + loan decimals − collateral decimals). ${
     p.surface === "market"
@@ -266,6 +280,7 @@ export const oracleFeedAgeProv = (
   const one = p.feeds.length === 1;
   return {
     kind: "chain",
+    words: one ? MORPHO_MARKET_NOTES.priceAge : MORPHO_MARKET_NOTES.priceAgeOldest,
     pclass: "oracle",
     summary: `When the oracle's price was published${marketNote(c)} — ${
       one

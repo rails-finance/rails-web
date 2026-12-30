@@ -5,6 +5,7 @@
 // Morpho market prices its collateral in the loan token alone (rails-ops
 // decisions/0041, point 6).
 
+import { MORPHO_TABLE_NOTES } from "@/lib/morpho/receipt-notes";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { formatDate } from "@/lib/date";
@@ -50,6 +51,7 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
     {
       label: CARD_VOCAB.collateral,
       word: "collateral",
+      note: MORPHO_TABLE_NOTES.collateral,
       empty: "No collateral",
       held: (r) => collateral(r, r.collateral.amount),
       value: NO_DOLLARS,
@@ -58,6 +60,7 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
     {
       label: CARD_VOCAB.debt,
       word: "debt",
+      note: MORPHO_TABLE_NOTES.debt,
       empty: "No debt",
       held: (r) => loan(r, r.currentDebt?.amount ?? r.borrowed.amount),
       leavesOut: (r) => {

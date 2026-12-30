@@ -277,6 +277,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/moonwell/info",
   "/ethereum/moonwell/markets",
   "/ethereum/moonwell/markets/[asset]",
+  "/ethereum/morpho",
   "/ethereum/morpho/[positionId]",
   "/ethereum/morpho/[positionId]/event/[eventId]",
   "/ethereum/morpho/assets/[token]",

@@ -19,6 +19,7 @@
 // at the oracle in the loan token, and Debt, already in the loan token,
 // carries no line.
 
+import { MORPHO_POSITION_NOTES } from "@/lib/morpho/receipt-notes";
 import { lltvTag, positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { serverReadOf } from "@/lib/shared/server-head-read";
@@ -471,6 +472,7 @@ export function useMorphoCardSlots({
                       [rows!.collateral, rows!.oraclePrice],
                       chainCoords,
                       readBy,
+                      MORPHO_POSITION_NOTES.collateralWorth,
                     ),
                 collValue,
                 chain && !listed ? morphoPositionDigits(chain).collateralValue : undefined,
@@ -632,7 +634,7 @@ export function useMorphoCardSlots({
             id: "yearly-cost",
             label: "Costs per year",
             value: (
-              <Prov info={morphoYearlyCostProv(v.loanSymbol, apr)}>
+              <Prov info={morphoYearlyCostProv(v.loanSymbol, apr, debtNow)}>
                 ~<AmountText value={debtNow * morphoApy(apr)} format="compact" />
               </Prov>
             ),
@@ -674,6 +676,7 @@ export function useMorphoCardSlots({
                   [rows!.collateralValue, rows!.lltv, rows!.debt],
                   chainCoords,
                   readBy,
+                  MORPHO_POSITION_NOTES.room,
                 ),
                 Math.max(0, chain.maxBorrow - chain.currentDebt),
                 morphoPositionDigits(chain).room,
@@ -712,6 +715,7 @@ export function useMorphoCardSlots({
                   ],
                   chainCoords,
                   readBy,
+                  MORPHO_POSITION_NOTES.drop,
                 )}
               >
                 {fallTextTenths(1 - 1 / hf)}

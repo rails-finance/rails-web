@@ -35,7 +35,10 @@
 // borrow rate is the exception — it comes from the market's IRM, so its
 // receipt carries that IRM's address, threaded from the market row.
 
-import type { Provenance } from "@/components/shared/provenance";
+import { errAt } from "@/lib/morpho/adaptive-curve";
+import { formatExact } from "@/lib/utils/format";
+import { MORPHO_MARKET_NOTES, morphoBookNote } from "@/lib/morpho/receipt-notes";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { morphoBlueContract } from "@/lib/morpho/asset-catalog";
 import { MORPHO_APY_FORMULA, morphoApy, morphoRatePerSecondRaw } from "@/lib/morpho/terms";
 import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -105,6 +108,7 @@ const recompute = (call: string, coords: MorphoMarketCoords): Provenance["verify
  *  roster was censused from, and self-verifies (id == keccak(params)). */
 export const morphoLltvProv = (coords: MorphoMarketCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.lltv,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: {
@@ -125,6 +129,7 @@ export const morphoMarketSizeProv = (side: "supplied" | "borrowed", coords: Morp
   const field = side === "supplied" ? "totalSupplyAssets" : "totalBorrowAssets";
   return {
     kind: "chain",
+    words: side === "supplied" ? MORPHO_MARKET_NOTES.supplied : MORPHO_MARKET_NOTES.borrowed,
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: recompute("Morpho.market(id)", coords),
@@ -144,6 +149,7 @@ export const morphoMarketSizeProv = (side: "supplied" | "borrowed", coords: Morp
  *  total beside it, both read at the same block. */
 export const morphoLoanTokenSupplyProv = (coords: MorphoMarketCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.tokenSupply,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("ERC20.totalSupply()", coords),
@@ -167,6 +173,7 @@ export const morphoGroupTotalProv = (
   const field = side === "supplied" ? "totalSupplyAssets" : "totalBorrowAssets";
   return {
     kind: "chain-derived",
+    words: morphoBookNote(side, lentOnly != null ? "lent" : "all"),
     pclass: "state",
     source: { block: coords.blockNumber },
     summary: `${coords.loanSymbol ?? "Loan-token"} ${side}, group total — Σ over ${lentOnly != null ? `the ${lentOnly} ${coords.loanSymbol ?? "loan-token"} markets a vault on Rails's roster lends into (a market in the vault's withdraw queue, read from the vault)` : "this loan asset's markets"} of each market's stored \`${field}\`${atBlock(coords)}. A sum holds only inside one token: every market here measures in ${coords.loanSymbol ?? "the same loan asset"}, so the total is a real quantity. Groups are not summed with each other, as their units do not compare.`,
@@ -184,28 +191,50 @@ export const morphoGroupTotalProv = (
   };
 };
 
+/** What a market has been lent and what is borrowed of it, in whole loan tokens. */
+export interface MorphoMarketAmounts {
+  totalSupply: number;
+  totalBorrow: number;
+}
+
+/** One of market(id)'s two totals as an operand. */
+const marketRow = (
+  field: "totalSupplyAssets" | "totalBorrowAssets",
+  coords: MorphoMarketCoords,
+  of: MorphoMarketAmounts | null,
+): ProvInput => ({
+  label: field,
+  value: of
+    ? `${formatExact(field === "totalSupplyAssets" ? of.totalSupply : of.totalBorrow)} ${coords.loanSymbol ?? ""}`.trim()
+    : "—",
+  kind: "chain",
+  pclass: "state",
+  note: of
+    ? `Morpho.market(id) ${stateAt(coords)}`
+    : `Morpho.market(id) ${stateAt(coords)}; not stated, since the loan asset's decimals are not known`,
+});
+
 /** What can still be borrowed from one market — its stored supply less its
  *  stored borrow, both fields of market(id), in the loan token. Stored state
  *  like the two it is taken from: interest accrued since `lastUpdate` is on
  *  neither side yet. */
-export const morphoMarketLiquidityProv = (coords: MorphoMarketCoords): Provenance => ({
+export const morphoMarketLiquidityProv = (coords: MorphoMarketCoords, of: MorphoMarketAmounts | null): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.liquidity,
   pclass: "state",
   source: { block: coords.blockNumber },
   summary: `Market liquidity, ${coords.loanSymbol ?? "the loan asset"} still borrowable — \`totalSupplyAssets\` − \`totalBorrowAssets\` from \`market(id)\`${atBlock(coords)}, scaled by the loan asset's decimals: what suppliers have put in and borrowers have not taken out. Both are the balance the contract last settled, so the difference is too; Blue lets a borrow draw it down to zero and no further.`,
   contract: blueContract(coords),
   via: `${LANE} · Morpho.market(id): totalSupplyAssets − totalBorrowAssets ${stateAt(coords)}`,
   formula: "totalSupplyAssets − totalBorrowAssets",
-  inputs: [
-    { label: "totalSupplyAssets", kind: "chain", pclass: "state", note: `Morpho.market(id) ${stateAt(coords)}` },
-    { label: "totalBorrowAssets", kind: "chain", pclass: "state", note: `Morpho.market(id) ${stateAt(coords)}` },
-  ],
+  inputs: [marketRow("totalSupplyAssets", coords, of), marketRow("totalBorrowAssets", coords, of)],
 });
 
 /** When the market last settled — its \`lastUpdate\` slot, the time Blue last
  *  accrued its interest. Every stored size on the page is as of this time. */
 export const morphoLastUpdateProv = (coords: MorphoMarketCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.settled,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("Morpho.market(id)", coords),
@@ -218,18 +247,16 @@ export const morphoLastUpdateProv = (coords: MorphoMarketCoords): Provenance => 
 
 /** Utilization — the one market-wide ratio Blue holds: borrow ÷ supply of the loan
  *  token, raw amounts so decimals cancel. Needs no oracle; NOT a loan-to-value. */
-export const morphoUtilizationProv = (coords: MorphoMarketCoords): Provenance => ({
+export const morphoUtilizationProv = (coords: MorphoMarketCoords, of: MorphoMarketAmounts | null): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.utilization,
   pclass: "state",
   source: { block: coords.blockNumber },
   summary: `Utilization — the one aggregate ratio Blue keeps${atBlock(coords)}: \`totalBorrowAssets\` ÷ \`totalSupplyAssets\` from \`market(id)\`, raw loan-asset amounts so their decimals cancel. It needs no oracle.`,
   contract: blueContract(coords),
   via: `${LANE} · Morpho.market(id): totalBorrowAssets ÷ totalSupplyAssets ${stateAt(coords)}`,
   formula: "totalBorrowAssets ÷ totalSupplyAssets",
-  inputs: [
-    { label: "totalBorrowAssets", kind: "chain", pclass: "state", note: `Morpho.market(id) ${stateAt(coords)}` },
-    { label: "totalSupplyAssets", kind: "chain", pclass: "state", note: `Morpho.market(id) ${stateAt(coords)}` },
-  ],
+  inputs: [marketRow("totalBorrowAssets", coords, of), marketRow("totalSupplyAssets", coords, of)],
 });
 
 // ── the live rate: from the market's own IRM ─────────────────────────────────
@@ -261,6 +288,7 @@ const rawRateInput = (yearly: number | null | undefined, coords: MorphoMarketCoo
  *  year as Morpho's docs state it. The one FRESH figure on this surface. */
 export const morphoBorrowRateProv = (coords: MorphoMarketCoords, yearly?: number | null): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.borrowRate,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("IRM.borrowRateView", coords),
@@ -300,6 +328,7 @@ export const morphoSupplyRateProv = (
   r?: { borrowYearly: number | null; utilization: number | null; fee: number; supplyYearly: number | null },
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.supplyRate,
   pclass: "state",
   source: { block: coords.blockNumber },
   summary: `Supply APY — what lenders in this market earn${atBlock(coords)}. Morpho's docs take the per-second borrow rate (\`IRM.borrowRateView\`), times utilization, times (1 − fee), and compound that over a year: e^(supply rate × 31,536,000) − 1. Blue keeps no separate supply-rate slot; this is the split \`_accrueInterest\` makes between the protocol fee and suppliers.`,
@@ -341,6 +370,7 @@ export const morphoSupplyRateProv = (
  *  suppliers. A governance-set parameter, read straight (never derived). */
 export const morphoFeeProv = (coords: MorphoMarketCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.fee,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("Morpho.market(id)", coords),
@@ -354,8 +384,13 @@ export const morphoFeeProv = (coords: MorphoMarketCoords): Provenance => ({
 /** A loan-token group's utilization — Σ borrowed ÷ Σ supplied over that token's
  *  markets, raw amounts so decimals cancel. The per-market ratio, taken over
  *  the whole group; still no oracle, still not a loan-to-value. */
-export const morphoGroupUtilizationProv = (coords: MorphoMarketCoords, lentOnly?: number): Provenance => ({
+export const morphoGroupUtilizationProv = (
+  coords: MorphoMarketCoords,
+  of: MorphoMarketAmounts,
+  lentOnly?: number,
+): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.utilizationAll,
   pclass: "state",
   source: { block: coords.blockNumber },
   summary: `${coords.loanSymbol ?? "Loan-token"} utilization, group — Σ \`totalBorrowAssets\` ÷ Σ \`totalSupplyAssets\` over ${lentOnly != null ? `the ${lentOnly} markets a vault on Rails's roster lends into` : "this loan asset's markets"}${atBlock(coords)}, raw amounts in one token so their decimals cancel. It needs no oracle.`,
@@ -365,15 +400,17 @@ export const morphoGroupUtilizationProv = (coords: MorphoMarketCoords, lentOnly?
   inputs: [
     {
       label: "totalBorrowAssets",
+      value: `${formatExact(of.totalBorrow)} ${coords.loanSymbol ?? ""}`.trim(),
       kind: "chain",
       pclass: "state",
-      note: `Morpho.market(id) per market ${stateAt(coords)}`,
+      note: `added up over the markets, Morpho.market(id) ${stateAt(coords)}`,
     },
     {
       label: "totalSupplyAssets",
+      value: `${formatExact(of.totalSupply)} ${coords.loanSymbol ?? ""}`.trim(),
       kind: "chain",
       pclass: "state",
-      note: `Morpho.market(id) per market ${stateAt(coords)}`,
+      note: `added up over the markets, Morpho.market(id) ${stateAt(coords)}`,
     },
   ],
 });
@@ -389,6 +426,7 @@ export const morphoFamilyTotalProv = (
   const field = side === "supplied" ? "totalSupplyAssets" : "totalBorrowAssets";
   return {
     kind: "chain-derived",
+    words: morphoBookNote(side, "alike"),
     pclass: "state",
     source: { block: coords.blockNumber },
     summary: `${coords.loanSymbol ?? "Loan-token"} ${side}, family total — Σ over the ${count} ${coords.collateralSymbol ?? "same-collateral"} markets of each market's stored \`${field}\`${atBlock(coords)}. These markets share one collateral and one loan-to-value and differ only by oracle, so the sum is in one token and a real quantity. Stored state, with no interest projected: Blue credits interest to a market's book only when it is touched.`,
@@ -417,6 +455,7 @@ export const morphoPairTotalProv = (
   const field = side === "supplied" ? "totalSupplyAssets" : "totalBorrowAssets";
   return {
     kind: "chain-derived",
+    words: morphoBookNote(side, "alike"),
     pclass: "state",
     source: { block: coords.blockNumber },
     summary: `${coords.loanSymbol ?? "Loan-token"} ${side}, over the ${count} ${coords.loanSymbol ?? ""} / ${coords.collateralSymbol ?? ""} markets at one LLTV — Σ of each market's stored \`${field}\`${atBlock(coords)}. They differ only in their oracle or rate model, and all measure in ${coords.loanSymbol ?? "one loan asset"}. The rates and utilization on this row are the largest market's.`,
@@ -445,6 +484,7 @@ export const morphoPriceSourceProv = (
   },
 ): Provenance => ({
   kind: "chain",
+  words: p.feeds.length > 0 ? MORPHO_MARKET_NOTES.priceSource : MORPHO_MARKET_NOTES.priceSourceUnnamed,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("BASE_FEED_1() … QUOTE_FEED_2() on the oracle, then description() on each feed", coords),
@@ -466,6 +506,18 @@ export const morphoPriceSourceProv = (
   ],
 });
 
+/** The speed the rate at target moves at, and how far off target it was. */
+const adaptRows = (utilisation: number): ProvInput[] => [
+  { label: "speed", kind: "derived", pclass: "state", value: "50 a year", note: "ConstantsLib.ADJUSTMENT_SPEED" },
+  {
+    label: "err",
+    kind: "derived",
+    step: true,
+    value: formatExact(errAt(utilisation)),
+    note: `how far ${(utilisation * 100).toFixed(2)}% utilization is from the 90% target, as a share of the room on that side`,
+  },
+];
+
 /** The "rate model at maximum" tag (R1.1.2): the vault pages' illiquid test on the
  *  market alone (lib/vaults/illiquid.ts `atRateCeiling`). */
 export const morphoRateCeilingProv = (
@@ -473,14 +525,22 @@ export const morphoRateCeilingProv = (
   t: { stored: string; elapsed: number; utilisation: number },
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.rateCeiling,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("AdaptiveCurveIrm.rateAtTarget(id)", coords),
   summary: `Rate model at maximum — the market is ${(t.utilisation * 100).toFixed(2)}% borrowed on the AdaptiveCurveIRM, and its rate at target, the stored \`rateAtTarget(id)\` moved over the ${t.elapsed.toLocaleString("en-US")} seconds since the market last settled, is at the IRM's maximum of 200% a year${atBlock(coords)}. At full utilization the borrow rate is then four times that, 800% a year, before compounding. The vault pages' "Markets fully borrowed, the rate model at its maximum" uses the same test.`,
   contract: irmContract(coords),
   via: `${LANE} · AdaptiveCurveIrm.rateAtTarget(id) ${readAt(coords)} · adapted to the block`,
-  formula: "utilization ≥ 99.9% and rateAtTarget × e^(speed × err × elapsed) ≥ 200% a year",
+  formula: "utilization ≥ 99.9% and rateAtTarget × e^(speed × err × elapsed) × seconds per year ≥ 200%",
   inputs: [
+    {
+      label: "utilization",
+      kind: "chain-derived",
+      pclass: "state",
+      value: `${formatExact(t.utilisation * 100)}%`,
+      note: `totalBorrowAssets ÷ totalSupplyAssets ${stateAt(coords)}`,
+    },
     { label: "rateAtTarget", kind: "chain", pclass: "state", value: t.stored, note: "per second, WAD, as stored" },
     {
       label: "elapsed",
@@ -489,6 +549,7 @@ export const morphoRateCeilingProv = (
       value: `${t.elapsed.toLocaleString("en-US")} s`,
       note: "block time − market(id).lastUpdate",
     },
+    ...adaptRows(t.utilisation),
   ],
 });
 
@@ -502,6 +563,7 @@ export const morphoRateAtTargetProv = (
   t: { stored: string; settledUtilisation: number; elapsed: number },
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.rateAtTarget,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("AdaptiveCurveIrm.rateAtTarget(id)", coords),
@@ -518,30 +580,52 @@ export const morphoRateAtTargetProv = (
       value: `${t.elapsed.toLocaleString("en-US")} s`,
       note: "block time − market(id).lastUpdate",
     },
-    { label: "speed", kind: "derived", pclass: "state", value: "50 a year", note: "ConstantsLib.ADJUSTMENT_SPEED" },
+    ...adaptRows(t.settledUtilisation),
   ],
 });
 
 /** The curve: the IRM's shape over the rate at target, and the market's point on it. */
-export const morphoCurveProv = (coords: MorphoMarketCoords): Provenance => ({
+export const morphoCurveProv = (
+  coords: MorphoMarketCoords,
+  t: { rateAtTarget: number; utilisation: number },
+): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.curve,
   pclass: "state",
   source: { block: coords.blockNumber },
   summary: `The AdaptiveCurveIRM's curve${atBlock(coords)}. The borrow rate is the rate at target times a factor that runs from ¼ at 0% utilization to 1 at the 90% target and 4 at 100% (curve steepness 4), linear between those points. The supply rate is the borrow rate times utilization, less the market's fee. The point marked is the market's settled utilization on the curve at this block; the borrow rate on the page head is \`borrowRateView\`, the IRM's average over the time since the last update, so the two agree on a market touched recently.`,
   contract: irmContract(coords),
   via: `${LANE} · AdaptiveCurveIrm curve over rateAtTarget(id) ${readAt(coords)}`,
-  formula: "borrow(u) = rateAtTarget × (u ≤ 90% ? ¼ + ¾·u/90% : 1 + 3·(u − 90%)/10%)",
+  formula: "rateAtTarget × (u ≤ 90% ? ¼ + ¾·u/90% : 1 + 3·(u − 90%)/10%)",
+  inputs: [
+    {
+      label: "rateAtTarget",
+      kind: "chain-derived",
+      pclass: "state",
+      value: `${formatExact(t.rateAtTarget * 100)}%`,
+      note: "a year, before compounding, moved to this block",
+    },
+    {
+      label: "u",
+      kind: "chain-derived",
+      pclass: "state",
+      value: `${formatExact(t.utilisation * 100)}%`,
+      note: "the market's utilization, the point marked",
+    },
+  ],
 });
 
 /** The liquidation incentive: derived from the lltv, never set. */
-export const morphoLiquidationIncentiveProv = (coords: MorphoMarketCoords): Provenance => ({
+export const morphoLiquidationIncentiveProv = (coords: MorphoMarketCoords, lltv: number): Provenance => ({
   kind: "derived",
+  words: MORPHO_MARKET_NOTES.incentive,
   pclass: "state",
   source: { block: coords.blockNumber },
   summary: `Liquidation Incentive Factor — the collateral value a liquidator receives per unit of debt repaid; the factor less 1 is the liquidator's bonus. Morpho Blue does not store it: it follows from the market's lltv, min(1.15, 1 ÷ (0.3 × lltv + 0.7)), so it is as fixed as the lltv.`,
   contract: blueContract(coords),
   via: `${LANE} · min(1.15, 1 ÷ (0.3 × lltv + 0.7))`,
   formula: "min(1.15, 1 ÷ (0.3 × lltv + 0.7))",
+  inputs: [{ label: "lltv", value: String(lltv), kind: "chain", pclass: "state", note: "market params" }],
 });
 
 /** A market row's identity, on its collateral's name: the market id and the
@@ -551,6 +635,7 @@ export const morphoMarketIdentityProv = (
   p: { collateralToken: string; oracle: string | null; irm: string | null; lltv: number },
 ): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.identity,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: {
@@ -569,3 +654,8 @@ export const morphoMarketIdentityProv = (
     { label: "lltv", value: `${(p.lltv * 100).toFixed(1)}%`, kind: "chain" },
   ],
 });
+
+/** A market's amounts for its receipts; null where its loan asset's decimals
+ *  leave them unstated. */
+export const sized = (m: MorphoMarketAmounts & { amountsTrusted: boolean }): MorphoMarketAmounts | null =>
+  m.amountsTrusted ? m : null;

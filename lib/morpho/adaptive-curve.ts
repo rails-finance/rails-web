@@ -34,7 +34,8 @@ const ADJUSTMENT_SPEED = 50 / YEAR;
 const MIN_RATE_AT_TARGET = 0.001;
 const MAX_RATE_AT_TARGET = 2;
 
-const errAt = (u: number) =>
+/** How far utilisation is from the target, as a share of the room on that side: −1 to 1. */
+export const errAt = (u: number) =>
   u > TARGET_UTILISATION
     ? (u - TARGET_UTILISATION) / (1 - TARGET_UTILISATION)
     : (u - TARGET_UTILISATION) / TARGET_UTILISATION;

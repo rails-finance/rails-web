@@ -7,7 +7,7 @@
 // sentence has to hold for both. scripts/test/aave-receipt-notes.test.mjs.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
-import { balanceNote, eventNotes, peakNotes, principalNote } from "../shared/event-notes.ts";
+import { balanceNote, BORROWABLE_NOTE, eventNotes, peakNotes, principalNote } from "../shared/event-notes.ts";
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
@@ -105,9 +105,7 @@ export const AAVE_ACCOUNT_NOTES = note({
   ltv: {
     says: "How much of the collateral's value the position owed, at the prices at this event's block.",
   },
-  borrowable: {
-    says: "How much more the position could borrow after this event. It is zero where the debt is already at the limit or past it.",
-  },
+  borrowable: BORROWABLE_NOTE,
   maxLtv: {
     says: "The most the position could borrow, as a share of its collateral's value: the limit on each asset it held, averaged by what each was worth.",
   },

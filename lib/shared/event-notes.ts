@@ -24,6 +24,7 @@ export const EVENT_NOUNS = {
   liquity: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "Liquity" },
   aaveFamily: { position: "position", held: "asset", owed: "debt", pricedBy: "the Pool's oracle" },
   comet: { position: "account", held: "collateral", owed: "debt", pricedBy: "the market's price feed" },
+  morpho: { position: "position", held: "collateral", owed: "debt", pricedBy: "the market's oracle" },
   liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
 } satisfies Record<string, EventNouns>;
 
@@ -46,6 +47,11 @@ export const eventSentences = ({ position, held, owed, pricedBy }: EventNouns) =
     "The figure after this event, less the figure before it, both at the price at this event's block.",
   ),
 });
+
+/** What more a position could borrow, where the figure stops at zero. */
+export const BORROWABLE_NOTE = says(
+  "How much more the position could borrow after this event. It is zero where the debt is already at the limit or past it.",
+);
 
 /** The sentences in a family's nouns. */
 export const eventNotes = (family: keyof typeof EVENT_NOUNS) => eventSentences(EVENT_NOUNS[family]);
