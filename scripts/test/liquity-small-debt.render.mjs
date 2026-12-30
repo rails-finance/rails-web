@@ -21,6 +21,9 @@ const { useLiquityCells } = await import("@/components/protocol/liquity/liquity-
 
 const { ProseSentenceText } = await import("@/components/protocol/liquity/event-prose-render");
 
+const { liquityL1Label, liquityT1Words } = await import("@/lib/liquity/event-prose");
+const { exportActionLabel, getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
+
 const sample = new URL("../fixtures/liquity-v2-trove-page/redemptions.json", import.meta.url);
 const saved = readFileSync(sample, "utf8");
 const put = (at, key, wei, served) => {
@@ -51,6 +54,8 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
   const page = (child) => renderToStaticMarkup(h(PageFixtureProvider, { value: { name: "small" } }, child));
   page(h(Probe));
   return {
+    titles: [liquityL1Label(ctx), liquityT1Words(ctx).kind],
+    filter: [getEventActionKey(event), exportActionLabel(event)],
     words: page(words)
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " "),
@@ -79,5 +84,6 @@ console.log(
     borrowed: draw({ debtAfter: "100503000000000000000", debt: "3000000000000000" }),
     out: draw({ debtAfter: "100497000000000000000", debt: "-3000000000000000", coll: "-4000000000000000" }),
     none: draw({ debtAfter: "100500000000000000000" }),
+    joined: draw({ debtAfter: "100600000000000000000", redistDebt: "100000000000000000" }),
   }),
 );

@@ -21,6 +21,7 @@ import {
 import { eventTitleWords, makeEventTitle, type EventTitle, type EventTitleAmount } from "@/lib/shared/event-title";
 import { COLL_VERB, DEBT_VERB, FORK_DEBT_DUST_FLOAT, forkCollMove, forkDebtMove } from "@/lib/shared/liquity-fork-ops";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
+import { forkQuietAdjust } from "@/lib/shared/liquity-fork-head-words";
 import { DEBT_SYMBOL as ASYMMETRY_DEBT_SYMBOL } from "@/lib/asymmetry/asset-catalog";
 import { DEBT_SYMBOL as BASEDOLLAR_DEBT_SYMBOL } from "@/lib/basedollar/asset-catalog";
 import { DEBT_SYMBOL as EBISU_DEBT_SYMBOL } from "@/lib/ebisu/asset-catalog";
@@ -93,12 +94,12 @@ export function liquityForkL1Label(ctx: ForkContext, noChange = false): string {
     case "liquidate":
       return L1_WORDS.liquidation;
     case "adjustTrove": {
-      if (noChange) return L1_WORDS.no_change;
+      if (noChange) return forkQuietAdjust(ctx, L1_WORDS.adjust);
       const coll = forkCollMove(ctx);
       const debt = forkDebtMove(ctx).value;
       const hasDebt = Math.abs(debt) >= FORK_DEBT_DUST_FLOAT;
       const hasColl = coll !== 0;
-      if (!hasDebt && !hasColl) return L1_WORDS.no_change;
+      if (!hasDebt && !hasColl) return forkQuietAdjust(ctx, L1_WORDS.adjust);
       const c = coll > 0 ? L1_WORDS.add : L1_WORDS.withdraw;
       const d = debt > 0 ? L1_WORDS.borrow : L1_WORDS.repay;
       if (hasDebt && !hasColl) return d;

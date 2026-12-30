@@ -1548,7 +1548,7 @@ templates:
     title: |-
       No change
     when: |-
-      adjustTrove that moved neither side past display precision, or the server's run of them where the balances after it are those before it
+      adjustTrove that moved neither side, or the server's run of them where the balances after it are those before it
     L5: adjust
     variants:
       single: |-
@@ -1568,41 +1568,11 @@ templates:
           variant run
         text: |-
           The trove's collateral was the same after as before, and borrowing or repayment came to under 0.01 {debt_symbol} net.
-      nochange.dust:
-        when: |-
-          variant single, debt repaid and no collateral moved
-        text: |-
-          This adjustment moved no collateral and repaid only {dust} {debt_symbol}, the interest accrued since the last event.
       nochange.none:
         when: |-
           variant single, neither side moved
         text: |-
           This adjustment moved no collateral and no debt.
-      nochange.borrowed:
-        when: |-
-          variant single, debt borrowed and no collateral moved
-        text: |-
-          This adjustment moved no collateral and borrowed only {dust} {debt_symbol}.
-      nochange.coll_out:
-        when: |-
-          variant single, collateral withdrawn
-        text: |-
-          This adjustment took out only {run_coll} {coll_symbol}.
-      nochange.coll_in:
-        when: |-
-          variant single, collateral added
-        text: |-
-          This adjustment added only {run_coll} {coll_symbol}.
-      nochange.repaid_too:
-        when: |-
-          variant single, collateral moved and debt repaid
-        text: |-
-          It repaid {dust} {debt_symbol}.
-      nochange.borrowed_too:
-        when: |-
-          variant single, collateral moved and debt borrowed
-        text: |-
-          It borrowed {dust} {debt_symbol}.
       nochange.capped_run:
         when: |-
           variant run, the debt after is the minimum
@@ -1610,56 +1580,37 @@ templates:
           The debt sits at the {min_debt} {debt_symbol} minimum, so each repayment could clear only the interest since the event before.
       nochange.capped:
         when: |-
-          variant single, nothing borrowed, the debt after is the minimum
+          variant single, the debt after is the minimum
         text: |-
           The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the last event.
       nochange.bot:
         when: |-
-          a run, or a single event that moved no collateral and borrowed nothing
+          the balances after are those before
         text: |-
-          Repeated adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nearly nothing.
+          Repeated no-change adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nothing.
     order:
       - nochange.run
       - nochange.run_same
-      - nochange.dust
       - nochange.none
-      - nochange.borrowed
-      - nochange.coll_out
-      - nochange.coll_in
-      - nochange.repaid_too
-      - nochange.borrowed_too
       - nochange.capped_run
       - nochange.capped
       - nochange.bot
       - same_block
     groups:
-      happened:
-        [
-          nochange.run,
-          nochange.run_same,
-          nochange.dust,
-          nochange.none,
-          nochange.borrowed,
-          nochange.coll_out,
-          nochange.coll_in,
-          nochange.repaid_too,
-          nochange.borrowed_too,
-          nochange.bot,
-        ]
+      happened: [nochange.run, nochange.run_same, nochange.none, nochange.bot]
       leaves: [nochange.capped_run, nochange.capped, same_block]
-    alternates:
-      - [nochange.dust, nochange.none, nochange.borrowed, nochange.coll_out, nochange.coll_in]
-      - [nochange.repaid_too, nochange.borrowed_too]
 
   - id: liquity2.adjust.small
     title: |-
       Small adjustments
     when: |-
-      the server's run of adjustTrove events under 0.01 of either token, where a balance moved or the page cannot compare it with the event before
+      an adjustTrove under 0.01 of either token that moved one, or the server's run of them where a balance moved or the page cannot compare it with the event before
     L5: adjust
     variants:
       moved: |-
         the collateral after the run differs from before it, or the run moved debt
+      single: |-
+        one event
       unknown: |-
         the page does not hold the event before the run, or cannot order it within its block
     L1:
@@ -1705,7 +1656,48 @@ templates:
           debt repaid, the debt after is the minimum
         text: |-
           The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the event before.
+      small.dust:
+        when: |-
+          variant single, debt repaid and no collateral moved
+        text: |-
+          This adjustment moved no collateral and repaid only {dust} {debt_symbol}, the interest accrued since the last event.
+      small.drew:
+        when: |-
+          variant single, debt borrowed and no collateral moved
+        text: |-
+          This adjustment moved no collateral and borrowed {dust} {debt_symbol}.
+      small.took_out:
+        when: |-
+          variant single, collateral withdrawn
+        text: |-
+          This adjustment took out {run_coll} {coll_symbol}.
+      small.put_in:
+        when: |-
+          variant single, collateral added
+        text: |-
+          This adjustment added {run_coll} {coll_symbol}.
+      small.repaid_too:
+        when: |-
+          variant single, collateral moved and debt repaid
+        text: |-
+          It repaid {dust} {debt_symbol}.
+      small.drew_too:
+        when: |-
+          variant single, collateral moved and debt borrowed
+        text: |-
+          It borrowed {dust} {debt_symbol}.
+      small.bot:
+        when: |-
+          variant single, debt repaid and no collateral moved
+        text: |-
+          Repeated small adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nearly nothing.
     order:
+      - small.dust
+      - small.drew
+      - small.took_out
+      - small.put_in
+      - small.repaid_too
+      - small.drew_too
       - small.one
       - small.run
       - small.coll_out
@@ -1714,14 +1706,31 @@ templates:
       - small.repaid
       - small.borrowed
       - small.capped
+      - small.bot
       - same_block
     groups:
-      happened: [small.one, small.run, small.coll_out, small.coll_in, small.unknown, small.repaid, small.borrowed]
+      happened:
+        [
+          small.dust,
+          small.drew,
+          small.took_out,
+          small.put_in,
+          small.repaid_too,
+          small.drew_too,
+          small.bot,
+          small.one,
+          small.run,
+          small.coll_out,
+          small.coll_in,
+          small.unknown,
+          small.repaid,
+          small.borrowed,
+        ]
       leaves: [small.capped, same_block]
     alternates:
-      - [small.one, small.run]
-      - [small.coll_out, small.coll_in, small.unknown]
-      - [small.repaid, small.borrowed]
+      - [small.one, small.run, small.dust, small.drew, small.took_out, small.put_in]
+      - [small.coll_out, small.coll_in, small.unknown, small.repaid_too, small.drew_too]
+      - [small.repaid, small.borrowed, small.bot]
 
   - id: liquity2.adjust.rate
     title: |-

@@ -103,7 +103,7 @@ const REDEMPTION_FOLDER: FolderRegisterEntry = {
 /** One member of an owner run, by the action it repeats. */
 const OWNER_RUN_NOUN: Record<string, string> = {
   adjustTrove: "adjustment",
-  adjustTrove_noChange: "unchanged adjustment",
+  adjustTrove_noChange: "small or unchanged adjustment",
   adjustTroveInterestRate: "rate change",
 };
 

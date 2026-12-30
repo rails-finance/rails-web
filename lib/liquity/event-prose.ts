@@ -53,7 +53,7 @@ import {
 } from "@/lib/liquity/accrual";
 import { collChangeProv, debtChangeProv, liquityRedistOnAdjust } from "@/lib/liquity/event-provenance";
 import { runMoves } from "@/lib/liquity/run-moves";
-import { isNoChangeAdjust, LIQUITY_MIN_DEBT, TROVE_DELTA_EPSILON } from "@/lib/liquity/trove-ops";
+import { isNoChangeAdjust, isSmallAdjust, LIQUITY_MIN_DEBT, TROVE_DELTA_EPSILON } from "@/lib/liquity/trove-ops";
 import { getBatchManagerByAddress, getBatchManagerName } from "@/lib/liquity/batch-managers";
 import { liquityV2MaxLtvPct } from "@/lib/liquity/ltv";
 import { formatDate } from "@/lib/date";
@@ -206,7 +206,8 @@ export function liquityL1Label(ctx: LiquityContext): string {
         const collOp = ctx.troveOperation.collChangeFromOperation;
         const hasDebt = Math.abs(debtOp) >= TROVE_DELTA_EPSILON;
         const hasColl = Math.abs(collOp) >= TROVE_DELTA_EPSILON;
-        if (!hasDebt && !hasColl) return L1_WORDS.no_change;
+        if (isSmallAdjust(ctx)) return L1_WORDS.small_adjust;
+        if (!hasDebt && !hasColl) return isNoChangeAdjust(ctx) ? L1_WORDS.no_change : L1_WORDS.adjust;
         const c = collOp > 0 ? L1_WORDS.add : L1_WORDS.withdraw;
         const d = debtOp > 0 ? L1_WORDS.borrow : L1_WORDS.repay;
         if (hasDebt && !hasColl) return d;
@@ -293,7 +294,8 @@ export function liquityT1Words(
       return { kind: L1_WORDS.t1_closed, clauses: [] };
     case "adjustTrove":
       if (ctx.noChangeRun) return { kind: runTitle(ctx), clauses: [] };
-      if (ctx.troveOperation && !adjustLegs(ctx)) return { kind: L1_WORDS.no_change, clauses: [] };
+      if (isSmallAdjust(ctx)) return { kind: L1_WORDS.small_adjust, clauses: [] };
+      if (isNoChangeAdjust(ctx)) return { kind: L1_WORDS.no_change, clauses: [] };
       return { kind: adjustLegs(ctx) ?? L1_WORDS.t1_adjusted, clauses: [] };
     case "adjustTroveInterestRate":
     case "setBatchManagerAnnualInterestRate":
@@ -382,9 +384,10 @@ function pick(ctx: LiquityContext): { id: string; variant: string } {
       if (runMoves(ctx) === "moved") return { id: "liquity2.adjust.small", variant: "moved" };
       if (ctx.noChangeRun) return { id: "liquity2.adjust.small", variant: "unknown" };
       if (!op) return { id: "liquity2.fallback", variant: "default" };
-      if (isNoChangeAdjust(ctx)) return { id: "liquity2.adjust.no_change", variant: "single" };
+      if (isSmallAdjust(ctx)) return { id: "liquity2.adjust.small", variant: "single" };
       const hasColl = Math.abs(op.collChangeFromOperation) >= TROVE_DELTA_EPSILON;
       const hasDebt = Math.abs(op.debtChangeFromOperation) >= TROVE_DELTA_EPSILON;
+      if (!hasColl && !hasDebt) return { id: "liquity2.adjust.no_change", variant: "single" };
       const c = op.collChangeFromOperation > 0 ? "add" : "withdraw";
       const d = op.debtChangeFromOperation > 0 ? "borrow" : "repay";
       if (hasColl && hasDebt) return { id: "liquity2.adjust.combined", variant: `${c}_${d}` };
@@ -608,30 +611,33 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
     }
     case "liquity2.adjust.no_change": {
       const run = ctx.noChangeRun;
-      const dust = exactDebtChange(ctx);
-      const collMoved = exactCollChange(ctx);
-      if (dust !== 0) v.dust = Math.abs(dust);
       if (run) {
         v.run_count = run.count;
         v.run_what = run.count === 1 ? L1_WORDS.run_what_one : L1_WORDS.run_what_many;
         v.run_when = runWhen(run);
         sp.say("nochange.run");
         sp.say("nochange.run_same");
-      } else if (collMoved !== 0) {
-        v.run_coll = Math.abs(collMoved);
-        sp.say(collMoved < 0 ? "nochange.coll_out" : "nochange.coll_in");
-        if (dust !== 0) sp.say(dust < 0 ? "nochange.repaid_too" : "nochange.borrowed_too");
-      } else if (dust > 0) sp.say("nochange.borrowed");
-      else if (dust < 0) sp.say("nochange.dust");
-      else sp.say("nochange.none");
-      if ((run || dust <= 0) && Math.abs(stateAfter.debt - LIQUITY_MIN_DEBT) < TROVE_DELTA_EPSILON)
+      } else sp.say("nochange.none");
+      if (Math.abs(stateAfter.debt - LIQUITY_MIN_DEBT) < TROVE_DELTA_EPSILON)
         sp.say(run ? "nochange.capped_run" : "nochange.capped");
-      if (run || (collMoved === 0 && dust <= 0)) sp.say("nochange.bot");
+      if (isNoChangeAdjust(ctx)) sp.say("nochange.bot");
       break;
     }
     case "liquity2.adjust.small": {
       const run = ctx.noChangeRun;
-      if (!run) break;
+      if (!run) {
+        const debt = exactDebtChange(ctx);
+        const coll = exactCollChange(ctx);
+        if (debt !== 0) v.dust = Math.abs(debt);
+        if (coll !== 0) {
+          v.run_coll = Math.abs(coll);
+          sp.say(coll < 0 ? "small.took_out" : "small.put_in");
+          if (debt !== 0) sp.say(debt < 0 ? "small.repaid_too" : "small.drew_too");
+        } else sp.say(debt < 0 ? "small.dust" : "small.drew");
+        if (debt < 0 && Math.abs(stateAfter.debt - LIQUITY_MIN_DEBT) < TROVE_DELTA_EPSILON) sp.say("small.capped");
+        if (debt < 0 && coll === 0) sp.say("small.bot");
+        break;
+      }
       v.run_count = run.count;
       v.run_what = run.count === 1 ? L1_WORDS.run_what_one : L1_WORDS.run_what_many;
       v.run_when = runWhen(run);

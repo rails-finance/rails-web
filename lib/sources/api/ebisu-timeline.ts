@@ -481,7 +481,9 @@ export function buildEbisuTimeline(rows: MvRow[], collateralType: string, troveI
     // this transform can see. The filter's word (actionLabel in
     // lib/shared/event-filter-helpers.ts, Liquity V2's words) is the fallback.
     const actionLabel = isNoChange
-      ? "No change"
+      ? debtMove === ZERO
+        ? "No change"
+        : "Small adjustment"
       : kind === "adjustTrove"
         ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ?? opLabel(kind, "ebisu"))
         : kind === "adjustTroveInterestRate" || kind === "setBatchManagerAnnualInterestRate"

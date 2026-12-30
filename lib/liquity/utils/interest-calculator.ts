@@ -1,5 +1,5 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
-import { isLiquityEvent } from "@/lib/shared/types/activity";
+import { isLiquityEvent } from "@/lib/shared/types/event-shape";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 
 /** Liquity V2's year (Constants.sol `ONE_YEAR = 365 days`): interest is

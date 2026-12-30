@@ -34,8 +34,8 @@ test("a sheet states the debt left and the debt taken in at three significant di
 test("a move too small for a row keeps its before and after, and nothing says the side did not change", () => {
   for (const [name, says] of [
     ["repaid", /moved no collateral and repaid only 0\.003 BOLD/],
-    ["borrowed", /moved no collateral and borrowed only 0\.003 BOLD/],
-    ["out", /took out only 0\.004 WETH ?\. It repaid 0\.003 BOLD/],
+    ["borrowed", /moved no collateral and borrowed 0\.003 BOLD/],
+    ["out", /took out 0\.004 WETH ?\. It repaid 0\.003 BOLD/],
   ]) {
     const { debt, collateral, words } = drawn[name];
     assert.deepEqual(debt, { rows: {}, before: "100.5", total: "100.5", untouched: "After this event" }, name);
@@ -46,6 +46,22 @@ test("a move too small for a row keeps its before and after, and nothing says th
   const { debt, words } = drawn.none;
   assert.equal(debt.untouched, null);
   assert.match(words, /moved no collateral and no debt/);
+});
+
+test("a single adjustment is No change only where the balances match", () => {
+  for (const name of ["repaid", "borrowed", "out"]) {
+    assert.deepEqual(drawn[name].titles, ["Small adjustment", "Small adjustment"], name);
+    assert.deepEqual(drawn[name].filter, ["adjustTrove_small", "Small adjustments"], name);
+  }
+  assert.deepEqual(drawn.none.titles, ["No change", "No change"]);
+  assert.deepEqual(drawn.none.filter, ["adjustTrove_noChange", "No change"]);
+  // A liquidation elsewhere added to its debt.
+  assert.deepEqual(drawn.joined.titles, ["Adjust", "Adjusted trove"]);
+  // The automated manager is named where nothing but interest could be repaid.
+  assert.deepEqual(
+    Object.keys(drawn).filter((k) => /automated manager/.test(drawn[k].words)),
+    ["repaid", "none"],
+  );
 });
 
 test("the cards' formats print 0 for zero alone", () => {

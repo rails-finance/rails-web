@@ -5,7 +5,8 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { SpineColumnProps, SpineTokenRow, SpineWarningLeg } from "@/components/shared/spine-column";
-import { isNoChangeAdjust } from "@/lib/liquity/trove-ops";
+import { isNoChangeAdjust, isSmallAdjust } from "@/lib/liquity/trove-ops";
+import { exactCollChange, exactDebtChange } from "@/lib/liquity/utils/interest-calculator";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { collChangeProv, debtChangeProv, rateAfterProv, LIQUITY_V2_GAS_ESCROW } from "@/lib/liquity/event-provenance";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
@@ -240,7 +241,9 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
   })();
 
   const runRows = ((): SpineTokenRow[] => {
-    const run = ctx.noChangeRun;
+    const small = isSmallAdjust(ctx);
+    const collNet = small ? exactCollChange(ctx) : ctx.noChangeRun?.collNet;
+    const debtNet = small ? exactDebtChange(ctx) : ctx.noChangeRun?.totalDebtChange;
     const row = (net: number, side: "collateral" | "debt", symbol: string, out: string, into: string) => ({
       symbol,
       address: soleFlowAddress(event.flows, symbol),
@@ -250,10 +253,8 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
       side,
     });
     return [
-      ...(run?.collNet ? [row(run.collNet, "collateral", ctx.collateralType, "withdrawn", "gained")] : []),
-      ...(run?.totalDebtChange
-        ? [row(run.totalDebtChange, "debt", ctx.assetType ?? "BOLD", "repaid", "borrowed")]
-        : []),
+      ...(collNet ? [row(collNet, "collateral", ctx.collateralType, "withdrawn", "gained")] : []),
+      ...(debtNet ? [row(debtNet, "debt", ctx.assetType ?? "BOLD", "repaid", "borrowed")] : []),
     ];
   })();
 
@@ -278,7 +279,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
             : // A mint, a burn or an empty Trove: the custody plane
               // (detail-page-anatomy.md, "The custody row").
               { icon: "custody", isLast }
-          : ctx.noChangeRun && !isNoChangeAdjust(ctx)
+          : isSmallAdjust(ctx) || (ctx.noChangeRun && !isNoChangeAdjust(ctx))
             ? // Small adjustments: the net each side moved, or the "not known"
               // glyph where the page cannot compare them.
               runRows.length

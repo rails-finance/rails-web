@@ -128,9 +128,9 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   // Liquidation is terminal (critical/red); a redemption changes the Trove
   // without the owner acting (caution/orange, color-grammar.md §5).
   const isWarning = isLiq || isRedemption;
-  // Zero-delta adjust — classified by the timeline transform (the single
-  // source of truth for the predicate); spine shows the neutral glyph and the
-  // head suppresses its sub-epsilon dust chip.
+  // An adjust under the dust, classified by the timeline transform (the single
+  // source of truth for the predicate): the spine draws what it moved, or the
+  // neutral glyph where it moved nothing.
   const isNoChange = forkNoChange(event);
 
   // The collateral the act moved; a redistribution landing on the same touch
@@ -138,7 +138,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   const collDelta = forkCollMove(ctx);
   // The debt the act moved (TroveOperation).
   const debtDelta = forkDebtMove(ctx).value;
-  const debtMoved = Math.abs(debtDelta) >= FORK_DEBT_DUST_FLOAT;
+  const debtMoved = isNoChange ? debtDelta !== 0 : Math.abs(debtDelta) >= FORK_DEBT_DUST_FLOAT;
 
   const coords = forkEventCoords(event);
 
@@ -320,7 +320,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
         : { icon: "custody", isLast: !!isLast }
       : isPendingDebt
         ? { icon: "warning", warningTone: "caution", warningLegs: pendingLegs, isLast: !!isLast }
-        : isNoChange
+        : isNoChange && !tokens.length
           ? { icon: "no-change", isLast: !!isLast }
           : isDelegate
             ? {
