@@ -217,6 +217,85 @@ for (const [name, browser] of [
     await done();
   });
 
+  test(
+    `${name}: with less motion asked for, the fill goes at once and every other row keeps its hover fade`,
+    opts,
+    async () => {
+      const { page, done } = await open(browser, { viewport: { width: 1280, height: 900 } });
+      const fades = () =>
+        page.locator(`${row(6)} > :first-child`).evaluate((el) => getComputedStyle(el, "::before").transitionDuration);
+      const was = await fades();
+      assert.notEqual(was, "0s", "a row fades on hover");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(await fades(), was);
+      await page.locator(row(4)).tap();
+      await page.waitForFunction(() => !document.querySelector("[data-dt-frame]"));
+      await back(page);
+      await page.waitForSelector("[data-returned]");
+      // Its fill, a frame at a time, until well after it has gone.
+      const seen = await page.evaluate(async () => {
+        const cell = document.querySelector("[data-returned] > :first-child");
+        const out = [];
+        const until = performance.now() + 1600;
+        while (performance.now() < until) {
+          await new Promise(requestAnimationFrame);
+          const now = getComputedStyle(cell, "::before").backgroundColor;
+          if (out.at(-1) !== now) out.push(now);
+        }
+        return { out, left: document.querySelectorAll("[data-returned]").length };
+      });
+      assert.equal(seen.out.length, 2, `the fill, then none: ${seen.out}`);
+      assert.deepEqual([seen.out[1], seen.left], ["rgba(0, 0, 0, 0)", 0]);
+      await done();
+    },
+  );
+
+  test(
+    `${name}: a place past the table's end is given up there, and the table is not pulled back to it`,
+    opts,
+    async () => {
+      const { page, done } = await open(browser);
+      await lefts(page);
+      await page.evaluate(() => {
+        const { railsList, ...rest } = history.state;
+        const left = Object.fromEntries(Object.keys(railsList.left).map((k) => [k, 9999]));
+        history.replaceState({ ...rest, railsList: { left } }, "");
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      });
+      const end = await page.evaluate(() => {
+        const f = document.querySelector("[data-dt-frame]");
+        return [Math.round(f.scrollLeft), f.scrollWidth - f.clientWidth];
+      });
+      assert.ok(end[1] > 160 && Math.abs(end[0] - end[1]) <= 1, `at its end: ${end}`);
+      await page.evaluate(() => {
+        document.querySelector("[data-dt-frame]").scrollLeft = 40;
+        window.probe.draw();
+      });
+      assert.equal((await at(page)).left, 40);
+      await done();
+    },
+  );
+
+  test(`${name}: two tables with no name each keep their own place`, opts, async () => {
+    const { page, done } = await open(browser);
+    await page.evaluate(() => ((window.probe.unnamed = true), window.probe.draw()));
+    const places = () =>
+      page.evaluate(() => [...document.querySelectorAll("[data-unnamed]")].map((el) => Math.round(el.scrollLeft)));
+    for (const [k, x] of [
+      ["a", 100],
+      ["b", 220],
+    ]) {
+      await page.evaluate(([k, x]) => (document.querySelector(`[data-unnamed="${k}"]`).scrollLeft = x), [k, x]);
+      await page.waitForTimeout(400);
+    }
+    assert.deepEqual(await places(), [100, 220]);
+    await page.evaluate(() => window.probe.open("/elsewhere"));
+    await back(page);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await places(), [100, 220]);
+    await done();
+  });
+
   test(`${name}: a page the browser kept whole fills the row too`, opts, async () => {
     const { page, done } = await open(browser);
     const href = await page.locator(`${row(4)} [data-row-link]`).getAttribute("href");

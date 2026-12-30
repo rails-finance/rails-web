@@ -35,15 +35,27 @@ const keep = (next: Kept) => {
   } catch {}
 };
 
-const nameOf = (table: HTMLTableElement) => table.getAttribute("aria-label") ?? table.caption?.textContent ?? "";
+const labelOf = (table: HTMLTableElement) => table.getAttribute("aria-label") ?? table.caption?.textContent ?? "";
+/** Its label, and its order on the page after others of the same label or none. */
+const nameOf = (table: HTMLTableElement) => {
+  const label = labelOf(table);
+  const alike = [...document.querySelectorAll<HTMLTableElement>("table.dt")].filter((t) => labelOf(t) === label);
+  const n = alike.indexOf(table);
+  return n > 0 ? `${label} ${n + 1}` : label;
+};
 const linkOf = (target: EventTarget | null) =>
   (target as Element | null)?.closest?.<HTMLAnchorElement>("[data-row-cover], [data-row-link]") ?? null;
 
 const forget = () => keep({ left: kept().left });
 
+/** With less motion asked for, the row's own hover fade is held off until the
+ *  fill has gone, which `data-returned="off"` gives it a frame to do. */
 function fill(row: HTMLElement) {
   row.setAttribute("data-returned", "");
-  setTimeout(() => row.removeAttribute("data-returned"), FILL_MS);
+  setTimeout(() => {
+    row.setAttribute("data-returned", "off");
+    requestAnimationFrame(() => requestAnimationFrame(() => row.removeAttribute("data-returned")));
+  }, FILL_MS);
 }
 
 export function useListReturn(root: RefObject<HTMLDivElement | null>): void {
@@ -71,7 +83,9 @@ export function useListReturn(root: RefObject<HTMLDivElement | null>): void {
       if (performance.now() > until) return end();
       if (left != null) {
         frame.scrollLeft = left;
-        if (Math.abs(frame.scrollLeft - left) <= 1) left = null;
+        // Short of its place with its rows drawn, the table is narrower now and
+        // stands at its end (a turned phone): it stays as it is from there.
+        if (Math.abs(frame.scrollLeft - left) <= 1 || table.querySelector("[data-row-link]")) left = null;
       }
       const link =
         row == null
