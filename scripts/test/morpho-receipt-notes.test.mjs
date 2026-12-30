@@ -207,6 +207,23 @@ test("a liquidation's price is said to give the seized amount only where it does
       gives: m.gives,
     }).summary;
   };
+  // The event's words name the call's price only where it gives the seized amount.
+  const { morphoEventProse } = await import("../../lib/morpho/event-prose.ts");
+  const prose = (r, over) => {
+    const all = { ...ctx(over), side: "collateral", collateralSymbol: "WETH", loanSymbol: "USDC", borrowedAfter: "0" };
+    const p = morphoEventProse({ ctx: all, read: r, blockNumber: 100 });
+    return JSON.stringify(p);
+  };
+  assert.match(prose(read(2500, 2100)), /At the oracle price the call ran on, /);
+  assert.doesNotMatch(prose(read(2500, 2100)), /price at this block/);
+  assert.match(prose(read(1500, 1400)), /At the oracle price at this block, /);
+  assert.match(prose(read(1500, 1400)), /below 1 at the oracle price at this block/);
+  assert.doesNotMatch(prose(read(1500, 1400)), /the call ran on/);
+  // With no read, as in a copy made before it lands: the index's price is the
+  // call's only where it settled on the block before.
+  const kept = (block) => prose({ status: "miss" }, { oraclePriceAtBlock: { loanPerCollateral: 1400, block } });
+  assert.match(kept(100), /At the oracle price at this block, /);
+  assert.match(kept(99), /At the oracle price the call ran on, /);
   assert.match(health(read(2500, 2100)), /reproduces seized/);
   assert.match(health(read(1500, 1400)), /written off as bad debt\. Both sides use that one price/);
 });

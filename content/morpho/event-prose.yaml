@@ -735,14 +735,24 @@ templates:
           A liquidator repaid part of the position's debt and seized collateral in exchange.
       seize.why:
         when: |-
-          the health factor at the call's price is known and below 1
+          the health factor at the call's price is known and below 1, and that price gives the seized amount
         text: |-
           The health factor was below 1 at the price the call ran on, so anyone could liquidate it.
+      seize.why_block:
+        when: |-
+          the same, where that price does not give the seized amount
+        text: |-
+          The health factor was below 1 at the oracle price at this block, so anyone could liquidate it.
       seize.value:
         when: |-
-          the price the call ran on is known
+          the price the call ran on is known: it gives the seized amount, or the index settled on the block before
         text: |-
           At the oracle price the call ran on, the seized collateral was worth {seized_value} {loan_symbol} against {cleared_value} {loan_symbol} of debt cleared.
+      seize.value_block:
+        when: |-
+          no block's price gives the seized amount, or it could not be checked
+        text: |-
+          At the oracle price at this block, the seized collateral was worth {seized_value} {loan_symbol} against {cleared_value} {loan_symbol} of debt cleared.
       seize.net:
         when: |-
           emptied, remainder, partial
@@ -762,16 +772,20 @@ templates:
       - seize.what
       - seize.what_unknown
       - seize.why
+      - seize.why_block
       - seize.value
+      - seize.value_block
       - seize.net
       - seize.bad_debt
       - seize.remainder
     groups:
-      happened: [seize.what, seize.what_unknown, seize.why]
-      adds_up: [seize.value, seize.net]
+      happened: [seize.what, seize.what_unknown, seize.why, seize.why_block]
+      adds_up: [seize.value, seize.value_block, seize.net]
       leaves: [seize.bad_debt, seize.remainder]
     alternates:
       - [seize.what, seize.what_unknown]
+      - [seize.why, seize.why_block]
+      - [seize.value, seize.value_block]
       - [seize.bad_debt, seize.remainder]
 
   - id: morpho.supply

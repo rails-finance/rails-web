@@ -297,13 +297,23 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
       // The health factor at the price the call ran on, the figure the opened
       // card's health cell shows as its before-value.
       const move = read ? morphoHealthMove(ctx, read, input.blockNumber) : null;
+      // The call's price where it gives the seized amount, or, with no read to
+      // check it by, where the index settled on the block before; else it is
+      // only the oracle's price at the block.
+      const used = liq?.used;
+      const callsPrice =
+        used?.gives === "seized" ||
+        (used?.gives == null && used?.block != null && input.blockNumber != null && used.block < input.blockNumber);
       const hfAtCall = move?.liquidationPrice ? move.hfBefore : null;
-      if (hfAtCall != null && hfAtCall < 1) sp.say("seize.why");
+      if (hfAtCall != null && hfAtCall < 1) sp.say(callsPrice ? "seize.why" : "seize.why_block");
       if (liq && liq.legs && liq.used && liq.seizedValue != null) {
         v.seized_value = liq.seizedValue;
         v.cleared_value = liq.cleared;
         v.price_used = liq.used.exact ?? liq.used.price;
-        sp.say("seize.value", { seized_value: "seized_value", cleared_value: "cleared_value" });
+        sp.say(callsPrice ? "seize.value" : "seize.value_block", {
+          seized_value: "seized_value",
+          cleared_value: "cleared_value",
+        });
         if (liq.seizedValue > liq.cleared) {
           v.net = liq.seizedValue - liq.cleared;
           sp.say("seize.net");
