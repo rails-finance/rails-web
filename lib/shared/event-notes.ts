@@ -30,7 +30,7 @@ const says = (sentence: string): ReceiptNote => ({ says: sentence });
 
 /** The sentences in any nouns: for the test, which reads them in a made-up family's. */
 export const eventSentences = ({ position, held, owed, pricedBy }: EventNouns) => ({
-  heldMoved: says(`How much ${held} this event added to the ${position}, or took out of it.`),
+  heldMoved: says(`The ${held} this event added to the ${position}, or took out of it.`),
   owedMoved: says(`How much this event added to the ${position}'s ${owed}, or took off it.`),
   heldLast: says(`The ${held} in the ${position} after the event before this one.`),
   owedLast: says(`The ${owed} on the ${position} after the event before this one.`),

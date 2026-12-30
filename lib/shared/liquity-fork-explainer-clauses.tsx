@@ -164,11 +164,6 @@ export interface LiquityForkExplainerProvs {
   ) => Provenance;
   /** A liquidated neighbour's redistribution applied on this touch. */
   redistProv?: (coords: LiquityForkCoords, vals: { leg: "debt" | "coll"; amount: string }) => Provenance;
-  /** A branch liquidation penalty, where the catalogue carries one. */
-  liqPenaltyProv?: (
-    coords: LiquityForkCoords,
-    vals: { which: "pool" | "redistribution"; pct: string; source: string },
-  ) => Provenance;
   liqPremiumProv: (
     coords: LiquityForkCoords,
     vals: { seizedUsd: string; clearedUsd: string; mcrPct?: number },
