@@ -1,6 +1,7 @@
 // Run by scripts/test/llamalend-one-block.test.mjs through tsx: what the page
 // prints for made-up events of one LlamaLend position that share a block.
 // Prints JSON.
+import { readFileSync } from "node:fs";
 import * as React from "react";
 
 globalThis.React = React;
@@ -8,6 +9,7 @@ const { llamalendSheet } = await import("@/components/protocol/llamalend/llamale
 const { llamalendBlockPlaces, llamalendEventFigures, llamalendPreviousStatedMap } = await import(
   "@/lib/llamalend/event-figures"
 );
+const { buildLlamalendTimeline } = await import("@/lib/sources/api/llamalend-timeline");
 const { sheetMarkdown } = await import("@/lib/shared/sheet-markdown");
 const { llamalendClauses } = await import("@/lib/llamalend/explainer-clauses");
 const { clauseWords } = await import("@/lib/shared/sentence-words");
@@ -103,9 +105,52 @@ function printed(events, before, after) {
     ),
   };
 }
+/** A saved block's cards, from its rows and its read: each side's balance before,
+ *  the lines between and the balance after, as printed and in full. */
+function savedCards({ block, inferred, rows, state }) {
+  const { controller, user } = state;
+  const market = { ...inferred, borrowedSymbol: "crvUSD", borrowedDecimals: 18, borrowedIsCrvusd: true };
+  // The timeline comes newest first.
+  const wire = rows.toReversed().map((r) => ({
+    ...{ ...r, block_number: String(block), block_timestamp: "1770000000", user, position_user: user },
+    event_key: `${r.action}:${r.tx_hash}:${r.log_index}:${r.leg}`,
+  }));
+  const roster = new Map([[controller, { ...market, collateralToken: user, borrowedToken: user }]]);
+  const events = buildLlamalendTimeline(wire, controller, user, roster).events.reverse();
+  const stated = llamalendPreviousStatedMap(events);
+  const places = llamalendBlockPlaces(events);
+  const figure = (r) => [r.label, r.amount.text, r.amount.value];
+  return events.map((e, i) => {
+    const ctx = e.context.data;
+    const sheet = llamalendSheet({
+      ...{ ctx, state, f: llamalendEventFigures(ctx, state), loanDiscount: null },
+      coords: { txHash: e.txHash, blockNumber: block, controller, user },
+      ...{ previousStated: stated.get(e.id), place: places.get(e.id) },
+    });
+    return {
+      log: rows[i],
+      kind: ctx.eventType,
+      ...Object.fromEntries(
+        sheet.sides.map((s) => [
+          s.side,
+          {
+            carry: s.carry.map((r) => r.label),
+            before: figure(s.before),
+            rows: s.rows.map(figure),
+            after: figure({ label: s.after ?? "After this event", amount: s.totalAmount }),
+          },
+        ]),
+      ),
+    };
+  });
+}
+const saved = JSON.parse(readFileSync("scripts/fixtures/llamalend-one-block/cases.json", "utf8"));
 const took = (role, over) => ({ eventType: "liquidation", role, liquidator: `0x${"d".repeat(40)}`, ...over });
 process.stdout.write(
   JSON.stringify({
+    saved: Object.fromEntries(
+      saved.cases.map((c) => [c.name, { decimals: c.inferred.collateralDecimals, cards: savedCards(c) }]),
+    ),
     two: printed([opened, adds, repays], at(BLOCK - 1, 100, 1000), at(BLOCK, 105, 1300, 0, 0.5, 4)),
     // A loan opened and added to in one block.
     opens: printed(
