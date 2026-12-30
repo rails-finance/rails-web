@@ -23,8 +23,9 @@
 //     on the touch's "Redistribution gains" / "Redistributed debt". A pending
 //     share a liquidation or a full redemption takes with it is not on the
 //     rows (TroveLiquidated states the whole; the rows state the recorded
-//     part). L_ETH and L_LUSDDebt read zero at block 26,098,636 (1 Oct 2026):
-//     no V1 liquidation has ever been redistributed.
+//     part). L_ETH and L_LUSDDebt only ever rise, and both read zero at block
+//     26,098,636 (1 Oct 2026): no V1 liquidation had been redistributed by
+//     then, so no Trove had a share waiting and no `accrue` row was due.
 //
 // Prices: ETH at Liquity's PriceFeed price at the event's block — on the
 // redemption and liquidation rows (server mig 110), else the receipt read's
