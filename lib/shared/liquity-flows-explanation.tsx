@@ -38,6 +38,8 @@ export interface LiquityFlowsNoteProps {
   dailyFailed?: boolean;
   /** ETH the owner's own transactions paid, where the page adds it up. */
   gasEth?: number;
+  /** A liquidation's surplus was not read (lib/shared/trove-liquidation.ts). */
+  surplusUnread?: boolean;
 }
 
 /** A Liquity V2 or fork Trove's lines. */
@@ -79,6 +81,7 @@ export function LiquityFlowsNote({
   shutDown,
   dailyFailed = false,
   gasEth = 0,
+  surplusUnread,
 }: LiquityFlowsNoteProps): ReactNode {
   if (!timeline) return null;
   return (
@@ -90,6 +93,7 @@ export function LiquityFlowsNote({
         lifetimeMarked
       />
       {leftOverLine(timeline)}
+      {surplusUnread && surplusUnreadLine("collateral")}
       {now === "unread" && stillOpen(timeline) && NOT_COMPARED}
       {lives > 1 && <ExplainBullet>These amounts cover all {lives} lives of this Trove.</ExplainBullet>}
       {unpriced > 0 && (
@@ -116,6 +120,12 @@ function leftOverLine({ days }: Pick<FlowTimeline, "days">): ReactNode {
     </ExplainBullet>
   ) : null;
 }
+
+const surplusUnreadLine = (what: string): ReactNode => (
+  <ExplainBullet>
+    {`How much of the liquidated ${what} was set aside for the owner was not read, so all of it is counted as liquidated.`}
+  </ExplainBullet>
+);
 
 const NOT_COMPARED = (
   <ExplainBullet data-today-estimated="">
@@ -238,12 +248,7 @@ export function LiquityV1FlowsNote({
           What the closing redemption left over was not read, so it is worked out from ETH&apos;s price at that block.
         </ExplainBullet>
       )}
-      {surplusUnread && (
-        <ExplainBullet>
-          How much of the liquidated ETH was set aside for the owner was not read, so all of it is counted as
-          liquidated.
-        </ExplainBullet>
-      )}
+      {surplusUnread && surplusUnreadLine("ETH")}
       {feesUnread > 0 && (
         <ExplainBullet>
           {`The fee of ${n(feesUnread, "one draw", "draws")} was not read, so it is counted as borrowed.${notAskedOf(notAsked?.fees, feesUnread, ["draw", "draws"])}`}

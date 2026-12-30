@@ -17,6 +17,7 @@
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
+import { LIQUIDATION_LEFT_WORDS, LIQUIDATION_SURPLUS_WORD } from "@/lib/shared/trove-liquidation";
 import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact, numberText } from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
@@ -29,10 +30,7 @@ export const LIQUITY_V1_MIN_DEBT = 2000;
  *  flows both name it. One place, so the two change together. */
 export const LIQUIDATION_COLL_VERB = "Seized";
 export const LIQUIDATION_DEBT_VERB = "Cleared";
-/** The collateral a liquidation set aside for the owner. */
-export const LIQUIDATION_SURPLUS_WORD = "Surplus";
-/** The collateral of a liquidation whose surplus was not read. */
-export const LIQUIDATION_LEFT_WORDS = "Left the Trove";
+export { LIQUIDATION_SURPLUS_WORD };
 /** A figure below this reads as zero. */
 const EPS = 1e-9;
 

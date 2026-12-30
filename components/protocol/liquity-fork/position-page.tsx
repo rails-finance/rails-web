@@ -304,6 +304,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
                   unpriced={unpricedEvents(flows.events)}
                   lives={troveLives(flows.events)}
                   shutDown={shutdown != null}
+                  surplusUnread={flows.events.some((e) => e.surplusUnread)}
                 />
               ),
               inText: "all",

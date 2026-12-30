@@ -8,7 +8,19 @@
 // event's kind decides it, whatever sign the flow carries.
 
 import type { AssetFlow, BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { isAaveV3Event, isLiquityV1Event } from "@/lib/shared/types/event-shape";
+import {
+  isAaveV3Event,
+  isAsymmetryEvent,
+  isBasedollarEvent,
+  isEbisuEvent,
+  isLiquityEvent,
+  isLiquityV1Event,
+} from "@/lib/shared/types/event-shape";
+import {
+  forkLiquidationSplit,
+  liquityV2LiquidationSplit,
+  type TroveLiquidationSplit,
+} from "@/lib/shared/trove-liquidation";
 import { unreadToken } from "@/lib/shared/decimals-unread";
 import { liquidationSplit } from "@/lib/liquity-v1/event-figures";
 import { convertedTakenOf } from "@/lib/llamalend/event-figures";
@@ -188,6 +200,12 @@ function statedMoves(e: BaseActivityEvent): EventMove[] {
   return [];
 }
 
+/** How a Liquity V2 or fork liquidation divides the Trove's collateral. */
+function troveSplit(e: BaseActivityEvent): TroveLiquidationSplit | null {
+  if (isLiquityEvent(e)) return liquityV2LiquidationSplit(e.context.data);
+  return isEbisuEvent(e) || isAsymmetryEvent(e) || isBasedollarEvent(e) ? forkLiquidationSplit(e.context.data) : null;
+}
+
 /** What an event moved, in the order its row lists it. */
 export function eventMoves(e: BaseActivityEvent): EventMove[] {
   const stated = statedMoves(e);
@@ -197,8 +215,16 @@ export function eventMoves(e: BaseActivityEvent): EventMove[] {
   if (!taken) return flows.map((f) => ({ ...ofFlow(f), sign: f.direction === "in" ? "+" : "-" }));
   // Two amounts can be in one token, so a pair goes by its place.
   const debtAt = DEBT_FIRST.has(e.context?.protocol ?? "") ? 0 : 1;
-  return flows.map((f, i) => {
+  const liq = troveSplit(e);
+  return flows.flatMap((f, i) => {
     const debt = flows.length === 2 ? i === debtAt : f.tokenSymbol === taken.debt;
-    return { ...ofFlow(f), as: debt ? taken.words.debt : taken.words.collateral };
+    const move = { ...ofFlow(f), as: debt ? taken.words.debt : taken.words.collateral };
+    if (debt || !liq || liq.state === "whole") return [move];
+    if (liq.state === "unread") return [{ ...move, as: TAKEN_WORDS.left }];
+    const part = (n: number) => (f.valueUsd != null ? { valueUsd: (f.valueUsd * n) / (liq.taken + liq.surplus) } : {});
+    return [
+      { ...move, amount: liq.takenExact, ...part(liq.taken) },
+      { ...move, amount: liq.surplusExact, ...part(liq.surplus), as: TAKEN_WORDS.surplus },
+    ];
   });
 }

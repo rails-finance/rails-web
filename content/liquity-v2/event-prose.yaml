@@ -656,6 +656,12 @@ L2_words:
     The Trove's {coll_symbol} just before this event, at Liquity's {coll_symbol} price at this block.
   tip_coll_event: |-
     The {coll_symbol} this event moved, from the TroveManager's log, at Liquity's {coll_symbol} price at this block.
+  tip_coll_liquidated: |-
+    The {coll_symbol} the liquidation took from the Trove, at the price it used.
+  tip_coll_left_unread: |-
+    The {coll_symbol} that left the Trove, at Liquity's {coll_symbol} price at this block. How much was set aside for the owner was not read.
+  tip_coll_surplus: |-
+    The {coll_symbol} the liquidation left over after the debt and its penalty, held in the CollSurplusPool for the owner to claim.
   tip_coll_redistribution: |-
     The {coll_symbol} that liquidated Troves passed to this one, applied at this event, from the TroveManager's log.
   tip_coll_total: |-
@@ -1143,6 +1149,8 @@ trove_words:
     The collateral taken by the liquidation.
   first_view_tip_seized_surplus: |-
     The collateral taken by the liquidation. {surplus} {coll_symbol} over the debt's value was left for the owner to claim.
+  first_view_tip_seized_unread: |-
+    Not shown: how much the liquidation set aside for the owner was not read.
   first_view_interest_paid: |-
     Interest and fees paid
   first_view_tip_interest_paid: |-
@@ -1188,6 +1196,8 @@ trove_words:
     It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral.
   first_view_history_liquidated_surplus: |-
     It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.
+  first_view_history_liquidated_unread: |-
+    It was liquidated on {closed}, which cleared {debt_cleared} of debt. How much of its collateral was set aside for the owner was not read.
   # The history's last sentence: the Trove against keeping its tokens
   # (the "Against holding" figure), {amount} unsigned.
   first_view_history_holding_behind: |-
