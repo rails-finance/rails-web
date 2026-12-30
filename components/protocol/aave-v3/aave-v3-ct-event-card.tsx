@@ -31,7 +31,7 @@ import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { v3Protocol } from "@/lib/aave-v3/protocol-name";
-import { feeLiquidation, liquidationFee } from "@/lib/aave-v3/liquidation-fee";
+import { feeLiquidation, isLiquidationFee, liquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import type { AaveV3Neighbours, AaveV3TimelineEvent } from "@/lib/aave-v3/event-neighbours";
 import { useRouterSale } from "@/hooks/useRouterSale";
 import { useTimelineEntry } from "@/components/shared/section-sidebar";
@@ -102,7 +102,7 @@ export function AaveV3CtEventCard({
   // (rails-ops TO-DO-ui-jobs 438). The figures keep the indexed row: the Aave
   // side is still one transfer out.
   const { sale, to } = useRouterSale({
-    enabled: indexed.eventType === "transfer_out" && !feeLiquidation(indexed, siblings, chainId),
+    enabled: indexed.eventType === "transfer_out" && !isLiquidationFee(indexed, siblings, chainId),
     chainId: chainId ?? MAINNET_CHAIN_ID,
     txHash: event.txHash,
     wallet: event.wallet,
@@ -131,13 +131,13 @@ export function AaveV3CtEventCard({
     // A fixture page reads nothing live (components/shared/page-fixture.tsx).
     if (!market || fixture) return;
     const wallet = event.wallet;
-    const feeRow = !!feeLiquidation(ctx, siblings, chainId);
-    if (feeRow) return;
+    if (isFee) return;
     prefetchAaveV3PositionState({ wallet, market, block: event.blockNumber, txHash: event.txHash });
     prefetchAaveV3PositionState({ wallet, market, block: previous?.blockNumber, txHash: previous?.txHash });
   };
   // A transfer to the Aave treasury in a liquidation's transaction is that
   // liquidation's protocol fee (lib/aave-v3/liquidation-fee.ts).
+  const isFee = isLiquidationFee(ctx, siblings, chainId);
   const feeOf = feeLiquidation(ctx, siblings, chainId);
   const fee = liquidationFee(ctx, siblings, chainId);
   // A loss row: the liquidation, or the write-off of the debt it could not
@@ -182,7 +182,7 @@ export function AaveV3CtEventCard({
   // withdrawal through the WETH gateway and a liquidation's fee to the
   // treasury leave the position like a withdrawal, on the outgoing flank.
   const outFlow =
-    !!feeOf ||
+    isFee ||
     (kind === "transfer_out" && getProtocolContract(ctx.counterparty, chainId ?? MAINNET_CHAIN_ID)?.kind === "gateway");
   const reserveAddress = soleFlowAddress(event.flows, ctx.reserveSymbol);
   // The Trade's other side, on the same flank under the position's row: a
@@ -224,7 +224,7 @@ export function AaveV3CtEventCard({
                 direction: "left" as const,
                 value: mag,
                 // A liquidation's fee to the treasury is a service line: neutral.
-                ...(feeOf ? {} : { side: "collateral" as const }),
+                ...(isFee ? {} : { side: "collateral" as const }),
               },
             ]
           : isTransfer
@@ -328,7 +328,7 @@ export function AaveV3CtEventCard({
     externalBy: extBy ?? undefined,
     wallet: event.wallet,
     flows: event.flows,
-    feeOf,
+    isFee,
   });
   // The reads start when the card opens.
   const { active, onOpen } = useCardActive(`aave-v3:${event.id}`);
@@ -339,18 +339,19 @@ export function AaveV3CtEventCard({
     blockNumber: event.blockNumber,
     wallet: event.wallet,
     market,
+    isFee,
     feeOf,
     fee,
     previous,
     // A liquidation fee's transfer states the liquidation's account: no ledger.
-    eventId: feeOf ? undefined : event.id,
+    eventId: isFee ? undefined : event.id,
     eventTs: event.timestamp,
     balancesOnly: sharedBlock,
   });
   // The read lane (a market, and not a fee's row) opens its side cells into
   // their ledgers once the read has landed; a shared block's row and a fee's
   // row have no read.
-  const readLane = !!market && !feeOf;
+  const readLane = !!market && !isFee;
 
   const slots: EventCardSlots = {
     event: {
@@ -364,8 +365,8 @@ export function AaveV3CtEventCard({
     spine,
     head,
     caption: page
-      ? aaveV3CtLabel(ctx, !!feeOf, chainId, event.wallet)
-      : aaveV3T1Caption(ctx, !!feeOf, chainId, event.wallet),
+      ? aaveV3CtLabel(ctx, isFee, chainId, event.wallet)
+      : aaveV3T1Caption(ctx, isFee, chainId, event.wallet),
     // A transfer states its counterparty in the caption's words; one received
     // runs dotted, the sender having acted (ui-jobs 304).
     actor: {
@@ -398,7 +399,9 @@ export function AaveV3CtEventCard({
             none: "A liquidation protocol fee's row states the fee; the position's ledgers are on the liquidation's card.",
             standard: "S129",
           }
-        : { none: "No position read for this row: the sheet states the row's balances.", standard: "S129" },
+        : isFee
+          ? { none: "A liquidation protocol fee's row states the fee alone.", standard: "S129" }
+          : { none: "No position read for this row: the sheet states the row's balances.", standard: "S129" },
     notes: beforeUnread ? (
       <>
         {beforeUnread}

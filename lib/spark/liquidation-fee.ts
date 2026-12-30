@@ -6,7 +6,9 @@
 // `transferOnLiquidation(borrower → treasury, fee)`, fee = the reserve's
 // liquidationProtocolFee × the bonus part of the seized collateral (the Aave V3
 // LiquidationLogic SparkLend runs; lib/aave-v3/liquidation-fee.ts is the Aave
-// twin). A transfer to the Spark WETH gateway is a withdrawal to ETH: the
+// twin). A read of the index with `fees=1` marks each transfer to the treasury
+// by the same rule (`liquidationFee`), and the mark is taken where there is one:
+// it holds with the liquidation not loaded. A transfer to the Spark WETH gateway is a withdrawal to ETH: the
 // gateway withdraws the WETH from the Pool and sends ETH to the wallet in the
 // same transaction. The flows count both the same way (lib/spark/flows-timeline).
 
@@ -29,16 +31,25 @@ export const isGatewayWithdrawal = (ctx: SparkContext): boolean =>
   ctx.eventType === "transfer_out" && isSparkWethGateway(ctx.counterparty);
 
 /** The liquidation this fee transfer belongs to, among its same-transaction
- *  siblings; undefined when the row is not a liquidation fee. */
+ *  siblings; undefined when the row is not a liquidation fee, or when its
+ *  liquidation is not loaded. */
 export function sparkFeeLiquidation(
   ctx: SparkContext,
   siblings: readonly SparkTimelineEvent[] | undefined,
 ): SparkContext | undefined {
   if (ctx.eventType !== "transfer_out" || !isSparkTreasury(ctx.counterparty)) return undefined;
+  if (ctx.liquidationFee === false) return undefined;
   return siblings
     ?.map((s) => s.context.data)
     .find((s) => s.eventType === "liquidation" && (!s.collateralSymbol || s.collateralSymbol === ctx.reserveSymbol));
 }
+
+/** Whether the row is a liquidation's fee: by the index's mark, else by a
+ *  liquidation loaded beside it. */
+export const isSparkLiquidationFee = (
+  ctx: SparkContext,
+  siblings: readonly SparkTimelineEvent[] | undefined,
+): boolean => (ctx.eventType === "transfer_out" && ctx.liquidationFee) || sparkFeeLiquidation(ctx, siblings) != null;
 
 /** The fee transfer paid out of this liquidation's collateral, among its
  *  same-transaction siblings. */
@@ -52,6 +63,7 @@ export function sparkLiquidationFee(
     .find(
       (s) =>
         s.eventType === "transfer_out" &&
+        s.liquidationFee !== false &&
         isSparkTreasury(s.counterparty) &&
         (!ctx.collateralSymbol || s.reserveSymbol === ctx.collateralSymbol),
     );

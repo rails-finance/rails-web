@@ -307,7 +307,7 @@ export function aaveV3EventLegs(ev: BaseActivityEvent, liqTxs: Set<string | unde
   if (
     ctx.eventType === "transfer_out" &&
     isAaveCollector(ctx.counterparty) &&
-    liqTxs.has(ev.txHash?.toLowerCase()) &&
+    (ctx.liquidationFee ?? liqTxs.has(ev.txHash?.toLowerCase())) &&
     ctx.reserveSymbol
   ) {
     const fee = Math.abs(Number(ctx.amount));

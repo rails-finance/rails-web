@@ -66,6 +66,14 @@ export function goodEvent(md) {
   assert.ok(Buffer.byteLength(md) < CEILING);
 }
 
+/** An event's Copy for LLM: at the foot of the pane beside the timeline, else in
+ *  the ⋮ of the event's page, opened. */
+async function eventCopy(page, paned = true) {
+  if (paned) return page.locator("[data-pane-foot] [data-copy-llm]").last();
+  await page.getByRole("button", { name: "Event menu" }).last().click();
+  return page.locator('[data-menu-item="copy-for-llm"]').first();
+}
+
 /** The browser over a family's entry; `opts` skips a test where none started. */
 export async function copies(entry, prefix, engine = "chromium") {
   const browser = await launch(engine);
@@ -141,10 +149,7 @@ export async function copies(entry, prefix, engine = "chromium") {
         }
         // A row of several events is no event's: its pane links to none, and copies none.
         if (paned && (await page.locator('[data-pane-slot="copies"]').count()) === 0) continue;
-        const menu = page.getByRole("button", { name: "Event menu" }).last();
-        await menu.waitFor();
-        await menu.click();
-        await page.locator('[data-menu-item="copy-for-llm"]').first().click();
+        await (await eventCopy(page, paned)).click();
         await page.waitForFunction(() => window.probe.copied.length > 0);
         const md = await page.evaluate(() => window.probe.copied.pop());
         await page.keyboard.press("Escape");
@@ -182,8 +187,7 @@ export async function copies(entry, prefix, engine = "chromium") {
       await row.waitFor({ state: "attached" });
       await page.waitForTimeout(1500);
       await row.locator("[data-pane-card]").first().click();
-      await page.getByRole("button", { name: "Event menu" }).last().click();
-      const item = page.locator('[data-menu-item="copy-for-llm"]').first();
+      const item = await eventCopy(page);
       await item.click();
       await item.getByText("Copying…").waitFor();
       await item.getByText("Copied", { exact: true }).waitFor();
@@ -197,7 +201,7 @@ export async function copies(entry, prefix, engine = "chromium") {
       return text;
     },
     /** The copy of the event `id` on the page `saved` mounts, taken from its
-     *  menu beside the open pane, its rules checked, with the words the row
+     *  open pane's foot, its rules checked, with the words the button
      *  says from the press on. The pane opens on its chart, so the press makes
      *  the reads Figures makes; `figures` opens Figures first; `refused`: the
      *  clipboard refuses the first press. */
@@ -209,14 +213,11 @@ export async function copies(entry, prefix, engine = "chromium") {
       await row.waitFor({ state: "attached" });
       await page.waitForTimeout(1500);
       await row.locator("[data-pane-card]").first().click();
-      const menu = page.getByRole("button", { name: "Event menu" }).last();
-      await menu.waitFor();
       if (figures) {
         await page.getByRole("tab", { name: "Figures" }).last().click();
         await page.waitForTimeout(2500);
       }
-      await menu.click();
-      const item = page.locator('[data-menu-item="copy-for-llm"]').first();
+      const item = await eventCopy(page);
       if (refused) {
         await page.evaluate(() => (window.probe.refuse = true));
         await item.click();
@@ -231,7 +232,7 @@ export async function copies(entry, prefix, engine = "chromium") {
       const [md, asked] = await page.evaluate(() => [window.probe.copied.pop(), window.probe.asked]);
       await ctx.close();
       if (process.env.OUT) writeFileSync(`${process.env.OUT}/${prefix}-event-${name}.md`, md);
-      if (!early) assert.match(says[0], /Copying…/, "the row says Copied only once it is");
+      if (!early) assert.match(says[0], /Copying…/, "the button says Copied only once it is");
       goodEvent(md);
       assert.match(md, /^Links: \[[^\]]+\]\(https:/m);
       return { md, asked, waited: !early };

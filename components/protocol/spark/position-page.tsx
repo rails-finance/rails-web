@@ -22,7 +22,7 @@ import { SparkEventCard } from "@/components/protocol/spark/spark-event-card";
 import type { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { sparkEconomicsContent, sparkEconomicsExplanation } from "@/lib/spark/economics-explanation";
 import { sparkFlowMarks } from "@/lib/spark/flows-timeline";
-import { isGatewayWithdrawal, sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
+import { isGatewayWithdrawal, isSparkLiquidationFee, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
 import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
 import { SPARK_FOLDER_REGISTER, SPARK_TIMELINE_RUNS } from "@/lib/spark/timeline-runs";
 
@@ -89,8 +89,7 @@ export function SparkPositionPage({
     sparkMarket,
     sharedBlocks,
     useCallback(
-      (event) =>
-        isSparkEvent(event) && sparkFeeLiquidation(event.context.data, neighbours.get(event.id)?.siblings) != null,
+      (event) => isSparkEvent(event) && isSparkLiquidationFee(event.context.data, neighbours.get(event.id)?.siblings),
       [neighbours],
     ),
     SPARK_POOL_IDENTITY,

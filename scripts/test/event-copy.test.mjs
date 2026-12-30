@@ -27,7 +27,13 @@ const copies = JSON.parse(
       "--no-warnings",
       "scripts/test/event-copy.render.mjs",
     ],
-    { cwd: REPO, encoding: "utf8", input: JSON.stringify(CASES) },
+    {
+      cwd: REPO,
+      encoding: "utf8",
+      // It takes under a second. Past a minute it fails with ETIMEDOUT.
+      timeout: 60_000,
+      input: JSON.stringify(CASES),
+    },
   ),
 );
 const eventLine = (name) => copies[name].match(/^- \*\*Event:\*\* (.*)$/m)?.[1];

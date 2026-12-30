@@ -1617,16 +1617,18 @@ templates:
     L5: liquidation
     variants:
       default: |-
-        the protocol's fee on a liquidation
+        the protocol's fee on a liquidation loaded beside it
+      alone: |-
+        the index marks the fee, and its liquidation is not loaded
     sentences:
       fee.what:
         when: |-
-          always
+          default
         text: |-
           Sent {amount|token_leg} {symbol} of supply to the {brand} treasury as the liquidation's protocol fee.
       fee.split:
         when: |-
-          always
+          default
         text: |-
           The liquidator took {seized} {symbol} of the collateral and the treasury {amount|token_leg} {symbol}.
       fee.share:
@@ -1634,11 +1636,18 @@ templates:
           the bonus and its fee share are read
         text: |-
           {brand} keeps {fee_share} of the liquidation bonus on {symbol}.
-    order: [fee.what, fee.split, fee.share]
+      fee.alone:
+        when: |-
+          alone
+        text: |-
+          Sent {amount|token_leg} {symbol} of supply to the {brand} treasury as a liquidation's protocol fee.
+    order: [fee.what, fee.alone, fee.split, fee.share]
     groups:
-      happened: [fee.what]
+      happened: [fee.what, fee.alone]
       adds_up: [fee.split]
       leaves: [fee.share]
+    alternates:
+      - [fee.what, fee.alone]
 
   - id: aave3.liquidation
     title: |-

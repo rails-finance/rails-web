@@ -11,14 +11,21 @@
 // the first alone where its link names one of their explorers.
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { StatusDot } from "@/components/shared/status-dot";
 import { TryAgain } from "@/components/shared/try-again";
 import { HEADING_PROTOCOL, INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { PANEL_ROW_LINK, rowSize } from "@/components/shared/wallet-positions-menu";
-import { COW_TRADES_READ, PENDLE_READ, pendleRow, type PendleHeld, type WalletElsewhere } from "@/lib/wallet/elsewhere";
+import {
+  COW_TRADES_READ,
+  PENDLE_READ,
+  onlyTrades,
+  pendleRow,
+  type PendleHeld,
+  type WalletElsewhere,
+} from "@/lib/wallet/elsewhere";
 
 const WAIT_MS = 15_000;
 
@@ -69,6 +76,7 @@ export function ElsewhereRows({
   askMissing,
   alone = false,
   nothing = "No other positions.",
+  onOnlyTrades,
 }: {
   address: string;
   close: () => void;
@@ -79,6 +87,8 @@ export function ElsewhereRows({
   alone?: boolean;
   /** Those words, where the page has others for it. */
   nothing?: string;
+  /** Told whether trades are all the wallet has, for the heading over these rows. */
+  onOnlyTrades?: (only: boolean) => void;
 }) {
   const fixture = usePageFixture();
   const sample = fixture ? (fixture.elsewhere ?? NONE) : undefined;
@@ -109,6 +119,8 @@ export function ElsewhereRows({
     pendleAsk(false);
   }, [ask, pendleAsk]);
   if (pendle !== undefined && answer === undefined && !pendleFirst) setPendleFirst(true);
+  const trades = alone && missing.length === 0 && onlyTrades(answer, pendle);
+  useLayoutEffect(() => onOnlyTrades?.(trades), [onOnlyTrades, trades]);
   const pendleFailed = pendle === null || pendle?.failed === true;
   const othersFailed = answer === null || (answer?.unread.length ?? 0) > 0;
   const unread = [

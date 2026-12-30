@@ -31,6 +31,9 @@ export const UNI_POSITION_NOTES = note({
     says: "The fees the position's liquidity has earned since its last event, counted in one token at the pool's price now.",
     working: "liquidity × growth in fees since",
   },
+  holdsBurned: {
+    says: "What the position's liquidity came to in each token at the first date, given its range and the pool's price then. Its NFT has been burned since, so nothing is left in it.",
+  },
   opened: { says: "The day the position was created, as the chain recorded it." },
   burned: { says: "The day the position's NFT was burned, as the chain recorded it." },
   cake: { says: "CAKE the farm owes this position, as the farm's contract answers." },

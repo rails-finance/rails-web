@@ -24,6 +24,7 @@ import { externalActor } from "@/lib/shared/external-actor";
 import type { SparkEmodeRead, SparkEventState } from "@/lib/spark/event-state";
 import {
   isGatewayWithdrawal,
+  isSparkLiquidationFee,
   sparkFeeLiquidation,
   sparkLiquidationFee,
   type SparkTimelineEvent,
@@ -141,6 +142,7 @@ function pick(ctx: SparkContext, siblings?: SparkTimelineEvent[]): { id: string;
     case "transfer_out": {
       const liq = sparkFeeLiquidation(ctx, siblings);
       if (liq) return { id: "spark.fee", variant: liquidationBonus(liq, ctx) ? "share" : "plain" };
+      if (isSparkLiquidationFee(ctx, siblings)) return { id: "spark.fee", variant: "alone" };
       if (isGatewayWithdrawal(ctx)) return { id: "spark.gateway", variant: "default" };
       return { id: "spark.transfer_out", variant: "default" };
     }
@@ -319,8 +321,12 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
     }
     case "spark.fee": {
       const liq = sparkFeeLiquidation(ctx, siblings);
-      const b = liq ? liquidationBonus(liq, ctx) : null;
       v.fee = Math.abs(Number(ctx.assetsDelta));
+      if (!liq) {
+        sp.say("fee.alone", { fee: "amount_out" });
+        break;
+      }
+      const b = liquidationBonus(liq, ctx);
       sp.say("fee.what", { fee: "amount_out" });
       if (b?.feeShare != null) {
         v.fee_share = b.feeShare;

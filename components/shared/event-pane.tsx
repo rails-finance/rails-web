@@ -51,13 +51,17 @@ import {
   type FigurePart,
   type FigureTab,
 } from "@/lib/shared/figure-tabs";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { useChainId } from "@/lib/shared/chain-context";
-import { ShareEvent } from "@/components/shared/event-share";
+import { eventMarkdownHref, useMenuCopied } from "@/components/shared/event-card-menu";
+import { ViewMarkdownRow } from "@/components/shared/event-page-aside";
+import { ShareEventRow } from "@/components/shared/event-share";
+import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
+import { shortAddr } from "@/lib/shared/format-event";
+import { steppedReading } from "@/lib/shared/stepped-reading";
 import { eventIdIn } from "@/lib/shared/event-landing";
 import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
-import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { EventView } from "@/components/shared/event-view";
 import { PaneFullButton, usePaneFull } from "@/components/shared/pane-full";
@@ -176,6 +180,8 @@ interface PaneState {
    *  place of the day's close (chart-after.tsx); null where the page reads
    *  none. */
   after: AfterEvent | null;
+  /** The chosen event has a Markdown page (event-card.tsx). */
+  markdown: boolean;
   /** What draws the place line: the strip where the page has one, else the
    *  list (pane-place-line.tsx). */
   placeBy: "strip" | "list" | null;
@@ -267,6 +273,7 @@ function createPane(still = false): EventPane {
     matches: null,
     notes: [],
     after: null,
+    markdown: false,
     placeBy: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
@@ -1020,17 +1027,22 @@ function PaneOver({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
 }
 
 /** The event at the line by its number, "40 of 68", or a run's first and last. */
-export function PlaceCount({ className }: { className?: string }) {
+function PlaceCount() {
   const at = useEventPaneState((s) => s.at);
   const total = useEventPaneState((s) => s.total);
-  if (!at || at.uncounted || at.lo <= 0 || total <= 0) return null;
-  const n = (v: number) => v.toLocaleString("en-US");
+  const text = at && placeCountText(at, total);
+  if (!text) return null;
+  const [n, rest] = text.split(" of ");
   return (
-    <span className={`whitespace-nowrap text-rb-500 ${className ?? ""}`} data-place-count="">
-      <span className="font-semibold text-foreground">{at.lo === at.hi ? n(at.lo) : `${n(at.lo)}–${n(at.hi)}`}</span> of{" "}
-      {n(total)}
+    <span className="block truncate text-rb-500" data-place-count="">
+      <span className="font-semibold text-foreground">{n}</span> of {rest}
     </span>
   );
+}
+
+function placeCountText(at: PanePlace, total: number): string | null {
+  if (at.uncounted || at.lo <= 0 || total <= 0) return null;
+  return W.event_of(at.lo, total, at.hi === at.lo ? undefined : at.hi);
 }
 
 /** Under the overview's summary, the position as it stands today in full, which
@@ -1041,40 +1053,117 @@ export function StandingSlot() {
   return pane && <Slot name="standing" pane={pane} />;
 }
 
-/** The pane's foot, the same under every tab: the event's transaction, its
- *  block and its share button at the left, which a run has none of, and its
- *  number at the right. What does not fit goes to a second line. */
+type FootValue = "count" | "block" | "hash";
+const FOOT_VALUE = steppedReading<FootValue>("rails.pane-foot-value", ["count", "block", "hash"]);
+
+/** The pane's foot, the same under every tab: Copy for LLM at the left, and at
+ *  the right the event's number, its block or its transaction hash, one at a
+ *  time, then its menu. A run has its numbers alone. */
 function PaneFoot() {
   const pane = useEventPane();
   const at = useEventPaneState((s) => s.at);
-  const chainId = useChainId();
+  const total = useEventPaneState((s) => s.total);
+  // Where the line is short the value is cut; the button and the menu stay whole.
   return (
-    <div data-pane-foot="" data-anatomy="Z3.2" data-prov-exempt="">
-      {at?.tx && (
-        <span className="inline-flex items-center gap-2.5">
-          <TxHashCell key={at.tx} txHash={at.tx} />
-          <a
-            href={explorerUrl(chainId, "tx-logs", at.tx)}
-            target="_blank"
-            rel="noopener"
-            aria-label={W.view_explorer(chainMeta(chainId).explorerName)}
-            title={W.view_explorer(chainMeta(chainId).explorerName)}
-            className="focus-ring relative inline-flex rounded-sm text-[var(--text-external)] after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']"
-            data-event-explorer=""
-          >
-            <ArrowUpRight size={14} aria-hidden />
-          </a>
-        </span>
-      )}
-      {at?.block != null && (
-        <span className="whitespace-nowrap text-rb-500" data-event-block={at.block}>
-          {W.block_number(at.block)}
-        </span>
-      )}
-      {at?.href && <ShareEvent key={at.href} href={at.href} />}
+    <div
+      className="[&>[data-pane-slot]]:shrink-0"
+      data-pane-foot=""
+      data-anatomy="Z3.2"
+      data-prov-exempt=""
+      data-event-share={at?.href ?? undefined}
+      data-event-tx-hash={at?.tx ?? undefined}
+      data-event-block={at?.block ?? undefined}
+      data-event-count={(at && placeCountText(at, total)) ?? undefined}
+    >
       {pane && at?.href && <Slot name="copies" pane={pane} />}
-      <PlaceCount className="ml-auto" />
+      <span className="ml-auto inline-flex min-w-0 items-center gap-1.5">
+        <FootValueLine at={at} />
+        {at?.tx && <FootMenu key={at.tx} at={at} tx={at.tx} />}
+      </span>
     </div>
+  );
+}
+
+/** One of the event's values. A press shows the next, and the choice holds from
+ *  event to event. */
+function FootValueLine({ at }: { at: PanePlace | null }) {
+  const total = useEventPaneState((s) => s.total);
+  // The first on the server render; the stored choice lands after mount.
+  const [chosen, setChosen] = useState<FootValue>(FOOT_VALUE.first);
+  useEffect(() => setChosen(FOOT_VALUE.stored()), []);
+  if (!at?.tx) return <PlaceCount />;
+  const { tx, block } = at;
+  const count = placeCountText(at, total);
+  const can = (v: FootValue) => (v === "count" ? count != null : v === "block" ? block != null : true);
+  const shown = can(chosen) ? chosen : FOOT_VALUE.next(chosen, can);
+  const next = FOOT_VALUE.next(shown, can);
+  const value = shown === "count" ? <PlaceCount /> : shown === "block" ? block : shortAddr(tx);
+  const look = `min-w-0 text-rb-500 ${shown === "hash" ? "font-mono" : ""}`;
+  if (next === shown) return <span className={`truncate ${look}`}>{value}</span>;
+  const said = `${W.foot_value[shown](shown === "count" ? count! : shown === "block" ? `${block}` : tx)} ${W.foot_next[next]}.`;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setChosen(next);
+        FOOT_VALUE.store(next);
+      }}
+      aria-label={said}
+      title={said}
+      className={`focus-ring relative cursor-pointer rounded-sm transition-colors after:absolute after:-inset-y-3.5 after:-left-2 after:right-0 after:content-[''] hover:text-foreground ${look}`}
+      data-foot-value={shown}
+    >
+      <span className="block truncate">{value}</span>
+    </button>
+  );
+}
+
+/** The chosen event's ⋮. */
+function FootMenu({ at, tx }: { at: PanePlace; tx: string }) {
+  const chainId = useChainId();
+  const markdown = useEventPaneState((s) => s.markdown);
+  return (
+    <span className="-mr-1.5 inline-flex shrink-0">
+      <ToolsMenu variant="event" label="Event menu" heading="Event" up>
+        {(close) => (
+          <>
+            <FootCopyRows tx={tx} block={at.block} />
+            <ToolsMenuItem
+              item="view-explorer"
+              icon={<ArrowUpRight size={16} />}
+              title={W.view_explorer(chainMeta(chainId).explorerName)}
+              subtitle={W.view_explorer_hint}
+              href={explorerUrl(chainId, "tx-logs", tx)}
+              external
+              offsite
+              onClick={close}
+            />
+            {at.href && <ShareEventRow href={at.href} close={close} />}
+            {at.href && markdown && <ViewMarkdownRow href={eventMarkdownHref(at.href)} close={close} />}
+          </>
+        )}
+      </ToolsMenu>
+    </span>
+  );
+}
+
+function FootCopyRows({ tx, block }: { tx: string; block: number | null }) {
+  const [copied, copy] = useMenuCopied();
+  const row = (key: string, title: string, hint: string, value: string) => (
+    <ToolsMenuItem
+      item={`copy-${key}`}
+      icon={copied === key ? <Check size={16} /> : <Copy size={16} />}
+      title={title}
+      subtitle={copied === key ? W.copied : hint}
+      copied={copied === key}
+      onClick={() => copy(key, value)}
+    />
+  );
+  return (
+    <>
+      {row("hash", W.copy_hash, shortAddr(tx), tx)}
+      {block != null && row("block", W.copy_block, W.copy_block_hint(block), `${block}`)}
+    </>
   );
 }
 

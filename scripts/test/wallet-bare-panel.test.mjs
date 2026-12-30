@@ -20,10 +20,16 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
     const { page } = await openPage(browser, { html, js, json: {} });
     const asked = [];
     await page.route("**/api/chain/wallet/**", (r) => {
-      const [, digit, part] = new URL(r.request().url()).pathname.match(/wallet\/0x(\w)\w+\/(\w+)$/);
+      const [, digit, next, part] = new URL(r.request().url()).pathname.match(/wallet\/0x(\w)(\w)\w+\/(\w+)$/);
       asked.push(`${digit} ${part}`);
+      // A wallet whose address starts with 0 has no Pendle position. It has trades, save at 00.
+      const trader = digit === "0" && next !== "0";
+      const cow = { id: "cow", name: "CoW", href: `/ethereum/cow/${wallet("0")}`, words: "3 trades", open: false };
       return r.fulfill({
-        json: part === "pendle" ? { open: 1, failed: false } : { rows: [], unread: [], notRead: [] },
+        json:
+          part === "pendle"
+            ? { open: digit === "0" ? 0 : 1, failed: false }
+            : { rows: trader ? [cow] : [], unread: [], notRead: [] },
       });
     });
     const menu = page.locator("[role=menu]");
@@ -51,6 +57,13 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
       await line.waitFor();
       return line.innerText();
     };
+    /** The word over the rows: the panel's group, or the sheet's section. */
+    const heading = () =>
+      page.locator("[data-wallet-elsewhere-rows]").evaluate((rows) => {
+        const group = rows.closest("[data-panel-group]");
+        const over = group ? group.querySelector("h3") : rows.parentElement.querySelector("[aria-hidden=true]");
+        return over.textContent.trim();
+      });
     const buttons = () => menu.getByRole("button", { name: "Try again" }).count();
 
     for (const [width, d] of [
@@ -74,7 +87,7 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
           assert.match(what, typeof words === "string" ? new RegExp(`^${words}$`) : words);
           if (href) assert.equal(to, href(wallet(d[sample])));
           else assert.ok(to.endsWith(`/${wallet(d[sample])}`), to);
-          assert.match(await says(), /Positions/);
+          assert.equal(await heading(), sample === "trades" ? "Trades" : "Positions");
           assert.doesNotMatch(await says(), /No other positions|Reading/);
           assert.equal(await buttons(), 0, "no read failed");
           assert.deepEqual(asked, []);
@@ -144,7 +157,94 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
       await shut();
     });
 
-    await t.test("hidden testnet positions are said to be hidden", async () => {
+    for (const width of [1280, 390])
+      await t.test(
+        `trades beside a position, or beside a read that did not answer, at ${width}: Positions`,
+        async () => {
+          await page.setViewportSize({ width, height: 844 });
+          for (const [digit, change] of [
+            ["1", { pendle: { open: 2, failed: false } }],
+            ["2", { pendle: { open: 0, failed: true } }],
+            ["3", { source: { foundThrough: 5 } }],
+            ["4", { read: { trailPartial: ["Fluid on Ethereum"] } }],
+            ["5", { testnet: true }],
+          ]) {
+            await open("trades", {
+              wallet: digit,
+              ...change,
+            });
+            await settled();
+            assert.equal(await page.locator("[data-wallet-elsewhere-row=cow]").count(), 1);
+            assert.equal(await heading(), "Positions", JSON.stringify(change));
+            await shut();
+          }
+          // The word waits for the last read.
+          await open("trades", { wallet: width === 390 ? "e" : "f", late: true });
+          assert.equal(await heading(), "Positions");
+          await page.evaluate(() => window.probe.land());
+          await settled();
+          assert.equal(await heading(), "Trades");
+          await shut();
+        },
+      );
+    await page.setViewportSize({ width: 1280, height: 844 });
+
+    const HELD = [{ slug: "liquity-v2", name: "Liquity V2", positions: 1, testnet: true }];
+    for (const [width, d] of [
+      [1280, ["01", "02", "03", "04"]],
+      [390, ["05", "06", "07", "08"]],
+    ])
+      await t.test(`trades on one protocol's page, beside a testnet position, at ${width}: Positions`, async () => {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [i, what, change, word] of [
+          [
+            0,
+            "the page chose the protocol, and hides the position",
+            { testnet: true, read: { protocol: "liquity-v2", chosen: {}, held: HELD } },
+            "Positions",
+          ],
+          [
+            1,
+            "the link named it, so the position stands",
+            { testnet: true, read: { protocol: "liquity-v2", held: HELD } },
+            "Positions",
+          ],
+          [2, "the link named another protocol", { read: { protocol: "aave-v3", held: HELD } }, "Positions"],
+          [3, "no position anywhere", { read: { protocol: "aave-v3" } }, "Trades"],
+        ]) {
+          await open("trades", { wallet: d[i], asks: true, ...change });
+          assert.equal(await page.locator("[data-wallet-protocol-heading]").count(), 1, what);
+          await settled();
+          assert.equal(await page.locator("[data-wallet-elsewhere-row=cow]").count(), 1, what);
+          assert.equal(await page.locator("[data-wallet-testnets-hidden]").count(), i === 0 ? 1 : 0, what);
+          assert.equal(await heading(), word, what);
+          await shut();
+        }
+      });
+    await page.setViewportSize({ width: 1280, height: 844 });
+
+    await t.test("trades on a position's page, which is a position the wallet has: Positions", async () => {
+      for (const large of [true, false])
+        for (const [kind, word] of [
+          ["position", "Positions"],
+          ["event", "Positions"],
+          ["wallet", "Trades"],
+        ]) {
+          await page.evaluate(([k, l]) => window.probe.rows("b", k, l), [kind, large]);
+          await settled();
+          assert.equal(await page.locator("[data-wallet-elsewhere-row=cow]").count(), 1);
+          assert.equal(await heading(), word, `${kind} ${large ? "panel" : "sheet"}`);
+        }
+    });
+
+    await t.test("hidden testnet positions are said to be hidden, on one protocol's page too", async () => {
+      const read = { protocol: "liquity-v2", chosen: {}, held: HELD };
+      await open("trades", { wallet: "0", asks: true, testnet: true, read });
+      assert.equal(await page.locator("[data-wallet-protocol-heading]").count(), 1);
+      await settled();
+      assert.deepEqual(await rows(), []);
+      assert.match(await says(), /Positions 1 Sepolia position is hidden while Include testnets is off\./);
+      await shut();
       await open("pendle", { wallet: "d", pendle: { open: 0, failed: false }, testnet: true });
       await settled();
       assert.match(await says(), /hidden while Include testnets is off\./);

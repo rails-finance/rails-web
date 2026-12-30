@@ -20,8 +20,13 @@ import { asksV4, pairPath, positionPath, positionsPath } from "@/lib/uniswap/at-
 import { devV4FixtureOn } from "@/lib/uniswap/dev-v4-fixture-gate";
 import type { UniPairRead, UniPositionRead, UniPositionsRead, UniswapVersion } from "@/lib/uniswap/types";
 
-/** An answer, a 404 from the route, the daily read ceiling's 503 (lib/shared/read-ceiling.ts), or no answer. */
-export type UniAnswer<T> = { kind: "ok"; data: T } | { kind: "not-found" } | { kind: "ceiling" } | { kind: "error" };
+/** An answer, a 404 from the route, the daily read ceiling's 503 (lib/shared/read-ceiling.ts), or no answer,
+ *  with the route's error code where it gave one. */
+export type UniAnswer<T> =
+  | { kind: "ok"; data: T }
+  | { kind: "not-found" }
+  | { kind: "ceiling" }
+  | { kind: "error"; code?: string };
 
 /** One at-block route's answer; `who` names the protocol in the log. Aerodrome's client reads through it.
  *  `revalidate`: the seconds past which no answer is served (kept-read.ts), or "no-store" to keep none. */
@@ -44,10 +49,11 @@ export async function readAtBlock<T>(
         ),
       );
       if (res.status === 404) return { kind: "not-found" };
-      if (res.status === 503 && isReadCeiling(503, await res.json().catch(() => null))) return { kind: "ceiling" };
       if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        if (isReadCeiling(res.status, body)) return { kind: "ceiling" };
         console.error(`${who}: ${path} answered ${res.status}`);
-        return { kind: "error" };
+        return { kind: "error", ...(typeof body?.error === "string" ? { code: body.error } : {}) };
       }
       return { kind: "ok", data: (await res.json()) as T };
     });
