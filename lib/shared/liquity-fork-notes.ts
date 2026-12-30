@@ -19,7 +19,7 @@ export interface LiquityForkNoteTerms {
   dormantNoun: string;
 }
 
-const EVENT = eventNotes(EVENT_NOUNS.liquityFork);
+const EVENT = eventNotes("liquityFork");
 const AT_BLOCK = `at the price ${EVENT_NOUNS.liquityFork.pricedBy} put on it at this event's block`;
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
@@ -33,7 +33,7 @@ export const FORK_EVENT_NOTES = note({
   owedAfter: EVENT.owedAfter,
   owedLast: EVENT.owedLast,
   price: EVENT.price,
-  fee: EVENT.fee,
+  fee: V2.fee,
   change: EVENT.change,
   changeAtPrice: EVENT.changeAtPrice,
   netMoved: V2.changeSince,
