@@ -1,25 +1,34 @@
 // The words a figure's receipt opens with (rails-ops ui-jobs 1242): those of
-// lib/liquity/receipt-notes.ts, each used and holding no value; then, in a
+// lib/liquity/receipt-notes.ts and lib/liquity-v1/receipt-notes.ts, each used and holding no value; then, in a
 // browser (dom-harness.mjs, receipt-notes.dom.tsx), the inspector off registers
 // nothing and marks no heading while an export still reads every digit, and on
 // opens the words with the figures under them. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
+import { V1_TABLE_NOTES, V1_TROVE_NOTES } from "../../lib/liquity-v1/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
 
 const USERS = {
-  TROVE_NOTES: ["economics", "trove-card", "trove", "trove-queue"].map((f) => `lib/liquity/${f}-provenance.ts`),
+  TROVE_NOTES: [
+    ...["economics", "trove-card", "trove", "trove-queue"].map((f) => `lib/liquity/${f}-provenance.ts`),
+    "components/protocol/liquity-family/redistribution-waiting.tsx",
+  ],
   TABLE_NOTES: ["components/protocol/liquity/positions-table.tsx", "components/wallet/tables/liquity-v2.ts"],
+  V1_TROVE_NOTES: [
+    ...["position", "event"].map((f) => `lib/liquity-v1/${f}-provenance.ts`),
+    "lib/liquity/economics-provenance.ts",
+  ],
+  V1_TABLE_NOTES: ["components/protocol/liquity-v1/positions-table.tsx", "components/wallet/tables/liquity-v1.ts"],
 };
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
-  for (const [name, notes] of Object.entries({ TROVE_NOTES, TABLE_NOTES })) {
+  for (const [name, notes] of Object.entries({ TROVE_NOTES, TABLE_NOTES, V1_TROVE_NOTES, V1_TABLE_NOTES })) {
     const users = USERS[name].map(read).join("\n");
     for (const [key, { says, working }] of Object.entries(notes)) {
       const at = `${name}.${key}`;
@@ -28,6 +37,21 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
       if (working) assert.doesNotMatch(working, /\.$/, at);
       assert.match(users, new RegExp(`\\b${at.replace(".", "\\.")}\\b`), `${at} is used by no figure`);
     }
+  }
+});
+
+test("a listing whose headings carry notes draws the inspector that turns them on", () => {
+  const files = ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"].flatMap((g) => globSync(g, { cwd: REPO }));
+  const source = new Map(files.map((f) => [f, read(f)]));
+  const importers = (f) => files.filter((g) => source.get(g).includes(`from "@/${f.replace(/\.tsx?$/, "")}"`));
+  // A table's screens: a .ts module on the way (a wallet table, their list) is followed to the page that draws it.
+  const screensOf = (f) => importers(f).flatMap((g) => (g.endsWith(".ts") ? screensOf(g) : [g]));
+  const tables = files.filter((f) => /note: \w*TABLE_NOTES\./.test(source.get(f)));
+  for (const f of USERS.TABLE_NOTES.concat(USERS.V1_TABLE_NOTES)) assert.ok(tables.includes(f), f);
+  for (const table of tables) {
+    const screens = new Set(screensOf(table));
+    assert.ok(screens.size > 0, `${table} is on no page`);
+    for (const f of screens) assert.match(source.get(f), /<ProvInspectorLayer \/>/, `${f} draws ${table}`);
   }
 });
 

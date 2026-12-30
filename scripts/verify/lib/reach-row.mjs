@@ -18,11 +18,14 @@
 import { drawWholeList, restoreNearRows } from "../../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, WAITING_GROUP, drawAllMembers, openGroup } from "./group-rows.mjs";
 
-/** The gap that holds number `n`: "reading", "failed", "idle", "too long"
- *  where nothing reads it, or null where no gap holds it. */
+/** A gap whose events can still come. */
+const STILL = ["reading", "waiting", "later"];
+/** The gap that holds number `n`: "reading"; "waiting", a read out for over 15 s;
+ *  "later", one that ended on the server's ask for a wait; "failed", "idle",
+ *  "too long" where nothing reads it, or null where no gap holds it. */
 const gapAt = (page, n, press = false) =>
   page.evaluate(
-    ([n, press]) => {
+    ([n, press, still]) => {
       const gap = [...document.querySelectorAll("[data-timeline-gap]")].find((g) => {
         const [lo, hi] = g.getAttribute("data-timeline-gap").split("-").map(Number);
         return lo <= n && n <= hi;
@@ -30,11 +33,11 @@ const gapAt = (page, n, press = false) =>
       if (!gap) return null;
       const status = gap.getAttribute("data-timeline-gap-status");
       const button = gap.querySelector("[data-timeline-gap-read]");
-      if (!button && status !== "reading") return "too long";
+      if (!button && !still.includes(status)) return "too long";
       if (press && status === "idle") button.click();
       return status;
     },
-    [n, press],
+    [n, press, STILL],
   );
 
 /** True once the row of event `id`, number `n`, is in the list. */
@@ -55,6 +58,12 @@ export async function reachRow(page, id, n, { reads = 12, timeout = 30_000 } = {
       const before = await named();
       while (Date.now() < until && (await named()) === before && (await gapAt(page, n)) !== "failed")
         await page.waitForTimeout(100);
+      // Not read in all that time: a wait has its own name.
+      const left = (await named()) === before ? await gapAt(page, n) : null;
+      if (left === "waiting" || left === "later") {
+        console.log(`reachRow: event ${n} is not in the list, its gap is "${left}" after ${timeout / 1000} s`);
+        return false;
+      }
       synced = (await drawWholeList(page)).synced || synced;
     }
     if (await drawn()) return true;
@@ -118,7 +127,7 @@ export async function readBack(page, drawn, { reads: most = 12, timeout = 30_000
     const stop = (why) => ({ found: false, reads: spent ? spent() - before : turn, why });
     if (!was) return stop("the list holds the whole history");
     if (was.status === "failed") return stop(`events ${was.lies} did not load`);
-    if (!was.button && was.status !== "reading") return stop("the page reads no more of a history this long");
+    if (!was.button && !STILL.includes(was.status)) return stop("the page reads no more of a history this long");
     if ((spent ? spent() - before : turn) >= most)
       return { ...stop(`events ${was.lies} are still to read`), spent: true };
     if (was.status === "idle") await at(true);
@@ -129,6 +138,9 @@ export async function readBack(page, drawn, { reads: most = 12, timeout = 30_000
       now = await at();
     }
     if (now?.lies === was.lies && now.status !== "failed")
-      return stop(`events ${was.lies} did not load in ${timeout / 1000} seconds`);
+      return stop(
+        `events ${was.lies} did not load in ${timeout / 1000} seconds` +
+          (now.status === "waiting" || now.status === "later" ? `, and the gap is "${now.status}"` : ""),
+      );
   }
 }

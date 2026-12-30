@@ -105,7 +105,7 @@ const INDEX_CLAIM: Record<FlowGrowth["basis"], string> = {
   "aave-rows":
     "The index runs in a straight line between the two rows around the day, so this is the Pool's balance to within how the reserve's rate moved between them.",
   "polaris-rows":
-    "The line runs straight between the two rows around the day, so this is the CDP's entire figure to within how the rate and the PSM's mints and redemptions moved between them.",
+    "The line runs straight between the two rows around the day, so this is the CDP's entire figure to within the rate changes and peg stability module (PSM) swaps between them.",
 };
 /** Where a basis grows a balance by more than interest (a Polaris CDP: the
  *  interest, stability gains, reward pETH and PSM shares its next row writes
@@ -652,7 +652,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
           const g = sides.flatMap((s) => moment.sides[s].assets).find((a) => a.grown)?.grown;
           if (!g) return null;
           return g.basis === "polaris-rows"
-            ? " Each side runs in a straight line from what the CDP's last event stated to what its next event wrote in before the holder's act: the interest, stability gains, reward pETH and PSM shares that built up between them (after the last event, to the live read's entire figures)."
+            ? " Each side runs in a straight line from what the CDP's last event stated to what its next event wrote in before the holder's act: the interest, stability gains, reward pETH and peg stability module (PSM) shares that built up between them (after the last event, to the live read's entire figures)."
             : g.basis === "aave-rows"
               ? " Each balance is grown by the interest since its last event: the balance that event recorded × the reserve's index at the close of the day ÷ its index at that event. The index runs in a straight line between the account's rows, so this is the Pool's balance to within how the rate moved between them."
               : g.basis === "ctoken-rows" || g.basis === "dolomite-rows"

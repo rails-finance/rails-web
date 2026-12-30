@@ -119,6 +119,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -211,12 +212,10 @@ import {
 } from "@/lib/shared/timeline-segments";
 import { TIMELINE_ROW_GAP, TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
 import { TryAgain } from "@/components/shared/try-again";
-
-// The small-print register a pinned/not-found notice draws in — the same
-// `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
-// already seen that register elsewhere on a windowed page recognises this as
-// the same kind of disclosure rather than a new one.
-const NOTICE_TEXT = "text-[11px] leading-relaxed text-rb-500";
+import { AskAgain, WaitLine, WaitWords } from "@/components/shared/ask-again";
+import { stillOut } from "@/lib/shared/waited-read";
+import { ListWait, NOTICE_TEXT, TOO_LONG_NOT_LOADED } from "@/components/shared/list-wait";
+import { notYet, rowWaitWords, waitHook, type ReadWait } from "@/lib/shared/read-wait";
 
 /** A hex-64 transaction hash inside an event id — Maple's bare-hash ids and a
  *  malformed/fabricated id won't match, and the not-found notice's explorer
@@ -275,20 +274,19 @@ function keepCentred(el: HTMLElement, reduced: boolean): void {
 }
 const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 
-/** An event the page does not hold, where the history is too long to load: the
- *  page cannot tell whether the event is this account's. */
-const TOO_LONG_NOT_LOADED =
-  "This account has too many events to load in full, and this event isn\u2019t among those loaded.";
-
-/** The same on a page that loads only the newest rows of a longer history. */
+/** An event the page does not hold, on a page that loads only the newest rows of a longer history. */
 const notInNewest = (n: number) =>
   `This event isn\u2019t among the newest ${n.toLocaleString("en-US")} events of this position.`;
 
 /** An event, pinned or landed on, that the page's read could not return. */
-function EventReadFailedNotice({ again }: { again?: () => void }) {
+function EventReadFailedNotice({ again, wait }: { again?: () => void; wait?: ReadWait }) {
   return (
     <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`} data-pinned-read-failed="">
-      {again ? (
+      {again && wait && notYet(wait) ? (
+        <WaitLine wait={wait} ask={again}>
+          This event is not read yet.
+        </WaitLine>
+      ) : again ? (
         <TryAgain ask={again}>This event could not be read.</TryAgain>
       ) : (
         <p>
@@ -298,6 +296,12 @@ function EventReadFailedNotice({ again }: { again?: () => void }) {
     </div>
   );
 }
+
+const noWait = () => undefined;
+const noSubscribe = () => () => {};
+/** Why the read of an event by its id has no answer, on a list read by place. */
+const useEventWait = (placed: PlacedTimeline | null | undefined, id: string | null | undefined) =>
+  useSyncExternalStore(placed?.subscribe ?? noSubscribe, () => (id ? placed?.waitOfEvent(id) : undefined), noWait);
 
 /** The one message for "an event id this page can't find among what it has
  *  fetched" — pinned mode's id-not-served case and a `?at=` landing's
@@ -947,6 +951,7 @@ function ServedFolderRow({
           name={name}
           count={left}
           status={status}
+          wait={state?.more?.wait}
           onRead={(pressed, wanted) => folders.more(folder, side, pressed, wanted)}
           onLate={onLate}
         />
@@ -958,6 +963,7 @@ function ServedFolderRow({
         name={name}
         left={left}
         status={status}
+        wait={state?.more?.wait}
         onRead={(pressed) => folders.more(folder, side, pressed)}
         onLate={onLate}
       />
@@ -973,7 +979,8 @@ function ServedFolderRow({
       range={matched == null && !memberPasses ? [folder.ordinalFirst, folder.ordinalLast] : undefined}
       status={state?.status === "error" ? "failed" : state ? "reading" : "idle"}
       why={state?.status === "error" && !state.again ? state.error : undefined}
-      onRead={(pressed, wanted) => (state?.again ? folders.again(folder) : folders.open(folder, wanted))}
+      wait={state?.wait}
+      onRead={(pressed, wanted) => (state?.again ? folders.again(folder, pressed) : folders.open(folder, wanted))}
       onLate={() => folders.late(folder)}
     />
   );
@@ -1024,7 +1031,8 @@ function ServedFolderRow({
       forceOpen={forceOpen || loose}
       onOpen={() => !given && !loose && folders.open(folder)}
       onLate={() => folders.late(folder)}
-      onRetry={state?.again ? () => folders.again(folder) : undefined}
+      onRetry={() => folders.again(folder, !isStepsPress())}
+      wait={!given && !loose && state?.again ? (state.wait ?? { why: "failed" }) : undefined}
       sheetMembers={part ? null : held && held.length <= GROUP_SHEET_MOST ? held.map(cardOf) : undefined}
       ends={folderEnds(folder, aave)}
       endCards={endCards}
@@ -1044,7 +1052,7 @@ function ServedFolderRow({
         ) : undefined
       }
       members={waits ? [waits] : pages && members ? [further("newer"), ...members, further("older")] : members}
-      error={!given && !loose && state?.status === "error" ? state.error : null}
+      error={!given && !loose && state?.status === "error" && !state.again ? state.error : null}
       stale={!given && state?.stale}
     />
   );
@@ -1091,6 +1099,7 @@ function GroupWait({
   range,
   status,
   why,
+  wait,
   onRead,
   onLate,
 }: {
@@ -1104,9 +1113,12 @@ function GroupWait({
   status: "idle" | "reading" | "failed";
   /** Why they cannot be asked for again. */
   why?: string;
+  /** Why they are not here, where they can be. */
+  wait?: ReadWait;
   onRead: (pressed: boolean, wanted?: () => boolean) => void;
   onLate: () => void;
 }) {
+  const page = status === "failed" ? waitHook(wait) : status;
   const box = useRef<HTMLDivElement>(null);
   const late = useGroupLate(onLate);
   const near = useRef(false);
@@ -1142,7 +1154,7 @@ function GroupWait({
   useEffect(ask, [ask, status]);
   useLayoutEffect(() => {
     box.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true }));
-  }, [status, count]);
+  }, [page, count]);
   const n = (x: number) => x.toLocaleString("en-US");
   const events = range
     ? range[0] === range[1]
@@ -1162,7 +1174,7 @@ function GroupWait({
       data-prov-exempt=""
       data-anatomy="L6.1"
       data-group-wait=""
-      data-group-page={status}
+      data-group-page={page}
       data-group-page-side={side}
       data-group-page-of={name}
       data-group-page-left={side ? count : undefined}
@@ -1171,19 +1183,15 @@ function GroupWait({
         className="sticky z-10 px-5 py-5 text-center text-sm text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
         style={{ "--spine-x": SPINE_X, top: "calc(var(--pane-strip-h, 0px) + 1rem)" } as CSSProperties}
       >
-        <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
+        <span className="bg-[var(--spine-ground,var(--background))] px-2">
           {status === "failed" ? (
             <>
-              {events.charAt(0).toUpperCase() + events.slice(1)} did not load.{" "}
-              {why ?? (
-                <button
-                  type="button"
-                  onClick={() => onRead(!isStepsPress())}
-                  className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-                >
-                  Try again
-                </button>
-              )}
+              <span role="status">
+                {events.charAt(0).toUpperCase() + events.slice(1)}{" "}
+                {wait && notYet(wait) ? "not read yet" : "did not load"}.{" "}
+                {why ?? (wait && notYet(wait) ? <WaitWords wait={wait} /> : null)}
+              </span>{" "}
+              {why == null && <AskAgain wait={wait} ask={() => onRead(!isStepsPress())} />}
             </>
           ) : status === "idle" ? (
             <>
@@ -1197,7 +1205,7 @@ function GroupWait({
               </button>
             </>
           ) : (
-            `Loading ${events}…`
+            <span role="status">Loading {events}…</span>
           )}
         </span>
       </p>
@@ -1233,6 +1241,7 @@ function GroupPageRow({
   name,
   left,
   status,
+  wait,
   onRead,
   onLate,
 }: {
@@ -1241,17 +1250,19 @@ function GroupPageRow({
   name: string;
   left: number;
   status: "idle" | "reading" | "failed";
+  wait?: ReadWait;
   /** `pressed`: by the reader; a step's press is the page's. */
   onRead: (pressed: boolean) => void;
   /** A step or a jump gave up waiting for them. */
   onLate: () => void;
 }) {
+  const page = status === "failed" ? waitHook(wait) : status;
   const row = useRef<HTMLParagraphElement>(null);
   const late = useGroupLate(onLate);
   // A step or a jump can wait for these members.
   useLayoutEffect(() => {
     row.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true }));
-  }, [status, left]);
+  }, [page, left]);
   return (
     <p
       ref={(el) => {
@@ -1262,14 +1273,21 @@ function GroupPageRow({
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-prov-exempt=""
       data-anatomy="L6.1"
-      data-group-page={status}
+      data-group-page={page}
       data-group-page-side={side}
       data-group-page-of={name}
       data-group-page-left={left}
     >
-      <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
+      <span className="bg-[var(--spine-ground,var(--background))] px-2">
         {status === "reading" ? (
-          "Loading…"
+          <span role="status">Loading…</span>
+        ) : status === "failed" && wait && notYet(wait) ? (
+          <>
+            <span role="status">
+              <WaitWords wait={wait} words={rowWaitWords} />
+            </span>{" "}
+            <AskAgain wait={wait} ask={() => onRead(!isStepsPress())} />
+          </>
         ) : (
           <button
             type="button"
@@ -1750,6 +1768,9 @@ function ChainTruthTimelineBody({
   const emptyWords = <EmptyHistory retry={retryHistory} label={emptyLabel} />;
   // A history that was not read cannot say the event is not in it, however the
   // landing ended.
+  const landingWait = useEventWait(placed, landingFailedId ?? landingWantedId);
+  const eventWaits = landingWantedId != null && stillOut(landingWait);
+  const pinWait = useEventWait(placed, pinnedId);
   const unreadLanding = landingFailedId ?? (retryHistory ? landingNotFoundId : null);
 
   // Pinned mode: the route's id against the served list first. On a page that
@@ -2523,18 +2544,25 @@ function ChainTruthTimelineBody({
           />
         ))
       : null;
-  const filterFailed = (
-    <span role="status" data-timeline-filter-failed="">
-      The filtered events did not load.{" "}
-      <button
-        type="button"
-        onClick={placed?.retryFilter}
-        className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-      >
-        Try again
-      </button>
-    </span>
-  );
+  const filterFailed =
+    placed?.filterWait && notYet(placed.filterWait) ? (
+      <span data-timeline-filter-failed="">
+        <WaitLine wait={placed.filterWait} ask={placed.retryFilter}>
+          The filtered events are not read yet.
+        </WaitLine>
+      </span>
+    ) : (
+      <span role="status" data-timeline-filter-failed="">
+        The filtered events did not load.{" "}
+        <button
+          type="button"
+          onClick={placed?.retryFilter}
+          className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+        >
+          Try again
+        </button>
+      </span>
+    );
   useLayoutEffect(() => {
     if (!placed) return;
     const { beforeRows } = placed;
@@ -2677,7 +2705,8 @@ function ChainTruthTimelineBody({
     if (row.kind === "run") return { event: last(row.events) };
     const { folder } = row;
     const got = folders.stateOf(folder.responseId);
-    if (got?.status === "error") return { event: null, why: "its events were not read" };
+    if (got?.status === "error")
+      return { event: null, why: `its events ${got.wait && notYet(got.wait) ? "are not read yet" : "were not read"}` };
     if (got?.status === "ready" && (got.pages?.newer || got.stale))
       return { event: null, why: "its last event is not loaded" };
     return { event: last(membersHeld(row) ?? []), ask: () => folders.open(folder) };
@@ -3278,6 +3307,15 @@ function ChainTruthTimelineBody({
   // — a pinned page has nothing in common with it: no toolbar (nothing to
   // filter), no runs (the spec is bypassed), no window.
   if (pinnedId) {
+    const pinnedWaits = (
+      <ListWait
+        wait={pinWait && stillOut(pinWait) ? pinWait : null}
+        ask={() => placed?.pressEvent(pinnedId)}
+        asked={pinnedId}
+      >
+        This event is not read yet.
+      </ListWait>
+    );
     // Force the card open on its very first mount by writing card-open-store
     // during RENDER, before it — not in an effect: effects fire bottom-up
     // after the whole tree commits, so an effect here would always lose the
@@ -3290,9 +3328,12 @@ function ChainTruthTimelineBody({
     if (eventPage) {
       if (!pinnedEvent)
         return pinnedPending ? (
-          <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          <>
+            {pinnedWaits}
+            <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          </>
         ) : pinFailed || pinnedRead === "failed" ? (
-          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         );
@@ -3359,9 +3400,12 @@ function ChainTruthTimelineBody({
             </EventShareProvider>
           </EventDateContext.Provider>
         ) : pinnedPending ? (
-          <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          <>
+            {pinnedWaits}
+            <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+          </>
         ) : pinFailed || pinnedRead === "failed" ? (
-          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         )}
@@ -3554,22 +3598,40 @@ function ChainTruthTimelineBody({
               </div>
             )}
             {notice}
-            {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
-          list otherwise renders exactly as it would have without `at`. */}
-            {landingNotFoundId && !retryHistory && (
-              <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
-            )}
-            {/* With no row at all, the index notice below says it. */}
-            {unreadLanding && !(retryHistory && tl.totalCount === 0) && (
-              <EventReadFailedNotice
-                again={() => {
-                  if (retryHistory) return retryHistory();
-                  placedLanding.current = null;
-                  setLandingFailedId(null);
-                  setLandingWantedId(unreadLanding);
-                }}
-              />
-            )}
+            {/* An event the page opens on and does not hold: why, while its read
+                is out, then the notice it ends on in the same room. The list
+                otherwise renders as it would have without `at`. */}
+            <ListWait
+              wait={eventWaits ? landingWait! : null}
+              ask={() => landingWantedId && placed?.pressEvent(landingWantedId)}
+              asked={tl.filterKey}
+              event
+              notice={
+                landingNotFoundId && !retryHistory ? (
+                  <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notFoundWords} />
+                ) : // With no row at all, the index notice below says it.
+                unreadLanding && !(retryHistory && tl.totalCount === 0) ? (
+                  <EventReadFailedNotice
+                    wait={landingWait}
+                    again={() => {
+                      if (retryHistory) return retryHistory();
+                      placedLanding.current = null;
+                      setLandingFailedId(null);
+                      setLandingWantedId(unreadLanding);
+                    }}
+                  />
+                ) : null
+              }
+            >
+              The event this page opens on is not read yet.
+            </ListWait>
+            <ListWait
+              wait={tl.reach === "reading" ? (placed?.filterWait ?? null) : null}
+              ask={() => placed?.retryFilter()}
+              asked={tl.filterKey}
+            >
+              The filtered events are not read yet.
+            </ListWait>
             {/* The month being loaded: a skeleton sized from its days, under its
           label, in place of the rows (0019, amendment 2026-09-24, rule 3). */}
             {segments?.loading != null ? (

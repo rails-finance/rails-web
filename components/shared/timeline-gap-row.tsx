@@ -8,6 +8,8 @@
 
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
+import { WaitLine } from "@/components/shared/ask-again";
+import { notYet, waitHook } from "@/lib/shared/read-wait";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { SpineBreakMark } from "@/components/shared/spine-break";
 import { SPINE_X } from "@/components/shared/note-gap";
@@ -38,6 +40,12 @@ export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: P
     () => placed.statusOf(gap),
     () => "idle" as const,
   );
+  const said = useSyncExternalStore(
+    placed.subscribe,
+    () => placed.waitOf(gap),
+    () => undefined,
+  );
+  const wait = status === "failed" && said && notYet(said) ? said : undefined;
   const live = useRef({ gap, placed });
   useEffect(() => {
     live.current = { gap, placed };
@@ -74,18 +82,20 @@ export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: P
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-anatomy="L8.2"
       data-timeline-gap={`${lo}-${hi}`}
-      data-timeline-gap-status={status}
+      data-timeline-gap-status={wait ? waitHook(wait) : status}
       data-prov-exempt=""
     >
       <SpineBreakMark className="absolute left-[var(--spine-phone-x)] top-0 -translate-x-1/2 sm:left-[var(--spine-x)]" />
       <span className="bg-[var(--spine-ground,var(--background))] px-2">
         {gapWords(gap, placed.filterKey != null, placed.extraWord, hi === placed.total)}
       </span>
-      <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
+      <span className="bg-[var(--spine-ground,var(--background))] px-2" role={wait ? undefined : "status"}>
         {placed.tooLong ? (
           "The full history is too long to load here."
         ) : status === "reading" ? (
           "Loading…"
+        ) : wait ? (
+          <WaitLine wait={wait} ask={() => void placed.retry(gap)} />
         ) : (
           <button
             type="button"

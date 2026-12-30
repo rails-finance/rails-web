@@ -492,7 +492,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         crAfter != null && crBefore != null
           ? {
               text: changeText((crAfter - crBefore) * 100, pts),
-              info: sheetRatioChangeProv(),
+              info: sheetRatioChangeProv({ after: fmtPct(crAfter), before: fmtPct(crBefore) }),
             }
           : null,
     },
@@ -515,7 +515,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         liqAfter != null && liqBefore != null
           ? {
               text: changeText(liqAfter - liqBefore, usd2),
-              info: sheetLiqPriceChangeProv(),
+              info: sheetLiqPriceChangeProv({ after: usd2(liqAfter), before: usd2(liqBefore) }),
             }
           : null,
     },
@@ -540,7 +540,10 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
         !ends && !isOpen
           ? {
               text: changeText(toMinAfter - toMin(s.debtBefore), (a) => `${fmtLusd(a)} ${DEBT_SYMBOL}`),
-              info: sheetToMinimumChangeProv(),
+              info: sheetToMinimumChangeProv({
+                after: `${fmtLusd(toMinAfter)} ${DEBT_SYMBOL}`,
+                before: `${fmtLusd(toMin(s.debtBefore))} ${DEBT_SYMBOL}`,
+              }),
             }
           : null,
     },

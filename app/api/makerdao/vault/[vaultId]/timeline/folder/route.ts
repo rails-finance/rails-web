@@ -8,6 +8,8 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { UpstreamFolder } from "@/lib/sources/api/timeline-folder-wire";
 import { makerServedFolder } from "@/lib/sources/api/lender-folder-wire";
 import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
+import { respondWith } from "@/lib/shared/proxy-answer";
+import { folderRefusal } from "@/lib/shared/timeline-place-wire";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // Opening one MakerDAO folder — the members behind a header on
@@ -44,13 +46,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ vau
       `${RAILS_API_URL}/api/makerdao/vault/${encodeURIComponent(vaultId)}/timeline/folder?${qs.toString()}`,
       createAuthFetchOptions(undefined, readerIp),
     );
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
-      return NextResponse.json(
-        { error: "Not found", code: body?.code ?? "UNKNOWN_FOLDER", message: body?.message ?? response.statusText },
-        { status: response.status },
-      );
-    }
+    if (!response.ok) return respondWith(await folderRefusal(response));
     const upstream = (await response.json()) as Omit<RawMakerTimelineResponse, "totalEvents"> & {
       folder: UpstreamFolder;
     };

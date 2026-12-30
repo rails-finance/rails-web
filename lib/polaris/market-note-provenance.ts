@@ -56,7 +56,7 @@ const rateLeafNote = (note: RateStepNote, which: "earlier" | "later"): string =>
   }
   return (
     `${clause} — the cdpManager's PrimaryRateSet at block ${observed.block} (tx ${shortHex(observed.txHash)}, log ` +
-    `${observed.logIndex}), newPrimaryRate ÷ 1e18, fired by ${shortHex(observed.txFrom)} — a PSM user, unrelated ` +
+    `${observed.logIndex}), newPrimaryRate ÷ 1e18, fired by ${shortHex(observed.txFrom)} — a user of the peg stability module (PSM), unrelated ` +
     `to this position — inside that PSM mint or redemption, never inside a position event`
   );
 };
@@ -85,7 +85,7 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
     ? part === "rate"
       ? `The ${pair} at each end of the stretch — the earlier one is its last PrimaryRateSet at or before this position's ` +
         `own last event, the same as-of figure already on that event's row; the later one is the cdpManager's own ` +
-        `rate read live, at the chain head. Algorithmic: the market sets it on the PSM's mints and redemptions, ` +
+        `rate read live, at the chain head. Algorithmic: the market sets it on mints and redemptions at the peg stability module (PSM), ` +
         `never chosen by the holder. Nothing between the two is drawn, because this position has transacted nothing ` +
         `since its own last event. A live note is left out where the rate moved under 0.005 percentage points.`
       : `How far the ${pair} has moved since this position's own last event — its own as-of figure against the ` +
@@ -93,8 +93,8 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
         `debt or collateral enters it.`
     : part === "rate"
       ? `The ${pair} at each end of the stretch — its last PrimaryRateSet at or before this position's own two events, ` +
-        `the same as-of figure already on each event's own row. Algorithmic: the market sets it on the PSM's mints ` +
-        `and redemptions, never chosen by the holder — the wallet that fired either log did nothing to this position. ` +
+        `the same as-of figure already on each event's own row. Algorithmic: the market sets it on mints ` +
+        `and redemptions at the peg stability module (PSM), never chosen by the holder — the wallet that fired either log did nothing to this position. ` +
         `The secondary rate, a kinked function of the market's debt-to-reserve ratio, is added on top and is not on this log. Nothing between the two ` +
         `events is drawn, because this position transacted nothing between them. A stretch is stated ` +
         `where the rate moved at least one percentage point.`

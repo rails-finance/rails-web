@@ -87,7 +87,7 @@ function makerWords(note: RateStepNote): string {
 function polarisWords(note: RateStepNote): string {
   return join(
     step(note, `The ${note.marketSymbol} market's primary rate`, "this position's", polarisEndLabel),
-    "The market sets it by formula at every PSM mint and redemption.",
+    "The market sets it by formula at every mint and redemption at the peg stability module (PSM).",
     note.interest && "The secondary rate is charged on top of it.",
   );
 }

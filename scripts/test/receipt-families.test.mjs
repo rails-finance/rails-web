@@ -1071,15 +1071,15 @@ test("Liquity V1's and the forks' receipt inputs state each amount as its decima
       for (const s of roundedInputs(r.entries)) failures.push(`${card}: ${s}`);
       for (const e of r.entries) for (const i of e.inputs) inputs.set(`${card} :: ${e.label} :: ${i.label}`, i.value);
     }
-    // The draws' fee and debt added, on every receipt that carries them; Recovery Mode's fee is zero.
+    // The draws' fee and added debt, on every receipt that carries them; Recovery Mode's fee is zero.
     const want = [
       ["liquity-v1-draw-ctx-cells|timeline :: LUSD the owner received :: borrowing fee", "21.609938271605493827"],
-      ["liquity-v1-draw-ctx-cells|timeline :: LUSD the owner received :: debt added", "4343.597592592704259259"],
+      ["liquity-v1-draw-ctx-cells|timeline :: LUSD the owner received :: added debt", "4343.597592592704259259"],
       ["liquity-v1-draw-ctx-cells|timeline :: Borrowing fee :: fee", "21.609938271605493827"],
       ["liquity-v1-draw-cells|timeline :: LUSD the owner received :: borrowing fee", "25.123456789012345678"],
       ["liquity-v1-draw-cells|timeline :: Borrowing fee :: fee", "25.123456789012345678"],
       ["liquity-v1-draw-recovery-cells|timeline :: LUSD the owner received :: borrowing fee", "0"],
-      ["liquity-v1-draw-recovery-cells|timeline :: LUSD the owner received :: debt added", "3456.789012345678901234"],
+      ["liquity-v1-draw-recovery-cells|timeline :: LUSD the owner received :: added debt", "3456.789012345678901234"],
       // A V1 claim's ETH, valued at its block's price.
       ["surplus-claim-v1|page :: ETH the claim paid the owner, in USD :: ETH paid", "1.358024679135802467"],
       // A fork's operands: the emitted after and the before it was diffed against.

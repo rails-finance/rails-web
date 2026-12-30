@@ -4,7 +4,14 @@
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { readRoundLanding, useFilterRead, usePlacedTimeline, type PlacedLanding } from "@/hooks/usePlacedTimeline";
+import {
+  readRoundLanding,
+  useFilterRead,
+  usePlacedTimeline,
+  type BeforeRead,
+  type PlacedLanding,
+} from "@/hooks/usePlacedTimeline";
+import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
 import { useTimelineEvents, type TimelineEventsState } from "@/hooks/useTimelineEvents";
 import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 
@@ -21,8 +28,8 @@ const wire = (from: number, to: number) =>
   ({
     tip: "tip",
     totalEvents: 100,
-    events: Array.from({ length: to - from + 1 }, (_, i) => row(`e${to - i}`, to - i)),
-    plan: Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "event", ordinal: to - i })),
+    events: Array.from({ length: to - from + 1 }, (_, i) => row(`e${from + i}`, from + i)),
+    plan: Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "event", ordinal: from + i })),
     firstAt: T0 + 60,
     lastAt: null,
   }) as unknown as TimelinePlaceResult;
@@ -76,14 +83,30 @@ function Page() {
     },
     tries,
   );
-  return null;
+  return drawn && list.placed.gaps.length ? (
+    <TimelineGapRow gap={list.placed.gaps.at(-1)!} placed={list.placed} auto={false} />
+  ) : null;
 }
+/** The gap row is on the page. */
+let drawn = false;
 let panel: (open: boolean) => void;
 let landing: PlacedLanding | null = null;
 let asked: string | null = null;
+let root: ReturnType<typeof createRoot>;
+let card: BeforeRead | null = null;
+let done: boolean | null = null;
 (window as unknown as { t: unknown }).t = {
   wire,
-  mount: () => flushSync(() => createRoot(document.getElementById("root")!).render(<Page />)),
+  mount: () => flushSync(() => (root = createRoot(document.getElementById("root")!)).render(<Page />)),
+  leave: () => flushSync(() => root.render(null)),
+  /** Asks for the rows before an event as its card does, and says how it stands. */
+  card: (n: number) => {
+    card = list.placed.readBefore(n);
+    done = null;
+    void card.done.then((ok) => (done = ok));
+  },
+  cardAt: () => ({ done, wait: card!.wait() ?? null }),
+  cardLeaves: () => card!.leave(),
   settle: (to: "failed" | "done") => flushSync(() => settle(to)),
   find(id: string) {
     asked = null;
@@ -92,6 +115,20 @@ let asked: string | null = null;
   found: () => asked,
   retries: () => retries,
   before: (n: number) => list.placed.readBefore(n).done,
+  /** The gap under the rows held: its read's state, and what may be done. */
+  gap: () => {
+    const g = list.placed.gaps.at(-1)!;
+    return { status: list.placed.statusOf(g), wait: list.placed.waitOf(g) ?? null, held: list.events.length };
+  },
+  readOn: () => {
+    asked = null;
+    void list.placed.readOn(list.placed.gaps.at(-1)!, "newer").then((ok) => (asked = String(ok)));
+  },
+  draw: () => void (drawn = true),
+  retryGap: () => void list.placed.retry(list.placed.gaps.at(-1)!),
+  eventWait: (id: string) => list.placed.waitOfEvent(id) ?? null,
+  pressEvent: (id: string) => list.placed.pressEvent(id),
+  filterWait: () => list.placed.filterWait,
   tooLong: () => list.placed.tooLong,
   /** Sets the dates and reads their matches, as the timeline does. */
   dates: async (from: number, to: number) => {

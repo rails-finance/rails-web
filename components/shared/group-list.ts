@@ -165,6 +165,10 @@ let pressing = false;
  *  reader's. */
 export const isStepsPress = (): boolean => pressing;
 
+/** Its events are not here: they did not load, or are still to come. */
+const notHere = (part: HTMLElement | null | undefined): boolean =>
+  ["failed", "waiting", "later"].includes(part?.dataset.groupPage ?? "");
+
 /** Draws or reads what stands in a step's way. Resolves to null once done, to
  *  the name of the part that did not load, or to false where the members did
  *  not come to be drawn. A wait dropped (`drop`) resolves to no use. */
@@ -179,15 +183,14 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal
   const name = partName(stop);
   const left = stop.dataset.groupPageLeft;
   const button = stop.querySelector("button");
-  if (!button && stop.dataset.groupPage === "failed") return name;
+  // None to press, or not before the server's wait is over.
+  const held = !button || button.getAttribute("aria-disabled") === "true";
+  if (held && notHere(stop)) return name;
   if (button) {
     pressing = true;
     button.click();
     pressing = false;
-    await changed(
-      () => groupPart(name)?.dataset.groupPage !== "idle" && groupPart(name)?.dataset.groupPage !== "failed",
-      drop,
-    );
+    await changed(() => groupPart(name)?.dataset.groupPage !== "idle" && !notHere(groupPart(name)), drop);
   }
   const read = await changed(() => groupPart(name)?.dataset.groupPage !== "reading", drop);
   if (drop.aborted) return false;
@@ -198,7 +201,7 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal
   const now = groupPart(name);
   // Its read was left before its turn, and is asked for again.
   if (!button && now?.dataset.groupPage === "idle") return passStop(now, dir, drop);
-  return now && (now.dataset.groupPage === "failed" || now.dataset.groupPageLeft === left) ? name : null;
+  return now && (notHere(now) || now.dataset.groupPageLeft === left) ? name : null;
 }
 
 /** Whether the last card of a list stands for its oldest event: a group with

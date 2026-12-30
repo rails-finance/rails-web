@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { H } from "@/lib/shared/explainer-prose";
 
 /** One side: its amount from the page's live read, and that read's receipt
@@ -18,6 +19,7 @@ interface Side {
 
 const gainProv = (side: "Collateral" | "Debt", read: Side["read"]): Provenance => ({
   ...read,
+  words: side === "Collateral" ? TROVE_NOTES.collateralPassed : TROVE_NOTES.debtPassed,
   summary: `${side} from redistribution, not yet recorded. A liquidation the Stability Pool does not cover passes the liquidated Trove's collateral and debt to the other Troves, each in proportion to its stake. The contract holds this Trove's share apart and adds it to the recorded balance at the Trove's next change.`,
 });
 

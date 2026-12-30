@@ -9,7 +9,10 @@ import { reachRow, readBack } from "../verify/lib/reach-row.mjs";
 
 /** Rows 61 to 100, a group of 11 to 15 inside the first forty, the rest under
  *  a gap; `fails` answers every read with a failure. */
-const PAGE = (fails) => `<div data-timeline-rows-drawn="1" data-timeline-rows-loaded="1"></div><div id="list"></div>
+const PAGE = (
+  fails,
+  stands,
+) => `<div data-timeline-rows-drawn="1" data-timeline-rows-loaded="1"></div><div id="list"></div>
 <script>
   let lo = 61;
   window.reads = 0;
@@ -32,6 +35,7 @@ const PAGE = (fails) => `<div data-timeline-rows-drawn="1" data-timeline-rows-lo
     frame.innerHTML = '<div data-group-members="5" data-group-members-drawn="5">' + [15, 14, 13, 12, 11].map(row).join("") + "</div>";
   };
   draw();
+  ${stands ? `document.querySelector("[data-timeline-gap]").outerHTML = '<div data-timeline-gap="1-60" data-timeline-gap-status="${stands}"><button>Try again</button></div>';` : ""}
 </script>`;
 
 test("an older row is read into the list, a grouped one out of its group, and a failed read is told", async (t) => {
@@ -113,4 +117,51 @@ test("reading back takes a gap that has gone as read, and looks for the row agai
   const not = await readBack(goneOnceSeen(missing, [30]), drawn(missing, 7));
   assert.equal(not.found, false);
   assert.equal(not.why, "the list holds the whole history");
+});
+
+test("a gap whose events can still come is waited for, and named where they do not", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const said = [];
+  t.mock.method(console, "log", (line) => said.push(line));
+  for (const stands of ["waiting", "later"]) {
+    const page = await browser.newPage();
+    await page.setContent(PAGE(false, stands));
+    const from = Date.now();
+    assert.equal(await reachRow(page, "e30", 30, { timeout: 600 }), false);
+    assert.ok(Date.now() - from >= 600, stands);
+    assert.ok(said.at(-1).includes(`"${stands}"`), said.at(-1));
+    // Its events land while it waits.
+    const landing = await browser.newPage();
+    await landing.setContent(PAGE(false, stands));
+    await landing.evaluate(() => void setTimeout(() => ((lo = 21), draw()), 200));
+    assert.equal(await reachRow(landing, "e30", 30, { timeout: 5000 }), true, stands);
+  }
+});
+
+test("readBack reads on to a row, and waits for a gap whose events can still come", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const open = async (...page) => {
+    const p = await browser.newPage();
+    await p.setContent(PAGE(...page));
+    return p;
+  };
+  const drawn = (page) => async () => (await page.locator('[data-event-id="e30"]').count()) > 0;
+  const idle = await open(false);
+  assert.deepEqual(await readBack(idle, drawn(idle)), { found: true, reads: 1, why: null });
+  const failed = await open(true);
+  assert.equal((await readBack(failed, drawn(failed))).found, false);
+  const long = await open(false, "idle");
+  assert.match((await readBack(long, drawn(long))).why, /reads no more/);
+  for (const stands of ["reading", "waiting", "later"]) {
+    const page = await open(false, stands);
+    const { found, why } = await readBack(page, drawn(page), { timeout: 600 });
+    assert.equal(found, false);
+    assert.match(why, /events 1-60 did not load in 0.6 seconds/);
+    assert.equal(why.includes(`"${stands}"`), stands !== "reading", why);
+    const landing = await open(false, stands);
+    await landing.evaluate(() => void setTimeout(() => ((lo = 21), draw()), 1200));
+    assert.equal((await readBack(landing, drawn(landing), { timeout: 5000 })).found, true, stands);
+  }
 });

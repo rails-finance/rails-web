@@ -119,8 +119,11 @@ function touchRunLines(d: PolarisDeployment, events: readonly BaseActivityEvent[
       <>
         {W.touch_run_psm}{" "}
         <Prov
-          info={sumProv("PSM collateral share over the run", "_mintRedeemCollGain", members, (d) =>
-            num(d.mintRedeemCollGain),
+          info={sumProv(
+            "Peg stability module (PSM) collateral share over the run",
+            "_mintRedeemCollGain",
+            members,
+            (d) => num(d.mintRedeemCollGain),
           )}
           value={formatExact(psmColl)}
           symbol={PETH.symbol}
@@ -129,7 +132,7 @@ function touchRunLines(d: PolarisDeployment, events: readonly BaseActivityEvent[
         </Prov>{" "}
         {PETH.symbol} {W.touch_run_psm_coll}{" "}
         <Prov
-          info={sumProv("PSM debt share over the run", "_mintRedeemDebtGain", members, (d) =>
+          info={sumProv("Peg stability module (PSM) debt share over the run", "_mintRedeemDebtGain", members, (d) =>
             num(d.mintRedeemDebtGain),
           )}
           value={formatExact(psmDebt)}

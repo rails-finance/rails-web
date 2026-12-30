@@ -73,6 +73,8 @@ import { useCTokenFactorChanges } from "@/hooks/useFactorChanges";
 import { factorChangePicks } from "@/lib/shared/collateral-factor-changes";
 import { withChanges } from "@/lib/shared/flows-changes";
 import { cardLevels } from "@/lib/shared/flows-health";
+import { notYet, type ReadWait } from "@/lib/shared/read-wait";
+import { owes, stillOut, waitedRead, type ReadTerms, type WaitedRead } from "@/lib/shared/waited-read";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
 
 const V2_HEALTH_SOURCE = ctokenHealthSource(1);
@@ -181,39 +183,60 @@ export interface CompoundV2Told {
   served: CompoundV2Totals | null;
   asked: boolean;
   ask: () => void;
+  /** Why it is "failed", where its answer is still to come. */
+  wait?: ReadWait;
   /** The page is not shown until it is read: the server's sum, or a history the
    *  page reads unasked. False where the history is read in the sum's place. */
   waited: boolean;
 }
 
 /** One of the server's sums over the life, read when asked and again only after
- *  a failure; "none" from a backend that has no such read, where `instead` runs. */
-function useServerRead<T>(wallet: string, load: (wallet: string) => Promise<T | null>, instead: () => void) {
-  const [read, setRead] = useState<{ state: "idle" | "reading" | "failed" | "done" | "none"; got: T | null }>({
+ *  a failure, or a `wait` it says (lib/shared/waited-read.ts); "none" from a backend that has no such read, where `instead` runs. */
+export function useServerRead<T>(
+  wallet: string,
+  load: (wallet: string, terms: ReadTerms) => Promise<T | null>,
+  instead: () => void,
+) {
+  const [read, setRead] = useState<{
+    state: "idle" | "reading" | "failed" | "done" | "none";
+    got: T | null;
+    wait?: ReadWait;
+  }>({
     state: "idle",
     got: null,
   });
   const [asks, setAsks] = useState(0);
-  const failed = useRef(false);
-  failed.current = read.state === "failed";
-  const ask = useCallback(() => setAsks((n) => (n === 0 || failed.current ? n + 1 : n)), []);
+  const at = useRef(read);
+  at.current = read;
+  const out = useRef<WaitedRead<unknown> | null>(null);
+  const ask = useCallback(() => {
+    const { state, wait } = at.current;
+    if (stillOut(wait)) return out.current?.press();
+    if (!owes(wait)) setAsks((n) => (n === 0 || state === "failed" ? n + 1 : n));
+  }, []);
   useEffect(() => {
     if (asks === 0) return;
-    let cancelled = false;
+    const stop = new AbortController();
     setRead({ state: "reading", got: null });
-    load(wallet)
+    const one = waitedRead(
+      (terms) => load(wallet, terms),
+      (wait) =>
+        setRead(
+          wait ? { state: "failed", got: null, ...(notYet(wait) ? { wait } : {}) } : { state: "reading", got: null },
+        ),
+      stop.signal,
+    );
+    out.current = one;
+    one.done
       .then((got) => {
-        if (cancelled) return;
+        if (stop.signal.aborted) return;
         setRead(got ? { state: "done", got } : { state: "none", got: null });
         if (!got) instead();
       })
       .catch((err) => {
-        console.warn("Lifetime flows not read:", err);
-        if (!cancelled) setRead({ state: "failed", got: null });
+        if (!stop.signal.aborted) console.warn("Lifetime flows not read:", err);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => stop.abort();
   }, [asks, wallet, load, instead]);
   return useMemo(() => ({ ...read, asked: asks > 0, ask }), [read, asks, ask]);
 }
@@ -223,6 +246,8 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   /** The scrubber's days while `timeline` is not in hand. */
   days: FlowTimeline | null;
   read: FlowsRead;
+  /** Why it is "failed", where its answer is still to come. */
+  wait?: ReadWait;
   /** Starts the charts' read: the life by day on a page that opened on its
    *  days, else the history. */
   ask: () => void;
@@ -637,6 +662,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       served: got,
       asked: totals.asked,
       ask: totals.ask,
+      wait: totals.wait,
       waited: true,
     };
   }, [
@@ -677,6 +703,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     timeline,
     days,
     read: state,
+    wait: byDay ? values.wait : undefined,
     ask: askCharts,
     askHistory: ask,
     focus,

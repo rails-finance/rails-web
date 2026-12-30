@@ -1,6 +1,7 @@
 // The receipts of a Liquity-family Trove's lifetime figures.
 
 import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
+import { V1_TROVE_NOTES } from "@/lib/liquity-v1/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import { type SumSpan, sumRows, sumRowsOf } from "@/lib/shared/sum-receipt";
 import { type DecimalSum, decimalSumText, formatExact } from "@/lib/utils/format";
@@ -158,6 +159,7 @@ export const troveRedemptionDebtProvFor = (debtSymbol: string, count: number, ti
 /** Liquity V1's borrowing fees: it charges no interest. */
 export const troveBorrowingFeesProv = (times: Times): Provenance => ({
   ...flow({
+    words: V1_TROVE_NOTES.feesPaid,
     summary: "Fees paid — the borrowing fees added to the trove's debt when it borrowed, added up across its events.",
     formula: "Σ borrowing fees",
   }),

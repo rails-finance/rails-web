@@ -212,12 +212,14 @@ export function getEventActionKey(e: BaseActivityEvent): string {
     // for the two spToken transfers each row names as an act: one to the Spark
     // WETH gateway is a withdrawal as ETH (the row reads "Withdraw"), one to
     // the Spark treasury is a liquidation's fee (the row reads "Liquidation
-    // fee"). "Transfer out" is left to transfers between accounts.
+    // fee"). "Transfer out" is left to transfers between accounts. The index's
+    // word on a fee is taken where it gives one, so the page and its counts
+    // agree; an api that gives none counts every transfer to the treasury.
     const d = e.context.data;
     if (d.eventType === "transfer_out") {
       const to = d.counterparty?.toLowerCase();
       if (to === SPARK_WETH_GATEWAY_ADDRESS) return "withdraw";
-      if (to === SPARK_TREASURY_ADDRESS) return "liquidation_fee";
+      if (d.liquidationFee ?? to === SPARK_TREASURY_ADDRESS) return "liquidation_fee";
     }
     return d.eventType ?? e.actionType ?? "unknown";
   }
@@ -238,7 +240,9 @@ export function getEventActionKey(e: BaseActivityEvent): string {
   }
   if (isAaveV3Event(e)) {
     // Aave V3's eventType is already a clean per-action bucket (supply, withdraw,
-    // borrow, repay, liquidation), so it doubles as the filter key.
+    // borrow, repay, liquidation), so it doubles as the filter key — except for
+    // a transfer the index files as a liquidation's fee.
+    if (e.context.data.liquidationFee) return "liquidation_fee";
     return e.context.data.eventType ?? e.actionType ?? "unknown";
   }
   if (isCompoundEvent(e)) {
@@ -260,8 +264,8 @@ export function getEventActionKey(e: BaseActivityEvent): string {
     return e.context.data.eventType ?? e.actionType ?? "unknown";
   }
   if (isPolarisEvent(e)) {
-    // An adjust is keyed by the legs its row names ("Deposit, Borrow, Net PSM
-    // share"), so the menu reads the rows' words; open, close, liquidate and
+    // An adjust is keyed by the legs its row names ("Deposit, Borrow, Peg
+    // defence"), so the menu reads the rows' words; open, close, liquidate and
     // transfer keep their event type.
     return polarisFilterKey(e.context.data);
   }
@@ -628,6 +632,7 @@ const AAVE_V3_OP_LABELS: Record<string, string> = {
   borrow: "Borrow",
   repay: "Repay",
   liquidation: "Liquidated",
+  liquidation_fee: "Liquidation protocol fee",
   swap: "Swap",
   bad_debt_written_off: "Written off",
 };
@@ -964,14 +969,14 @@ export function actionLabel(actionKey: string, protocolKey?: string): string {
 /** An event's action for the CSV and the share image. A Liquity V2 row is named
  *  by its event type in LIQUITY_OP_LABELS' words, as its filter and markdown
  *  name it: the server's label (rails-server liquity-v2-event.ts ACTION_LABELS)
- *  names the contract's batch, a word the app does not show. A SparkLend
- *  transfer the page files as a liquidation's fee or a withdrawal is named so
- *  here too (ui-jobs 1317). Any other row keeps its own label. */
+ *  names the contract's batch, a word the app does not show. A SparkLend or
+ *  Aave V3 transfer the page files as a liquidation's fee or a withdrawal is
+ *  named so here too (ui-jobs 1317, 1326). Any other row keeps its own label. */
 export function exportActionLabel(e: BaseActivityEvent): string {
   if (isLiquityEvent(e)) return actionLabel(getEventActionKey(e), "liquity-v2-troves");
-  if (isSparkEvent(e) && e.context.data.eventType === "transfer_out") {
+  if ((isSparkEvent(e) || isAaveV3Event(e)) && e.context.data.eventType === "transfer_out") {
     const key = getEventActionKey(e);
-    if (key !== "transfer_out") return actionLabel(key, "spark");
+    if (key !== "transfer_out") return actionLabel(key, e.context.protocol);
   }
   return e.actionLabel;
 }

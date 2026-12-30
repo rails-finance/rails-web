@@ -16,8 +16,10 @@
 //   • the SYSTEM lane (/api/chain/liquity-v1/system) — the whole protocol at
 //     one head block, behind the protocol view (see the section at the foot).
 
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
+import { V1_TROVE_NOTES } from "./receipt-notes";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import { formatExact } from "@/lib/utils/format";
@@ -51,16 +53,18 @@ const CHAIN_VIA = "GET /api/chain/liquity-v1/position";
  *  eth_call at the latest block: the exact price a liquidation or redemption
  *  would use this block (Chainlink with a Tellor fallback, the protocol's own
  *  selection logic). */
-export function protocolPriceProv(readBy?: ServerRead | null): Provenance {
+export function protocolPriceProv(readBy?: ServerRead | null, stale = false): Provenance {
   return stampServerRead(
     {
       kind: "chain",
       pclass: "oracle",
       verify: STATE_VERIFY,
-      summary:
-        "ETH price in USD — the protocol's own PriceFeed.fetchPrice() simulated at the latest block: the exact price Liquity's liquidation and redemption paths would use this block (Chainlink, with a Tellor fallback, selected by the protocol's own logic — not a market-price cache).",
+      words: stale ? V1_TROVE_NOTES.ethPriceStored : V1_TROVE_NOTES.ethPrice,
+      summary: stale
+        ? "ETH price in USD — the last price a Liquity operation stored in the PriceFeed. The price now was not read."
+        : "ETH price in USD — the protocol's own PriceFeed.fetchPrice() simulated at the latest block: the exact price Liquity's liquidation and redemption paths would use this block (Chainlink, with a Tellor fallback, selected by the protocol's own logic — not a market-price cache).",
       contract: PRICE_FEED,
-      via: `${CHAIN_VIA} · PriceFeed.fetchPrice @ head (eth_call simulation) · ÷10^18`,
+      via: `${CHAIN_VIA} · PriceFeed.${stale ? "lastGoodPrice @ head" : "fetchPrice @ head (eth_call simulation)"} · ÷10^18`,
     },
     readBy,
   );
@@ -77,6 +81,7 @@ export function entireCollateralProv(blockNumber?: number, readBy?: ServerRead |
       kind: "chain",
       pclass: "state",
       verify: STATE_VERIFY,
+      words: TROVE_NOTES.collateral,
       summary:
         "ETH collateral the Trove holds — TroveManager.getEntireDebtAndColl at the latest block, pending redistribution from past liquidations included: the balance the protocol's own liquidation and redemption paths act on. Read live from the chain, so it reflects every operation and redemption since the captured history's last event.",
       contract: TROVE_MANAGER,
@@ -93,6 +98,7 @@ export function entireDebtProv(blockNumber?: number, readBy?: ServerRead | null)
       kind: "chain",
       pclass: "state",
       verify: STATE_VERIFY,
+      words: V1_TROVE_NOTES.debt,
       summary:
         "LUSD debt the Trove owes — TroveManager.getEntireDebtAndColl at the latest block, pending redistribution included: the exact obligation the protocol's own ratio checks measure (Liquity V1 charges no ongoing interest). Read live from the chain, so it reflects every operation and redemption since the captured history's last event.",
       contract: TROVE_MANAGER,
@@ -105,29 +111,56 @@ export function entireDebtProv(blockNumber?: number, readBy?: ServerRead | null)
 /** The Trove's current individual collateral ratio — computed BY the
  *  TroveManager itself (getCurrentICR = entire collateral × price ÷ entire
  *  debt), so a direct chain read, not client arithmetic. */
-export function icrProv(): Provenance {
+export function icrProv(vals: {
+  coll: number;
+  debt: number;
+  price: number;
+  stale?: boolean;
+  recoveryMode: boolean;
+}): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: vals.recoveryMode ? V1_TROVE_NOTES.ratioInRecovery : V1_TROVE_NOTES.ratio,
     summary:
       "Collateral ratio — TroveManager.getCurrentICR for this borrower at the latest block: the contract's own ratio (entire collateral × PriceFeed price ÷ entire debt, pending redistribution rewards included). The same figure the liquidation path checks against the 110% minimum.",
     contract: TROVE_MANAGER,
     via: `${CHAIN_VIA} · TroveManager.getCurrentICR(borrower, price) @ head · ÷10^18`,
     inputs: [
-      { label: "price", kind: "chain", pclass: "oracle", note: "PriceFeed.fetchPrice @ head" },
-      { label: "entire coll / debt", kind: "chain", pclass: "state", note: "getEntireDebtAndColl @ head" },
+      {
+        label: "entire collateral",
+        value: `${formatExact(vals.coll)} ETH`,
+        kind: "chain",
+        pclass: "state",
+        note: "getEntireDebtAndColl @ head",
+      },
+      {
+        label: "ETH price",
+        value: `$${formatExact(vals.price)}`,
+        kind: "chain",
+        pclass: "oracle",
+        note: vals.stale ? "PriceFeed.lastGoodPrice @ head" : "PriceFeed.fetchPrice @ head",
+      },
+      {
+        label: "entire debt",
+        value: `${formatExact(vals.debt)} LUSD`,
+        kind: "chain",
+        pclass: "state",
+        note: "getEntireDebtAndColl @ head",
+      },
     ],
   };
 }
 
 /** A chain-verified protocol constant (MCR 110% / CCR 150%) — a public constant
  *  getter on the TroveManager. */
-export function ratioConstantProv(what: string, getter: string): Provenance {
+export function ratioConstantProv(what: string, getter: string, words: ReceiptNote): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
+    words,
     summary: `${what} — a public constant on the TroveManager (${getter}), chain-verified. Fixed for the life of the protocol.`,
     contract: TROVE_MANAGER,
     via: `TroveManager.${getter} · ÷10^18 (chain-verified constant)`,
@@ -138,17 +171,24 @@ export function ratioConstantProv(what: string, getter: string): Provenance {
  *  received, repaid, kept, or repaid beyond what was received. */
 export type OwnerFigure = "received" | "repaid" | "kept" | "extra";
 
-const OWNER_FIGURE: Record<OwnerFigure, { summary: string; formula: string }> = {
+const OWNER_FIGURE: Record<OwnerFigure, { words: ReceiptNote; summary: string; formula: string }> = {
   received: {
+    words: V1_TROVE_NOTES.ownerReceived,
     summary: "LUSD received. The LUSD the Trove's opening and borrows minted to its owner.",
-    formula: "Σ LUSD minted to the owner",
+    formula: "Σ LUSD received",
   },
-  repaid: { summary: "LUSD repaid. The LUSD repaid to the Trove over its life.", formula: "Σ LUSD repaid" },
+  repaid: {
+    words: V1_TROVE_NOTES.ownerRepaid,
+    summary: "LUSD repaid. The LUSD repaid to the Trove over its life.",
+    formula: "Σ LUSD repaid",
+  },
   kept: {
+    words: V1_TROVE_NOTES.ownerKept,
     summary: "LUSD kept. The LUSD the Trove's opening and borrows minted to its owner, less the LUSD repaid to it.",
     formula: "LUSD received − LUSD repaid",
   },
   extra: {
+    words: V1_TROVE_NOTES.ownerExtra,
     summary:
       "LUSD repaid beyond what was received. The LUSD repaid to the Trove, less the LUSD its opening and borrows minted to its owner.",
     formula: "LUSD repaid − LUSD received",
@@ -191,6 +231,7 @@ export const ownerKeptProv = (what: OwnerFigure, received: string, repaid: strin
 export function liquidationPriceProv(ops?: {
   debt?: number;
   coll?: number;
+  recoveryMode?: boolean;
   /** How far the price can fall to it, as the figure's tip states it. */
   fall?: { price: string; drop: string; stale: boolean };
 }): Provenance {
@@ -198,6 +239,7 @@ export function liquidationPriceProv(ops?: {
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: ops?.recoveryMode ? V1_TROVE_NOTES.liquidationPriceInRecovery : V1_TROVE_NOTES.liquidationPrice,
     summary:
       "Liquidation price — the ETH price at which this Trove's collateral ratio reaches the 110% minimum, from the protocol's own liquidation equation rearranged for price. Every input is a chain read at the same block (entire debt/collateral, the MCR constant).",
     contract: TROVE_MANAGER,
@@ -247,12 +289,13 @@ export function liquidationPriceProv(ops?: {
  *  rearranged for debt, every input a chain read at the same block. */
 export function borrowHeadroomProv(
   threshold: string,
-  vals: { coll: number; price: number; debt: number; stale?: boolean },
+  vals: { coll: number; price: number; debt: number; stale?: boolean; recoveryMode: boolean },
 ): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: vals.recoveryMode ? V1_TROVE_NOTES.roomToBorrowInRecovery : V1_TROVE_NOTES.roomToBorrow,
     summary: `Borrowing headroom — the additional LUSD this Trove could owe before its collateral ratio falls to the ${threshold} minimum, from the ratio equation rearranged for debt. Every input is a chain read at the same block (entire collateral, the PriceFeed price, the ratio constant). A ceiling, not an offer — the one-time borrowing fee adds to any new draw.`,
     contract: TROVE_MANAGER,
     via: `${CHAIN_VIA} · derived from getEntireDebtAndColl + PriceFeed @ head`,
@@ -289,6 +332,7 @@ export function totalRatioProv(): Provenance {
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: V1_TROVE_NOTES.totalRatio,
     summary:
       "Total collateral ratio — read from the TroveManager at the latest block (getTCR(price)). System-wide protocol state, not this Trove's own.",
     contract: TROVE_MANAGER,
@@ -302,6 +346,7 @@ export function queueShareProv(vals: { debtInFront: number; queueTotal: number }
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: V1_TROVE_NOTES.shareInFront,
     summary:
       "Share of the redemption queue in front of this Trove — debt in front ÷ the total recorded debt across the protocol's own SortedTroves list, both summed from the same MultiTroveGetter sweep at the same block. This is the redemption runway's fill: redemptions repay from the front of the queue (lowest collateral ratio first), so a larger share is a longer runway before they reach this Trove.",
     contract: MULTI_TROVE_GETTER,
@@ -333,12 +378,13 @@ export function debtInFrontProv(troves: number | null): Provenance {
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: V1_TROVE_NOTES.debtInFront,
     summary:
       "Debt in front of this Trove in the redemption queue — the recorded LUSD debt of every Trove below it in the protocol's SortedTroves list (lowest collateral ratio first), summed from one MultiTroveGetter sweep at the latest block.",
     contract: MULTI_TROVE_GETTER,
     via: `${CHAIN_VIA} · MultiTroveGetter sweep of SortedTroves @ head · Σ recorded debt below this Trove · ÷10^18`,
     formula: "Σ recorded debt of the Troves with a lower collateral ratio",
-    ...(troves != null ? { inputs: sumRows({ events: troves, of: "Troves", within: "one read of the list" }) } : {}),
+    inputs: sumRows({ events: troves, of: "Troves", within: "one read of the list" }),
   };
 }
 
@@ -348,6 +394,7 @@ export function trovesAheadProv(troves: number): Provenance {
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: V1_TROVE_NOTES.trovesInFront,
     summary:
       "Troves in front of this one in the redemption queue — the count of Troves below it in the protocol's SortedTroves list (lowest collateral ratio first), from the same MultiTroveGetter sweep at the latest block.",
     contract: MULTI_TROVE_GETTER,
@@ -364,6 +411,7 @@ export function collateralUsdProv(coll: number, price: number, stale = false): P
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: stale ? V1_TROVE_NOTES.collateralUsdStored : TROVE_NOTES.collateralUsd,
     summary: stale
       ? "Collateral value in USD — the Trove's entire ETH collateral times the PriceFeed's lastGoodPrice (the fetchPrice simulation failed) at the latest block, as the rows show them, to the cent."
       : "Collateral value in USD — the Trove's entire ETH collateral times the PriceFeed price that liquidation and redemption use at the latest block, as the rows show them, to the cent.",
@@ -395,6 +443,7 @@ export function debtUsdProv(debt: number): Provenance {
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: TROVE_NOTES.debtUsd,
     summary:
       "Debt value in USD — the LUSD debt at its $1 face: the protocol redeems LUSD for $1 of ETH, and the card states no market price for it.",
     contract: TROVE_MANAGER,
@@ -518,7 +567,7 @@ export function stabilityPoolProv(): Provenance {
 }
 
 /** SP depth against system debt — the absorption headroom. */
-export function spCoverageProv(): Provenance {
+export function spCoverageProv(vals: { deposits: number; debt: number }): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -529,8 +578,20 @@ export function spCoverageProv(): Provenance {
     via: `${SYSTEM_VIA} · derived ratio`,
     formula: "Stability Pool deposits ÷ entire system debt",
     inputs: [
-      { label: "pool deposits", kind: "chain", pclass: "state", note: "getTotalLUSDDeposits @ head" },
-      { label: "system debt", kind: "chain", pclass: "state", note: "getEntireSystemDebt @ head" },
+      {
+        label: "Stability Pool deposits",
+        value: `${formatExact(vals.deposits)} LUSD`,
+        kind: "chain",
+        pclass: "state",
+        note: "getTotalLUSDDeposits @ head",
+      },
+      {
+        label: "entire system debt",
+        value: `${formatExact(vals.debt)} LUSD`,
+        kind: "chain",
+        pclass: "state",
+        note: "getEntireSystemDebt @ head",
+      },
     ],
   };
 }
@@ -564,7 +625,7 @@ export function queueIcrProv(): Provenance {
 
 /** The whole queue's debt — what a redemption would have to consume to reach
  *  the back of it. */
-export function queueDebtTotalProv(): Provenance {
+export function queueDebtTotalProv(troves: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -574,11 +635,12 @@ export function queueDebtTotalProv(): Provenance {
     contract: MULTI_TROVE_GETTER,
     via: `${SYSTEM_VIA} · MultiTroveGetter sweep @ head · Σ recorded debt · ÷10^18`,
     formula: "Σ recorded debt across the sorted list",
+    inputs: sumRows({ events: troves, of: "Troves", within: "one read of the list" }),
   };
 }
 
-/** How many listed Troves are below the 110% minimum right now. */
-export function queueBelowMinimumProv(): Provenance {
+/** How many of the listed Troves (`troves`) are below the 110% minimum right now. */
+export function queueBelowMinimumProv(troves: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -587,6 +649,16 @@ export function queueBelowMinimumProv(): Provenance {
       "Troves below the 110% minimum — how many in the protocol's own sorted list sit under its minimum collateral ratio at its own price. The contract's own comparison, counted over EVERY listed Trove rather than inferred from where the queue's order breaks: each ICR is TroveManager.getCurrentICR at the same block and price as the rest of this page. Below the minimum means liquidatable now, by anyone — a fact about the contract's threshold.",
     contract: TROVE_MANAGER,
     via: `${SYSTEM_VIA} · count of TroveManager.getCurrentICR(borrower, price) < MCR @ head`,
-    formula: "count(ICR < 110%) across the sorted list",
+    rule: "how many Troves in the sorted list have an ICR below 110%",
+    inputs: [
+      { label: "Troves in the sorted list", value: troves.toLocaleString("en-US"), kind: "chain", pclass: "state" },
+      {
+        label: "each Trove's ICR",
+        value: "compared with 110%",
+        kind: "chain",
+        pclass: "state",
+        note: "TroveManager.getCurrentICR at the same block and price",
+      },
+    ],
   };
 }

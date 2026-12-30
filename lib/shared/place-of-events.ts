@@ -122,7 +122,8 @@ export function readerOfEvents(life: readonly BaseActivityEvent[]): PlaceReader 
       signal?.addEventListener("abort", () => (clearTimeout(t), stop(signal.reason)));
     });
   return {
-    place: (_path, _params, ask, filter = null, signal) => wait(signal).then(() => placeOfEvents(life, ask, filter)),
+    place: (_path, _params, ask, filter = null, terms) =>
+      wait(terms?.signal).then(() => placeOfEvents(life, ask, filter)),
     counts: async (_path, _params, dates) => countsOfEvents(life, dates),
   };
 }
