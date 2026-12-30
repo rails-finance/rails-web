@@ -35,8 +35,8 @@ const COMET_SWEEP_VIA = "live chunked eth_getLogs sweep of the Comet's own logs"
 // rails-ops TO-DO-arbitrum-scoping.md item 12). The footer states whether a
 // second witness has confirmed it. A receipt names the explorer, which a
 // reader can check on, and no data vendor (receipts grammar, 23 Oct 2026).
-const COMET_ETHERSCAN_VIA = "rails-server store of the Comets' logs, body from Etherscan's log index";
-const COMET_ARCHIVE_VIA = "rails-server store of the Comets' logs, body from an archive node";
+const COMET_ETHERSCAN_VIA = "the Comets' logs, indexed by Rails's server, body from Etherscan's log index";
+const COMET_ARCHIVE_VIA = "the Comets' logs, indexed by Rails's server, body from an archive node";
 const captureVia = (coords?: CompoundCoords): string =>
   coords?.source === "sweep"
     ? COMET_SWEEP_VIA

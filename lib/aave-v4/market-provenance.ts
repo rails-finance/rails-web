@@ -45,7 +45,7 @@ export function storedStampProv(c: StoredCoords, what: string, at: number | null
     kind: "chain",
     pclass: "indexed",
     source: { block: c.block ?? undefined },
-    summary: `${what} comes from rails-server's store of the hub contracts, read${atStored(c)}${time} by its Aave V4 refresher. The stamp shows the time of that read.`,
+    summary: `${what} comes from the hub contracts, read${atStored(c)}${time} by Rails's Aave V4 refresher. The stamp shows the time of that read.`,
     via: `${storedLane(c)} · hub getSpokeConfig, getSpokeAddedAssets, getSpokeTotalOwed per spoke, stored each cycle`,
   };
 }

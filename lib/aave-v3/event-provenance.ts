@@ -84,8 +84,8 @@ const V3_SWEEP_VIA = "live chunked eth_getLogs sweep of the Pool's own logs";
 // rails-ops TO-DO-arbitrum-scoping.md §7 item 1). The footer states whether a
 // second witness has confirmed it. A receipt names the explorer, which a
 // reader can check on, and no data vendor (receipts grammar, 23 Oct 2026).
-const V3_ETHERSCAN_VIA = "rails-server store of the Pool's logs, body from Etherscan's log index";
-const V3_ARCHIVE_VIA = "rails-server store of the Pool's logs, body from an archive node";
+const V3_ETHERSCAN_VIA = "the Pool's logs, indexed by Rails's server, body from Etherscan's log index";
+const V3_ARCHIVE_VIA = "the Pool's logs, indexed by Rails's server, body from an archive node";
 
 const captureVia = (coords?: V3Coords): string =>
   coords?.source === "sweep"
