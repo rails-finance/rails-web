@@ -639,7 +639,7 @@ export default function AaveV3PositionDetail({
   // The configurator log the markdown export's "Protocol changes" section reads.
   const configLog = useExportConfigLog(market);
   const exportScope = markdownHistoryScope(historyWindow, aaveEvents, servedFolders);
-  const senders = aaveV3SendersText(aaveEvents, exportScope, servedFolders);
+  const senders = aaveV3SendersText(aaveEvents, exportScope, servedFolders, opening);
   const tell = tellAaveV3Event({
     market,
     neighbours: read.neighbours,

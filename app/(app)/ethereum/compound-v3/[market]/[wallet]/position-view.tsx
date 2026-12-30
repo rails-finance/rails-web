@@ -311,7 +311,7 @@ export default function CompoundPositionView({
   const cometMarket = useMemo(() => marketOf(market), [market]);
   const cardView = useMemo(() => (view ? withLiveBalance(view, chain) : null), [view, chain]);
   const exportScope = markdownHistoryScope(historyWindow, compoundEvents, servedFolders);
-  const senders = compoundSendersText(compoundEvents, exportScope, servedFolders);
+  const senders = compoundSendersText(compoundEvents, exportScope, servedFolders, opening);
   const exports = cardView
     ? compoundExports({
         wallet,

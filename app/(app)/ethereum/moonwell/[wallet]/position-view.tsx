@@ -288,7 +288,7 @@ export default function MoonwellPositionView({
   }, [view]);
 
   const exportScope = markdownHistoryScope(historyWindow, moonwellEvents);
-  const senders = moonwellSendersText(moonwellEvents, exportScope);
+  const senders = moonwellSendersText(moonwellEvents, exportScope, opening);
   const exports = liveView
     ? moonwellExports({
         wallet,

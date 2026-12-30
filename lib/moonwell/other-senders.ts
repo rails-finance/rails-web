@@ -6,11 +6,13 @@ import { MOONWELL_WORDS, positionWords } from "@/lib/moonwell/event-templates";
 import { operatorLead } from "@/lib/shared/external-actor";
 import type { MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import { otherSenders, sendersCount, type SenderRow } from "@/lib/shared/other-senders";
+import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { isMoonwellEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 export function moonwellSendersText(
   events: readonly BaseActivityEvent[],
   history: MarkdownHistoryScope | undefined,
+  opening?: TimelineOpeningBalance | null,
 ): string | null {
   const s = otherSenders({
     rows: events.filter(isMoonwellEvent).map((e): SenderRow => {
@@ -18,10 +20,11 @@ export function moonwellSendersText(
       return { wallet: e.wallet, kind: d.eventType, txFrom: d.txFrom, poolCaller: d.caller };
     }),
     history,
+    opening,
     // A borrow's log names no caller: only the account can borrow on its credit.
     unsaid: (r) => !r.txFrom || (!r.poolCaller && r.kind !== "borrow"),
-    // Moonwell's timeline is served in no folders.
-    unsaidKind: () => true,
+    // Every other Moonwell log names one.
+    unsaidKind: () => false,
   });
   if (!s) return null;
   if (s.total === 1) return positionWords("operators_only");

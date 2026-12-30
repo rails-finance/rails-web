@@ -5,23 +5,34 @@ import { positionWords } from "@/lib/aave-v3/event-templates";
 import type { MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import { otherSenders, sendersCount, sendersTotal, type SenderRow } from "@/lib/shared/other-senders";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
+import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { isAaveV3Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+
+/** The kinds whose log names who called the Pool. */
+const NAMED: ReadonlySet<string> = new Set(["supply", "borrow", "repay"]);
 
 export function aaveV3SendersText(
   events: readonly BaseActivityEvent[],
   history: MarkdownHistoryScope | undefined,
   folders?: readonly ServedFolder[] | null,
+  opening?: TimelineOpeningBalance | null,
 ): string | null {
   const s = otherSenders({
     rows: events.filter(isAaveV3Event).map((e): SenderRow => {
       const d = e.context.data;
-      return { wallet: e.wallet, kind: d.eventType, txFrom: d.txFrom, poolCaller: d.poolCaller };
+      const row = { wallet: e.wallet, kind: d.eventType };
+      // A swap names its venue, which is no sender, as its card reads it.
+      return d.eventType === "swap" ? row : { ...row, txFrom: d.txFrom, poolCaller: d.poolCaller };
     }),
     history,
     folders,
-    // A transfer's log names no caller, so another sender can be the owner's
-    // own (a Safe's signer). One received, or a liquidation, is on nobody's behalf.
-    unsaid: (r) => r.kind === "transfer_out" && !r.poolCaller && r.txFrom !== r.wallet.toLowerCase(),
+    opening,
+    // A transfer's log names no caller, so another sender can be the
+    // owner's signer (a Safe). One received, or a liquidation, is on nobody's behalf.
+    unsaid: (r) =>
+      r.kind === "transfer_out"
+        ? !r.poolCaller && r.txFrom !== r.wallet.toLowerCase()
+        : NAMED.has(r.kind) && (!r.txFrom || !r.poolCaller),
     unsaidKind: (kind) => kind === "transfer_out",
   });
   if (!s) return null;

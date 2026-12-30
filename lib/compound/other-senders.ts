@@ -5,6 +5,7 @@ import { positionWords } from "@/lib/compound/event-templates";
 import type { MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import { otherSenders, sendersCount, sendersTotal, type SenderRow } from "@/lib/shared/other-senders";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
+import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { isCompoundEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 // Comet names who paid on a supply alone: a withdrawal, a transfer and an
@@ -15,6 +16,7 @@ export function compoundSendersText(
   events: readonly BaseActivityEvent[],
   history: MarkdownHistoryScope | undefined,
   folders?: readonly ServedFolder[] | null,
+  opening?: TimelineOpeningBalance | null,
 ): string | null {
   const s = otherSenders({
     rows: events.filter(isCompoundEvent).map((e): SenderRow => {
@@ -23,6 +25,7 @@ export function compoundSendersText(
     }),
     history,
     folders,
+    opening,
     unsaid: (r) => !r.txFrom || !r.poolCaller,
     unsaidKind: (kind) => !said(kind),
   });

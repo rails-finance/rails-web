@@ -38,6 +38,22 @@ test("Aave V3: older events not loaded, and folders", () => {
   assert.match(aave.folderSent, /^At least 2 of the 12 /);
 });
 
+test("Aave V3: the opening balance's senders are counted with the page's", () => {
+  const { aave } = said;
+  assert.equal(aave.before, `40 of the 9,000 events were sent by ${BOT} on the owner's behalf.`);
+  assert.equal(aave.beforeAndIn, `43 of the 9,000 events were sent by ${BOT} on the owner's behalf.`);
+  assert.equal(aave.beforeOther, "43 of the 9,000 events were sent by other accounts on the owner's behalf.");
+  assert.match(aave.beforeAndFolder, /^8 of the 114 /);
+  assert.match(aave.beforeSent, /^At least 40 of the 9,000 /);
+  assert.match(aave.beforeUnsplit, /^At least 3 of the 9,000 /);
+  assert.equal(aave.beforeNone, null);
+});
+
+test("Aave V3: a supply with no sender leaves it open, and a swap's venue is no sender", () => {
+  assert.match(said.aave.unsaid, /^At least 2 of the 3 /);
+  assert.equal(said.aave.swap, null);
+});
+
 test("Compound V3: a withdrawal, a transfer and an absorb leave their sender open", () => {
   const { compound } = said;
   assert.equal(compound.none, null);
@@ -49,6 +65,8 @@ test("Compound V3: a withdrawal, a transfer and an absorb leave their sender ope
     "Of the 4 events here, at least 1 was executed by an address other than the owner's.",
   );
   assert.match(compound.older, /^Of the 900 events here, at least 2 were /);
+  assert.match(compound.before, /^Of the 900 events here, 7 were /);
+  assert.match(compound.beforeDrew, /^Of the 900 events here, at least 7 were /);
   assert.match(compound.folder, /^Of the 10 events here, 4 were /);
   assert.match(compound.folderOther, /at least 4 were/);
 });
@@ -68,6 +86,8 @@ test("Moonwell: a borrow is the account's, and a liquidation another address's",
   assert.equal(moonwell.many, `Of the 5 ${on}, 2 were executed by an address other than the owner's.`);
   assert.match(moonwell.borrowed, /^Of the 3 .*, 2 were /);
   assert.match(moonwell.older, /^Of the 2,000 .*, at least 2 were /);
+  assert.match(moonwell.before, /^Of the 2,000 .*, 12 were /);
+  assert.match(moonwell.beforeUnsplit, /^Of the 2,000 .*, at least 2 were /);
   assert.match(moonwell.unread, /at least 2 were/);
 });
 
@@ -95,6 +115,15 @@ const sentBy = (events, party, kind, n) => {
   });
 };
 const long = (events) => ({ events: longer(events, 70), cutoffBlock, opening });
+/** The same, its senders all before the page's rows. */
+const beforeThem = (events) => ({
+  ...long(events),
+  opening: {
+    ...opening,
+    byAction: [{ key: "supply", count: 1130 }],
+    actors: { external: 40, actors: [{ address: WHO, count: 40 }] },
+  },
+});
 
 const FAMILIES = [
   {
@@ -116,6 +145,7 @@ const FAMILIES = [
       };
     },
     whole: /^2 of the \d+ events were sent by 0x8888…8888 on the owner's behalf\.$/,
+    before: /^(At least )?40 of the 1,200 events were sent by 0x8888…8888 on the owner's behalf\.$/,
     older: /^At least \d+ of the 1,200 events were sent by 0x8888…8888 on the owner's behalf\.$/,
   },
   {
@@ -140,6 +170,7 @@ const FAMILIES = [
     },
     // Its withdrawals name no sender.
     whole: /^Of the \d+ events here, at least 2 were executed by an address other than the owner's\.$/,
+    before: /^Of the 1,200 events here, at least 40 were executed by an address other than the owner's\.$/,
     older: /^Of the 1,200 events here, at least \d+ were executed by an address other than the owner's\.$/,
   },
   {
@@ -152,6 +183,7 @@ const FAMILIES = [
       return { wallet, tail: { ...read, ...change(read.events) } };
     },
     whole: /^Of the \d+ events on this account's timeline, 2 were executed by an address other than the owner's\.$/,
+    before: /^Of the 1,200 events on this account's timeline, 40 were executed by an address other than the owner's\.$/,
     older: /^Of the 1,200 events on this account's timeline, at least \d+ were executed by an address other /,
   },
 ];
@@ -169,6 +201,7 @@ for (const f of FAMILIES) {
   const cases = {
     whole: (events) => ({ events: sentBy(events, f.party, f.kind, 2) }),
     older: (events) => long(sentBy(events, f.party, f.kind, 2)),
+    before: (events) => beforeThem(sentBy(events, f.party, f.kind, 0)),
     none: (events) => ({ events: sentBy(events, f.party, f.kind, 0) }),
   };
   for (const [name, change] of Object.entries(cases))
