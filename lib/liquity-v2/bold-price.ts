@@ -15,6 +15,7 @@
 //
 // Dependency-free apart from relative imports, so the unit test loads it.
 
+import { BOLD_NOTES } from "./receipt-notes";
 import type { Provenance } from "../../components/shared/provenance";
 import { priceText } from "../shared/shown-usd";
 import { liquityV2BoldPriceNote } from "./price-notes";
@@ -56,6 +57,7 @@ export function boldPriceProv(read: BoldPriceRead): Provenance | undefined {
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: BOLD_NOTES.price,
     summary:
       `BOLD in USD — 1 ÷ the ${BOLD_USDC_POOL_NAME} pool's last_price(0) at block ${block}, ` +
       `the BOLD one USDC bought at the pool's last trade, with USDC at $1: ${priceText(price)}.` +

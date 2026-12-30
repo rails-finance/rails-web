@@ -80,6 +80,7 @@ export function dormantRedemptionProv(read: Pick<Provenance, "contract" | "via" 
     ...read,
     kind: "chain-derived",
     pclass: "state",
+    words: owes ? TROVE_NOTES.dormantNext : TROVE_NOTES.dormantNoDebt,
     summary:
       "How a redemption treats this dormant Trove. The TroveManager holds one dormant Trove as lastZombieTroveId. The next redemption on the branch takes that Trove first while it has debt, and reaches no other dormant Trove.",
     formula: owes

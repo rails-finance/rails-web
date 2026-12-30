@@ -5,6 +5,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { REDEEMER_NOTES } from "./receipt-notes";
 import type { LiquityV2RedemptionRow } from "@/lib/sources/api/liquity-v2-redeemer";
 
 const VIA = "GET /api/liquity-v2/redeemer/:address";
@@ -27,6 +28,13 @@ export function redemptionLogProv(
   return {
     kind: "chain",
     pclass: "emitted",
+    words: {
+      bold: REDEEMER_NOTES.bold,
+      coll: REDEEMER_NOTES.collateral,
+      rate: REDEEMER_NOTES.rate,
+      trove: undefined,
+      block: undefined,
+    }[what],
     summary,
     contract: { name: `Liquity V2 ${c} TroveManager`, address: r.contract_address },
     source: { block: r.block_number, txHash: r.transaction_hash },
@@ -90,6 +98,14 @@ const RULE = {
   transactions: "Counts each transaction once.",
 } as const;
 
+const NOTE = {
+  bold: REDEEMER_NOTES.redeemed,
+  branchBold: REDEEMER_NOTES.redeemedOnBranch,
+  branchColl: REDEEMER_NOTES.received,
+  troves: REDEEMER_NOTES.troves,
+  transactions: REDEEMER_NOTES.transactions,
+} as const;
+
 /** A sum over every row of the wallet, as of the newest block the index holds. */
 export function redeemerSumProv(
   what: keyof typeof SUM,
@@ -101,6 +117,7 @@ export function redeemerSumProv(
   return {
     kind: "derived",
     pclass: "indexed",
+    words: NOTE[what],
     summary: SUM[what](branch),
     via: `${VIA} · totals`,
     rule: RULE[what],

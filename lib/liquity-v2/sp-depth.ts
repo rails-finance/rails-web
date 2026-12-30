@@ -6,6 +6,7 @@
 //
 // Dependency-free apart from relative imports, so the unit test loads it.
 
+import { BRANCH_NOTES } from "./receipt-notes";
 import type { Provenance } from "../../components/shared/provenance";
 
 export interface SpDepthBranch {
@@ -70,6 +71,7 @@ export function spDepositsProv(b: SpDepthBranch, block: number): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: BRANCH_NOTES.poolDeposits,
     summary: `${b.symbol} Stability Pool — the branch pool's getTotalBoldDeposits() at block ${at(block)}: the BOLD its depositors hold in it.`,
     contract: { name: `Liquity V2 ${b.symbol} StabilityPool`, address: b.pool },
     source: { block },
@@ -93,6 +95,7 @@ export function spBranchDebtProv(b: SpDepthBranch, block: number): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: BRANCH_NOTES.branchDebt,
     summary: `${b.symbol} branch debt — the TroveManager's getEntireBranchDebt() at block ${at(block)}: the BOLD the branch's Troves owe, interest accrued to that block included.`,
     contract: { name: `Liquity V2 ${b.symbol} TroveManager`, address: b.troveManager },
     source: { block },
@@ -110,6 +113,7 @@ export function spShareProv(b: SpDepthBranch, block: number): Provenance {
   const debt = boldUnits(b.debtRaw);
   return {
     kind: "derived",
+    words: BRANCH_NOTES.poolCover,
     summary: `${b.symbol} pool ÷ debt — the Stability Pool's BOLD over the branch debt at block ${at(block)}.`,
     formula: "getTotalBoldDeposits() ÷ getEntireBranchDebt()",
     inputs: [
@@ -130,6 +134,7 @@ export function spTotalProv(what: "deposits" | "debt", branches: readonly SpDept
   const call = what === "deposits" ? "getTotalBoldDeposits()" : "getEntireBranchDebt()";
   return {
     kind: "derived",
+    words: what === "deposits" ? BRANCH_NOTES.allDeposits : BRANCH_NOTES.allDebt,
     summary:
       what === "deposits"
         ? `All three pools — the sum of each branch pool's getTotalBoldDeposits() at block ${at(block)}.`
@@ -149,6 +154,7 @@ export function spTotalProv(what: "deposits" | "debt", branches: readonly SpDept
 export function spTotalShareProv(deposits: number | null, debt: number | null, block: number): Provenance {
   return {
     kind: "derived",
+    words: BRANCH_NOTES.allCover,
     summary: `All pools ÷ all debt — the three pools' getTotalBoldDeposits() over the three branches' getEntireBranchDebt() at block ${at(block)}.`,
     formula: "all three pools ÷ all three branches' debt",
     inputs: [

@@ -5,8 +5,8 @@
 // (lib/shared/prov-untraced.ts).
 
 import type { ProvInput } from "@/components/shared/provenance";
-import { formatDate } from "@/lib/date";
-import { FIRST, LAST, SUMMED, WITHIN } from "@/lib/shared/prov-untraced";
+import { formatDate } from "../date.ts";
+import { FIRST, LAST, SUMMED, WITHIN } from "./prov-untraced.ts";
 
 export interface SumSpan {
   /** How many events (or days) the figure adds; null where the page does not

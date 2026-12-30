@@ -15,6 +15,7 @@
 //     whose catalog records no such log has no receipt.
 // No figure is read live: every value is the branch catalog's.
 
+import { BRANCH_NOTES } from "@/lib/liquity-v2/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { ASYMMETRY_MCR_READ_BLOCK, resolveBranch as asymmetryBranch } from "@/lib/asymmetry/asset-catalog";
@@ -72,6 +73,7 @@ export function branchMcrProv(m: BranchMcr): Provenance {
       pclass: "state",
       verify,
       ...(source ? { source } : {}),
+      words: BRANCH_NOTES.minimumRatio,
       summary: `Minimum collateral ratio, ${mcr} — ${where}. ${basisSentence(m.basis)}`,
       contract: m.contract,
       via: call,
@@ -81,6 +83,7 @@ export function branchMcrProv(m: BranchMcr): Provenance {
     pclass: "state",
     verify,
     ...(source ? { source } : {}),
+    words: BRANCH_NOTES.maxLtv,
     summary: `Max LTV, ${pctOf(1 / m.mcr, 2)} — 1 ÷ the MCR of ${mcr}, ${where}. ${basisSentence(m.basis)}`,
     contract: m.contract,
     via: `${call} · 1 ÷ MCR`,

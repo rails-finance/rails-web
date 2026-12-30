@@ -12,6 +12,7 @@ import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
 import { V2_EVENT_NOTES } from "../../lib/liquity-v2/event-notes.ts";
 import { EVENT_NOUNS, eventNotes } from "../../lib/shared/event-notes.ts";
+import * as V2 from "../../lib/liquity-v2/receipt-notes.ts";
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -43,6 +44,24 @@ const USERS = {
     "lib/liquity-v1/sp-provenance.ts",
     ...["sheet.ts", "event-card.tsx", "since-touch.tsx"].map((f) => `components/protocol/liquity/v1-sp-${f}`),
   ],
+  SBOLD_NOTES: ["lib/liquity-v2/sbold-provenance.ts"],
+  BRANCH_NOTES: [
+    "lib/liquity-v2/branch-ccr-provenance.ts",
+    "lib/liquity-v2/sp-depth.ts",
+    "lib/liquity/branch-mcr-provenance.ts",
+  ],
+  BOLD_NOTES: ["lib/liquity-v2/bold-price.ts", "lib/liquity-v2/bold-event-price.ts"],
+  REDEEMER_NOTES: ["lib/liquity-v2/redeemer-provenance.ts"],
+  WALLET_NOTES: ["lib/liquity-v2/holder-strip.ts"],
+  ACTIVITY_NOTES: [
+    "lib/liquity-v2/redemption-pace.ts",
+    ...[
+      "redemption-reach-prov.ts",
+      "redemption-reach-chart.tsx",
+      "delegate-run-sheet.tsx",
+      "delegate-adjust-run-card.tsx",
+    ].map((f) => `components/protocol/liquity/${f}`),
+  ],
   V1_STAKE_NOTES: ["lib/liquity-v1/staking-provenance.ts", "components/protocol/liquity/v1-staking-sheet.ts"],
 };
 
@@ -51,7 +70,8 @@ const SHARED = Object.keys(eventNotes(EVENT_NOUNS.liquity));
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
   const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
-  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, ...v1 };
+  const v2 = Object.fromEntries(Object.entries(V2).filter(([name]) => name.endsWith("_NOTES")));
+  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, ...v1, ...v2 };
   assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());
   for (const [name, notes] of Object.entries(sets)) {
     const users = USERS[name]
@@ -90,6 +110,30 @@ test("the shared event words are full sentences in every family's nouns, and in 
       for (const w of others) assert.doesNotMatch(says, new RegExp(`\\b${w}\\b`), `${at} names ${w}`);
     }
   }
+});
+
+test("a V2 or fork deposit's notes are full sentences in its pool's tokens, and some figure uses each", () => {
+  const users = [
+    "lib/liquity-v2/sp-provenance.ts",
+    ...["sp-sheet.ts", "sp-event-card.tsx", "sp-liquidations.tsx", "sp-since-touch.tsx"].map(
+      (f) => `components/protocol/liquity/${f}`,
+    ),
+  ]
+    .map(read)
+    .join("\n");
+  const pools = [
+    ["BOLD", "wstETH", "branch"],
+    ["USDaf", "tBTC", "branch"],
+    ["ebUSD", "weETH", "borrow market"],
+  ];
+  for (const [S, c, branch] of pools)
+    for (const [key, { says, working }] of Object.entries(V2.depositNotes(S, c, branch))) {
+      const at = `${key}: ${says}`;
+      assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
+      assert.doesNotMatch(`${says} ${working ?? ""}`, /undefined|\s\s\w|[\d$Σ]|\w\(/, at);
+      for (const w of pools.flat()) if (![S, c, branch].includes(w)) assert.ok(!says.includes(w), `${at} names ${w}`);
+      assert.match(users, new RegExp(`[."]${key}\\b`), `${key} is on no figure`);
+    }
 });
 
 test("a listing whose headings carry notes draws the inspector that turns them on", () => {

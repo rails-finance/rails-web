@@ -12,13 +12,13 @@ import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
 import type { EventGas } from "@/components/shared/event-price-row";
 import { txCell } from "@/components/shared/event-tx-cell";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { fmtGain, fmtKept } from "@/lib/liquity/figure-format";
 import { LIQUITY_V2_SP, spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { big, exactUnits, units } from "@/lib/liquity-v2/sp-math";
-import { spCompoundProv, spLiqProvFor, spTouchProv } from "@/lib/liquity-v2/sp-provenance";
+import { depositNotesOf, spCompoundProv, spLiqProvFor, spTouchProv } from "@/lib/liquity-v2/sp-provenance";
 import type { ChainTruthDelta } from "@/components/shared/chain-truth-event";
 import { DEPOSIT_TOUCH_TIP } from "@/lib/liquity-v2/touch-words";
 import { spEventLabel, spEventSentences, spSenderSentence } from "@/lib/liquity-v2/sp-event-prose";
@@ -112,7 +112,8 @@ export function LiquityV2DepositEventCard({
   const c = branch.symbol;
   const S = dep.stable.symbol;
   const SA = dep.stable.address;
-  const coord = (summary: string) => spTouchProv(summary, row.tx_hash, row.block_number, row.collateral_type, dep);
+  const coord = (summary: string, note?: ReceiptNote) =>
+    spTouchProv(summary, row.tx_hash, row.block_number, row.collateral_type, dep, note);
   const change = big(row.top_up_or_withdrawal);
   const collClaimed = big(row.coll_gain_claimed);
   const yieldClaimed = big(row.yield_gain_claimed);
@@ -240,7 +241,7 @@ export function LiquityV2DepositEventCard({
       spDepositAfterProv(
         row,
         "Deposit after — the deposit after this operation, replayed from the operations: the deposit before it, less the loss, plus the change and the yield, less the yield claimed.",
-        dep.api,
+        dep,
       ),
     ),
     ...(big(row.coll_gain_since) > ZERO
@@ -252,7 +253,7 @@ export function LiquityV2DepositEventCard({
               big(row.coll_gain_since),
               c,
               branch.collateralAddr,
-              coord(`${c} paid in — the DepositOperation's ethGainSinceLastOperation.`),
+              coord(`${c} paid in — the DepositOperation's ethGainSinceLastOperation.`, depositNotesOf(dep, c).collIn),
             ),
             sub: [{ content: `${formatCompact(units(collClaimed))} claimed` }],
           },
