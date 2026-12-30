@@ -3063,6 +3063,12 @@ table.dt-stacked {
       border-bottom: 0;
       text-align: left;
     }
+    /* A linked card opens its page wherever it is pressed: the name cell's
+       cover takes the card's box, and with it the room between and around the
+       cells (ui-jobs 1359). */
+    & > tbody > tr[data-anatomy~="D4"] > [role="rowheader"] {
+      position: static;
+    }
     & > tbody > tr > *::before,
     & > tbody > tr > *::after {
       display: none;

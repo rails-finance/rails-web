@@ -33,6 +33,7 @@ import {
   DataTableHead,
   DataTableHeader,
   DataTableRow,
+  DataTableRowPicture,
   DataTableRowLink,
   type DataTableDir,
 } from "@/components/shared/data-table/data-table";
@@ -291,7 +292,9 @@ function SideCells<T>({
         ) : (
           <span className="block whitespace-nowrap tabular-nums" data-peak-side={ended ? held.length : undefined}>
             <span className="flex items-center gap-2" title={ended ? undefined : held.map((a) => a.symbol).join(", ")}>
-              <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
+              <DataTableRowPicture label={held.map((a) => a.symbol).join(", ")}>
+                <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
+              </DataTableRowPicture>
               {held.length === 1 ? (
                 <span
                   className="min-w-0 max-lg:whitespace-normal lg:max-w-[150px] lg:truncate xl:max-w-[200px]"

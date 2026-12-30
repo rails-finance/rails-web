@@ -403,6 +403,21 @@ function RowCover({ href }: { href: string }) {
   return <ListLink href={href} tabIndex={-1} aria-hidden data-row-cover="" className="absolute inset-0 z-0" />;
 }
 
+/** A picture in a row that stands over its cell's cover, with no press of its
+ *  own: a press on it opens the row's page, and the titles inside it still show
+ *  on hover. `label` is read out in the pictures' place. */
+export function DataTableRowPicture({ label, children }: { label: string; children: ReactNode }) {
+  const href = useContext(RowHref);
+  if (!href) return children;
+  return (
+    <span role="img" aria-label={label} className="inline-flex">
+      <ListLink href={href} tabIndex={-1} aria-hidden data-row-cover="" className="inline-flex">
+        {children}
+      </ListLink>
+    </span>
+  );
+}
+
 /** A body cell. `rowHeader` draws `<th scope="row">`; `sticky` pins it on
  *  the page's ground (`max-sm:sticky max-sm:left-0`). `pad={false}` drops the padding.
  *  The cell is `relative` at every width, so where the pin is off its hover
