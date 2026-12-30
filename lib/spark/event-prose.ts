@@ -19,6 +19,7 @@ import { rayRateToApy } from "@/lib/aave-family/apy";
 import type { SparkContext } from "@/lib/shared/types/event-shape";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
+import { siblingActs } from "@/lib/aave-family/sibling-acts";
 import { externalActor } from "@/lib/shared/external-actor";
 import type { SparkEmodeRead, SparkEventState } from "@/lib/spark/event-state";
 import {
@@ -38,8 +39,10 @@ export interface SparkProseInput {
   ctx: SparkContext;
   /** The position's owner: the third-party sentence keys on it. */
   owner?: string;
-  /** This transaction's rows: a liquidation and its fee transfer. */
+  /** This transaction's rows, this event's included. */
   siblings?: SparkTimelineEvent[];
+  /** This event's id, by which the others in `siblings` are told from it. */
+  id?: string;
   /** The account read around this transaction. */
   state?: SparkEventState;
   /** The event's reserve, by which `unlisted` knows it. */
@@ -100,6 +103,23 @@ export function liquidationBonus(liq: SparkContext, fee: SparkContext | undefine
     collUsd: total * cp,
     clearedUsd: cleared * dp,
   };
+}
+
+/** An event's act in the words that name it beside another ("supplied WETH"). */
+function act({ eventType, reserveSymbol: symbol }: SparkContext): string | null {
+  if (!symbol) return null;
+  switch (eventType) {
+    case "supply":
+      return PROSE.fillText(SPARK_WORDS.act_supply, { symbol });
+    case "withdraw":
+      return PROSE.fillText(SPARK_WORDS.act_withdraw, { symbol });
+    case "borrow":
+      return PROSE.fillText(SPARK_WORDS.act_borrow, { symbol });
+    case "repay":
+      return PROSE.fillText(SPARK_WORDS.act_repay, { symbol });
+    default:
+      return null;
+  }
 }
 
 function pick(ctx: SparkContext, siblings?: SparkTimelineEvent[]): { id: string; variant: string } {
@@ -231,15 +251,19 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
     }
   };
 
-  /** A supply, repay or borrow another account sent for the owner. */
-  const delegated = (id: string) => {
-    if (owner && externalActor(ctx, owner)) sp.say(id);
+  /** A supply, repay or borrow another account sent for the owner, and what
+   *  else its transaction did. */
+  const sender = (plain?: string, more?: string) => {
+    const acts = siblingActs(input.id, siblings, act, SPARK_WORDS.and);
+    if (acts != null) v.sibling_acts = acts;
+    if (plain && more && owner && externalActor(ctx, owner)) sp.say(acts != null ? more : plain);
+    else if (acts != null) sp.say("sibling");
   };
 
   switch (t.id) {
     case "spark.supply": {
       sp.say("supply.what", { amount: "amount" });
-      delegated("delegated.add");
+      sender("delegated.add", "delegated.add_tx");
       collateral();
       emode();
       health();
@@ -247,13 +271,14 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
     }
     case "spark.withdraw": {
       sp.say(variant === "empty" ? "withdraw.what_empty" : "withdraw.what", { amount: "amount" });
+      sender();
       emode();
       health(true);
       break;
     }
     case "spark.borrow": {
       sp.say("borrow.what", { amount: "amount" });
-      delegated("delegated.borrow");
+      sender("delegated.borrow", "delegated.borrow_tx");
       // SparkLend states the rate as an APY (ui-jobs 611).
       const rate = ctx.borrowRate ? rayRateToApy(ctx.borrowRate) : null;
       if (rate != null && rate > 0) {
@@ -266,7 +291,7 @@ export function sparkEventProse(input: SparkProseInput): SparkEventProse {
     }
     case "spark.repay": {
       sp.say(ctx.useATokens ? "repay.what_sptokens" : "repay.what", { amount: "amount" });
-      delegated("delegated.add");
+      sender("delegated.add", "delegated.add_tx");
       if (variant === "full") sp.say("repay.cleared");
       emode();
       health(true);

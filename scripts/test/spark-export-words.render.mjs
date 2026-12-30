@@ -115,7 +115,7 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
           // The card passes no market for a liquidation's fee.
           market: sparkFeeLiquidation(ctx, near.siblings) ? undefined : "spark",
           reserveAddress: soleFlowAddress(event.flows, ctx.reserveSymbol),
-          ...{ siblings: near.siblings, previous: near.previous },
+          ...{ id: event.id, siblings: near.siblings, previous: near.previous },
         });
         rows.push({
           id: `${f} ${e.id}, shape ${s}, read ${i}`,

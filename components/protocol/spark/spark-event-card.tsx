@@ -264,6 +264,7 @@ export function SparkEventCard({
           owner={event.wallet}
           market={stateMarket}
           reserveAddress={reserveAddress}
+          id={event.id}
           siblings={siblings}
           previous={previous}
         />

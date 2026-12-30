@@ -38,7 +38,9 @@ export interface SparkEventExplainerProps {
    *  (one shared request each, lib/spark/event-state). */
   market?: "spark";
   reserveAddress?: string;
-  /** This transaction's rows (a liquidation and its fee transfer). */
+  /** This event's id, by which the others in `siblings` are told from it. */
+  id: string;
+  /** This transaction's rows, this event's included. */
   siblings?: SparkTimelineEvent[];
   /** The previous transaction, to say what moved the account between events. */
   previous?: AaveV3Neighbours<SparkTimelineEvent>["previous"];
@@ -116,6 +118,7 @@ export function SparkEventExplainer({
   owner,
   market,
   reserveAddress,
+  id,
   siblings,
   previous,
 }: SparkEventExplainerProps) {
@@ -128,6 +131,7 @@ export function SparkEventExplainer({
     ctx,
     owner,
     siblings,
+    id,
     state: read.state,
     reserveAddress,
     unlisted: atBlock ? null : unseen,

@@ -169,6 +169,7 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json"))) {
           owner: seen.wallet,
           // The card passes no market for a liquidation's fee.
           market: feeLiquidation(ctx, near.siblings, 1) ? undefined : market,
+          id: event.id,
           siblings: near.siblings,
           previous: near.previous,
           timestamp: seen.timestamp,

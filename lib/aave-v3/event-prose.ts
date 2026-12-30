@@ -27,6 +27,7 @@ import { poolCallerContract, withdrawRecipient } from "@/lib/aave-v3/event-label
 import { legAmount } from "@/lib/shared/tx-legs";
 import { externalActor } from "@/lib/shared/external-actor";
 import { v3Brand, isSeamless, type V3Protocol } from "@/lib/aave-v3/protocol-name";
+import { siblingActs } from "@/lib/aave-family/sibling-acts";
 import { feeLiquidation, liquidationBonus, liquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import type { AaveV3TimelineEvent } from "@/lib/aave-v3/event-neighbours";
 import { CLOSE_LIQUIDATION_HF, NEAR_LIQUIDATION_HF, type V3StateRead } from "@/lib/aave-v3/event-state";
@@ -115,16 +116,6 @@ function act({ eventType, reserveSymbol: symbol }: AaveV3Context): string | null
     default:
       return null;
   }
-}
-
-/** What the transaction's other events did, each act and asset once ("supplied
- *  WETH and borrowed USDT"), or null where there are none: the figures around
- *  an event are the whole transaction's. */
-function siblingActs(id: string | undefined, siblings: readonly AaveV3TimelineEvent[] | undefined): string | null {
-  if (id == null) return null;
-  const acts = [...new Set((siblings ?? []).flatMap((s) => (s.id === id ? [] : (act(s.context.data) ?? []))))];
-  if (acts.length <= 1) return acts[0] ?? null;
-  return `${acts.slice(0, -1).join(", ")} ${V3_WORDS.and} ${acts.at(-1)}`;
 }
 
 function pick(
@@ -290,7 +281,7 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
    *  or a repayment the line takes the rate's place, which keeps the pane to its
    *  five bullets. */
   const siblingLine = (): boolean => {
-    const acts = siblingActs(input.id, siblings);
+    const acts = siblingActs(input.id, siblings, act, V3_WORDS.and);
     if (acts == null) return false;
     v.sibling_acts = acts;
     sp.say("sibling");
