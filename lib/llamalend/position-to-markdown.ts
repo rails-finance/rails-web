@@ -230,7 +230,7 @@ function timelineTable(
   });
   out.push("");
   out.push(
-    "_Deltas are the Controller's own emitted event fields; the after-columns are the same-tx UserState absolutes (the state read at that block reproduces the last of the block's). Soft-liquidation conversion appears in NO event — the live figures above carry it. Liquidation rows are balances taken under the protocol's rules — not acts the borrower performed (self-liquidations are the borrower's own close and say so)._",
+    "_Deltas are the Controller's own emitted event fields; the after-columns are the same-tx UserState absolutes (the state read at that block reproduces the block's last event). Soft-liquidation conversion appears in NO event — the live figures above carry it. Liquidation rows are balances taken under the protocol's rules — not acts the borrower performed (self-liquidations are the borrower's own close and say so)._",
   );
   out.push("");
   return out;
