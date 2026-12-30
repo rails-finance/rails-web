@@ -47,7 +47,7 @@ export const V1_TROVE_NOTES = note({
     working: "debt × minimum ratio ÷ collateral",
   },
   roomToBorrow: {
-    says: "The LUSD the Trove could add to its debt before its collateral ratio falls to the minimum, or zero if it is there already. The borrowing fee uses some of it.",
+    says: "The LUSD the Trove could add to its debt before its collateral ratio falls to the minimum, or zero if it is there. The borrowing fee uses some of it.",
     working: "collateral × ETH price ÷ minimum ratio − debt",
   },
   roomToBorrowInRecovery: {

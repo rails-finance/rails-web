@@ -64,7 +64,12 @@ test("a listing whose headings carry notes draws the inspector that turns them o
   const source = new Map(files.map((f) => [f, read(f)]));
   const importers = (f) => files.filter((g) => source.get(g).includes(`from "@/${f.replace(/\.tsx?$/, "")}"`));
   // A table's screens: a .ts module on the way (a wallet table, their list) is followed to the page that draws it.
-  const screensOf = (f) => importers(f).flatMap((g) => (g.endsWith(".ts") ? screensOf(g) : [g]));
+  const screensOf = (f, seen = new Set([f])) =>
+    importers(f).flatMap((g) => {
+      if (seen.has(g)) return [];
+      seen.add(g);
+      return g.endsWith(".ts") ? screensOf(g, seen) : [g];
+    });
   const tables = files.filter((f) => /note: \w*TABLE_NOTES\./.test(source.get(f)));
   for (const f of USERS.TABLE_NOTES.concat(USERS.V1_TABLE_NOTES)) assert.ok(tables.includes(f), f);
   for (const table of tables) {
