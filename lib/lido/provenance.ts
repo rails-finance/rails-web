@@ -259,15 +259,24 @@ export function queueProv(key: "waiting" | "claimable", rows: LidoRequestRow[], 
   const paid = (q: LidoRequestRow) => (waiting ? q.steth : q.claimable);
   const rest = rows.slice(QUEUE_ROWS);
   const restUnread = rest.filter((q) => paid(q) == null).length;
-  const unread = rows.some((q) => paid(q) == null);
+  const unread = rows.filter((q) => paid(q) == null).length;
   return {
     kind: "chain-derived",
-    words: STAKE[r.requests.truncated ? (`${key}Short` as const) : unread ? "claimableUnread" : key],
+    words:
+      STAKE[
+        unread > 0 && unread === rows.length
+          ? "claimableNotRead"
+          : r.requests.truncated
+            ? (`${key}Short` as const)
+            : unread > 0
+              ? "claimableUnread"
+              : key
+      ],
     pclass: "state",
     source: { block: r.head.block },
     summary: waiting
       ? `Waiting to withdraw. The stETH locked in this wallet's ${n(rows.length)} requests the queue has not finalized at ${at(r.head)}.`
-      : `Ready to claim. The ETH the queue pays for this wallet's ${n(rows.length)} finalized requests at ${at(r.head)}.`,
+      : `Ready to claim. The ETH the queue pays for this wallet's ${n(rows.length)} finalized requests at ${at(r.head)}.${unread > 0 ? ` What ${n(unread)} of them would pay was not read, so the total leaves it out.` : ""}`,
     contract: queueC(r),
     via: headVia(r),
     rule: waiting

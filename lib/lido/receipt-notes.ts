@@ -43,8 +43,9 @@ export const LIDO_STAKE_NOTES = note({
   },
   claimable: { says: "The ETH each of the wallet's finalized requests pays, added up." },
   claimableUnread: {
-    says: "The ETH the wallet's finalized requests pay, added up. What at least one of them pays was not read, so it is left out.",
+    says: "The ETH the wallet's finalized requests pay, added up. Any whose payment was not read is left out.",
   },
+  claimableNotRead: { says: "What the wallet's finalized requests pay was not read." },
   claimableShort: {
     says: "The ETH the wallet's newest finalized requests pay. It has more requests than this page reads.",
   },

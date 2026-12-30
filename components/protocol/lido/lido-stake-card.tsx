@@ -175,7 +175,11 @@ export function lidoStakeSlots(
                 id: "claimable",
                 label: CARD_WORDS.claimable,
                 tip: CARD_WORDS.claimableTip,
-                value: <Prov info={queueProv("claimable", ready, r)}>{`${num(s.claimableEth)} ETH`}</Prov>,
+                value: (
+                  <Prov info={queueProv("claimable", ready, r)}>
+                    {s.claimableEth == null ? CARD_WORDS.claimableNone : `${num(s.claimableEth)} ETH`}
+                  </Prov>
+                ),
               },
             ]
           : []),
