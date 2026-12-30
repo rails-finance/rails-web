@@ -78,6 +78,8 @@ export interface PolarisPositionMarkdownArgs {
   /** The head read is still in flight: the page offers the export as soon as
    *  the index answers, before the live read lands. */
   livePending?: boolean;
+  /** The page's words for peg defence (`pegDefenceSays`), said once over the swaps' notes. */
+  pegDefence?: string;
   /** What the page draws and holds, read at the press. */
   page?: ExportPage;
   /** When the snapshot was taken (copy time) — passed in so the serializer
@@ -110,7 +112,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
       `the protocol's own testnet oracles. The position is an NFT in the ${stable} market; the holder is whoever ` +
       `holds the NFT. ALL UNITS ARE NATIVE: collateral in pETH (the protocol's own collateral token, bought with ETH from its bonding curve), debt in ` +
       `${stable}. Rates are algorithmic, set by the market. Interest accrues continuously ` +
-      `and is written into the debt at each event; stability gains, reward pETH and the PSM's pro-rata shares are ` +
+      `and is written into the debt at each event; stability gains, reward pETH and the pro-rata peg stability module (PSM) shares are ` +
       `applied the same way. Not financial advice.`,
   );
   lines.push("");
@@ -133,7 +135,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
   if (notesLine) lines.push(notesLine);
   if (psmGaps.length > 0)
     lines.push(
-      `- **PSM trades between events:** ${psmGaps.length} — gaps whose closing event wrote this position's PSM share (see below)`,
+      `- **Gaps with PSM swaps:** ${psmGaps.length} — each closed by an event that wrote this position's PSM share (see below)`,
     );
   lines.push("");
 
@@ -294,6 +296,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
       allNotes,
       missingRateNotes(events, chain, view.status === "open", args.notes ?? [], args.liveNotes ?? []),
       args.page != null,
+      args.pegDefence,
     ),
   );
   lines.push(...liquidationForensicsSection(events, view.market, stable, drawn != null));
@@ -428,6 +431,7 @@ function marketNotesSection(
   missing: string[],
   /** Under a page's copy a PSM note goes without its receipt, whose shares the table lists. */
   paged: boolean,
+  pegDefence?: string,
 ): string[] {
   if (notes.length === 0 && missing.length === 0) return [];
   const out: string[] = ["## Market notes", ""];
@@ -446,6 +450,7 @@ function marketNotesSection(
       (paged ? "and each listed event's share is in the timeline table." : "with each event's share on its receipt."),
   );
   out.push("");
+  if (pegDefence && notes.some((n) => n.kind === "psm-gap")) out.push(pegDefence, "");
   // PSM gaps that meet end to end are stated once over their whole range
   // (ui-jobs 692), so a busy position's trades read as a few paragraphs.
   for (const n of mergePsmGapRanges(notes)) {

@@ -101,7 +101,7 @@ function MarketCard({
     ? polarisPethUsd(deployment, {
         what: "The market's collateral in USD",
         coll: chain.totalColl,
-        amountNote: "the market's total collateral, PSM shares included",
+        amountNote: "the market's total collateral, peg stability module (PSM) shares included",
         curve: chain.price.curve,
         ethUsd: chain.price.ethUsd,
         ethState: chain.price.ethState,
@@ -136,7 +136,7 @@ function MarketCard({
                   ) : (
                     "no dollar figure"
                   )}{" "}
-                  · the market&rsquo;s total, PSM shares included
+                  · the market&rsquo;s total, peg stability module (PSM) shares included
                 </>
               }
             >
@@ -308,12 +308,12 @@ function MarketCard({
             </Stat>
             {book.psmMintCount != null && (
               <Stat
-                label="PSM"
+                label="Peg stability module (PSM)"
                 note={`direct ${stable} mints and redemptions against pETH, shared by every open position`}
               >
                 <Prov
                   info={bookCountProv(
-                    "PSM mints and redemptions",
+                    "Mints and redemptions at the peg stability module (PSM)",
                     market,
                     "Minted and Redeemed logs on the market's PSM.",
                   )}
@@ -418,10 +418,11 @@ export function PolarisMarketsView({
               medianiser&rsquo;s last accepted price.
             </span>
           )}{" "}
-          The rate is a primary rate, which moves with the PSM&rsquo;s mints and redemptions, plus a secondary rate that
-          rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 1.10
-          enters defensive mode: borrowing, withdrawing and closing with debt are blocked, and a new position needs 150%
-          to open. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
+          The rate is a primary rate, which moves with mints and redemptions at the peg stability module (PSM), plus a
+          secondary rate that rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio
+          falls below 1.10 enters defensive mode: borrowing, withdrawing and closing with debt are blocked, and a new
+          position needs 150% to open. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is
+          listed under{" "}
           <Link href={polarisPaths(deployment).deposits} className={INLINE_LINK}>
             Earn Pool
           </Link>

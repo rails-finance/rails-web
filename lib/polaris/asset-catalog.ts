@@ -89,6 +89,8 @@ export interface PolarisMarketConfig {
   stable: PolarisTokenName;
   /** What the stablecoin tracks, for copy: "the dollar" / "gold". */
   tracks: string;
+  /** The value peg defence holds the stablecoin near, for "near …". */
+  peg: string;
   /** The savings vault that holds this market's deposit NFT #2 (sUSDp,
    *  sGOLDp). Its share holders stay off the explorer (decision 0014). */
   vault: { symbol: string; address?: PolarisTokenName["address"] };
@@ -100,6 +102,7 @@ export const POLARIS_MARKET_CONFIG: Record<PolarisMarket, PolarisMarketConfig> =
     label: "USDp market",
     stable: { symbol: "USDp", decimals: 18 },
     tracks: "the dollar",
+    peg: "$1",
     vault: { symbol: "sUSDp" },
   },
   goldp: {
@@ -107,6 +110,7 @@ export const POLARIS_MARKET_CONFIG: Record<PolarisMarket, PolarisMarketConfig> =
     label: "GOLDp market",
     stable: { symbol: "GOLDp", decimals: 18 },
     tracks: "gold",
+    peg: "the price of a troy ounce of gold",
     vault: { symbol: "sGOLDp" },
   },
 };

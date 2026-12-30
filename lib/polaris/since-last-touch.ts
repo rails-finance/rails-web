@@ -280,7 +280,7 @@ export function polarisProtocolLegs(w: PolarisSinceLastTouch): PolarisProtocolLe
   const named: PolarisProtocolLeg[] = [
     // The share is the net of every mint and redemption since the touch, so
     // it is named as a net, never after one of the two trades.
-    { key: "psm", name: "the net PSM share", value: w.legs.psm },
+    { key: "psm", name: "the net peg stability module (PSM) share", value: w.legs.psm },
     { key: "reward", name: "the pETH reward", value: w.legs.reward },
     { key: "interest", name: "interest charged", value: w.legs.interest },
     { key: "stabilityGain", name: "the stability gain", value: w.legs.stabilityGain },

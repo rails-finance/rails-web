@@ -420,7 +420,7 @@ words:
   tip_coll_reward: |-
     The reward pETH the position's share of the bonding curve's rewards added to its collateral at this event, from the CDPManager's log.
   tip_coll_psm: |-
-    This event wrote the position's share of the pETH the market's PSM moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
+    This event wrote the position's share of the pETH the market's peg stability module (PSM) moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
   tip_coll_total: |-
     The position's pETH after this event, from the CDPManager's log, in dollars at this block's pETH price.
   tip_debt_last: |-
@@ -440,9 +440,9 @@ words:
   tip_debt_gain: |-
     The position's share of the market's revenue, credited against the debt at this event, from the CDPManager's log.
   tip_debt_psm: |-
-    This event wrote the position's share of the debt the market's PSM moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
+    This event wrote the position's share of the debt the market's peg stability module (PSM) moved since the previous event, from the CDPManager's log; the row beneath it sets out the gap.
   tip_debt_settled: |-
-    The stablecoin minted to the holder where the gains and the PSM share took the debt below zero, from the CDPManager's log.
+    The stablecoin minted to the holder where the gains and the peg stability module (PSM) share took the debt below zero, from the CDPManager's log.
   tip_debt_total: |-
     The position's debt after this event, from the CDPManager's log, in dollars at the stablecoin's price at this block.
   tip_cr: |-
@@ -503,19 +503,23 @@ words:
   psm_gap_net: |-
     Net, at the event's feed
   psm_gap_trades: |-
-    PSM mints and redemptions in the gap
-  psm_gap_trades_word: |-
-    PSM mints and redemptions
+    Swaps between the two events
+  psm_gap_trades_run: |-
+    Swaps across these events
+  psm_gap_swap: |-
+    swap
+  psm_gap_swaps: |-
+    swaps
   psm_gap_says: |-
-    Each PSM mint or redemption changes the collateral and debt of every open position, each by its share. This position's share is recorded at its next event.
+    Peg defence keeps {stable} near {peg}. Anyone can swap pETH for new {stable}, or {stable} back for pETH, and each swap changes every open position's collateral and debt by its share. This position's share is recorded at its next event.
   tip_psm_gap_coll: |-
-    The pETH the closing event added to the collateral as the position's share of the gap's PSM trades, from the CDPManager's log.
+    The pETH the closing event added to the collateral as the position's share of the swaps at the peg stability module (PSM), from the CDPManager's log.
   tip_psm_gap_debt: |-
-    The stablecoin the closing event added to the debt as the position's share of the gap's PSM trades, from the CDPManager's log.
+    The stablecoin the closing event added to the debt as the position's share of the swaps at the peg stability module (PSM), from the CDPManager's log.
   tip_psm_gap_net: |-
     The two shares as one figure in the market's stablecoin, the pETH at the feed for the closing event's block less the debt.
   tip_psm_gap_trades: |-
-    The market's PrimaryRateSet count at the closing event less the count at the earlier one: the primary rate is re-set at every PSM mint and redemption.
+    The market's PrimaryRateSet count at the closing event less the count at the earlier one: the primary rate is re-set at every swap at the peg stability module (PSM).
   # The live window's sheet (ui-jobs 396): the figures as the last touch wrote
   # them, what is pending until the next touch, and the figures at the feed,
   # each a view call on the cdpManager at the head block.
@@ -558,17 +562,17 @@ shared_sentences:
     when: |-
       a PSM share was written in at this event, priced at its block, its net in the holder's favour
     text: |-
-      PSM trades, the market's peg defence, netted {psm_net} {stable} for the holder since the previous event at this block's price.
+      Peg stability module (PSM) swaps netted {psm_net} {stable} for the holder since the previous event at this block's price.
   psm.share_neg:
     when: |-
       a PSM share was written in at this event, priced at its block, its net against the holder
     text: |-
-      PSM trades, the market's peg defence, netted {psm_net} {stable} against the holder since the previous event at this block's price.
+      Peg stability module (PSM) swaps netted {psm_net} {stable} against the holder since the previous event at this block's price.
   psm.share_unpriced:
     when: |-
       a PSM share was written in at this event and its block has no price
     text: |-
-      PSM trades, the market's peg defence, moved {psm_coll} pETH and {psm_debt} {stable} through this position since the previous event.
+      Peg stability module (PSM) swaps moved {psm_coll} pETH and {psm_debt} {stable} through this position since the previous event.
   zero.settled:
     when: |-
       the debt had gone below zero and this event minted the difference to the holder
@@ -1001,7 +1005,7 @@ L5:
       - bold: |-
           Two rates
         text: |-
-          the primary (Base Rate) moves with PSM mints and redemptions at a governance-set strength; the secondary (Health Rate) charges leverage, more as collateral health weakens.
+          the primary (Base Rate) follows peg stability module (PSM) swaps at a governance-set strength; the secondary (Health Rate) rises with the market's debt-to-reserve ratio.
     links:
       - label: |-
           Opening a mint position
@@ -1037,7 +1041,7 @@ L5:
         text: |-
           pETH the protocol distributes to borrowers in proportion to their debt, added to the collateral (the pETH yield to minters, in the docs).
       - bold: |-
-          The PSM
+          The peg stability module (PSM)
         text: |-
           the market's peg defence: a buy above the target upsizes the market, so every open position takes the new collateral, debt and fee pro rata.
       - bold: |-
@@ -1070,7 +1074,7 @@ L5:
       - bold: |-
           Minted to the holder
         text: |-
-          where gains and a net PSM share take the debt below zero, the event mints the difference to the holder.
+          where gains and a net peg stability module (PSM) share take the debt below zero, the event mints the difference to the holder.
       - bold: |-
           Defensive mode
         text: |-
@@ -1117,7 +1121,7 @@ L5:
       - bold: |-
           Recovery mode
         text: |-
-          below full backing, PSM redemptions pay out in proportion to the market's backing.
+          below full backing, redemptions at the peg stability module (PSM) pay out in proportion to the market's backing.
     links:
       - label: |-
           The liquidation process
@@ -1161,7 +1165,7 @@ L5:
       - bold: |-
           Balances updated
         text: |-
-          an event that only brings in the interest, stability gains, reward pETH and PSM share that built up (a touch, in the docs).
+          an event that only brings in interest, stability gains, reward pETH and peg stability module (PSM) share that built up (a touch, in the docs).
       - bold: |-
           The NFT
         text: |-
@@ -1187,13 +1191,13 @@ L5:
         text: |-
           the shared collateral: ETH paid into the bonding curve mints it, and returning it to the curve burns it for ETH.
       - bold: |-
-          The PSM
+          The peg stability module (PSM)
         text: |-
           anyone can buy a pAsset with pETH or redeem it at its target value; each trade changes every open position pro rata.
       - bold: |-
           Two rates
         text: |-
-          the primary (Base Rate) moves with PSM mints and redemptions at a governance-set strength; the secondary (Health Rate) charges leverage, more as collateral health weakens.
+          the primary (Base Rate) moves with PSM mints and redemptions at a governance-set strength; the secondary (Health Rate) rises with the market's debt-to-reserve ratio.
       - bold: |-
           Market modes
         text: |-
