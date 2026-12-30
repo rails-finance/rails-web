@@ -188,6 +188,7 @@ export function useLiquityCells({
   const opCollChange = troveOperation ? Math.abs(troveOperation.collChangeFromOperation) : 0;
   const opDebtChange = troveOperation ? Math.abs(troveOperation.debtChangeFromOperation) : 0;
   const redistributed = Math.max(0, troveOperation?.debtIncreaseFromRedist ?? 0);
+  const waitingColl = isLiquidation ? Math.max(0, troveOperation?.collIncreaseFromRedist ?? 0) : 0;
   const isCloseRecon = isClose && !!troveOperation && stateBefore.debt === 0 && stateBefore.coll === 0;
 
   // The collateral's delta toggle's `after − before` figure usually IS the
@@ -304,21 +305,23 @@ export function useLiquityCells({
         ? {
             kind: "derived",
             words: V2_EVENT_NOTES.heldLast,
-            summary:
-              "Collateral before liquidation. The sum of where the liquidation sent it: the Stability Pool, other troves, the surplus the owner can claim, and the liquidator's gas compensation.",
-            formula: "to the Stability Pool + to other Troves + left for the owner + to the liquidator",
+            summary: `Collateral before liquidation. The sum of where the liquidation sent it: the Stability Pool, other troves, the surplus the owner can claim, and the liquidator's gas compensation${waitingColl > 0 ? "; less the collateral redistributed to the trove, which the liquidation applied first" : ""}.`,
+            formula: `to the Stability Pool + to other Troves + left for the owner + to the liquidator${waitingColl > 0 ? " − redistributed collateral" : ""}`,
             inputs: (
               [
                 ["to the Stability Pool", liquidation.collSentToSP, "_collSentToSP"],
                 ["to other Troves", liquidation.collRedistributed, "_collRedistributed"],
                 ["left for the owner", liquidation.collSurplus, "_collSurplus"],
                 ["to the liquidator", liquidation.collGasCompensation, "_collGasCompensation"],
+                ...(waitingColl > 0
+                  ? [["redistributed collateral", waitingColl, "_collIncreaseFromRedist"] as const]
+                  : []),
               ] as const
             ).map(([label, n, field]) => ({
               label,
               value: `${formatExact(n)} ${collSym}`,
               kind: "chain" as const,
-              note: `Liquidation · ${field}`,
+              note: `${field === "_collIncreaseFromRedist" ? "TroveOperation" : "Liquidation"} · ${field}`,
             })),
             contract: tmContract,
             via: "Liquidation event",

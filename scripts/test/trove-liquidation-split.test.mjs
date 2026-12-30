@@ -3,7 +3,9 @@
 // own arithmetic on made-up Troves (ui-jobs 1348). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
@@ -139,4 +141,58 @@ test("the lifetime figures give no seized amount where the surplus is unread", (
   assert.equal(life("several").collLeft.toFixed(6), "0.106061");
   const [flow] = liquityV2FlowEvents([event({ ...v2(100, 200_000, 2_180), liquidation: undefined })]);
   assert.equal(flow.surplusUnread, true);
+});
+
+const REPO = fileURLToPath(new URL("../..", import.meta.url));
+const waiting = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      "node_modules/tsx/dist/cli.mjs",
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/liquity-waiting-liquidation.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8" },
+  ),
+);
+const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
+const sum = (ns) => ns.reduce((a, b) => a + b, 0);
+
+for (const [name, how] of [
+  ["with the page's replay", "replay"],
+  ["with no replay", "alone"],
+])
+  test(`a V2 sheet counts what was waiting for the Trove once, ${name}`, () => {
+    for (const [side, by] of [
+      ["collateral", 0.00015],
+      ["debt", 1],
+    ]) {
+      const s = waiting[how][side];
+      near(s.before.amount + sum(s.rows.map((r) => r.amount)), s.total, by);
+      near(s.before.cents + sum(s.rows.map((r) => r.cents)), 0, 0.005);
+    }
+    const { before, rows, parts } = waiting[how].collateral;
+    assert.deepEqual(
+      rows.map((r) => [r.label, r.amount]),
+      [
+        ["Liquidation", -130.8435],
+        ["Surplus", -4.283],
+        ["Redistribution", 2],
+      ],
+    );
+    // The receipt's parts come to the figure it stands on.
+    assert.equal(before.amount, 133.1265);
+    near(sum(parts.map(([label, n]) => (label === "redistributed collateral" ? -n : n))), before.amount, 0.00015);
+  });
+
+test("the timeline's legs and the lifetime figures count it once too", () => {
+  const { legs, life, logged } = waiting;
+  near(legs["lq-coll-liquidated"] + legs["lq-surplus"], logged.coll, 1e-9);
+  assert.equal(legs["lq-redist-coll"], 2);
+  assert.equal(legs["lq-redist-debt"], 1500);
+  near(legs["lq-interest"], 40, 0.005);
+  near(life.collSeized, logged.taken, 0.0001);
+  near(life.surplus, logged.surplus, 1e-9);
+  near(life.debtCleared, logged.debt, 1e-6);
 });
