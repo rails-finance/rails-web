@@ -112,6 +112,18 @@ function axisPasses(keys: string[], hidden: Set<string>): boolean {
   return hidden.size === 0 || keys.length === 0 || keys.some((k) => !hidden.has(k));
 }
 
+/** How many events of a long history pass, from its counts by kind and assets:
+ *  every event (`count`), or those within the page's dates (`inSpan`). */
+export function countsPassing(
+  counts: readonly { action: string; assets: string[]; count: number; inSpan: number }[],
+  { hiddenActions, hiddenAssets }: Pick<FolderFilterAxes, "hiddenActions" | "hiddenAssets">,
+  dated: boolean,
+): number {
+  return counts
+    .filter((c) => !hiddenActions.has(c.action) && axisPasses(c.assets, hiddenAssets))
+    .reduce((n, c) => n + (dated ? c.inSpan : c.count), 0);
+}
+
 /** The cells the filters admit, or NULL where the folder carries none or the
  *  date range is finer than a day. */
 function cellsPassing(folder: ServedFolder, axes: FolderFilterAxes): ServedFolderCell[] | null {

@@ -167,7 +167,7 @@ import { folderEnds, GROUP_SHEET_MOST } from "@/lib/shared/group-ends";
 import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
-import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
+import { countsPassing, filteredEventCount } from "@/lib/shared/timeline-folder-filter";
 import { allDaysWords, matchDays, sameDays, wholeGroup } from "@/lib/shared/match-days";
 import { FilterPillChip, PILL_NEUTRAL, PILL_SET_TONE } from "@/components/shared/filter-bar/filter-pill";
 import {
@@ -1512,13 +1512,9 @@ function ChainTruthTimelineBody({
   const countDraft = useCallback(
     (view: TimelineAxesView) => {
       if (countsOver) {
-        const { hiddenActions, hiddenAssets } = view;
         return countsOver(tl.dateRange).then((table) => {
           if (!table) throw new Error("no counts of the whole history");
-          const count = table
-            .filter((c) => !hiddenActions.has(c.action) && c.assets.some((a) => !hiddenAssets.has(a)))
-            .reduce((n, c) => n + (tl.dateRange ? c.inSpan : c.count), 0);
-          return { count, floor: false };
+          return { count: countsPassing(table, view, tl.dateRange != null), floor: false };
         });
       }
       const d = tl.draftView(view);
