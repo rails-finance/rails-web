@@ -357,6 +357,10 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
 /** The same in a token's units, where the held figure or a line has no price, or
  *  a line leaves events out: the figures that stand, "—" on each that does not,
  *  and on the rest. */
+/** A line's figure, "at least" where what moved since the last event was not read. */
+export const lineText = (seg: Pick<FlowSegment, "atLeast">, text: string): string =>
+  seg.atLeast ? `at least ${text}` : text;
+
 function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): SideSumRows {
   const segs = [...st.sources.filter((x) => x.fill === "in"), ...st.bar.filter((x) => x.fill === "out")];
   const gaps = [...new Set([held, ...segs].flatMap((x) => x.unpriced ?? []))];
@@ -376,9 +380,11 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
         ...line,
         dollars,
         sign: lines.length === 0 && dollars > 0 ? "" : dollars < 0 ? "−" : "+",
-        amount: wholeUsd(dollars, unit),
+        amount: lineText(seg, wholeUsd(dollars, unit)),
         ...leftOutOn(seg),
       });
+    else if (seg.atLeast && kind === "in")
+      lines.push({ ...line, dollars: 0, sign: "", amount: NOT_READ });
   }
   const rest = st.sources.find((x) => x.fill === "estimate");
   if (rest) {
@@ -471,7 +477,7 @@ export function spokenSide(
     .filter((s) => s.width > 0)
     .map((s) => {
       const note = st.near ? leftOutOn(s).leftOut : undefined;
-      return `${s.label} ${usd(s.value)}${note ? ` (${note})` : ""}`;
+      return `${s.label} ${lineText(s, usd(s.value))}${note ? ` (${note})` : ""}`;
     });
   return `${now}${of}${short ? "" : `; ${left}`}.${named.length > 0 ? ` Segments: ${named.join(", ")}.` : ""}`;
 }

@@ -373,7 +373,7 @@ function Strip({
                 type="button"
                 className={`block h-full w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${!focus && (on || isOpen) ? "outline outline-2 -outline-offset-2 outline-foreground" : ""}`}
                 style={{ borderRadius: boxes[i].radius }}
-                aria-label={`${s.label}: ${spokenUsd(shownValue(s), unit)}`}
+                aria-label={`${s.label}: ${lineText(s, spokenUsd(shownValue(s), unit))}`}
                 aria-expanded={isOpen}
                 aria-haspopup="dialog"
                 data-flow-seg={s.key}

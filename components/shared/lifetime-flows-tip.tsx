@@ -476,7 +476,7 @@ export function SegmentTipBody({
               notes?.segment(seg, side, when, isLive),
             )}
           >
-            {wholeUsd(shownValue(seg), unit)}
+            {lineText(seg, wholeUsd(shownValue(seg), unit))}
           </Prov>
         </span>
       </div>
@@ -626,7 +626,7 @@ export function SegmentPanelBody({
               notes?.segment(seg, side, when, isLive),
             )}
           >
-            {wholeUsd(shownValue(seg), unit)}
+            {lineText(seg, wholeUsd(shownValue(seg), unit))}
           </Prov>
         </span>
       </div>
