@@ -1357,6 +1357,12 @@ export function spLiquidationsSentence(note: SpLiquidationsNote): string {
   );
 }
 
+/** How often Polaris's market re-set its primary rate, each time at a swap. */
+const primaryRateSets = (sets: string, when: "since" | "in between") =>
+  sets === "1"
+    ? `; the market re-set the primary rate once ${when}, at a swap in its peg defence.`
+    : `; the market re-set the primary rate ${sets} times ${when}, once per swap in its peg defence.`;
+
 /** The note as one plain sentence — the markdown export's paragraph, and the
  *  wording the row renders figure by figure. */
 export function marketNoteSentence(note: MarketNote): string {
@@ -1413,9 +1419,7 @@ export function marketNoteSentence(note: MarketNote): string {
     let sentence =
       `Since this position's ${polarisEndLabel(note.from)} at block ${f.fromBlock} the ${note.marketSymbol} market's ` +
       `primary rate has moved ${f.fromRate} → ${f.toRate} per year, ${f.delta}, at the latest block ${f.toBlock}`;
-    sentence += f.sets
-      ? `; the market re-set the primary rate ${f.sets} times since, once per swap in its peg defence.`
-      : `.`;
+    sentence += f.sets ? primaryRateSets(f.sets, "since") : `.`;
     if (note.interest && f.debt && f.before && f.after) {
       sentence +=
         ` On the ${f.debt} of debt recorded at block ${f.fromBlock} that is ${f.before} a year of interest before ` +
@@ -1434,9 +1438,7 @@ export function marketNoteSentence(note: MarketNote): string {
     : `The ${note.marketSymbol} market's primary rate moved ${f.fromRate} → ${f.toRate} per year, ${f.delta}, ` +
       `between this position's ${polarisEndLabel(note.from)} at block ${f.fromBlock} and its ` +
       `${polarisEndLabel(note.to)} at block ${f.toBlock}`;
-  sentence += f.sets
-    ? `; the market re-set the primary rate ${f.sets} times in between, once per swap in its peg defence.`
-    : `.`;
+  sentence += f.sets ? primaryRateSets(f.sets, "in between") : `.`;
   if (note.interest && f.debt && f.before && f.after) {
     sentence +=
       ` On the ${f.debt} of debt recorded at block ${f.fromBlock} that is ${f.before} a year of interest before ` +

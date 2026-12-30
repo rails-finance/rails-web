@@ -850,10 +850,10 @@ function Figure({ figure, className, inWords }: { figure: NoteFigure; className:
 function psmGapBody(note: PsmGapNote): NoteBody {
   const prov = psmGapNetProv(note);
   return {
-    label: `${note.marketSymbol} peg defence share`,
+    label: `${note.marketSymbol} PSM share`,
     measure: { kind: "protocol", id: "polaris" },
     headline: { text: `${note.debtShare < 0 ? "−" : "+"}${Math.abs(note.debtShare).toFixed(2)}`, prov },
-    quantity: `${note.marketSymbol} peg defence share`,
+    quantity: `${note.marketSymbol} PSM share`,
     direction: false,
     stats: [],
     learnMore: polarisModal("market"),

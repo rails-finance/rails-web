@@ -135,7 +135,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
   if (notesLine) lines.push(notesLine);
   if (psmGaps.length > 0)
     lines.push(
-      `- **PSM swaps between events:** ${psmGaps.length} — gaps whose closing event wrote this position's PSM share (see below)`,
+      `- **Gaps with PSM swaps:** ${psmGaps.length} — each closed by an event that wrote this position's PSM share (see below)`,
     );
   lines.push("");
 

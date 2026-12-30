@@ -59,9 +59,24 @@ test("the rate's sentence and the kinds of event name peg defence, never PSM", o
   const { md } = await copyOf("sample");
   const rates = md.match(/the market re-set the primary rate[^.]*\./g) ?? [];
   assert.ok(rates.length > 0);
-  for (const said of rates) assert.match(said, /, once per swap in its peg defence\.$/);
+  for (const said of rates)
+    assert.match(
+      said,
+      /rate (once (since|in between), at a|[\d,]+ times (since|in between), once per) swap in its peg defence\.$/,
+    );
+  assert.doesNotMatch(md, /\b1 times\b/);
   const share = { eventType: "adjust", collChange: "1", debtChange: "1", mintRedeemCollGain: "1" };
   assert.equal(polarisFilterKey(share), "Deposit, Borrow, Peg defence");
+});
+
+test("the gaps with swaps are counted as gaps, one to each event that wrote a share", opts, async () => {
+  let shares = 0;
+  const { md } = await copyOf("gold", ({ initialEvents }) => {
+    const wrote = ({ mintRedeemCollGain: coll, mintRedeemDebtGain: debt }) => Number(coll ?? 0) || Number(debt ?? 0);
+    shares = initialEvents.filter((e) => wrote(e.context.data)).length;
+  });
+  assert.ok(shares > 1);
+  assert.match(md, new RegExp(`^- \\*\\*Gaps with PSM swaps:\\*\\* ${shares} `, "m"));
 });
 
 test("the live section keeps what the overview does not state", opts, async () => {
