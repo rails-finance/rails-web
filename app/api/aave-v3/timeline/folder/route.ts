@@ -59,8 +59,10 @@ export async function GET(request: NextRequest) {
     const hidden = await hiddenReserves(sp, routeBoxHop(RAILS_API_URL, readerIp));
     if (typeof hidden !== "string") return respondWith(hidden.refused);
     const qs = folderPageQuery(sp, wallet, () => hidden);
-    // `swaps=1` as on /timeline, so the folder is cut from the same grouping.
+    // `swaps=1` and `fees=1` as on /timeline, so the folder is cut from the same
+    // grouping and counts alike.
     qs.set("swaps", "1");
+    qs.set("fees", "1");
     const market = sp.get("market");
     if (market) qs.set("market", market);
     const url = `${RAILS_API_URL}/api/aave-v3/timeline/folder?${qs.toString()}`;

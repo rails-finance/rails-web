@@ -165,7 +165,10 @@ export async function readSparkTimeline(sp: URLSearchParams, hop: SsrHop): Promi
     // two bounds are the route's own (a row cap and an event scan bound,
     // whichever binds first), because a caller cannot know how many events
     // fill a thousand rows on this particular position.
-    const url = `${hop.baseUrl}/api/spark/timeline?wallet=${encodeURIComponent(wallet)}${spanQs}&group=1`;
+    // `fees=1`, on every read of the timeline: a transfer to the treasury counts
+    // as a liquidation's fee only in a liquidation (ui-jobs 1326). An api that
+    // predates it ignores it, and counts every one.
+    const url = `${hop.baseUrl}/api/spark/timeline?wallet=${encodeURIComponent(wallet)}${spanQs}&group=1&fees=1`;
     const response = await fetch(url, { headers: hop.headers });
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);
@@ -227,7 +230,7 @@ export async function readSparkTimeline(sp: URLSearchParams, hop: SsrHop): Promi
   }
 
   const recentQs = recent ? `&recent=${encodeURIComponent(recent)}` : "";
-  const url = `${hop.baseUrl}/api/spark/timeline?wallet=${encodeURIComponent(wallet)}${recentQs}${spanQs}`;
+  const url = `${hop.baseUrl}/api/spark/timeline?wallet=${encodeURIComponent(wallet)}${recentQs}${spanQs}&fees=1`;
   const response = await fetch(url, { headers: hop.headers });
   if (!response.ok) {
     console.error(`Backend API error: ${response.status} ${response.statusText}`);
@@ -258,6 +261,7 @@ export const readSparkPlace = (sp: URLSearchParams, hop: SsrHop, opening = false
   readAaveFamilyPlace<MvRow>(
     {
       path: "/api/spark/timeline/place",
+      key: { fees: "1" },
       hidden: hiddenAddresses,
       rowTokens: sparkRowTokens,
       resolve: (addresses) => resolveErc20Meta(addresses),
@@ -279,7 +283,7 @@ export async function readSparkOpeningBalance(sp: URLSearchParams, hop: SsrHop):
   if (!wallet) return proxyFail(400, { error: "wallet is required" });
   if (!cutoffBlock) return proxyFail(400, { error: "cutoffBlock is required" });
 
-  const qs = new URLSearchParams({ wallet, cutoffBlock });
+  const qs = new URLSearchParams({ wallet, cutoffBlock, fees: "1" });
   const response = await fetch(`${hop.baseUrl}/api/spark/timeline/summary?${qs.toString()}`, {
     headers: hop.headers,
   });

@@ -28,9 +28,10 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
+import { getEventActionKey } from "@/lib/shared/event-filter-helpers";
 import { renderRunFolders } from "@/lib/shared/run-folders";
 import { rowAmount, sumBySymbol } from "@/lib/shared/run-aggregates";
-import { AAVE_FAMILY_FOLDER_REGISTER } from "@/lib/shared/aave-family-folders";
+import { AAVE_FAMILY_FOLDER_REGISTER, LIQUIDATION_FEE } from "@/lib/shared/aave-family-folders";
 
 /** How a folder the INDEX served draws on this family — label, tone, spine
  *  glyph, corner mark. Shared with SparkLend, an Aave V3 fork the index
@@ -120,22 +121,19 @@ export const AAVE_V3_TIMELINE_RUNS: TimelineRunSpec[] = [
     render: (run, meta) =>
       renderRunFolders(run, meta, (events, folder) => {
         const moves = events.filter(isAaveV3Event);
-        const received = sumBySymbol(
-          moves
-            .filter((e) => e.context.data.eventType === "transfer_in")
-            .map((e) => ({
-              symbol: e.context.data.reserveSymbol,
-              amount: rowAmount(e.context.data.amount, e.context.data.origin?.amount, e.flows?.[0]),
-            })),
-        );
-        const sent = sumBySymbol(
-          moves
-            .filter((e) => e.context.data.eventType === "transfer_out")
-            .map((e) => ({
-              symbol: e.context.data.reserveSymbol,
-              amount: rowAmount(e.context.data.amount, e.context.data.origin?.amount, e.flows?.[0]),
-            })),
-        );
+        const sums = (kind: string) =>
+          sumBySymbol(
+            moves
+              .filter((e) => getEventActionKey(e) === kind)
+              .map((e) => ({
+                symbol: e.context.data.reserveSymbol,
+                amount: rowAmount(e.context.data.amount, e.context.data.origin?.amount, e.flows?.[0]),
+              })),
+          );
+        const received = sums("transfer_in");
+        const sent = sums("transfer_out");
+        const fees = sums(LIQUIDATION_FEE.key);
+        const feeCount = moves.filter((e) => getEventActionKey(e) === LIQUIDATION_FEE.key).length;
         const aggregates: RunAggregate[] = [
           ...[...received].map(([symbol, sum]) => ({
             verb: "Received",
@@ -144,12 +142,23 @@ export const AAVE_V3_TIMELINE_RUNS: TimelineRunSpec[] = [
             provWhat: "aTokens transferred in",
           })),
           ...[...sent].map(([symbol, sum]) => ({ verb: "Sent", ...sum, symbol, provWhat: "aTokens transferred out" })),
+          ...[...fees].map(([symbol, sum]) => ({
+            verb: "Sent as liquidation fee",
+            ...sum,
+            symbol,
+            provWhat: "aTokens transferred to the treasury",
+          })),
         ];
         return (
           <TimelineRunCard
             key={folder.key}
             count={events.length}
             memberNoun="transfer"
+            named={{
+              n: events.length - feeCount,
+              also: { n: feeCount, noun: LIQUIDATION_FEE.noun },
+              other: 0,
+            }}
             aggregates={aggregates}
             tone="neutral"
             spineIcon="custody"
