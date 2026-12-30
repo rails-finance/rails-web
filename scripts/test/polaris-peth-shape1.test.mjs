@@ -85,6 +85,8 @@ const beforeNames = (s) =>
     .replace(/(?:<!-- -->)? <svg\b[^>]*data-out-arrow=""[^>]*>.*?<\/svg>/g, " ↗")
     // An amount named ETH draws ETH's mark, where it drew WETH's (28 Dec 2026).
     .replaceAll("/icons/tokens/eth.png", "/icons/tokens/weth.png")
+    // A mark whose file fails keeps its square (ui-jobs 1306).
+    .replaceAll("block aspect-square min-h-0 shrink sm:shrink-0 rounded-full", "block shrink sm:shrink-0 rounded-full")
     // An asset's popover button names what it opens (28 Dec 2026).
     .replaceAll(' aria-haspopup="dialog"', "")
     // A control's hover took the page buttons' fill (ui-jobs 1227).

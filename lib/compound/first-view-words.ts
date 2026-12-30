@@ -1,6 +1,8 @@
 // The words of a Compound V3 account's position overview (the first view):
 // one Comet, one base asset lent or borrowed, collateral that earns nothing.
 
+import { LIQUIDATION_WORDS } from "@/lib/shared/liquidation-words";
+
 export const COMPOUND_FIRST_VIEW = {
   protocolTip:
     "Compound V3 lends one base asset in each market (a Comet). An account either lends the base and earns interest, or borrows it against collateral, which earns nothing.",
@@ -66,9 +68,6 @@ export const COMPOUND_FIRST_VIEW = {
   seizedTip: "The collateral the account's absorptions took.",
   cleared: "Debt cleared",
   clearedTip: "The borrow balance the account's absorptions cleared.",
-  endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
-  liquidatedOn: (date: string) => `It was last liquidated on ${date}.`,
-  liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
-  liquidatedBefore: (date: string) => `It was liquidated on ${date}, before it last started from nothing.`,
+  ...LIQUIDATION_WORDS,
   unread: "The page has not read the account's whole history, so this figure is not shown.",
 } as const;

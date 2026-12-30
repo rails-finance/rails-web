@@ -83,6 +83,7 @@ import {
 } from "@/components/protocol/aave-v3/aave-family-cells";
 import type { AaveV3EventBody } from "@/components/protocol/aave-v3/aave-v3-ct-event-detail";
 import { findReserve, legHeld } from "@/lib/aave-v3/position-state";
+import { opensLane } from "@/lib/aave-family/lane-rows";
 import { useSparkEventState } from "./use-spark-event-state";
 import { useLanesBefore } from "@/components/protocol/aave-v3/use-lanes-before";
 
@@ -113,12 +114,6 @@ export interface SparkEventDetailProps {
 const INTEREST_FLOOR = 0.000001;
 
 const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Number(human)));
-
-/** A row whose balance before is exactly zero opens the lane: "before" reads
- *  0, not the after − change float residue (0xf00a…c853's first supply read
- *  0.00000000000000022 wstETH; the spToken's balanceOf at the block before is
- *  0). */
-const opensLane = (before: string | undefined): boolean => before != null && before !== "" && Number(before) === 0;
 
 /** The after-balance USD chip payload — after × the reserve's captured
  *  at-block oracle price (spark_historic_prices, mig 092: SparkLend's own
@@ -303,6 +298,7 @@ export function useSparkEventBody({
             ctx.origin?.liquidatedCollateralAmount,
           ),
           beforeProv: beforeProv(collSym, "supply"),
+          before: ctx.supplyBefore,
         }),
         interestSincePrevious: interestOf(collSym, "supply"),
       },
@@ -325,6 +321,7 @@ export function useSparkEventBody({
           change: ctx.debtDelta,
           changeProv: debtRepaidProv(ctx.reserveSymbol, coords, ctx.raw?.debtToCover, ctx.origin?.debtToCover),
           beforeProv: beforeProv(ctx.reserveSymbol, "debt"),
+          before: ctx.debtBefore,
         }),
         interestSincePrevious: interestOf(ctx.reserveSymbol, "debt"),
       },
@@ -353,6 +350,7 @@ export function useSparkEventBody({
             ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords, ctx)
             : assetsDeltaProv(ctx.reserveSymbol, "supply", coords, ctx.raw?.amount, ctx.origin?.amount),
           beforeProv: beforeProv(ctx.reserveSymbol, "supply"),
+          before: ctx.supplyBefore,
           opening: opensLane(ctx.supplyBefore),
         }),
         interestSincePrevious: interestOf(ctx.reserveSymbol, "supply"),
@@ -376,6 +374,7 @@ export function useSparkEventBody({
           change: ctx.assetsDelta,
           changeProv: assetsDeltaProv(ctx.reserveSymbol, "debt", coords, ctx.raw?.amount, ctx.origin?.amount),
           beforeProv: beforeProv(ctx.reserveSymbol, "debt"),
+          before: ctx.debtBefore,
           opening: opensLane(ctx.debtBefore),
         }),
         interestSincePrevious: interestOf(ctx.reserveSymbol, "debt"),

@@ -21,6 +21,7 @@ import { formatDate } from "@/lib/date";
 import { AmountText } from "@/components/shared/amount-text";
 import { MOONWELL_WORDS, positionWords } from "@/lib/moonwell/event-templates";
 import { positionNodes } from "@/lib/moonwell/position-nodes";
+import { moonwellGapNodes } from "@/components/protocol/moonwell/moonwell-account-notice";
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
@@ -73,6 +74,7 @@ export function MoonwellPositionExplanation({
   const unentered = supplied.filter((m) => !m.entered);
   const borrowed = chain.markets.filter((m) => m.borrowUnderlying > 0);
   const hasDebt = borrowed.length > 0;
+  const short = chain.shortfallUsd ?? 0;
   // Credit remaining as Moonwell's docs state it: (limit − debt) ÷ limit.
   const credit = creditRemainingShare(chain.collateralCapacityUsd, chain.debtValueUsd);
 
@@ -116,16 +118,18 @@ export function MoonwellPositionExplanation({
     );
 
   if (hasDebt) {
-    add(
-      "risk",
-      "verdict",
-      chain.shortfallUsd > 0
-        ? positionNodes("shortfall", { shortfall_usd: <H>{formatUsd(chain.shortfallUsd)}</H> })
-        : positionNodes("capacity", { liquidity_usd: <H>{formatUsd(chain.liquidityUsd)}</H> }),
-    );
+    if (chain.gap) add("risk", "gap", moonwellGapNodes(chain.gap));
+    if (chain.liquidityUsd != null)
+      add(
+        "risk",
+        "verdict",
+        short > 0
+          ? positionNodes("shortfall", { shortfall_usd: <H>{formatUsd(short)}</H> })
+          : positionNodes("capacity", { liquidity_usd: <H>{formatUsd(chain.liquidityUsd)}</H> }),
+      );
     // In shortfall: who can act and for what (ui-jobs 908). The stale stub
     // carries a close factor and incentive of 0, which are not stated.
-    if (chain.shortfallUsd > 0) {
+    if (short > 0) {
       const next = liquidationNext({
         who: "not_borrower",
         repay: "close_factor",
@@ -189,7 +193,7 @@ export function MoonwellPositionExplanation({
   // Subject-first status lead: a one-sentence verdict ending in a period; the
   // bullets give its figures. Keyed on the resulting state.
   const lead = hasDebt
-    ? chain.shortfallUsd > 0
+    ? short > 0
       ? positionNodes("lead_shortfall")
       : credit != null
         ? positionNodes("lead_debt", { credit: <H>{creditRemainingText(credit)}</H> })

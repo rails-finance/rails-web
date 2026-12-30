@@ -213,7 +213,8 @@ export function AaveV4FirstView({
       // A debt its owner repaid did not end in the last liquidation.
       owes: owes || !known || !endedDebt,
       everLiquidated: spoke.wasLiquidated,
-      liquidationCount: spoke.liquidationCount,
+      // Counted over the events the page holds.
+      liquidationCount: historyComplete ? spoke.liquidationCount : null,
       liquidations,
       outcomeLiquidated: r.liquidated,
     },

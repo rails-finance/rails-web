@@ -23,12 +23,12 @@ import type {
 } from "@/lib/shared/types/event-shape";
 import { AAVE_V3_SWAP_LABELS } from "@/lib/aave-v3/swap-kinds";
 import type { CowSwapFigures, CowSwapView } from "@/lib/cow/surplus";
-import { resolveV3Tokens, scaleV3, flowV3, type V3TokenMeta } from "@/lib/sources/chain/aave-v3-tokens";
+import { resolveV3Tokens, flowV3, type V3TokenMeta } from "@/lib/sources/chain/aave-v3-tokens";
 
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { withEntry } from "@/lib/shared/tx-entry";
-import { shiftDecimal } from "@/lib/utils/format";
+import { formatUnitsExact, shiftDecimal } from "@/lib/utils/format";
 
 export interface AaveV3TimelineResult {
   wallet: string;
@@ -194,10 +194,10 @@ function hexFromBytea(v: Buffer | string): string {
   return `0x${v.toString("hex")}`;
 }
 
-// Scale a raw NUMERIC string by a reserve's decimals → display string.
+// A raw NUMERIC string at a reserve's decimals, every digit kept.
 function amt(raw: string | null, meta: V3TokenMeta | undefined): string | undefined {
   if (raw == null || meta == null) return undefined;
-  return String(scaleV3(BigInt(raw), meta.decimals));
+  return formatUnitsExact(raw, meta.decimals);
 }
 
 // Raw-integer passthrough for ctx.raw: the MV columns are pg NUMERIC(78,0) and
@@ -261,13 +261,13 @@ function laneOf(
     : { before: r.debt_before ?? null, after: r.debt_after ?? null, chain: false };
 }
 
-/** Interest since the previous move, scaled for display; undefined where it is
+/** Interest since the previous move, every digit kept; undefined where it is
  *  zero or a rounding unit below (a V3.5 rounding change can leave −1). */
 function interestOf(raw: string | null | undefined, meta: V3TokenMeta | undefined): string | undefined {
   if (raw == null || meta == null) return undefined;
   const v = BigInt(String(raw).split(".")[0]);
   if (v >= BigInt(-1) && v <= BigInt(0)) return undefined;
-  return String(scaleV3(v, meta.decimals));
+  return formatUnitsExact(String(v), meta.decimals);
 }
 
 /** Origin envelope for a value that IS one decoded Pool log param: the

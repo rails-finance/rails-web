@@ -62,7 +62,10 @@ export function ChangeSwapValue({
         e.stopPropagation();
         setSwapped((v) => !v);
       }}
-      onKeyDown={(e) => e.stopPropagation()}
+      // The keys that press it stay with it; Escape goes on to the receipt a face opened.
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+      }}
       className={`cursor-pointer rounded-sm border-b border-dotted border-rb-400 tabular-nums leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-rb-500 ${
         className
       }`}

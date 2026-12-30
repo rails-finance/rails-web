@@ -30,7 +30,6 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import {
-  ctokenUnpriced,
   ctokenClosedFigures,
   ctokenClosedOn,
   ctokenLifeRead,
@@ -41,6 +40,7 @@ import {
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { computeMoonwellCardCaptions, type MoonwellCardCaptions } from "@/lib/moonwell/economics";
+import { gapShort } from "@/lib/moonwell/credit-gap";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import { MOONWELL_FIRST_VIEW as W } from "@/lib/moonwell/first-view-words";
 import {
@@ -195,7 +195,9 @@ export function MoonwellFirstView({
     flows: { read: flows.read, timeline: flows.timeline, ...(last ? { from: last.from } : {}) },
   });
   const chain = moonwellLiveAnswer(live);
-  const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
+  // The sides the read's totals cannot state: a market with no price, or none read.
+  const unpriced = chain ? { held: chain.collateralValueUsd == null, owed: chain.debtValueUsd == null } : undefined;
+  const gap = chain?.gap;
   const life = useMemo(() => ctokenLife(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const note = liquidationNote(
@@ -236,11 +238,11 @@ export function MoonwellFirstView({
           protocol: { icon: "moonwell", name: "Moonwell" },
           chain: chain
             ? {
-                totalCollateralUsd: chain.collateralValueUsd,
-                totalDebtUsd: chain.debtValueUsd,
+                totalCollateralUsd: chain.collateralValueUsd ?? 0,
+                totalDebtUsd: chain.debtValueUsd ?? 0,
                 avgLiquidationThreshold:
-                  !unpriced?.held && chain.collateralValueUsd > 0
-                    ? chain.collateralCapacityUsd / chain.collateralValueUsd
+                  chain.collateralCapacityUsd != null && (chain.collateralValueUsd ?? 0) > 0
+                    ? chain.collateralCapacityUsd / chain.collateralValueUsd!
                     : 0,
                 blockNumber: chain.blockNumber,
                 head: chain.head,
@@ -255,7 +257,14 @@ export function MoonwellFirstView({
             debt,
             info: stampServerRead(dep.card.debt(debt, dep.market(debt.market, debt.symbol)), serverReadOf(chain)),
           })),
-          why: () => (chain && !(chain.collateralCapacityUsd > 0) ? NO_FIGURE_WHY.nothingCounts : undefined),
+          why: (id) =>
+            gap
+              ? id === "borrow-rate" && gap.kind === "error"
+                ? undefined
+                : gapShort(gap)
+              : chain && !((chain.collateralCapacityUsd ?? 0) > 0)
+                ? NO_FIGURE_WHY.nothingCounts
+                : undefined,
           limitInfo,
           figures: FIGURES,
           said: saidSides(v, card),

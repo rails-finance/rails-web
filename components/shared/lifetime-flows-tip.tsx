@@ -307,12 +307,12 @@ export function FlowPanelShell({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [phone]);
 
-  // Escape closes it and returns focus to its segment. While the provenance
-  // inspector is armed, Escape is the inspector's (its receipt, then the mode).
+  // Escape closes it and returns focus to its segment, after a receipt opened
+  // from it and before the inspector turns off.
   useEffect(() => {
     if (phone) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || provInspector.getArmed()) return;
+      if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin()) return;
       e.preventDefault();
       const a = latest.current.anchor();
       latest.current.onClose();
