@@ -17,7 +17,9 @@ import { priceOperand } from "@/lib/shared/price-operand";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
+import { V1_TROVE_NOTES } from "./receipt-notes";
 import { ratioConstantProv } from "./position-provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { priceCell } from "@/lib/shared/sheet-usd-rows";
@@ -285,6 +287,7 @@ export const liqPremiumProv = (
 export const positionCollateralProv = (atBlockNum?: number): Provenance => ({
   kind: "chain",
   pclass: "emitted",
+  words: TROVE_NOTES.collateralLogged,
   summary: `ETH collateral the Trove currently holds — the latest absolute balance the TroveManager emitted for this borrower${atBlockNum ? ` at block ${atBlockNum}` : ""}. Emitted whole.`,
   contract: TROVE_MANAGER,
   via: `${LIQUITY_V1_VIA} · latest TroveUpdated log · _coll · ÷10^18`,
@@ -293,7 +296,8 @@ export const positionCollateralProv = (atBlockNum?: number): Provenance => ({
 export const positionDebtProv = (atBlockNum?: number): Provenance => ({
   kind: "chain",
   pclass: "emitted",
-  summary: `LUSD debt the Trove currently owes — the latest absolute debt the TroveManager emitted for this borrower${atBlockNum ? ` at block ${atBlockNum}` : ""}. Interest-free, so this is the exact obligation, not a principal approximation.`,
+  words: V1_TROVE_NOTES.debtLogged,
+  summary: `LUSD debt the Trove currently owes — the latest absolute debt the TroveManager emitted for this borrower${atBlockNum ? ` at block ${atBlockNum}` : ""}.`,
   contract: TROVE_MANAGER,
   via: `${LIQUITY_V1_VIA} · latest TroveUpdated log · _debt · ÷10^18`,
 });
@@ -310,6 +314,7 @@ export const positionDebtProv = (atBlockNum?: number): Provenance => ({
 export const peakCollateralProv = (): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: V1_TROVE_NOTES.peakCollateral,
   summary:
     "The highest ETH collateral this Trove life recorded — the largest of the absolute balances the TroveManager emitted across the life's TroveUpdated events. Its own lifetime maximum: the debt peak beside it can come from a different moment.",
   contract: TROVE_MANAGER,
@@ -319,6 +324,7 @@ export const peakCollateralProv = (): Provenance => ({
 export const peakDebtProv = (): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: V1_TROVE_NOTES.peakDebt,
   summary:
     "The highest LUSD debt this Trove life recorded — the largest of the absolute debts the TroveManager emitted across the life's TroveUpdated events. Interest-free, so every candidate is an exact obligation; its own lifetime maximum, from whichever moment the debt peaked.",
   contract: TROVE_MANAGER,
@@ -347,6 +353,7 @@ export const eventPriceProv = (coords: LiquityV1Coords, priceUsd: number): Prove
         ? `Re-run the PriceFeed.lastGoodPrice eth_call at block ${coords.blockNumber} against an archive node`
         : "Re-run the PriceFeed.lastGoodPrice eth_call against an archive node",
   },
+  words: V1_TROVE_NOTES.ethPriceAtEvent,
   summary: `ETH price at this event's block — Liquity V1's PriceFeed.lastGoodPrice (Chainlink, with Tellor as fallback) read at the end of the block. The TroveManager and BorrowerOperations value collateral at this price.`,
   contract: { name: "Liquity V1 PriceFeed", address: LIQUITY_V1_ADDRESSES.PRICE_FEED },
   via: "PriceFeed.lastGoodPrice eth_call at the event's block · ÷10^18",
@@ -442,7 +449,7 @@ export const lusdReceivedProv = (coords: LiquityV1Coords, amount: string, split?
     ...(split
       ? [
           {
-            label: "debt added",
+            label: "added debt",
             value: opVal(split.debtAdded),
             kind: "chain-derived" as const,
             pclass: "indexed" as const,
@@ -656,6 +663,14 @@ export const redemptionNetProv = (
   ],
 });
 
+/** The reserve a Trove opens with, which a close or a full redemption burns. */
+const RESERVE_ROW: ProvInput = {
+  label: "liquidation reserve",
+  value: "200 LUSD",
+  kind: "chain",
+  note: "LUSD_GAS_COMPENSATION, minted to the GasPool",
+};
+
 /** What a close took from the owner's wallet: the debt less the reserve. */
 export const closeRepaidProv = (coords: LiquityV1Coords, debtBefore: string): Provenance => ({
   kind: "chain-derived",
@@ -665,7 +680,11 @@ export const closeRepaidProv = (coords: LiquityV1Coords, debtBefore: string): Pr
     "LUSD the owner repaid to close — the Trove's debt less the 200 LUSD liquidation reserve, which the GasPool burns in the same transaction (BorrowerOperations.closeTrove).",
   contract: BORROWER_OPS,
   formula: "debt before − 200 LUSD reserve",
-  inputs: [{ label: "debt before", value: debtBefore, kind: "chain", pclass: "emitted" }, ...eventInputs(coords)],
+  inputs: [
+    { label: "debt before", value: debtBefore, kind: "chain", pclass: "emitted" },
+    RESERVE_ROW,
+    ...eventInputs(coords),
+  ],
 });
 
 /** LUSD the owner received on an open or a draw, from the indexed row: the
@@ -682,10 +701,10 @@ export const drawReceivedProv = (
     : "LUSD the owner received — the debt the draw added, less the one-time borrowing fee, which stays in the Trove's debt.",
   contract: BORROWER_OPS,
   via: `${LIQUITY_V1_VIA} · TroveUpdated Δ_debt − LUSDBorrowingFeePaid._LUSDFee${v.open ? " − 200" : ""} · ÷10^18`,
-  formula: v.open ? "debt added − borrowing fee − 200 LUSD reserve" : "debt added − borrowing fee",
+  formula: v.open ? "added debt − borrowing fee − 200 LUSD reserve" : "added debt − borrowing fee",
   inputs: [
     {
-      label: "debt added",
+      label: "added debt",
       value: opVal(v.debtAdded),
       kind: "chain-derived",
       pclass: "indexed",
@@ -698,16 +717,7 @@ export const drawReceivedProv = (
       pclass: "emitted",
       note: "LUSDBorrowingFeePaid _LUSDFee",
     },
-    ...(v.open
-      ? [
-          {
-            label: "gas compensation",
-            value: "200",
-            kind: "chain" as const,
-            note: "LUSD_GAS_COMPENSATION, the reserve minted to the GasPool",
-          },
-        ]
-      : []),
+    ...(v.open ? [RESERVE_ROW] : []),
     ...eventInputs(coords),
   ],
 });
@@ -737,6 +747,7 @@ export const surplusClaimableProv = (s: {
 }): Provenance => ({
   kind: "chain",
   pclass: "state",
+  words: s.claimed ? V1_TROVE_NOTES.surplusClaimed : V1_TROVE_NOTES.surplus,
   summary: s.claimed
     ? "Surplus claimed — the ETH this Trove's closing left in the CollSurplusPool, which the owner has since claimed through BorrowerOperations.claimCollateral()."
     : "Claimable collateral — the ETH left over when this Trove closed, held in the CollSurplusPool until the owner claims it through BorrowerOperations.claimCollateral().",
@@ -753,12 +764,13 @@ export const surplusClaimableProv = (s: {
 export const surplusUsdProv = (claimable: number, priceUsd: number, stale = false): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
+  words: stale ? V1_TROVE_NOTES.surplusUsdStored : V1_TROVE_NOTES.surplusUsd,
   summary: stale
     ? "Claimable collateral in USD — the ETH still claimable times the PriceFeed's lastGoodPrice (the fetchPrice simulation failed), as the rows show them, to the cent."
     : "Claimable collateral in USD — the ETH still claimable times the PriceFeed price now, as the rows show them, to the cent.",
   formula: "claimable ETH × price",
   inputs: [
-    { label: "claimable", value: `${amountText(claimable)} ETH`, kind: "chain", pclass: "state" },
+    { label: "claimable ETH", value: `${amountText(claimable)} ETH`, kind: "chain", pclass: "state" },
     {
       label: "price",
       value: priceText(priceUsd),
@@ -799,7 +811,7 @@ export const redemptionDebtSplitProv = (debtBefore: string): Provenance => ({
   summary:
     "Debt cancelled — a full redemption's debt in two parts: the redeemer's LUSD paid for all of it except the last 200 LUSD, the liquidation reserve, which the GasPool burned (TroveManager._redeemCloseTrove).",
   formula: "debt before − 200 LUSD reserve",
-  inputs: [{ label: "debt before", value: debtBefore, kind: "chain", pclass: "emitted" }],
+  inputs: [{ label: "debt before", value: debtBefore, kind: "chain", pclass: "emitted" }, RESERVE_ROW],
 });
 
 /** The ETH price at which the Trove's ratio meets the 110% minimum. */
@@ -837,27 +849,39 @@ export const sheetToMinimumProv = (debt: string, minimum: string): Provenance =>
   ],
 });
 
+/** A level on either side of the event, as the sheet states it. */
+export interface Across {
+  after: string;
+  before: string;
+}
+
 /** A level's change across the event, measured against the Trove's state
  *  before it. */
-const acrossProv = (what: string, formula: string): Provenance => ({
+const acrossProv = (what: string, level: string, v: Across): Provenance => ({
   kind: "derived",
   summary: `${what} — the figure after this event less the figure before it, with the Trove's state before this event as the previous event left it.`,
-  formula,
+  formula: `${level} after − ${level} before`,
+  inputs: [
+    { label: `${level} after`, value: v.after, kind: "chain-derived" },
+    { label: `${level} before`, value: v.before, kind: "chain-derived" },
+  ],
 });
 
-export const sheetRatioChangeProv = (): Provenance =>
-  acrossProv(
-    "Collateral ratio change across this event, in percentage points, both at this block's price",
-    "ratio after − ratio before",
-  );
-export const sheetLiqPriceChangeProv = (): Provenance =>
-  acrossProv("Liquidation price change across this event", "price after − price before");
-export const sheetToMinimumChangeProv = (): Provenance =>
-  acrossProv("Change in the LUSD above the minimum debt across this event", "debt above the minimum after − before");
+export const sheetRatioChangeProv = (v: Across): Provenance =>
+  acrossProv("Collateral ratio change across this event, in percentage points, both at this block's price", "ratio", v);
+export const sheetLiqPriceChangeProv = (v: Across): Provenance =>
+  acrossProv("Liquidation price change across this event", "liquidation price", v);
+export const sheetToMinimumChangeProv = (v: Across): Provenance =>
+  acrossProv("Change in the LUSD above the minimum debt across this event", "debt above the minimum", v);
 
-export const minimumRatioProv = (): Provenance => ratioConstantProv("Minimum collateral ratio (MCR), 110%", "MCR");
+export const minimumRatioProv = (): Provenance =>
+  ratioConstantProv("Minimum collateral ratio (MCR), 110%", "MCR", V1_TROVE_NOTES.minimumRatio);
 export const recoveryRatioProv = (): Provenance =>
-  ratioConstantProv("Critical collateral ratio (CCR), 150%, the system ratio below which Recovery Mode starts", "CCR");
+  ratioConstantProv(
+    "Critical collateral ratio (CCR), 150%, the system ratio below which Recovery Mode starts",
+    "CCR",
+    V1_TROVE_NOTES.criticalRatio,
+  );
 
 /** ETH's dollars on the V1 sheet (ui-jobs 743): the amount × the PriceFeed's
  *  price as shown, named at the event's block, to the cent. */
