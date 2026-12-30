@@ -147,6 +147,10 @@ export interface SheetSide {
   /** The page does not hold every event before this one, so `repaid` may miss
    *  some. */
   repaidShort?: boolean;
+  /** The block this side's figures share with another of the position's
+   *  events. `whole`: they are the block's, before it and after it, where the
+   *  event's log states no balance; else the event's own. */
+  ofBlock?: { block: string; whole: boolean };
   /** The side's total after the event, in dollars; `none` names why there is
    *  none (`SHEET_NO_USD` where the family states no dollar). */
   total: SheetFigure | { none: string };
@@ -245,6 +249,9 @@ export interface EventSheet {
   /** The account's events in the transaction the figures are for, where they
    *  are more than one (`wholeTransaction`). */
   txEvents?: number;
+  /** Risk and Limits stand after the event's block, which holds more than one
+   *  of the position's events. */
+  levelsOf?: "block";
   panels: SheetPanel[];
   /** Lines under Risk and Limits (the gas compensation escrow). */
   footnotes?: SheetFootnote[];
@@ -279,6 +286,14 @@ export const TX_SHEET_WORDS = {
   before: "Before this transaction",
   after: "After this transaction",
   untouched: "Not changed by this transaction",
+};
+
+/** The same names over figures read around a block that holds more than one of
+ *  the position's events. */
+export const BLOCK_SHEET_WORDS = {
+  before: "Before this block",
+  after: "After this block",
+  untouched: "Not changed in this block",
 };
 
 /** A sheet whose figures are its whole transaction's, named so where `events`
@@ -564,7 +579,8 @@ function SidePanel({
   s: SheetSide;
   breakdown: boolean;
   col: SheetCol;
-  /** What the figures are for: the event, or its whole transaction. */
+  /** What the figures are for: the event, its whole transaction or its whole
+   *  block. */
   it: string;
   /** At the heading's right end. */
   end?: ReactNode;
@@ -990,7 +1006,7 @@ export function EventSheetView({
             s={s}
             breakdown={on}
             col={col}
-            it={it}
+            it={s.ofBlock?.whole ? "block" : it}
             end={part && i === 0 ? columnSwitch : null}
           />
         ))}
@@ -998,7 +1014,7 @@ export function EventSheetView({
           // A lone panel takes the sheet's width, as its sides do.
           <div className={`grid grid-cols-1 gap-2.5${panels.length > 1 ? " @md:grid-cols-2" : ""}`}>
             {panels.map((p) => (
-              <StatPanel key={p.panel} p={p} breakdown={on} it={it} />
+              <StatPanel key={p.panel} p={p} breakdown={on} it={sheet.levelsOf ?? it} />
             ))}
           </div>
         )}

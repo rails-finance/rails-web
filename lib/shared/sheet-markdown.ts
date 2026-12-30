@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import {
+  BLOCK_SHEET_WORDS,
   SHEET_WORDS,
   TX_SHEET_WORDS,
   type EventSheet,
@@ -73,25 +74,37 @@ function stats(rows: SheetStat[]): string[] {
 const PANEL = { risk: "Risk", limits: "Limits", "to-date": "To date" } as const;
 
 /** What the carry-forward rows' names mean, for a reader without the page. */
-const legend = (last: boolean, tx: boolean): string =>
-  `${last ? `${SHEET_WORDS.last} is the balance once the previous event had run. ` : ""}${tx ? TX_SHEET_WORDS.before : SHEET_WORDS.before} is the balance just before ${tx ? "the whole transaction" : "this one"}, and ${tx ? TX_SHEET_WORDS.after : SHEET_WORDS.after} the balance just after it.${tx ? " The transaction holds more than one of the account's events." : ""} The lines between them are what changed.`;
+function legend({ sides, txEvents }: EventSheet): string {
+  const shown = sides.filter((s) => s.before);
+  const last = sides.some((s) => s.carry.some((r) => r.key === "last"));
+  const events = shown.some((s) => !s.ofBlock?.whole);
+  const block = shown.some((s) => s.ofBlock?.whole);
+  const names = txEvents ? TX_SHEET_WORDS : SHEET_WORDS;
+  return [
+    last && `${SHEET_WORDS.last} is the balance once the previous event had run.`,
+    events &&
+      `${names.before} is the balance just before ${txEvents ? "the whole transaction" : "this one"}, and ${names.after} the balance just after it.`,
+    events && txEvents && "The transaction holds more than one of the account's events.",
+    block &&
+      `${BLOCK_SHEET_WORDS.before} is the balance just before the whole block, and ${BLOCK_SHEET_WORDS.after} the balance just after it. The block holds more than one of the position's events.`,
+    "The lines between them are what changed.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** The sheet's sides, then its panels, each under its name. */
 export function sheetMarkdown(sheet: EventSheet): string[] {
   const out: string[] = [];
   const block = (name: string, lines: string[]) => lines.length > 0 && out.push(`### ${name}`, "", ...lines, "");
-  if (sheet.sides.some((s) => s.before))
-    out.push(
-      legend(
-        sheet.sides.some((s) => s.carry.some((r) => r.key === "last")),
-        !!sheet.txEvents,
-      ),
-      "",
-    );
-  const levels = sheet.panels.filter((p) => p.panel !== "to-date").map((p) => p.name ?? PANEL[p.panel]);
+  if (sheet.sides.some((s) => s.before)) out.push(legend(sheet), "");
+  const levels = sheet.panels.filter((p) => p.panel !== "to-date");
+  const named = (name: (p: (typeof levels)[number]) => string) => levels.map(name).join(" and ");
   if (levels.length)
     out.push(
-      `The figures under ${levels.join(" and ")} stand after this ${sheet.txEvents ? "transaction" : "event"}.`,
+      sheet.levelsOf
+        ? `${named((p) => PANEL[p.panel])} stand after the whole block, which holds more than one of the position's events.`
+        : `The figures under ${named((p) => p.name ?? PANEL[p.panel])} stand after this ${sheet.txEvents ? "transaction" : "event"}.`,
       "",
     );
   for (const s of sheet.sides) {

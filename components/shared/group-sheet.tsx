@@ -379,6 +379,13 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
     const whose = (x: SheetSide | undefined) => x?.movedOnly?.owner;
     if (memberSides.length > 1 && memberSides.some((x) => whose(x) !== whose(lastSide) || x?.movedOnly?.owner === null))
       return null;
+    // A side that is its whole block's holds what the block's other members moved.
+    const repeats = (x: SheetSide | undefined, i: number) =>
+      x?.ofBlock?.whole &&
+      memberSides.some(
+        (y, j) => j !== i && y?.ofBlock?.block === x.ofBlock!.block && (sheets[i]!.tx == null || txOf[i] !== txOf[j]),
+      );
+    if (memberSides.some(repeats)) return null;
     // The member each transaction's row is taken from, and the numbers of all
     // that moved it.
     const from = new Map<string, { i: number; own: boolean; numbers: number[] }>();

@@ -1,0 +1,145 @@
+// Run by scripts/test/llamalend-one-block.test.mjs through tsx: what the page
+// prints for made-up events of one LlamaLend position that share a block.
+// Prints JSON.
+import * as React from "react";
+
+globalThis.React = React;
+const { llamalendSheet } = await import("@/components/protocol/llamalend/llamalend-sheet");
+const { llamalendBlockPlaces, llamalendEventFigures, llamalendPreviousStatedMap } = await import(
+  "@/lib/llamalend/event-figures"
+);
+const { sheetMarkdown } = await import("@/lib/shared/sheet-markdown");
+const { mergeGroupSheet } = await import("@/components/shared/group-sheet");
+
+const wei = (x) => (BigInt(Math.round(x * 1e6)) * 10n ** 12n).toString();
+const BLOCK = 24_000_000;
+const row = (id, block, over) => ({
+  id,
+  blockNumber: block,
+  timestamp: 1_760_000_000 + (block - BLOCK) * 12,
+  context: {
+    data: {
+      ...{ eventType: "borrow", role: "borrower", controller: `0x${"c".repeat(40)}` },
+      ...{ collateralSymbol: "WETH", collateralDecimals: 18, borrowedSymbol: "crvUSD", borrowedDecimals: 18 },
+      ...{ borrowedIsCrvusd: true, ...over },
+    },
+  },
+});
+const at = (block, coll, debt, conv = 0) => ({
+  ...{ block, hasLoan: debt > 0, collateralRaw: wei(coll), convertedRaw: wei(conv), debtRaw: wei(debt) },
+  ...{ n1: "1", n2: "10", healthRaw: wei(1), pUpRaw: wei(1500), pDownRaw: wei(1400) },
+  ...{ liquidationDiscountRaw: "60000000000000000", priceOracleRaw: wei(2000), basePriceRaw: wei(2000) },
+});
+const amounts = (coll, collAfter, debt, debtAfter) => ({
+  collateralDelta: String(coll),
+  debtDelta: String(debt),
+  ...(collAfter == null ? {} : { collateralAfter: String(collAfter) }),
+  ...(debtAfter == null ? {} : { debtAfter: String(debtAfter) }),
+});
+const opened = row("opened", BLOCK - 7200, amounts(100, 100, 990, 990));
+const adds = row("adds", BLOCK, amounts(10, 110, 500, 1500));
+const repays = row("repays", BLOCK, { eventType: "repay", ...amounts(-5, 105, -200, 1300) });
+
+const text = (f) => (f == null ? null : "text" in f ? f.text : f.none);
+const lines = (s) => ({
+  rows: [...s.carry, ...(s.before ? [s.before] : []), ...s.rows].map((r) => [
+    r.label,
+    text(r.amount),
+    r.usd ? text(r.usd) : null,
+  ]),
+  end: [s.after ?? "After this event", text(s.totalAmount), text(s.total)],
+  receipts: [...s.carry, s.before, ...s.rows, { amount: s.totalAmount }].map((r) => r?.amount?.value ?? null),
+  formulas: [...s.carry, s.before].map((r) => r?.amount?.info.formula ?? null),
+});
+/** Every event of the block as its card prints it, and the block's group. */
+function printed(events, before, after) {
+  const state = { controller: "", user: "", before, after };
+  const stated = llamalendPreviousStatedMap(events);
+  const places = llamalendBlockPlaces(events);
+  const cards = events
+    .filter((e) => e.blockNumber === BLOCK)
+    .map((e, i) => {
+      const ctx = e.context.data;
+      const coords = {
+        txHash: `0x${e.id}`,
+        blockNumber: BLOCK,
+        controller: ctx.controller,
+        user: `0x${"a".repeat(40)}`,
+      };
+      return {
+        id: e.id,
+        number: i + 2,
+        sheet: llamalendSheet({
+          ...{ ctx, state, coords, f: llamalendEventFigures(ctx, state), loanDiscount: null },
+          ...{ previousStated: stated.get(e.id), place: places.get(e.id) },
+        }),
+      };
+    });
+  const group = mergeGroupSheet(cards, "Events");
+  return {
+    places: Object.fromEntries(places),
+    group: group && Object.fromEntries(group.sides.map((s) => [s.side, lines(s)])),
+    events: Object.fromEntries(
+      cards.map(({ id, sheet }) => [
+        id,
+        {
+          ...Object.fromEntries(sheet.sides.map((s) => [s.side, lines(s)])),
+          panels: sheet.panels.map((p) => p.name ?? p.panel),
+          leads: (sheet.topline?.figures ?? []).map((r) => r.label),
+          holds: sheet.panels
+            .at(-1)
+            .rows[0].value.text?.props.children.map?.((x) => x?.props?.children ?? x)
+            .join(""),
+          copy: sheetMarkdown(sheet),
+        },
+      ]),
+    ),
+  };
+}
+const took = (role, over) => ({ eventType: "liquidation", role, liquidator: `0x${"d".repeat(40)}`, ...over });
+process.stdout.write(
+  JSON.stringify({
+    two: printed([opened, adds, repays], at(BLOCK - 1, 100, 1000), at(BLOCK, 105, 1300)),
+    // The AMM sells 2 WETH before the first event and 3 between the two.
+    swapped: printed(
+      [
+        opened,
+        row("adds", BLOCK, amounts(10, 108, 500, 1500)),
+        row("closes", BLOCK, { eventType: "repay", ...amounts(-105, 0, -1500, 0) }),
+      ],
+      at(BLOCK - 1, 100, 1000),
+      at(BLOCK, 0, 0),
+    ),
+    // Two liquidations of part of the loan, whose logs state no balance.
+    parts: printed(
+      [
+        opened,
+        row("one", BLOCK, took("borrower", { ...amounts(-20, null, -300, null), convertedTaken: "50" })),
+        row("other", BLOCK, took("borrower", { ...amounts(-10, null, -100, null), convertedTaken: "25" })),
+      ],
+      at(BLOCK - 1, 90, 1000, 175),
+      at(BLOCK, 60, 600, 100),
+    ),
+    // One of them, then a repay that leaves some of the loan.
+    mixed: printed(
+      [
+        opened,
+        row("one", BLOCK, took("borrower", amounts(-20, null, -300, null))),
+        row("repays", BLOCK, { eventType: "repay", ...amounts(0, 80, -100, 600) }),
+      ],
+      at(BLOCK - 1, 100, 1000),
+      at(BLOCK, 80, 600),
+    ),
+    // A V2 market states its collateral while the AMM holds some converted.
+    v2: printed(
+      [
+        opened,
+        row("adds", BLOCK, { caller: `0x${"a".repeat(40)}`, ...amounts(0, 90, 100, 1100) }),
+        row("repays", BLOCK, { eventType: "repay", caller: `0x${"a".repeat(40)}`, ...amounts(0, 88, -200, 900) }),
+      ],
+      at(BLOCK - 1, 90, 1000, 20_000),
+      at(BLOCK, 88, 900, 24_000),
+    ),
+    one: printed([opened, adds], at(BLOCK - 1, 98, 1000), at(BLOCK, 108, 1500)),
+  }),
+);

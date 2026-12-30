@@ -47,6 +47,7 @@ import {
   llamalendLoanMarks,
   llamalendLastLoan,
   llamalendNextRowMap,
+  llamalendBlockPlaces,
   llamalendPreviousStatedMap,
 } from "@/lib/llamalend/event-figures";
 import { llamalendLiveView } from "@/lib/llamalend/live-view";
@@ -142,6 +143,7 @@ export default function LlamalendPositionView({
 
   const llamalendEvents = useMemo(() => events.filter(isLlamalendEvent), [events]);
   const previousStated = useMemo(() => llamalendPreviousStatedMap(llamalendEvents), [llamalendEvents]);
+  const places = useMemo(() => llamalendBlockPlaces(llamalendEvents), [llamalendEvents]);
   const nextRows = useMemo(() => llamalendNextRowMap(llamalendEvents), [llamalendEvents]);
   // The latest loan and the ones before it; read only over the whole history.
   const lastLoan = useMemo(
@@ -228,8 +230,8 @@ export default function LlamalendPositionView({
   });
   const levels = usePriceLevels(asking, flows.read !== "reading" && flows.levelsRead, "Soft-liquidation bands");
   const neighbours = useMemo(
-    () => ({ previousStated, next: nextRows, loanMarks }),
-    [previousStated, nextRows, loanMarks],
+    () => ({ previousStated, places, next: nextRows, loanMarks }),
+    [previousStated, places, nextRows, loanMarks],
   );
 
   const exports: PositionCardExports | null = liveView
