@@ -3,7 +3,7 @@
 // (lib/liquity/event-prose.ts) and the export script read the same text the
 // header renders.
 
-import { formatTinyNonZero, isHighValueUnit, numberText } from "@/lib/utils/format";
+import { formatTinyNonZero, isHighValueUnit, numberText } from "../utils/format.ts";
 
 /** Compact number for flanking values beside the spine icons */
 export function fmtSpine(v: string | number | undefined, full = false): string {
@@ -19,12 +19,11 @@ export function fmtSpine(v: string | number | undefined, full = false): string {
     return a >= 10_000 ? `${Math.round(k)}K` : `${parseFloat(k.toFixed(1))}K`;
   }
   if (a >= 1) return numberText(a, { maximumFractionDigits: 2 });
+  // The sheet's digits (`formatNumber`), so a row and its sheet agree.
+  if (a < 0.01) return formatTinyNonZero(a);
   // Trim trailing zeros so sub-1 amounts read like the card header (0.2, not
   // 0.2000) while still capping precision at 4 decimals.
-  const s = parseFloat(a.toFixed(4)).toString();
-  // Strict chain-state: a non-zero magnitude below 4-dp must not read as "0".
-  if (parseFloat(s) === 0) return formatTinyNonZero(a);
-  return s;
+  return parseFloat(a.toFixed(4)).toString();
 }
 
 /** Format a change magnitude for an event-card header. The header mirrors the

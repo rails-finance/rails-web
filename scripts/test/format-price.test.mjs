@@ -31,6 +31,7 @@ test("groupDigits: a symbol's digits stay as they are", () => {
   assert.equal(groupDigits("−4500 DAI"), "−4,500 DAI");
 });
 
+import { fmtSpine } from "../../lib/shared/spine-format.ts";
 import { widenPair } from "../../lib/utils/format.ts";
 
 test("widenPair: a before/after pair that prints alike widens to the decimals that differ", () => {
@@ -82,4 +83,11 @@ test("a token amount under 0.01 has three significant digits, and three decimals
   assert.equal(formatNumber(0.012345), "0.012");
   assert.equal(formatNumber(0.0000004), "<0.000001");
   assert.equal(formatNumber(0), "0");
+});
+
+test("a timeline row prints an amount under 0.01 as its sheet does, and four decimals from there up", () => {
+  for (const n of [0.0051234, 0.000501, 0.0099996, 0.0000004]) assert.equal(fmtSpine(n), formatNumber(n));
+  assert.equal(fmtSpine(0.012345), "0.0123");
+  assert.equal(fmtSpine(0.2), "0.2");
+  assert.equal(fmtSpine(0), "");
 });
