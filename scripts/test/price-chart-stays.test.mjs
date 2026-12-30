@@ -45,7 +45,7 @@ const dayOf = (e) => Math.floor(e.timestamp / 86_400);
 /** The oldest day the page opens with. */
 const HELD_FROM = dayOf(read.life.at(-LONG_OPENS_ON));
 const LOADING = "Loading this date's events…";
-const FAILED = "This date's events did not load.";
+const FAILED = "This date's events are not loaded.";
 
 const [chromium, webkit] = await Promise.all([launch("chromium"), launch("webkit")]);
 const some = chromium ?? webkit;
