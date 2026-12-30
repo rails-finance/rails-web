@@ -45,6 +45,7 @@ test("a press steps from the number to the block, the hash and round again", { s
   const block = await foot(page).getAttribute("data-event-block");
   const menu = foot(page).locator("[data-event-menu] > button");
   const at = (await menu.boundingBox()).x;
+  await foot(page).getByRole("button", { name: "Copy event for LLM", exact: true }).waitFor();
   assert.match(await value(page).innerText(), /^\d+ of \d+$/);
   assert.match(await value(page).getAttribute("aria-label"), /^Event \d+ of \d+\. Press to show the block number\.$/);
   await value(page).click();
@@ -97,9 +98,11 @@ for (const width of [390, 320])
     await lone(page).first().click();
     await value(page).waitFor();
     for (let i = 0; i < 3; i++) {
-      const [box, wide, tops] = await foot(page).evaluate((el) => [
+      const [box, wide, room, tops] = await foot(page).evaluate((el) => [
         el.getBoundingClientRect().height,
         el.scrollWidth - el.clientWidth,
+        el.querySelector("[data-foot-value]").getBoundingClientRect().left -
+          el.querySelector("[data-copy-llm]").getBoundingClientRect().right,
         [...el.querySelectorAll("button")].map((b) => {
           const r = b.getBoundingClientRect();
           return Math.round(r.top + r.height / 2);
@@ -107,6 +110,7 @@ for (const width of [390, 320])
       ]);
       assert.equal(box, 48);
       assert.ok(wide <= 0, `${wide}px too wide`);
+      assert.ok(room >= 12, `${room}px between the button and the value`);
       assert.equal(tops.length, 3);
       assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `on one line: ${tops}`);
       await value(page).click();

@@ -31,6 +31,7 @@ export const EVENT_PAGE_WORDS = {
   copy_hash: "Copy transaction hash",
   copy_hash_hint: "The full hash",
   copy_llm: "Copy for LLM",
+  copy_event_llm: "Copy event for LLM",
   copy_llm_hint: "This event as Markdown for an AI assistant",
   copying: "Copying…",
   copied: "Copied",

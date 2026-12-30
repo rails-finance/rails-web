@@ -276,7 +276,7 @@ export function EventCopyButton() {
         data-copy-llm=""
         data-copied={c.copied ? "" : undefined}
       >
-        <span>{c.says ?? W.copy_llm}</span>
+        <span>{c.says ?? W.copy_event_llm}</span>
       </button>
       <span className="sr-only" role="status">
         {c.says}
