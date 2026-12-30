@@ -62,6 +62,9 @@ export const legTokenOf = (t: PendlePosition["tokens"], leg: PendleLeg): PendleT
 /** Each side's name on the chart. */
 const SIDE_NAME: Record<PendleLeg, string> = { pt: "Principal token", yt: "Yield token", lp: "Pool share" };
 
+/** The same in a receipt's sentence. */
+const NOUN: Record<PendleLeg, string> = { pt: "principal tokens", yt: "yield tokens", lp: "pool shares" };
+
 const n = (v: number) => v.toLocaleString("en-US");
 const units = (raw: bigint, decimals: number): number => Number(raw) / 10 ** decimals;
 
@@ -238,6 +241,7 @@ export function pendleFlows(
       : { collateral: "Holding", debt: "Debt" },
     addresses: Object.fromEntries(drawn.map((d) => [d.symbol, legTokenOf(p.tokens, d.leg).address])),
     words: {
+      nouns: { position: "wallet", first: NOUN[one.leg], ...(two ? { second: NOUN[two.leg] } : {}) },
       held: "Held",
       basis: sideWords(
         (d) =>

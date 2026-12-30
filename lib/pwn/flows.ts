@@ -463,6 +463,7 @@ export function pwnFlowWords(
   minuteSum?: NonNullable<NonNullable<FlowTimeline["words"]>["moment"]>["minuteSum"],
 ): NonNullable<FlowTimeline["words"]> {
   return {
+    nouns: { position: "loan" },
     held: "Still in escrow",
     restBySide: {
       collateral: "Moved without a loan row",

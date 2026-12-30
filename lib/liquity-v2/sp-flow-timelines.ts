@@ -394,6 +394,7 @@ function depositTimeline(
     labels: { collateral: `${S} deposit`, debt: `${c} to claim` },
     addresses: { [S]: dep.stable.address, [c]: spPoolOf(dep, c).collateralAddr },
     words: {
+      nouns: { position: "deposit", first: "balance", second: "collateral waiting to be claimed" },
       held: "Held",
       restBySide: { collateral: "Burned since the last event", debt: "Paid in since the last event" },
       restNote: {

@@ -5,6 +5,7 @@
 // Days on which the balance is not known (`gap`) state none, with the reason.
 
 import type { FocusEvent } from "@/lib/shared/flow-focus";
+import type { FlowNouns } from "@/lib/shared/flow-notes";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
 import { daysFromEvents, unitScaleFor, unreadToday } from "@/lib/shared/flows-timeline";
@@ -51,6 +52,8 @@ export interface TokenFlowsInput {
   address: string;
   /** The balance's name on the chart. */
   label: string;
+  /** The receipts' nouns (`FlowWords.nouns`). */
+  nouns: FlowNouns;
   /** What the drawn balance is, for its tip. */
   heldBasis: string;
   /** What `pending` is, for its tip. */
@@ -218,6 +221,7 @@ function tokenTimeline(
     labels: { collateral: o.label, debt: "" },
     addresses: { [o.symbol]: o.address },
     words: {
+      nouns: o.nouns,
       held: "Held",
       ...(o.inflow ? { inflow: o.inflow } : {}),
       ...(o.rest

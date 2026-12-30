@@ -187,6 +187,9 @@ export function llamalendPriceView(
       band = {
         points,
         label: "Band",
+        note: {
+          says: "The range of prices across which the market converts the collateral into the borrowed token, a part at a time.",
+        },
         inside: "In soft liquidation, inside the band",
         below: "Under the band, all converted",
         formula: "Controller.user_prices: p_oracle_up(n1) → p_oracle_down(n2), base price × ((A − 1) ÷ A)^n",

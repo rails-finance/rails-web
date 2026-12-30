@@ -11,6 +11,7 @@
 // Imports types only, so the unit tests load it as it stands.
 
 import type { FocusEvent } from "@/lib/shared/flow-focus";
+import { FLOW_NOTES } from "@/lib/shared/flow-notes";
 import type { FlowBucket, FlowDayRow, FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { DayObs, PriceSeries } from "@/lib/shared/price-series";
 import type { LiquityV2RedemptionRow } from "@/lib/sources/api/liquity-v2-redeemer";
@@ -78,6 +79,7 @@ export function boldPriceSeries(prices: BoldDailyResponse, firstDay: number, las
     source: BOLD_PRICE_SOURCE,
     points,
     here: BOLD_HERE,
+    note: FLOW_NOTES.price,
     ...(unread != null ? { unread: { through: unread, text: BOLD_UNREAD_TEXT } } : {}),
   };
 }

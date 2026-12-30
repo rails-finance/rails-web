@@ -18,7 +18,7 @@
 import { EventHeadChevron } from "@/components/shared/event-number-pill";
 import { EventCard } from "@/components/shared/event-card";
 import { EventCaptionContext } from "@/components/shared/mobile-spine";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { usdShown } from "@/lib/shared/usd-display";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -42,6 +42,7 @@ import {
   type FlowSegment,
   type FlowSide,
 } from "@/lib/shared/flows-timeline";
+import { FLOW_NOTES, flowNotes, oneToken, withNote } from "@/lib/shared/flow-notes";
 import { heldDayProv, withoutProv, withoutSentence } from "@/lib/shared/flows-timeline-provenance";
 import { centsOf, roundAway } from "@/lib/shared/shown-usd";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
@@ -195,6 +196,10 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
   const words = model.words.moment;
 
   const heldWord = (side: FlowSide) => (wordSide(model, side) === "collateral" ? "Held" : "Owed");
+
+  const notes = flowNotes(model);
+  /** Whether the side holds one asset, whose figures are the side's. */
+  const oneAsset = (side: FlowSide) => moment.sides[side].assets.length === 1;
 
   // ── Receipts ──────────────────────────────────────────────────────────
   const indexInputs = (side: FlowSide, a: MomentAsset, g: FlowGrowth) => {
@@ -474,12 +479,19 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
       tokens: { before: null, after: fmtTokens(totalUnits / scale, decimals), units: totalUnits },
       usd: dollars != null ? { before: null, after: wholeUsd(dollars, unitOf(model, side)), dollars } : null,
     };
+    const n = notes.of(side);
+    const one = oneAsset(side) ? (x: ReceiptNote) => x : oneToken;
     const provs: LedgerProvs = {
       token: (r) =>
-        r.role === "interest" ? (a.grown ? interestProv(side, a) : faceInterestProv(a)) : heldProv(side, a),
-      usd: (r) => (r.role === "interest" ? interestUsdProv(side, a) : heldUsdProv(side, a)),
-      totalTokens: tokensProv(side, a),
-      totalUsd: a.usd != null ? usdProv(side, a) : undefined,
+        r.role === "interest"
+          ? withNote(a.grown ? interestProv(side, a) : faceInterestProv(a), FLOW_NOTES.grew)
+          : withNote(heldProv(side, a), one(n.last)),
+      usd: (r) =>
+        r.role === "interest"
+          ? withNote(interestUsdProv(side, a), FLOW_NOTES.grewUsd)
+          : withNote(heldUsdProv(side, a), one(a.interestUsd == null ? n.total("day") : n.lastUsd)),
+      totalTokens: withNote(tokensProv(side, a), one(interest != null ? n.day : n.dayKept)),
+      totalUsd: a.usd != null ? withNote(usdProv(side, a), one(n.total("day"))) : undefined,
     };
     return { ledger, provs };
   };
@@ -511,9 +523,12 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     const summed = s.assets.map((a) => a.row).filter((r) => !r.without);
     const without = momentWithout(s);
     const dayProv = usd != null && summed.length > 0 ? heldDayProv(model.labels[side], when, summed) : null;
-    const totalProv = dayProv
-      ? { ...dayProv, summary: `${dayProv.summary}${without.length ? withoutSentence(without) : ""}` }
-      : momentHeldProv(model, moment, side, when);
+    const totalProv = withNote(
+      dayProv
+        ? { ...dayProv, summary: `${dayProv.summary}${without.length ? withoutSentence(without) : ""}` }
+        : momentHeldProv(model, moment, side, when),
+      s.unread ? FLOW_NOTES.noFigure : notes.of(side).total("day"),
+    );
     const carry: SheetSide["carry"] = built.map(({ a, ledger: l, provs }) => {
       const held = l.rows.find((r) => r.role === "flow");
       const interest = l.rows.find((r) => r.role === "interest");
@@ -538,7 +553,12 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
               ? // At a $1 face the dollars are the tokens: whole dollars under the amount's receipt, or in a unit
                 // the grains under the total's receipt (on a side of several assets, that asset's).
                 unit
-                ? usdFig(multi ? momentHeldProv(model, moment, side, when, a) : totalProv, momentFaceUnits(a, unit))
+                ? usdFig(
+                    multi
+                      ? withNote(momentHeldProv(model, moment, side, when, a), oneToken(notes.of(side).total("day")))
+                      : totalProv,
+                    momentFaceUnits(a, unit),
+                  )
                 : {
                     text: wholeUsd(centsOf(a.tokens)),
                     info: provs.totalTokens,
@@ -546,7 +566,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
                     symbol: a.symbol,
                   }
               : a.row.without
-                ? { text: NO_FIGURE, info: withoutProv(a.row, when) }
+                ? { text: NO_FIGURE, info: withNote(withoutProv(a.row, when), FLOW_NOTES.tooSmall) }
                 : undefined,
         sub: interest
           ? [

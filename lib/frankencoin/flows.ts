@@ -658,6 +658,7 @@ export function frankencoinDeclaredLine(
     unit: `zchf-per-${c.toLowerCase()}`,
     grain: "event",
     source: "the owner-declared price on each MintingUpdate",
+    note: { says: "The liquidation price the position's owner declared. It holds until the owner moves it." },
     points,
     here: {
       live: `Liquidation price — declared by the position's owner, in ZCHF per ${c}: the position's price() at the latest block, the card's figure. A challenge auction tests it.`,

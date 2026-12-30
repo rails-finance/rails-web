@@ -25,6 +25,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
+import type { FlowNouns } from "./flow-notes";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { NEAR_DAYS, smallWithout } from "@/lib/shared/near-price";
 import type { LineSpan } from "@/lib/shared/sum-receipt";
@@ -57,6 +58,9 @@ export interface FlowBucket {
    *  (interest, a fee by time). Stated where `event` is empty; else a
    *  movement. */
   flow?: "movement" | "interest";
+  /** The line builds between the position's events, on a line the bars count
+   *  as a movement: its receipt says so. */
+  builds?: true;
   side: FlowSide;
   dir: "in" | "out";
   /** Outflows: the hatch. Default "exit". */
@@ -665,6 +669,8 @@ export interface FlowTimeline {
 /** Per-timeline words for the scrubber. Every field is optional and defaults
  *  to the words every lending family reads. */
 export interface FlowWords {
+  /** What the receipts' sentences call the position and its sides. */
+  nouns?: Partial<FlowNouns>;
   /** The solid segment of the supplied side ("Still supplied"). */
   held?: string;
   /** The date label at the last stop ("At the latest block's price"). */

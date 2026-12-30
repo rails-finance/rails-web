@@ -51,7 +51,7 @@ import { ReadAfterContext } from "@/components/shared/chart-after";
 import { isAt, sideAfter, type AfterSides } from "@/lib/shared/after-event";
 import { noneWords } from "@/lib/shared/after-totals";
 import { chartShows } from "@/lib/shared/place-line";
-import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
+import { FlowModelContext, FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -169,6 +169,7 @@ import {
   nearestStop,
   type CombinedStop,
 } from "@/lib/shared/flows-combined";
+import { flowNotes, levelNote, priceNote, withNote } from "@/lib/shared/flow-notes";
 import { endStop, lastPointWords } from "@/lib/shared/flows-last-point";
 
 /** Tick hues: the side an event moved; a liquidation in the critical red; a
@@ -1475,10 +1476,14 @@ export function CombinedFlows({
         <Prov
           className="block"
           info={
-            afterSides?.[side]?.prov ??
-            flowSegmentProv(st.bar[0], wordSide(model, side), readWhen, readLive, model.daily, unit, (u) =>
-              formatFlowUsd(u, unit),
-            )
+            afterSides?.[side]
+              ? withNote(afterSides[side].prov, flowNotes(model).of(side).total("event"))
+              : withNote(
+                  flowSegmentProv(st.bar[0], wordSide(model, side), readWhen, readLive, model.daily, unit, (u) =>
+                    formatFlowUsd(u, unit),
+                  ),
+                  flowNotes(model).segment(st.bar[0], side, readWhen, readLive),
+                )
           }
         >
           <span className="sr-only">{model.labels[side]} </span>
@@ -2414,6 +2419,7 @@ function bandProvOf(band: PriceBand, bv: BandPoint, dayWord: string): Provenance
   const here = bv[3] == null ? band.here.live : estimated && band.here.estimated ? band.here.estimated : band.here.read;
   return {
     ...(estimated ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "state" as const }),
+    words: band.note,
     summary: `${band.summary}. ${here
       .replace("{block}", bv[3]?.toLocaleString("en-US") ?? "")
       .replace("{day}", dayWord)}`,
@@ -2422,9 +2428,10 @@ function bandProvOf(band: PriceBand, bv: BandPoint, dayWord: string): Provenance
   };
 }
 
-function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Provenance {
+function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string, model: FlowModel | null): Provenance {
   return {
     kind: "derived",
+    words: levelNote(s, model),
     summary: levelReceiptText(s.level!, lv[2], dayWord),
     ...levelBasis(s.level!, lv[0]),
     ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
@@ -2455,6 +2462,7 @@ function PriceScaleLabel({
   gapDays: number;
   isLive: boolean;
 }) {
+  const model = useContext(FlowModelContext);
   const r = priceReadout(s, day, gapDays);
   if (!r) return null;
   const dayWord = isLive ? "today" : dayStamp(day * 86_400);
@@ -2469,7 +2477,10 @@ function PriceScaleLabel({
     >
       <Prov
         className="block"
-        info={s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)}
+        info={withNote(
+          s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+          priceNote(s, r, model),
+        )}
         value={String(r.point[1])}
       >
         {scaleText(s, r.point[1])}
@@ -2480,6 +2491,7 @@ function PriceScaleLabel({
 
 /** The liquidation level at the cursor's day, a label on the price scale. */
 function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; isLive: boolean }) {
+  const model = useContext(FlowModelContext);
   const lv = s.level ? levelAt(s, day) : null;
   if (!lv) return null;
   return (
@@ -2493,7 +2505,7 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
     >
       <Prov
         className="block"
-        info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400))}
+        info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400), model)}
         value={String(lv[1])}
       >
         {scaleText(s, lv[1])}
@@ -2724,6 +2736,7 @@ export function PriceInWords({
   today: number | null;
   onPick: (key: string) => void;
 }) {
+  const model = useContext(FlowModelContext);
   const what = s.health ? viewWord(s.asset.symbol) : (s.name ?? `${s.asset.symbol} price`);
   const { day, why } = alone;
   const r = day == null ? null : priceReadout(s, day, 0);
@@ -2753,9 +2766,12 @@ export function PriceInWords({
           <>
             {isLive ? `Today's ${what} is ` : `On ${dayWord} the ${what} was `}
             <Prov
-              info={
-                s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)
-              }
+              info={withNote(
+                s.health
+                  ? healthProv(s, r, dayWord)
+                  : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+                priceNote(s, r, model),
+              )}
               value={String(r.point[1])}
             >
               {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}
@@ -2771,7 +2787,7 @@ export function PriceInWords({
         <p className="pt-1 leading-relaxed" data-liq-readout="">
           {limitWord}:{" "}
           {lv ? (
-            <Prov info={levelProvOf(s, lv, dayWord)} value={String(lv[1])}>
+            <Prov info={levelProvOf(s, lv, dayWord, model)} value={String(lv[1])}>
               {scaleText(s, lv[1])}
             </Prov>
           ) : bv && s.band ? (
@@ -2815,6 +2831,7 @@ function PriceFigures({
   /** The level's line, shown by the tip's triangle. */
   showLevel: boolean;
 }) {
+  const model = useContext(FlowModelContext);
   const r = priceReadout(s, day, gapDays);
   const dayWord = isLive ? "today" : dayStamp(day * 86_400);
   const lv = s.level ? levelAt(s, day) : null;
@@ -2825,11 +2842,12 @@ function PriceFigures({
   const bandPlace =
     !bv || !r ? null : r.point[1] < bv[2] ? "below" : r.point[1] <= bv[1] ? "inside" : s.band?.above ? "above" : null;
   const bandProv = bv && s.band ? bandProvOf(s.band, bv, dayWord) : null;
-  const levelProv = lv ? levelProvOf(s, lv, dayWord) : null;
+  const levelProv = lv ? levelProvOf(s, lv, dayWord, model) : null;
   const warnProv: Provenance | null =
     wv && s.warn
       ? {
           kind: "derived",
+          words: s.warn.note,
           summary: `${s.warn.summary}${
             s.warn.here
               ? ` ${(wv[2] == null ? s.warn.here.live : s.warn.here.read)
@@ -2857,9 +2875,10 @@ function PriceFigures({
           data-price-carried={r.carried ? r.ageDays : undefined}
         >
           <Prov
-            info={
-              s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)
-            }
+            info={withNote(
+              s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+              priceNote(s, r, model),
+            )}
             value={String(r.point[1])}
           >
             {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}

@@ -138,7 +138,7 @@ export const PL_ACCRUAL_KEYS = new Set<string>([
 const ALL_BUCKETS: FlowBucket[] = [
   { key: PF.deposited, label: "Deposited", event: "Deposit", side: "collateral", dir: "in" },
   // pETH yield to minters, paid by the debt: the collateral's earned part.
-  { key: PF.reward, label: "Reward pETH", event: "", side: "collateral", dir: "in", hatch: "dashes" },
+  { key: PF.reward, label: "Reward pETH", event: "", builds: true, side: "collateral", dir: "in", hatch: "dashes" },
   {
     key: PF.psmCollIn,
     label: "Net PSM shares added",
@@ -193,7 +193,7 @@ const ALL_BUCKETS: FlowBucket[] = [
   },
   { key: PF.surplus, label: "Surplus", event: "Liquidation", side: "collateral", dir: "out", hatch: "dots" },
   { key: PF.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
-  { key: PF.interest, label: "Interest", event: "", side: "debt", dir: "in", hatch: "dashes" },
+  { key: PF.interest, label: "Interest", event: "", builds: true, side: "debt", dir: "in", hatch: "dashes" },
   {
     key: PF.psmDebtIn,
     label: "Net PSM shares added",
@@ -216,7 +216,7 @@ const ALL_BUCKETS: FlowBucket[] = [
   { key: PF.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
   // Vertical lines, as Frankencoin's Reserve share returned: the debt's
   // dashes are Interest's.
-  { key: PF.stability, label: "Stability gains", event: "", side: "debt", dir: "out", hatch: "vertical" },
+  { key: PF.stability, label: "Stability gains", event: "", builds: true, side: "debt", dir: "out", hatch: "vertical" },
   {
     key: PF.psmDebtOut,
     label: "Net PSM shares cleared",

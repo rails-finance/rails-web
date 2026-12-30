@@ -53,6 +53,7 @@ import {
   wholeUsd,
   withoutWords,
 } from "@/lib/shared/flows-sum";
+import { flowNotes, withNote } from "@/lib/shared/flow-notes";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { AfterSides } from "@/lib/shared/after-event";
 import { roundAway } from "@/lib/shared/shown-usd";
@@ -449,9 +450,10 @@ export function SegmentTipBody({
   const hues = useFlowHues();
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
-  const said = wordSide(useContext(FlowModelContext), side);
-  const after = useContext(FlowsAfterContext);
   const model = useContext(FlowModelContext);
+  const said = wordSide(model, side);
+  const notes = model && flowNotes(model);
+  const after = useContext(FlowsAfterContext);
   const share = withShare ? barShare(st, seg) : null;
   if (after && seg.fill === "held") return <AfterTip side={side} label={seg.label} unit={unit} {...after} />;
   const pct =
@@ -467,7 +469,12 @@ export function SegmentTipBody({
         <span aria-hidden className="inline-block h-3 w-4 shrink-0 rounded-[2px]" style={fillStyle(side, seg, hues)} />
         <span>{seg.label}</span>
         <span className="ml-auto tabular-nums">
-          <Prov info={flowSegmentProv(seg, said, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
+          <Prov
+            info={withNote(
+              flowSegmentProv(seg, said, when, isLive, daily, unit, (u) => wholeUsd(u, unit)),
+              notes?.segment(seg, side, when, isLive),
+            )}
+          >
             {wholeUsd(shownValue(seg), unit)}
           </Prov>
         </span>
@@ -524,6 +531,7 @@ export interface FlowsAfter {
 export const FlowsAfterContext = createContext<FlowsAfter | null>(null);
 
 function AfterTip({ side, label, unit, sides, at }: FlowsAfter & { side: FlowSide; label: string; unit?: FlowUnit }) {
+  const model = useContext(FlowModelContext);
   const after = sides[side];
   if (!after) return null;
   const { usd, prov, without, assets } = after;
@@ -535,7 +543,7 @@ function AfterTip({ side, label, unit, sides, at }: FlowsAfter & { side: FlowSid
       <div className="flex items-center gap-2 pr-6 text-sm font-semibold">
         <span>{label}</span>
         <span className="ml-auto tabular-nums">
-          <Prov info={prov}>{wholeUsd(usd, unit)}</Prov>
+          <Prov info={withNote(prov, model && flowNotes(model).of(side).total("event"))}>{wholeUsd(usd, unit)}</Prov>
         </span>
       </div>
       {without && (
@@ -592,7 +600,9 @@ export function SegmentPanelBody({
 }) {
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
-  const said = wordSide(useContext(FlowModelContext), side);
+  const model = useContext(FlowModelContext);
+  const said = wordSide(model, side);
+  const notes = model && flowNotes(model);
   const markOf = useFlowMark();
   // In dollars each part is its cents, shown to the dollar (ui-jobs 743); a
   // token's parts are rounded together to add to the figure.
@@ -609,7 +619,12 @@ export function SegmentPanelBody({
       <div className="flex items-baseline gap-2 pr-6 text-sm font-semibold">
         <span>{title}</span>
         <span className="ml-auto tabular-nums">
-          <Prov info={flowSegmentProv(seg, said, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
+          <Prov
+            info={withNote(
+              flowSegmentProv(seg, said, when, isLive, daily, unit, (u) => wholeUsd(u, unit)),
+              notes?.segment(seg, side, when, isLive),
+            )}
+          >
             {wholeUsd(shownValue(seg), unit)}
           </Prov>
         </span>
@@ -623,7 +638,12 @@ export function SegmentPanelBody({
               )}
               <span>{p.symbol}</span>
               <span className="ml-auto tabular-nums">
-                <Prov info={flowAssetProv(p.symbol, seg, said, when, isLive, daily, unit)}>
+                <Prov
+                  info={withNote(
+                    flowAssetProv(p.symbol, seg, said, when, isLive, daily, unit),
+                    notes?.token(seg, p.symbol, side, when, isLive),
+                  )}
+                >
                   {wholeUsd(partDollars[i], unit)}
                 </Prov>
               </span>
@@ -669,7 +689,9 @@ function SideSumTable({
 }) {
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
-  const said = wordSide(useContext(FlowModelContext), side);
+  const model = useContext(FlowModelContext);
+  const said = wordSide(model, side);
+  const notes = model && flowNotes(model);
   const markOf = useFlowMark();
   const sum = sideSumRows(st, unit);
   const heldWord = said === "collateral" ? "Held" : "Owed";
@@ -716,7 +738,9 @@ function SideSumTable({
                 {l.leftOut && <span className="block text-[11px] leading-snug">{l.leftOut}</span>}
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">
-                <Prov info={provFor(l.kind, l.seg)}>{l.amount}</Prov>
+                <Prov info={withNote(provFor(l.kind, l.seg), notes?.segment(l.seg, side, when, isLive))}>
+                  {l.amount}
+                </Prov>
               </td>
             </tr>
           ))}
@@ -732,7 +756,12 @@ function SideSumTable({
               className="whitespace-nowrap border-t py-0.5 text-right"
               style={{ borderColor: "var(--rb-tooltip-border)" }}
             >
-              <Prov info={flowSegmentProv(sum.total.seg, said, when, isLive, daily, unit, () => sum.total.amount)}>
+              <Prov
+                info={withNote(
+                  flowSegmentProv(sum.total.seg, said, when, isLive, daily, unit, () => sum.total.amount),
+                  notes?.segment(sum.total.seg, side, when, isLive),
+                )}
+              >
                 {sum.total.amount}
               </Prov>
             </td>
@@ -752,7 +781,12 @@ function SideSumTable({
                 </span>
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">
-                <Prov info={flowAssetProv(h.symbol, sum.total.seg, said, when, isLive, daily, unit)}>
+                <Prov
+                  info={withNote(
+                    flowAssetProv(h.symbol, sum.total.seg, said, when, isLive, daily, unit),
+                    notes?.token(sum.total.seg, h.symbol, side, when, isLive),
+                  )}
+                >
                   {h.unpriced ? NO_FIGURE : wholeUsd(heldDollars[i], unit)}
                 </Prov>
               </td>

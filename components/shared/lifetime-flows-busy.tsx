@@ -74,6 +74,7 @@ import { OldPriceLabel, OldPriceTip } from "@/components/shared/flow-old-price";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { flowBins, highLeftOut, throughput, todayShort, type FlowBin } from "@/lib/shared/flows-busy";
+import { FLOW_NOTES, flowNotes, withNote } from "@/lib/shared/flow-notes";
 import { lastPointWords } from "@/lib/shared/flows-last-point";
 
 /** Set by the combined panel (`lifetime-flows-combined.tsx`): each side's
@@ -270,6 +271,7 @@ const throughputProv = (
   span: SumSpan | undefined,
 ): Provenance => ({
   kind: "chain-derived",
+  words: FLOW_NOTES.cameIn,
   summary: `${what} over the position's life. Every such flow its events record, ${priced}, added up (${figure}).`,
   formula,
   ...(span ? { inputs: sumRows(span) } : {}),
@@ -503,8 +505,11 @@ export function Headline({
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Prov
-        info={flowSegmentProv(st.bar[0], wordSide(model, side), when, isLive, model.daily, unitOf(model, side), (u) =>
-          formatFlowUsd(u, unitOf(model, side)),
+        info={withNote(
+          flowSegmentProv(st.bar[0], wordSide(model, side), when, isLive, model.daily, unitOf(model, side), (u) =>
+            formatFlowUsd(u, unitOf(model, side)),
+          ),
+          flowNotes(model).segment(st.bar[0], side, when, isLive),
         )}
       >
         <span className="text-xl font-semibold tabular-nums text-foreground">
