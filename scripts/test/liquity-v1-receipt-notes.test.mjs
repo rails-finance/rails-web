@@ -82,7 +82,7 @@ test("a note follows the case its figure is in", () => {
       ];
     }),
     [E.sheetRatioChangeProv({ after: "2", before: "1" }), EVENT_NOTES.changeAtPrice],
-    [E.liquityV1EthUsdCell("move", 1, 2000, 9).info, EVENT_NOTES.collateralUsd],
+    [E.liquityV1EthUsdCell("move", 1, 2000, 9).info, EVENT_NOTES.heldUsd],
     [E.liquityV1EthUsdCell("move", 1, null, 9).info, undefined],
     [P.systemPriceProv(true), V1.ethPriceStored],
     [SP.spFeedProv(true), V1.ethPriceStored],

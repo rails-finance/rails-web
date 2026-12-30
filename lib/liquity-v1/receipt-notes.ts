@@ -123,9 +123,6 @@ export const V1_TABLE_NOTES = note({
 /** The figures of one event that Liquity V2 has no like of. The rest take the
  *  shared set (lib/liquity/event-notes.ts). */
 export const V1_EVENT_NOTES = note({
-  ratio: {
-    says: "What the collateral was worth, as a share of the debt, at the price Liquity put on it at this event's block.",
-  },
   received: { says: "The LUSD the owner was paid: what the event added to the debt, less the borrowing fee." },
   receivedOnOpen: {
     says: "The LUSD the owner was paid: what the event added to the debt, less the borrowing fee and the liquidation reserve.",

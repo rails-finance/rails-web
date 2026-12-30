@@ -96,7 +96,7 @@ export interface DeltaOps {
 export const collDeltaProv = (coords: LiquityV1Coords, ops?: DeltaOps): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  words: EVENT_NOTES.collateralMoved,
+  words: EVENT_NOTES.heldMoved,
   verify: txVerify(coords),
   summary: `The ETH collateral this operation moved — the change in the Trove's emitted collateral across this event (after − the previous event's balance)${atBlock(coords)}. Absolute balances are emitted; the delta is exact arithmetic over two of them.`,
   contract: TROVE_MANAGER,
@@ -124,7 +124,7 @@ export const collDeltaProv = (coords: LiquityV1Coords, ops?: DeltaOps): Provenan
 export const debtDeltaProv = (coords: LiquityV1Coords, ops?: DeltaOps): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  words: EVENT_NOTES.debtMoved,
+  words: EVENT_NOTES.owedMoved,
   verify: txVerify(coords),
   summary: `The LUSD debt this operation moved — the change in the Trove's emitted debt across this event (after − the previous event's debt)${atBlock(coords)}. Liquity V1 has no ongoing interest, so this is the exact debt change (draw / repay / fee / redemption).`,
   contract: TROVE_MANAGER,
@@ -154,7 +154,7 @@ export const debtDeltaProv = (coords: LiquityV1Coords, ops?: DeltaOps): Provenan
 export const collAfterProv = (coords: LiquityV1Coords): Provenance => ({
   kind: "chain",
   pclass: "emitted",
-  words: EVENT_NOTES.collateralAfter,
+  words: EVENT_NOTES.heldAfter,
   verify: txVerify(coords),
   summary: `ETH collateral the Trove held AFTER this event — the absolute balance the TroveManager emitted at this event${atBlock(coords)}, scaled by 18 decimals. Emitted whole, not a reconstructed sum.`,
   contract: TROVE_MANAGER,
@@ -165,7 +165,7 @@ export const collAfterProv = (coords: LiquityV1Coords): Provenance => ({
 export const debtAfterProv = (coords: LiquityV1Coords): Provenance => ({
   kind: "chain",
   pclass: "emitted",
-  words: EVENT_NOTES.debtAfter,
+  words: EVENT_NOTES.owedAfter,
   verify: txVerify(coords),
   summary: `LUSD debt the Trove owed AFTER this event — the absolute debt the TroveManager emitted at this event${atBlock(coords)}, scaled by 18 decimals. Interest-free protocol, so this is the Trove's whole debt (LUSD received + one-time fees + the 200 LUSD liquidation reserve).`,
   contract: TROVE_MANAGER,
@@ -178,7 +178,7 @@ export const debtAfterProv = (coords: LiquityV1Coords): Provenance => ({
 export const collBeforeProv = (coords: LiquityV1Coords): Provenance => ({
   kind: "chain",
   pclass: "indexed",
-  words: EVENT_NOTES.collateralLast,
+  words: EVENT_NOTES.heldLast,
   summary: `ETH collateral the Trove held BEFORE this event — the absolute balance the previous event emitted for this borrower (the Trove's state entering this event), joined by block order${atBlock(coords)}. An emitted chain value, one step less direct than this event's own.`,
   contract: TROVE_MANAGER,
   via: `${LIQUITY_V1_VIA} · previous TroveUpdated log · _coll · ÷10^18`,
@@ -188,7 +188,7 @@ export const collBeforeProv = (coords: LiquityV1Coords): Provenance => ({
 export const debtBeforeProv = (coords: LiquityV1Coords): Provenance => ({
   kind: "chain",
   pclass: "indexed",
-  words: EVENT_NOTES.debtLast,
+  words: EVENT_NOTES.owedLast,
   summary: `LUSD debt the Trove owed BEFORE this event — the absolute debt the previous event emitted for this borrower, joined by block order${atBlock(coords)}. An emitted chain value, one step less direct than this event's own.`,
   contract: TROVE_MANAGER,
   via: `${LIQUITY_V1_VIA} · previous TroveUpdated log · _debt · ÷10^18`,
@@ -235,7 +235,7 @@ export const atBlockPriceProv = (coords: LiquityV1Coords, priceUsd: number): Pro
 export const liqSeizedUsdProv = (coords: LiquityV1Coords, vals: { amount: string; priceUsd: number }): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  words: EVENT_NOTES.collateralUsd,
+  words: EVENT_NOTES.heldUsd,
   formula: "collateral × price at block",
   verify: txVerify(coords),
   summary: `What the seized collateral was worth when the trove was liquidated — the trove's entire ETH (the previous TroveUpdated's emitted balance; V1 liquidates whole troves) times the protocol's own PriceFeed price at the event's block. Both factors are chain values pinned to this block.`,
@@ -385,7 +385,7 @@ export const collUsdAtBlockProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  words: EVENT_NOTES.collateralUsd,
+  words: EVENT_NOTES.heldUsd,
   summary: `Collateral value ${vals.side} this event, in USD — the Trove's ETH ${vals.side} the event times the PriceFeed price at this block.`,
   formula: "collateral × price at block",
   inputs: [
@@ -402,7 +402,7 @@ export const claimPaidUsdProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  words: EVENT_NOTES.collateralUsd,
+  words: EVENT_NOTES.heldUsd,
   summary:
     "ETH the claim paid the owner, in USD — the amount the CollSurplusPool sent, times the PriceFeed price at the claim's block.",
   formula: "ETH paid × price at block",
@@ -420,7 +420,7 @@ export const ratioAtBlockProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  words: V1_EVENT_NOTES.ratio,
+  words: EVENT_NOTES.ratio,
   summary: `Collateral ratio ${vals.side} this event — the Trove's ETH ${vals.side} the event, valued at the PriceFeed price at this block, divided by its LUSD debt counted at $1. The same formula the TroveManager checks against the 110% minimum.`,
   formula: "collateral × price ÷ debt",
   inputs: [
@@ -825,7 +825,7 @@ export const surplusUsdProv = (claimable: number, priceUsd: number, stale = fals
 export const sheetMoveUsdProv = (coords: LiquityV1Coords, vals: { amount: string; priceUsd: number }): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  words: EVENT_NOTES.collateralUsd,
+  words: EVENT_NOTES.heldUsd,
   summary: "ETH moved, in USD — the amount times the PriceFeed price at this block.",
   formula: "amount × price at block",
   inputs: [
@@ -950,7 +950,7 @@ export function liquityV1EthUsdCell(
     { symbol: "ETH", amount, price, block, priceNote: `Liquity V1's PriceFeed, ETH/USD${at}` },
     { amountNote: "as the event's row states it", via: "the PriceFeed at the event's block" },
   );
-  return cell.cents == null ? cell : { ...cell, info: { ...cell.info, words: EVENT_NOTES.collateralUsd } };
+  return cell.cents == null ? cell : { ...cell, info: { ...cell.info, words: EVENT_NOTES.heldUsd } };
 }
 
 /** The debt either side of an event in dollars, at LUSD's $1 face. */

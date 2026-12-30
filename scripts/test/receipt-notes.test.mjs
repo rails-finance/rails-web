@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
+import { EVENT_NOUNS, eventNotes } from "../../lib/shared/event-notes.ts";
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -40,6 +41,9 @@ const USERS = {
   V1_STAKE_NOTES: ["lib/liquity-v1/staking-provenance.ts", "components/protocol/liquity/v1-staking-sheet.ts"],
 };
 
+/** The keys of the sentences every family shares (lib/shared/event-notes.ts). */
+const SHARED = Object.keys(eventNotes(EVENT_NOUNS.liquity));
+
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
   const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
   const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, ...v1 };
@@ -54,7 +58,29 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
       assert.match(says, /^[A-Z].*\.$/, at);
       assert.doesNotMatch(`${says} ${working ?? ""}`, /[\d$Σ]|\w\(/, `${at} holds a value or a function's name`);
       if (working) assert.doesNotMatch(working, /\.$/, at);
+      // A family need not use every shared sentence: some family does (the next test).
+      if (name.endsWith("EVENT_NOTES") && SHARED.includes(key)) continue;
       assert.match(users, new RegExp(`\\b${at.replace(".", "\\.")}\\b`), `${at} is used by no figure`);
+    }
+  }
+});
+
+test("the shared event words are full sentences in every family's nouns, and in no other's", () => {
+  const provenances = globSync("lib/*/*.ts", { cwd: REPO }).map(read).join("\n");
+  for (const key of SHARED) assert.match(provenances, new RegExp(`EVENT_NOTES\\.${key}\\b`), `${key} is on no figure`);
+  // A made-up family beside the real ones: a noun left in a sentence shows in its words.
+  const made = { position: "locker", held: "deposits", owed: "dues", pricedBy: "the keeper" };
+  const families = Object.entries({ ...EVENT_NOUNS, made });
+  // A family's price source by its name, or whole where it has none ("the protocol's oracle").
+  const nounsOf = (n) => [n.position, n.held, n.owed, n.pricedBy.match(/\b[A-Z]\w+/)?.[0] ?? n.pricedBy];
+  for (const [family, nouns] of families) {
+    const own = nounsOf(nouns);
+    const others = families.flatMap(([, n]) => nounsOf(n)).filter((w) => !own.includes(w));
+    for (const [key, { says }] of Object.entries(eventNotes(nouns))) {
+      const at = `${family}.${key}: ${says}`;
+      assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
+      assert.doesNotMatch(says, /undefined|\s\s|[\d$Σ]/, at);
+      for (const w of others) assert.doesNotMatch(says, new RegExp(`\\b${w}\\b`), `${at} names ${w}`);
     }
   }
 });
