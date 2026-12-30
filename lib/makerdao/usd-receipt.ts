@@ -5,10 +5,11 @@
 // missing price draws no figure. Pure, so scripts/test/makerdao-usd-receipt.test.mjs
 // asserts it.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { amountText, shownAmount, shownPrice } from "@/lib/shared/shown-usd";
 import { MAKER_ADDRESSES } from "./asset-catalog";
+import { MAKER_EVENT_NOTES, MAKER_VAULT_NOTES } from "./receipt-notes";
 import { makerParNote, makerPriceNote, makerRowPriceNote, type MakerRowPrice } from "./price-notes";
 
 const SPOTTER = { name: "Spotter", address: MAKER_ADDRESSES.SPOTTER };
@@ -20,6 +21,13 @@ export interface MakerUsd {
   prov: Provenance;
   usd: number;
 }
+
+/** The receipt under the words that say what it is. */
+const worded = (words: ReceiptNote, { prov, usd }: MakerUsd): MakerUsd => ({ prov: { ...prov, words }, usd });
+
+/** The capped feed's cap is the price: the oracle reads above it. */
+const atCap = (cap: MakerPriceCap | null | undefined): boolean =>
+  cap != null && cap.oracleUsd != null && cap.oracleUsd > cap.capUsd;
 
 /** Collateral in dollars: ink × the OSM price. `inkSource` classes the ink
  *  row: "chain" for the eth_call read of Vat.urns, "api" for the replay of
@@ -37,12 +45,14 @@ export function makerCollateralUsd(o: {
   /** The capped feed at the price's block; named only where it binds. */
   cap?: MakerPriceCap | null;
   caveat?: string;
+  /** What it says; an event's words where none are given. */
+  words?: ReceiptNote;
 }): MakerUsd | null {
   if (o.price == null || !(o.price > 0)) return null;
-  const binds = o.cap != null && o.cap.oracleUsd != null && o.cap.oracleUsd > o.cap.capUsd;
+  const binds = atCap(o.cap);
   const amount = Math.abs(o.ink);
   const at = o.inkBlock != null ? ` at block ${o.inkBlock.toLocaleString("en-US")}` : "";
-  return holderUsdReceipt({
+  const receipt = holderUsdReceipt({
     what: o.what,
     legs: [
       {
@@ -62,11 +72,19 @@ export function makerCollateralUsd(o: {
     via: "the vault's ink × Maker's OSM price (Vat spot × Spotter par × mat)",
     caveat: o.caveat,
   });
+  return worded(o.words ?? MAKER_EVENT_NOTES.heldUsd, receipt);
 }
 
 /** Debt in dollars: the debt token at the Vat's $1 par. */
-export function makerDebtUsd(o: { what: string; symbol: string; debt: number; amountNote: string }): MakerUsd {
-  return holderUsdReceipt({
+export function makerDebtUsd(o: {
+  what: string;
+  symbol: string;
+  debt: number;
+  amountNote: string;
+  /** What it says; an event's words where none are given. */
+  words?: ReceiptNote;
+}): MakerUsd {
+  const receipt = holderUsdReceipt({
     what: o.what,
     legs: [
       {
@@ -81,6 +99,7 @@ export function makerDebtUsd(o: { what: string; symbol: string; debt: number; am
     ],
     via: "the debt × the Vat's $1 par",
   });
+  return worded(o.words ?? MAKER_EVENT_NOTES.owedUsd, receipt);
 }
 
 /** A Lifetime flows row's collateral in dollars, at the price the replay
@@ -94,7 +113,7 @@ export function makerFlowUsd(o: {
   from: MakerRowPrice;
 }): MakerUsd | null {
   if (!(o.price > 0)) return null;
-  return holderUsdReceipt({
+  const receipt = holderUsdReceipt({
     what: o.what,
     legs: [
       {
@@ -110,6 +129,7 @@ export function makerFlowUsd(o: {
     blocksPerRow: true,
     via: "the vault's rows × Maker's OSM price as the Lifetime flows replay takes it",
   });
+  return worded(MAKER_EVENT_NOTES.heldUsdOnChart, receipt);
 }
 
 /** A vault card's collateral in dollars: the chain read's ink and price at
@@ -133,6 +153,11 @@ export function makerVaultCollateralUsd(v: {
     price: v.priceUsd,
     priceBlock: chain ? (v.atBlock ?? null) : null,
     cap: v.priceCap ?? null,
+    words: !chain
+      ? MAKER_VAULT_NOTES.collateralUsdStored
+      : atCap(v.priceCap)
+        ? MAKER_VAULT_NOTES.collateralUsdCapped
+        : MAKER_VAULT_NOTES.collateralUsd,
   });
 }
 
@@ -143,6 +168,7 @@ export const makerVaultDebtUsd = (symbol: string, debt: number, dripped = false)
     what: `The vault's ${symbol} debt in USD`,
     symbol,
     debt,
+    words: MAKER_VAULT_NOTES.debtUsd,
     amountNote: dripped
       ? "art × the rate Jug.drip would set at the block, the Debt figure"
       : "the vault's normalized debt × the ilk's rate accumulator, the Vat's own debt figure",

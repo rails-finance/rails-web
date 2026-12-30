@@ -23,6 +23,7 @@ export interface EventNouns {
 export const EVENT_NOUNS = {
   liquity: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "Liquity" },
   liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
+  makerdao: { position: "vault", held: "collateral", owed: "debt", pricedBy: "MakerDAO" },
   polaris: { position: "position", held: "collateral", owed: "debt", pricedBy: "the market's price feed" },
   polarisLoan: { position: "loan", held: "fpETH", owed: "debt", pricedBy: "the bonding curve" },
 } satisfies Record<string, EventNouns>;

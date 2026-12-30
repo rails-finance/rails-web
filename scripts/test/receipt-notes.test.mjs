@@ -18,6 +18,7 @@ import * as V2 from "../../lib/liquity-v2/receipt-notes.ts";
 import { FAMILY_NOTES } from "../../lib/liquity/family-notes.ts";
 import { liquityForkEventNotes, liquityForkNotes, liquityForkTableNotes } from "../../lib/shared/liquity-fork-notes.ts";
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
+import * as MAKER from "../../lib/makerdao/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
@@ -104,6 +105,16 @@ const USERS = {
       "delegate-adjust-run-card.tsx",
     ].map((f) => `components/protocol/liquity/${f}`),
   ],
+  MAKER_VAULT_NOTES: ["event-provenance", "life", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
+  MAKER_EVENT_NOTES: [
+    ...["event-provenance", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
+    "components/protocol/makerdao/makerdao-sheet.tsx",
+  ],
+  MAKER_STRETCH_NOTES: ["market-note-provenance", "flows-changes", "feed-log"].map((f) => `lib/makerdao/${f}.ts`),
+  MAKER_TYPE_NOTES: ["event", "ilk", "system"].map((f) => `lib/makerdao/${f}-provenance.ts`),
+  MAKER_SYSTEM_NOTES: ["lib/makerdao/system-provenance.ts"],
+  MAKER_STUSDS_NOTES: ["lib/makerdao/ilk-provenance.ts"],
+  MAKER_TABLE_NOTES: ["components/protocol/makerdao/positions-table.tsx"],
   V1_STAKE_NOTES: ["lib/liquity-v1/staking-provenance.ts", "components/protocol/liquity/v1-staking-sheet.ts"],
 };
 
@@ -111,9 +122,19 @@ const USERS = {
 const SHARED = Object.keys(eventNotes("liquity"));
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
-  const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
-  const v2 = Object.fromEntries(Object.entries(V2).filter(([name]) => name.endsWith("_NOTES")));
-  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, FAMILY_NOTES, ...v1, ...v2, ...POLARIS };
+  const setsOf = (m) => Object.fromEntries(Object.entries(m).filter(([name]) => name.endsWith("_NOTES")));
+  const [v1, v2, maker] = [V1, V2, MAKER].map(setsOf);
+  const sets = {
+    TROVE_NOTES,
+    TABLE_NOTES,
+    EVENT_NOTES,
+    V2_EVENT_NOTES,
+    FAMILY_NOTES,
+    ...v1,
+    ...v2,
+    ...maker,
+    ...POLARIS,
+  };
   assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());
   for (const [name, notes] of Object.entries(sets)) {
     const users = USERS[name]
@@ -224,12 +245,15 @@ test("a listing whose headings carry notes draws the inspector that turns them o
       seen.add(g);
       return g.endsWith(".ts") || g.endsWith("/positions-table.tsx") ? screensOf(g, seen) : [g];
     });
+  // The layer is in the file that draws the table, or in every page that draws that file.
+  const armed = (f) =>
+    source.get(f).includes("<ProvInspectorLayer />") || (importers(f).length > 0 && importers(f).every(armed));
   const tables = files.filter((f) => /note: \w*TABLE_NOTES\./.test(source.get(f)));
   for (const f of USERS.TABLE_NOTES.concat(USERS.V1_TABLE_NOTES)) assert.ok(tables.includes(f), f);
   for (const table of tables) {
     const screens = new Set(screensOf(table));
     assert.ok(screens.size > 0, `${table} is on no page`);
-    for (const f of screens) assert.match(source.get(f), /<ProvInspectorLayer \/>/, `${f} draws ${table}`);
+    for (const f of screens) assert.ok(armed(f), `${f} draws ${table} with no inspector`);
   }
 });
 

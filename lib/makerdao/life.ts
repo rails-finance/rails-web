@@ -10,7 +10,8 @@ import type { DecimalSum } from "@/lib/utils/format";
 import { MAKER_STATUS_DUST } from "@/lib/makerdao/asset-catalog";
 import type { MakerAuctionOutcome, MakerAuctionRead } from "@/lib/makerdao/chain-history-types";
 import { MK, type MakerReplayed } from "@/lib/makerdao/flows";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
+import { MAKER_VAULT_NOTES, sinceReopened } from "@/lib/makerdao/receipt-notes";
 import { lastLife } from "@/lib/shared/last-life";
 import { priceOperand } from "@/lib/shared/price-operand";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
@@ -249,8 +250,15 @@ export function makerLifeAuctions(
 const sinceOpened = (summary: string, lastLife: boolean) =>
   lastLife ? `${summary} Counted since the vault was last opened.` : summary;
 /** A figure added up over the replay's rows; `at` is their times. */
-const replayProv = (summary: string, formula: string, at: readonly number[], lastLife: boolean): Provenance => ({
+const replayProv = (
+  words: ReceiptNote,
+  summary: string,
+  formula: string,
+  at: readonly number[],
+  lastLife: boolean,
+): Provenance => ({
   kind: "derived",
+  words: sinceReopened(words, lastLife),
   via: "added up across the vault's Lifetime flows replay",
   summary: sinceOpened(summary, lastLife),
   formula,
@@ -258,6 +266,7 @@ const replayProv = (summary: string, formula: string, at: readonly number[], las
 });
 export const feeProv = (at: readonly number[], lastLife = false) =>
   replayProv(
+    MAKER_VAULT_NOTES.feePaid,
     "Stability fee paid. What the debt grew by between the vault's rows beyond what it drew or repaid: the art at each row times the growth of the Vat's rate since the row before.",
     "Σ (art × rate at the row − debt after the row before)",
     at,
@@ -265,6 +274,7 @@ export const feeProv = (at: readonly number[], lastLife = false) =>
   );
 export const seizedProv = (at: readonly number[], lastLife = false) =>
   replayProv(
+    MAKER_VAULT_NOTES.seized,
     "Collateral seized. The collateral the vault's liquidations (Vat grabs) took, added up.",
     "Σ grab collateral moves",
     at,
@@ -280,6 +290,7 @@ export const clearedProv = (
   lastLife = false,
 ): Provenance => ({
   ...replayProv(
+    MAKER_VAULT_NOTES.cleared,
     "Debt cleared. The debt the vault's liquidations (Vat grabs) took off it, added up.",
     "Σ grab debt moves",
     at,
@@ -322,7 +333,7 @@ const auctionsProv = (
   symbol: string,
   word: string,
   part: (a: MakerAuctionOutcome) => string,
-  t: { summary: string; via: string },
+  t: { words: ReceiptNote; summary: string; via: string },
 ): Provenance => ({
   kind: "chain",
   pclass: "emitted",
@@ -337,6 +348,7 @@ const auctionsProv = (
 });
 export const shortfallProv = (auctions: readonly MakerAuctionOutcome[], symbol: string, lastLife = false): Provenance =>
   auctionsProv(auctions, symbol, "tab left", (a) => a.shortfallDai, {
+    words: sinceReopened(MAKER_VAULT_NOTES.shortfall, lastLife),
     summary: sinceOpened(
       "Left unpaid. What was still to raise when each auction's collateral ran out, added up.",
       lastLife,
@@ -345,6 +357,7 @@ export const shortfallProv = (auctions: readonly MakerAuctionOutcome[], symbol: 
   });
 export const returnedProv = (auctions: readonly MakerAuctionOutcome[], symbol: string, lastLife = false): Provenance =>
   auctionsProv(auctions, symbol, "lot left", (a) => a.leftoverInk, {
+    words: sinceReopened(MAKER_VAULT_NOTES.returned, lastLife),
     summary: sinceOpened(
       "Collateral returned. The collateral left when each auction had raised the debt and the penalty, added up; the Clipper credits it to the owner's balance inside MakerDAO.",
       lastLife,
