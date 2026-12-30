@@ -66,11 +66,15 @@ import { OldPriceTip, oldLineTip } from "@/components/shared/flow-old-price";
 import {
   AXIS_DAY_HALF,
   axisDayX,
+  dayAt,
+  hoverDate,
+  momentAt,
   type FlowsLwApi,
   type FlowsLwAxis,
   type FlowsLwDots,
   type FlowsLwLink,
   type FlowsLwView,
+  type HoverTag,
 } from "@/components/shared/lifetime-flows-lw-axis";
 import { flowsBounds } from "@/lib/shared/flows-combined";
 import { loneDays } from "@/lib/shared/flows-series";
@@ -87,7 +91,6 @@ import {
 } from "@/lib/shared/asset-chart-grid";
 import { formatPrice, priceAxisLabels, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { drawnHeld, drawnLive, formatFlowToken, formatFlowUsd, type FlowModel } from "@/lib/shared/flows-timeline";
-import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { VALUE_H } from "@/lib/shared/flow-bars";
 
 /** A side's pane where the sides have no common unit, and the price pane's line
@@ -163,17 +166,6 @@ export function xOf(c: IChartApi, g: Grid, ts: number): number | null {
   if (xa == null || l === a) return xa;
   const xb = t.logicalToCoordinate((a + 1) as Logical);
   return xb == null ? xa : xa + (xb - xa) * (l - a);
-}
-
-/** The absolute UTC day under a px: the moment there read off two whole
- *  cells' x (a point stands at its cell's end, `logicalOf`), unrounded. */
-function dayAt(c: IChartApi, g: Grid, px: number): number {
-  const t = c.timeScale();
-  const x0 = t.logicalToCoordinate(0 as Logical);
-  const x1 = t.logicalToCoordinate(1 as Logical);
-  if (x0 == null || x1 == null || x1 === x0) return Math.floor(g.start / DAY_S);
-  const ts = g.start + ((px - x0) / (x1 - x0) + 1) * g.step;
-  return Math.floor(ts / DAY_S);
 }
 
 /** Where a side's line starts: its first point above zero, -1 with none. */
@@ -692,6 +684,9 @@ export function LifetimeFlowsLw({
   const input = useRef<{ wheel: (e: WheelEvent) => void; gesture: (e: Event) => void } | null>(null);
   /** A linked chart's hover drew the crosshair here, its horizontal line hidden. */
   const linkHover = useRef(false);
+  const tag = useRef<HoverTag>({ at: null, from: startDay, to: today });
+  tag.current.from = startDay;
+  tag.current.to = today;
   const plotW = useCallback(
     () => chart.current?.timeScale().width() || Math.max(200, (box.current?.clientWidth ?? 600) - 56),
     [],
@@ -1008,16 +1003,7 @@ export function LifetimeFlowsLw({
       },
       localization: {
         locale: "en-GB",
-        timeFormatter: (t: Time) => {
-          const g = gridRef.current;
-          // A day or more: the day whose close the cell shows; finer, the
-          // cell's start, as the axis labels it.
-          const ts = !g || g.step >= DAY_S ? (t as number) + (g?.step ?? DAY_S) - 1 : (t as number);
-          const stamp = `${shortDate(ts)} ${shortDateYear(ts)}`;
-          if (!g || g.step >= DAY_S) return stamp;
-          const d = new Date((t as number) * 1000);
-          return `${stamp} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-        },
+        timeFormatter: (t: Time) => hoverDate(gridRef.current, t as number, tag.current, true),
       },
       // A drag is the cursor's (the panel's slider); the wheel is the page's
       // and `onWheel` takes the zoom and the sideways pan; a pinch zooms.
@@ -1262,7 +1248,14 @@ export function LifetimeFlowsLw({
     c.timeScale().subscribeVisibleLogicalRangeChange(onRange);
     c.timeScale().subscribeVisibleLogicalRangeChange(settle);
     c.timeScale().subscribeSizeChange(onSize);
-    const onHover = (p: MouseEventParams<Time>) => hoverRef.current(p);
+    const onHover = (p: MouseEventParams<Time>) => {
+      // A redraw re-sends the place with no source event: the pointer's stands.
+      if (p.sourceEvent && p.point) {
+        const { x } = p.point;
+        tag.current.at = () => (gridRef.current ? momentAt(c, gridRef.current, x) : null);
+      }
+      hoverRef.current(p);
+    };
     c.subscribeCrosshairMove(onHover);
     // A zoom is the reader's: Ctrl or ⌘ with the wheel, a sideways swipe, or two fingers.
     const touch = (e: Event) => {
@@ -1546,9 +1539,11 @@ export function LifetimeFlowsLw({
     onLinkRef.current?.({
       chart: c,
       grid,
-      hover: (time) => {
+      at: () => tag.current.at?.() ?? null,
+      hover: (time, at) => {
         const anchor = Object.values(series.current)[0];
         if (time == null || !anchor) return c.clearCrosshairPosition();
+        tag.current.at = at ?? null;
         if (!linkHover.current) {
           linkHover.current = true;
           c.applyOptions({ crosshair: { horzLine: { visible: false, labelVisible: false } } });

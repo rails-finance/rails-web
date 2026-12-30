@@ -42,6 +42,7 @@ import type {
 } from "lightweight-charts";
 import { lwTickLabel, useLwColors, useLwLib, type LwColors } from "@/components/shared/lw-chart-kit";
 import { flatLine, followLink, linkedChartOptions, sendPointer } from "@/components/shared/linked-chart";
+import { dayAt, type HoverTag } from "@/components/shared/lifetime-flows-lw-axis";
 import { ScrubberMark, closeTs, xOf, type MarkState } from "@/components/shared/lifetime-flows-lw";
 import type { ProtocolActivityChartProps } from "@/components/shared/protocol-activity-chart";
 import { RowHelp } from "@/components/shared/row-help";
@@ -323,6 +324,9 @@ export function RedemptionReachChart({
   const redraw = () => parts.current.forEach((p) => p.update());
   const gridRef = useRef<Grid | null>(null);
   const linkHover = useRef(false);
+  const tag = useRef<HoverTag>({ at: null, from: startDay, to: today });
+  tag.current.from = startDay;
+  tag.current.to = today;
   const linkRef = useRef(link);
   linkRef.current = link;
   const [ready, setReady] = useState(0);
@@ -331,7 +335,7 @@ export function RedemptionReachChart({
     const el = box.current;
     if (!lib || !el) return;
     const c = lib.createChart(el, {
-      ...linkedChartOptions(lib, gridRef),
+      ...linkedChartOptions(lib, gridRef, tag),
       layout: {
         background: { type: lib.ColorType.Solid, color: "transparent" },
         attributionLogo: false,
@@ -392,7 +396,7 @@ export function RedemptionReachChart({
     b.attachPrimitive({ priceAxisViews: L.amounts });
     r.attachPrimitive(L.rates);
     r.attachPrimitive(m1);
-    const unsend = sendPointer(lib, c, el, linkRef, linkHover);
+    const unsend = sendPointer(lib, c, el, linkRef, linkHover, gridRef, tag);
     chart.current = c;
     flat.current = [
       { s: p, v: 1 },
@@ -420,7 +424,7 @@ export function RedemptionReachChart({
     c.applyOptions({ timeScale: { timeVisible: g.step < DAY_S, secondsVisible: false } });
     markState.current.grid = g;
     st.current.grid = g;
-    const unfollow = followLink(c, link, linkHover, {
+    const unfollow = followLink(c, link, linkHover, tag, {
       series: flat.current[2].s,
       pane: 1,
       // The library keeps a label it has written: a new function has them read again.
@@ -474,11 +478,10 @@ export function RedemptionReachChart({
     return pane.onGlide(run);
   });
 
-  const dayAt = (px: number) => {
+  const dayUnder = (px: number) => {
     const c = chart.current;
     const g = gridRef.current;
-    const l = c?.timeScale().coordinateToLogical(px - c.priceScale("left", 1).width());
-    return g && l != null ? Math.floor(cellTime(g, Math.max(0, l)) / DAY_S) : null;
+    return c && g ? dayAt(c, g, px - c.priceScale("left", 1).width()) : null;
   };
   return (
     <section ref={wrap} aria-label={title} data-redemption-reach="" data-anatomy="F19.11">
@@ -492,7 +495,7 @@ export function RedemptionReachChart({
         >
           {!lib && <p className="flex h-full items-center justify-center text-xs text-rb-500">Drawing the chart…</p>}
         </div>,
-        dayAt,
+        dayUnder,
       )}
       <Readout activity={activity} reach={reach} day={Math.min(cursorDay, today)} isLive={isLive} onEvent={onEvent} />
     </section>

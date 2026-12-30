@@ -7,8 +7,9 @@
 // (components/shared/lifetime-flows-lw.tsx), whose code the panel fetches
 // only where a family draws on Lightweight Charts.
 
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi, Logical } from "lightweight-charts";
 import { DAY_S, type Grid } from "@/lib/shared/asset-chart-grid";
+import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
 /** The window shown, in unix seconds. */
 export interface FlowsLwView {
@@ -60,11 +61,49 @@ export interface FlowsLwLink {
   chart: IChartApi;
   grid: Grid;
   /** The linked chart's hover at a cell's time, drawn as this chart's
-   *  crosshair (no horizontal line); null clears it. */
-  hover: (time: number | null) => void;
+   *  crosshair (no horizontal line), and the moment under the pointer there,
+   *  for its date; null clears it. */
+  hover: (time: number | null, at?: HoverTag["at"]) => void;
+  /** The moment under the pointer over this chart. */
+  at: () => number | null;
   /** The linked chart's wheel and Safari's pinch, moving this chart's window. */
   wheel: (e: WheelEvent) => void;
   gesture: (e: Event) => void;
+}
+
+/** The moment under a px of the plot, unix seconds, read off two whole cells'
+ *  x (a point stands at its cell's end, `logicalOf`), unrounded. */
+export function momentAt(c: IChartApi, g: Grid, px: number): number | null {
+  const t = c.timeScale();
+  const x0 = t.logicalToCoordinate(0 as Logical);
+  const x1 = t.logicalToCoordinate(1 as Logical);
+  if (x0 == null || x1 == null || x1 === x0) return null;
+  return g.start + ((px - x0) / (x1 - x0) + 1) * g.step;
+}
+/** The absolute UTC day under a px of the plot. */
+export const dayAt = (c: IChartApi, g: Grid, px: number) => Math.floor((momentAt(c, g, px) ?? g.start) / DAY_S);
+
+/** What the date at the foot of the crosshair reads. The library snaps the
+ *  crosshair to the nearest cell, which can be days long and end on another day
+ *  than the one under the pointer, the day a press there chooses; the date is
+ *  read from the pointer's place (ui-jobs 1362). */
+export interface HoverTag {
+  /** The moment under the pointer, on whichever of the linked charts it is. */
+  at: (() => number | null) | null;
+  /** The first and last days drawn, absolute UTC. */
+  from: number;
+  to: number;
+}
+/** That date, for the cell at `time`; `hours` adds the cell's start where a
+ *  cell is under a day. */
+export function hoverDate(g: Grid | null, time: number, tag: HoverTag, hours = false): string {
+  const step = g?.step ?? DAY_S;
+  const read = tag.at?.() ?? (step >= DAY_S ? time + step - 1 : time);
+  const ts = Math.max(tag.from * DAY_S, Math.min(read, (tag.to + 1) * DAY_S - 1));
+  const stamp = `${shortDate(ts)} ${shortDateYear(ts)}`;
+  if (!hours || step >= DAY_S) return stamp;
+  const d = new Date(Math.floor(ts / step) * step * 1000);
+  return `${stamp} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 }
 
 /** Half the widest day's label on the time axis. */
