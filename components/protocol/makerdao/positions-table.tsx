@@ -49,7 +49,7 @@ export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
       held: (r) => collateral(r, r.collateral.amount),
       value: {
         of: (r) => r.collateral.valueUsd,
-        title: "At the price MakerDAO holds for this collateral type, as last stored.",
+        title: "At the price MakerDAO holds for this collateral type, as Rails last read it.",
         missing: "No stored price for this collateral type.",
       },
       peak: { label: CARD_VOCAB.peakCollateral, held: (r) => collateral(r, r.peak.collateral) },

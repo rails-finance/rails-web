@@ -29,7 +29,7 @@ export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
       value: {
         of: (r) => (r.oracle.priceBlock == null ? null : r.settled.collUsd),
         title: (r) =>
-          `At the pool oracle's price at block ${r.oracle.priceBlock?.toLocaleString("en-US")}, as last stored.`,
+          `At the pool oracle's price at block ${r.oracle.priceBlock?.toLocaleString("en-US")}, as Rails last read it.`,
         missing: "No stored price for this pool.",
       },
       peak: { off: "The index keeps no peak for an f(x) position.", standard: "S23" },

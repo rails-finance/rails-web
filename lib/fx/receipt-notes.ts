@@ -268,7 +268,7 @@ export const FX_POOL_NOTES = note({
 /** The headings of the position table. */
 export const FX_TABLE_NOTES = note({
   collateral: {
-    says: "The collateral in the position when the pool was last read, and what it is worth at the pool oracle's price, as last stored.",
+    says: "The collateral in the position when the pool was last read, and what it is worth at the pool oracle's price, as Rails last read it.",
     working: "collateral × price",
   },
   debt: { says: "What the position owed in fxUSD when the pool was last read." },

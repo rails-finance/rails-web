@@ -10,6 +10,7 @@
 
 import type { HolderLeg } from "@/components/shared/holder-strip";
 import type { ProvClass } from "@/components/shared/provenance";
+import { amountText } from "@/lib/shared/shown-usd";
 import { formatNumber } from "@/lib/utils/format";
 
 /** One leg of a position's dollars, for its receipt row. `usd` null: the
@@ -81,10 +82,11 @@ export function stakeClaim(opts: {
 }
 
 /** The band's deposit leg from the head read: the compounded deposits summed,
- *  no ≈. `deposits` holds each open deposit's amount and read block. */
+ *  no ≈. `deposits` holds each open deposit's amount, read block and pool's
+ *  name: a row each where there are several, and the total last. */
 export function headDepositLeg(
   leg: HolderLeg,
-  deposits: { amount: number; block?: number }[],
+  deposits: { amount: number; block?: number; pool: string }[],
   opts: { symbol: string; getter: string; protocol: string },
 ): HolderLeg {
   const sum = deposits.reduce((s, d) => s + d.amount, 0);
@@ -104,7 +106,30 @@ export function headDepositLeg(
         ? `Stability Pool deposits — the sum of each open ${opts.protocol} deposit's ${opts.symbol} now, its pool's ${opts.getter} read ${at}.`
         : `Stability Pool deposit — the ${opts.symbol} the wallet's ${opts.protocol} deposit holds now, the pool's ${opts.getter} read ${at}.`,
       via: `GET /api/chain/wallet/<address> · ${opts.getter}(depositor)`,
-      formula: many ? "Σ compounded deposit over the open deposits" : "compounded deposit",
+      words: {
+        says: `The ${opts.symbol} in the wallet's open ${many ? "deposits" : "deposit"} now, after what liquidations have used.`,
+        ...(many ? { working: "each open deposit, added up" } : {}),
+      },
+      ...(many
+        ? {
+            formula: "Σ compounded deposit over the open deposits",
+            inputs: [
+              ...deposits.map((d) => ({
+                label: d.pool,
+                value: `${amountText(d.amount)} ${opts.symbol}`,
+                kind: "chain" as const,
+                pclass: "state" as const,
+                ...(d.block != null ? { note: `at block ${d.block.toLocaleString("en-US")}` } : {}),
+              })),
+              {
+                label: "total",
+                value: `${amountText(sum)} ${opts.symbol}`,
+                kind: "derived" as const,
+                step: true as const,
+              },
+            ],
+          }
+        : { formula: "compounded deposit" }),
     },
   };
 }
@@ -125,7 +150,7 @@ export function headStakeLeg(leg: HolderLeg, stakes: { amount: number; block?: n
       pclass: "state",
       summary: `LQTY stake — the LQTY the wallet has staked, LQTYStaking's stakes(staker) read ${at}.`,
       via: "GET /api/chain/wallet/<address> · stakes(staker)",
-      formula: "stake",
+      words: { says: "The LQTY the wallet has staked now." },
     },
   };
 }

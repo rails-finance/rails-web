@@ -437,3 +437,10 @@ test("Liquity V2: no line on a Trove that changed hands or has no price", () => 
   assert.equal(lq(events, { ownerChanged: true, open: true, live: live(10, 10_000) }), null);
   assert.equal(lq(events, { collPrice: null, open: true, live: live(10, 10_000) }), null);
 });
+
+test("the receipt says what the figure is, in words with no values", async () => {
+  const { againstHoldingNote } = await import(ROOT + "lib/shared/against-holding.ts");
+  const { says, working } = againstHoldingNote();
+  assert.match(says, /made or lost against keeping/);
+  assert.doesNotMatch(says + working, /\d/);
+});
