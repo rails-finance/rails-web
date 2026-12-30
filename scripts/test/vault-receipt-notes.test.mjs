@@ -11,7 +11,7 @@ registerAppResolver();
 const NOTES = await import("../../lib/vaults/receipt-notes.ts");
 
 const root = new URL("../../", import.meta.url);
-const sources = ["lib/vaults", "lib/morpho-base", "components/vaults"]
+const sources = ["lib/vaults", "lib/morpho-base", "lib/yearn", "lib/ipor-fusion", "components/vaults"]
   .flatMap((dir) =>
     readdirSync(new URL(dir, root), { withFileTypes: true })
       .filter((f) => f.isFile() && /\.tsx?$/.test(f.name) && f.name !== "receipt-notes.ts")
@@ -63,6 +63,33 @@ test("every address a configuration draws has its words", () => {
   ].map((m) => m[1]);
   assert.ok(labels.length >= 12, labels.join());
   for (const l of labels) assert.ok(NOTES.CONFIG_CALL_NOTES[l], `${l} has no words`);
+});
+
+test("a Yearn or IPOR figure picks its words by the case it draws", async () => {
+  const Y = await import("../../lib/yearn/vault-provenance.ts");
+  const I = await import("../../lib/ipor-fusion/vault-provenance.ts");
+  const y = NOTES.YEARN_VAULT_NOTES;
+  const p = NOTES.IPOR_VAULT_NOTES;
+  assert.equal(Y.yearnVaultEndorsedProv({}, true).words, y.endorsed);
+  assert.equal(Y.yearnVaultEndorsedProv({}, false).words, y.notEndorsed);
+  assert.equal(Y.yearnVaultUnlockProv({}, 0).words, y.unlockNone);
+  assert.equal(Y.yearnVaultUnlockProv({}, 60).words, y.unlock);
+  const c = { chainId: 1, assetSymbol: "USDC" };
+  const empty = (unread) => I.iporEmptyCountProv(c, 1, { listed: 5, funded: 3, unread }).words;
+  assert.equal(empty(0), p.empty);
+  assert.equal(empty(1), p.emptyUnread);
+  const gap = (over) =>
+    I.iporMarketsGapProv(c, { total: "9", summed: "8", added: "a", fee: null, feeUnread: false, over: true, ...over })
+      .words;
+  assert.equal(gap({}), p.gap);
+  assert.equal(gap({ fee: "1" }), p.gapFee);
+  assert.equal(gap({ feeUnread: true }), p.gapFeeUnread);
+  const fee = (capped) => I.iporFeeNotTakenProv(c, { fee: "1", answered: "2", short: "1", capped }).words;
+  assert.equal(fee(false), p.feeNotTaken);
+  assert.equal(fee(true), p.feeNotTakenCapped);
+  const share = (book) => I.iporShareProv(c, { venue: "v", amount: "0", book, added: "a", total: "equal" }).words;
+  assert.equal(share("0"), p.shareOfNothing);
+  assert.equal(share("4"), p.share);
 });
 
 test("a vault's supply in a market, its sum and what is not settled carry their amounts", async () => {

@@ -8,6 +8,7 @@
 // the markets that hold no balance. Shares are over the rows' sum, the gross
 // book. A row links to Rails only where its balance is above zero.
 
+import { IPOR_VAULT_NOTES } from "@/lib/vaults/receipt-notes";
 import { Prov } from "@/components/shared/provenance";
 import { allocationBar, VaultAssets, type VaultAssetRow } from "@/components/vaults/vault-assets";
 import { vaultAssetsExports, type VaultExportModel } from "@/lib/vaults/card-export";
@@ -231,7 +232,11 @@ export function IporFusionMarketsTile({
         }),
         minus: true,
         share: null,
-        shareProv: iporShareNoneProv(coords, "it is taken off the rows' sum and holds no asset"),
+        shareProv: iporShareNoneProv(
+          coords,
+          "it is taken off the rows' sum and holds no asset",
+          IPOR_VAULT_NOTES.shareFee,
+        ),
         hooks: { "data-figure": "fee-not-taken" },
       });
     }
@@ -254,7 +259,14 @@ export function IporFusionMarketsTile({
           over: remainder > ZERO,
         }),
         ...(remainder < ZERO
-          ? { minus: true, shareProv: iporShareNoneProv(coords, "the rows' sum is more than the total assets by it") }
+          ? {
+              minus: true,
+              shareProv: iporShareNoneProv(
+                coords,
+                "the rows' sum is more than the total assets by it",
+                IPOR_VAULT_NOTES.shareOver,
+              ),
+            }
           : {}),
         share: null,
         hooks: { "data-figure": "not-in-a-row" },
@@ -277,7 +289,11 @@ export function IporFusionMarketsTile({
         }
       : {
           share: null,
-          shareProv: iporShareNoneProv(coords, `the rows' sum needs an amount that did not answer: ${and(unread)}`),
+          shareProv: iporShareNoneProv(
+            coords,
+            `the rows' sum needs an amount that did not answer: ${and(unread)}`,
+            IPOR_VAULT_NOTES.shareUnread,
+          ),
         };
   const rows: VaultAssetRow[] = [
     ...drafts.map(({ shareVenue, ...d }) => ({ ...d, ...shareOf({ ...d, shareVenue }) })),

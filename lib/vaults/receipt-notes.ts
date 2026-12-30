@@ -271,6 +271,10 @@ export const CONFIG_CALL_NOTES: Record<string, ReceiptNote> = note({
   "Role manager": { says: "The address that decides who may do what with the vault." },
   Accountant: { says: "The contract that works out the vault's fees." },
   Factory: { says: "The contract that created the vault." },
+  "Access manager": { says: "The contract that decides who holds which role over the vault." },
+  "Price oracle middleware": { says: "The contract the vault asks for the price of each token it holds." },
+  "Performance fee account": { says: "The address the fee on the vault's gains is paid to." },
+  "Management fee account": { says: "The address the vault's yearly fee is paid to." },
   "Yearn V3 Registry": { says: "Yearn's list of the vaults it endorses." },
 });
 
@@ -378,3 +382,100 @@ export const UNDERNEATH_NOTE: ReceiptNote = { says: REPLACEABLE };
 export const UNDERNEATH_UNDATED_NOTE: ReceiptNote = {
   says: `${REPLACEABLE} The day it was created could not be confirmed, so none is given.`,
 };
+
+const AS_REPORTED = "It is the vault's record, so what a strategy gained since its last report is not in it.";
+
+/** A Yearn V3 vault's own figures. */
+export const YEARN_VAULT_NOTES = note({
+  catalogued: {
+    says: "Every vault that Yearn's vault factories had created when the list was last made. A vault created later, or without a factory, is missing.",
+  },
+  totalAssets: {
+    says: "What the vault holds: what is idle in it, and what it has lent to its strategies by its record.",
+  },
+  endorsed: { says: "Yearn's registry lists this vault as endorsed. Yearn can take an endorsement back." },
+  notEndorsed: {
+    says: "Yearn's registry does not list this vault as endorsed. It runs Yearn's code, but anyone can create one.",
+  },
+  shutDown: { says: "The vault has been shut down, so it takes no more deposits. Holders can still withdraw." },
+  endorsedCount: {
+    says: "How many of the listed vaults Yearn's registry endorses. Yearn can take an endorsement back.",
+  },
+  oldRegistry: {
+    says: "The Yearn factories that an older list of factories leaves out. The vaults they made are counted here.",
+  },
+  assets: { says: "How many different tokens the listed vaults take. Two tokens with the same symbol count as two." },
+  idle: { says: "What sits in the vault itself. A withdrawal is paid from it first." },
+  lent: { says: `What the vault has lent to all its strategies. ${AS_REPORTED}` },
+  queue: {
+    says: "How many strategies a withdrawal draws on, in this order, once what is idle runs out. One taken off this list can still hold assets.",
+  },
+  strategy: { says: `What the vault has lent to this strategy. ${AS_REPORTED}` },
+  strategyCap: { says: "The most the vault may lend to this strategy. It limits new lending, and can be changed." },
+  unlock: { says: "How long a gain takes to reach the share price once a strategy reports it. A loss lands at once." },
+  unlockNone: { says: "A gain reaches the share price at once when a strategy reports it, and so does a loss." },
+  noReports: {
+    says: "The share price moves when a strategy reports a gain or a loss. Those reports are the vault's events, so none is drawn among this address's.",
+  },
+});
+
+/** An IPOR Fusion vault's own figures. */
+export const IPOR_VAULT_NOTES = note({
+  catalogued: {
+    says: "Every vault IPOR's factory had made when the list was last made. Anyone can use the factory, and a vault made without it is missing.",
+  },
+  empty: {
+    says: "The listed vaults that hold nothing.",
+    working: "vaults listed − vaults holding assets",
+  },
+  emptyUnread: {
+    says: "The listed vaults that hold nothing. Those that did not answer are not counted.",
+    working: "vaults listed − vaults holding assets − vaults that did not answer",
+  },
+  totalAssets: {
+    says: "What the vault holds in itself and in its markets, by its record. The record can trail the markets.",
+  },
+  cap: { says: "The most shares the vault may issue. A deposit that would go past it is refused." },
+  performanceFee: { says: "How much of a gain in the share price is kept as a fee. It is paid in new shares." },
+  managementFee: { says: "What is charged each year on everything the vault holds. It is paid in new shares." },
+  fuse: {
+    says: "A contract the vault can act through, as IPOR's register lists it. The vault does not have to follow the register.",
+  },
+  fuseNotListed: {
+    says: "A contract the vault can act through. IPOR's register does not list it, and the vault can use it all the same.",
+  },
+  role: { says: "An address that holds this role over the vault now." },
+  roleNone: { says: "No address holds this role over the vault now." },
+  market: { says: "What the vault has in this market, by its record. It can trail the market." },
+  grants: { says: "What the vault is permitted to act on in this market." },
+  inVault: { says: "What sits in the vault itself, outside every market." },
+  rewards: { says: "Rewards collected for the vault and not yet put to work. The vault's total assets count them." },
+  feeNotTaken: {
+    says: "The yearly fee that has built up since the vault last took it. The vault's total assets leave it out.",
+  },
+  feeNotTakenCapped: {
+    says: "The yearly fee that has built up since the vault last took it, up to what its total assets fall short of the rows here.",
+    working: "the fee answered or the shortfall, whichever is less",
+  },
+  share: { says: "This row as a part of all the rows added up.", working: "this row ÷ the rows' sum" },
+  shareOfNothing: { says: "The vault holds nothing, so each row is none of it." },
+  shareUnread: { says: "No share is stated, because an amount it needs was not read." },
+  shareFee: {
+    says: "No share is stated, because this fee is taken off the rows and is no part of what the vault holds.",
+  },
+  shareOver: {
+    says: "No share is stated, because the rows come to more than the vault's total assets by this amount.",
+  },
+  gap: {
+    says: "What the vault's total assets and the rows here differ by.",
+    working: "total assets − the rows' sum",
+  },
+  gapFee: {
+    says: "What the vault's total assets and the rows here differ by, once the fee not yet taken is counted.",
+    working: "total assets − the rows' sum + the fee not yet taken",
+  },
+  gapFeeUnread: {
+    says: "What the vault's total assets and the rows here differ by. The fee not yet taken was not read, so it may be in this amount.",
+    working: "total assets − the rows' sum",
+  },
+});

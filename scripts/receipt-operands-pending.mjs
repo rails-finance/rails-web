@@ -44,6 +44,4 @@ export const PENDING = {
   "lib/sky-savings/provenance.ts": 2,
   "lib/uniswap/provenance.ts": 8,
   "lib/wallet/deposit-claim.ts": 2,
-  "lib/yearn/vault-provenance.ts": 2,
-  "lib/yearn/vault-timeline-provenance.ts": 3,
 };
