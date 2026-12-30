@@ -43,10 +43,14 @@ for (const { name, model } of models)
       const figure = unit ? seg.value / 10 ** (unit.scale ?? 0) : number(formatUsdValue(seg.value));
       assert.ok(Math.abs(sum - figure) < (unit ? 2e-6 : 0.011), `${seg.label}: ${sum} is not ${figure}`);
       assert.match(since.note, /^(read at block [\d,]+(, at the price now)?|worked out from the loan's terms)$/);
+      assert.match(prov.summary, /added up, with what came since the last one\./);
       // The count is of the events alone.
       assert.equal(events == null, rowOf(prov, "events added").value === "0", seg.label);
     }
-    for (const { prov } of lineReceipts(model, model.liveStop - 1)) assert.equal(rowOf(prov, SINCE_LAST), undefined);
+    for (const { prov } of lineReceipts(model, model.liveStop - 1)) {
+      assert.equal(rowOf(prov, SINCE_LAST), undefined);
+      assert.doesNotMatch(prov.summary, /since the last one/);
+    }
   });
 
 test("the saved V2 deposit's yield, by hand: 381.50 from three events and 118.65 since", () => {

@@ -329,6 +329,12 @@ function sinceRows(since: SinceEvents | undefined, total: number | null, unit?: 
   ];
 }
 
+/** The same part, for the receipt's sentence. */
+const sincePlus = (s: FlowSegment, symbol?: string): string => {
+  const since = s.since?.(symbol);
+  return since && "usd" in since ? ", with what came since the last one" : "";
+};
+
 /** A running total whose rows are its count and dates, read when it opens, and
  *  today what came after the last event. */
 const summedProv = (
@@ -605,10 +611,11 @@ function segmentProv(
             ],
           }),
     };
+  const plus = sincePlus(s);
   return summedProv(
     {
       kind: "chain-derived",
-      summary: `${s.label} up to ${when}. Every such flow the position's events record by then, ${unit?.alone ? `in ${unit.symbol}` : "each at the oracle price at its block"}, added up.`,
+      summary: `${s.label} up to ${when}. Every such flow the position's events record by then, ${unit?.alone ? `in ${unit.symbol}` : "each at the oracle price at its block"}, added up${plus}.`,
       formula: unit?.alone ? "Σ amount" : "Σ amount × price at block",
     },
     `${s.key}:${when}:${s.value}`,
@@ -769,10 +776,11 @@ export function flowAssetProv(
       rule: daily && !isLive ? "The balance times the price at the day's end." : "The balance times the price.",
     };
   }
+  const plus = sincePlus(s, symbol);
   return summedProv(
     {
       kind: "chain-derived",
-      summary: `${s.label} in ${symbol} up to ${when}. Every ${symbol} flow of this kind the position's events record by then, ${unit?.alone ? "" : "each at the oracle price at its block, "}added up.`,
+      summary: `${s.label} in ${symbol} up to ${when}. Every ${symbol} flow of this kind the position's events record by then, ${unit?.alone ? "" : "each at the oracle price at its block, "}added up${plus}.`,
       formula: unit?.alone ? "Σ amount" : "Σ amount × price at block",
     },
     `${s.key}:${symbol}:${when}:${s.value}`,
