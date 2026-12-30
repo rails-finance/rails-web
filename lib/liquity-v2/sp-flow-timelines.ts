@@ -376,7 +376,7 @@ function depositTimeline(
             collateral: { symbol: S, scale: scale.collateral },
             debt: { symbol: c, scale: scale.debt },
           },
-          ...(o.liquidations !== undefined ? { secondHeld: true as const } : {}),
+          secondHeld: true as const,
         }
       : {}),
     buckets,
@@ -391,7 +391,7 @@ function depositTimeline(
     dailyPrices: sidePrices(firstDay, endDay, G),
     seriesCarry: true,
     today: o.open ? today : endDay,
-    labels: { collateral: `${S} deposit`, debt: `${c} paid in` },
+    labels: { collateral: `${S} deposit`, debt: `${c} to claim` },
     addresses: { [S]: dep.stable.address, [c]: spPoolOf(dep, c).collateralAddr },
     words: {
       held: "Held",

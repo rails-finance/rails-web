@@ -56,10 +56,11 @@ import {
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { AfterSides } from "@/lib/shared/after-event";
 import { roundAway } from "@/lib/shared/shown-usd";
-import { barShare, shownValue } from "@/lib/shared/flows-timeline";
+import { barShare, shownValue, wordSide } from "@/lib/shared/flows-timeline";
 import type {
   FlowAssetHeld,
   FlowHatch,
+  FlowModel,
   FlowSegment,
   FlowSide,
   FlowSideState,
@@ -199,6 +200,8 @@ export interface FlowCursor {
 /** The model's token axis, where the figures are a token's (Morpho); null,
  *  USD. The scrubber provides it from `FlowModel.unit`. */
 export const FlowUnitContext = createContext<FlowUnit | null>(null);
+/** The model the chart draws, for what a figure's words depend on. */
+export const FlowModelContext = createContext<FlowModel | null>(null);
 /** Each side's token, where the sides have none in common (Frankencoin;
  *  `FlowModel.sideUnits`). */
 export const FlowSideUnitsContext = createContext<Record<FlowSide, FlowUnit> | null>(null);
@@ -446,7 +449,9 @@ export function SegmentTipBody({
   const hues = useFlowHues();
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
+  const said = wordSide(useContext(FlowModelContext), side);
   const after = useContext(FlowsAfterContext);
+  const model = useContext(FlowModelContext);
   const share = withShare ? barShare(st, seg) : null;
   if (after && seg.fill === "held") return <AfterTip side={side} label={seg.label} unit={unit} {...after} />;
   const pct =
@@ -462,14 +467,14 @@ export function SegmentTipBody({
         <span aria-hidden className="inline-block h-3 w-4 shrink-0 rounded-[2px]" style={fillStyle(side, seg, hues)} />
         <span>{seg.label}</span>
         <span className="ml-auto tabular-nums">
-          <Prov info={flowSegmentProv(seg, side, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
+          <Prov info={flowSegmentProv(seg, said, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
             {wholeUsd(shownValue(seg), unit)}
           </Prov>
         </span>
       </div>
       {pct && (
         <p className="text-rb-500" data-flow-seg-share="" data-prov-exempt="">
-          {pct} of the {side === "collateral" ? "collateral" : "debt"} bar
+          {pct} of the {model?.secondHeld ? model.labels[side] : side === "collateral" ? "collateral" : "debt"} bar
         </p>
       )}
       {seg.without && seg.without.length > 0 && !listed && (
@@ -587,6 +592,7 @@ export function SegmentPanelBody({
 }) {
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
+  const said = wordSide(useContext(FlowModelContext), side);
   const markOf = useFlowMark();
   // In dollars each part is its cents, shown to the dollar (ui-jobs 743); a
   // token's parts are rounded together to add to the figure.
@@ -603,7 +609,7 @@ export function SegmentPanelBody({
       <div className="flex items-baseline gap-2 pr-6 text-sm font-semibold">
         <span>{title}</span>
         <span className="ml-auto tabular-nums">
-          <Prov info={flowSegmentProv(seg, side, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
+          <Prov info={flowSegmentProv(seg, said, when, isLive, daily, unit, (u) => wholeUsd(u, unit))}>
             {wholeUsd(shownValue(seg), unit)}
           </Prov>
         </span>
@@ -617,7 +623,7 @@ export function SegmentPanelBody({
               )}
               <span>{p.symbol}</span>
               <span className="ml-auto tabular-nums">
-                <Prov info={flowAssetProv(p.symbol, seg, side, when, isLive, daily, unit)}>
+                <Prov info={flowAssetProv(p.symbol, seg, said, when, isLive, daily, unit)}>
                   {wholeUsd(partDollars[i], unit)}
                 </Prov>
               </span>
@@ -663,10 +669,10 @@ function SideSumTable({
 }) {
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
+  const said = wordSide(useContext(FlowModelContext), side);
   const markOf = useFlowMark();
   const sum = sideSumRows(st, unit);
-  const coll = side === "collateral";
-  const heldWord = coll ? "Held" : "Owed";
+  const heldWord = said === "collateral" ? "Held" : "Owed";
   const at = cursor?.at ?? (isLive ? "now" : `at ${when}`);
   const heldAssets = held.filter((h) => h.unread || h.usd >= 0.5 || (h.amount ?? 0) > 0);
   const heldDollars = unit
@@ -683,7 +689,7 @@ function SideSumTable({
     kind === "rest"
       ? flowRemainderProv(
           seg.label,
-          side,
+          said,
           when,
           seg.note,
           seg.market,
@@ -691,12 +697,12 @@ function SideSumTable({
           unit,
         )
       : kind === "opening"
-        ? flowOpeningProv(seg, side, unit)
-        : flowSegmentProv(seg, side, when, isLive, daily, unit);
+        ? flowOpeningProv(seg, said, unit)
+        : flowSegmentProv(seg, said, when, isLive, daily, unit);
   return (
     <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "var(--rb-tooltip-border)" }}>
       <p className="mb-1 text-[11px] leading-snug text-rb-500" data-flow-panel-basis="">
-        {sumBasis(st, words.rest, coll ? "held" : "owed", at)}
+        {sumBasis(st, words.rest, heldWord.toLowerCase(), at)}
       </p>
       <table className="w-full border-collapse tabular-nums" data-flow-tip-sum={side}>
         <tbody>
@@ -725,7 +731,7 @@ function SideSumTable({
               className="whitespace-nowrap border-t py-0.5 text-right"
               style={{ borderColor: "var(--rb-tooltip-border)" }}
             >
-              <Prov info={flowSegmentProv(sum.total.seg, side, when, isLive, daily, unit, () => sum.total.amount)}>
+              <Prov info={flowSegmentProv(sum.total.seg, said, when, isLive, daily, unit, () => sum.total.amount)}>
                 {sum.total.amount}
               </Prov>
             </td>
@@ -745,7 +751,7 @@ function SideSumTable({
                 </span>
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">
-                <Prov info={flowAssetProv(h.symbol, sum.total.seg, side, when, isLive, daily, unit)}>
+                <Prov info={flowAssetProv(h.symbol, sum.total.seg, said, when, isLive, daily, unit)}>
                   {h.unpriced ? NO_FIGURE : wholeUsd(heldDollars[i], unit)}
                 </Prov>
               </td>

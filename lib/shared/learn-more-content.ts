@@ -14,16 +14,16 @@ import { indefiniteArticle, viewWord } from "@/lib/utils/format";
  *  One text on every explorer (ui-jobs §264). */
 export function lifetimeFlowsBarsContent(
   /** Each bar's hue and name, where the second bar is not a debt in green
-   *  (a Polaris deposit's pETH paid in, in violet). */
+   *  (the collateral a pool deposit has to claim). */
   sides?: { collateral: { hue: string; label: string }; debt: { hue: string; label: string } },
 ): LearnMoreContent {
   // The hue words are cased; the labels are the bars' own ("USDp deposit").
   const which = sides
-    ? `${sides.collateral.hue} is the ${sides.collateral.label}, ${sides.debt.hue.toLowerCase()} the ${sides.debt.label}.`
+    ? `${sides.collateral.hue} is the ${viewWord(sides.collateral.label)}, ${sides.debt.hue.toLowerCase()} the ${viewWord(sides.debt.label)}.`
     : "Blue is the collateral, green the debt.";
   return {
     title: "How to read the bars",
-    intro: `${which} The solid part is what is held or owed on the cursor's day; the hatched parts are what left. Tap a part for its name, value and share.`,
+    intro: `${which} The solid part is what is ${sides ? "held" : "held or owed"} on the cursor's day; the hatched parts are what left. Tap a part for its name, value and share.`,
   };
 }
 

@@ -192,7 +192,7 @@ test("the bars' how-to-read names each bar by its hue and its own label", () => 
     collateral: { hue: "Blue", label: t.labels!.collateral },
     debt: { hue: "Violet", label: t.labels!.debt },
   });
-  assert.ok(words.intro!.startsWith("Blue is the USDp deposit, violet the pETH paid in. "), words.intro);
+  assert.ok(words.intro!.startsWith("Blue is the USDp deposit, violet the pending pETH. "), words.intro);
   assert.ok(lifetimeFlowsBarsContent().intro!.startsWith("Blue is the collateral, green the debt. "));
   // A grain is a unit factor: no block on the deposit's series.
   assert.ok(t.dailyPrices!.a.every((o) => o.length === 2));

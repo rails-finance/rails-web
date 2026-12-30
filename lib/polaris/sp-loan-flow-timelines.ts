@@ -248,6 +248,7 @@ function depositTimeline(
       collateral: { symbol: s, scale: scale.collateral },
       debt: { symbol: PETH.symbol, scale: scale.debt },
     },
+    secondHeld: true,
     buckets,
     days,
     live: {
@@ -260,7 +261,7 @@ function depositTimeline(
     dailyPrices: sidePrices(firstDay, endDay, G),
     seriesCarry: true,
     today: o.open ? today : endDay,
-    labels: { collateral: `${s} deposit`, debt: "pETH paid in" },
+    labels: { collateral: `${s} deposit`, debt: "Pending pETH" },
     addresses: { [s]: d.contracts.markets[market].stable, [PETH.symbol]: d.contracts.tokens.peth },
     words: {
       held: "Held",

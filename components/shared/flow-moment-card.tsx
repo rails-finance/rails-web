@@ -34,7 +34,14 @@ import {
   type FlowMoment,
   type MomentAsset,
 } from "@/lib/shared/flow-moment";
-import { unitOf, type FlowGrowth, type FlowModel, type FlowSegment, type FlowSide } from "@/lib/shared/flows-timeline";
+import {
+  unitOf,
+  wordSide,
+  type FlowGrowth,
+  type FlowModel,
+  type FlowSegment,
+  type FlowSide,
+} from "@/lib/shared/flows-timeline";
 import { heldDayProv, withoutProv, withoutSentence } from "@/lib/shared/flows-timeline-provenance";
 import { centsOf, roundAway } from "@/lib/shared/shown-usd";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
@@ -187,6 +194,8 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
   );
   const words = model.words.moment;
 
+  const heldWord = (side: FlowSide) => (wordSide(model, side) === "collateral" ? "Held" : "Owed");
+
   // ── Receipts ──────────────────────────────────────────────────────────
   const indexInputs = (side: FlowSide, a: MomentAsset, g: FlowGrowth) => {
     const name = INDEX_NAME[g.basis][side];
@@ -217,7 +226,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     a.grown
       ? {
           kind: "chain-derived",
-          summary: `${a.symbol} ${side === "collateral" ? "held" : "owed"} at ${when}. The balance the last event recorded on ${dayStamp(a.grown.recordedDay * DAY_S)}, grown by ${ACCRUAL[a.grown.basis]?.by ?? "the interest"} since: ${INDEX_OWNER[a.grown.basis]} ${INDEX_NAME[a.grown.basis][side]} at the close of ${date} over its value at that event. ${INDEX_CLAIM[a.grown.basis]}`,
+          summary: `${a.symbol} ${heldWord(side).toLowerCase()} at ${when}. The balance the last event recorded on ${dayStamp(a.grown.recordedDay * DAY_S)}, grown by ${ACCRUAL[a.grown.basis]?.by ?? "the interest"} since: ${INDEX_OWNER[a.grown.basis]} ${INDEX_NAME[a.grown.basis][side]} at the close of ${date} over its value at that event. ${INDEX_CLAIM[a.grown.basis]}`,
           formula: "recorded balance × index at the close ÷ index at the event",
           inputs: indexInputs(side, a, a.grown),
         }
@@ -256,7 +265,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
             }
           : {
               kind: "chain",
-              summary: `${a.symbol} ${side === "collateral" ? "held" : "owed"} at ${when}. The balance the position's last event recorded on ${lastStamp}. No event changed it by then.`,
+              summary: `${a.symbol} ${heldWord(side).toLowerCase()} at ${when}. The balance the position's last event recorded on ${lastStamp}. No event changed it by then.`,
               inputs: [
                 { label: "recorded balance", value: `${fmtPositionAmount(a.recorded)} ${a.symbol}`, kind: "chain" },
               ],
@@ -265,7 +274,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     const g = a.grown as FlowGrowth;
     return {
       kind: "chain-derived",
-      summary: `${a.symbol} ${ACCRUAL[g.basis]?.what ?? `interest ${side === "collateral" ? "earned" : "owed"}`} to ${when}. From the event on ${dayStamp(g.recordedDay * DAY_S)}: the balance grown by ${INDEX_OWNER[g.basis]} ${INDEX_NAME[g.basis][side]}, less the balance that event recorded.`,
+      summary: `${a.symbol} ${ACCRUAL[g.basis]?.what ?? `interest ${wordSide(model, side) === "collateral" ? "earned" : "owed"}`} to ${when}. From the event on ${dayStamp(g.recordedDay * DAY_S)}: the balance grown by ${INDEX_OWNER[g.basis]} ${INDEX_NAME[g.basis][side]}, less the balance that event recorded.`,
       formula: "recorded × (index at the close ÷ index at the event − 1)",
       inputs: indexInputs(side, a, g),
     };
@@ -307,10 +316,10 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
   /** An asset's USD at the close: its balance × the day's price as shown,
    *  the price named with its day and block. */
   const usdProv = (side: FlowSide, a: MomentAsset): Provenance =>
-    heldDayProv(`${a.symbol} ${side === "collateral" ? "held" : "owed"}`, when, [a.row]);
+    heldDayProv(`${a.symbol} ${heldWord(side).toLowerCase()}`, when, [a.row]);
   const heldSeg = (side: FlowSide): FlowSegment => ({
     key: `${side}-held`,
-    label: side === "collateral" ? "Held" : "Owed",
+    label: heldWord(side),
     fill: "held",
     width: moment.sides[side].held,
     value: moment.sides[side].held,
@@ -358,7 +367,6 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     }
     return Math.max(0, ...Object.values(sums).map((v) => Math.abs(v)));
   };
-  const heldWord = (side: FlowSide) => (side === "collateral" ? "Held" : "Owed");
   /** The interest since the last event, in tokens: the index's growth, or on
    *  a side counted at its face the interest its rate built. */
   const interestOf = (side: FlowSide, a: MomentAsset): number | null =>
@@ -370,13 +378,13 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
   const sinceDay = (a: MomentAsset) => a.grown?.recordedDay ?? moment.lastDay;
   const heldProv = (side: FlowSide, a: MomentAsset): Provenance => ({
     kind: "chain",
-    summary: `${a.symbol} ${side === "collateral" ? "held" : "owed"}. As the position's last event left it on ${dayStamp(sinceDay(a) * DAY_S)}.`,
+    summary: `${a.symbol} ${heldWord(side).toLowerCase()}. As the position's last event left it on ${dayStamp(sinceDay(a) * DAY_S)}.`,
     inputs: [{ label: "recorded balance", value: `${fmtPositionAmount(a.recorded)} ${a.symbol}`, kind: "chain" }],
   });
   const heldUsdProv = (side: FlowSide, a: MomentAsset): Provenance =>
     a.interestUsd == null
       ? usdProv(side, a)
-      : heldDayProv(`${a.symbol} ${side === "collateral" ? "held" : "owed"} as its last event left it`, when, [
+      : heldDayProv(`${a.symbol} ${heldWord(side).toLowerCase()} as its last event left it`, when, [
           { ...a.row, amount: a.recorded, grown: undefined },
         ]);
   const faceInterestProv = (a: MomentAsset): Provenance =>
@@ -612,7 +620,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
    *  recorded them all, or since each one's own. */
   const grownWords = (side: FlowSide): string => {
     const days = new Set(moment.sides[side].assets.map((a) => a.grown?.recordedDay ?? null));
-    const verb = side === "collateral" ? "earned" : "owed";
+    const verb = wordSide(model, side) === "collateral" ? "earned" : "owed";
     const one = days.size === 1 ? [...days][0] : null;
     const g = moment.sides[side].assets.find((a) => a.grown)?.grown;
     if (g && ACCRUAL[g.basis])

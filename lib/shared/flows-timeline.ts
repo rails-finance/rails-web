@@ -1954,6 +1954,11 @@ function liveFromRows(
   };
 }
 
+/** The side a figure's words follow: a second side that is held (`secondHeld`)
+ *  is "held", as the first is, and never "owed". */
+export const wordSide = (m: { secondHeld?: true } | null | undefined, side: FlowSide): FlowSide =>
+  m?.secondHeld ? "collateral" : side;
+
 /** Whether anything is held or owed after the last day's events, collateral
  *  its figure stands without included. */
 export function holdsAtEnd(m: FlowModel): boolean {
@@ -2263,7 +2268,7 @@ function sideState(
   const bar: FlowSegment[] = [
     {
       key: `${side}-held`,
-      label: side === "collateral" ? (m.words.held ?? "Still supplied") : "Still owed",
+      label: side === "collateral" ? (m.words.held ?? "Still supplied") : m.secondHeld ? "Held" : "Still owed",
       fill: "held",
       // An asset held with no price: the track stays empty beside the "—".
       width: held?.unpriced.length ? 0 : heldNow,

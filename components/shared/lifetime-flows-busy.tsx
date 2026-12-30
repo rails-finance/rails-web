@@ -63,6 +63,7 @@ import {
   spokenUsd,
   stateAt,
   unitOf,
+  wordSide,
   type FlowModel,
   type FlowSide,
   type FlowSideState,
@@ -502,7 +503,7 @@ export function Headline({
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Prov
-        info={flowSegmentProv(st.bar[0], side, when, isLive, model.daily, unitOf(model, side), (u) =>
+        info={flowSegmentProv(st.bar[0], wordSide(model, side), when, isLive, model.daily, unitOf(model, side), (u) =>
           formatFlowUsd(u, unitOf(model, side)),
         )}
       >

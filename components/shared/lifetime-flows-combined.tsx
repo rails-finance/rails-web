@@ -124,6 +124,7 @@ import {
   lineUnitWords,
   shownNow,
   unitOf,
+  wordSide,
 } from "@/lib/shared/flows-timeline";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import {
@@ -625,8 +626,7 @@ function valueLineWords(model: FlowModel): string | undefined {
   if (model.words.valueLine) return model.words.valueLine;
   const u = model.sideUnits;
   if (!u) return undefined;
-  const lc = (w: string) => w.toLowerCase();
-  return `the ${lc(model.labels.collateral)} in ${u.collateral.symbol} and the ${lc(model.labels.debt)} in ${u.debt.symbol}, each on its own axis,`;
+  return `the ${viewWord(model.labels.collateral)} in ${u.collateral.symbol} and the ${viewWord(model.labels.debt)} in ${u.debt.symbol}, each on its own axis,`;
 }
 
 /** This position's Key, under the bars' how-to-read: provided by the panel,
@@ -1273,13 +1273,13 @@ export function CombinedFlows({
   const hues = useFlowHues();
   const barsHelp = useMemo(
     () =>
-      hues.debt.name === DEFAULT_HUES.debt.name
+      hues.debt.name === DEFAULT_HUES.debt.name && !model.secondHeld
         ? BARS_HELP
         : lifetimeFlowsBarsContent({
             collateral: { hue: hues.collateral.name, label: model.labels.collateral },
             debt: { hue: hues.debt.name, label: model.labels.debt },
           }),
-    [hues, model.labels],
+    [hues, model.labels, model.secondHeld],
   );
   const oldPrice = <OldPriceLabel note={readHead.isLive ? null : oldPriceAt(model, read.stop)} />;
   const bareHeadline = (side: "collateral" | "debt") => (
@@ -1476,7 +1476,9 @@ export function CombinedFlows({
           className="block"
           info={
             afterSides?.[side]?.prov ??
-            flowSegmentProv(st.bar[0], side, readWhen, readLive, model.daily, unit, (u) => formatFlowUsd(u, unit))
+            flowSegmentProv(st.bar[0], wordSide(model, side), readWhen, readLive, model.daily, unit, (u) =>
+              formatFlowUsd(u, unit),
+            )
           }
         >
           <span className="sr-only">{model.labels[side]} </span>
@@ -1517,7 +1519,7 @@ export function CombinedFlows({
           data-anatomy="F4.3"
         >
           <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
-          At least this much {model.labels.debt.toLowerCase()}
+          At least this much {viewWord(model.labels.debt)}
         </p>
       )}
       {/* The same for a part of the collateral left out, on the days that leave one out. */}
