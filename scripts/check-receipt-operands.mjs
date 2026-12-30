@@ -6,10 +6,12 @@
 // Read: each object with a `formula`, and each call to a helper of the same file
 // that puts one of its parameters there. Words behind a ${…} are left out on both
 // sides. A receipt whose formula or rows are built elsewhere cannot be read here;
-// the count of those is printed.
+// the count of those is printed. One whose rows are built when it opens (`lazyProv`,
+// `summedProv`) is made for real from saved positions (scripts/lib/built-receipts.mjs)
+// and its own rows are read; a formula there that no saved position makes fails.
 //
-// scripts/receipt-operands-pending.mjs holds what each file had when the check
-// was written. A file may not exceed its number, and one below it lowers it.
+// scripts/receipt-operands-pending.mjs holds how many each file is allowed, and why.
+// A file may not exceed its number, and one below it lowers it.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -31,9 +33,27 @@ const literal = (n) =>
       ? n.head.text + n.templateSpans.map((s) => ` ${s.literal.text}`).join("")
       : null;
 
+/** The helpers that build a receipt's rows when it opens. */
+const BUILT = new Set(["lazyProv", "summedProv"]);
+/** The function of the file's top level a node is in. */
+const inFunction = (n) => {
+  let name = "";
+  for (let p = n.parent; p; p = p.parent)
+    if (ts.isFunctionDeclaration(p) && p.name) name = p.name.text;
+    else if (
+      ts.isVariableDeclaration(p) &&
+      ts.isIdentifier(p.name) &&
+      p.initializer &&
+      ts.isArrowFunction(p.initializer)
+    )
+      name = p.name.text;
+  return name;
+};
+
 const paramAt = (fn, id) => fn.parameters.findIndex((p) => ts.isIdentifier(p.name) && p.name.text === id.text);
 
-/** Every receipt a file writes: `{ line, formula, untraced }`, and how many could not be read. */
+/** Every receipt a file writes: `{ line, formula, untraced }`, how many could not be read,
+ *  and those whose rows are built when they open: `{ line, from, formula }`. */
 export function receiptsOf(file, text) {
   const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   /** A name's value where the file gives it one; null where it gives it more. */
@@ -104,6 +124,7 @@ export function receiptsOf(file, text) {
   };
 
   const found = [];
+  const built = [];
   let unread = 0;
   const judge = (node, formula, inputs, open) => {
     const said = texts(formula);
@@ -141,7 +162,12 @@ export function receiptsOf(file, text) {
   each(src, (n) => {
     if (ts.isObjectLiteralExpression(n) && !inHelper.has(n)) {
       const p = propOf(n, "formula");
-      if (p && (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p))) {
+      const call = n.parent;
+      const opens = ts.isCallExpression(call) && ts.isIdentifier(call.expression) && BUILT.has(call.expression.text);
+      if (p && opens && call.arguments[0] === n && texts(valueOf(p))) {
+        const line = src.getLineAndCharacterOfPosition(p.getStart(src)).line + 1;
+        for (const formula of texts(valueOf(p))) built.push({ line, from: inFunction(n), formula });
+      } else if (p && (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p))) {
         // Without a `kind` it is a part of a receipt put together elsewhere.
         if (propOf(n, "kind"))
           judge(p, valueOf(p), valueOf(propOf(n, "inputs")), n.properties.some(ts.isSpreadAssignment));
@@ -152,7 +178,20 @@ export function receiptsOf(file, text) {
     if (g && n.arguments[g.formula])
       judge(n, n.arguments[g.formula], g.inputsAt >= 0 ? n.arguments[g.inputsAt] : g.inputs, g.open);
   });
-  return { found, unread };
+  return { found, built, unread };
+}
+
+/** What is off in the receipts of a file that are built when they open, given
+ *  `made`, one of each made for real: `{ from, prov }`. */
+export function builtOff(built, made) {
+  const off = built
+    .filter((b) => !made.some((m) => m.from === b.from && m.prov.formula === b.formula))
+    .map((b) => `line ${b.line}: no saved position makes "${b.formula}" in ${b.from}, so its rows are not read`);
+  for (const { from, prov } of made) {
+    const untraced = untracedInputs(prov.formula, prov.inputs ?? []);
+    if (untraced.length > 0) off.push(`${from}: "${prov.formula}" lacks ${untraced.join(", ")}`);
+  }
+  return [...new Set(off)];
 }
 
 /** The family a file belongs to: its folder under lib/ or components/protocol/. */
@@ -167,6 +206,7 @@ if (process.argv[1]?.endsWith("check-receipt-operands.mjs")) {
   const families = new Map();
   let unread = 0;
   let pending = 0;
+  let made = 0;
   for (const file of files) {
     let text;
     try {
@@ -174,10 +214,16 @@ if (process.argv[1]?.endsWith("check-receipt-operands.mjs")) {
     } catch {
       continue;
     }
-    const got = text.includes("formula") ? receiptsOf(file, text) : { found: [], unread: 0 };
+    const got = text.includes("formula") ? receiptsOf(file, text) : { found: [], built: [], unread: 0 };
     unread += got.unread;
     pending += got.found.length;
-    const allowed = PENDING[file] ?? 0;
+    if (got.built.length) {
+      const { builtReceipts } = await import("./lib/built-receipts.mjs");
+      const off = builtOff(got.built, (await builtReceipts())[file] ?? []);
+      made += got.built.length;
+      if (off.length) failures.push(`${file}: receipts whose rows are built when they open\n    ${off.join("\n    ")}`);
+    }
+    const allowed = PENDING[file]?.n ?? 0;
     if (got.found.length) families.set(familyOf(file), (families.get(familyOf(file)) ?? 0) + got.found.length);
     if (list) for (const r of got.found) console.log(`${file}:${r.line} [${r.untraced.join(", ")}] ${r.formula}`);
     if (got.found.length > allowed)
@@ -204,6 +250,6 @@ if (process.argv[1]?.endsWith("check-receipt-operands.mjs")) {
     process.exit(1);
   }
   console.log(
-    `check:operands — every operand a formula names has a row, but for ${pending} receipts in ${families.size} families listed as pending; ${unread} built elsewhere, not read here.`,
+    `check:operands — every operand a formula names has a row, but for ${pending} receipts in ${families.size} families listed as pending; ${made} built when they open, read from saved positions; ${unread} built elsewhere, not read here.`,
   );
 }
