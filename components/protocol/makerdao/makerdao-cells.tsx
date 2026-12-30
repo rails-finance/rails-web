@@ -339,7 +339,8 @@ export function useMakerOpened(
                   : {
                       kind: "derived",
                       words: MAKER_EVENT_NOTES.ratioGone,
-                      summary: "The event cleared the vault's debt, so the vault has no ratio after it.",
+                      summary:
+                        "No ratio after this event. It cleared the vault's debt, so there is nothing to compare the collateral with.",
                     },
               shownAsIs: true,
             }

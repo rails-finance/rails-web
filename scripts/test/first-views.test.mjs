@@ -511,7 +511,7 @@ test("Maker: collateral an auction returned is dated once taken out, and noticed
   lacks("makerReturned", "The owner took it out");
   has(
     "makerWaiting",
-    "An auction credited 2.5 ETH to the vault as unlocked collateral, for the owner to withdraw. They may have done so.",
+    "An auction credited 2.5 ETH to the vault as unlocked collateral, which the owner may have withdrawn.",
   );
   assert.equal(got.makerNotWaiting, null);
 });
