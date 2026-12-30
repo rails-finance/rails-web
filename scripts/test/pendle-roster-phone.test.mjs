@@ -17,10 +17,16 @@ const read = () =>
     return {
       text: cell.innerText.replace(/\s+/g, " "),
       past: Math.round(range.getBoundingClientRect().right - edge),
+      // The words alone: a receipt's box round them starts a pixel or two off their line.
       lines: [date, words].map((e) => {
-        const r = document.createRange();
-        r.selectNodeContents(e);
-        return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size;
+        const tops = new Set();
+        const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const r = document.createRange();
+          r.selectNodeContents(texts.currentNode);
+          for (const b of r.getClientRects()) tops.add(Math.round(b.top));
+        }
+        return tops.size;
       }),
       stacked: words.getBoundingClientRect().top >= date.getBoundingClientRect().bottom - 2,
     };
