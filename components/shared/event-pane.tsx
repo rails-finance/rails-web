@@ -671,6 +671,7 @@ function useFiguresCard(pane: EventPane) {
           className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`}
           style={t === "figures" && before && riskChart ? { minHeight: height } : undefined}
           data-pane-none=""
+          role={t === "figures" && before ? "status" : undefined}
         >
           {none.again ? <TryAgain ask={none.again}>{none.why}</TryAgain> : none.why}
         </p>
@@ -680,9 +681,10 @@ function useFiguresCard(pane: EventPane) {
   /** `under`: the row's tabs stand over them. */
   const figures = (under: boolean) => (
     <>
+      {!before && why("figures")}
       <Slot name="risk" pane={pane} hidden={figureTab !== "risk"} />
       {riskChart && figureTab === "risk" && riskAsked && why("chart")}
-      {why("figures")}
+      {before && why("figures")}
       <Slot
         name="figures"
         pane={pane}

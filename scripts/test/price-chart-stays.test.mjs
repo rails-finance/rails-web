@@ -85,6 +85,11 @@ const at = (page) =>
       price: seen('[data-pane-slot="risk"] [data-price-readout]').map((el) => el.textContent),
       tab: seen('[role="tab"][aria-selected="true"]').map((el) => el.textContent.trim()),
       line: seen("[data-pane-none]").map((el) => el.textContent.trim()),
+      lineHeight: seen("[data-pane-none]")[0]?.offsetHeight ?? null,
+      figuresHeight: seen('[data-pane-slot="figures"], [data-pane-slot="explanation"]').reduce(
+        (sum, el) => sum + el.offsetHeight,
+        0,
+      ),
       figures: seen('[data-pane-slot="figures"]')
         .map((el) => el.textContent.trim())
         .join(""),
@@ -112,7 +117,7 @@ async function open(browser, { viewport, hasTouch = false }) {
     },
     [DATA, ANSWER_MS],
   );
-  if (viewport.width < 1024) {
+  if (viewport.width < 768) {
     await page.waitForTimeout(800);
     await page.locator("[data-row-control]:visible").first().tap();
     await page.locator('[data-event-view="open"]').waitFor();
@@ -234,6 +239,43 @@ for (const [name, browser] of [
       await done();
     },
   );
+
+for (const [name, browser] of [
+  ["Chromium", chromium],
+  ["WebKit", webkit],
+])
+  for (const width of [768, 1280])
+    test(
+      `${name} at ${width}: the line in the figures' place is as tall as they were`,
+      { skip: browser ? false : "the browser did not start" },
+      async () => {
+        const { page, hand, done } = await open(browser, { viewport: { width, height: 950 } });
+        const today = (await at(page)).day;
+        await page.evaluate(() => (window.holds = true));
+        await hand.down(0.97);
+        // To an event the page holds, and from it past them all.
+        let held;
+        let share = 0.96;
+        for (; share > 0.8; share -= 0.01) {
+          await hand.to(share);
+          held = await at(page);
+          if (held.day < today) break;
+        }
+        await page.waitForTimeout(300);
+        held = await at(page);
+        assert.deepEqual(held.line, [], "the page holds this day's events");
+        assert.ok(held.figuresHeight > 0);
+        await hand.to(0.4);
+        const reading = await at(page);
+        assert.deepEqual(reading.line, [LOADING]);
+        assert.ok(
+          Math.abs(reading.lineHeight - held.figuresHeight) <= 1,
+          `the line is ${reading.lineHeight} px tall, the figures were ${held.figuresHeight}`,
+        );
+        await hand.up();
+        await done();
+      },
+    );
 
 test(
   "Chromium, a finger on a phone: a drag over the price chart picks no day, and the chart stays",
