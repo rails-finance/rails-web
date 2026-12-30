@@ -12,6 +12,7 @@
 // sections, and the Morpho market page mounts it until that page moves onto
 // the shells.
 
+import { VAULT_SUPPLY_NOTES } from "@/lib/shared/event-notes";
 import { useState, type ReactNode } from "react";
 import { csvFile } from "@/lib/shared/csv";
 import { ProvSection, SectionHeading, SectionMenu, type SectionMenuLink } from "@/components/shared/section-menu";
@@ -46,6 +47,7 @@ function amountProv(read: SuppliedByRead, r: SuppliedByRow): Provenance {
       kind: "chain",
       pclass: "state",
       source: { block: read.block },
+      words: VAULT_SUPPLY_NOTES.amount,
       summary: `Amount in this market — ${r.name}: ${r.amountWhat} Read at block ${n(read.block)}.`,
       contract: { name: r.name, address: r.address },
       via: `chain · ${r.amountVia} @ the pinned block`,
@@ -62,6 +64,7 @@ function stewardProv(read: SuppliedByRead, r: SuppliedByRow): Provenance {
       kind: "chain",
       pclass: "state",
       source: { block: read.block },
+      words: s.role === "curator" ? VAULT_SUPPLY_NOTES.curator : VAULT_SUPPLY_NOTES.owner,
       summary: `Steward — the vault's ${s.role}, ${s.address}, as ${read.roster} read it at block ${n(read.block)}. An address: who holds it is stated nowhere on chain.`,
       contract: { name: r.name, address: r.address },
       via: `chain · ${s.role === "curator" ? "curator()" : "owner()"} @ the pinned block`,

@@ -63,7 +63,7 @@ export function sparkRiskCells({
       text: hfFormat(hf),
       value: hf == null ? "∞" : hfFormat(hf),
       prov: atCall
-        ? hfAtCallProv(coords, state.liqHfAtCall as number, before.hf, "SparkLend")
+        ? hfAtCallProv(coords, state.liqHfAtCall as number, before.hf, state.liqSums, "SparkLend")
         : healthFactorProv(when, coords, {
             wad: side.healthFactor,
             collateralBase: side.totalCollateralBase,
@@ -79,7 +79,7 @@ export function sparkRiskCells({
       ? {
           text: `${(ltvAtCall * 100).toFixed(2)}%`,
           value: `${(ltvAtCall * 100).toFixed(2)}%`,
-          prov: ltvAtCallProv(coords, ltvAtCall, before.ltv, "SparkLend"),
+          prov: ltvAtCallProv(coords, ltvAtCall, before.ltv, state.liqSums, "SparkLend"),
         }
       : undefined;
   const emodeFig = (when: "before" | "after"): Fig => {

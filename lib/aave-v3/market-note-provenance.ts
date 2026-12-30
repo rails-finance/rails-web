@@ -37,6 +37,7 @@ import { aaveFamilyEndLabel, aaveFamilyRateNoun, type RateStepNote } from "@/lib
 import { MARKET_NAME, POOL_BY_MARKET } from "./asset-catalog";
 import { APY_FORMULA } from "@/lib/aave-family/apy";
 import { numberText } from "@/lib/utils/format";
+import { AAVE_RATE_NOTES as NOTES } from "@/lib/aave-family/receipt-notes";
 
 const shortHex = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
@@ -174,6 +175,7 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
   return {
     kind: apy ? "chain-derived" : "chain",
     pclass: "emitted",
+    words: part === "rate" ? (note.live ? NOTES.rateLive : NOTES.rate) : note.live ? NOTES.movedLive : NOTES.moved,
     summary,
     contract: poolOf(note),
     // The first segment is dropped as custody in an embedded receipt, so the
@@ -226,6 +228,7 @@ export const aaveFamilyRateStepProv = (note: RateStepNote, part: "rate" | "delta
 const elapsedProv = (note: RateStepNote): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
+  words: note.live ? NOTES.elapsedLive : NOTES.elapsed,
   summary: note.live
     ? `The time since the earlier event — the chain head's timestamp at read time, less the timestamp in the ` +
       `header of the block this position last had an event in. Both come from block headers, so the figure is the ` +
@@ -296,6 +299,7 @@ export const aaveFamilyRateStepInterestProv = (note: RateStepNote, part: "amount
   return {
     kind: derived ? "chain-derived" : "chain",
     pclass: derived ? "indexed" : "emitted",
+    words: part === "amount" ? NOTES.held : part === "before" ? NOTES.yearlyBefore : NOTES.yearlyAfter,
     summary,
     contract: poolOf(note),
     ...(derived

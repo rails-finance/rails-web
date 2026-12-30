@@ -2,9 +2,6 @@
 // names an operand with no row (scripts/check-receipt-operands.mjs). A number
 // only falls: ui-jobs 1320 takes them down a family at a time.
 export const PENDING = {
-  "components/protocol/aave-v3/aave-family-emode-switch-card.tsx": 1,
-  "components/protocol/aave-v3/aave-family-sheet.tsx": 2,
-  "components/protocol/aave-v3/aave-v3-position-state.tsx": 2,
   "components/protocol/aave-v4/aave-v4-event-detail.tsx": 1,
   "components/protocol/aave-v4/aave-v4-event-sheet.ts": 1,
   "components/protocol/alchemix/alchemix-flows-note.tsx": 1,
@@ -23,7 +20,6 @@ export const PENDING = {
   "components/vaults/vault-read-after.ts": 1,
   "components/vaults/vault-sheet.tsx": 4,
   "components/vaults/vault-timeline-row.tsx": 1,
-  "lib/aave-v3/chain-truth-tower.ts": 1,
   "lib/aave-v3/rail-map.ts": 1,
   "lib/aave-v4/life.ts": 3,
   "lib/aave-v4/market-provenance.ts": 3,
@@ -60,12 +56,9 @@ export const PENDING = {
   "lib/polaris/market-note-provenance.ts": 3,
   "lib/polaris/peth-provenance.ts": 7,
   "lib/pwn/event-provenance.ts": 7,
-  "lib/shared/aave-market-provenance.ts": 1,
-  "lib/shared/aave-reserve-reads-provenance.ts": 1,
   "lib/shared/ctoken-life.ts": 3,
   "lib/shared/flows-timeline-provenance.ts": 7,
   "lib/sky-savings/provenance.ts": 2,
-  "lib/spark/event-provenance.ts": 1,
   "lib/uniswap/provenance.ts": 8,
   "lib/vaults/bad-debt-provenance.ts": 3,
   "lib/vaults/card-provenance.ts": 1,

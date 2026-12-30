@@ -7,6 +7,7 @@ import { ratioLabel } from "@/lib/shared/card-vocab";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { formatUsdValue } from "@/lib/utils/format";
 import { cardOf, overWallet, priceTitle, risk, sumUsd, valued, walletUsd, type WalletTable } from "./parts";
+import { AAVE_TABLE_NOTES } from "@/lib/aave-family/receipt-notes";
 
 interface PooledRow {
   priceByAddress: Record<string, number>;
@@ -39,14 +40,27 @@ export function suppliedUsd<T extends PooledRow>(rowOf: (p: WalletPosition) => T
   };
 }
 
+/** The listing's parts with their headings' words said of the page's reads. */
+export const readNow = (parts: WalletTable["parts"]): WalletTable["parts"] => ({
+  ...parts,
+  sides: [
+    { ...parts.sides[0], note: AAVE_TABLE_NOTES.suppliedNow },
+    { ...parts.sides[1], note: AAVE_TABLE_NOTES.debtNow },
+  ],
+});
+
 const rowOf = (p: WalletPosition) => cardOf("aave-v3")(p).row;
 
 export const AAVE_V3_WALLET_TABLE: WalletTable = {
   kind: "aave-v3",
   heading: "Positions",
-  parts: valued(
-    overWallet(AAVE_V3_POSITIONS_TABLE, rowOf, { risk: risk(ratioLabel("pooled")) }),
-    suppliedUsd(rowOf, AAVE_V3_POSITIONS_TABLE.sides[0].held),
-    walletUsd("debtUsd", "the market's oracle prices"),
+  parts: readNow(
+    valued(
+      overWallet(AAVE_V3_POSITIONS_TABLE, rowOf, {
+        risk: { ...risk(ratioLabel("pooled")), note: AAVE_TABLE_NOTES.health },
+      }),
+      suppliedUsd(rowOf, AAVE_V3_POSITIONS_TABLE.sides[0].held),
+      walletUsd("debtUsd", "the market's oracle prices"),
+    ),
   ),
 };

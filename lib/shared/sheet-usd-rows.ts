@@ -7,9 +7,10 @@
 // partial sum. Used by the cToken family's sheets (Compound V2, Moonwell,
 // Dolomite), the Comet sheet and the Aave family's.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
+import { PRICE_NOTES } from "@/lib/shared/event-notes";
 import { withoutWords } from "@/lib/shared/left-out";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
 import { pricedApart } from "@/lib/shared/market-balances";
@@ -203,7 +204,7 @@ export function sideTotals(
 export function amountsUsd(
   what: string,
   xs: readonly PricedAmount[],
-  o: { amountNote: string; via: string; signed?: boolean; grownNote?: string },
+  o: { amountNote: string; via: string; signed?: boolean; grownNote?: string; words?: ReceiptNote },
 ): UsdCell {
   // An amount not read is no figure, never "Nothing held".
   const unread = xs.filter((x) => !Number.isFinite(x.amount)).map((x) => x.symbol);
@@ -274,7 +275,11 @@ export function amountsUsd(
     shownAs: (u) => (o.signed ? sheetUsd(mixed ? u : sign * u, true) : sheetUsd(mixed ? u : sign * u)),
   });
   const v = mixed ? usd : sign * usd;
-  return { text: o.signed ? sheetUsd(v, true) : sheetUsd(v), info: prov, usd: v };
+  return {
+    text: o.signed ? sheetUsd(v, true) : sheetUsd(v),
+    info: o.words ? { ...prov, words: o.words } : prov,
+    usd: v,
+  };
 }
 
 /** A figure as one total less others, each a sum of shown products, to the
@@ -283,6 +288,7 @@ function differenceUsd(
   what: string,
   summary: string,
   formula: string,
+  words: ReceiptNote | undefined,
   from: { label: string; cell: UsdCell },
   less: { label: string; cell: UsdCell }[],
 ): UsdCell {
@@ -300,6 +306,7 @@ function differenceUsd(
     info: {
       kind: "chain-derived",
       pclass: "oracle",
+      ...(words ? { words } : {}),
       summary: `${what}. ${summary} No token moved.`,
       formula,
       inputs: [
@@ -329,6 +336,7 @@ export function marketMoveUsd(what: string, before: UsdCell, last: UsdCell, inte
     what,
     `The total before this transaction less the total at the last event${interest ? " and the interest since" : ""}, each the sum of its markets' amounts times their prices as shown: the change the prices made to the balances held between the two.`,
     interest ? "before − last event − interest" : "before − last event",
+    interest ? PRICE_NOTES.marketMoveInterest : PRICE_NOTES.marketMove,
     { label: "before this event", cell: before },
     [{ label: "at the last event", cell: last }, ...(interest ? [{ label: "interest since", cell: interest }] : [])],
   );
@@ -342,6 +350,7 @@ export function groupMoveUsd(after: UsdCell, before: UsdCell, moved: UsdCell, in
     "Market move across these events",
     "The side after the last event less the side before the first, the moves and the interest, each the sum of its assets' amounts times the prices their rows carry, as shown: what the prices changed.",
     interest ? "after − before − moves − interest" : "after − before − moves",
+    undefined,
     { label: "after these events", cell: after },
     [
       { label: "before the group", cell: before },

@@ -29,6 +29,7 @@ export const EVENT_NOUNS = {
     pricedBy: "Liquity",
     owedIncludes: "A borrowing fee the event charged is in it.",
   },
+  aaveFamily: { position: "position", held: "asset", owed: "debt", pricedBy: "the Pool's oracle" },
   liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
 } satisfies Record<string, EventNouns>;
 
@@ -53,3 +54,24 @@ export const eventNotes = ({ position, held, owed, pricedBy, owedIncludes }: Eve
     "The figure after this event, less the figure before it, both at the price at this event's block.",
   ),
 });
+
+/** A figure beside or across a position's events that no protocol's nouns
+ *  enter: an amount at the page's latest price, and what the prices did. */
+export const PRICE_NOTES = {
+  atLatest: says("What the amount at this event is worth at the latest price."),
+  allAtLatest: says("What the amounts at this event are worth, each at its latest price, added up."),
+  changeAtLatest: says("The figure after this event, less the figure before it, both at the latest prices."),
+  marketMove: says(
+    "What the change in prices did between the event before this one and this one: this side's worth just before this event, less its worth after the event before.",
+  ),
+  marketMoveInterest: says(
+    "What the change in prices did between the event before this one and this one: this side's worth just before this event, less its worth after the event before and the interest since.",
+  ),
+};
+
+/** A row of the vaults that supply a market. */
+export const VAULT_SUPPLY_NOTES = {
+  amount: says("What this vault has supplied here, on behalf of everyone who deposited in it."),
+  curator: says("The account that chooses where the vault's deposits go."),
+  owner: says("The account that owns the vault, and can change how it is run."),
+};

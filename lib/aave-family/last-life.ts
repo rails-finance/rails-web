@@ -12,6 +12,7 @@ import type { AccountLife } from "@/lib/aave-family/account-lives";
 import { formatDate } from "@/lib/date";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { AAVE_POSITION_NOTES } from "@/lib/aave-family/receipt-notes";
 
 type Side = "supply" | "debt";
 
@@ -187,12 +188,18 @@ export function lastLifeView<
   };
 }
 
+const SINCE_OPENED = new Map([
+  [AAVE_POSITION_NOTES.peakSupplied, AAVE_POSITION_NOTES.peakSuppliedSince],
+  [AAVE_POSITION_NOTES.peakOwed, AAVE_POSITION_NOTES.peakOwedSince],
+]);
+
 /** A peak's receipt where it counts from the account's last opening. */
 export const peakSince = (prov: Provenance, from: number | undefined): Provenance =>
   from == null
     ? prov
     : {
         ...prov,
+        ...(prov.words ? { words: SINCE_OPENED.get(prov.words) ?? prov.words } : {}),
         inputs: [
           ...(prov.inputs ?? []),
           {

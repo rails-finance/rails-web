@@ -79,6 +79,7 @@ import {
 } from "@/lib/aave-v3/position-state";
 import { emodeFigure, exactLeg, hfFigure, isDustRow, reserveSymbol } from "./aave-v3-position-state";
 import { sideFacts, sideUsd } from "./aave-family-cells";
+import { AAVE_ACCOUNT_NOTES, AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
 
 const WORDS = {
   health: "Health factor",
@@ -158,10 +159,15 @@ const priceWords = (r: AaveV3PositionStateReserve, raws: string[]): string | nul
 const pts = (a: number) => `${a.toFixed(2)} pts`;
 
 /** What a figure became since the previous event: after less after then. */
-const sinceProv = (what: string): Provenance => ({
+const sinceProv = (what: string, after: string, previous: string): Provenance => ({
   kind: "derived",
+  words: AAVE_EVENT_NOTES.changeSince,
   summary: `${what} since the previous event. The figure once this transaction had run, less the figure once the previous transaction on this timeline had run.`,
-  formula: "after − after the previous event",
+  formula: "after − previous after",
+  inputs: [
+    { label: "after", value: after, kind: "chain-derived", note: "once this transaction had run" },
+    { label: "previous after", value: previous, kind: "chain-derived", note: "once the previous transaction had run" },
+  ],
 });
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price the
@@ -187,12 +193,13 @@ const pricedOf = (
 /** What one of the transaction's lines moved, where it moved the reserve both ways. */
 const lineProv = (sym: string, word: string, n: number): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.line,
   summary: `${sym} moved by ${word} in this transaction. ${
     n > 1
       ? `The sum of its ${n} events, as their rows state them.`
       : "The amount its event moved, as its row states it."
   }`,
-  formula: "Σ of the events' amounts",
+  rule: "the amounts of this kind of event in the transaction, added up",
 });
 /** Every supplied balance at its reserve's price, the sum of the shown
  *  products: the side's total where a supply has its collateral switch off
@@ -204,7 +211,11 @@ const suppliedCell = (state: AaveV3PositionState, which: "before" | "after", wha
     state.reserves
       .filter((r) => r.decimals != null && big(r.supply[which]) > BigInt(0))
       .map((r) => pricedOf(state, r, reserveSymbol(r), Number(humanOf(r.supply[which], r.decimals as number)))),
-    { amountNote: `the supplied balance ${which} the transaction, read from the Pool`, via: VIA },
+    {
+      amountNote: `the supplied balance ${which} the transaction, read from the Pool`,
+      via: VIA,
+      words: AAVE_ACCOUNT_NOTES.suppliedTotal,
+    },
   );
 /** A total the Pool states (getUserAccountData), to the cent, as a cell. */
 const statedCell = (usd: number, f: { text: string; prov: Provenance }): UsdCell => ({
@@ -314,7 +325,7 @@ function sheetSide(
         amountsUsd(
           `The ${sym} moved by ${word} in this transaction, in USD`,
           [r ? pricedOf(state, r, sym, l.amount) : { ...m.empty, amount: l.amount }],
-          { amountNote: "what this line's events moved", via: VIA, signed: true },
+          { amountNote: "what this line's events moved", via: VIA, signed: true, words: AAVE_EVENT_NOTES.movedUsd },
         ),
       ),
       tip: TIPS.line(sym, side),
@@ -348,6 +359,7 @@ function sheetSide(
           {
             amountNote: "the balance after the transaction less the balance before it, read from the Pool",
             via: VIA,
+            words: AAVE_EVENT_NOTES.movedUsd,
           },
         ),
       ),
@@ -407,6 +419,7 @@ function sheetSide(
           amountsUsd(`Interest on ${part.symbol} since the previous event, in USD`, [leg1], {
             amountNote: "the balance before this transaction less the balance once the previous one had run",
             via: VIA,
+            words: AAVE_EVENT_NOTES.interestUsd,
           }),
         ),
         tip: TIPS.interestAsset(part.symbol),
@@ -417,6 +430,7 @@ function sheetSide(
         ? amountsUsd(`Interest on the ${side} since the previous event, in USD`, legs, {
             amountNote: "the balance before this transaction less the balance once the previous one had run",
             via: VIA,
+            words: AAVE_EVENT_NOTES.interestUsdAll,
           })
         : null;
     if (interestCell)
@@ -500,6 +514,7 @@ function sheetSide(
                 {
                   amountNote: `the ${side === "debt" ? "debt" : "supplied balance"} after the transaction, read from the Pool`,
                   via: VIA,
+                  words: AAVE_EVENT_NOTES.heldUsd,
                 },
               ),
             ),
@@ -725,6 +740,7 @@ export function aaveFamilySheet({
   const dropPrev = prev && collateralOwedAfter(prev) ? null : dropOf(hfPrev);
   const dropProv: Provenance = {
     kind: "chain-derived",
+    words: AAVE_ACCOUNT_NOTES.canFall,
     summary:
       "Collateral can fall. How far the collateral's total value can fall from its value at this block, at the oracle's prices, with the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this transaction.",
     formula: "1 − 1 ÷ health factor",
@@ -746,7 +762,10 @@ export function aaveFamilySheet({
       value: onDebt({ text: hfFig.text, info: hfFig.prov, value: hfFig.value }),
       change:
         !unseen && hf != null && hfPrev != null && hf < 100 && hfPrev < 100
-          ? { text: changeText(hf - hfPrev, (x) => x.toFixed(2)), info: sinceProv("Health factor change") }
+          ? {
+              text: changeText(hf - hfPrev, (x) => x.toFixed(2)),
+              info: sinceProv("Health factor change", allDigits(hf), allDigits(hfPrev)),
+            }
           : null,
     },
     {
@@ -772,7 +791,11 @@ export function aaveFamilySheet({
         !unseen && drop != null && dropPrev != null
           ? {
               text: changeText(drop - dropPrev, (x) => `${x.toFixed(0)} pts`),
-              info: sinceProv("The fall's change, in percentage points"),
+              info: sinceProv(
+                "The fall's change, in percentage points",
+                `${allDigits(drop)}%`,
+                `${allDigits(dropPrev)}%`,
+              ),
             }
           : null,
     },
@@ -803,7 +826,10 @@ export function aaveFamilySheet({
       ),
       change:
         !unseen && ltv != null && ltvPrev != null
-          ? { text: changeText(ltv - ltvPrev, pts), info: sinceProv("LTV change, in percentage points") }
+          ? {
+              text: changeText(ltv - ltvPrev, pts),
+              info: sinceProv("LTV change, in percentage points", `${allDigits(ltv)}%`, `${allDigits(ltvPrev)}%`),
+            }
           : null,
     },
     {
@@ -829,7 +855,7 @@ export function aaveFamilySheet({
           ? {
               text: changeText(centsOf(roomUsd - roomPrev), (x) => sheetUsd(x)),
               value: signedCents(centsOf(roomUsd - roomPrev)),
-              info: sinceProv("Still borrowable change"),
+              info: sinceProv("Still borrowable change", signedCents(centsOf(roomUsd)), signedCents(centsOf(roomPrev))),
             }
           : null,
     },
@@ -956,6 +982,7 @@ export function aaveRowSheet({
                 amountsUsd(`The ${b.symbol} this event moved, in USD`, [rowPriced(b.symbol, n, b.price, b.block)], {
                   amountNote: "the change the row states",
                   via: ROW_VIA,
+                  words: AAVE_EVENT_NOTES.rowUsd,
                 }),
               )
             : undefined,
@@ -980,7 +1007,11 @@ export function aaveRowSheet({
                 amountsUsd(
                   `The ${b.symbol} after this event, in USD`,
                   [rowPriced(b.symbol, exactNumber(b.after!.value), b.price, b.block)],
-                  { amountNote: "the balance the row states after the event", via: ROW_VIA },
+                  {
+                    amountNote: "the balance the row states after the event",
+                    via: ROW_VIA,
+                    words: AAVE_EVENT_NOTES.rowUsd,
+                  },
                 ),
               )
             : undefined,
