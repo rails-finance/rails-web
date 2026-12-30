@@ -23,7 +23,12 @@ import {
 import { composeBullets, eventClauses, splitLead, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { llamalendEventSlots } from "@/lib/llamalend/explainer-clauses";
 import { useLlamalendEventState } from "@/lib/llamalend/use-event-state";
-import { llamalendEventFigures, type LlamalendLoanMark, type LlamalendNextRow } from "@/lib/llamalend/event-figures";
+import {
+  llamalendEventFigures,
+  type LlamalendBlockPlace,
+  type LlamalendLoanMark,
+  type LlamalendNextRow,
+} from "@/lib/llamalend/event-figures";
 
 export interface LlamalendEventExplainerProps {
   ctx: LlamalendContext;
@@ -38,6 +43,8 @@ export interface LlamalendEventExplainerProps {
   marketDiscount?: number | null;
   /** The loan's next row (a partial liquidation states what became of the rest). */
   next?: LlamalendNextRow | null;
+  /** Set where the block holds another of the position's events. */
+  place?: LlamalendBlockPlace | null;
 }
 
 /** Mechanic modal content for this event — never-empty floor: every event type
@@ -67,6 +74,7 @@ export function LlamalendEventExplainer({
   loanMark,
   marketDiscount,
   next,
+  place,
 }: LlamalendEventExplainerProps) {
   const coords: LlamalendCoords = { txHash, blockNumber, controller: ctx.controller, user: wallet };
   // The same before/after read the grid uses (one request, shared).
@@ -87,7 +95,7 @@ export function LlamalendEventExplainer({
         next: next ? { ...next, healthBefore: nextF?.healthBefore ?? null } : null,
       }
     : null;
-  const clauses = eventClauses(llamalendEventSlots(ctx, coords, f, loanMark, liq));
+  const clauses = eventClauses(llamalendEventSlots(ctx, coords, f, loanMark, liq, place));
   const items = composeBullets(skipLead ? splitLead(clauses).rest : clauses);
 
   return <ProseExplainer items={items} />;

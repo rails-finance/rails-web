@@ -1,0 +1,161 @@
+{
+  "about": "Two blocks that each hold two events of one LlamaLend position (ui-jobs 1357): the events' rows of mv_llamalend_events, and the answer of /api/chain/llamalend/event-state for the block, both read 30 December 2026. The wallet is a placeholder. The collateral's name and decimals are inferred from its amount, price and health: no file in the repo states them.",
+  "cases": [
+    {
+      "name": "two transactions",
+      "block": 24375299,
+      "inferred": {
+        "collateralSymbol": "COLL",
+        "collateralDecimals": 18
+      },
+      "rows": [
+        {
+          "block": 24375299,
+          "tx_index": 203,
+          "log_index": 349,
+          "tx_hash": "0x2164879e64e72f8608f228c1ac6ce49be46357919ffb37e29707c95d5cbc9ec9",
+          "action": "repay",
+          "leg": "self",
+          "market": "0xad444663c6c92b497225c6ce65fee2e7f78bfb86",
+          "collateral_amount": "0",
+          "borrowed_amount": "135511129479640303506",
+          "debt_repaid": null,
+          "collateral_after": "726344951545237664318688",
+          "borrowed_after": null,
+          "debt_after": "809951394450527074807719",
+          "n1_after": "5",
+          "n2_after": "8"
+        },
+        {
+          "block": 24375299,
+          "tx_index": 204,
+          "log_index": 354,
+          "tx_hash": "0x1616ceb8464ac460aa3377af89f45ce99247e57656b5ad7fa47df69c9d9ba877",
+          "action": "borrow",
+          "leg": "self",
+          "market": "0xad444663c6c92b497225c6ce65fee2e7f78bfb86",
+          "collateral_amount": "9249029686531076416593",
+          "borrowed_amount": "0",
+          "debt_repaid": null,
+          "collateral_after": "735593981231768740735281",
+          "borrowed_after": null,
+          "debt_after": "809951394450527074807719",
+          "n1_after": "9",
+          "n2_after": "12"
+        }
+      ],
+      "state": {
+        "controller": "0xad444663c6c92b497225c6ce65fee2e7f78bfb86",
+        "user": "0x1111111111111111111111111111111111111111",
+        "before": {
+          "block": 24375298,
+          "hasLoan": true,
+          "collateralRaw": "726344951545237664318688",
+          "convertedRaw": "0",
+          "debtRaw": "810086891074031457963326",
+          "n1": "5",
+          "n2": "8",
+          "healthRaw": "41386256453574582",
+          "pUpRaw": "1139790619552189685",
+          "pDownRaw": "1123877556510010591",
+          "liquidationDiscountRaw": "10000000000000000",
+          "priceOracleRaw": "1180743922249744562",
+          "basePriceRaw": "1159999169320829681"
+        },
+        "after": {
+          "block": 24375299,
+          "hasLoan": true,
+          "collateralRaw": "735593981231768740735281",
+          "convertedRaw": "0",
+          "debtRaw": "809951394450527074807719",
+          "n1": "9",
+          "n2": "12",
+          "healthRaw": "55067298992136703",
+          "pUpRaw": "1123877576634938183",
+          "pDownRaw": "1108186681814528288",
+          "liquidationDiscountRaw": "10000000000000000",
+          "priceOracleRaw": "1180743164963377784",
+          "basePriceRaw": "1159999190092575815"
+        }
+      }
+    },
+    {
+      "name": "one transaction",
+      "block": 26737861,
+      "inferred": {
+        "collateralSymbol": "COLL",
+        "collateralDecimals": 8
+      },
+      "rows": [
+        {
+          "block": 26737861,
+          "tx_index": 141,
+          "log_index": 3,
+          "tx_hash": "0xda42ddb0114ab8aa4bf1046d5cf0084b599373de007e39ff50e7e4e661ff3f4c",
+          "action": "borrow",
+          "leg": "self",
+          "market": "0x4e59541306910ad6dc1dac0ac9dfb29bd9f15c67",
+          "collateral_amount": "0",
+          "borrowed_amount": "7000000000000000000000",
+          "debt_repaid": null,
+          "collateral_after": "65502329",
+          "borrowed_after": null,
+          "debt_after": "17397450370593491856206",
+          "n1_after": "29",
+          "n2_after": "32"
+        },
+        {
+          "block": 26737861,
+          "tx_index": 141,
+          "log_index": 50,
+          "tx_hash": "0xda42ddb0114ab8aa4bf1046d5cf0084b599373de007e39ff50e7e4e661ff3f4c",
+          "action": "borrow",
+          "leg": "self",
+          "market": "0x4e59541306910ad6dc1dac0ac9dfb29bd9f15c67",
+          "collateral_amount": "14546301",
+          "borrowed_amount": "0",
+          "debt_repaid": null,
+          "collateral_after": "80048630",
+          "borrowed_after": null,
+          "debt_after": "17397450370593491856206",
+          "n1_after": "49",
+          "n2_after": "52"
+        }
+      ],
+      "state": {
+        "controller": "0x4e59541306910ad6dc1dac0ac9dfb29bd9f15c67",
+        "user": "0x1111111111111111111111111111111111111111",
+        "before": {
+          "block": 26737860,
+          "hasLoan": true,
+          "collateralRaw": "65502329",
+          "convertedRaw": "0",
+          "debtRaw": "10397450101282905778451",
+          "n1": "80",
+          "n2": "83",
+          "healthRaw": "1938216965594122469",
+          "pUpRaw": "17892060532568427527678",
+          "pDownRaw": "17187041958260842320292",
+          "liquidationDiscountRaw": "60000000000000000",
+          "priceOracleRaw": "48046680336986390465610",
+          "basePriceRaw": "39980184227973099096957"
+        },
+        "after": {
+          "block": 26737861,
+          "hasLoan": true,
+          "collateralRaw": "80048630",
+          "convertedRaw": "0",
+          "debtRaw": "17397450370593491856206",
+          "n1": "49",
+          "n2": "52",
+          "healthRaw": "1122281894023812785",
+          "pUpRaw": "24432580454257220144048",
+          "pDownRaw": "23469839298363464758911",
+          "liquidationDiscountRaw": "60000000000000000",
+          "priceOracleRaw": "48046398878727899855026",
+          "basePriceRaw": "39980185263523810189433"
+        }
+      }
+    }
+  ]
+}

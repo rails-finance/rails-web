@@ -410,6 +410,23 @@ export const stateChangeProv = (figure: string, coords: LlamalendCoords): Proven
   inputs: eventInputs(coords),
 });
 
+/** A balance just before an event that shares its block with another of the
+ *  position's: what its log states after it, less what it moved. */
+export const beforeOwnProv = (figure: string, coords: LlamalendCoords, after: string, moved: string): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  verify: txVerify(coords),
+  summary: `${figure} just before this event${atBlock(coords)} — the balance its UserState log states after it, less what the event moved. The block holds another of the position's events, so the read at the block before is not this event's.`,
+  formula: "after − this event's change",
+  contract: controllerOf(coords),
+  via: `${LLAMALEND_VIA} · UserState after-image − the event's amount`,
+  inputs: [
+    { label: "after", value: after, kind: "chain", pclass: "state" },
+    { label: "this event's change", value: moved, kind: "chain", pclass: "emitted" },
+    ...(eventInputs(coords) ?? []),
+  ],
+});
+
 /** The already-converted borrowed token a hard liquidation took (the
  *  Liquidate log's stablecoin_received), beside the collateral and the debt. */
 export const liquidationConvertedProv = (sym: string, coords: LlamalendCoords, raw?: string | null): Provenance => ({

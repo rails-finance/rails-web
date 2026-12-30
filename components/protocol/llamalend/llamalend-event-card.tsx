@@ -26,7 +26,12 @@ import { useLlamalendHeadSpec } from "./llamalend-event-header";
 import { LLAMALEND_HEADS, useLlamalendOpened } from "./llamalend-cells";
 import { LlamalendEventExplainer, llamalendLearnMoreContent } from "./llamalend-event-explainer";
 import { LearnMore } from "@/components/shared/learn-more-modal";
-import type { LlamalendLoanMark, LlamalendNextRow, LlamalendPreviousStated } from "@/lib/llamalend/event-figures";
+import type {
+  LlamalendBlockPlace,
+  LlamalendLoanMark,
+  LlamalendNextRow,
+  LlamalendPreviousStated,
+} from "@/lib/llamalend/event-figures";
 
 export interface LlamalendEventCardProps {
   event: BaseActivityEvent & { context: { protocol: "llamalend"; data: LlamalendContext } };
@@ -35,6 +40,8 @@ export interface LlamalendEventCardProps {
   /** The last collateral balance an earlier row stated, for what the AMM
    *  sold since (lib/llamalend/event-figures.ts). */
   previousStated?: LlamalendPreviousStated | null;
+  /** Set where the block holds another of the position's events (llamalendBlockPlaces). */
+  place?: LlamalendBlockPlace | null;
   /** Where the event sits among the page's loans (llamalendLoanMarks). */
   loanMark?: LlamalendLoanMark | null;
   /** The market's liquidation discount now (the page's live read). */
@@ -52,6 +59,7 @@ export function LlamalendEventCard({
   isLast,
   eventNumber,
   previousStated,
+  place,
   loanMark,
   marketDiscount,
   controllerHasApprovals,
@@ -193,6 +201,7 @@ export function LlamalendEventCard({
         blockNumber: event.blockNumber,
         wallet: event.wallet,
         previousStated,
+        place,
         collateralAddress: soleFlowAddress(event.flows, ctx.collateralSymbol),
         borrowedAddress: soleFlowAddress(event.flows, ctx.borrowedSymbol),
         amm,
@@ -209,6 +218,7 @@ export function LlamalendEventCard({
           loanMark={loanMark}
           marketDiscount={marketDiscount}
           next={next}
+          place={place}
         />
       ),
       first: llamalendExplainerTeaser(ctx, coords, loanMark),

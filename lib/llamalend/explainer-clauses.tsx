@@ -63,6 +63,7 @@ import {
   fmtColl,
   fmtHealth,
   fmtPrice,
+  type LlamalendBlockPlace,
   type LlamalendEventFigures,
   type LlamalendLoanMark,
   type LlamalendNextRow,
@@ -154,14 +155,19 @@ export function llamalendEventSlots(
   /** A liquidation row's context beyond its own reads: the market's current
    *  liquidation discount, and the loan's next row with the health before it. */
   liq?: LlamalendLiquidationContext | null,
+  /** Set where the block holds another of the position's events. */
+  place?: LlamalendBlockPlace | null,
 ): EventProseSlots {
   const collSym = ctx.collateralSymbol;
   const debtSym = ctx.borrowedSymbol;
   const rs = resultingState(ctx);
-  const health = healthMoveClause(f);
-  const bands = bandMoveClause(ctx, f);
-  const inBand = inBandRepayClause(ctx, f);
-  const distance = distanceClause(ctx, f);
+  // Reads around a block that holds other events of the position's say nothing
+  // of what this one did; the price's distance is said of the block.
+  const own = place ? null : f;
+  const health = healthMoveClause(own);
+  const bands = bandMoveClause(ctx, own);
+  const inBand = inBandRepayClause(ctx, own);
+  const distance = place && rs.closedLoan ? null : distanceClause(ctx, f);
 
   // Emitted-delta figures echo the header row (the bare magnitude its verb
   // label carries, same prov vocabulary + coords → same entry key). Only the
@@ -311,7 +317,7 @@ export function llamalendEventSlots(
     }
 
     case "liquidation":
-      return liquidationSlots(ctx, coords, collSym, debtSym, rs, f, liq);
+      return liquidationSlots(ctx, coords, collSym, debtSym, rs, f, liq, place);
 
     default:
       return { happened: [] };
@@ -326,7 +332,9 @@ function liquidationSlots(
   rs: LlamalendResultingState,
   f?: LlamalendEventFigures | null,
   liq?: LlamalendLiquidationContext | null,
+  place?: LlamalendBlockPlace | null,
 ): EventProseSlots {
+  const own = place ? null : f;
   // Match the header's echo role exactly (`ctx.role ?? "borrower"`), so the
   // liquidation figures twin the header's liquidationProv primary.
   const role = ctx.role ?? "borrower";
@@ -466,7 +474,7 @@ function liquidationSlots(
   // or adds to the loan (Controller _create_loan, _add_collateral_borrow).
   const mkt = liq?.marketDiscount;
   const discountVsPremium: ClauseInput =
-    f?.discountBefore != null
+    f?.discountBefore != null && (place == null || place.first)
       ? clause(
           <>
             The liquidation discount on this position was {pct(f.discountBefore)}, copied from the market&rsquo;s when
@@ -523,15 +531,15 @@ function liquidationSlots(
   // Controller then logs no after-state, and the read at this block states it.
   const next = liq?.next ?? null;
   const partialPath: ClauseInput =
-    f && f.hasLoan && f.debtAfter != null
+    own && own.hasLoan && own.debtAfter != null
       ? clause(
           <>
-            It took part of the loan: {formatNumber(f.debtAfter)} {debtSym} of debt stayed, against{" "}
-            {fmtColl(f.collAfter ?? 0)} {collSym}
-            {(f.convAfter ?? 0) > 0 ? (
+            It took part of the loan: {formatNumber(own.debtAfter)} {debtSym} of debt stayed, against{" "}
+            {fmtColl(own.collAfter ?? 0)} {collSym}
+            {(own.convAfter ?? 0) > 0 ? (
               <>
                 {" "}
-                and {formatNumber(f.convAfter ?? 0)} {debtSym} converted
+                and {formatNumber(own.convAfter ?? 0)} {debtSym} converted
               </>
             ) : null}
             .{" "}

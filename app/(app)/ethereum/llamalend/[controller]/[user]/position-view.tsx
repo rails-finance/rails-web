@@ -72,6 +72,7 @@ import {
   llamalendLoanMarks,
   llamalendLoans,
   llamalendNextRowMap,
+  llamalendBlockPlaces,
   llamalendPreviousStatedMap,
 } from "@/lib/llamalend/event-figures";
 import { LlamalendLoansLine, LlamalendOwnerOutcomeLine } from "@/components/protocol/llamalend/llamalend-loans-line";
@@ -272,6 +273,7 @@ export default function LlamalendPositionView({
 
   const llamalendEvents = useMemo(() => events.filter(isLlamalendEvent), [events]);
   const previousStated = useMemo(() => llamalendPreviousStatedMap(llamalendEvents), [llamalendEvents]);
+  const places = useMemo(() => llamalendBlockPlaces(llamalendEvents), [llamalendEvents]);
   const nextRows = useMemo(() => llamalendNextRowMap(llamalendEvents), [llamalendEvents]);
   // The loans this page holds (a closed loan and a later one share the key);
   // read only over the whole history.
@@ -564,6 +566,7 @@ export default function LlamalendPositionView({
                     eventNumber={meta.eventNumber}
                     isLast={meta.isLast}
                     previousStated={previousStated.get(event.id) ?? null}
+                    place={places.get(event.id)}
                     loanMark={loanMarks?.get(event.id) ?? null}
                     marketDiscount={chain?.marketLiquidationDiscount ?? null}
                     controllerHasApprovals={chain?.controllerHasApprovals ?? null}

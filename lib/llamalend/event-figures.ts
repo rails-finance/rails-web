@@ -4,6 +4,7 @@
 
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
+import { decimalSub } from "@/lib/utils/format";
 
 /** A collateral amount at the grid's precision: two significant digits under
  *  0.01, five places under 1, four above. */
@@ -160,6 +161,51 @@ export function llamalendPreviousStatedMap(
     debt = c.debtAfter != null ? { amount: Number(c.debtAfter), timestamp: e.timestamp } : undefined;
   }
   return out;
+}
+
+/** An event's place among the position's events in its block, where the block
+ *  holds more than one: the reads around the block are then no one event's. */
+export interface LlamalendBlockPlace {
+  events: number;
+  first: boolean;
+}
+
+export function llamalendBlockPlaces(
+  events: readonly { id: string; blockNumber: number; context: { data: LlamalendContext } }[],
+): Map<string, LlamalendBlockPlace> {
+  const byBlock = new Map<number, string[]>();
+  for (const e of events)
+    if (e.context.data.role !== "liquidator") byBlock.set(e.blockNumber, [...(byBlock.get(e.blockNumber) ?? []), e.id]);
+  const out = new Map<string, LlamalendBlockPlace>();
+  for (const ids of byBlock.values())
+    if (ids.length > 1) ids.forEach((id, i) => out.set(id, { events: ids.length, first: i === 0 }));
+  return out;
+}
+
+/** A balance around one event: `after` as its log states it, `before` that
+ *  less what the event moved. */
+export interface LlamalendOwnBalance {
+  before: string;
+  after: string;
+}
+
+/** The event's own collateral and debt; null where its log states none. A V2
+ *  market (its logs name a caller) states its collateral while the AMM holds
+ *  some converted, so there the collateral is null too. */
+export function llamalendOwnBalances(
+  ctx: LlamalendContext,
+  f: LlamalendEventFigures,
+): { collateral: LlamalendOwnBalance | null; debt: LlamalendOwnBalance | null } {
+  const around = (after?: string, moved = "0"): LlamalendOwnBalance | null => {
+    if (after == null) return null;
+    const before = decimalSub(after, ctx.eventType === "liquidation" ? `-${moved.replace(/^-/, "")}` : moved);
+    return before == null ? null : { before, after };
+  };
+  const v2Converted = ctx.caller != null && ((f.convBefore ?? 0) > 0 || (f.convAfter ?? 0) > 0);
+  return {
+    collateral: v2Converted ? null : around(ctx.collateralAfter, ctx.collateralDelta),
+    debt: around(ctx.debtAfter, ctx.debtDelta),
+  };
 }
 
 /** One loan on a (market, borrower) page: the Controller keys a position by
