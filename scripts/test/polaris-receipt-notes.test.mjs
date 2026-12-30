@@ -3,6 +3,7 @@
 // with its value (1320). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
@@ -88,4 +89,87 @@ test("PSM is spelled out in every note that names it", () => {
 test("a loan event's receipt names the loans manager and its address", () => {
   const { contract } = sp.touchProv(D, "x", "0x1", "1", "loans");
   assert.deepEqual(contract, { name: "Polaris ReserveLoansManager", address: D.contracts.core.reserveLoansManager });
+});
+
+const peth = await import("../../lib/polaris/peth-provenance.ts");
+const ledger = await import("../../lib/polaris/peth-ledger.ts");
+const saved = (name) => {
+  const file = new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url);
+  const d = JSON.parse(readFileSync(file, "utf8"));
+  return d["map-c513"] ?? d;
+};
+/** A row's value back to its raw amount. */
+const raw = (prov, label) => {
+  const [whole, part = ""] = prov.inputs.find((r) => r.label === label).value.split(".");
+  return BigInt(whole + part.padEnd(18, "0"));
+};
+const E18 = BigInt(10) ** BigInt(18);
+
+test("a pETH account's receipts list the amounts that give the figure", () => {
+  const d = saved("cdp");
+  const f = ledger.pethHeadlines(d);
+  const p = ledger.pethPlaces(d);
+  const at = { held: f.pethHeld, spot: f.spot, floor: f.floor };
+  const spot = peth.pethValuedProv(D, "pethSpot", "1", at);
+  const gap = peth.pethValuedProv(D, "pethGap", "1", at);
+  const fp = peth.pethValuedProv(D, "fpethFloor", "1", { held: p.fpeth.raw, floor: p.fpeth.floor });
+  for (const r of [spot, gap, fp, peth.pethValuedProv(D, "pethFloor", "1", at)]) whole(r);
+  assert.equal((raw(spot, "pETH held") * raw(spot, "spot price")) / E18, f.atSpot);
+  assert.equal((raw(fp, "fpETH held") * raw(fp, "floor price")) / E18, p.fpeth.atFloor);
+
+  const pool = p.lp.find((x) => x.lp > 0);
+  const share = peth.pethLpProv(D, pool.venue, "1", pool);
+  whole(share);
+  assert.equal(
+    (raw(share, "pool tokens held") * raw(share, "pETH in the pool")) / raw(share, "pool token supply"),
+    pool.share,
+  );
+  whole(peth.pethLpTotalProv("1", p.lp));
+  for (const [total, items] of [
+    [peth.pethCdpTotalProv(false, p.cdp.items), p.cdp.items],
+    [peth.pethSpTotalProv(false, p.sp.items), p.sp.items],
+    [peth.pethLoanTotalProv(false, p.loans.items), p.loans.items],
+  ]) {
+    assert.equal(total.inputs.length, items.length);
+    if (items.length) whole(total);
+  }
+  whole(peth.pethSvpethRewardsProv(D, "1", { raw: E18, supply: E18, claimable: E18 }));
+});
+
+test("a trade's price lists its amounts only where they give the price", () => {
+  const trades = ["cdp", "sp-trimmed", "map-c513", "light-b6a329ca"]
+    .flatMap((n) => saved(n).rows ?? [])
+    .filter((r) => r.event_price_raw);
+  assert.ok(trades.length > 0);
+  let listed = 0;
+  for (const r of trades) {
+    const prov = peth.pethRowPriceProv(D, r);
+    if (prov.inputs.some((x) => x.value === "—")) continue;
+    whole(prov);
+    listed++;
+  }
+  assert.equal(listed, trades.length, "every saved trade is the only one in its transaction");
+  const two = peth.pethRowPriceProv(D, { ...trades[0], event_price_raw: "7" });
+  for (const row of two.inputs) assert.equal(row.value, "—");
+  assert.match(two.inputs[0].note, /more than one trade/);
+});
+
+test("an amount the page does not have says why", () => {
+  const loan = peth.pethLoanPlaceProv(D, "3");
+  assert.equal(loan.formula, undefined);
+  for (const row of loan.inputs) {
+    assert.equal(row.value, "—");
+    assert.match(row.note, /Floor Loan #3's page/);
+  }
+  const valued = ["sp-trimmed", "map-c513", "light-b6a329ca"].flatMap((n) => saved(n).rows).filter((r) => r.valuation);
+  for (const r of valued) {
+    const [amount, price] = peth.pethRowValuationProv(
+      D,
+      r,
+      r.valuation.kind === "peth_arrival" ? "spot" : "eth",
+    ).inputs;
+    assert.notEqual(amount.value, "—", r.valuation.kind);
+    assert.equal(price.value, "—");
+    assert.ok(price.note);
+  }
 });

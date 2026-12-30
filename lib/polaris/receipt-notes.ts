@@ -324,10 +324,120 @@ export const POLARIS_LOAN_NOTES = note({
   repaid: { says: "All the WETH paid back to the loan over its life.", working: "each repayment, added up" },
 });
 
+/** A pETH account's figures and its events'. The floor is the lowest price the bonding curve puts on pETH. */
+export const POLARIS_PETH_NOTES = note({
+  ethIn: {
+    says: "The ETH and WETH this address has paid for pETH and fpETH. A trade through the Swap router counts the change it handed back, so this can read slightly high.",
+    working: "each amount paid, added up",
+  },
+  ethOut: {
+    says: "The ETH and WETH this address has received for pETH and fpETH. A mint at the peg stability module (PSM) and a conversion to POLAR pay in other tokens, so they are not in it.",
+    working: "each amount received, added up",
+  },
+  fees: {
+    says: "The fees the bonding curve has taken, in pETH, on this address's trades and on those the Swap router made for it.",
+    working: "each fee, added up",
+  },
+  ethInThen: {
+    says: "The ETH and WETH this address had paid for pETH and fpETH once this transaction was done.",
+    working: "each amount paid up to then, added up",
+  },
+  ethOutThen: {
+    says: "The ETH and WETH this address had received for pETH and fpETH once this transaction was done.",
+    working: "each amount received up to then, added up",
+  },
+  feesThen: {
+    says: "The fees the bonding curve had taken on this address's trades once this transaction was done, in pETH.",
+    working: "each fee up to then, added up",
+  },
+  pethHeld: { says: "The pETH in this address's wallet now." },
+  fpethHeld: { says: "The fpETH in this address's wallet now. fpETH is the floor part of pETH." },
+  vpethHeld: { says: "The vpETH in this address's wallet now. vpETH is the part of pETH above the floor." },
+  svpethHeld: {
+    says: "The svpETH in this address's wallet now. Each svpETH is a share of the vault its vpETH was deposited in.",
+  },
+  svpethVpeth: { says: "The vpETH this address's svpETH converts to now." },
+  tokenHeld: { says: "How much of this token is in the address's wallet now." },
+  spot: { says: "The price of one pETH on Polaris's bonding curve now, in ETH." },
+  floor: { says: "The lowest price Polaris's bonding curve puts on one pETH, in ETH. It can only rise." },
+  pethAtSpot: { says: "What the pETH in this address's wallet is worth in ETH, at the bonding curve's price now." },
+  pethAtFloor: { says: "What the pETH in this address's wallet is worth in ETH at the floor." },
+  fpethAtFloor: { says: "What the fpETH in this address's wallet is worth in ETH at the floor." },
+  spotOverFloor: {
+    says: "How much more the pETH in this address's wallet is worth at the spot price than at the floor.",
+  },
+  cdpCollateral: {
+    says: "The pETH in the CDP after its last event. Reward pETH and peg stability module (PSM) shares built up since are not in it.",
+  },
+  depositPeth: {
+    says: "The pETH paid to the deposit up to its last event that the holder has not claimed. pETH paid since is not in it.",
+  },
+  cdpTotal: { says: "The pETH in all the CDPs this address holds, each after its last event." },
+  depositTotal: {
+    says: "The pETH left unclaimed in all the Earn Pool deposits this address holds, each after its last event.",
+  },
+  loanTotal: { says: "The fpETH in all the open Floor Loans this address holds." },
+  rewards: {
+    says: "An estimate of the pETH rewards owed to this address's svpETH that the Fee router still holds. The vault updates what it owes each share only when its rewards are moved on.",
+  },
+  poolShare: {
+    says: "The part of the pETH in this pool that belongs to this address. Pool tokens it has staked elsewhere are not counted.",
+  },
+  poolTotal: {
+    says: "The part of the pETH in the three liquidity pools that belongs to this address. The other tokens in the pools are not in it.",
+  },
+  lineIn: { says: "How much of this token came to the address in this transaction." },
+  lineOut: { says: "How much of this token left the address in this transaction." },
+  liquidated: { says: "The pETH the liquidation took from the CDP." },
+  rowEthIn: { says: "The ETH or WETH this address paid in this transaction." },
+  rowEthInRouter: {
+    says: "The ETH or WETH this address paid in this transaction. It counts the change the Swap router handed back, so it can read slightly high.",
+  },
+  rowEthOut: { says: "The ETH or WETH this address received in this transaction." },
+  rowFee: { says: "The fee the bonding curve took on this trade, in pETH." },
+  tradePrice: { says: "The ETH this trade paid or received for each pETH." },
+  psmMintUsdp: {
+    says: "What the USDp from this mint at the peg stability module (PSM) was worth in ETH, at the USDp market's price for ETH at this block. ETH out does not count it.",
+    working: "(USDp received + fee) ÷ the market's price for ETH",
+  },
+  psmMintGoldp: {
+    says: "What the GOLDp from this mint at the peg stability module (PSM) was worth in ETH, at the protocol's gold and ETH prices at this block. ETH out does not count it.",
+    working: "(GOLDp received + fee) × gold price ÷ ETH price",
+  },
+  psmMintSpot: {
+    says: "What the pETH given up in this mint at the peg stability module (PSM) was worth in ETH, at the bonding curve's price at this block.",
+    working: "pETH × the curve's price",
+  },
+  psmMintFloor: {
+    says: "What the pETH given up in this mint at the peg stability module (PSM) was worth in ETH, at the floor at this block.",
+    working: "pETH × floor price",
+  },
+  polarAtFloor: {
+    says: "What the pETH burned for POLAR was worth in ETH, at the floor at this block. ETH out does not count it.",
+    working: "pETH × floor price",
+  },
+  arrivedSpot: {
+    says: "What the pETH that arrived was worth in ETH, at the bonding curve's price at this block. No ETH was paid for it.",
+    working: "pETH × the curve's price",
+  },
+  arrivedFloor: {
+    says: "What the pETH that arrived was worth in ETH, at the floor at this block. No ETH was paid for it.",
+    working: "pETH × floor price",
+  },
+  before: {
+    says: "How much of this token the address held just before this transaction.",
+    working: "each amount in − each amount out, added up",
+  },
+  after: {
+    says: "How much of this token the address held once this transaction was done.",
+    working: "each amount in − each amount out, added up",
+  },
+});
+
 /** The columns of the position list. */
 export const POLARIS_TABLE_NOTES = note({
   collateral: {
-    says: "The pETH in the position after its last event, and what it is worth at the testnet's last stored price. For a position that has ended, the most it held. Test tokens have no market value.",
+    says: "The pETH in the position after its last event, and what it is worth at the testnet's last stored price. For a position that has ended, the most it held.",
     working: "collateral × price",
   },
   debt: {

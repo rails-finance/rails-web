@@ -69,8 +69,8 @@ export function liveEntireProv(d: PolarisDeployment, what: "coll" | "debt", mark
     words: what === "coll" ? POLARIS_CDP_NOTES.collateral : POLARIS_CDP_NOTES.debt,
     summary:
       what === "coll"
-        ? "pETH the position holds NOW — the cdpManager's own getCDPEntireColl(id) at the latest block: the recorded collateral plus every pending leg (the peg stability module (PSM) share and reward pETH accrued since the last event). The identity the contract keeps, and the verifier asserts: entireColl = coll + mintRedeemCollChange + bcTokenGain."
-        : `${stable} the position owes NOW — the cdpManager's own getCDPEntireDebt(id) at the latest block: the recorded debt with interest accrued since the last event, the pending peg stability module (PSM) share, and the pending stability gain netted off. The identity the contract keeps: entireDebt = debt + accruedInterest + mintRedeemDebtChange − accruedStables. The getter is signed: when the pending legs clear more than the recorded debt it answers below zero, and the position is owed the difference. Its next event mints that difference in ${stable} to the holder of the position's NFT and writes the debt at zero.`,
+        ? "Collateral — the cdpManager's own getCDPEntireColl(id) at the latest block: the recorded collateral plus every pending leg (the peg stability module (PSM) share and reward pETH accrued since the last event). The identity the contract keeps, and the verifier asserts: entireColl = coll + mintRedeemCollChange + bcTokenGain."
+        : `Debt — the cdpManager's own getCDPEntireDebt(id) at the latest block: the recorded debt with interest accrued since the last event, the pending peg stability module (PSM) share, and the pending stability gain netted off. The identity the contract keeps: entireDebt = debt + accruedInterest + mintRedeemDebtChange − accruedStables. The getter is signed: when the pending legs clear more than the recorded debt it answers below zero, and the position is owed the difference. Its next event mints that difference in ${stable} to the holder of the position's NFT and writes the debt at zero.`,
     contract: manager(d, market),
     via: `${LANE_VIA} · ${what === "coll" ? "getCDPEntireColl" : "getCDPEntireDebt"}(id) @ head`,
   };
@@ -125,7 +125,7 @@ export function liveRecordedCollProv(d: PolarisDeployment, market: PolarisMarket
     verify: recompute("getCDP(id).coll"),
     words: POLARIS_CDP_NOTES.collateralLogged,
     summary:
-      "pETH collateral as the position's last event recorded it — the cdpManager's own getCDP(id).coll at the latest block, before the pending legs.",
+      "Collateral at the last event — the cdpManager's own getCDP(id).coll at the latest block, before the pending legs.",
     contract: manager(d, market),
     via: `${LANE_VIA} · getCDP(id).coll @ head`,
   };
@@ -139,7 +139,7 @@ export function liveRecordedDebtProv(d: PolarisDeployment, market: PolarisMarket
     pclass: "state",
     verify: recompute("getCDP(id).debt"),
     words: POLARIS_CDP_NOTES.debtLogged,
-    summary: `${stableOf(market)} debt as the position's last event recorded it — the cdpManager's own getCDP(id).debt at the latest block, before the pending legs. Interest accrues on this figure, so the yearly cost is stated on it.`,
+    summary: `Debt at the last event — the cdpManager's own getCDP(id).debt at the latest block, before the pending legs. Interest accrues on this figure, so the yearly cost is stated on it.`,
     contract: manager(d, market),
     via: `${LANE_VIA} · getCDP(id).debt @ head`,
   };
@@ -279,10 +279,10 @@ export function liveRateProv(
           : POLARIS_CDP_NOTES.secondaryRate,
     summary:
       which === "combined"
-        ? "The interest rate in force on this market's debt — the cdpManager's own getInterestRate() at the latest block, primary + secondary, 1e18 = 100% per year. Algorithmic: no holder chose it, and Polaris governance sets how strongly the primary reacts. Simple accrual on each position's recorded debt since its last event."
+        ? "Interest rate — the cdpManager's own getInterestRate() at the latest block, primary + secondary, 1e18 = 100% per year. Algorithmic: no holder chose it, and Polaris governance sets how strongly the primary reacts. Simple accrual on each position's recorded debt since its last event."
         : which === "primary"
-          ? "The primary rate — the cdpManager's own primaryRate() at the latest block: the market's set rate, moved by PrimaryRateSet on mints and redemptions at the peg stability module (PSM)."
-          : "The secondary rate — the cdpManager's own secondaryRate() at the latest block: the Health Rate, a kinked function of the market's debt-to-reserve ratio: 0.02667 × debt ÷ reserve below the 0.75 kink, steeper above it.",
+          ? "Primary rate — the cdpManager's own primaryRate() at the latest block: the market's set rate, moved by PrimaryRateSet on mints and redemptions at the peg stability module (PSM)."
+          : "Secondary rate — the cdpManager's own secondaryRate() at the latest block: the Health Rate, a kinked function of the market's debt-to-reserve ratio: 0.02667 × debt ÷ reserve below the 0.75 kink, steeper above it.",
     contract: manager(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · ${method} @ head (÷ 1e18)`,
     ...(which === "combined"

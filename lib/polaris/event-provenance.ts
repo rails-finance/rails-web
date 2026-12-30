@@ -654,8 +654,8 @@ export const latestStateProv = (d: PolarisDeployment, what: "coll" | "debt", mar
   words: what === "coll" ? POLARIS_CDP_NOTES.collateralLogged : POLARIS_CDP_NOTES.debtLogged,
   summary:
     what === "coll"
-      ? "pETH the position holds as of its last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a peg stability module (PSM) share) are not in it; the live overlay adds them."
-      : `${stableOf(market)} the position owes as of its last event — the last CDPUpdated's own \`_newDebt\`, which equals the cdpManager's stored getCDP(id).debt at that block. Interest since that event is not in it; the live overlay adds it.`,
+      ? "Collateral at the last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a peg stability module (PSM) share) are not in it; the live overlay adds them."
+      : `Debt at the last event — the last CDPUpdated's own \`_newDebt\`, which equals the cdpManager's stored getCDP(id).debt at that block. Interest since that event is not in it; the live overlay adds it.`,
   contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: d.contracts.markets[market].cdpManager },
   via: `${POLARIS_VIA} · last CDPUpdated ${what === "coll" ? "_newColl" : "_newDebt"} (= getCDP(id).${what})`,
 });

@@ -26,6 +26,7 @@ const USERS = {
   POLARIS_LIFE_NOTES: ["lib/polaris/event-provenance.ts"],
   POLARIS_DEPOSIT_NOTES: SP_LOAN,
   POLARIS_LOAN_NOTES: SP_LOAN,
+  POLARIS_PETH_NOTES: ["lib/polaris/peth-provenance.ts", "components/protocol/polaris/polaris-peth-sheet.ts"],
   POLARIS_TABLE_NOTES: ["components/protocol/polaris/positions-table.tsx"],
 };
 const SETS = { TROVE_NOTES, TABLE_NOTES, ...POLARIS };
