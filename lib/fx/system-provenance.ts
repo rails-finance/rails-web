@@ -145,7 +145,7 @@ export const indexIdentityProv = (
   kind: "chain-derived",
   words: FX_POOL_NOTES.indexesOff,
   pclass: "state",
-  summary: `The index identities did NOT close on this read — shares × index disagrees with the pool's own raw totals. The per-tick amounts below pass through this same arithmetic, so treat them as suspect until a later block closes it.`,
+  summary: `Index check. Shares × index do not come to the pool's raw totals on this read, and the per-tick amounts below use the same arithmetic.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived check`,
   formula: "debt shares × debt index == raw debt, and coll shares ÷ coll index == raw collateral",

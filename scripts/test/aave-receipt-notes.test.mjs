@@ -6,7 +6,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as N from "../../lib/aave-family/receipt-notes.ts";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
 import { PRICE_NOTES, VAULT_SUPPLY_NOTES, eventNotes } from "../../lib/shared/event-notes.ts";
+
+registerAppResolver();
 
 const read = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 const FILES = [
@@ -72,4 +75,18 @@ test("a balance's words follow its side, its moment and whether interest is in i
       said.add(p.says);
     }
   assert.equal(said.size, 12);
+});
+
+test("the account's figures say what they leave out, and the LTV lists both sides", async () => {
+  const P = await import("../../lib/aave-v3/event-provenance.ts");
+  const { AAVE_ACCOUNT_NOTES: A } = await import("../../lib/aave-family/receipt-notes.ts");
+  const at = { blockNumber: 9 };
+  const total = (what, poolRevision) => P.accountTotalProv(what, "after", at, { base: "1", poolRevision }).words;
+  assert.equal(total("collateral", 9), A.collateralTotalCounted);
+  assert.equal(total("collateral", 10), A.collateralTotal);
+  assert.equal(total("collateral", null), A.collateralTotal);
+  assert.equal(total("debt", 9), A.debtTotal);
+  const ltv = P.currentLtvProv("after", at, { debtUsd: 500, collateralUsd: 2000 });
+  const value = (label) => ltv.inputs.find((i) => i.label === label).value;
+  assert.deepEqual([value("debt"), value("collateral")], ["$500.00", "$2,000.00"]);
 });

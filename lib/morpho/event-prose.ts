@@ -20,7 +20,12 @@
 import type { MorphoContext } from "@/lib/shared/types/event-shape";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
-import { morphoHealthMove, morphoLiquidationPrice, type MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
+import {
+  isCallsPrice,
+  morphoHealthMove,
+  morphoLiquidationPrice,
+  type MorphoAtBlock,
+} from "@/lib/morpho/use-market-at-block";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import { viaAdapter } from "@/lib/shared/external-actor";
@@ -297,13 +302,7 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
       // The health factor at the price the call ran on, the figure the opened
       // card's health cell shows as its before-value.
       const move = read ? morphoHealthMove(ctx, read, input.blockNumber) : null;
-      // The call's price where it gives the seized amount, or, with no read to
-      // check it by, where the index settled on the block before; else it is
-      // only the oracle's price at the block.
-      const used = liq?.used;
-      const callsPrice =
-        used?.gives === "seized" ||
-        (used?.gives == null && used?.block != null && input.blockNumber != null && used.block < input.blockNumber);
+      const callsPrice = isCallsPrice(liq?.used?.gives);
       const hfAtCall = move?.liquidationPrice ? move.hfBefore : null;
       if (hfAtCall != null && hfAtCall < 1) sp.say(callsPrice ? "seize.why" : "seize.why_block");
       if (liq && liq.legs && liq.used && liq.seizedValue != null) {

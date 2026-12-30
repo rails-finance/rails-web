@@ -98,7 +98,7 @@ export const riskSentences = ({ position, first, second }: FlowNouns) => ({
   health: says(
     second
       ? `How the ${first} compared with the ${second} on this day, by the protocol's rule for liquidation.`
-      : "How the position stood on this day, by the protocol's rule for liquidation.",
+      : `How the ${position} stood on this day, by the protocol's rule for liquidation.`,
   ),
   line: says(`The figure at which the ${position} could be liquidated, by the protocol's rule.`),
   level: says(

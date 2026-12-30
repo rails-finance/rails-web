@@ -10,7 +10,7 @@ import type { VaultHolderEvent } from "@/lib/shared/vault-holder-timeline";
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
 export const VAULT_NOTES = note({
-  listed: { says: "Every vault of the three kinds that Aave itself lists. One it has not listed is not counted." },
+  listed: { says: "Every vault of the three kinds that Aave lists. One it has not listed is not counted." },
   listedKind: { says: "How many vaults of this kind Aave's list returned." },
   name: {
     says: "The name the vault gives its share token. Another contract can carry the same one, so check the address.",
@@ -39,7 +39,7 @@ export const VAULT_NOTES = note({
   },
   covers: { says: "The asset on Aave whose bad debt this stake protects against." },
   book: {
-    says: "Aave publishes this vault's address, either in its own list of contracts or through a contract named there.",
+    says: "Aave publishes this vault's address, either in its list of contracts or through a contract named there.",
   },
   empty: { says: "The listed vaults that hold nothing. One whose balance was not read is not counted." },
   held: {
@@ -120,7 +120,7 @@ export const VAULT_EVENT_NOTES = note({
   terms: {
     says: "A change to the vault's terms. It applied to every holder at once, so it is not one of this address's events.",
   },
-  noAccrual: { says: "The interest shows in the share price, which rises with no event of its own for this address." },
+  noAccrual: { says: "The interest shows in the share price, which rises with no event for this address." },
   noAccrualStake: {
     says: "Rewards are not in the share price, and only a slashing lowers it, so there is no event to draw for either.",
   },

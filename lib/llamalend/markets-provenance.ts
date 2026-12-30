@@ -432,14 +432,14 @@ export const llamaCurveProv = stamped(
         value: c.amounts?.minRate,
         kind: "chain",
         pclass: "state",
-        note: "min_rate(), a second",
+        note: "min_rate(), per second",
       },
       {
         label: "maximum rate",
         value: c.amounts?.maxRate,
         kind: "chain",
         pclass: "state",
-        note: "max_rate(), a second",
+        note: "max_rate(), per second",
       },
       {
         label: "utilisation",

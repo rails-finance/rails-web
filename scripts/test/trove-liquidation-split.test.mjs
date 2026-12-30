@@ -130,7 +130,7 @@ test("a fork's title and files name the two parts", () => {
       ["2102.690917017514555382", "of debt cleared"],
     ],
   );
-  assert.equal(eventMoves(liquidationOf("several"))[0].as, "left the position");
+  assert.equal(eventMoves(liquidationOf("several"))[0].as, "left the Trove");
   assert.equal(liquityForkEventTitle(liquidationOf("several"), "asymmetry").amounts[0].label, "Left the Trove");
 });
 

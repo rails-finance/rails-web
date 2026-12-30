@@ -1308,7 +1308,12 @@ export const accountTotalProv = (
     {
       kind: "chain-derived",
       pclass: "oracle",
-      words: what === "collateral" ? ACCOUNT.collateralTotal : ACCOUNT.debtTotal,
+      words:
+        what === "debt"
+          ? ACCOUNT.debtTotal
+          : vals.poolRevision != null && vals.poolRevision < 10
+            ? ACCOUNT.collateralTotalCounted
+            : ACCOUNT.collateralTotal,
       summary: `Total ${what} ${when} this transaction — ${
         what === "collateral"
           ? `every reserve the position has a balance in and its collateral switch on, valued at the oracle's price at this block and added up in US dollars${vals.poolRevision != null && vals.poolRevision < 10 ? ", leaving out a reserve whose liquidation threshold is zero" : ""}`
@@ -1358,7 +1363,20 @@ export const currentLtvProv = (
   contract: poolOf(coords),
   via: "total debt ÷ total collateral, the position's figures above",
   formula: "debt ÷ collateral",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    {
+      label: "debt",
+      value: `$${numberText(vals.debtUsd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+    },
+    {
+      label: "collateral",
+      value: `$${numberText(vals.collateralUsd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+    },
+  ]),
 });
 
 /** What the account could still borrow once the transaction had run: the

@@ -11,7 +11,7 @@ const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
 const NOT_CONVERTED = "Any of it the AMM has converted is not counted.";
 const DONE = "once this event was done";
-const BEFORE = "just before this event";
+const BEFORE = "at the start of this event's block";
 
 export const LLAMALEND_EVENT_NOTES = {
   ...eventNotes("llamalend"),
@@ -28,6 +28,9 @@ export const LLAMALEND_EVENT_NOTES = {
       says: "The position's health at the start of this event's block. Below zero, anyone could liquidate it.",
     },
     healthGone: { says: "This event ended the loan, so the position has no health after it." },
+    firstBandBefore: {
+      says: `The collateral's price at the top of the position's bands ${BEFORE}. Below it, the AMM converts the collateral.`,
+    },
     firstBand: {
       says: `The collateral's price at the top of the position's bands ${DONE}. Below it, the AMM converts the collateral.`,
     },
@@ -82,7 +85,7 @@ export const LLAMALEND_POSITION_NOTES = note({
     says: "What the amount is worth in dollars, at the price the market's oracle gives. One crvUSD is counted as one dollar.",
   },
   converted: { says: "What the AMM holds for the position now, converted from its collateral. It backs the debt too." },
-  lost: { says: "The collateral the AMM sold while the price was in the position's bands and did not buy back." },
+  lost: { says: "The collateral sold in soft-liquidation and not bought back." },
   sold: { says: "The collateral the AMM has sold and not bought back. It holds the converted amount in its place." },
   bandTop: {
     says: "The collateral's price at the top of the position's bands. Below it, the AMM converts the collateral to the borrowed token.",

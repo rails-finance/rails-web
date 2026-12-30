@@ -745,7 +745,7 @@ templates:
           The health factor was below 1 at the oracle price at this block, so anyone could liquidate it.
       seize.value:
         when: |-
-          the price the call ran on is known: it gives the seized amount, or the index settled on the block before
+          the price the call ran on is known: it gives the seized amount, or the earlier block's price was taken without a check
         text: |-
           At the oracle price the call ran on, the seized collateral was worth {seized_value} {loan_symbol} against {cleared_value} {loan_symbol} of debt cleared.
       seize.value_block:

@@ -68,9 +68,14 @@ test("MakerDAO's shares and sums list the amounts they are worked out from", asy
     ["40 DAI", "100 DAI"],
   );
   // The page keeps the yearly rate and the price; what they came from is a dash with its reason.
-  for (const prov of [S.systemFeeProv("ETH-A"), S.systemOsmPriceProv("ETH-A", null)])
+  for (const prov of [S.systemFeeProv("ETH-A"), S.systemOsmPriceProv("ETH-A", "ETH", null)]) {
+    assert.match(prov.rule, /RAY/);
+    assert.ok(prov.inputs.some((r) => r.label === "RAY" && r.value === "10^27"));
     for (const row of prov.inputs.filter((r) => r.value === "—"))
-      assert.match(row.note, /read with this page|on this row/);
+      assert.match(row.note, /is worked from it$|; not read$/);
+  }
+  const mat = S.systemOsmPriceProv("ETH-A", "ETH", "145%").inputs.find((r) => r.label === "mat");
+  assert.equal(mat.value, "145%");
 });
 
 test("a MakerDAO figure's words follow what it was read from", async () => {

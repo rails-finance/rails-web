@@ -400,7 +400,7 @@ const STATE_NOTES: Readonly<Record<string, readonly [before: ReceiptNote, after:
   "Controller.user_state(user)[1]": [LLAMALEND_EVENT_NOTES.convertedBefore, LLAMALEND_EVENT_NOTES.convertedAfter],
   "Controller.user_state(user)[2]": [LLAMALEND_EVENT_NOTES.debtBefore, LLAMALEND_EVENT_NOTES.debtAfter],
   "Controller.health(user, true)": [LLAMALEND_EVENT_NOTES.healthBefore, LLAMALEND_EVENT_NOTES.healthAfter],
-  "Controller.user_prices(user)[0]": [LLAMALEND_EVENT_NOTES.firstBand, LLAMALEND_EVENT_NOTES.firstBand],
+  "Controller.user_prices(user)[0]": [LLAMALEND_EVENT_NOTES.firstBandBefore, LLAMALEND_EVENT_NOTES.firstBand],
   "Controller.user_prices(user)": [LLAMALEND_EVENT_NOTES.bandPricesBefore, LLAMALEND_EVENT_NOTES.bandPrices],
   "AMM.read_user_tick_numbers(user)": [LLAMALEND_EVENT_NOTES.bandsBefore, LLAMALEND_EVENT_NOTES.bands],
   "Controller.liquidation_discounts(user)": [LLAMALEND_EVENT_NOTES.discountBefore, LLAMALEND_EVENT_NOTES.discount],

@@ -119,6 +119,18 @@ test("the lifetime figures: a surplus that was not read is null, and the replay 
   assert.deepEqual(life(2_200, wei(10).toString()), [false, 50, 10, 60]);
   assert.deepEqual(life(2_200, null, receipt("10")), [false, 50, 10, 60]);
   assert.deepEqual(life(2_200, null), [true, null, null, 60]);
+  // Two lives, neither surplus read: each liquidation says so for itself.
+  const again = { ...open, epoch: 2, collBefore: "0" };
+  const twice = liquityV1FlowEvents({
+    events: [at(1, open), at(2, row(60, 100_000, 2_200)), at(3, again), at(4, row(60, 100_000, 2_200, { epoch: 2 }))],
+    ...{ reads: new Map(), daily: null, surplus: null, closing: null },
+  });
+  assert.deepEqual(
+    twice.events.map((e) => e.surplusUnread ?? false),
+    [false, true, false, true],
+  );
+  const last = familyLife(twice.events).liquidated;
+  assert.deepEqual([last.collSeized, last.surplus], [null, null]);
   // The pool's read found nothing, or nothing can have been left.
   assert.deepEqual(life(1_830, "0"), [false, 60, 0, 60]);
   assert.deepEqual(life(1_750, null), [false, 60, 0, 60]);

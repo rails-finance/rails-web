@@ -58,6 +58,7 @@ import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { AfterSides } from "@/lib/shared/after-event";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { barShare, shownValue, wordSide } from "@/lib/shared/flows-timeline";
+import { viewWord } from "@/lib/utils/format";
 import type {
   FlowAssetHeld,
   FlowHatch,
@@ -482,7 +483,8 @@ export function SegmentTipBody({
       </div>
       {pct && (
         <p className="text-rb-500" data-flow-seg-share="" data-prov-exempt="">
-          {pct} of the {model?.secondHeld ? model.labels[side] : side === "collateral" ? "collateral" : "debt"} bar
+          {pct} of the{" "}
+          {model?.secondHeld ? viewWord(model.labels[side]) : side === "collateral" ? "collateral" : "debt"} bar
         </p>
       )}
       {seg.without && seg.without.length > 0 && !listed && (

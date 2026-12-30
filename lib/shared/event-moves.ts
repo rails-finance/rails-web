@@ -35,7 +35,7 @@ export const TAKEN_WORDS = {
   settled: "taken in settlement",
   byLender: "taken by the lender",
   surplus: "set aside for the owner",
-  left: "left the position",
+  left: "left the Trove",
 } as const;
 
 export interface EventMove {

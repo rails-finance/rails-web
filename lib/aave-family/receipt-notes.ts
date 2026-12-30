@@ -94,6 +94,11 @@ export const AAVE_ACCOUNT_NOTES = note({
     says: "What the position's collateral was worth at the prices the Pool's oracle gave at this event's block. A supply with its collateral switch off is not in it.",
     working: "each collateral balance × its price, added up",
   },
+  /** The Pool below revision ten. */
+  collateralTotalCounted: {
+    says: "What the position's collateral was worth at the prices the Pool's oracle gave at this event's block. A supply with its collateral switch off, or with a liquidation threshold of zero, is not in it.",
+    working: "each collateral balance × its price, added up",
+  },
   debtTotal: {
     says: "What the position owed at the prices the Pool's oracle gave at this event's block. Debt at a stable rate is not in it.",
     working: "each debt × its price, added up",
@@ -107,10 +112,10 @@ export const AAVE_ACCOUNT_NOTES = note({
   },
   borrowable: BORROWABLE_NOTE,
   maxLtv: {
-    says: "The most the position could borrow, as a share of its collateral's value: the limit on each asset it held, averaged by what each was worth.",
+    says: "The most the position could borrow, as a share of its collateral's value: the limit on each asset it used as collateral, averaged by what each was worth. An asset in the position's E-mode category takes that category's figure.",
   },
   threshold: {
-    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it held, averaged by what each was worth.",
+    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it used as collateral, averaged by what each was worth. An asset in the position's E-mode category takes that category's figure.",
   },
   health: {
     says: "How far the collateral covered the debt, with each asset counted only up to its liquidation threshold. Below one, the position can be liquidated.",
@@ -131,10 +136,10 @@ export const AAVE_ACCOUNT_NOTES = note({
     says: "Whether the position was using this supply as collateral. A supply switched off earns interest but backs no debt.",
   },
   efficiencyMode: {
-    says: "The efficiency category the position had chosen, if it had one. The assets in a category are borrowed against at its limits in place of their usual ones.",
+    says: "The E-mode category the position had chosen, if it had one. The assets in a category are borrowed against at its limits in place of their usual ones.",
   },
   efficiencyModeSwitch: {
-    says: "The efficiency category the position left, and the one it chose, in this transaction.",
+    says: "The E-mode category the position left, and the one it chose, in this transaction.",
   },
 });
 
@@ -143,10 +148,10 @@ const PEAKS = peakNotes("position");
 /** The figures of a position as it stands now, or as it ended. */
 export const AAVE_POSITION_NOTES = note({
   supplied: {
-    says: "What the position supplies of this asset, with the interest earned up to the Pool's last event Rails has on record.",
+    says: "What the position supplies of this asset, with the interest earned up to the Pool's last event Rails read.",
   },
   owed: {
-    says: "What the position owes of this asset, with the interest charged up to the Pool's last event Rails has on record.",
+    says: "What the position owes of this asset, with the interest charged up to the Pool's last event Rails read.",
   },
   suppliedRead: { says: "What the position supplies of this asset, interest included, as the asset's token gives it." },
   owedRead: { says: "What the position owes of this asset, interest included, as the asset's debt token gives it." },
@@ -170,13 +175,13 @@ export const AAVE_POSITION_NOTES = note({
   },
   owedAll: { says: "What the position owes in all, at the prices the Pool's oracle gives." },
   maxLtv: {
-    says: "The most the position can borrow, as a share of its collateral's value: the limit on each asset it holds, averaged by what each is worth.",
+    says: "The most the position can borrow, as a share of its collateral's value: the limit on each asset it uses as collateral, averaged by what each is worth. An asset in the position's E-mode category takes that category's figure.",
   },
   room: {
-    says: "How much more the position can borrow now, by the limits on the collateral it holds, less what it already owes.",
+    says: "How much more the position can borrow now, by the limits on the collateral it holds, less what it owes.",
   },
   threshold: {
-    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it holds, averaged by what each is worth.",
+    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it uses as collateral, averaged by what each is worth. An asset in the position's E-mode category takes that category's figure.",
   },
   liquidationPrice: {
     says: "Nearly all the collateral is this one asset, so its price alone decides. The debt's value is held where it is.",
@@ -192,7 +197,7 @@ export const AAVE_POSITION_NOTES = note({
     says: "What the position pays a year on all its debt: the rate on each asset, averaged by how much of the debt it is.",
   },
   efficiencyMode: {
-    says: "The efficiency category the wallet has chosen. The assets in it are borrowed against at its limits in place of their usual ones.",
+    says: "The E-mode category the wallet has chosen. The assets in it are borrowed against at its limits in place of their usual ones.",
   },
 });
 
@@ -230,7 +235,7 @@ export const AAVE_RESERVE_NOTES = note({
     says: "How much of this asset's value a debt can reach before the position is liquidated. At zero, the asset backs no debt by itself.",
   },
   modeThreshold: {
-    says: "The liquidation threshold that applies to this asset for a wallet in an efficiency category.",
+    says: "The liquidation threshold that applies to this asset for a wallet in an E-mode category.",
   },
   price: { says: "The price the Pool uses to value this asset, and to decide when a position can be liquidated." },
   rate: { says: "The yearly rate on this asset at the moment, the same for everyone. It can change with every block." },
@@ -243,9 +248,9 @@ export const AAVE_RESERVE_NOTES = note({
   },
   bonus: { says: "The extra collateral a liquidation takes, as a share of the debt it repays." },
   capSupply: {
-    says: "How much of the most the Pool allows to be supplied is already supplied. Interest due to the protocol counts towards it.",
+    says: "How much of the most the Pool allows to be supplied is supplied. Interest due to the protocol counts towards it.",
   },
-  capBorrow: { says: "How much of the most the Pool allows to be borrowed is already borrowed." },
+  capBorrow: { says: "How much of the most the Pool allows to be borrowed is borrowed." },
   capClosed: { says: "The limit is set to a single token, which is how governance closes an asset to new business." },
   capNone: { says: "No limit applies to this side of the asset." },
   borrowOff: { says: "Governance has switched borrowing of this asset off. Debts already open stay open." },

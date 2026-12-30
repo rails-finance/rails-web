@@ -305,7 +305,7 @@ export function useLiquityCells({
         ? {
             kind: "derived",
             words: V2_EVENT_NOTES.heldLast,
-            summary: `Collateral before liquidation. The sum of where the liquidation sent it: the Stability Pool, other troves, the surplus the owner can claim, and the liquidator's gas compensation${waitingColl > 0 ? "; less the collateral redistributed to the trove, which the liquidation applied first" : ""}.`,
+            summary: `Collateral before liquidation. The sum of where the liquidation sent it: the Stability Pool, other Troves, the surplus the owner can claim, and the liquidator's gas compensation${waitingColl > 0 ? "; less the collateral redistributed to the Trove, which the liquidation applied first" : ""}.`,
             formula: `to the Stability Pool + to other Troves + left for the owner + to the liquidator${waitingColl > 0 ? " − redistributed collateral" : ""}`,
             inputs: (
               [

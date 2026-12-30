@@ -430,7 +430,14 @@ function IlkRow({
               <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
                 <Prov
                   {...readReceipt(
-                    stampHeadRead(systemOsmPriceProv(row.ilk, row.collateralSymbol), readBy),
+                    stampHeadRead(
+                      systemOsmPriceProv(
+                        row.ilk,
+                        row.collateralSymbol,
+                        row.matRatio != null ? ratio(row.matRatio) : null,
+                      ),
+                      readBy,
+                    ),
                     row.priceUsd as number,
                   )}
                 >
