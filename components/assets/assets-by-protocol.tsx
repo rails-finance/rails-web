@@ -26,6 +26,7 @@ import {
   DataTableHead,
   DataTableHeader,
   DataTableRow,
+  DataTableRowPicture,
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import { ExplorerMarks, PhoneLine, PriceCell, SparkCell } from "@/components/assets/asset-explorer";
@@ -222,7 +223,9 @@ function ProtocolAssetRow({ row: { card: c, line: l, markets, also } }: { row: P
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="shrink-0" data-prov-exempt>
             <ChainProvider chainId={l.chain as ChainId}>
-              <TokenChipIcon symbol={c.symbol} address={l.token} size={28} filterable={false} untitled />
+              <DataTableRowPicture label={c.symbol}>
+                <TokenChipIcon symbol={c.symbol} address={l.token} size={28} filterable={false} untitled />
+              </DataTableRowPicture>
             </ChainProvider>
           </span>
           {href ? (

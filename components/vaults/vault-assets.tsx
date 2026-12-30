@@ -41,6 +41,7 @@ import {
   DataTableHead,
   DataTableHeader,
   DataTableRow,
+  DataTableRowPicture,
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -331,12 +332,14 @@ export function VaultAssets({
             <DataTableRow key={r.key} href={r.href} {...r.hooks}>
               <DataTableCell rowHeader className="sm:w-full sm:max-w-0">
                 <div className="flex items-center gap-2">
-                  <TokenChipIcon
-                    symbol={r.icon?.symbol ?? assetSymbol}
-                    address={r.icon?.address ?? assetAddress}
-                    size={ix ? 28 : 20}
-                    filterable={false}
-                  />
+                  <DataTableRowPicture label={r.icon?.symbol ?? assetSymbol}>
+                    <TokenChipIcon
+                      symbol={r.icon?.symbol ?? assetSymbol}
+                      address={r.icon?.address ?? assetAddress}
+                      size={ix ? 28 : 20}
+                      filterable={false}
+                    />
+                  </DataTableRowPicture>
                   <div className="min-w-0 flex-1">
                     <span
                       className={`block text-foreground sm:truncate ${ix ? "font-semibold" : ""}`}
