@@ -7,7 +7,8 @@
 //
 // Client-safe.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
+import { FX_POSITION_NOTES } from "@/lib/fx/receipt-notes";
 import { FXF, type FxReplayed } from "@/lib/fx/flows";
 import { fxLastLoan, fxLoans, type FxLastLoan } from "@/lib/fx/loans";
 import { fxLiquidationMoved } from "@/lib/fx/row-figures";
@@ -138,12 +139,19 @@ export function fxLifeTaken(events: readonly FxEvent[], replayed: readonly FxRep
   };
 }
 
-const peak = (summary: string, rule: string): Provenance => ({ kind: "derived", via: ROWS, summary, rule });
+const peak = (words: ReceiptNote, summary: string, rule: string): Provenance => ({
+  kind: "derived",
+  words,
+  via: ROWS,
+  summary,
+  rule,
+});
 /** A sum over the loan's events, given when each ran. */
 const sum =
-  (summary: string, formula: string) =>
+  (words: ReceiptNote, summary: string, formula: string) =>
   (times: readonly number[]): Provenance => ({
     kind: "derived",
+    words,
     via: READS,
     summary,
     formula,
@@ -155,22 +163,27 @@ const READS = "from the pool's getPosition before and after each event of the po
 /** The overview's figures' receipts. */
 export const FX_LIFE_PROV = {
   peakCollateral: peak(
+    FX_POSITION_NOTES.peakCollateral,
     "Peak collateral. The highest collateral the pool states at the loan's events, just before or after one.",
     "the highest rawColls before or after any event",
   ),
   peakDebt: peak(
+    FX_POSITION_NOTES.peakDebt,
     "Peak debt. The highest debt the pool states at the loan's events, just before or after one.",
     "the highest rawDebts before or after any event",
   ),
   funding: sum(
+    FX_POSITION_NOTES.fundingPaid,
     "Funding paid. The collateral the pool charged as funding over the loan: what left it between events and inside the position's transactions, beyond what the owner moved and what rebalances, redemptions and liquidations took.",
     "Σ (funding since the event before + funding inside the event's transaction)",
   ),
   seized: sum(
+    FX_POSITION_NOTES.seized,
     "Collateral seized. The collateral the loan's liquidations took from the position.",
     "Σ (rawColls before − after) over its liquidations",
   ),
   cleared: sum(
+    FX_POSITION_NOTES.cleared,
     "Debt cleared. The debt the loan's liquidations removed: what liquidators repaid, and what the pool wrote off.",
     "Σ (rawDebts before − after) over its liquidations",
   ),

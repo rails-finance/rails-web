@@ -38,8 +38,6 @@ export const PENDING = {
   "lib/dolomite/markets-provenance.ts": 1,
   "lib/fluid-base/provenance.ts": 1,
   "lib/fluid/vaults-provenance.ts": 3,
-  "lib/frankencoin/system-provenance.ts": 1,
-  "lib/fx/system-provenance.ts": 9,
   "lib/lido/provenance.ts": 2,
   "lib/lido/stake-provenance.ts": 1,
   "lib/llamalend/markets-provenance.ts": 6,

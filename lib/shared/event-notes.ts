@@ -21,6 +21,8 @@ export interface EventNouns {
 
 /** Each family's nouns. */
 export const EVENT_NOUNS = {
+  fx: { position: "position", held: "collateral", owed: "debt", pricedBy: "the pool's oracle" },
+  frankencoin: { position: "position", held: "collateral", owed: "debt", pricedBy: "the owner" },
   liquity: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "Liquity" },
   liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
   makerdao: { position: "vault", held: "collateral", owed: "debt", pricedBy: "MakerDAO" },

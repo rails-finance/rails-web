@@ -13,8 +13,9 @@
 // is oracle-free, and the vocabulary says so wherever a reader might expect
 // a dollar.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { FRANKENCOIN_ADDRESSES } from "./asset-catalog";
+import { FRANKENCOIN_SYSTEM_NOTES } from "./receipt-notes";
 
 const zchfContract = { name: "Frankencoin (ZCHF)", address: FRANKENCOIN_ADDRESSES.ZCHF };
 const equityContract = (address?: string | null) => ({
@@ -28,9 +29,18 @@ const headCall = (method: string) => ({
   text: `Re-run ${method} against any node at the stamped block — the figure is the contract's own slot.`,
 });
 
+const zchfRow = (label: string, amount: string, note: string): ProvInput => ({
+  label,
+  value: `${amount} ZCHF`,
+  kind: "chain",
+  pclass: "state",
+  note,
+});
+
 /** ZCHF on Ethereum — totalSupply(). */
 export const zchfSupplyProv = (): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_SYSTEM_NOTES.supply,
   pclass: "state",
   verify: headCall("Frankencoin.totalSupply()"),
   summary:
@@ -42,6 +52,7 @@ export const zchfSupplyProv = (): Provenance => ({
 /** The FPS holders' capital — equity(). */
 export const equityProv = (): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_SYSTEM_NOTES.equity,
   pclass: "state",
   verify: headCall("Frankencoin.equity()"),
   summary:
@@ -53,6 +64,7 @@ export const equityProv = (): Provenance => ({
 /** Borrowers' held-back contributions — minterReserve(). */
 export const minterReserveProv = (): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_SYSTEM_NOTES.borrowers,
   pclass: "state",
   verify: headCall("Frankencoin.minterReserve()"),
   summary:
@@ -62,8 +74,12 @@ export const minterReserveProv = (): Provenance => ({
 });
 
 /** The reserve identity — balanceOf(reserve()) = equity + minterReserve. */
-export const reserveIdentityProv = (reserveAddress?: string | null): Provenance => ({
+export const reserveIdentityProv = (
+  reserveAddress: string | null | undefined,
+  of: { equity: string; minterReserve: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: FRANKENCOIN_SYSTEM_NOTES.reserve,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -73,12 +89,17 @@ export const reserveIdentityProv = (reserveAddress?: string | null): Provenance 
     "The reserve's actual ZCHF balance — balanceOf(reserve()) at the stamped block, read beside its two components: it equals equity() + minterReserve() by the Frankencoin contract's own accounting, and this page reads all three sides of that identity at the same block so the split it shows is a checked fact.",
   contract: equityContract(reserveAddress),
   via: "balanceOf(reserve()) = equity() + minterReserve() · one block",
-  formula: "reserve balance = equity + minter reserve",
+  formula: "equity + minter reserve",
+  inputs: [
+    zchfRow("equity", of.equity, "Frankencoin.equity()"),
+    zchfRow("minter reserve", of.minterReserve, "Frankencoin.minterReserve()"),
+  ],
 });
 
 /** FPS outstanding — Equity.totalSupply(). */
 export const fpsSupplyProv = (reserveAddress?: string | null): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_SYSTEM_NOTES.shares,
   pclass: "state",
   verify: headCall("Equity.totalSupply()"),
   summary:
@@ -90,6 +111,7 @@ export const fpsSupplyProv = (reserveAddress?: string | null): Provenance => ({
 /** ZCHF per FPS — Equity.price(), the contract's own cubic rule. */
 export const fpsPriceProv = (reserveAddress?: string | null): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_SYSTEM_NOTES.sharePrice,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -102,22 +124,27 @@ export const fpsPriceProv = (reserveAddress?: string | null): Provenance => ({
 });
 
 /** The system base rate — Leadrate.currentRatePPM(), hub-discovered. */
-export const leadrateProv = (leadrateAddress?: string | null): Provenance => ({
+export const leadrateProv = (leadrateAddress?: string | null, next = false): Provenance => ({
   kind: "chain",
+  words: next ? FRANKENCOIN_SYSTEM_NOTES.nextRate : FRANKENCOIN_SYSTEM_NOTES.baseRate,
   pclass: "state",
   verify: {
     kind: "recompute",
-    text: "Re-run currentRatePPM() on the module HubV2.rate() names — or cross-check against any open V2 position: its annualInterestPPM() − riskPremiumPPM() equals this figure.",
+    text: next
+      ? "Re-run nextRatePPM() and nextChange() on the module HubV2.rate() names."
+      : "Re-run currentRatePPM() on the module HubV2.rate() names — or cross-check against any open V2 position: its annualInterestPPM() − riskPremiumPPM() equals this figure.",
   },
-  summary:
-    "The system base rate for NEW V2 minting — currentRatePPM() on the Leadrate module (its address read from HubV2.rate(), never a catalog), parts-per-million ÷ 10,000 = percent. A V2 position prices each mint as this rate plus its own fixed risk premium, charged up front for the remaining term. ⚠️ Governance moves this rate, so today's reading is NOT the rate any existing position paid at its mints — each mint was charged at the rate of its own moment.",
+  summary: next
+    ? "The system base rate that has been announced — nextRatePPM() on the Leadrate module (its address read from HubV2.rate()), parts-per-million ÷ 10,000 = percent. It can take effect from nextChange()."
+    : "The system base rate for NEW V2 minting — currentRatePPM() on the Leadrate module (its address read from HubV2.rate(), never a catalog), parts-per-million ÷ 10,000 = percent. A V2 position prices each mint as this rate plus its own fixed risk premium, charged up front for the remaining term. ⚠️ Governance moves this rate, so today's reading is NOT the rate any existing position paid at its mints — each mint was charged at the rate of its own moment.",
   contract: { name: "Frankencoin Leadrate", address: leadrateAddress ?? undefined },
-  via: "eth_call · HubV2.rate() → currentRatePPM() @ head",
+  via: `eth_call · HubV2.rate() → ${next ? "nextRatePPM" : "currentRatePPM"}() @ head`,
 });
 
 /** The flat opening fee — HubV2.OPENING_FEE(). */
 export const openingFeeProv = (): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_SYSTEM_NOTES.openingFee,
   pclass: "state",
   verify: headCall("MintingHubV2.OPENING_FEE()"),
   summary:
@@ -129,8 +156,9 @@ export const openingFeeProv = (): Provenance => ({
 // ── the minting book (index lane) ────────────────────────────────────────────
 
 /** A roster count over the whole indexed book. */
-export const bookCountProv = (what: string, how: string): Provenance => ({
+export const bookCountProv = (words: ReceiptNote, what: string, how: string): Provenance => ({
   kind: "chain-derived",
+  words: words,
   pclass: "indexed",
   summary: `${what} — counted over the full indexed roster (every position the two hubs' PositionOpened logs ever announced, replayed to its current state), reduced per request. ${how}`,
   contract: { name: "Rails index · frankencoin positions" },
@@ -140,6 +168,7 @@ export const bookCountProv = (what: string, how: string): Provenance => ({
 /** The open book's minted total — Σ latest MintingUpdate absolutes. */
 export const openMintedProv = (): Provenance => ({
   kind: "chain-derived",
+  words: FRANKENCOIN_SYSTEM_NOTES.openDebt,
   pclass: "indexed",
   summary:
     "ZCHF minted by the open book — the sum of every open position's latest MintingUpdate `minted` absolute (each equal to that position's stored minted() slot at its block). The listing beneath this view pages the same rows, so the two can never disagree. This is the hub book, not the franc supply — ZCHF has other minters (the bridge, savings interest).",

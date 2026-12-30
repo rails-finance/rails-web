@@ -42,6 +42,8 @@ import {
   bookCountProv,
   openMintedProv,
 } from "@/lib/frankencoin/system-provenance";
+import { FRANKENCOIN_SYSTEM_NOTES as NOTES } from "@/lib/frankencoin/receipt-notes";
+import { formatExact } from "@/lib/utils/format";
 import { ppmToPct } from "@/lib/frankencoin/asset-catalog";
 import { fmtZchf } from "@/lib/frankencoin/figures";
 import { Stat } from "@/components/shared/stat";
@@ -122,7 +124,13 @@ function CapitalCard({ data, readBy }: { data: FrankencoinSystemChainResponse; r
           {whenRead(total, (n) => (
             <Prov
               {...readReceipt(
-                stampHeadRead(reserveIdentityProv(data.reserveAddress), readBy),
+                stampHeadRead(
+                  reserveIdentityProv(data.reserveAddress, {
+                    equity: data.exact?.equity ?? formatExact(data.equity),
+                    minterReserve: data.exact?.minterReserve ?? formatExact(data.minterReserve),
+                  }),
+                  readBy,
+                ),
                 n,
                 data.exact?.reserveBalance,
               )}
@@ -189,7 +197,10 @@ function RatesCard({ data, readBy }: { data: FrankencoinSystemChainResponse; rea
         </Stat>
         {pendingChange && (
           <Stat label="Announced change">
-            <Prov info={stampHeadRead(leadrateProv(data.leadrateAddress), readBy)} value={String(data.nextRatePPM)}>
+            <Prov
+              info={stampHeadRead(leadrateProv(data.leadrateAddress, true), readBy)}
+              value={String(data.nextRatePPM)}
+            >
               {ppmToPct(data.nextRatePPM!).toFixed(2)}%
             </Prov>
             <span className="ml-1 text-rb-500">from {dateOf(data.nextChange!)}</span>
@@ -227,7 +238,13 @@ function BookCard({ book, supply }: { book: FrankencoinBook; supply: number }) {
         <>
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             <Stat label="Positions ever">
-              <Prov info={bookCountProv("Positions ever opened", "Split by the hub that announced each opening.")}>
+              <Prov
+                info={bookCountProv(
+                  NOTES.opened,
+                  "Positions ever opened",
+                  "Split by the hub that announced each opening.",
+                )}
+              >
                 {book.total}
               </Prov>
               <span className="ml-1 text-rb-500">
@@ -235,7 +252,13 @@ function BookCard({ book, supply }: { book: FrankencoinBook; supply: number }) {
               </span>
             </Stat>
             <Stat label="Open at head">
-              <Prov info={bookCountProv("Positions open at head", "The replayed lifecycle; the listing's open set.")}>
+              <Prov
+                info={bookCountProv(
+                  NOTES.open,
+                  "Positions open at head",
+                  "The replayed lifecycle; the listing's open set.",
+                )}
+              >
                 {book.open}
               </Prov>
             </Stat>
@@ -247,6 +270,7 @@ function BookCard({ book, supply }: { book: FrankencoinBook; supply: number }) {
             <Stat label="Collateral tokens">
               <Prov
                 info={bookCountProv(
+                  NOTES.tokens,
                   "Distinct collateral tokens",
                   "Counted across the whole book; anyone can open a position on any ERC-20.",
                 )}
@@ -303,7 +327,11 @@ function EnforcementCard({ book }: { book: FrankencoinBook }) {
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             <Stat label="Challenges ever">
               <Prov
-                info={bookCountProv("Challenges ever started", "The sum of every position's replayed challenge tally.")}
+                info={bookCountProv(
+                  NOTES.challenges,
+                  "Challenges ever started",
+                  "The sum of every position's replayed challenge tally.",
+                )}
               >
                 {book.challengesStarted}
               </Prov>
@@ -314,6 +342,7 @@ function EnforcementCard({ book }: { book: FrankencoinBook }) {
             <Stat label="Reached a phase-2 sale">
               <Prov
                 info={bookCountProv(
+                  NOTES.challengesSold,
                   "Challenges that reached a phase-2 sale",
                   "Challenges with at least one ChallengeSucceeded slice; the rest were averted or still run.",
                 )}
@@ -323,14 +352,18 @@ function EnforcementCard({ book }: { book: FrankencoinBook }) {
               <span className="ml-1 text-rb-500">· of {book.challengesStarted} challenges</span>
             </Stat>
             <Stat label="Denied in the veto window">
-              <Prov info={bookCountProv("Positions denied", "The replayed PositionDenied lifecycle.")}>
+              <Prov info={bookCountProv(NOTES.denied, "Positions denied", "The replayed PositionDenied lifecycle.")}>
                 {book.denied}
               </Prov>
               <span className="ml-1 text-rb-500">· of {book.total - book.clones} originals</span>
             </Stat>
             <Stat label="Cleared by forced sale">
               <Prov
-                info={bookCountProv("Positions with a forced sale", "Expired positions cleared through the V2 hub.")}
+                info={bookCountProv(
+                  NOTES.forcedSales,
+                  "Positions with a forced sale",
+                  "Expired positions cleared through the V2 hub.",
+                )}
               >
                 {book.forcedSalePositions}
               </Prov>

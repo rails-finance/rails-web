@@ -16,8 +16,9 @@
 // is challenge status + the owner-declared price + expiry + cooldown, and no
 // health factor is synthesized.
 
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { FRANKENCOIN_POSITION_NOTES } from "./receipt-notes";
 
 const LANE_VIA = "GET /api/chain/frankencoin/position";
 
@@ -33,6 +34,7 @@ export function liveMintedProv(position?: string, readBy?: ServerRead | null): P
   return stampServerRead(
     {
       kind: "chain",
+      words: FRANKENCOIN_POSITION_NOTES.debt,
       pclass: "state",
       verify: recompute("minted()"),
       summary:
@@ -49,6 +51,7 @@ export function liveCollateralProv(sym: string, position?: string, readBy?: Serv
   return stampServerRead(
     {
       kind: "chain",
+      words: FRANKENCOIN_POSITION_NOTES.collateral,
       pclass: "state",
       verify: recompute("collateral token balanceOf(position)"),
       summary: `${sym} this position holds NOW — the collateral token's balanceOf(position) at the latest block. The position contract itself custodies the collateral; MintingUpdate's emitted collateral figure equals exactly this read at its block.`,
@@ -69,6 +72,7 @@ export function liveLiqPriceProv(
   return stampServerRead(
     {
       kind: "chain",
+      words: FRANKENCOIN_POSITION_NOTES.liquidationPrice,
       pclass: "state",
       verify: recompute("price()"),
       summary: `The liquidation price, ZCHF per ${sym} — the position's own price() slot at the latest block, divided by its on-chain scale of 1e(36 − ${decimals} collateral decimals). ⚠️ OWNER-DECLARED, not an oracle: Frankencoin has no price feed, and this figure is enforced socially — anyone who thinks it too high can start a challenge auction against it. Raising it triggers a 3-day minting cooldown.`,
@@ -84,6 +88,7 @@ export function liveInterestProv(hub: "v1" | "v2", position?: string, readBy?: S
   return stampServerRead(
     {
       kind: "chain",
+      words: FRANKENCOIN_POSITION_NOTES.interest,
       pclass: "state",
       verify: recompute("annualInterestPPM()"),
       summary: `The rate a mint would pay today — the position's annualInterestPPM() at the latest block (parts-per-million ÷ 10,000 = percent). Each earlier mint paid the rate in force at its own block, which an opened mint shows. Frankencoin charges interest UP FRONT at minting time, not as an ongoing accrual: each mint deducts the fee for the remaining term, so no interest lane ever grows on this page. ${
@@ -109,6 +114,7 @@ export function liveMintFeeProv(
   return stampServerRead(
     {
       kind: "derived",
+      words: FRANKENCOIN_POSITION_NOTES.mintFee,
       summary: `The fee on a mint made today, as a share of its amount. The yearly rate times the days left to expiry, over 365.${hub === "v1" ? " Hub V1 charges at least 28 days." : ""}`,
       contract: positionContract(position),
       via: `${LANE_VIA} · Position.annualInterestPPM() · expiration()`,
@@ -127,6 +133,7 @@ export function liveMintFeeProv(
  *  the latest block. */
 export function liveTermProv(
   method: string,
+  words: ReceiptNote,
   summary: string,
   position?: string,
   readBy?: ServerRead | null,
@@ -134,6 +141,7 @@ export function liveTermProv(
   return stampServerRead(
     {
       kind: "chain",
+      words: words,
       pclass: "state",
       verify: recompute(method),
       summary,
@@ -148,6 +156,7 @@ export function liveTermProv(
 export const liveChallengePeriodProv = (position?: string, readBy?: ServerRead | null): Provenance =>
   liveTermProv(
     "challengePeriod()",
+    FRANKENCOIN_POSITION_NOTES.challengePhase,
     "Challenge phases — the length of each of a challenge's two phases: the position's challengePeriod() at the latest block, in seconds.",
     position,
     readBy,
@@ -157,6 +166,7 @@ export const liveChallengePeriodProv = (position?: string, readBy?: ServerRead |
 export const liveChallengedProv = (position?: string, readBy?: ServerRead | null): Provenance =>
   liveTermProv(
     "challengedAmount()",
+    FRANKENCOIN_POSITION_NOTES.challenged,
     "Under challenge. The collateral in running challenges: the position's challengedAmount() at the latest block.",
     position,
     readBy,
@@ -166,6 +176,7 @@ export const liveChallengedProv = (position?: string, readBy?: ServerRead | null
 export const liveReserveShareProv = (position?: string, readBy?: ServerRead | null): Provenance =>
   liveTermProv(
     "reserveContribution()",
+    FRANKENCOIN_POSITION_NOTES.reserveShare,
     "Reserve share. The part of each mint held in the system reserve against this position: its reserveContribution() at the latest block, parts per million.",
     position,
     readBy,

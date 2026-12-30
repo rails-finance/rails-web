@@ -18,6 +18,8 @@ import * as V2 from "../../lib/liquity-v2/receipt-notes.ts";
 import { FAMILY_NOTES } from "../../lib/liquity/family-notes.ts";
 import { liquityForkEventNotes, liquityForkNotes, liquityForkTableNotes } from "../../lib/shared/liquity-fork-notes.ts";
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
+import * as FRANKENCOIN from "../../lib/frankencoin/receipt-notes.ts";
+import * as FX from "../../lib/fx/receipt-notes.ts";
 import * as MAKER from "../../lib/makerdao/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -105,6 +107,30 @@ const USERS = {
       "delegate-adjust-run-card.tsx",
     ].map((f) => `components/protocol/liquity/${f}`),
   ],
+  FRANKENCOIN_POSITION_NOTES: [
+    ...["event", "live"].map((f) => `lib/frankencoin/${f}-provenance.ts`),
+    ...["position-card", "sheet"].map((f) => `components/protocol/frankencoin/frankencoin-${f}.tsx`),
+  ],
+  FRANKENCOIN_EVENT_NOTES: ["lib/frankencoin/event-provenance.ts"],
+  FRANKENCOIN_MINT_NOTES: ["lib/frankencoin/event-provenance.ts"],
+  FRANKENCOIN_SALE_NOTES: ["lib/frankencoin/event-provenance.ts"],
+  FRANKENCOIN_OPENING_NOTES: [
+    "lib/frankencoin/event-provenance.ts",
+    ...["cells", "sheet"].map((f) => `components/protocol/frankencoin/frankencoin-${f}.tsx`),
+  ],
+  FRANKENCOIN_SYSTEM_NOTES: [
+    "lib/frankencoin/system-provenance.ts",
+    "components/protocol/frankencoin/frankencoin-system-view.tsx",
+  ],
+  FRANKENCOIN_TABLE_NOTES: ["components/protocol/frankencoin/positions-table.tsx"],
+  FX_POSITION_NOTES: ["event-provenance", "life", "pool-moved", "usd-receipt"].map((f) => `lib/fx/${f}.ts`),
+  FX_REBALANCE_NOTES: ["lib/fx/event-provenance.ts"],
+  FX_EVENT_NOTES: [
+    ...["event-provenance", "usd-receipt", "ratio-log"].map((f) => `lib/fx/${f}.ts`),
+    "components/protocol/fx/fx-sheet.tsx",
+  ],
+  FX_POOL_NOTES: ["lib/fx/system-provenance.ts", "components/protocol/fx/fx-pool-stats-band.tsx"],
+  FX_TABLE_NOTES: ["components/protocol/fx/positions-table.tsx"],
   MAKER_VAULT_NOTES: ["event-provenance", "life", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
   MAKER_EVENT_NOTES: [
     ...["event-provenance", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
@@ -123,7 +149,7 @@ const SHARED = Object.keys(eventNotes("liquity"));
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
   const setsOf = (m) => Object.fromEntries(Object.entries(m).filter(([name]) => name.endsWith("_NOTES")));
-  const [v1, v2, maker] = [V1, V2, MAKER].map(setsOf);
+  const [v1, v2, maker, fx, zchf] = [V1, V2, MAKER, FX, FRANKENCOIN].map(setsOf);
   const sets = {
     TROVE_NOTES,
     TABLE_NOTES,
@@ -133,6 +159,8 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
     ...v1,
     ...v2,
     ...maker,
+    ...fx,
+    ...zchf,
     ...POLARIS,
   };
   assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());

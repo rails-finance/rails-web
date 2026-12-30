@@ -209,6 +209,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/frankencoin/assets/[token]",
   "/ethereum/frankencoin/info",
   "/ethereum/frankencoin/system",
+  "/ethereum/fx",
   "/ethereum/fx/[position]",
   "/ethereum/fx/[position]/event/[eventId]",
   "/ethereum/fx/assets/[token]",

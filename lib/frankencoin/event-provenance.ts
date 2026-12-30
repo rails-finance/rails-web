@@ -20,12 +20,19 @@
 // owner-declared price is stored at 1e(36 − collateralDecimals) — the scale
 // conversion is stated in every price receipt. No USD exists here at all.
 
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { FRANKENCOIN_ADDRESSES, hubAddress, type FrankencoinHubVersion } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { FrankencoinContext } from "@/lib/shared/types/event-shape";
 import { formatExact } from "@/lib/utils/format";
 import { groupExact } from "./figures";
+import {
+  FRANKENCOIN_EVENT_NOTES,
+  FRANKENCOIN_MINT_NOTES,
+  FRANKENCOIN_OPENING_NOTES,
+  FRANKENCOIN_POSITION_NOTES,
+  FRANKENCOIN_SALE_NOTES,
+} from "./receipt-notes";
 
 // Custody, not origin — the via line's leading segment only.
 const FRANKENCOIN_VIA = "captured MintingHub + Position events (frankencoin_*)";
@@ -94,6 +101,7 @@ function eventInputs(coords: FrankencoinCoords | undefined, extra: ProvInput[] =
  *  minted() slot). */
 export const mintedAfterProv = (coords: FrankencoinCoords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_EVENT_NOTES.owedAfter,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -112,6 +120,7 @@ export const mintedAfterProv = (coords: FrankencoinCoords, raw?: string | null):
  *  this event (= the token's balanceOf(position)). */
 export const collateralAfterProv = (sym: string, coords: FrankencoinCoords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_EVENT_NOTES.heldAfter,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -135,6 +144,7 @@ export const liqPriceAfterProv = (
   raw?: string | null,
 ): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_EVENT_NOTES.price,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -148,6 +158,13 @@ export const liqPriceAfterProv = (
   via: `${FRANKENCOIN_VIA} · MintingUpdate · ${fieldSeg("price", raw)} ÷ 1e${36 - decimals}`,
   inputs: eventInputs(coords),
 });
+
+/** What the event before left, in words. */
+const LAST_NOTES = {
+  minted: FRANKENCOIN_EVENT_NOTES.owedLast,
+  collateral: FRANKENCOIN_EVENT_NOTES.heldLast,
+  price: FRANKENCOIN_EVENT_NOTES.priceLast,
+};
 
 /** A before-value — the PREVIOUS MintingUpdate's emitted absolute at the same
  *  position: a lag, never a sum. */
@@ -163,6 +180,7 @@ export const beforeProv = (
   readBefore
     ? {
         kind: "chain",
+        words: what === "collateral" ? FRANKENCOIN_EVENT_NOTES.heldJustBefore : FRANKENCOIN_EVENT_NOTES.priceJustBefore,
         pclass: "state",
         verify: {
           kind: "recompute",
@@ -178,6 +196,7 @@ export const beforeProv = (
       }
     : {
         kind: "chain-derived",
+        words: LAST_NOTES[what],
         pclass: "state",
         verify: {
           kind: "recompute",
@@ -230,6 +249,12 @@ export const changeProv = (
   move: FrankencoinMove,
 ): Provenance => ({
   kind: "chain-derived",
+  words:
+    what === "minted"
+      ? FRANKENCOIN_EVENT_NOTES.owedMoved
+      : what === "collateral"
+        ? FRANKENCOIN_EVENT_NOTES.heldMoved
+        : FRANKENCOIN_EVENT_NOTES.change,
   pclass: "state",
   verify: txVerify(coords),
   summary: `The ${what === "minted" ? "ZCHF debt" : what === "collateral" ? `${sym} collateral` : "declared-price"} change this event made — this MintingUpdate's emitted \`${what}\` absolute minus the previous one (on the first row after an opening that recorded none, minus the position's figure read one block earlier), a difference of two figures the position itself emitted (each equal to its stored state at its block). MintingUpdate carries no delta field, so the change is derived — and says so.`,
@@ -256,6 +281,16 @@ export const changeProv = (
 
 // ── hub / lifecycle events (emitted-graded) ──────────────────────────────────
 
+/** A challenge's figures, in words. */
+const SALE_FIGURE_NOTES = {
+  size: FRANKENCOIN_SALE_NOTES.posted,
+  averted: FRANKENCOIN_SALE_NOTES.averted,
+  bid: FRANKENCOIN_SALE_NOTES.bid,
+  acquiredCollateral: FRANKENCOIN_SALE_NOTES.sold,
+  challengeSize: FRANKENCOIN_SALE_NOTES.settled,
+  number: FRANKENCOIN_SALE_NOTES.number,
+};
+
 /** A challenge-slice figure — ChallengeStarted size, ChallengeAverted size, or
  *  a ChallengeSucceeded slice's bid / acquiredCollateral / challengeSize, or the
  *  hub's number for the challenge. */
@@ -267,6 +302,7 @@ export const challengeFigureProv = (
   raw?: string | null,
 ): Provenance => ({
   kind: "chain",
+  words: SALE_FIGURE_NOTES[what === "size" && phase === "averted" ? "averted" : what],
   pclass: "emitted",
   verify: txVerify(coords),
   summary:
@@ -287,6 +323,7 @@ export const challengeFigureProv = (
 /** PositionDenied — the governance veto during the init window. */
 export const deniedProv = (coords: FrankencoinCoords): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_EVENT_NOTES.denied,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `This position was DENIED — the Position contract's own PositionDenied log${atBlock(coords)}: a holder of enough votes vetoed it during its init window (every new original position waits an owner-chosen period, 3 days minimum, before it can mint). Denial disables minting permanently — V1 pins the cooldown to the expiration; V2 closes the position outright. Either way the denial itself is an indexed fact: head state cannot distinguish a V2 denial from an ordinary close.`,
@@ -298,6 +335,7 @@ export const deniedProv = (coords: FrankencoinCoords): Provenance => ({
 /** OwnershipTransferred on the Position — ownership is a mutable fact. */
 export const ownershipProv = (coords: FrankencoinCoords): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_EVENT_NOTES.owner,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The position changed owners — the Position contract's own OwnershipTransferred log${atBlock(coords)}. A position is a contract of its own, so its owner is a mutable fact the explorer replays from these logs; the owner shown on the card is the event-time owner, honored through every transfer.`,
@@ -310,6 +348,7 @@ export const ownershipProv = (coords: FrankencoinCoords): Provenance => ({
  *  original it was cloned from. */
 export const openedProv = (coords: FrankencoinCoords): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_EVENT_NOTES.opened,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The position's creation — the hub's own PositionOpened log${atBlock(coords)}, naming the new Position contract and the position it was cloned from (itself, for an original). A clone takes its starting price from that position and its other terms from the family's original.`,
@@ -326,30 +365,38 @@ const ZCHF_TOKEN = { name: "Frankencoin (ZCHF)", address: FRANKENCOIN_ADDRESSES.
 
 export type FrankencoinReceiptLeg = "received" | "reserveShare" | "interest" | "paid" | "reserveReturned";
 
-const RECEIPT_LEG: Record<FrankencoinReceiptLeg, { summary: string; via: string; derived?: boolean }> = {
+const RECEIPT_LEG: Record<
+  FrankencoinReceiptLeg,
+  { words: ReceiptNote; summary: string; via: string; derived?: boolean }
+> = {
   received: {
+    words: FRANKENCOIN_MINT_NOTES.received,
     summary:
       "ZCHF the borrower received from this mint — the ZCHF token's Transfer log out of the zero address to anyone but the reserve (followed one hop where the recipient forwarded the whole amount in the same transaction). The gross debt added is this plus the reserve share and the interest.",
     via: "Transfer(0x0 → borrower) · ÷10^18",
   },
   reserveShare: {
+    words: FRANKENCOIN_MINT_NOTES.reserveShare,
     summary:
       "The position's reserve share of this mint — the ZCHF minted to the reserve (the Equity contract) less the interest the position reported as Profit. It stays in the reserve against this position's debt.",
     via: "Transfer(0x0 → Equity) − Profit(position) · ÷10^18",
     derived: true,
   },
   interest: {
+    words: FRANKENCOIN_MINT_NOTES.interest,
     summary:
       "Interest for the remaining term, paid up front — the Profit log the ZCHF contract emitted for this position when it minted. It goes to the reserve as equity income and is not returned.",
     via: "Profit(reportingMinter = position, amount) · ÷10^18",
   },
   paid: {
+    words: FRANKENCOIN_MINT_NOTES.paid,
     summary:
       "ZCHF the payer spent on this repayment — the ZCHF burned from their wallet (Transfer to the zero address) less the reserve share the reserve sent back to them in the same transaction.",
     via: "Transfer(payer → 0x0) − Transfer(Equity → payer) · ÷10^18",
     derived: true,
   },
   reserveReturned: {
+    words: FRANKENCOIN_MINT_NOTES.reserveReturned,
     summary:
       "The position's reserve share released by this repayment — the ZCHF the reserve (the Equity contract) sent to the payer, or burned itself, in this transaction. It is the whole share while the reserve covers every position's share, and a proportional part when losses have drawn it down (Frankencoin.calculateAssignedReserve).",
     via: "Transfer(Equity → payer) + Transfer(Equity → 0x0) · ÷10^18",
@@ -361,6 +408,7 @@ export const receiptLegProv = (leg: FrankencoinReceiptLeg, coords: FrankencoinCo
   const def = RECEIPT_LEG[leg];
   return {
     kind: def.derived ? "chain-derived" : "chain",
+    words: def.words,
     pclass: "emitted",
     verify: txVerify(coords),
     summary: def.summary,
@@ -562,16 +610,42 @@ const CHALLENGE_LEG: Record<
   },
 };
 
+/** What each figure says. The caller words a term of the opening. */
+const LEG_NOTES: Partial<Record<FrankencoinChallengeLeg, ReceiptNote>> = {
+  paidChallenger: FRANKENCOIN_SALE_NOTES.paidChallenger,
+  buyer: FRANKENCOIN_SALE_NOTES.buyer,
+  cooldown: FRANKENCOIN_SALE_NOTES.mintingPaused,
+  reward: FRANKENCOIN_SALE_NOTES.reward,
+  challengerReturned: FRANKENCOIN_SALE_NOTES.returned,
+  debtCleared: FRANKENCOIN_SALE_NOTES.debtCleared,
+  shortfall: FRANKENCOIN_SALE_NOTES.shortfall,
+  ownerReceived: FRANKENCOIN_SALE_NOTES.toOwner,
+  clearedPrice: FRANKENCOIN_SALE_NOTES.soldAt,
+  rate: FRANKENCOIN_MINT_NOTES.rate,
+  forcedBuyer: FRANKENCOIN_SALE_NOTES.forcedBuyer,
+  forcedPrice: FRANKENCOIN_SALE_NOTES.forcedPrice,
+  forcedCost: FRANKENCOIN_SALE_NOTES.forcedCost,
+  forcedDebt: FRANKENCOIN_SALE_NOTES.forcedDebt,
+  forcedReserveToBuyer: FRANKENCOIN_SALE_NOTES.forcedReserve,
+  forcedOwner: FRANKENCOIN_SALE_NOTES.forcedOwner,
+  forcedShortfall: FRANKENCOIN_SALE_NOTES.forcedShortfall,
+  openDeposit: FRANKENCOIN_OPENING_NOTES.deposit,
+  openFee: FRANKENCOIN_OPENING_NOTES.fee,
+  ownerKind: FRANKENCOIN_EVENT_NOTES.ownerKind,
+};
+
 /** One figure of a challenge's receipt, or a value read at the event block. */
 export const challengeReceiptProv = (
   leg: FrankencoinChallengeLeg,
   sym: string,
   coords: FrankencoinCoords,
   value: string,
+  words: ReceiptNote | undefined = LEG_NOTES[leg],
 ): Provenance => {
   const def = CHALLENGE_LEG[leg];
   return {
     kind: def.derived ? "chain-derived" : "chain",
+    words,
     pclass: def.token === "position" ? "state" : "emitted",
     verify: txVerify(coords),
     summary: def.summary(sym),
@@ -591,6 +665,7 @@ export const challengeReceiptProv = (
 /** ForcedSale (V2 hub) — an expired position's collateral sold. */
 export const forcedSaleProv = (sym: string, coords: FrankencoinCoords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: FRANKENCOIN_SALE_NOTES.forcedSold,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `${sym} sold in a forced sale — the V2 hub's own ForcedSale log${atBlock(coords)}: after a position's expiration passes, anyone can buy its collateral through the hub at a declining price and the proceeds repay the debt. The expiry is a hard lifecycle edge.`,
@@ -608,6 +683,12 @@ export const latestAbsoluteProv = (
   decimals: number,
 ): Provenance => ({
   kind: "chain",
+  words:
+    what === "minted"
+      ? FRANKENCOIN_POSITION_NOTES.debtLogged
+      : what === "collateral"
+        ? FRANKENCOIN_POSITION_NOTES.collateralLogged
+        : FRANKENCOIN_POSITION_NOTES.liquidationPrice,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -627,6 +708,7 @@ export const latestAbsoluteProv = (
  *  ever emitted on one axis (its latest absolutes are back at zero). */
 export const peakAbsoluteProv = (what: "minted" | "collateral", sym: string): Provenance => ({
   kind: "chain-derived",
+  words: what === "minted" ? FRANKENCOIN_POSITION_NOTES.peakDebt : FRANKENCOIN_POSITION_NOTES.peakCollateral,
   pclass: "state",
   summary:
     what === "minted"
@@ -636,18 +718,16 @@ export const peakAbsoluteProv = (what: "minted" | "collateral", sym: string): Pr
   via: `${FRANKENCOIN_VIA} · max(${what}) over all MintingUpdates`,
 });
 
+const FLOW_NOTES = {
+  minted: FRANKENCOIN_POSITION_NOTES.minted,
+  repaid: FRANKENCOIN_POSITION_NOTES.repaid,
+  "debt cleared by auction": FRANKENCOIN_POSITION_NOTES.cleared,
+};
+
 /** A lifetime gross flow — Σ of per-event changes on one axis. */
-export const lifetimeFlowProv = (
-  flow:
-    | "minted"
-    | "repaid"
-    | "collateral added"
-    | "collateral withdrawn"
-    | "collateral auctioned"
-    | "debt cleared by auction",
-  sym: string,
-): Provenance => ({
+export const lifetimeFlowProv = (flow: "minted" | "repaid" | "debt cleared by auction", sym: string): Provenance => ({
   kind: "chain-derived",
+  words: FLOW_NOTES[flow],
   pclass: "state",
   summary: `Lifetime ${flow} (${sym}) — the sum of this position's own per-event changes, each a difference of two MintingUpdate absolutes (figures the position itself emitted, equal to its stored state at each block), complete from the position's open. Auction slices are bucketed from the hub's own ChallengeSucceeded / ForcedSale figures.`,
   contract: { name: "Frankencoin Position" },
