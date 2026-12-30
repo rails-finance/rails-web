@@ -23,7 +23,7 @@ const { aaveV3EventHeading } = await import("@/lib/aave-v3/explorer");
 const { sparkEventHeading } = await import("@/lib/spark/explorer");
 const { aaveV3EventLegs, aaveV3LiquidationTxs } = await import("@/lib/aave-v3/chain-truth-tower");
 const { sparkEventLegs, sparkLiquidationTxs } = await import("@/lib/spark/flows-timeline");
-const { getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
+const { exportActionLabel, getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
 
 const FAMILY = {
   "aave-v3": {
@@ -66,7 +66,13 @@ const out = cases.map(({ family, rows }) => {
     ),
     card: card(e),
     key: getEventActionKey(e),
+    exported: exportActionLabel(e),
     legs: f.legs(e, events).map((l) => l.leg),
+    /** What the flows take off this asset over the rows given, in its smallest unit. */
+    taken: events
+      .flatMap((x) => f.legs(x, events))
+      .filter((l) => l.leg === "liquidatedCollateral" || l.leg === "transferredOut")
+      .reduce((n, l) => n + l.amount, 0),
   };
 });
 process.stdout.write(JSON.stringify(out));

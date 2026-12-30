@@ -64,6 +64,7 @@ for (const family of Object.keys(FAMILIES)) {
       const r = read(family, true, loaded);
       isFee(r, true);
       assert.equal(r.key, "liquidation_fee");
+      assert.equal(r.exported, "Liquidation protocol fee");
       assert.deepEqual(r.legs, ["liquidatedCollateral"]);
     }
   });
@@ -82,6 +83,7 @@ for (const family of Object.keys(FAMILIES)) {
       const r = read(family, false, loaded);
       isFee(r, false);
       assert.equal(r.key, "transfer_out");
+      assert.equal(r.exported, "Transferred out");
     }
     assert.deepEqual(read(family, false, false).legs, ["transferredOut"]);
   });
@@ -89,5 +91,14 @@ for (const family of Object.keys(FAMILIES)) {
   test(`${family}: without a mark, a liquidation loaded beside it makes a fee`, () => {
     isFee(read(family, null, true), true);
     isFee(read(family, null, false), false);
+  });
+
+  test(`${family}: the flows take off what the balance fell by, however the fee is filed`, () => {
+    const [fee, liquidation] = rowsOf(family, { mark: true, loaded: true });
+    const near = (n, raw) => assert.ok(Math.abs(n / (Number(raw) / 1e18) - 1) < 1e-9, `${n} against ${raw}`);
+    for (const mark of [true, null]) {
+      near(read(family, mark, true).taken, BigInt(fee.chain_supply_before) - BigInt(liquidation.chain_supply_after));
+      near(read(family, mark, false).taken, BigInt(fee.chain_supply_before) - BigInt(fee.chain_supply_after));
+    }
   });
 }
