@@ -531,7 +531,8 @@ test("one value from one source under two labels is flagged, and repeats are cou
   const full = repeatsFor(card).list.flatMap(([label, value]) => [e(label, value), e(label, `-${value}`)]);
   assert.deepEqual(missingRepeats(card, full, true), []);
   // A site that registers the float drops its repeat below two.
-  const float = full.map((x, i) => (i === 1 ? { ...x, value: formatExact(Number(x.value)) } : x));
+  const long = full.findLastIndex((x) => x.label === "Collateral surplus");
+  const float = full.map((x, i) => (i === long ? { ...x, value: formatExact(Number(x.value)) } : x));
   assert.equal(missingRepeats(card, float, true).length, 1);
   assert.equal(missingRepeats(card, [], true).length, want);
 });
