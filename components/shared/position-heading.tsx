@@ -22,7 +22,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { Tipped } from "@/components/shared/first-view/first-view";
@@ -65,7 +65,7 @@ function PositionsLine({ t }: { t: WalletTrail }) {
 
 /** What the wallet holds outside those protocols, once their read has answered or
  *  failed: a failure there is its line's to name, and hides none of these. */
-const elsewhere = (t: WalletTrail, close: () => void, large: boolean) =>
+const elsewhere = (t: WalletTrail, close: () => void, large: boolean, onOnlyTrades: (only: boolean) => void) =>
   t.settled && (
     <ElsewhereRows
       address={t.address}
@@ -75,10 +75,21 @@ const elsewhere = (t: WalletTrail, close: () => void, large: boolean) =>
       askMissing={t.askAgain}
       alone={!t.menu && !t.unread}
       nothing={t.nothing}
+      onOnlyTrades={onOnlyTrades}
     />
   );
 
 const NONE_MISSING: string[] = [];
+
+/** The heading over the rows: "Trades" once a wallet page's reads have found those and
+ *  nothing else. "Positions" for any other wallet: one whose position is the page, and one
+ *  with positions the page hides, included. */
+function useHeadingWord(t: WalletTrail) {
+  const [onlyTrades, setOnlyTrades] = useState(false);
+  const none = t.page === "wallet" && t.groups.length === 0 && t.nothing == null;
+  const word = none && onlyTrades ? HEADING_PROTOCOL.menuTradesWord : HEADING_PROTOCOL.menuSectionWord;
+  return { word, setOnlyTrades };
+}
 
 /** The most protocols a column of the panel holds. */
 const PANEL_COLUMN = 6;
@@ -86,9 +97,10 @@ const PANEL_COLUMN = 6;
 /** The same protocols leading the heading's panel, larger, in as many columns as
  *  they fill (Miles, 27 Dec 2026). */
 function PositionsColumns({ t, close }: { t: WalletTrail; close: () => void }) {
+  const { word, setOnlyTrades } = useHeadingWord(t);
   const columns = t.menu ? Math.min(3, Math.ceil(t.groups.length / PANEL_COLUMN)) : 1;
   return (
-    <PanelGroup title={HEADING_PROTOCOL.menuSectionWord} className={PANEL_SPAN[columns]}>
+    <PanelGroup title={word} className={PANEL_SPAN[columns]}>
       {t.menu ? (
         <div
           className={PANEL_FLOW[columns]}
@@ -108,7 +120,7 @@ function PositionsColumns({ t, close }: { t: WalletTrail; close: () => void }) {
           <PositionsLine t={t} />
         </div>
       )}
-      {elsewhere(t, close, true)}
+      {elsewhere(t, close, true, setOnlyTrades)}
     </PanelGroup>
   );
 }
@@ -121,19 +133,20 @@ const PANEL_FLOW = ["", "", "columns-2 gap-x-10", "columns-2 gap-x-10 xl:columns
  *  off from the address's rows; one line of words until they are read, and
  *  where there are none. */
 function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
+  const { word, setOnlyTrades } = useHeadingWord(t);
   if (!t.menu)
     return (
       <section data-anatomy="H13.2" data-wallet-positions-line={!t.settled ? "reading" : t.unread ? "unread" : "none"}>
         <div className={HEADING_PROTOCOL.menuRule} role="separator" />
         <div className={HEADING_PROTOCOL.menuSection} aria-hidden="true">
-          {HEADING_PROTOCOL.menuSectionWord}
+          {word}
         </div>
         {(!t.settled || t.unread) && (
           <div className={HEADING_PROTOCOL.menuLine}>
             <PositionsLine t={t} />
           </div>
         )}
-        {elsewhere(t, close, false)}
+        {elsewhere(t, close, false, setOnlyTrades)}
       </section>
     );
   return (
@@ -149,7 +162,7 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
         {HEADING_PROTOCOL.menuSectionWord}
       </div>
       <WalletProtocolRows t={t} close={close} />
-      {elsewhere(t, close, false)}
+      {elsewhere(t, close, false, setOnlyTrades)}
     </div>
   );
 }

@@ -51,6 +51,13 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
       await line.waitFor();
       return line.innerText();
     };
+    /** The word over the rows: the panel's group, or the sheet's section. */
+    const heading = () =>
+      page.locator("[data-wallet-elsewhere-rows]").evaluate((rows) => {
+        const group = rows.closest("[data-panel-group]");
+        const over = group ? group.querySelector("h3") : rows.parentElement.querySelector("[aria-hidden=true]");
+        return over.textContent.trim();
+      });
     const buttons = () => menu.getByRole("button", { name: "Try again" }).count();
 
     for (const [width, d] of [
@@ -74,7 +81,7 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
           assert.match(what, typeof words === "string" ? new RegExp(`^${words}$`) : words);
           if (href) assert.equal(to, href(wallet(d[sample])));
           else assert.ok(to.endsWith(`/${wallet(d[sample])}`), to);
-          assert.match(await says(), /Positions/);
+          assert.equal(await heading(), sample === "trades" ? "Trades" : "Positions");
           assert.doesNotMatch(await says(), /No other positions|Reading/);
           assert.equal(await buttons(), 0, "no read failed");
           assert.deepEqual(asked, []);
@@ -142,6 +149,52 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
       );
       assert.deepEqual(asked, ["c pendle"]);
       await shut();
+    });
+
+    for (const width of [1280, 390])
+      await t.test(
+        `trades beside a position, or beside a read that did not answer, at ${width}: Positions`,
+        async () => {
+          await page.setViewportSize({ width, height: 844 });
+          for (const [digit, change] of [
+            ["1", { pendle: { open: 2, failed: false } }],
+            ["2", { pendle: { open: 0, failed: true } }],
+            ["3", { source: { foundThrough: 5 } }],
+            ["4", { read: { trailPartial: ["Fluid on Ethereum"] } }],
+            ["5", { testnet: true }],
+          ]) {
+            await open("trades", {
+              wallet: digit,
+              ...change,
+            });
+            await settled();
+            assert.equal(await page.locator("[data-wallet-elsewhere-row=cow]").count(), 1);
+            assert.equal(await heading(), "Positions", JSON.stringify(change));
+            await shut();
+          }
+          // The word waits for the last read.
+          await open("trades", { wallet: width === 390 ? "e" : "f", late: true });
+          assert.equal(await heading(), "Positions");
+          await page.evaluate(() => window.probe.land());
+          await settled();
+          assert.equal(await heading(), "Trades");
+          await shut();
+        },
+      );
+    await page.setViewportSize({ width: 1280, height: 844 });
+
+    await t.test("trades on a position's page, which is a position the wallet has: Positions", async () => {
+      for (const large of [true, false])
+        for (const [kind, word] of [
+          ["position", "Positions"],
+          ["event", "Positions"],
+          ["wallet", "Trades"],
+        ]) {
+          await page.evaluate(([k, l]) => window.probe.rows("b", k, l), [kind, large]);
+          await settled();
+          assert.equal(await page.locator("[data-wallet-elsewhere-row=cow]").count(), 1);
+          assert.equal(await heading(), word, `${kind} ${large ? "panel" : "sheet"}`);
+        }
     });
 
     await t.test("hidden testnet positions are said to be hidden", async () => {

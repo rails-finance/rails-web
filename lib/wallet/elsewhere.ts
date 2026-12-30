@@ -125,6 +125,20 @@ export function walletElsewhere(
   return { rows, unread, ...(cut.length > 0 ? { cut } : {}), notRead };
 }
 
+/** Trades are all these reads found: every one answered whole, and each row is a trade's. */
+export const onlyTrades = (
+  others: WalletElsewhere | null | undefined,
+  pendle: PendleHeld | null | undefined,
+): boolean =>
+  others != null &&
+  pendle != null &&
+  !pendle.failed &&
+  pendle.open === 0 &&
+  others.unread.length === 0 &&
+  !others.cut?.length &&
+  others.rows.length > 0 &&
+  others.rows.every((r) => r.id === "cow");
+
 /** "Aerodrome on Base", or "2 Uniswap V3 and V4 positions on Ethereum" for rows in an answer. */
 const unreadWhat = (s: LiquiditySourceRead) =>
   s.state === "ok" ? `${count(s.failed, `${s.name} position`)} on ${s.chainName}` : s.what;

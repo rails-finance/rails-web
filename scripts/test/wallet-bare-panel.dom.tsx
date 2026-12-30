@@ -1,11 +1,16 @@
 // The browser entry wallet-bare-panel.test.mjs bundles: the page of a wallet with no
 // protocol to draw, from a saved sample. `probe.page(sample, change)` draws it, its
 // answers changed: `late` holds the liquidity answer back until `probe.land()`.
+// `probe.rows(digit, page, large)` draws the panel's rows alone, for a wallet with trades
+// and nothing else listed, on a page of that kind.
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import { keepElsewhere, keepPendle } from "@/components/shared/elsewhere-rows";
+import { positionsRows } from "@/components/shared/position-heading";
+import type { WalletTrail } from "@/components/shared/wallet-positions-menu";
 import { WalletView } from "@/components/wallet/wallet-view";
 import type { PendleHeld } from "@/lib/wallet/elsewhere";
 import type { WalletLiquidity, WalletRead } from "@/lib/wallet/types";
@@ -15,7 +20,7 @@ import liquidity from "../fixtures/wallet-page/liquidity.json";
 import troves from "../fixtures/wallet-page/troves.json";
 
 const SAMPLES = { pendle, trades, liquidity };
-const probe = { refreshed: 0, land: () => {}, page };
+const probe = { refreshed: 0, land: () => {}, page, rows };
 const none = () => {};
 const router = {
   back: none,
@@ -79,6 +84,22 @@ function page(name: keyof typeof SAMPLES, change: Change) {
             }),
           ),
         ),
+      ),
+    ),
+  );
+}
+function rows(digit: string, kind: WalletTrail["page"], large: boolean) {
+  const address = `0x${digit.repeat(40)}`;
+  const cow = { id: "cow", name: "CoW", href: `/ethereum/cow/${address}`, words: "3 trades", open: false };
+  keepElsewhere(address, Promise.resolve({ rows: [cow], unread: [], notRead: [] }));
+  keepPendle(address, Promise.resolve({ open: 0, failed: false }));
+  const t = { address, page: kind, settled: true, unread: false, partial: [], groups: [], menu: null, askAgain: none };
+  flushSync(() =>
+    root.render(
+      h(
+        AppRouterContext.Provider,
+        { value: router as never },
+        h("div", { key: ++drawn }, positionsRows(t as unknown as WalletTrail)(none, large)),
       ),
     ),
   );
