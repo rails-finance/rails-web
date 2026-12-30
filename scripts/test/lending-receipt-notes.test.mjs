@@ -1,5 +1,5 @@
-// The words a Fluid, LlamaLend or Dolomite figure's receipt opens with
-// (rails-ops ui-jobs 1242, lib/{fluid,llamalend,dolomite}/receipt-notes.ts):
+// The words a Fluid, LlamaLend, Dolomite or PWN figure's receipt opens with
+// (rails-ops ui-jobs 1242, lib/{fluid,llamalend,dolomite,pwn}/receipt-notes.ts):
 // each is full sentences with no value in them, keeps to the protocol's terms,
 // and is on some figure; a note picked by a case is picked by the condition its
 // figure uses. Run: npm test
@@ -12,12 +12,13 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 import * as FLUID from "../../lib/fluid/receipt-notes.ts";
 import * as LLAMALEND from "../../lib/llamalend/receipt-notes.ts";
 import * as DOLOMITE from "../../lib/dolomite/receipt-notes.ts";
-import { eventNotes, leavesOutUnpriced } from "../../lib/shared/event-notes.ts";
+import * as PWN from "../../lib/pwn/receipt-notes.ts";
+import { EVENT_NOUNS, eventNotes, leavesOutUnpriced } from "../../lib/shared/event-notes.ts";
 
 registerAppResolver();
 
 const root = new URL("../../", import.meta.url);
-const FAMILIES = { fluid: FLUID, llamalend: LLAMALEND, dolomite: DOLOMITE };
+const FAMILIES = { fluid: FLUID, llamalend: LLAMALEND, dolomite: DOLOMITE, pwn: PWN };
 const files = (family) =>
   [`lib/${family}`, `components/protocol/${family}`, `app/(app)/ethereum/${family}`].flatMap((dir) =>
     readdirSync(new URL(dir, root), { withFileTypes: true, recursive: true })
@@ -35,7 +36,7 @@ test("every note is one or two sentences with no value in it, and some figure us
     const source = files(family)
       .map((f) => f.text)
       .join("\n");
-    const shared = new Set(Object.keys(eventNotes(family)));
+    const shared = new Set(family in EVENT_NOUNS ? Object.keys(eventNotes(family)) : []);
     for (const { set, key, note, at } of notesOf(m)) {
       assert.match(note.says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, `${at}: ${note.says}`);
       assert.doesNotMatch(`${note.says} ${note.working ?? ""}`, /undefined|\s\s|[\d$Σ]|\w\(/, at);
@@ -52,6 +53,8 @@ test("the notes keep each protocol's terms", () => {
     fluid: /\bPool\b|\baccount supplie|health|\bbands?\b|loan-to-value|dollar|liquidation (point|line)|\bTrove\b/,
     // A market, bands and a health that liquidates below zero.
     llamalend: /\bPool\b|\bvault\b|\baccount supplie|liquidation (threshold|point|line)|LLAMMA|Controller|\bTrove\b/i,
+    // Two people's loan, which no price enters.
+    pwn: /health|liquidat|\bpool\b|\bvault\b|\bposition\b|\bprices?\b|\bLTV\b/i,
     // An account, a margin and a liquidation line.
     dolomite: /\bPool\b|\bvault\b|\bposition\b|liquidation (threshold|point)|health|\bpar\b|\bwei\b|\bbands?\b/i,
   };
@@ -71,7 +74,7 @@ function wordless(text) {
   });
 }
 
-test("every receipt of the three opens in words", () => {
+test("every receipt of the four opens in words", () => {
   // The chart's lines and bands open on the chart's notes (lib/shared/flow-notes.ts);
   // a page's lead and a group's row are drawn text, and no receipt.
   const elsewhere = /flows-health\.ts$|first-view\.tsx$|llamalend\/product\.tsx$/;
@@ -178,4 +181,34 @@ test("Dolomite's figures pick their words by the side and the case they draw", a
     K.dolSummaryValueProv("borrowed", [{ symbol: "ODD", amount: 1 }], {}).words,
     leavesOutUnpriced(M.borrowedInAll),
   );
+});
+
+test("a PWN loan's cost states the terms it is made of, and its accruing rate is the rate's receipt", async () => {
+  const P = await import("../../lib/pwn/event-provenance.ts");
+  const N = PWN.PWN_LOAN_NOTES;
+  const rows = (p) => p.inputs.map((i) => [i.label, i.value]);
+  const of = { repay: "1080", principal: 1000 };
+  assert.deepEqual(rows(P.positionInterestProv("USDC", "v11", of)), [
+    ["repay", "1,080 USDC"],
+    ["principal", "1,000 USDC"],
+  ]);
+  assert.deepEqual(rows(P.positionInterestProv("USDC", "v11", { repay: null, principal: 1000 }))[0], ["repay", "—"]);
+  assert.deepEqual(rows(P.positionFixedRateProv("USDC", "v11", { ...of, interest: 80, termSeconds: 30 * 86400 })), [
+    ["fixed interest", "80 USDC"],
+    ["principal", "1,000 USDC"],
+    ["term in days", "30"],
+  ]);
+  const accrual = { apr: 6000, minutes: 1, principal: 1, interest: 0, total: 1, from: 0, to: 60 };
+  assert.equal(P.accruedProv("USDC", {}, accrual, "paid").words, N.repaid);
+  assert.equal(P.accruedProv("USDC", {}, accrual, "at-deadline").words, N.owedAtDeadline);
+  assert.equal(P.bookStatusCountProv("unclaimed").words, PWN.PWN_BOOK_NOTES.unclaimed);
+  assert.equal(P.bookCollateralLineProv("WETH").words, PWN.PWN_BOOK_NOTES.backedBy);
+  assert.equal(P.bookCollateralLineProv("WETH", "defaulted").words, PWN.PWN_BOOK_NOTES.backedByDefaulted);
+  // An accruing loan's rate was drawn on the fixed interest's receipt.
+  for (const f of files("pwn"))
+    assert.doesNotMatch(
+      f.text,
+      /aprText\([^\n]*positionInterestProv/,
+      `${f.at} draws a rate on the interest's receipt`,
+    );
 });

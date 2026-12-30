@@ -27,7 +27,6 @@ export const PENDING = {
   "lib/morpho/markets-provenance.ts": 4,
   "lib/morpho/rail-map.ts": 1,
   "lib/pendle/provenance.ts": 10,
-  "lib/pwn/event-provenance.ts": 7,
   "lib/shared/flows-timeline-provenance.ts": 7,
   "lib/sky-savings/provenance.ts": 2,
   "lib/uniswap/provenance.ts": 8,

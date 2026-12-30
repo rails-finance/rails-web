@@ -44,7 +44,7 @@ export const PWN_FIRST_VIEW = {
   ranTip: "From the loan's creation to its repayment, against the time to its deadline.",
   openFor: "Open for",
   openForTip:
-    "From the loan's creation to now. Past the deadline, the collateral stays with the protocol until the lender claims it.",
+    "From the loan's creation up to today. Past the deadline, the collateral stays with the protocol until the lender claims it.",
   claimedAfter: "Claimed after",
   claimedAfterTip: "From the deadline to the lender's claim on the collateral.",
   extendedFrom: "Extended from",

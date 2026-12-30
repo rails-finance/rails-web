@@ -28,6 +28,7 @@ import {
   collateralSeizedProv,
   creditAdvancedProv,
   extendedDeadlineProv,
+  positionAprProv,
   positionInterestProv,
   bookDueProv,
   repayAmountProv,
@@ -39,6 +40,7 @@ import { decimalSub, exactAbs, formatExactDecimal, formatNumber } from "@/lib/ut
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PwnEvent } from "@/lib/pwn/explainer-clauses";
+import { PWN_EVENT_NOTES, PWN_LOAN_NOTES } from "@/lib/pwn/receipt-notes";
 
 export interface PwnCellsProps {
   ctx: PwnContext;
@@ -134,7 +136,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
               beforeProv: flowCellBeforeProv(side, symbol, coords),
               change: `${change > 0 ? "+" : "\u2212"}${formatNumber(Math.abs(change))}`,
               changeExact: `${change > 0 ? "+" : "\u2212"}${exactAbs(decimalSub(held.after, held.before), change)}`,
-              changeProv: flowCellProv(side, symbol, coords),
+              changeProv: { ...flowCellProv(side, symbol, coords), words: PWN_EVENT_NOTES.change },
               shownAsIs: true,
             },
           }
@@ -203,7 +205,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
         value: aprText(ctx.accruingInterestApr),
         display: aprText(ctx.accruingInterestApr),
         symbol: "",
-        prov: positionInterestProv(ctx.creditSymbol, ctx.version),
+        prov: positionAprProv(ctx.version),
         sub: "on the principal, by the minute",
         changed: false,
       });
@@ -251,7 +253,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
         value: exactAbs(decimalSub(ctx.loanRepayAmount, ctx.creditAmount), interest),
         display: `${formatNumber(interest)} ${ctx.creditSymbol}`,
         symbol: ctx.creditSymbol,
-        prov: positionInterestProv(ctx.creditSymbol, ctx.version),
+        prov: positionInterestProv(ctx.creditSymbol, ctx.version, {
+          repay: ctx.loanRepayAmount,
+          principal: ctx.creditAmount,
+        }),
         sub: rate
           ? `${interestRateText(rate)}${(ctx.extensionCount ?? 0) > 0 ? ", unchanged by the extensions" : ""}`
           : undefined,
@@ -296,10 +301,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
             transition: {
               before: formatDate(Number(was)),
               beforeExact: utcMinute(was),
-              beforeProv: extendedDeadlineProv(coords),
+              beforeProv: { ...extendedDeadlineProv(coords), words: PWN_LOAN_NOTES.deadline },
               change: `${added > 0 ? "+" : "−"}${minutesText(Math.abs(added) / 60)}`,
               changeExact: `${added > 0 ? "+" : "−"}${Math.abs(added)} s`,
-              changeProv: extendedDeadlineProv(coords),
+              changeProv: { ...extendedDeadlineProv(coords), words: PWN_EVENT_NOTES.change },
               shownAsIs: true,
             },
           }

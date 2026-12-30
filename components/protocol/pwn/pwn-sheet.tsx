@@ -34,6 +34,8 @@ import {
   creditAdvancedProv,
   extendedDeadlineProv,
   flowCellProv,
+  positionAprProv,
+  positionFixedRateProv,
   positionInterestProv,
   rowRepay,
   type PwnCoords,
@@ -43,6 +45,7 @@ import { decimalSub, formatExactDecimal, formatNumber } from "@/lib/utils/format
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PwnSheetSide } from "./pwn-ledger";
+import { PWN_EVENT_NOTES, PWN_LOAN_NOTES } from "@/lib/pwn/receipt-notes";
 
 const WORDS = {
   locked: "Collateral locked",
@@ -141,6 +144,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
 
     const lastProv = (side: FlowSide, sym: string): Provenance => ({
       ...flowCellProv(side, sym, coords),
+      words: side === "collateral" ? PWN_EVENT_NOTES.heldLast : PWN_EVENT_NOTES.owedLast,
       summary:
         side === "collateral"
           ? `Collateral in escrow (${sym}). What the loan held once its previous event had run, from the loan's replay over its terms.`
@@ -148,6 +152,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
     });
     const beforeProv = (side: FlowSide, sym: string): Provenance => ({
       ...flowCellProv(side, sym, coords),
+      words: side === "collateral" ? PWN_EVENT_NOTES.heldBefore : PWN_EVENT_NOTES.owedBefore,
       summary:
         side === "collateral"
           ? `Collateral in escrow (${sym}). What the loan held just before this event: nothing before the creation, the terms' collateral after it.`
@@ -227,7 +232,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
           label: WORDS.interestFixed,
           amount: debtFig(
             `+${fmt(interest)}`,
-            positionInterestProv(ds, ctx.version),
+            positionInterestProv(ds, ctx.version, { repay: ctx.loanRepayAmount, principal: ctx.creditAmount }),
             decimalSub(ctx.loanRepayAmount!, ctx.creditAmount!) ?? undefined,
           ),
           tip: TIPS.interestFixed,
@@ -280,6 +285,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
             {
               ...flowCellProv("debt", ds, coords),
               kind: "derived",
+              words: PWN_EVENT_NOTES.chargedSince,
               summary: `Interest since the loan's previous event (${ds}). The debt just before this event less the debt once the previous event had run, what the terms' APR added by the minute, stopped at the deadline.`,
               formula: "debt before − debt after the previous event",
             },
@@ -358,6 +364,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
           info: {
             ...flowCellProv("debt", ds, coords),
             kind: "chain",
+            words: PWN_EVENT_NOTES.state,
             summary: `The loan's state. Where it stood once this event had run: ${
               kind === "paid_back"
                 ? "repaid, the borrower paid the loan back and the collateral is released"
@@ -380,6 +387,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
                 info: {
                   ...flowCellProv("debt", ds, coords),
                   kind: "chain",
+                  words: PWN_EVENT_NOTES.stateBefore,
                   summary:
                     "The loan's state before this event: running. A repayment is accepted only while the loan runs, before its deadline passes.",
                   via: "captured PWN events (pwn_*) · LOANPaidBack log",
@@ -412,9 +420,16 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
         : null;
     const rateValue: SheetStat["value"] =
       ctx.accruingInterestApr != null
-        ? { text: aprText(ctx.accruingInterestApr), info: positionInterestProv(ds, ctx.version) }
+        ? { text: aprText(ctx.accruingInterestApr), info: positionAprProv(ctx.version) }
         : fixedRate
-          ? { text: interestRateText(fixedRate), info: positionInterestProv(ds, ctx.version) }
+          ? {
+              text: interestRateText(fixedRate),
+              info: positionFixedRateProv(ds, ctx.version, {
+                ...{ repay: ctx.loanRepayAmount, principal: ctx.creditAmount },
+                interest,
+                termSeconds: term,
+              }),
+            }
           : unread;
     const extCount = ctx.extensionCount;
     const breakdown: SheetStat[] = [
@@ -431,7 +446,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
           kind === "created" && extCount != null
             ? {
                 text: extCount === 0 ? WORDS.none : String(extCount),
-                info: extendedDeadlineProv(coords),
+                info: { ...extendedDeadlineProv(coords), words: PWN_LOAN_NOTES.extensions },
                 value: String(extCount),
               }
             : unread,
@@ -441,7 +456,13 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       {
         key: "extension-limit",
         label: WORDS.extendLimit,
-        value: ctx.version === "v11" ? { text: "30 days from the call", info: extendedDeadlineProv(coords) } : unread,
+        value:
+          ctx.version === "v11"
+            ? {
+                text: "30 days from the call",
+                info: { ...extendedDeadlineProv(coords), words: PWN_LOAN_NOTES.extensionLimit },
+              }
+            : unread,
         tip: TIPS.extendLimit,
       },
     ];
