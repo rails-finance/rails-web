@@ -322,7 +322,9 @@ function sinceRows(since: SinceEvents | undefined, total: number | null, unit?: 
     (from?.block ? `read at block ${from.block.toLocaleString("en-US")}` : "read at a block this page does not name");
   if (usd == null) return [operand(SINCE_LAST, null)];
   return [
-    ...(total != null && Math.abs(total - usd) > 1e-9 ? [operand("their sum", lineFigure(total - usd, unit))] : []),
+    ...(total != null && Math.abs(total - usd) > 1e-9
+      ? [operand("recorded at events", lineFigure(total - usd, unit))]
+      : []),
     operand(SINCE_LAST, lineFigure(usd, unit), `${where}${priced ? `, at ${from?.price ?? "the price now"}` : ""}`),
   ];
 }

@@ -38,7 +38,7 @@ for (const { name, model } of models)
       // Each of these lines is of one token, whose receipt has the same rows.
       for (const t of tokens) assert.deepEqual(t.prov.inputs, prov.inputs, `${seg.label} in ${t.symbol}`);
       const since = rowOf(prov, SINCE_LAST);
-      const events = rowOf(prov, "their sum");
+      const events = rowOf(prov, "recorded at events");
       const sum = number(since.value) + (events ? number(events.value) : 0);
       const figure = unit ? seg.value / 10 ** (unit.scale ?? 0) : number(formatUsdValue(seg.value));
       assert.ok(Math.abs(sum - figure) < (unit ? 2e-6 : 0.011), `${seg.label}: ${sum} is not ${figure}`);
@@ -58,7 +58,7 @@ test("the saved V2 deposit's yield, by hand: 381.50 from three events and 118.65
       ["events added", "3"],
       ["first", "31 Aug 2026"],
       ["last", "16 Nov 2026"],
-      ["their sum", "381.5 BOLD"],
+      ["recorded at events", "381.5 BOLD"],
       [SINCE_LAST, "118.65 BOLD"],
     ],
   );
