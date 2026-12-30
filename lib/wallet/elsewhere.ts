@@ -39,12 +39,18 @@ export interface PendleHeld {
   failed: boolean;
 }
 
+/** The wallet page reads Pendle where it found no position in the protocols it
+ *  lists: its line says what else the wallet holds. For any other wallet the
+ *  heading's panel reads it, as it opens. */
+export const pageReadsPendle = (read: { protocol?: string; error?: string; positions: unknown[] }): boolean =>
+  !read.protocol && !read.error && read.positions.length === 0;
+
 /** The Pendle read by name, where it failed. */
 export const PENDLE_READ = "Pendle on Ethereum";
 
 const count = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 
-/** Pendle's row, where the wallet holds a position; a read of its own, so a slow
+/** Pendle's row, where the wallet holds a position; a separate read, so a slow
  *  one holds back no other row. */
 export const pendleRow = (address: string, held: PendleHeld): ElsewhereRow | null =>
   held.failed || held.open === 0

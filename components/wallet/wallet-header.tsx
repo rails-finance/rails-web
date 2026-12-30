@@ -157,12 +157,13 @@ export function WalletProtocolHeader({
   });
   // The panel reads its other rows as it opens. They are read once the page has
   // drawn where they are what the reader came for: the link names one of their
-  // explorers, or the read found no position in any protocol.
+  // explorers, or the read found no position in any protocol. Pendle's is read here
+  // in the second case alone.
   const none = counted != null && positions.length === 0 && !partial?.length;
   useEffect(() => {
     if (fixture || !(asks || none)) return;
     void askElsewhere(address);
-    void askPendle(address);
+    if (none) void askPendle(address);
   }, [address, fixture, asks, none]);
   const line = counted && counted.length > 0 ? positionsLine(counted) : null;
   const ProtocolTag = line ? "div" : "h1";

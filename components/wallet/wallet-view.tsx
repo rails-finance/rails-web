@@ -388,7 +388,8 @@ function FoundWords({ line, address }: { line: string; address: string }) {
   );
 }
 
-/** Pendle's positions where another read failed. */
+/** Pendle's positions where another read failed, or the line of hidden testnet
+ *  positions stands. */
 const PendleFound = ({ address }: { address: string }) => (
   <p className="text-sm text-foreground/80" data-wallet-pendle-found="">
     <FoundWords line={PENDLE_FOUND} address={address} />
@@ -457,7 +458,7 @@ function Found({
           )}
         </p>
       )}
-      {!found && held.open > 0 && <PendleFound address={address} />}
+      {(!found || hidden) && held.open > 0 && <PendleFound address={address} />}
       <FailedReads unread={unread} notRead={notRead} />
     </>
   );
@@ -538,8 +539,8 @@ export function WalletView({
   /** The wallet's CoW trades, unawaited (`readCowWallet`); W7. Null
    *  where one protocol is chosen, which is read alone. */
   cow: Promise<CowRead> | null;
-  /** The wallet's Pendle positions, unawaited (`readPendleHeld`). Null where one
-   *  protocol is chosen: the panel asks for them. */
+  /** The wallet's Pendle positions, unawaited (`readPendleHeld`). Null where the
+   *  page does not read them (`pageReadsPendle`): the panel does, as it opens. */
   pendle: Promise<PendleHeld> | null;
   /** The wallet's liquidity positions, read at visit after the page's main read and
    *  unawaited (`readWalletLiquidity`); W9. Null where one protocol is chosen. */
@@ -681,7 +682,7 @@ export function WalletView({
     return () => window.clearTimeout(t);
   }, [slug, vault, kept]);
   // The heading's panel on the pages this one leads to takes the answer in place of
-  // a second read; with no protocol to list, this page's has no rows.
+  // a second read; with no protocol to list, this page's panel has no rows.
   const fixture = usePageFixture() != null;
   useEffect(() => {
     if (pendle && !fixture) keepPendle(address, pendle);

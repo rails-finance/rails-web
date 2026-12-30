@@ -4,9 +4,9 @@
 // no wallet table lists (lib/wallet/elsewhere.ts), a row each, and what could not be
 // read. Two reads, Pendle's apart from the rest: each draws under what stands as it
 // lands, so neither holds back or moves the other's rows. It asks as it draws, once
-// per address, and says so while it reads; the wallet page asks once it has drawn
-// (`askElsewhere`, `askPendle`) where the wallet has no protocol above them, or its
-// link names one of their explorers.
+// per address, and says so while it reads. The wallet page asks once it has drawn:
+// both (`askElsewhere`, `askPendle`) where the wallet has no protocol above them, and
+// the first alone where its link names one of their explorers.
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -79,7 +79,7 @@ export function ElsewhereRows({
   const samplePendle = fixture ? (fixture.pendle ?? NO_PENDLE) : undefined;
   const [answer, setAnswer] = useState<WalletElsewhere | null | undefined>(sample);
   const [pendle, setPendle] = useState<PendleHeld | null | undefined>(samplePendle);
-  // Pendle's row stands first where its answer did.
+  // Pendle's row stands first where its answer landed first.
   const [pendleFirst, setPendleFirst] = useState(false);
   const ask = useCallback(
     (again: boolean) => {

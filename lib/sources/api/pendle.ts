@@ -46,7 +46,7 @@ export const readPendleWallet = (wallet: string, readerIp?: string, market?: str
   );
 
 /** How many positions the wallet's Pendle page draws as open, for the wallet view
- *  (lib/wallet/elsewhere.ts). An answer cut short with none open says neither. */
+ *  (lib/wallet/elsewhere.ts). An answer cut short with none open counts as failed. */
 export async function readPendleHeld(wallet: string, readerIp?: string): Promise<PendleHeld> {
   const got = await read<PendleWalletPositions>(
     `/wallet/${wallet.toLowerCase()}/positions`,

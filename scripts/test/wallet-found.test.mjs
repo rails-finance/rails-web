@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { foundLine, walletFound } from "../../lib/wallet/elsewhere.ts";
+import { foundLine, pageReadsPendle, walletFound } from "../../lib/wallet/elsewhere.ts";
 
 const src = (o) => ({
   key: "uniswap:1",
@@ -65,6 +65,13 @@ test("each kind of holding is found once every read answered, and has its line",
     assert.equal(foundLine(found), `Rails found ${says}`);
   }
   assert.deepEqual(walletFound(bare, none, noPendle, []), { found: [], unread: [] });
+});
+
+test("the page reads Pendle where it found no position in the protocols it lists, and nowhere else", () => {
+  assert.equal(pageReadsPendle({ positions: [] }), true);
+  assert.equal(pageReadsPendle({ positions: [{}], protocol: "aave-v3" }), false, "a wallet with positions");
+  assert.equal(pageReadsPendle({ positions: [], protocol: "aave-v3" }), false, "a link to a protocol it holds none in");
+  assert.equal(pageReadsPendle({ positions: [], error: "no answer" }), false, "the positions were not read");
 });
 
 test("a read that failed takes the line's place, by name", () => {
@@ -134,7 +141,7 @@ test("the page's line for each sample", () => {
   for (const [name, html] of Object.entries(got)) assert.doesNotMatch(html, /data-wallet-not-read/, name);
 });
 
-test("Pendle's positions are named where another read failed, and its own failure by name", () => {
+test("Pendle's positions are named where another read failed, and its failure by name", () => {
   for (const html of [got.pendleOthersFailed, got.pendleAlone]) {
     assert.match(words(html), /Rails found Pendle positions for this wallet\./);
     assert.doesNotMatch(words(html), /no others/);
@@ -147,6 +154,19 @@ test("Pendle's positions are named where another read failed, and its own failur
   assert.equal(kind, "unread");
   assert.match(says, /^Pendle on Ethereum could not be read\..*Try again/);
   assert.doesNotMatch(words(got.pendleFailed), /Rails found/);
+});
+
+test("beside the hidden testnet line, Pendle's positions are still named", () => {
+  assert.match(got.pendleHidden, /data-wallet-testnets-hidden/);
+  assert.match(words(got.pendleHidden), /Rails found Pendle positions for this wallet\./);
+  assert.doesNotMatch(words(got.pendleHidden), /no other/);
+});
+
+test("where the page did not read Pendle, no line says or implies there is none", () => {
+  for (const html of [got.unasked, got.unaskedAlone, got.unaskedHeld]) {
+    assert.doesNotMatch(words(html), /Pendle|Rails found|no other/);
+    assert.doesNotMatch(html, /data-wallet-found/);
+  }
 });
 
 test("a slow Pendle read holds back neither the trades nor the liquidity positions", () => {

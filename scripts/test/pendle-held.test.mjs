@@ -69,7 +69,7 @@ test("it counts what the wallet's Pendle page draws as open, from one read", asy
   assert.deepEqual(await readPendleHeld(W), { open: 0, failed: false }, "no history");
 });
 
-test("an answer cut short states no total, and no position is not said of it", async () => {
+test("an answer cut short states no total, and never says the wallet holds none", async () => {
   backend(ok([HOLDS], { truncated: true }));
   assert.deepEqual(await readPendleHeld(W), { open: 1, more: true, failed: false });
   backend(ok([CLOSED], { truncated: true }));
