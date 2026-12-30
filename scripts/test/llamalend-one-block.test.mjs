@@ -1,6 +1,7 @@
 // Two events of one LlamaLend position in one block (ui-jobs 1356): each
 // states its own balance after it, from its log, and before it, that less what
-// it moved; a log that states none has the block's. Made-up amounts. Run: npm test
+// it moved; a log that states none has the block's. Made-up amounts, then two saved
+// blocks beside their logs. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -162,5 +163,54 @@ test("an event alone in its block keeps its sentences", () => {
   assert.deepEqual(got.one.events.adds.sentences.slice(2, 4), [
     "Health fell from 100.00% to 50.00%.",
     "Borrowing with the added collateral moved the bands 3 down in price, to 4…13.",
+  ]);
+});
+
+test("two saved blocks: each card states its own log's balances and amounts, to the last digit", () => {
+  /** A printed figure in the token's smallest unit. */
+  const raw = (value, decimals) => {
+    const [whole, part = ""] = value.replace(/[,+−-]/g, "").split(".");
+    return BigInt(whole + part.padEnd(decimals, "0"));
+  };
+  const sides = [
+    ["collateral", "collateral_amount", "collateral_after"],
+    ["debt", "borrowed_amount", "debt_after"],
+  ];
+  for (const { decimals, cards } of Object.values(got.saved))
+    for (const { log, kind, ...card } of cards)
+      for (const [side, amount, after] of sides) {
+        const d = side === "debt" ? 18 : decimals;
+        const s = card[side];
+        const moved = BigInt(log[amount]);
+        const left = BigInt(log[after]);
+        const taken = kind === "repay" || kind === "remove_collateral";
+        assert.equal(raw(s.after[2], d), left, `${kind} ${side} after`);
+        assert.equal(raw(s.before[2], d), taken ? left + moved : left - moved, `${kind} ${side} before`);
+        // A side the log says did not move has no line of its own.
+        assert.deepEqual(
+          s.rows.map((r) => raw(r[2], d)),
+          moved ? [moved] : [],
+          `${kind} ${side} change`,
+        );
+        // Nothing sat between the block's two events: no interest and no sale.
+        assert.ok(
+          s.carry.every((label) => label === "Last event"),
+          `${kind} ${side}: ${s.carry}`,
+        );
+      }
+});
+
+test("two saved blocks: the figures as printed", () => {
+  const print = ({ kind, ...card }) => [
+    kind,
+    ...["collateral", "debt"].map((k) => [card[k].before[1], ...card[k].rows.map((r) => r[1]), card[k].after[1]]),
+  ];
+  assert.deepEqual(got.saved["two transactions"].cards.map(print), [
+    ["repay", ["726,344.9515", "726,344.9515"], ["810,086.906", "−135.511", "809,951.394"]],
+    ["add_collateral", ["726,344.9515", "9,249.0297", "735,593.9812"], ["809,951.394", "809,951.394"]],
+  ]);
+  assert.deepEqual(got.saved["one transaction"].cards.map(print), [
+    ["borrow", ["0.65502", "0.65502"], ["10,397.45", "7,000", "17,397.45"]],
+    ["add_collateral", ["0.65502", "0.14546", "0.80049"], ["17,397.45", "17,397.45"]],
   ]);
 });
