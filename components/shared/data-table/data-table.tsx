@@ -22,7 +22,9 @@
 // Hovered, or focused from the keyboard, the lifted block also takes the
 // listing cards' blue border (POSITION_CARD_FRAME_BOX), and its name stays
 // foreground: a clickable card takes the border, not blue text
-// (standards/color-grammar.md §4a).
+// (standards/color-grammar.md §4a). Back on the list, the row a finger opened
+// is filled for a moment, and the table is scrolled to where it was
+// (list-return.ts).
 //
 // ANATOMY (rails-ops reference/app-anatomy.md, region D): D1 the frame and
 // its rows, D2 a sortable header, D3 the sideways scroll and pinned cells
@@ -51,6 +53,7 @@
 
 import { HeadingFilter, type HeadingFilterProps } from "@/components/shared/data-table/heading-filter";
 import { HeadingSearch, type HeadingSearchProps } from "@/components/shared/data-table/heading-search";
+import { useListReturn } from "@/components/shared/data-table/list-return";
 import Link from "next/link";
 import { ListLink } from "@/components/shared/list-link";
 import { createPortal } from "react-dom";
@@ -142,6 +145,8 @@ export function DataTable({
   className?: string;
   children: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "children">) {
+  const root = useRef<HTMLDivElement>(null);
+  useListReturn(root);
   return (
     // `relative`: a visually hidden span inside a cell is placed against the
     // frame, so it never widens the page.
@@ -151,6 +156,7 @@ export function DataTable({
     <Stacked.Provider value={stacked}>
       <RowHeight.Provider value={rowHeight ? ROW_HEIGHT[stacked ? stackBelow : "sm"][rowHeight] : ""}>
         <div
+          ref={root}
           className={`relative isolate -mx-2 max-w-[calc(100%+1rem)] overflow-x-auto px-2 py-px ${className}`}
           data-anatomy={[anatomy, "D1", stacked ? "D6" : "D3"].filter(Boolean).join(" ")}
           {...frame}
@@ -401,6 +407,21 @@ export function DataTableAmount({ amount, value, tag }: { amount: ReactNode; val
  *  screen reader, under the cell's content. */
 function RowCover({ href }: { href: string }) {
   return <ListLink href={href} tabIndex={-1} aria-hidden data-row-cover="" className="absolute inset-0 z-0" />;
+}
+
+/** A picture in a row that stands over its cell's cover, with no press of its
+ *  own: a press on it opens the row's page, and the titles inside it still show
+ *  on hover. `label` is read out in the pictures' place. */
+export function DataTableRowPicture({ label, children }: { label: string; children: ReactNode }) {
+  const href = useContext(RowHref);
+  if (!href) return children;
+  return (
+    <span role="img" aria-label={label} className="inline-flex">
+      <ListLink href={href} tabIndex={-1} aria-hidden data-row-cover="" className="inline-flex">
+        {children}
+      </ListLink>
+    </span>
+  );
 }
 
 /** A body cell. `rowHeader` draws `<th scope="row">`; `sticky` pins it on

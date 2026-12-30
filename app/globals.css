@@ -2905,6 +2905,54 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
     }
   }
 }
+/* The row just opened, on the way back to its list (list-return.ts): the hover
+   fill stands, then fades, and the hairlines it covers come back with it. Over
+   the row's one block where a row is a card, and over its cells elsewhere. */
+@keyframes dt-returned {
+  0%,
+  35% {
+    background-color: var(--surface-row-hover);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@keyframes dt-returned-line {
+  0%,
+  35% {
+    border-bottom-color: transparent;
+  }
+}
+table.dt > tbody > tr[data-returned] > *::before,
+table.dt-stacked > tbody > tr[data-returned]::before {
+  animation: dt-returned 1s ease-out both;
+}
+table.dt > tbody > tr[data-returned],
+table.dt > tbody > tr[data-returned] > *,
+table.dt > tbody > tr:has(+ tr[data-returned]),
+table.dt > tbody > tr:has(+ tr[data-returned]) > :is(td, th) {
+  animation: dt-returned-line 1s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  table.dt > tbody > tr[data-returned] > *::before,
+  table.dt-stacked > tbody > tr[data-returned]::before {
+    animation: none;
+    background-color: var(--surface-row-hover);
+  }
+  table.dt > tbody > tr,
+  table.dt > tbody > tr > *,
+  table.dt > tbody > tr::before,
+  table.dt > tbody > tr > *::before {
+    transition: none;
+  }
+  table.dt > tbody > tr[data-returned],
+  table.dt > tbody > tr[data-returned] > *,
+  table.dt > tbody > tr:has(+ tr[data-returned]),
+  table.dt > tbody > tr:has(+ tr[data-returned]) > :is(td, th) {
+    animation: none;
+    border-bottom-color: transparent;
+  }
+}
 /* A group's rows (D8): under their parent row on the page's ground, the first
    cell indented past the parent's chevron. Unlayered, so the indent wins over
    the cells' padding utilities. */
@@ -3062,6 +3110,12 @@ table.dt-stacked {
       background-color: transparent;
       border-bottom: 0;
       text-align: left;
+    }
+    /* A linked card opens its page wherever it is pressed: the name cell's
+       cover takes the card's box, and with it the room between and around the
+       cells (ui-jobs 1359). */
+    & > tbody > tr[data-anatomy~="D4"] > [role="rowheader"] {
+      position: static;
     }
     & > tbody > tr > *::before,
     & > tbody > tr > *::after {

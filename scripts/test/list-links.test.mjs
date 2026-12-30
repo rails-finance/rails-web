@@ -13,7 +13,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 /** The shared pieces a list draws once a row, by the function that draws the link. */
 const ROW_PIECES = {
   "components/shared/chain-truth-listing.tsx": ["ListingRowLink"],
-  "components/shared/data-table/data-table.tsx": ["DataTableRowLink", "RowCover"],
+  "components/shared/data-table/data-table.tsx": ["DataTableRowLink", "RowCover", "DataTableRowPicture"],
   "components/shared/event-number-pill.tsx": ["NumberPill"],
   "components/shared/positions-table.tsx": null,
   "components/protocol/morpho/morpho-wallet-page.tsx": null,
