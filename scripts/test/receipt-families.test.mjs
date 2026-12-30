@@ -213,10 +213,6 @@ const REPEATS = {
   ],
   polaris: [["pETH the holder moved in this event", LONG]],
   "polaris-priced": [["pETH the holder moved in this event", LONG]],
-  "polaris-liquidation": [
-    ["pETH the holder moved in this event", LONG],
-    ["USDp the holder borrowed or repaid", LONG2],
-  ],
   llamalend: [
     ["The WETH collateral this event moved", LONG],
     ["The crvUSD debt this event moved", LONG2],
@@ -404,7 +400,9 @@ const NO_REPEATS = {
   "fluid-liquidation-title|page": "as aave-v4-title",
   "compound-v3": "the head is words: each figure has one site",
   dolomite: "the head is words: each figure has one site",
-  "polaris-liquidation-priced": "priced, the sentence states no amount: the legs register once each, in their rows",
+  "polaris-liquidation":
+    "the sentence states neither leg: each amount registers once, in its row, whose dollar cell is a dash with the reason",
+  "polaris-liquidation-priced": "the sentence states neither leg: each amount registers once, in its row",
   "lido-lend-": "a step's figures each have one site",
   "alchemix-": "a log line's figures each have one site",
   "pendle|page": "the page's title is the sentence: the legs register once",
