@@ -829,7 +829,7 @@ function polarisPriceMarks(rp: PolarisReplay, o: PolarisFlowOptions, live: Polar
           level: {
             ...level,
             formula: `debt × ${pct} ÷ collateral after each event`,
-            summary: `Liquidation price — the price of pETH, in ${o.stable}, at which the position's collateral ratio meets the market's minimum, ${pct}: the debt times the minimum ratio, divided by the collateral. The minimum is the same in every mode. Between events it holds: the interest and PSM shares built up since an event are written in at the next.`,
+            summary: `Liquidation price — the price of pETH, in ${o.stable}, at which the position's collateral ratio meets the market's minimum, ${pct}: the debt times the minimum ratio, divided by the collateral. The minimum is the same in every mode. Between events it holds: the interest and peg stability module (PSM) shares built up since an event are written in at the next.`,
             here: {
               live: "Here at the position's entire collateral and debt as the live read states them at the latest block.",
               read: "Here at the collateral and debt the position's event at block {block} wrote in.",
@@ -904,8 +904,8 @@ export function polarisFlowWords(stable: string, daily = false): NonNullable<Flo
       debt: "Built up since the last event",
     },
     restNote: {
-      collateral: `the change in pETH's price, in ${stable}, since each flow, and the reward pETH and PSM shares built up since the position's last event, ${built}`,
-      debt: `the interest, stability gains and PSM shares built up on the debt since the position's last event, ${built}`,
+      collateral: `the change in pETH's price, in ${stable}, since each flow, and the reward pETH and peg stability module (PSM) shares built up since the position's last event, ${built}`,
+      debt: `the interest, stability gains and peg stability module (PSM) shares built up on the debt since the position's last event, ${built}`,
     },
     basis: {
       collateral: `Every figure is in ${stable}, the market's stablecoin; each pETH flow is converted at the market's price feed at its block, or where that is not stored at the nearest price within ${NEAR_DAYS} days.`,
@@ -913,9 +913,9 @@ export function polarisFlowWords(stable: string, daily = false): NonNullable<Flo
     },
     heldBasis: {
       collateral: daily
-        ? `the pETH the position held after its last event by then, with the reward pETH and PSM shares built up since, ${built}, at the feed's price at the close of that day, in ${stable}; at the latest block, the feed's price.`
-        : `the pETH the position held after its last event by then, with the reward pETH and PSM shares built up since, ${built}, at the feed's price at that event, in ${stable}; at the latest block, the feed's price.`,
-      debt: `the ${stable} the position's last event recorded by then, with the interest, stability gains and PSM shares built up since, ${built}, to the end of that day.`,
+        ? `the pETH the position held after its last event by then, with the reward pETH and peg stability module (PSM) shares built up since, ${built}, at the feed's price at the close of that day, in ${stable}; at the latest block, the feed's price.`
+        : `the pETH the position held after its last event by then, with the reward pETH and peg stability module (PSM) shares built up since, ${built}, at the feed's price at that event, in ${stable}; at the latest block, the feed's price.`,
+      debt: `the ${stable} the position's last event recorded by then, with the interest, stability gains and peg stability module (PSM) shares built up since, ${built}, to the end of that day.`,
     },
     linePrices: daily
       ? `in ${stable}, with the collateral at the feed's price at each day's close and both sides running from each event to what the next one wrote in`

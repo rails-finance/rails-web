@@ -98,7 +98,7 @@ export function sinceLastEventProvs(
           kind: "chain-derived",
           pclass: "state",
           summary:
-            `This position's net PSM share. Its pro-rata share of every PSM mint and redemption since that event, valued ` +
+            `This position's net peg stability module (PSM) share. Its pro-rata share of every PSM mint and redemption since that event, valued ` +
             `at the feed now; its two sides can move in opposite directions. The docs call these the peg-defence fees. ` +
             `It is ${pendingNote}.`,
           formula: "net PSM share, collateral side × pETH now − net PSM share, debt side",

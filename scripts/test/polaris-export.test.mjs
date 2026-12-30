@@ -126,7 +126,7 @@ test("gaps that meet end to end merge; a touch with no share ends the range", ()
   assert.equal(single.members, undefined);
   assert.match(
     psmGapSentence(range),
-    /^Between blocks 100 and 300, 6 PSM mints and redemptions moved the market; 2 of this position's events wrote its share/,
+    /^Between blocks 100 and 300, 6 swaps at the peg stability module \(PSM\) moved the market; 2 of this position's events wrote its share/,
   );
 });
 
@@ -159,7 +159,7 @@ test("the timeline row points at the section instead of restating the note", () 
   const md = exportOf(EVENTS);
   const rows = md.split("\n").filter((l) => l.startsWith("| ") && l.includes("PSM note"));
   assert.equal(rows.length, 3);
-  assert.match(rows[0], /PSM note: 4 PSM mints and redemptions since the previous event \(see Market notes\) \|$/);
+  assert.match(rows[0], /PSM note: 4 swaps since the previous event \(see Market notes\) \|$/);
 });
 
 test("the id line names the market", () => {

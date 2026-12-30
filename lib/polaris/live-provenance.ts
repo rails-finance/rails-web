@@ -66,8 +66,8 @@ export function liveEntireProv(d: PolarisDeployment, what: "coll" | "debt", mark
     verify: recompute(what === "coll" ? "getCDPEntireColl(id)" : "getCDPEntireDebt(id)"),
     summary:
       what === "coll"
-        ? "pETH the position holds NOW — the cdpManager's own getCDPEntireColl(id) at the latest block: the recorded collateral plus every pending leg (the PSM share and reward pETH accrued since the last event). The identity the contract keeps, and the verifier asserts: entireColl = coll + mintRedeemCollChange + bcTokenGain."
-        : `${stable} the position owes NOW — the cdpManager's own getCDPEntireDebt(id) at the latest block: the recorded debt with interest accrued since the last event, the pending PSM share, and the pending stability gain netted off. The identity the contract keeps: entireDebt = debt + accruedInterest + mintRedeemDebtChange − accruedStables. The getter is signed: when the pending legs clear more than the recorded debt it answers below zero, and the position is owed the difference. Its next event mints that difference in ${stable} to the holder of the position's NFT and writes the debt at zero.`,
+        ? "pETH the position holds NOW — the cdpManager's own getCDPEntireColl(id) at the latest block: the recorded collateral plus every pending leg (the peg stability module (PSM) share and reward pETH accrued since the last event). The identity the contract keeps, and the verifier asserts: entireColl = coll + mintRedeemCollChange + bcTokenGain."
+        : `${stable} the position owes NOW — the cdpManager's own getCDPEntireDebt(id) at the latest block: the recorded debt with interest accrued since the last event, the pending peg stability module (PSM) share, and the pending stability gain netted off. The identity the contract keeps: entireDebt = debt + accruedInterest + mintRedeemDebtChange − accruedStables. The getter is signed: when the pending legs clear more than the recorded debt it answers below zero, and the position is owed the difference. Its next event mints that difference in ${stable} to the holder of the position's NFT and writes the debt at zero.`,
     contract: manager(d, market),
     via: `${LANE_VIA} · ${what === "coll" ? "getCDPEntireColl" : "getCDPEntireDebt"}(id) @ head`,
   };
@@ -99,12 +99,12 @@ const PENDING: Record<PolarisPendingLeg, { method: string; summary: (stable: str
   mintRedeemColl: {
     method: "getCDPMintRedeemCollChange(id)",
     summary: () =>
-      "pETH pending from the PSM's activity — the cdpManager's own getCDPMintRedeemCollChange(id) at the latest block: the position's pro-rata share of collateral the PSM's mints (positive) and redemptions (negative) moved since the last event.",
+      "pETH pending from the peg stability module (PSM) — the cdpManager's own getCDPMintRedeemCollChange(id) at the latest block: the position's pro-rata share of collateral the PSM's mints (positive) and redemptions (negative) moved since the last event.",
   },
   mintRedeemDebt: {
     method: "getCDPMintRedeemDebtChange(id)",
     summary: (s) =>
-      `${s} of debt pending from the PSM's activity — the cdpManager's own getCDPMintRedeemDebtChange(id) at the latest block: the position's pro-rata share of debt the PSM's mints (positive) and redemptions (negative) moved since the last event.`,
+      `${s} of debt pending from the peg stability module (PSM) — the cdpManager's own getCDPMintRedeemDebtChange(id) at the latest block: the position's pro-rata share of debt the PSM's mints (positive) and redemptions (negative) moved since the last event.`,
   },
 };
 
@@ -173,7 +173,7 @@ export function livePendingToSettleProv(
     kind: "chain-derived",
     pclass: "oracle",
     verify: recompute("the five pending getters and previewPrice()"),
-    summary: `What settles into the position at its next event, as one figure in ${stable} at the latest block. The pending stability gain less the pending interest, plus the pending PSM share (its pETH at the feed less its debt) and the pending reward pETH at the feed. Each leg is the cdpManager's own getter; the netting is computed in the browser.`,
+    summary: `What settles into the position at its next event, as one figure in ${stable} at the latest block. The pending stability gain less the pending interest, plus the pending peg stability module (PSM) share (its pETH at the feed less its debt) and the pending reward pETH at the feed. Each leg is the cdpManager's own getter; the netting is computed in the browser.`,
     contract: manager(d, market),
     via: `${LANE_VIA} · pending getters × previewPrice() @ head`,
     formula:
@@ -242,7 +242,7 @@ export function liveRateProv(
       which === "combined"
         ? "The interest rate in force on this market's debt — the cdpManager's own getInterestRate() at the latest block, primary + secondary, 1e18 = 100% per year. Algorithmic: no holder chose it, and Polaris governance sets how strongly the primary reacts. Simple accrual on each position's recorded debt since its last event."
         : which === "primary"
-          ? "The primary rate — the cdpManager's own primaryRate() at the latest block: the market's set rate, moved by PrimaryRateSet on the PSM's mints and redemptions."
+          ? "The primary rate — the cdpManager's own primaryRate() at the latest block: the market's set rate, moved by PrimaryRateSet on mints and redemptions at the peg stability module (PSM)."
           : "The secondary rate — the cdpManager's own secondaryRate() at the latest block: the Health Rate, a kinked function of the market's debt-to-reserve ratio: 0.02667 × debt ÷ reserve below the 0.75 kink, steeper above it.",
     contract: manager(d, market),
     via: `${board ? BOARD_VIA : LANE_VIA} · ${method} @ head (÷ 1e18)`,
@@ -277,7 +277,7 @@ export function polarisAnnualCostProv(market: PolarisMarket): Provenance {
   const stable = stableOf(market);
   return {
     kind: "derived",
-    summary: `Estimated interest for a year at the rate in force — the position's recorded debt times the market's current rate, in ${stable}. A projection at today's rate, computed in the browser: the contract accrues on the recorded debt since the last event and writes the interest in at the next one, the pending PSM share joins the recorded debt then, and the rate is algorithmic and moves.`,
+    summary: `Estimated interest for a year at the rate in force — the position's recorded debt times the market's current rate, in ${stable}. A projection at today's rate, computed in the browser: the contract accrues on the recorded debt since the last event and writes the interest in at the next one, the pending peg stability module (PSM) share joins the recorded debt then, and the rate is algorithmic and moves.`,
     formula: "recorded debt × rate",
     inputs: [
       {
@@ -590,7 +590,7 @@ export function listingIcrProv(d: PolarisDeployment, market: PolarisMarket): Pro
       text: "Re-run the market's priceFeed.previewPrice() at the stamped block, multiply the position's last emitted collateral by it and divide by its last emitted debt.",
     },
     summary:
-      "Collateral ratio, approximate — the position's last emitted collateral × the market's price feed at the time of the listing read ÷ its last emitted debt. The same formula the cdpManager's getICR computes, but on the last stated figures: interest accrued since the last event and the PSM's pending share are settled only at the position's next event, so the contract's own figure can differ. The position's page states getICR(id).",
+      "Collateral ratio, approximate — the position's last emitted collateral × the market's price feed at the time of the listing read ÷ its last emitted debt. The same formula the cdpManager's getICR computes, but on the last stated figures: interest accrued since the last event and the pending peg stability module (PSM) share are settled only at the position's next event, so the contract's own figure can differ. The position's page states getICR(id).",
     contract: feed(d, market),
     via: `${BOARD_VIA} · last emitted coll × previewPrice() ÷ last emitted debt`,
     formula: "coll × price ÷ debt",
@@ -628,7 +628,7 @@ export function holderCollProv(): Provenance {
       text: "Add the last emitted collateral of each open position the wallet holds — every one of them is on the page under this strip.",
     },
     summary:
-      "All the pETH the wallet's open positions hold — the sum of each position's last emitted collateral, from the index. pETH is the collateral in both markets, so the legs are one token and the sum is a quantity of it. The reward pETH and PSM shares built up since each position's last event are not in it; they land on the position at its next event.",
+      "All the pETH the wallet's open positions hold — the sum of each position's last emitted collateral, from the index. pETH is the collateral in both markets, so the legs are one token and the sum is a quantity of it. The reward pETH and peg stability module (PSM) shares built up since each position's last event are not in it; they land on the position at its next event.",
     via: "GET /api/polaris/positions?wallet=… · Σ last emitted coll over the open rows",
     formula: "Σ coll over the wallet's open positions",
     inputs: [
@@ -653,7 +653,7 @@ export function holderDebtSumProv(d: PolarisDeployment, market: PolarisMarket): 
       kind: "recompute",
       text: `Add the last emitted debt of each open position the wallet holds in the ${stable} market — every one of them is on the page under this strip.`,
     },
-    summary: `${stable} the wallet's open positions owe — the sum of each position's last emitted debt, from the index. The wallet borrows in this market only, so the sum is a quantity of one token and nothing was converted to reach it. The interest, stability gains and PSM shares built up since each position's last event are not in it; they settle at that position's next event.`,
+    summary: `${stable} the wallet's open positions owe — the sum of each position's last emitted debt, from the index. The wallet borrows in this market only, so the sum is a quantity of one token and nothing was converted to reach it. The interest, stability gains and peg stability module (PSM) shares built up since each position's last event are not in it; they settle at that position's next event.`,
     contract: manager(d, market),
     via: "GET /api/polaris/positions?wallet=… · Σ last emitted debt over the open rows",
     formula: `Σ debt over the wallet's open ${stable} positions`,
@@ -719,7 +719,7 @@ export function againstHoldingProv(d: PolarisDeployment, r: PolarisAgainstHoldin
       `it holds now, withdrew and was left as surplus, less any gas compensation escrow a liquidation paid to the ` +
       `liquidator and the pETH deposited, plus the ${stable} it borrowed and the ${stable} minted to the holder where a debt went below zero, less ` +
       `the ${stable} it repaid and owes now, converted to pETH at the market's price feed ${at}. Interest, stability ` +
-      `gains, reward pETH and PSM shares are in the collateral and debt now. A debt below zero counts as the ${stable} ` +
+      `gains, reward pETH and peg stability module (PSM) shares are in the collateral and debt now. A debt below zero counts as the ${stable} ` +
       `the next event mints to the holder, as the chain shows on USDp position 2736 at block 11,706,332; the docs ` +
       `say the pAsset is minted to settle it and do not name who receives it.`,
     formula:

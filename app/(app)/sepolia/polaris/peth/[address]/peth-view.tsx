@@ -126,7 +126,12 @@ function PethExplanation({
           The bonding curve took {strong(`${pethAmountText(f.curveFees)} pETH`)} in fees on this address&rsquo;s trades.
         </>,
       );
-    items.push(<>PSM mints and POLAR conversions carry a valuation on their rows, which ETH out does not count.</>);
+    items.push(
+      <>
+        Mints at the peg stability module (PSM) and POLAR conversions carry a valuation on their rows, which ETH out
+        does not count.
+      </>,
+    );
     items.push(<>pETH received by plain transfer counts in pETH held and in neither ETH figure.</>);
   } else if (ledgerGap === "too_heavy") {
     items.push(<>{PETH_HEAVY}</>);

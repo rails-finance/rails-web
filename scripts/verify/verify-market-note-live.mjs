@@ -258,9 +258,9 @@ check(
 check(
   `9b. the export's PSM line counts the page's gap rows, ${PSM_GAP_COUNT_8}`,
   PSM_GAP_COUNT_8 === 0
-    ? !md8.includes("PSM trades between events")
-    : new RegExp(`\\*\\*PSM trades between events:\\*\\*\\s*${PSM_GAP_COUNT_8}\\b`).test(md8),
-  md8.match(/\*\*PSM trades between events:\*\*[^\n]*/)?.[0] ?? "absent",
+    ? !md8.includes("Gaps with PSM swaps")
+    : new RegExp(`\\*\\*Gaps with PSM swaps:\\*\\*\\s*${PSM_GAP_COUNT_8}\\b`).test(md8),
+  md8.match(/\*\*Gaps with PSM swaps:\*\*[^\n]*/)?.[0] ?? "absent",
 );
 check(
   "9c. the export's Market notes section carries the rate live sentence",
