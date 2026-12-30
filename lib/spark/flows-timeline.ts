@@ -102,7 +102,7 @@ export function sparkEventLegs(ev: BaseActivityEvent, liqTxs: Set<string | undef
   if (
     ctx.eventType === "transfer_out" &&
     counterparty === SPARK_TREASURY &&
-    (ctx.liquidationFee || liqTxs.has(ev.txHash?.toLowerCase()))
+    (ctx.liquidationFee ?? liqTxs.has(ev.txHash?.toLowerCase()))
   ) {
     out.push({ symbol, address, leg: "liquidatedCollateral", amount: mag, price: px, treasuryFee: true });
     return out;

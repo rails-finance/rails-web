@@ -59,7 +59,7 @@ import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
 import { sparkRiskCells } from "./spark-account-state";
-import { TRANSFER_LABEL } from "@/lib/spark/event-label";
+import { sparkRowLabel } from "@/lib/spark/event-label";
 import {
   aaveFamilySheet,
   assetsHeld,
@@ -71,7 +71,6 @@ import {
 import { reserveSymbol } from "@/components/protocol/aave-v3/aave-v3-position-state";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import type { EventSheet } from "@/components/shared/event-sheet";
-import { isGatewayWithdrawal } from "@/lib/spark/liquidation-fee";
 import { AmountText } from "@/components/shared/amount-text";
 import { statePricePills, type TouchedLeg } from "@/components/protocol/aave-v3/aave-v3-position-state";
 import {
@@ -468,11 +467,7 @@ export function useSparkEventBody({
         : { none: "The event moved no balance the card can state." };
 
   const isTransferRow = ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out";
-  const word = isGatewayWithdrawal(ctx)
-    ? "Withdraw"
-    : isTransferRow
-      ? TRANSFER_LABEL[ctx.eventType as keyof typeof TRANSFER_LABEL]
-      : (label ?? ctx.eventType);
+  const word = sparkRowLabel(ctx, label ?? ctx.eventType, fee);
   // The row's balances for its group's sheet: each lane's before and after
   // as the row states them.
   const lane = (

@@ -63,6 +63,9 @@ for (const family of Object.keys(FAMILIES)) {
     for (const loaded of [true, false]) {
       const r = read(family, true, loaded);
       isFee(r, true);
+      // The sheet's row names the fee as the card's head does.
+      assert.match(r.card, /Collateral( WETH)?Liquidation protocol fee/);
+      assert.doesNotMatch(r.card, /transfer(red)? out/i);
       assert.equal(r.key, "liquidation_fee");
       assert.equal(r.exported, "Liquidation protocol fee");
       assert.deepEqual(r.legs, ["liquidatedCollateral"]);
@@ -84,8 +87,8 @@ for (const family of Object.keys(FAMILIES)) {
       isFee(r, false);
       assert.equal(r.key, "transfer_out");
       assert.equal(r.exported, "Transferred out");
+      assert.deepEqual(r.legs, ["transferredOut"]);
     }
-    assert.deepEqual(read(family, false, false).legs, ["transferredOut"]);
   });
 
   test(`${family}: without a mark, a liquidation loaded beside it makes a fee`, () => {
