@@ -22,6 +22,8 @@ const side = (sheet) => {
 const out = [];
 let selfGroup;
 let unrated;
+let ownUnrated;
+const HELD = { stethShares: "0", wstethBalance: "0", totalEth: "0" };
 /** The first sheet of a transaction whose other wstETH transfers are `eths`, a row's worth each. */
 const withOthers = (history, stake, eths) => {
   const own = history.rows.find((r) => r.token === "steth" && r.direction === "in" && r.shares != null);
@@ -37,7 +39,7 @@ const withOthers = (history, stake, eths) => {
   const at = {
     shares: 10n ** 18n,
     eth: 10n ** 18n,
-    from: { stethShares: "0", wstethBalance: "0", totalEth: "0", block: own.block },
+    from: { ...HELD, block: own.block },
   };
   const sheet = lidoSheet({ row: own, kind: "received", stake: { before: at, after: at, tx: rows }, read: history });
   return sheet.sides[0].rows
@@ -47,7 +49,7 @@ const withOthers = (history, stake, eths) => {
       text: r.amount.text,
       says: r.amount.info.words.says,
       summary: r.amount.info.summary,
-      inputs: r.amount.info.inputs.length,
+      inputs: r.amount.info.inputs?.length ?? 0,
       parts: r.parts.length,
     }));
 };
@@ -61,6 +63,20 @@ for (const name of ["sample", "position"]) {
     history.rows.map((_, i) => i),
     (i) => history.rows[i].txHash,
   );
+  const sent = history.rows.findIndex((r) => r.token === "wsteth" && r.eth == null);
+  if (sent >= 0) {
+    const row = history.rows[sent];
+    const stake = { before: null, after: { shares: 1n, eth: 1n, from: { ...HELD, block: row.block } }, tx: [row] };
+    const sheet = lidoSheet({ row, kind: "sent", stake, read: history });
+    const group = mergeGroupSheet(
+      [1, 2].map((n) => ({ id: String(n), number: n, sheet })),
+      "Group",
+    );
+    ownUnrated = {
+      rows: sheet.sides[0].rows.map((r) => ({ text: r.amount.text, says: r.amount.info.words.says })),
+      group: group && side(group).rows.map((r) => r.text),
+    };
+  }
   unrated ??= {
     one: withOthers(history, stake, ["1200000000000000000", null, "1100000000000000000"]),
     none: withOthers(history, stake, ["1200000000000000000", "1100000000000000000"]),
@@ -99,4 +115,4 @@ for (const name of ["sample", "position"]) {
     });
   }
 }
-process.stdout.write(JSON.stringify({ txs: out, selfGroup, unrated }));
+process.stdout.write(JSON.stringify({ txs: out, selfGroup, unrated, ownUnrated }));

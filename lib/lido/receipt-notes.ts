@@ -89,6 +89,10 @@ export const LIDO_TRANSFER_NOTES = note({
   othersWorth: {
     says: "What the transaction's other transfers of this kind were worth in ETH, added together, each at Lido's last oracle report by its block.",
   },
+  worthUnrated: { says: "No oracle report rates this transfer, so its worth in ETH is not given." },
+  othersWorthUnrated: {
+    says: "No oracle report rates the transaction's other transfers of this kind, so their worth in ETH is not given.",
+  },
   worthLogged: { says: "Lido recorded no shares for transfers this old, so each stETH is counted as one ETH." },
   stakeBefore: {
     says: "Everything the wallet held just before this transaction, in ETH at Lido's last oracle report by its block.",

@@ -21,7 +21,7 @@ import {
   type LidoHistoryRow,
   type LidoTransferKind,
 } from "@/lib/lido/history";
-import { othersProv, transferProv } from "@/lib/lido/provenance";
+import { othersProv, transferProv, worthUnratedProv } from "@/lib/lido/provenance";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import type { RowStake, StakeAt } from "@/lib/lido/stake-after";
 import { rewardsProv, rowRateProv, sharesAtProv, stakeAtProv } from "@/lib/lido/stake-provenance";
@@ -71,7 +71,8 @@ function movedRows(
       tip: own ? SHEET.tips.moved : SHEET.tips.others,
     },
   ];
-  // The worth of those an oracle report rates, saying how many it leaves out.
+  // The worth of those an oracle report rates, saying how many it leaves out;
+  // "—" where it rates none, which a group's sum passes over.
   const rated = rows.filter((r) => r.eth != null);
   if (row.token === "wsteth" && rated.length > 0) {
     const eth = sum(rated.map((r) => r.eth!));
@@ -89,7 +90,15 @@ function movedRows(
       },
       tip: own ? SHEET.tips.worth : SHEET.tips.othersWorth,
     });
-  }
+  } else if (row.token === "wsteth")
+    out.push({
+      parts: [],
+      key: `worth-${id}`,
+      label: SHEET.worth,
+      move: { word: `${word}, in ETH`, amount: 0, own },
+      amount: { text: "—", ...ETH, info: worthUnratedProv(rows, read, own) },
+      tip: own ? SHEET.tips.worth : SHEET.tips.othersWorth,
+    });
   return out;
 }
 
@@ -114,7 +123,7 @@ function otherRows(
       ...r,
       key: `others-${r.key}`,
       label: i === 0 ? SHEET.others(r.move!.word, rows.length) : r.label,
-      parts: parts.flatMap((p) => p[i] ?? []),
+      parts: parts.flatMap((p) => (p[i] && !p[i].parts ? [p[i]] : [])),
     }));
   });
 }

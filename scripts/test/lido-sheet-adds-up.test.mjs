@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { txs, selfGroup, unrated } = JSON.parse(
+const { txs, selfGroup, unrated, ownUnrated } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -84,5 +84,13 @@ test("the other transfers' worth counts those a report rates and says how many i
   assert.match(worth.summary, /The shares of 2 transfers, .* No report rates one more transfer/);
   assert.deepEqual([worth.inputs, worth.parts], [2, 2]);
   assert.deepEqual([unrated.none[1].label, unrated.none[1].text], ["Worth in ETH", "+2.3"]);
-  assert.equal(unrated.all.length, 1);
+  assert.equal(unrated.all.length, 2);
+  assert.deepEqual([unrated.all[1].label, unrated.all[1].text, unrated.all[1].parts], ["Worth in ETH", "\u2014", 0]);
+  assert.match(unrated.all[1].says, /^No oracle report rates the transaction's other transfers/);
+});
+
+test("a wstETH transfer no report rates says so in place of its worth, and its group still sums what moved", () => {
+  assert.equal(ownUnrated.rows[1].text, "\u2014");
+  assert.match(ownUnrated.rows[1].says, /^No oracle report rates this transfer/);
+  assert.ok(ownUnrated.group?.length > 0 && !ownUnrated.group.includes("\u2014"), JSON.stringify(ownUnrated.group));
 });

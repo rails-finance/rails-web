@@ -487,6 +487,25 @@ export function transferProv(
   }
 }
 
+/** "—" for the worth in ETH of transfers no oracle report rates. */
+export function worthUnratedProv(
+  rows: readonly LidoHistoryRow[],
+  read: Pick<LidoHistoryRead, "checkpoint">,
+  own: boolean,
+): Provenance {
+  const [first] = rows;
+  const which = own ? "this transfer" : "the transaction's other transfers of this kind";
+  return {
+    kind: "chain-derived",
+    words: own ? LIDO_TRANSFER_NOTES.worthUnrated : LIDO_TRANSFER_NOTES.othersWorthUnrated,
+    pclass: "emitted",
+    source: { block: first.block, txHash: first.txHash },
+    contract: { name: "Lido wstETH", address: WSTETH },
+    via: indexVia(read.checkpoint.block),
+    summary: `Worth in ETH. Not given: the index holds no oracle report at or before block ${n(first.block)} that rates ${which}.`,
+  };
+}
+
 /** What a transaction's other transfers of one kind moved, summed; `unrated`,
  *  how many the worth leaves out for want of an oracle report. */
 export function othersProv(
