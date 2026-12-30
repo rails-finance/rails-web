@@ -21,7 +21,7 @@ export function UniswapNotFound({ version }: { version: UniswapVersion }) {
       backHref={uniExplorer("uniswap", 1, version).route}
       backLabel={`Go to ${versionLabel(version, "uniswap")}`}
     >
-      {POSITION_PAGE.notFound.body(version)}
+      {POSITION_PAGE.notFound.body}
     </RouteNotFound>
   );
 }
