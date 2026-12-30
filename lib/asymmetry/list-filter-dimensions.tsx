@@ -60,7 +60,7 @@ export const ASYMMETRY_LIST_DEFAULTS: AsymmetryListFilters = {
 const ASYMMETRY_TX_TOP = 300;
 
 /** The Size panel's price line. */
-const ASYMMETRY_SIZE_NOTE = `Debt in ${DEBT_SYMBOL}; collateral at the branch's stored price, where that is under two days old.`;
+const ASYMMETRY_SIZE_NOTE = `Debt in ${DEBT_SYMBOL}; collateral at the branch's price, where Rails has one from the last two days.`;
 
 export const ASYMMETRY_SORT_OPTIONS: SortOption[] = [
   { value: "recent", label: RECENT_ACTIVITY_LABEL },
