@@ -778,10 +778,12 @@ templates:
         the liquidation's bonus is known, so the fee's share of it can be said
       plain: |-
         the liquidation's bonus is not known
+      alone: |-
+        the index marks the fee, and its liquidation is not loaded
     sentences:
       fee.what:
         when: |-
-          always
+          share or plain
         text: |-
           Paid {fee} {symbol} of this position's collateral to the Spark treasury as the liquidation's protocol fee.
       fee.share:
@@ -794,13 +796,20 @@ templates:
           plain
         text: |-
           The liquidation in the same transaction sets out the rest.
+      fee.alone:
+        when: |-
+          alone
+        text: |-
+          Paid {fee} {symbol} of this position's collateral to the Spark treasury as a liquidation's protocol fee.
     order:
       - fee.what
+      - fee.alone
       - fee.share
       - fee.see
     groups:
-      happened: [fee.what, fee.share, fee.see]
+      happened: [fee.what, fee.alone, fee.share, fee.see]
     alternates:
+      - [fee.what, fee.alone]
       - [fee.share, fee.see]
 
   - id: spark.liquidation

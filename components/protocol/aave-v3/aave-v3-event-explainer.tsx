@@ -30,7 +30,7 @@ import { aaveV3EventProse, aaveV3ExplanationRuns, type AaveV3EchoKey } from "@/l
 import { v3StateRead } from "@/lib/aave-v3/event-state";
 import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3Neighbours, AaveV3TimelineEvent } from "@/lib/aave-v3/event-neighbours";
-import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
+import { isLiquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
@@ -213,18 +213,18 @@ export function AaveV3EventExplainer({
   const chainId = useChainId();
   const pool = useV3Pool();
   const coords: V3Coords = { txHash, blockNumber, chainId, source: useCaptureSource(), pool };
-  const feeOf = feeLiquidation(ctx, siblings, chainId);
+  const isFee = isLiquidationFee(ctx, siblings, chainId);
   // The same reads the open card makes (module-scope cache, one request each):
   // around this transaction, and around the previous one.
   const here = useAaveV3PositionState({
     wallet: owner,
-    market: feeOf ? undefined : market,
+    market: isFee ? undefined : market,
     block: blockNumber,
     txHash,
   });
   const before = useAaveV3PositionState({
     wallet: owner,
-    market: feeOf ? undefined : market,
+    market: isFee ? undefined : market,
     block: previous?.blockNumber,
     txHash: previous?.txHash,
   });

@@ -7,7 +7,7 @@ import { formatDateLong } from "@/lib/date";
 import { isSparkEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import { sparkRowLabel } from "@/lib/spark/event-label";
-import { sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
+import { isSparkLiquidationFee, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
 import { PROSE, SPARK_PAGE_WORDS } from "@/lib/spark/event-templates";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -18,7 +18,7 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 export function sparkEventTitle(event: BaseActivityEvent, siblings?: readonly SparkTimelineEvent[]): EventTitle {
   if (!isSparkEvent(event)) return makeEventTitle(event, event.actionLabel, []);
   const ctx = event.context.data;
-  const kind = sparkRowLabel(ctx, event.actionLabel, sparkFeeLiquidation(ctx, siblings));
+  const kind = sparkRowLabel(ctx, event.actionLabel, isSparkLiquidationFee(ctx, siblings));
   if (ctx.eventType === "liquidation")
     return makeEventTitle(event, kind, [
       { value: Number(ctx.assetsDelta) || 0, symbol: ctx.collateralSymbol ?? "", label: "Collateral" },

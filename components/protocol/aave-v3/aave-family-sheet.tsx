@@ -916,12 +916,13 @@ const ROW_SHEET_WORDS = {
  *  each side the row moved states the change and, with the breakdown, the
  *  reserve's balance after; the side's total names why it is not stated.
  *  Risk and Limits need the account read, and say it was not made; a fee's row
- *  has neither (its liquidation's card states them). */
+ *  has neither (its liquidation's card states them, where that is loaded). */
 export function aaveRowSheet({
   balances,
   label,
   eventType,
   fee = false,
+  alone = false,
 }: {
   balances: AaveRowBalance[];
   /** The event's word ("Supply"), naming its rows on the side it names. */
@@ -930,8 +931,10 @@ export function aaveRowSheet({
   eventType?: string;
   /** A liquidation's fee row. */
   fee?: boolean;
+  /** Its liquidation is not loaded, so no card here states the totals. */
+  alone?: boolean;
 }): EventSheet {
-  const noTotal = fee ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread;
+  const noTotal = fee && !alone ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread;
   const sides = (["collateral", "debt"] as const).map((side): SheetSide => {
     const mine = balances.filter((b) => b.side === side);
     const moved = mine.filter((b) => Number(b.change) !== 0);

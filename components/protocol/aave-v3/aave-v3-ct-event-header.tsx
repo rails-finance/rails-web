@@ -107,7 +107,7 @@ export interface AaveV3CtEventHeaderProps {
   flows?: AssetFlow[];
   /** Set when this transfer is a liquidation's protocol fee to the Aave
    *  treasury (lib/aave-v3/liquidation-fee.ts): the row names itself so. */
-  feeOf?: AaveV3Context;
+  isFee?: boolean;
   /** "row": the timeline's head, in words; "title" (default): the event
    *  page's card, with the figures. */
   mode?: "row" | "title";
@@ -189,7 +189,7 @@ export function useAaveV3HeadSpec({
   externalBy,
   wallet,
   flows,
-  feeOf,
+  isFee = false,
   mode = "title",
 }: AaveV3CtEventHeaderProps): ChainTruthRowSpec {
   const coords: V3Coords = {
@@ -200,15 +200,15 @@ export function useAaveV3HeadSpec({
     pool: useV3Pool(),
   };
   const deltas: ChainTruthDelta[] = [];
-  const label = aaveV3CtLabel(ctx, !!feeOf, coords.chainId, wallet);
+  const label = aaveV3CtLabel(ctx, isFee, coords.chainId, wallet);
   const named = getProtocolContract(ctx.counterparty, coords.chainId ?? MAINNET_CHAIN_ID);
-  const viaGateway = viaGatewayOf(ctx, !!feeOf, coords.chainId);
+  const viaGateway = viaGatewayOf(ctx, isFee, coords.chainId);
   // A liquidation's fee reads as an act with its verb, not as a custody move.
-  const isTransferRow = !feeOf && (ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out");
+  const isTransferRow = !isFee && (ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out");
   // A transfer out the receipt shows as a sale through a router: the aToken
   // out, the token paid back in, and the router as the venue.
-  const sale = !feeOf && ctx.eventType === "transfer_out" ? ctx.sale : undefined;
-  const stake = !sale && stakedVia(ctx, !!feeOf, coords.chainId);
+  const sale = !isFee && ctx.eventType === "transfer_out" ? ctx.sale : undefined;
+  const stake = !sale && stakedVia(ctx, isFee, coords.chainId);
 
   if (ctx.eventType === "liquidation") {
     const coll = Number(ctx.liquidatedCollateralAmount ?? "0") || 0;
@@ -304,7 +304,7 @@ export function useAaveV3HeadSpec({
           : assetsDeltaProv(ctx.reserveSymbol, side, coords, ctx.raw?.amount, ctx.origin?.amount),
         // The fee row's spine draws the badged token with no amount, so the
         // header keeps it.
-        ...(feeOf ? { noSpineCounterpart: true } : {}),
+        ...(isFee ? { noSpineCounterpart: true } : {}),
       });
     const back = sale ? Number(legAmount(sale.leg)) : 0;
     if (sale && back !== 0)
@@ -339,13 +339,13 @@ export function useAaveV3HeadSpec({
         ? {
             prefix: viaGateway || sale ? "via" : stake ? "in" : transferOut ? "to" : "from",
             address: ctx.counterparty,
-            name: feeOf ? V3_HEAD_WORDS.treasury : named?.name,
-            icon: feeOf
+            name: isFee ? V3_HEAD_WORDS.treasury : named?.name,
+            icon: isFee
               ? protocolIconSrc("aave-v3")
               : named?.protocolIcon
                 ? protocolIconSrc(named.protocolIcon)
                 : undefined,
-            glyph: feeOf ? undefined : named?.protocolGlyph,
+            glyph: isFee ? undefined : named?.protocolGlyph,
             prov: transferCounterpartyProv(transferOut ? "out" : "in", coords, ctx.counterparty),
             ens: true,
           }
@@ -406,7 +406,7 @@ export function useAaveV3HeadSpec({
       label: aaveFamilyT1Kind(
         {
           eventType: ctx.eventType,
-          fee: !!feeOf,
+          fee: isFee,
           gateway: viaGateway,
           payout: distributorPayout(ctx, wallet, coords.chainId),
           stake,

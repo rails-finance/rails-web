@@ -125,9 +125,11 @@ export interface AaveV3CtEventDetailProps {
   /** The served market key. Set on Ethereum and Base; its presence selects the
    *  position-state lane (see AaveV3CtEventCard). */
   market?: string;
-  /** This transfer is the protocol fee of that liquidation (same transaction):
-   *  the card states the fee's own change, and the account figures stay on the
-   *  liquidation's card. */
+  /** This transfer is a liquidation's protocol fee: the card states the fee's
+   *  change and reads no position. */
+  isFee?: boolean;
+  /** The liquidation a fee was paid out of, where it is loaded: the account
+   *  figures stay on its card. */
   feeOf?: AaveV3Context;
   /** On a liquidation, its fee transfer to the treasury, where the timeline
    *  holds one. */
@@ -223,6 +225,7 @@ export function useAaveV3EventBody({
   blockNumber,
   wallet,
   market,
+  isFee = false,
   feeOf,
   fee,
   previous,
@@ -243,7 +246,7 @@ export function useAaveV3EventBody({
   };
   // A fee row shares the liquidation's transaction, so the read around the
   // transaction would restate the liquidation: it states its own change only.
-  const readMarket = feeOf || !active ? undefined : market;
+  const readMarket = isFee || !active ? undefined : market;
   const state = useAaveV3PositionState({ wallet, market: readMarket, block: blockNumber, txHash });
   const ready = state?.status === "ready" ? state.data : undefined;
   // The previous transaction's state (the explainer reads the same one): the
@@ -255,7 +258,7 @@ export function useAaveV3EventBody({
     block: previous?.blockNumber,
     txHash: previous?.txHash,
   });
-  useAccountReads(state, prevState, !active && !!market && !feeOf);
+  useAccountReads(state, prevState, !active && !!market && !isFee);
   const prevReady = prevState?.status === "ready" ? prevState.data : undefined;
   // A token in scope whose decimals did not load: the event's amounts carry the
   // 18-decimal stand-in, so no line below states or derives a figure from them.
@@ -854,7 +857,7 @@ export function useAaveV3EventBody({
     : null;
   // Before the card opens, a card with a read to make stands as the read's
   // placeholders.
-  const waiting = state?.status === "loading" || (!active && !!market && !feeOf);
+  const waiting = state?.status === "loading" || (!active && !!market && !isFee);
   const cells: EventCells = waiting
     ? { pending: ACCOUNT_CELL_HEADS }
     : ready && risk
@@ -874,7 +877,7 @@ export function useAaveV3EventBody({
   // assets each side once held: those the page's flows moved up to this event
   // that the account holds none of after it.
   // A fixture page makes no read (`state` null), so its sheet is the row's.
-  const readLane = !!market && !feeOf && !(active && state == null);
+  const readLane = !!market && !isFee && !(active && state == null);
   // So is the sheet of a row whose read failed.
   const rowOnly = !waiting && !(ready && risk) && !unread && balanceStats.length > 0;
   let sheet: EventSheet | null | undefined = readLane && !rowOnly ? null : undefined;
@@ -911,9 +914,10 @@ export function useAaveV3EventBody({
           block: coords.blockNumber ?? null,
         };
       }),
-      label: aaveV3CtLabel(ctx, !!feeOf, coords.chainId, wallet),
-      eventType: feeOf ? undefined : ctx.eventType,
-      fee: !!feeOf,
+      label: aaveV3CtLabel(ctx, isFee, coords.chainId, wallet),
+      eventType: isFee ? undefined : ctx.eventType,
+      fee: isFee,
+      alone: isFee && !feeOf,
     });
     sheet = unlisted ? rowSheetUnseen(row, unlisted) : row;
   }
@@ -931,8 +935,8 @@ export function useAaveV3EventBody({
             address: a.reserve,
             change: a.change!,
             changeProv: a.changeProv,
-            before: feeOf ? undefined : a.side === "supply" ? ctx.supplyBefore : ctx.debtBefore,
-            after: feeOf ? undefined : a.principalAfter,
+            before: isFee ? undefined : a.side === "supply" ? ctx.supplyBefore : ctx.debtBefore,
+            after: isFee ? undefined : a.principalAfter,
             chain: !!a.chain,
             beforeProv: a.chain
               ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain, beforeOf(a)))
@@ -953,7 +957,7 @@ export function useAaveV3EventBody({
                   : "debt_price_usd"
                 : "price_usd",
           })),
-          aaveV3CtLabel(ctx, !!feeOf, coords.chainId, wallet),
+          aaveV3CtLabel(ctx, isFee, coords.chainId, wallet),
         );
 
   // With a sheet, the rows behind a swap (its gross legs) stand under it with
@@ -993,7 +997,7 @@ export function useAaveV3EventBody({
           protocol fee, a separate row in the timeline.
         </div>
       )}
-      {ctx.eventType === "transfer_out" && !feeOf && !unread && ctx.price && ctx.reserveSymbol && (
+      {ctx.eventType === "transfer_out" && !isFee && !unread && ctx.price && ctx.reserveSymbol && (
         <div className="px-5 pb-2 text-xs text-rb-500">
           The {fmt(ctx.amount)} {ctx.reserveSymbol} sent was worth{" "}
           {formatUsdValue(Math.abs(Number(ctx.amount)) * ctx.price.usd)} at the block&rsquo;s oracle price.

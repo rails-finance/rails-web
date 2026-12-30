@@ -14,7 +14,7 @@ import { aaveV3EventProse, aaveV3ExplanationRuns } from "@/lib/aave-v3/event-pro
 import { v3StateRead } from "@/lib/aave-v3/event-state";
 import { V3_HEAD_WORDS } from "@/lib/aave-v3/event-templates";
 import { aaveFamilyEmodeWords } from "@/lib/aave-v3/head-words";
-import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
+import { isLiquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { TellEvent } from "@/lib/shared/export-page";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
@@ -47,7 +47,7 @@ export const tellAaveV3Event =
       };
     }
     const { siblings, previous, before } = neighbours.get(e.id) ?? {};
-    const fee = feeLiquidation(e.context.data, siblings, MAINNET_CHAIN_ID);
+    const fee = isLiquidationFee(e.context.data, siblings, MAINNET_CHAIN_ID);
     // A liquidation's fee has no position of its own to read.
     const reads = !shared && !fee;
     const here = reads ? heldAaveV3PositionState({ wallet, market, block, txHash }) : undefined;

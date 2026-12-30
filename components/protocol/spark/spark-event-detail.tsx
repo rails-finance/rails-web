@@ -105,6 +105,8 @@ export interface SparkEventDetailProps {
   label?: string;
   /** The row is a liquidation's fee: its balances are the liquidation's. */
   fee?: boolean;
+  /** A fee whose liquidation is not loaded. */
+  feeAlone?: boolean;
   /** The card has opened: the reads start then. */
   active?: boolean;
 }
@@ -184,6 +186,7 @@ export function useSparkEventBody({
   eventId,
   label,
   fee = false,
+  feeAlone = false,
   active = true,
 }: SparkEventDetailProps): AaveV3EventBody {
   const focus = useFlowFocus();
@@ -603,7 +606,8 @@ export function useSparkEventBody({
       ],
       label: word,
       eventType: fee ? undefined : ctx.eventType,
-      fee: !!fee,
+      fee,
+      alone: feeAlone,
     });
     sheet = unlisted ? rowSheetUnseen(row, unlisted) : row;
   }

@@ -5,7 +5,7 @@
 
 import { isWethGateway } from "@/lib/aave-v3/chain-truth-tower";
 import { positionWords } from "@/lib/aave-v3/event-templates";
-import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
+import { isLiquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
 import { isAaveV3Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -25,7 +25,7 @@ export function aaveV3EndedByTransfer(
   const sent = (e: (typeof rows)[number]) =>
     e.context.data.eventType === "transfer_out" &&
     !isWethGateway(e.context.data.counterparty) &&
-    !feeLiquidation(
+    !isLiquidationFee(
       e.context.data,
       rows.filter((r) => r.txHash === e.txHash),
     );

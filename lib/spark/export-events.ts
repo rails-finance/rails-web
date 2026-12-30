@@ -15,7 +15,7 @@ import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import { sparkEventProse, sparkExplanationRuns } from "@/lib/spark/event-prose";
 import { sparkEventState } from "@/lib/spark/event-state";
 import { SPARK_HEAD_WORDS } from "@/lib/spark/event-templates";
-import { sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
+import { isSparkLiquidationFee, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
 
 export interface SparkHeld {
   neighbours: ReadonlyMap<string, AaveV3Neighbours<SparkTimelineEvent>>;
@@ -45,9 +45,9 @@ export const tellSparkEvent =
       };
     }
     const { siblings, previous, before } = neighbours.get(e.id) ?? {};
-    const feeOf = sparkFeeLiquidation(ctx, siblings);
+    const isFee = isSparkLiquidationFee(ctx, siblings);
     // A liquidation's fee has no position of its own to read.
-    const reads = !shared && !feeOf;
+    const reads = !shared && !isFee;
     const here = reads ? heldAaveV3PositionState({ wallet, market: "spark", block, txHash }) : undefined;
     const prior =
       reads && previous
@@ -64,7 +64,7 @@ export const tellSparkEvent =
       unlisted: here?.sources.balances === "chain-read-at-block" ? null : unlisted,
     });
     return {
-      title: sparkT1Caption(ctx, feeOf),
+      title: sparkT1Caption(ctx, isFee),
       sentences: sparkExplanationRuns(prose).flatMap((run) => run.sentences.map((s) => s.text)),
       notLoaded:
         (reads && (!here || (previous != null && !prior))) ||

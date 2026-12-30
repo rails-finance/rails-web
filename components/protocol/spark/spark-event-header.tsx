@@ -50,9 +50,8 @@ export interface SparkEventHeaderProps {
    *  icon CDN anything, and the house table is the wrong place to ask when the
    *  event itself recorded the contract that moved. */
   flows?: AssetFlow[];
-  /** Set on a fee transfer: the liquidation it belongs to, among the
-   *  transaction's rows (lib/spark/liquidation-fee.ts). */
-  feeOf?: SparkContext;
+  /** The transfer is a liquidation's fee (lib/spark/liquidation-fee.ts). */
+  isFee?: boolean;
   /** "row": the timeline's head, in words; "title" (default): the event
    *  page's card, with the figures. */
   mode?: "row" | "title";
@@ -60,10 +59,10 @@ export interface SparkEventHeaderProps {
 
 /** The timeline head's words as one line: the phone caption and the row's
  *  accessible name. */
-export function sparkT1Caption(ctx: SparkContext, feeOf?: SparkContext): string {
-  const gateway = !feeOf && isGatewayWithdrawal(ctx);
-  const kind = aaveFamilyT1Kind({ eventType: ctx.eventType, fee: !!feeOf, gateway }, SPARK_HEAD_WORDS);
-  const transfer = !feeOf && !gateway && (ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out");
+export function sparkT1Caption(ctx: SparkContext, isFee: boolean): string {
+  const gateway = !isFee && isGatewayWithdrawal(ctx);
+  const kind = aaveFamilyT1Kind({ eventType: ctx.eventType, fee: isFee, gateway }, SPARK_HEAD_WORDS);
+  const transfer = !isFee && !gateway && (ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out");
   if (!transfer || !ctx.counterparty) return kind;
   return aaveFamilyT1Caption(kind, SPARK_HEAD_WORDS, {
     lead: ctx.eventType === "transfer_out" ? SPARK_HEAD_WORDS.to : SPARK_HEAD_WORDS.from,
@@ -81,7 +80,7 @@ export function sparkHeadSpec({
   externalBy,
   wallet,
   flows,
-  feeOf,
+  isFee = false,
   mode = "title",
 }: SparkEventHeaderProps): ChainTruthRowSpec {
   const coords: SparkCoords = { txHash, blockNumber };
@@ -132,14 +131,14 @@ export function sparkHeadSpec({
   // A transfer to the Spark WETH gateway is a withdrawal to ETH (the gateway
   // withdraws from the Pool and sends ETH on in the same transaction); one to
   // the Spark treasury inside a liquidation is its fee. Each row names itself so.
-  const viaGateway = !feeOf && isGatewayWithdrawal(ctx);
+  const viaGateway = !isFee && isGatewayWithdrawal(ctx);
   // A supply, borrow or repay through the gateway names it the same way
   // (rails-ops detail-page-anatomy, "Shared row rules").
-  const gatewayAct = !feeOf && isGatewayAct(ctx);
+  const gatewayAct = !isFee && isGatewayAct(ctx);
   // A fee and a gateway withdrawal read as acts with their verbs, the amount on
   // the spine's outgoing flank; only a plain transfer is a custody move.
-  const isTransferRow = !feeOf && !viaGateway && (transferOut || ctx.eventType === "transfer_in");
-  const label = sparkRowLabel(ctx, actionLabel, feeOf);
+  const isTransferRow = !isFee && !viaGateway && (transferOut || ctx.eventType === "transfer_in");
+  const label = sparkRowLabel(ctx, actionLabel, isFee);
   const named = getProtocolContract(ctx.counterparty, MAINNET_CHAIN_ID);
   const party = gatewayAct
     ? {
@@ -153,15 +152,15 @@ export function sparkHeadSpec({
       ? {
           prefix: viaGateway ? "as ETH via" : transferOut ? "to" : "from",
           address: ctx.counterparty,
-          name: feeOf
+          name: isFee
             ? SPARK_HEAD_WORDS.treasury
             : (named?.name ?? (viaGateway ? SPARK_HEAD_WORDS.gatewayName : undefined)),
-          icon: feeOf
+          icon: isFee
             ? protocolIconSrc("spark")
             : named?.protocolIcon
               ? protocolIconSrc(named.protocolIcon)
               : undefined,
-          glyph: feeOf ? undefined : named?.protocolGlyph,
+          glyph: isFee ? undefined : named?.protocolGlyph,
           prov: transferCounterpartyProv(transferOut ? "out" : "in", coords, ctx.counterparty),
           ens: true,
         }
@@ -184,7 +183,7 @@ export function sparkHeadSpec({
         off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
-      label: aaveFamilyT1Kind({ eventType: ctx.eventType, fee: !!feeOf, gateway: viaGateway }, SPARK_HEAD_WORDS),
+      label: aaveFamilyT1Kind({ eventType: ctx.eventType, fee: isFee, gateway: viaGateway }, SPARK_HEAD_WORDS),
       critical: ctx.eventType === "liquidation",
       deltas: [],
       // A transfer's counterparty is the clause after "Transferred".

@@ -9,10 +9,10 @@ import { isGatewayWithdrawal } from "@/lib/spark/liquidation-fee";
 export const TRANSFER_LABEL = { transfer_in: "Transfer in", transfer_out: "Transfer out" } as const;
 
 /** The row's word: a liquidation fee and a gateway withdrawal name themselves;
- *  a transfer says its verb; any other row says its action label. `feeOf` is
- *  the liquidation a fee transfer belongs to. */
-export function sparkRowLabel(ctx: SparkContext, actionLabel: string, feeOf?: SparkContext): string {
-  if (feeOf) return "Liquidation protocol fee";
+ *  a transfer says its verb; any other row says its action label. `isFee`: the
+ *  transfer is a liquidation's fee. */
+export function sparkRowLabel(ctx: SparkContext, actionLabel: string, isFee: boolean): string {
+  if (isFee) return "Liquidation protocol fee";
   if (isGatewayWithdrawal(ctx)) return "Withdraw";
   if (ctx.eventType === "transfer_out" || ctx.eventType === "transfer_in") return TRANSFER_LABEL[ctx.eventType];
   return actionLabel;

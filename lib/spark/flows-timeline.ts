@@ -99,7 +99,11 @@ export function sparkEventLegs(ev: BaseActivityEvent, liqTxs: Set<string | undef
   const address = flow.token;
   const px = ctx.price?.usd;
   const counterparty = ctx.counterparty?.toLowerCase();
-  if (ctx.eventType === "transfer_out" && counterparty === SPARK_TREASURY && liqTxs.has(ev.txHash?.toLowerCase())) {
+  if (
+    ctx.eventType === "transfer_out" &&
+    counterparty === SPARK_TREASURY &&
+    (ctx.liquidationFee || liqTxs.has(ev.txHash?.toLowerCase()))
+  ) {
     out.push({ symbol, address, leg: "liquidatedCollateral", amount: mag, price: px, treasuryFee: true });
     return out;
   }
