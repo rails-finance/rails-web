@@ -108,7 +108,7 @@ export function LiquityV1DepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
-          words: NOTES.netSince,
+          words: priceStale ? NOTES.netSinceStored : NOTES.netSince,
           summary: `Change in USD since the last event — the ETH paid in since the last event at the PriceFeed, less the LUSD burned, LUSD counted at $1, ${atHead}. The LQTY accrued is not valued. The depositor did nothing inside this window.`,
           formula: "ETH paid in, in USD − LUSD burned",
           inputs: [
