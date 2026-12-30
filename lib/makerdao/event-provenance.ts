@@ -1168,17 +1168,17 @@ export const auctionProv = (
       formula: "lot − lot left",
     },
     raised: {
-      summary: `DAI the buyers paid — the sum of every Take's owe${where}.`,
+      summary: `DAI the buyers paid, over every purchase in the auction${where}.`,
       via: "Σ Take.owe ÷ 10^45",
       formula: "Σ owe",
     },
     leftover: {
-      summary: `Collateral credited to the vault. The lot left when a Take covered the whole tab${where}; the Clipper credits it to the vault's address as unlocked collateral (vat.flux to its gem).`,
-      via: "last Take.lot where Take.tab = 0",
+      summary: `Collateral credited to the vault. What was left when a purchase covered the whole debt and penalty${where}, credited to the vault's address as unlocked collateral.`,
+      via: "last Take.lot where Take.tab = 0 · vat.flux to the vault's gem",
     },
     "leftover relocked": {
-      summary: `Collateral left after the auction. The lot left when a Take covered the whole tab${where}, before the LockStake Engine takes its exit fee and locks the rest in the vault (onRemove).`,
-      via: "last Take.lot where Take.tab = 0",
+      summary: `Collateral left after the auction. What was left when a purchase covered the whole debt and penalty${where}, before the LockStake Engine takes its exit fee and locks the rest in the vault.`,
+      via: "last Take.lot where Take.tab = 0 · LockstakeEngine.onRemove",
     },
     shortfall: {
       summary: `The part of the debt and penalty the auction did not raise — the tab left when the lot ran out${where}.`,

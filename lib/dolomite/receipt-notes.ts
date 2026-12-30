@@ -83,7 +83,7 @@ export const DOLOMITE_POSITION_NOTES = note({
     says: "What this supply earns over a year at the present rate, with no interest on the interest.",
   },
   margin: {
-    says: "What the account's supplies are worth as a share of what it owes, after Dolomite's risk adjustments. At the liquidation line, the account can be liquidated.",
+    says: "What the account's supplies are worth as a share of what it owes, after Dolomite's risk adjustments. Below the liquidation line, the account can be liquidated.",
   },
   line: {
     says: "The least the account's supplies may be worth as a share of what it owes. Below it, the account can be liquidated.",
@@ -113,7 +113,7 @@ export const DOLOMITE_POSITION_NOTES = note({
 /** The core's terms, as governance changed them. */
 export const DOLOMITE_SETTING_NOTES = note({
   premium: {
-    says: "How much this asset raises the least cover an account must keep, from this change until the next.",
+    says: "How much this asset raises an account's liquidation line, from this change until the next.",
   },
   ratio: {
     says: "How much more an account's supplies must be worth than what it owes, before any asset raises it, from this change until the next.",
@@ -143,7 +143,7 @@ export const DOLOMITE_MARKET_NOTES = note({
   supplyRate: {
     says: "What supplying this asset pays over a year at the present rate, with no interest on the interest.",
   },
-  marginPremium: { says: "How much this asset raises the least cover an account must keep." },
+  marginPremium: { says: "How much this asset raises an account's liquidation line." },
   spreadPremium: { says: "How much this asset raises the extra collateral a liquidator is due." },
   minimum: {
     says: "The least a supply of this asset may be worth as a share of the debt it backs. Below it, the account can be liquidated.",
