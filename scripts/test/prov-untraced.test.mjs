@@ -313,3 +313,14 @@ test("a Trove's place in the redemption queue states how many Troves it adds", (
   }
   assert.equal(Q.troveDebtInFrontProv("WETH", null).inputs[0].value, "—");
 });
+
+test("a remainder of tokens that moved names no price, and does not say that none moved", () => {
+  const unit = { symbol: "ZCHF", scale: 6 };
+  const of = { held: 5e6, lines: [{ label: "Deposited", dollars: 4e6 }] };
+  const note = "WETH the position's balance gained or lost with no MintingUpdate recording it";
+  const moved = F.flowRemainderProv("Moved without a ledger row", "collateral", "now", note, undefined, of, unit, true);
+  assert.doesNotMatch(moved.summary, /oracle|price|No token moved/);
+  assert.match(moved.summary, /no MintingUpdate recording it/);
+  const usd = F.flowRemainderProv("Market move and interest", "collateral", "now", undefined, undefined, of);
+  assert.match(usd.summary, /oracle price at its block.*No token moved\.$/);
+});

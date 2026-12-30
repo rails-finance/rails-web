@@ -52,6 +52,7 @@ const input = ({ open, now, behind, nowSec }: Opts): TokenFlowsInput => ({
   label: "LUSD deposit",
   heldBasis: "the deposit recorded at its last event; the pool records a deposit only then.",
   rest: "Used since the last event",
+  restNote: "the LUSD liquidations used since the last event",
   buckets: BUCKETS,
   open,
   nowSec,

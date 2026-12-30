@@ -472,6 +472,7 @@ export function pwnFlowWords(
       collateral: `${collSymbol} that moved with no loan row recording it`,
       debt: "the interest built on the principal since the loan's last event, by the contract's sum",
     },
+    restMoves: { collateral: true },
     basis: {
       collateral: `Every figure is in ${collSymbol}, the loan's collateral; PWN has no price oracle, so nothing values it in ${creditSymbol}.`,
       debt: `Every figure is in ${creditSymbol}, the loan's credit.`,

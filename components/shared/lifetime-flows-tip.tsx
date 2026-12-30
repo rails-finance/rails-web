@@ -695,6 +695,7 @@ function SideSumTable({
           seg.market,
           { held: sum.total.dollars, lines: sum.lines.filter((l) => l.kind !== "rest") },
           unit,
+          seg.moves,
         )
       : kind === "opening"
         ? flowOpeningProv(seg, said, unit)

@@ -549,7 +549,7 @@ function segmentProv(
       summary: s.key.endsWith("-interest")
         ? `${s.label}. Over the position's whole life, as the Explanation states it.`
         : s.note
-          ? `${s.label} at ${when}. The bar's length less the sources beside it: ${s.note}. No token moved.`
+          ? `${s.label} at ${when}. The bar's length less the sources beside it: ${s.note}.${s.moves ? "" : " No token moved."}`
           : `${s.label} at ${when}. The bar's length less the sources beside it; what prices and interest added to what came in. No token moved.`,
       ...(s.key.endsWith("-interest")
         ? {}
@@ -599,13 +599,15 @@ export function flowRemainderProv(
   /** What is held or owed, and the lines it is taken from, as printed. */
   of?: { held: number; lines: readonly { label: string; dollars: number }[] },
   unit?: FlowUnit,
+  /** The item is tokens that moved (`FlowSegment.moves`). */
+  moves?: boolean,
 ): Provenance {
   if (market) return marketMoveProv(label, side, when === "now" ? "now" : `at ${when}`, market);
   const held = side === "collateral" ? "held" : "owed";
   const holds = note ? `It is ${note}` : "It holds price changes and interest together";
   return {
     kind: "chain-derived",
-    summary: `${label} ${when === "now" ? "now" : `at ${when}`}. The remainder; what the position has ${held} ${when === "now" ? "now" : "at that date"} less every other flow, each valued at the oracle price at its block. ${holds}. No token moved.`,
+    summary: `${label} ${when === "now" ? "now" : `at ${when}`}. The remainder; what the position has ${held} ${when === "now" ? "now" : "at that date"} less every other flow, each ${unit ? `in ${unit.symbol}` : "valued at the oracle price at its block"}. ${holds}.${moves ? "" : " No token moved."}`,
     formula: `${held} − flows`,
     inputs: [
       operand(held, of && wholeUsd(of.held, unit)),

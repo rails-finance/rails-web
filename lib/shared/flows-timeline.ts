@@ -685,6 +685,9 @@ export interface FlowWords {
   /** What each side's balancing item holds, the clause the segment panel
    *  and the receipt close its basis line with. */
   restNote?: Partial<Record<FlowSide, string>>;
+  /** Sides whose balancing item is tokens that moved, with no event of the
+   *  position's that says so: its receipt names no price. */
+  restMoves?: Partial<Record<FlowSide, true>>;
   /** The panel's basis line for a side, where it is not "Each flow is
    *  valued at the price on its own day." */
   basis?: Partial<Record<FlowSide, string>>;
@@ -932,6 +935,8 @@ export interface FlowSegment {
   signed?: boolean;
   /** A balancing item: what it holds, for the basis line and its receipt. */
   note?: string;
+  /** A balancing item of tokens that moved (`FlowWords.restMoves`). */
+  moves?: true;
   /** The basis line's opening sentence for the side, and (on the held
    *  segment) how the held figure is valued between events. */
   basis?: string;
@@ -2020,7 +2025,7 @@ function rowAt(m: FlowModel, stop: number): number {
 function sourcesFor(
   exact: FlowSegment[],
   total: number,
-  balancing: { key: string; label: string; value: number; signed?: boolean; note?: string; basis?: string },
+  balancing: Pick<FlowSegment, "key" | "label" | "value" | "signed" | "note" | "moves" | "basis">,
 ): FlowSegment[] {
   let left = Math.max(0, total);
   const out: FlowSegment[] = [];
@@ -2333,6 +2338,7 @@ function sideState(
   const named = m.words.restBySide?.[side];
   const words = {
     ...(m.words.restNote?.[side] ? { note: m.words.restNote[side] } : {}),
+    ...(m.words.restMoves?.[side] ? { moves: true as const } : {}),
     ...(m.words.basis?.[side] ? { basis: m.words.basis[side] } : {}),
   };
   const balancing = oneRest

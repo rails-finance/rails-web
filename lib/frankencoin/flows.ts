@@ -679,6 +679,7 @@ export function frankencoinFlowWords(collSymbol: string): NonNullable<FlowTimeli
       collateral: `${collSymbol} the position's balance gained or lost with no MintingUpdate recording it`,
       debt: "a change in the debt no MintingUpdate records",
     },
+    restMoves: { collateral: true, debt: true },
     basis: {
       collateral: `Every figure is in ${collSymbol}, the position's collateral; Frankencoin has no price oracle, so nothing values it in ZCHF.`,
       debt: "Every figure is in ZCHF, the debt's gross amount.",

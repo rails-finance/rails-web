@@ -116,3 +116,22 @@ test("a deposit's life runs from its last opening to its emptying", () => {
   assert.deepEqual(depositLife([ev(0, 5, 10), ev(5, 0, 20), ev(0, 7, 30)]), { from: 30, to: null, again: true });
   assert.equal(depositLife([ev(5, 8, 10)]), null);
 });
+
+test("the collateral waiting for the depositor is held, and never owed", async () => {
+  const { stateAt, wordSide } = await import("../../lib/shared/flows-timeline.ts");
+  const { flowSegmentProv, flowRemainderProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
+  const { spokenSide, sumBasis } = await import("../../lib/shared/flows-sum.ts");
+  const m = buildFlowModel(page("open").flows.timeline, null);
+  const st = stateAt(m, m.liveStop).debt;
+  const side = wordSide(m, "debt");
+  assert.equal(st.bar[0].label, "Held");
+  const rest = st.sources.find((x) => x.fill === "estimate");
+  const said = [
+    flowSegmentProv(st.bar[0], side, "now", true, m.daily, m.sideUnits.debt).summary,
+    flowRemainderProv(rest.label, side, "now", rest.note, undefined, undefined, m.sideUnits.debt, rest.moves).summary,
+    spokenSide(st, side, m.labels.debt, "Held", m.sideUnits.debt),
+    sumBasis(st, rest.label, "held", "now"),
+  ];
+  for (const x of said) assert.doesNotMatch(x, /owed|repaid|oracle|No token moved/, x);
+  assert.match(said[1], /liquidations paid in since the last event/);
+});

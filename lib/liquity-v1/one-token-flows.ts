@@ -55,6 +55,8 @@ export interface TokenFlowsInput {
   heldBasis: string;
   /** What `pending` is, for its tip. */
   rest?: string;
+  /** What `rest` holds, for the sum's words and its receipt. */
+  restNote?: string;
   /** The Totals' word for what came in (`FlowWords.inflow`). */
   inflow?: string;
   buckets: FlowBucket[];
@@ -218,7 +220,13 @@ function tokenTimeline(
     words: {
       held: "Held",
       ...(o.inflow ? { inflow: o.inflow } : {}),
-      ...(o.rest ? { restBySide: { collateral: o.rest } } : {}),
+      ...(o.rest
+        ? {
+            restBySide: { collateral: o.rest },
+            ...(o.restNote ? { restNote: { collateral: o.restNote } } : {}),
+            restMoves: { collateral: true as const },
+          }
+        : {}),
       basis: { collateral: `Every figure is in ${o.symbol}.`, debt: "" },
       heldBasis: { collateral: o.heldBasis, debt: "" },
       moment: { tokensOnly: ["collateral"] },

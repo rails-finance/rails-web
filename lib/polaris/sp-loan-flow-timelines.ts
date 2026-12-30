@@ -269,6 +269,11 @@ function depositTimeline(
         collateral: "Burned since the last deposit, withdrawal or claim",
         debt: "Paid in since the last deposit, withdrawal or claim",
       },
+      restNote: {
+        collateral: `the ${s} liquidations burned since the last deposit, withdrawal or claim`,
+        debt: "the pETH liquidations paid in since the last deposit, withdrawal or claim",
+      },
+      restMoves: { collateral: true, debt: true },
       basis: {
         collateral: `Every figure is in ${s}, the pool's stablecoin.`,
         debt: `Every figure is in pETH. Nothing prices pETH in ${s} here.`,
