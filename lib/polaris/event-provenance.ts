@@ -569,8 +569,8 @@ export const crAtEventProv = (
     priceInDebt: string;
     newDebt: string;
     mcrPct: string;
-    /** Why there is no ratio: nothing owed, or no price read. */
-    unread?: "debt" | "price";
+    /** Why there is no ratio: nothing owed, no price read, or no collateral or debt read. */
+    unread?: "debt" | "price" | "figures";
   },
 ): Provenance => {
   const stable = stableOf(coords.market);
@@ -584,7 +584,9 @@ export const crAtEventProv = (
         ? POLARIS_EVENT_NOTES.noDebt
         : vals.unread === "price"
           ? POLARIS_EVENT_NOTES.noPrice
-          : POLARIS_EVENT_NOTES.ratio,
+          : vals.unread === "figures"
+            ? POLARIS_EVENT_NOTES.noFigures
+            : POLARIS_EVENT_NOTES.ratio,
     summary: `Collateral ratio at this event — the position's resulting collateral, valued at the market's own feed price as this block closed, over its resulting debt. The event has just written the pending interest and peg stability module (PSM) share in, so the two figures are the position's own at that moment; the price is the feed's end-of-block value, which can differ slightly from the one this transaction saw. The market's minimum is ${vals.mcrPct}, the liquidation line in every mode.`,
     contract: managerContract(d, coords),
     via: `CDPUpdated._newColl × polaris_oracle_at_block.previewPrice() ÷ CDPUpdated._newDebt${atBlock(coords)}`,
@@ -943,7 +945,7 @@ export const atBlockPriceProv = (
           : `Re-run previewPrice() on the ${stable} price feed.`,
     },
     words: POLARIS_EVENT_NOTES.price,
-    summary: `pETH priced in ${stable} at the end of this event's block — the ${stable} price feed's own \`previewPrice()\`, read at that block by the oracle-at-block lane. It is the feed value the block closed with, not necessarily the value the row's own transaction saw: a bonding-curve trade later in the same block, or inside the row's own transaction, moves the feed after the read. On the mint and redemption logs of the peg stability module (PSM), which state the price they used, the two agree exactly on about nine blocks in ten; where they differ the gap is typically around a hundredth of a percent and at most 1.7% on the blocks measured.${identity}`,
+    summary: `pETH priced in ${stable} at the end of this event's block — the ${stable} price feed's \`previewPrice()\`, read at that block. This event's transaction may have seen a slightly different price: a bonding-curve trade in the same block moves the feed. On the mint and redemption logs of the peg stability module (PSM), which state the price they used, the two agree exactly on about nine blocks in ten; where they differ the gap is typically around a hundredth of a percent and at most 1.7% on the blocks measured.${identity}`,
     contract: priceFeedContract(d, market),
     via: `polaris_oracle_at_block · ${fieldSeg("previewPrice()", priceAtBlock.raw)}${atBlock(coords)}`,
     inputs: eventInputs(coords, [

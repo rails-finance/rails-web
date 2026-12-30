@@ -183,7 +183,7 @@ function otherKinds(
         },
         prov: sumProv(
           POLARIS_CDP_NOTES.walletLoans,
-          "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
+          "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed. The fee built up since then is not in it; a loan's page reads getLoanDebt at the latest block.",
           "GET /api/polaris/reserve-loans?wallet=… · Σ debt_at_index over the open rows",
           { name: "Polaris ReserveLoansManager", address: d.contracts.core.reserveLoansManager },
           "Σ ceil(shares × debt per share ÷ 1e27) over the wallet's open loans",
