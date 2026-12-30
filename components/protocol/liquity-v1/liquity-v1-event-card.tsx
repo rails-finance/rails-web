@@ -26,7 +26,11 @@ import {
   LIQUITY_V1_ADDRESSES,
 } from "@/lib/liquity-v1/asset-catalog";
 import { LIQUITY_V1_RESERVE, drawOf, redemptionSplit } from "@/lib/liquity-v1/event-figures";
-import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
+import {
+  useLiquityV1EventReadState,
+  useLiquityV1LiquidationSplit,
+  useLiquityV1Surplus,
+} from "@/lib/liquity-v1/use-event-read";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import { LiquityLedgerProvider } from "@/components/protocol/liquity-family/liquity-ledger";
 
@@ -89,6 +93,9 @@ export function LiquityV1EventCard({
   const surplusRaw =
     useLiquityV1Surplus(fullRedemption ? event.txHash : null, fullRedemption ? event.wallet : null)?.surplusRaw ?? null;
 
+  // A liquidation's ETH, divided into what it took and what it set aside for the owner.
+  const { split: liq } = useLiquityV1LiquidationSplit(ctx, event.txHash, event.wallet);
+
   // direction "right" = token moves toward the protocol (collateral deposit / debt
   // repay), "left" = toward the wallet (collateral withdraw / debt draw).
   //
@@ -128,7 +135,7 @@ export function LiquityV1EventCard({
     ? {
         icon: "warning",
         warningTone: isLiq ? "critical" : "caution",
-        warningLegs: liquityV1Legs(ctx, coords, surplusRaw),
+        warningLegs: liquityV1Legs(ctx, coords, surplusRaw, liq),
         isLast: !!isLast,
       }
     : { tokens: tokens && tokens.length > 0 ? tokens : undefined, isLast: !!isLast };
@@ -175,6 +182,7 @@ export function LiquityV1EventCard({
       surplusClaimed,
       surplusRaw,
       read,
+      liq,
     }),
     caption: page ? event.actionLabel : liquityV1T1Caption(liquityV1T1Words(ctx, { surplusClaimed, surplusRaw })),
     // Collateral, Debt and Collateral ratio; V1 has no interest rate. The

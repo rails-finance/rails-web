@@ -16,6 +16,7 @@
 // redeemer, over the whole transaction.
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
+import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact, numberText } from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
@@ -28,6 +29,10 @@ export const LIQUITY_V1_MIN_DEBT = 2000;
  *  flows both name it. One place, so the two change together. */
 export const LIQUIDATION_COLL_VERB = "Seized";
 export const LIQUIDATION_DEBT_VERB = "Cleared";
+/** The collateral a liquidation set aside for the owner. */
+export const LIQUIDATION_SURPLUS_WORD = "Surplus";
+/** The collateral of a liquidation whose surplus was not read. */
+export const LIQUIDATION_LEFT_WORDS = "Left the Trove";
 /** A figure below this reads as zero. */
 const EPS = 1e-9;
 
@@ -96,6 +101,31 @@ export interface LiquityV1RedemptionSplit {
   ethToRedeemerExact: string | null;
 }
 
+/** A liquidation under this ratio leaves nothing. The 110% cap less a point: the
+ *  row's price is the block's last, and its debt and collateral can miss a
+ *  redistribution the contract counted. */
+export const NOTHING_LEFT_UNDER = 1.09;
+
+/** What a liquidation took of the Trove's ETH, and what it set aside for the
+ *  owner. Recovery Mode liquidates a Trove above 110% for collateral worth 110%
+ *  of its debt (TroveManager._getCappedOffsetVals); the CollSurplusPool holds
+ *  the rest. */
+export interface LiquityV1LiquidationSplit {
+  /** "whole": it took everything. "split": part was set aside. "unread": how
+   *  much was set aside was not read, and `taken` is all that left the Trove. */
+  state: "whole" | "split" | "unread";
+  /** `taken`'s name: "Seized", or "Left the Trove" while unread. */
+  label: string;
+  taken: number;
+  takenExact: string;
+  /** Zero unless "split". */
+  surplus: number;
+  surplusExact: string;
+  /** Where a split's surplus is read: the CollSurplusPool's credit, or this
+   *  Trove's share of the transaction's receipt. */
+  from: "pool" | "receipt" | null;
+}
+
 /** A decimal string's magnitude: its sign dropped. */
 const magnitude = (s?: string | null): string => (s ?? "").trim().replace(/^[-+\u2212]/, "");
 
@@ -149,6 +179,52 @@ export function drawOf(ctx: LiquityV1Context, read?: LiquityV1DrawRead | null): 
  *  lands. The head, the notes and the sheet key on this. */
 export function surplusValue(split: LiquityV1RedemptionSplit): string {
   return exactAbs(split.ethSurplusExact, split.ethSurplus);
+}
+
+/** How a liquidation's collateral divides; null on any other event. The surplus
+ *  is a logged figure alone: `credit`, the CollSurplusPool's credit to the owner
+ *  in wei ("0" where the read found none, null where it was not read), else the
+ *  receipt's, which the row can carry. A receipt that states the transaction's
+ *  totals settles it only where they are zero. With neither, a ratio under
+ *  `NOTHING_LEFT_UNDER` says that nothing was left. */
+export function liquidationSplit(
+  ctx: LiquityV1Context,
+  credit?: string | null,
+  read: Pick<LiquityV1EventRead, "liquidation" | "priceUsd"> | null | undefined = ctx.eventRead,
+): LiquityV1LiquidationSplit | null {
+  if (ctx.eventType !== "liquidation") return null;
+  const s = sidesOf(ctx);
+  const all = {
+    label: LIQUIDATION_COLL_VERB,
+    taken: Math.abs(s.collDelta),
+    takenExact: magnitude(ctx.collDelta),
+    surplus: 0,
+    surplusExact: "0",
+    from: null,
+  };
+  const route = read?.liquidation;
+  const left =
+    credit && /^\d+$/.test(credit)
+      ? { exact: formatUnitsExact(credit, 18), from: "pool" as const }
+      : route && (route.share === "trove" || Number(route.surplusEth) === 0)
+        ? { exact: route.surplusEth, from: "receipt" as const }
+        : null;
+  if (left && Number(left.exact) === 0) return { state: "whole", ...all };
+  const taken = left && decimalSub(all.takenExact, left.exact);
+  if (left && taken && !taken.startsWith("-"))
+    return {
+      state: "split",
+      ...all,
+      taken: Number(taken),
+      takenExact: taken,
+      surplus: Number(left.exact),
+      surplusExact: left.exact,
+      from: left.from,
+    };
+  const ratio = ratioOf(s.collBefore, s.debtBefore, ctx.priceAtBlock?.usd ?? read?.priceUsd);
+  return ratio != null && ratio < NOTHING_LEFT_UNDER
+    ? { state: "whole", ...all }
+    : { state: "unread", ...all, label: LIQUIDATION_LEFT_WORDS };
 }
 
 /** How a redemption's collateral and debt divide; null when the row carries

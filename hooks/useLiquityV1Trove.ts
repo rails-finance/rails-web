@@ -223,7 +223,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     (lastType === "liquidation" || (lastType === "redemption" && Number(lastRow.context.data.debtAfter) <= 1e-9))
       ? lastRow.txHash
       : null;
-  const { surplus, failed: surplusFailed } = useLiquityV1SurplusState(closingTx, wallet);
+  const { surplus, credit, failed: surplusFailed } = useLiquityV1SurplusState(closingTx, wallet);
   // The closing receipt says whether ETH was left where the pool's read failed.
   const receiptTx = surplusFailed && lastType === "liquidation" ? (closingTx ?? undefined) : undefined;
   const { read: closingReceipt, pending: receiptPending } = useLiquityV1EventReadState(receiptTx, wallet);
@@ -428,6 +428,9 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     fetchAllHistory,
     closingTx,
     surplus,
+    /** What the closing transaction credited the owner in wei, "0" where nothing;
+     *  null where it was not read. */
+    credit,
     /** What was left over, where the pool's read failed. */
     surplusUnread,
     claimRow,

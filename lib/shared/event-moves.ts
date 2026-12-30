@@ -10,6 +10,7 @@
 import type { AssetFlow, BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event, isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import { unreadToken } from "@/lib/shared/decimals-unread";
+import { liquidationSplit } from "@/lib/liquity-v1/event-figures";
 import { convertedTakenOf } from "@/lib/llamalend/event-figures";
 import { formatUnitsExact, shiftDecimal } from "@/lib/utils/format";
 
@@ -21,6 +22,8 @@ export const TAKEN_WORDS = {
   writtenOff: "of debt written off",
   settled: "taken in settlement",
   byLender: "taken by the lender",
+  surplus: "set aside for the owner",
+  left: "left the position",
 } as const;
 
 export interface EventMove {
@@ -169,7 +172,18 @@ function statedMoves(e: BaseActivityEvent): EventMove[] {
   if (isLiquityV1Event(e)) {
     const words = takenBy(e)?.words;
     const d = e.context.data;
-    return words ? [...move("ETH", d.collDelta, words.collateral), ...move("LUSD", d.debtDelta, words.debt)] : [];
+    if (!words) return [];
+    // A liquidation's ETH divides between what it took and what stayed the owner's.
+    const liq = liquidationSplit(d);
+    return [
+      ...(liq
+        ? [
+            ...move("ETH", liq.takenExact, liq.state === "unread" ? TAKEN_WORDS.left : words.collateral),
+            ...move("ETH", liq.surplusExact, TAKEN_WORDS.surplus),
+          ]
+        : move("ETH", d.collDelta, words.collateral)),
+      ...move("LUSD", d.debtDelta, words.debt),
+    ];
   }
   return [];
 }

@@ -177,7 +177,23 @@ export const V1_EVENT_NOTES = note({
     says: "How much more the Trove's collateral was worth than its debt, as a share of that debt. Below zero, the collateral was worth less.",
   },
   overDebtCapped: {
-    says: "How much more the Trove's collateral was worth than its debt, as a share of that debt. The liquidation took only part of the collateral and set the rest aside for the owner.",
+    says: "How much more the collateral the liquidation took was worth than the debt it cleared, as a share of that debt. The rest of the Trove's collateral was set aside for the owner.",
+  },
+  overDebtUnread: {
+    says: "How much more the collateral the liquidation took was worth than the debt it cleared. How much was set aside for the owner was not read.",
+  },
+  liquidationTakenWhole: { says: "The ETH the liquidation took: all that the Trove held." },
+  liquidationTaken: {
+    says: "The ETH the liquidation took: what the Trove held, less the part set aside for its owner.",
+  },
+  liquidationLeftUnread: {
+    says: "The ETH that left the Trove as it was liquidated. How much was set aside for the owner was not read.",
+  },
+  seizedUsd: {
+    says: "What the collateral the liquidation took was worth at the price Liquity had stored for it at the end of this event's block.",
+  },
+  seizedUnread: {
+    says: "What the collateral the liquidation took was worth. How much was set aside for the owner was not read.",
   },
   leftAfterLiquidation: { says: "The ETH the liquidation left over, set aside for the owner to claim." },
   redemptionsNet: {
