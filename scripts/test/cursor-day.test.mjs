@@ -110,7 +110,7 @@ for (const [name, browser] of BROWSERS)
     test(
       `${name}, ${is}: the date, the chart's day and its price's are one, wherever the mouse is let go`,
       { skip: browser ? false : "the browser did not start" },
-      async () => {
+      async (t) => {
         const { ctx, page, life } = await mount(browser, { days, pane: true });
         await page.evaluate(() => window.t.tab("chart"));
         const box = await chartBox(page, FLOWS);
@@ -135,6 +135,9 @@ for (const [name, browser] of BROWSERS)
           await dragTo(page, y, last, box.x + px);
           last = box.x + px;
           const now = await look(page);
+          t.diagnostic(
+            `let go at ${px}: date ${now.dates.flows}, chart ${stampOf(now.day)}, price ${stampOf(now.priceDay)}`,
+          );
           if (dateOf(now.dates.flows) !== stampOf(now.day) || now.priceDay !== now.day)
             wrong.push(
               `at ${px}: ${now.dates.flows}, the chart ${stampOf(now.day)}, the price ${stampOf(now.priceDay)}`,
@@ -166,25 +169,54 @@ for (const [name, browser] of BROWSERS) {
     ["total", PACE],
     ["reached", REACH],
   ])
-    test(`${name}: the market-wide chart beside a pane (${market}) has the day it was dragged to`, opts, async () => {
-      const { ctx, page, life } = await mount(browser, { days: 617, pane: true, market });
-      await page.evaluate(() => window.t.tab("activity"));
-      const at = await chartBox(page, box);
-      const y = at.y + at.height / 2;
-      const wrong = [];
-      let last = at.x + 200;
-      for (const px of [90, 91, 92, 93, 170, 255, 301, 302, 303, 304, 380]) {
-        await clear(page);
-        await dragTo(page, y, last, at.x + px);
-        last = at.x + px;
-        const now = await look(page);
-        if (now.marketDay == null || now.dates.market !== stampOf(now.marketDay))
-          wrong.push(`at ${px}: ${now.dates.market}, its figures ${now.marketDay && stampOf(now.marketDay)}`);
-      }
-      assert.deepEqual(wrong, []);
-      assert.ok(life.today - life.first === 616);
-      await ctx.close();
-    });
+    for (const days of [617, 4])
+      test(
+        `${name}: the market-wide chart beside a pane (${market}), a life of ${days} days: the press, the date and the figures are one day`,
+        opts,
+        async (t) => {
+          const { ctx, page, life } = await mount(browser, { days, pane: true, market });
+          await page.evaluate(() => window.t.tab("activity"));
+          await chartBox(page, box);
+          // The plot, clear of the axes either side of it.
+          const plot = await page.evaluate((sel) => {
+            const wide = [...document.querySelectorAll(`${sel} canvas`)].map((c) => c.getBoundingClientRect());
+            const { x, y, width, height } = wide.reduce((a, r) => (r.width > a.width ? r : a));
+            return { x, y, width, height };
+          }, box);
+          const y = plot.y + plot.height / 2;
+          const [readings, wrong, met] = [[], [], []];
+          const check = async (how, px) => {
+            const now = await look(page);
+            const [day, date] = [now.marketDay && stampOf(now.marketDay), now.dates.market];
+            met.push(now.marketDay);
+            readings.push(`${how} ${px}: date ${date}, figures ${day}`);
+            if (day == null || date !== day) wrong.push(readings.at(-1));
+            if (now.marketDay < life.first || now.marketDay > life.today)
+              wrong.push(`${how} ${px}: outside the life, ${day}`);
+          };
+          let last = plot.x + 200;
+          for (const px of [1, 60, 61, 62, 63, 170, 255, 301, 302, 303, 304, 380, plot.width - 2]) {
+            await clear(page);
+            await dragTo(page, y, last, plot.x + px);
+            last = plot.x + px;
+            await check("dragged to", px);
+          }
+          assert.deepEqual([met[0], met.at(-1)], [life.first, life.today], "the first and last days at the ends");
+          for (const px of [plot.width - 2, 63, 256, 1]) {
+            await clear(page);
+            await page.mouse.click(plot.x + px, y);
+            await page.waitForTimeout(500);
+            await check("pressed at", px);
+          }
+          assert.deepEqual(
+            met.slice(-4).filter((_, i) => i === 0 || i === 3),
+            [life.today, life.first],
+          );
+          readings.forEach((r) => t.diagnostic(r));
+          assert.deepEqual(wrong, []);
+          await ctx.close();
+        },
+      );
 
   test(`${name}: two charts on one axis give one date, whichever the mouse is over`, opts, async () => {
     const { ctx, page } = await mount(browser, { days: 617, pane: false, market: "total" });

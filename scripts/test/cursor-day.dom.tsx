@@ -55,7 +55,7 @@ function List({ events }: { events: number[] }) {
   mount({ days, pane: beside, market }: { days: number; pane: boolean; market?: "total" | "reached" }) {
     const today = FIRST + days - 1;
     const every = Array.from({ length: days }, (_, i) => FIRST + i);
-    const held = [FIRST, FIRST + Math.floor(days / 2), today - 3];
+    const held = [...new Set([FIRST, FIRST + Math.floor(days / 2), Math.max(FIRST, today - 3)])].sort((a, b) => a - b);
     const activity: ProtocolActivity = {
       days: every.map((day) => ({ day, amount: 100 + (day % 7), count: 1 })),
       from: FIRST,
