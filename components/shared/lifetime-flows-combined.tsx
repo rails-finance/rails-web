@@ -1619,6 +1619,7 @@ export function CombinedFlows({
   );
   const eventDay = paneAt && Math.min(Math.floor(paneAt.to / 86_400), today);
   const away = eventDay != null && eventDay !== curDay && eventDay >= startDay;
+  const priceWord = readWord ?? (eventDay != null && eventDay !== curDay ? cursorWord : null);
   // Protocol activity: its own chart on the chart's time axis, while the
   // charts are shown.
   const placeLine = split ? (
@@ -1642,6 +1643,7 @@ export function CombinedFlows({
       }
       away={away}
       chartShows={noClose ?? (readWord && chartShows(readWord))}
+      priceShows={priceWord && chartShows(priceWord)}
       chartsMark={over && !priceOnly && !readHead.isLive && oldPriceAt(model, read.stop) ? oldPrice : null}
       steps={steps}
     />
