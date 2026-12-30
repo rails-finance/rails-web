@@ -20,15 +20,15 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
     const { page } = await openPage(browser, { html, js, json: {} });
     const asked = [];
     await page.route("**/api/chain/wallet/**", (r) => {
-      const [, digit, part] = new URL(r.request().url()).pathname.match(/wallet\/0x(\w)\w+\/(\w+)$/);
+      const [, digit, next, part] = new URL(r.request().url()).pathname.match(/wallet\/0x(\w)(\w)\w+\/(\w+)$/);
       asked.push(`${digit} ${part}`);
-      // A wallet whose address starts with 0 has trades and no Pendle position.
-      const trader = digit === "0";
+      // A wallet whose address starts with 0 has no Pendle position. It has trades, save at 00.
+      const trader = digit === "0" && next !== "0";
       const cow = { id: "cow", name: "CoW", href: `/ethereum/cow/${wallet("0")}`, words: "3 trades", open: false };
       return r.fulfill({
         json:
           part === "pendle"
-            ? { open: trader ? 0 : 1, failed: false }
+            ? { open: digit === "0" ? 0 : 1, failed: false }
             : { rows: trader ? [cow] : [], unread: [], notRead: [] },
       });
     });
@@ -237,7 +237,14 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
         }
     });
 
-    await t.test("hidden testnet positions are said to be hidden", async () => {
+    await t.test("hidden testnet positions are said to be hidden, on one protocol's page too", async () => {
+      const read = { protocol: "liquity-v2", chosen: {}, held: HELD };
+      await open("trades", { wallet: "0", asks: true, testnet: true, read });
+      assert.equal(await page.locator("[data-wallet-protocol-heading]").count(), 1);
+      await settled();
+      assert.deepEqual(await rows(), []);
+      assert.match(await says(), /Positions 1 Sepolia position is hidden while Include testnets is off\./);
+      await shut();
       await open("pendle", { wallet: "d", pendle: { open: 0, failed: false }, testnet: true });
       await settled();
       assert.match(await says(), /hidden while Include testnets is off\./);
