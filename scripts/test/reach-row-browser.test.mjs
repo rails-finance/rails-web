@@ -1,11 +1,11 @@
-// reachRow (scripts/verify/lib/reach-row.mjs) in a real browser, on a small
+// reachRow and readBack (scripts/verify/lib/reach-row.mjs) in a real browser, on a small
 // page that stands in for a timeline: a gap that reads forty rows a press and
 // a closed group. Nothing leaves the page.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { reachRow } from "../verify/lib/reach-row.mjs";
+import { reachRow, readBack } from "../verify/lib/reach-row.mjs";
 
 /** Rows 61 to 100, a group of 11 to 15 inside the first forty, the rest under
  *  a gap; `fails` answers every read with a failure. */
@@ -74,5 +74,32 @@ test("a gap whose events can still come is waited for, and named where they do n
     await landing.setContent(PAGE(false, stands));
     await landing.evaluate(() => void setTimeout(() => ((lo = 21), draw()), 200));
     assert.equal(await reachRow(landing, "e30", 30, { timeout: 5000 }), true, stands);
+  }
+});
+
+test("readBack reads on to a row, and waits for a gap whose events can still come", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const open = async (...page) => {
+    const p = await browser.newPage();
+    await p.setContent(PAGE(...page));
+    return p;
+  };
+  const drawn = (page) => async () => (await page.locator('[data-event-id="e30"]').count()) > 0;
+  const idle = await open(false);
+  assert.deepEqual(await readBack(idle, drawn(idle)), { found: true, reads: 1, why: null });
+  const failed = await open(true);
+  assert.equal((await readBack(failed, drawn(failed))).found, false);
+  const long = await open(false, "idle");
+  assert.match((await readBack(long, drawn(long))).why, /reads no more/);
+  for (const stands of ["reading", "waiting", "later"]) {
+    const page = await open(false, stands);
+    const { found, why } = await readBack(page, drawn(page), { timeout: 600 });
+    assert.equal(found, false);
+    assert.match(why, /events 1-60 did not load in 0.6 seconds/);
+    assert.equal(why.includes(`"${stands}"`), stands !== "reading", why);
+    const landing = await open(false, stands);
+    await landing.evaluate(() => void setTimeout(() => ((lo = 21), draw()), 1200));
+    assert.equal((await readBack(landing, drawn(landing), { timeout: 5000 })).found, true, stands);
   }
 });

@@ -125,7 +125,7 @@ export async function readBack(page, drawn, { reads: most = 12, timeout = 30_000
     const stop = (why) => ({ found: false, reads: spent ? spent() - before : turn, why });
     if (!was) return stop("the list holds the whole history");
     if (was.status === "failed") return stop(`events ${was.lies} did not load`);
-    if (!was.button && was.status !== "reading") return stop("the page reads no more of a history this long");
+    if (!was.button && !STILL.includes(was.status)) return stop("the page reads no more of a history this long");
     if ((spent ? spent() - before : turn) >= most)
       return { ...stop(`events ${was.lies} are still to read`), spent: true };
     if (was.status === "idle") await gap.locator("[data-timeline-gap-read]").evaluate((b) => b.click());
@@ -136,6 +136,9 @@ export async function readBack(page, drawn, { reads: most = 12, timeout = 30_000
       now = await at();
     }
     if (now?.lies === was.lies && now.status !== "failed")
-      return stop(`events ${was.lies} did not load in ${timeout / 1000} seconds`);
+      return stop(
+        `events ${was.lies} did not load in ${timeout / 1000} seconds` +
+          (now.status === "waiting" || now.status === "later" ? `, and the gap is "${now.status}"` : ""),
+      );
   }
 }
