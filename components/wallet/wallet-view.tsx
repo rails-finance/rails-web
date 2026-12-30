@@ -538,7 +538,8 @@ export function WalletView({
   /** The wallet's CoW trades, unawaited (`readCowWallet`); W7. Null
    *  where one protocol is chosen, which is read alone. */
   cow: Promise<CowRead> | null;
-  /** The wallet's Pendle positions, unawaited (`readPendleHeld`). Null where one protocol is chosen: the panel asks for them. */
+  /** The wallet's Pendle positions, unawaited (`readPendleHeld`). Null where one
+   *  protocol is chosen: the panel asks for them. */
   pendle: Promise<PendleHeld> | null;
   /** The wallet's liquidity positions, read at visit after the page's main read and
    *  unawaited (`readWalletLiquidity`); W9. Null where one protocol is chosen. */
