@@ -235,6 +235,8 @@ export interface LlamalendBlockPlace {
   first: boolean;
 }
 
+/** `events` oldest first: the api lists a block's rows by transaction and log
+ *  index, and the page keeps that order. */
 export function llamalendBlockPlaces(
   events: readonly { id: string; blockNumber: number; context: { data: LlamalendContext } }[],
 ): Map<string, LlamalendBlockPlace> {

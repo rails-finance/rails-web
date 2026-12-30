@@ -201,7 +201,10 @@ export function useLlamalendOpened({
   amm,
   price: price0,
 }: LlamalendCellsProps & { price?: EventCardPrice }): EventCardOpened {
-  const coords: LlamalendCoords = { txHash, blockNumber, controller: ctx.controller, user: wallet };
+  const coords: LlamalendCoords = {
+    ...{ txHash, blockNumber, controller: ctx.controller, user: wallet },
+    sharedBlock: place != null && place.events > 1,
+  };
   const isLiq = ctx.eventType === "liquidation";
   // The position at block − 1 and at this block: what stood before, what the
   // AMM had converted, and health on each side.

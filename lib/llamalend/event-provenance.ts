@@ -138,17 +138,20 @@ export const afterImageProv = (
 ): Provenance => ({
   kind: "chain",
   pclass: "state",
-  verify: {
-    kind: "recompute",
-    text:
-      coords.blockNumber != null
-        ? `Re-run the Controller's user_state eth_call at block ${coords.blockNumber} against an archive node — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly. The replay is a LAG over these absolutes, never a running sum: there is nothing to drift.`
-        : "Re-run the Controller's user_state eth_call — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly.",
-  },
+  // A shared block's read is the last of its events', and may be another's.
+  verify: coords.sharedBlock
+    ? txVerify(coords)
+    : {
+        kind: "recompute",
+        text:
+          coords.blockNumber != null
+            ? `Re-run the Controller's user_state eth_call at block ${coords.blockNumber} against an archive node — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly. The replay is a LAG over these absolutes, never a running sum: there is nothing to drift.`
+            : "Re-run the Controller's user_state eth_call — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly.",
+      },
   words: which === "collateral" ? LLAMALEND_EVENT_NOTES.collateralAfter : LLAMALEND_EVENT_NOTES.debtAfter,
   summary: `${sym} ${which} this position held AFTER this event — the same-tx UserState after-image, the Controller's own emitted ABSOLUTE${atBlock(coords)}. The position replay is last-write-wins over these absolutes (a lag). ⚠️ What this event does NOT carry: the converted/soft-liquidation amount — that is a state-only figure (user_state.stablecoin), read live on the position page.`,
   contract: controllerOf(coords),
-  via: `${LLAMALEND_VIA} · UserState after-image · ${fieldSeg(which, raw)} (= the user_state read at this block)`,
+  via: `${LLAMALEND_VIA} · UserState after-image · ${fieldSeg(which, raw)}${coords.sharedBlock ? "" : " (= the user_state read at this block)"}`,
   inputs: eventInputs(coords),
 });
 
@@ -185,10 +188,12 @@ export const beforeOwnProv = (
 export const tickPairProv = (coords: LlamalendCoords, n1?: string, n2?: string): Provenance => ({
   kind: "chain",
   pclass: "state",
-  verify: {
-    kind: "recompute",
-    text: "Re-run the AMM's read_user_tick_numbers eth_call at this block — the emitted pair equals the stored one. n1/n2 are SIGNED int256 (negative bands are valid and occur live).",
-  },
+  verify: coords.sharedBlock
+    ? txVerify(coords)
+    : {
+        kind: "recompute",
+        text: "Re-run the AMM's read_user_tick_numbers eth_call at this block — the emitted pair equals the stored one. n1/n2 are SIGNED int256 (negative bands are valid and occur live).",
+      },
   words: LLAMALEND_EVENT_NOTES.bands,
   summary: `The band ticks (n1, n2) this position occupied after this event — the UserState after-image's own SIGNED pair${atBlock(coords)}. The ticks place the position's collateral across the AMM's price grid: p_oracle_up(n1) is the soft-liquidation onset, p_oracle_down(n2) full conversion. ⚠️ On a CLOSED position the stored ticks go STALE (user_state reads [0,0,0,N]) — they are rendered only alongside a live loan.`,
   contract: controllerOf(coords),
