@@ -480,3 +480,45 @@ export function transferProv(
       };
   }
 }
+
+/** What a transaction's other transfers of one kind moved, summed. */
+export function othersProv(
+  key: "amount" | "eth",
+  rows: readonly LidoHistoryRow[],
+  read: Pick<LidoHistoryRead, "checkpoint">,
+): Provenance {
+  const [first] = rows;
+  const symbol = first.token === "steth" ? "stETH" : "wstETH";
+  const by = rows.length === 1 ? "one transfer" : `${rows.length} transfers`;
+  const inputs =
+    rows.length <= OTHERS_LISTED
+      ? rows.map((r) =>
+          key === "amount"
+            ? logged(`Transfer · log ${r.logIndex}`, r.amount)
+            : derived(`worth in ETH · log ${r.logIndex}`, r.eth ?? ""),
+        )
+      : [
+          derived("transfers", n(rows.length)),
+          derived(
+            "sum",
+            rows.reduce((t, r) => t + BigInt((key === "amount" ? r.amount : r.eth) ?? 0), BigInt(0)).toString(),
+          ),
+        ];
+  return {
+    kind: "chain-derived",
+    words: key === "amount" ? LIDO_TRANSFER_NOTES.others : LIDO_TRANSFER_NOTES.othersWorth,
+    pclass: "emitted",
+    source: { block: first.block, txHash: first.txHash },
+    contract:
+      first.token === "steth" ? { name: "Lido stETH", address: STETH } : { name: "Lido wstETH", address: WSTETH },
+    via: indexVia(read.checkpoint.block),
+    summary:
+      key === "amount"
+        ? `The transaction's other transfers. The ${symbol} moved by ${by} at block ${n(first.block)}, as the Transfer logs state it.`
+        : `The transaction's other transfers in ETH. The shares of ${by} at the last oracle report at or before block ${n(first.block)}.`,
+    inputs,
+  };
+}
+
+/** The most transfers a receipt lists one by one. */
+const OTHERS_LISTED = 12;

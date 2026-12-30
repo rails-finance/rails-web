@@ -2,7 +2,8 @@
 // wallet's last transfer, the rewards since, this transfer, and the stake after
 // it (lib/lido/stake-after.ts). A stake has no debt, so one side; Lido runs no
 // dollar feed, so no dollar column. None where what the wallet held after is
-// not known: the card's cells stand.
+// not known: the card's cells stand. The stakes are the transaction's, so its
+// other transfers have a row a kind, and before, the rows and after add up.
 
 import {
   SHEET_NO_USD,
@@ -13,13 +14,14 @@ import {
   type SheetStat,
 } from "@/components/shared/event-sheet";
 import {
+  transferKinds,
   weiExact,
   weiNumber,
   type LidoHistoryRead,
   type LidoHistoryRow,
   type LidoTransferKind,
 } from "@/lib/lido/history";
-import { transferProv } from "@/lib/lido/provenance";
+import { othersProv, transferProv } from "@/lib/lido/provenance";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import type { RowStake, StakeAt } from "@/lib/lido/stake-after";
 import { rewardsProv, rowRateProv, sharesAtProv, stakeAtProv } from "@/lib/lido/stake-provenance";
@@ -29,6 +31,85 @@ import type { Provenance } from "@/components/shared/provenance";
 
 const ETH = { symbol: "ETH", address: NATIVE };
 const amountOf = (raw: string) => num(weiNumber(raw));
+const TOKEN = {
+  steth: { symbol: "stETH", address: STETH },
+  wsteth: { symbol: "wstETH", address: WSTETH },
+};
+const signOf = (r: LidoHistoryRow) => (r.direction === "self" ? "" : r.direction === "in" ? "+" : "−");
+const sum = (raws: string[]) => raws.reduce((t, r) => t + BigInt(r), BigInt(0)).toString();
+const signed = (r: LidoHistoryRow, raw: string) => (r.direction === "out" ? -1 : 1) * weiNumber(raw);
+
+/** What transfers of one kind moved: the amount, and a wstETH amount's worth
+ *  in ETH, which the stakes are in. `own`: the event's transfer, else one of
+ *  the transaction's others. */
+function movedRows(
+  rows: LidoHistoryRow[],
+  kind: LidoTransferKind,
+  read: Pick<LidoHistoryRead, "owner" | "checkpoint">,
+  own: boolean,
+): SheetRow[] {
+  const [row] = rows;
+  const token = TOKEN[row.token];
+  const word = SHEET.moved(HISTORY.leg[kind], token.symbol);
+  const id = `${row.token}-${row.logIndex}`;
+  const amount = sum(rows.map((r) => r.amount));
+  const out: SheetRow[] = [
+    {
+      key: `moved-${id}`,
+      label: word,
+      move: { word, amount: signed(row, amount), own },
+      amount: {
+        text: `${signOf(row)}${amountOf(amount)}`,
+        ...token,
+        info: own ? transferProv("amount", row, read) : othersProv("amount", rows, read),
+        value: weiExact(amount),
+      },
+      tip: own ? SHEET.tips.moved : SHEET.tips.others,
+    },
+  ];
+  if (row.token === "wsteth" && rows.every((r) => r.eth != null)) {
+    const eth = sum(rows.map((r) => r.eth!));
+    out.push({
+      key: `worth-${id}`,
+      label: SHEET.worth,
+      move: { word: `${word}, in ETH`, amount: signed(row, eth), own },
+      amount: {
+        text: `${signOf(row)}${amountOf(eth)}`,
+        ...ETH,
+        info: own ? transferProv("eth", row, read) : othersProv("eth", rows, read),
+        value: weiExact(eth),
+      },
+      tip: own ? SHEET.tips.worth : SHEET.tips.othersWorth,
+    });
+  }
+  return out;
+}
+
+/** The transaction's other transfers, a row a kind; one to self moves nothing. */
+function otherRows(
+  row: LidoHistoryRow,
+  tx: LidoHistoryRow[],
+  read: Pick<LidoHistoryRead, "owner" | "checkpoint">,
+): SheetRow[] {
+  const kinds = transferKinds(tx);
+  const byKind = new Map<string, { kind: LidoTransferKind; rows: LidoHistoryRow[] }>();
+  tx.forEach((r, i) => {
+    if (r.direction === "self" || (r.token === row.token && r.logIndex === row.logIndex)) return;
+    const k = `${r.token} ${kinds[i]}`;
+    const at = byKind.get(k) ?? { kind: kinds[i], rows: [] };
+    at.rows.push(r);
+    byKind.set(k, at);
+  });
+  return [...byKind.values()].flatMap(({ kind, rows }) => {
+    const parts = rows.map((r) => movedRows([r], kind, read, false));
+    return movedRows(rows, kind, read, false).map((r, i) => ({
+      ...r,
+      key: `others-${r.key}`,
+      label: i === 0 ? SHEET.others(r.move!.word, rows.length) : r.label,
+      parts: parts.flatMap((p) => p[i] ?? []),
+    }));
+  });
+}
 
 export function lidoSheet({
   row,
@@ -71,33 +152,9 @@ export function lidoSheet({
     });
   }
 
-  const token = row.token === "steth" ? { symbol: "stETH", address: STETH } : { symbol: "wstETH", address: WSTETH };
-  const sign = row.direction === "self" ? "" : row.direction === "in" ? "+" : "−";
-  const rows: SheetRow[] = [
-    {
-      key: "moved",
-      label: SHEET.moved(HISTORY.leg[kind], token.symbol),
-      amount: {
-        text: `${sign}${amountOf(row.amount)}`,
-        ...token,
-        info: transferProv("amount", row, read),
-        value: weiExact(row.amount),
-      },
-      tip: SHEET.tips.moved,
-    },
-  ];
-  if (row.eth != null && row.token === "wsteth")
-    rows.push({
-      key: "worth",
-      label: SHEET.worth,
-      amount: {
-        text: `${sign}${amountOf(row.eth)}`,
-        ...ETH,
-        info: transferProv("eth", row, read),
-        value: weiExact(row.eth),
-      },
-      tip: SHEET.tips.worth,
-    });
+  const token = TOKEN[row.token];
+  const sign = signOf(row);
+  const rows = [...movedRows([row], kind, read, true), ...otherRows(row, stake.tx, read)];
 
   const stats: SheetStat[] = [
     ...(row.shares != null
@@ -164,8 +221,8 @@ export function lidoSheet({
       ],
       panels: [{ panel: "to-date", name: SHEET.shares, rows: stats }],
       // The stake is a transaction's, which may hold a wrap's two legs.
-      ...(stake.inTx > 1 ? { tx: row.txHash } : {}),
+      ...(stake.tx.length > 1 ? { tx: row.txHash } : {}),
     },
-    stake.inTx,
+    stake.tx.length,
   );
 }

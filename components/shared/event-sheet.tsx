@@ -108,6 +108,10 @@ export interface SheetRow {
   copied?: string;
   /** On a group's list: what one of its events moved, not a balance. */
   moved?: true;
+  /** What the transaction's other events moved, one row each, where this row
+   *  sums them. Each has the key its own event's row has, so a group counts
+   *  an event once. */
+  parts?: SheetRow[];
 }
 
 /** One side of the sheet. */
