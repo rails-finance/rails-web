@@ -411,6 +411,8 @@ export const HEADING_PROTOCOL = {
   menuLine: "flex min-h-9 items-center px-4 py-1.5 text-sm text-rb-500 pointer-coarse:min-h-11",
   menuRule: "mx-3 my-1 border-t border-rb-300 dark:border-rb-700",
   menuSectionWord: "Positions",
+  /** That heading where the wallet has trades and nothing else. */
+  menuTradesWord: "Trades",
 } as const;
 
 /** Text roles (ui-jobs 1193, app/globals.css `--ink-*`): headings and
