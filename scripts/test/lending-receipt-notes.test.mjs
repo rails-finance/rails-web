@@ -6,6 +6,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 import * as FLUID from "../../lib/fluid/receipt-notes.ts";
 import * as LLAMALEND from "../../lib/llamalend/receipt-notes.ts";
@@ -17,10 +19,11 @@ registerAppResolver();
 const root = new URL("../../", import.meta.url);
 const FAMILIES = { fluid: FLUID, llamalend: LLAMALEND, dolomite: DOLOMITE };
 const files = (family) =>
-  [`lib/${family}`, `components/protocol/${family}`].flatMap((dir) =>
-    readdirSync(new URL(dir, root), { withFileTypes: true })
+  [`lib/${family}`, `components/protocol/${family}`, `app/(app)/ethereum/${family}`].flatMap((dir) =>
+    readdirSync(new URL(dir, root), { withFileTypes: true, recursive: true })
       .filter((f) => f.isFile() && /\.tsx?$/.test(f.name) && f.name !== "receipt-notes.ts")
-      .map((f) => ({ at: `${dir}/${f.name}`, text: readFileSync(new URL(`${dir}/${f.name}`, root), "utf8") })),
+      .map((f) => path.join(f.parentPath, f.name))
+      .map((f) => ({ at: path.relative(fileURLToPath(root), f), text: readFileSync(f, "utf8") })),
   );
 const notesOf = (m) =>
   Object.entries(m)

@@ -127,6 +127,8 @@ const USERS = {
   SHELL_NOTES: [
     "components/shared/event-price-row.tsx",
     "components/shared/first-view/card-extras.tsx",
+    "components/shared/group-sheet.tsx",
+    "components/shared/timeline-run-card.tsx",
     "lib/liquity-v2/event-notes.ts",
   ],
   FX_POSITION_NOTES: ["event-provenance", "life", "pool-moved", "usd-receipt"].map((f) => `lib/fx/${f}.ts`),
