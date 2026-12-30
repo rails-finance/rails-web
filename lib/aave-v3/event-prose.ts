@@ -54,8 +54,10 @@ export interface AaveV3ProseInput {
   state?: V3StateRead;
   /** The position's owner: the third-party sentences key on it. */
   owner?: string;
-  /** This transaction's rows (a liquidation and its fee transfer). */
+  /** This transaction's rows, this event's included. */
   siblings?: readonly AaveV3TimelineEvent[];
+  /** This event's id, by which the others in `siblings` are told from it. */
+  id?: string;
   /** The last row of the previous transaction, and this event's time. */
   previousEvent?: AaveV3TimelineEvent;
   timestamp?: number;
@@ -97,6 +99,33 @@ const num = (s: string | undefined | null): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 const abs = (s: string | undefined | null): number => Math.abs(num(s) ?? 0);
+
+/** An event's act in the words that name it beside another ("supplied WETH"). */
+function act({ eventType, reserveSymbol: symbol }: AaveV3Context): string | null {
+  if (!symbol) return null;
+  switch (eventType) {
+    case "supply":
+      return PROSE.fillText(V3_WORDS.act_supply, { symbol });
+    case "withdraw":
+      return PROSE.fillText(V3_WORDS.act_withdraw, { symbol });
+    case "borrow":
+      return PROSE.fillText(V3_WORDS.act_borrow, { symbol });
+    case "repay":
+      return PROSE.fillText(V3_WORDS.act_repay, { symbol });
+    default:
+      return null;
+  }
+}
+
+/** What the transaction's other events did, each act and asset once ("supplied
+ *  WETH and borrowed USDT"), or null where there are none: the figures around
+ *  an event are the whole transaction's. */
+function siblingActs(id: string | undefined, siblings: readonly AaveV3TimelineEvent[] | undefined): string | null {
+  if (id == null) return null;
+  const acts = [...new Set((siblings ?? []).flatMap((s) => (s.id === id ? [] : (act(s.context.data) ?? []))))];
+  if (acts.length <= 1) return acts[0] ?? null;
+  return `${acts.slice(0, -1).join(", ")} ${V3_WORDS.and} ${acts.at(-1)}`;
+}
 
 function pick(
   ctx: AaveV3Context,
@@ -257,6 +286,17 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
     }
   };
 
+  /** Whether the transaction did more than this event. On a supply, a withdrawal
+   *  or a repayment the line takes the rate's place, which keeps the pane to its
+   *  five bullets. */
+  const siblingLine = (): boolean => {
+    const acts = siblingActs(input.id, siblings);
+    if (acts == null) return false;
+    v.sibling_acts = acts;
+    sp.say("sibling");
+    return true;
+  };
+
   // How the health factor moved between the previous event and this one, by
   // its largest cause.
   const priorLine = () => {
@@ -330,9 +370,10 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
       if (coll && !coll.before && coll.after) sp.say("coll.on");
       else if (coll?.after) sp.say("coll.was_on");
       else if (coll) sp.say(state?.reserveLtvBps === 0 ? "coll.zero_ltv" : "coll.stays_off");
+      const more = siblingLine();
       hfLine(false);
       priorLine();
-      rateLine();
+      if (!more) rateLine();
       break;
     }
     case "aave3.withdraw": {
@@ -357,9 +398,10 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
         { amount: variant === "gateway" ? "transfer" : "amount" },
       );
       if (switchedOff()) sp.say("off.switched");
+      const more = siblingLine();
       hfLine(true);
       priorLine();
-      rateLine();
+      if (!more) rateLine();
       break;
     }
     case "aave3.borrow": {
@@ -377,6 +419,7 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
               : "borrow.what",
         amount,
       );
+      siblingLine();
       hfLine(false);
       priorLine();
       if (!rateLine() && ctx.borrowRate && Number(ctx.borrowRate) > 0) {
@@ -425,10 +468,11 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
         v.swap_received = abs(s.receivedAmount);
         sp.say("repay.funded");
       }
+      const more = siblingLine();
       if (missed) sp.say("hf.cleared");
       hfLine(true);
       priorLine();
-      rateLine();
+      if (!more) rateLine();
       break;
     }
     case "aave3.swap": {

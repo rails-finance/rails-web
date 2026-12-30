@@ -69,6 +69,7 @@ export const tellAaveV3Event =
       state: v3StateRead(ctx, here, prior),
       owner: wallet,
       siblings,
+      id: e.id,
       previousEvent: previous?.event,
       timestamp: e.timestamp,
       blockNumber: block,

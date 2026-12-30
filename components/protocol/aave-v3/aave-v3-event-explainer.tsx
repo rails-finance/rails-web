@@ -48,7 +48,9 @@ export interface AaveV3EventExplainerProps {
   /** The served market key; with it the pane reads the position state the
    *  open card reads (health factor, collateral flag, rates). */
   market?: string;
-  /** This transaction's rows (a liquidation and its fee transfer). */
+  /** This event's id, by which the others in `siblings` are told from it. */
+  id: string;
+  /** This transaction's rows, this event's included. */
   siblings?: AaveV3TimelineEvent[];
   /** The previous transaction. */
   previous?: AaveV3Neighbours["previous"];
@@ -206,6 +208,7 @@ export function AaveV3EventExplainer({
   blockNumber,
   owner,
   market,
+  id,
   siblings,
   previous,
   timestamp,
@@ -244,6 +247,7 @@ export function AaveV3EventExplainer({
     state,
     owner,
     siblings,
+    id,
     previousEvent: previous?.event,
     timestamp,
     blockNumber,
