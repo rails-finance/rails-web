@@ -530,7 +530,7 @@ export const SHEET = {
   moved: (kind: string, symbol: string) => `${symbol} ${kind}`,
   others: (moved: string, n: number) => `${moved} in ${n} other transfer${n === 1 ? "" : "s"}`,
   worth: "Worth in ETH",
-  worthLeavesOut: (n: number) => `Worth in ETH, leaves out ${n} transfer${n === 1 ? "" : "s"}`,
+  worthLeavesOut: (n: number) => `Worth in ETH, ${n} transfer${n === 1 ? "" : "s"} left out`,
   tips: {
     last: "The ETH the stake was worth after the wallet's last event, at the share rate then.",
     rewards:

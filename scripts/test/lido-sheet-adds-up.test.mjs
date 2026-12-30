@@ -75,22 +75,28 @@ test("a transfer to self is on its sheet and in no group's sum", () => {
   assert.equal(movedOf(group.rows), -BigInt(sent.amount), JSON.stringify(group.rows));
 });
 
-test("the other transfers' worth counts those a report rates and says how many it leaves out", () => {
+test("the other transfers' worth counts those a report rates and says how many are left out", () => {
   const [moved, worth] = unrated.one;
   assert.match(moved.label, / in 3 other transfers$/);
-  assert.equal(worth.label, "Worth in ETH, leaves out 1 transfer");
+  assert.equal(worth.label, "Worth in ETH, 1 transfer left out");
   assert.equal(worth.text, "+2.3");
   assert.match(worth.says, /One that no report rates is left out\.$/);
-  assert.match(worth.summary, /The shares of 2 transfers, .* No report rates one more transfer/);
+  assert.match(
+    worth.summary,
+    /The shares of 2 transfers, .* No report rates one more transfer, left out of the sum\.$/,
+  );
   assert.deepEqual([worth.inputs, worth.parts], [2, 2]);
   assert.deepEqual([unrated.none[1].label, unrated.none[1].text], ["Worth in ETH", "+2.3"]);
   assert.equal(unrated.all.length, 2);
   assert.deepEqual([unrated.all[1].label, unrated.all[1].text, unrated.all[1].parts], ["Worth in ETH", "\u2014", 0]);
   assert.match(unrated.all[1].says, /^No oracle report rates the transaction's other transfers/);
+  assert.equal(unrated.all[1].tip, unrated.all[1].says);
+  assert.match(worth.tip, /^Those transfers' shares in ETH/);
 });
 
 test("a wstETH transfer no report rates says so in place of its worth, and its group still sums what moved", () => {
   assert.equal(ownUnrated.rows[1].text, "\u2014");
   assert.match(ownUnrated.rows[1].says, /^No oracle report rates this transfer/);
+  assert.equal(ownUnrated.rows[1].tip, ownUnrated.rows[1].says);
   assert.ok(ownUnrated.group?.length > 0 && !ownUnrated.group.includes("\u2014"), JSON.stringify(ownUnrated.group));
 });

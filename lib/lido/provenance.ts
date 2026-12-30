@@ -547,7 +547,7 @@ export function othersProv(
     summary:
       key === "amount"
         ? `The transaction's other transfers. The ${symbol} moved by ${by} at block ${n(first.block)}, as the Transfer logs state it.`
-        : `The transaction's other transfers in ETH. The shares of ${by}, valued at the last oracle report at or before block ${n(first.block)}.${unrated > 0 ? ` No report rates ${unrated === 1 ? "one more transfer" : `${n(unrated)} more transfers`}, which the sum leaves out.` : ""}`,
+        : `The transaction's other transfers in ETH. The shares of ${by}, valued at the last oracle report at or before block ${n(first.block)}.${unrated > 0 ? ` No report rates ${unrated === 1 ? "one more transfer" : `${n(unrated)} more transfers`}, left out of the sum.` : ""}`,
     inputs,
   };
 }

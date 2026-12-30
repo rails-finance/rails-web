@@ -47,6 +47,7 @@ const withOthers = (history, stake, eths) => {
     .map((r) => ({
       label: r.label,
       text: r.amount.text,
+      tip: r.tip,
       says: r.amount.info.words.says,
       summary: r.amount.info.summary,
       inputs: r.amount.info.inputs?.length ?? 0,
@@ -73,7 +74,7 @@ for (const name of ["sample", "position"]) {
       "Group",
     );
     ownUnrated = {
-      rows: sheet.sides[0].rows.map((r) => ({ text: r.amount.text, says: r.amount.info.words.says })),
+      rows: sheet.sides[0].rows.map((r) => ({ text: r.amount.text, tip: r.tip, says: r.amount.info.words.says })),
       group: group && side(group).rows.map((r) => r.text),
     };
   }

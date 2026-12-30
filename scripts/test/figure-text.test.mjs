@@ -34,6 +34,8 @@ test("decoration is left out, and takes no space", () => {
   assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "  42 "), icon)), "42");
   const letter = el({ role: "img" }, "W");
   assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "0.2"), letter)), "0.2");
+  const pressable = el({ role: "button", "data-prov-hidden": "" }, "W");
+  assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "0.2"), pressable)), "0.2");
   assert.equal(figureText(el({}, el({ role: "img", "data-decimals-unread": "" }, "\u2014"))), "\u2014");
 });
 
@@ -42,5 +44,8 @@ test("a head names its figure's unit once", () => {
   assert.equal(figureHead("1.2K WETH", "WETH"), "1.2K WETH");
   assert.equal(figureHead("$2,000.80", "USDaf"), "$2,000.80");
   assert.equal(figureHead("\u2212$5", "WETH"), "\u2212$5");
+  assert.equal(figureHead("< $0.01", "WETH"), "< $0.01");
+  assert.equal(figureHead("$1.2K", "WETH"), "$1.2K");
+  assert.equal(figureHead("$5 for 2", "WETH"), "$5 for 2 WETH");
   assert.equal(figureHead("145%", null), "145%");
 });

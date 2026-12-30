@@ -529,16 +529,17 @@ test("a sheet dollar figure that keys on its face is flagged; its cents or exact
 });
 
 /** What is wrong with a receipt's head as printed: a word run into the figure, the token run into it or said twice,
- *  or another token before it. */
-export function jammedHead({ display = "", symbol }) {
-  const head = figureHead(display, symbol);
+ *  after a dollar figure, or after another token. */
+export function jammedHead({ display = "", symbol }, head = figureHead(display, symbol)) {
   const out = [];
   if (/(^|\s)[A-Za-z]{3,}[+\u2212-]?\$?\d+[\d,.]*[KMBT]?(?![\w-])/.test(display))
     out.push(`a word runs into the figure: "${head}"`);
   if (symbol && display.length > symbol.length && display.endsWith(symbol) && !display.endsWith(` ${symbol}`))
     out.push(`the token runs into the figure: "${head}"`);
-  if (symbol && head !== display && /\d[\d,.]*[KMBT]? [A-Za-z][\w.+-]*$/.test(display))
+  const before = symbol && head.endsWith(` ${symbol}`) ? head.slice(0, -symbol.length - 1) : "";
+  if (/\d[\d,.]*[KMBT]? [A-Za-z][\w.+-]*$/.test(before) && !before.endsWith(` ${symbol}`))
     out.push(`a second token, or its icon's letter, follows the figure: "${head}"`);
+  if (/\$[\d.,]+[KMBT]?$/.test(before)) out.push(`the token follows a dollar figure: "${head}"`);
   if (symbol && head.split(/\s+/).filter((w) => w === symbol).length > 1)
     out.push(`the token is said twice: "${head}"`);
   return out;
@@ -551,6 +552,8 @@ test("a head with a word or a token run into the figure is flagged, and a plain 
   assert.equal(jammedHead({ display: "0.2 W", symbol: "WETH" }).length, 1);
   assert.equal(jammedHead({ display: "500 USDC", symbol: "WETH" }).length, 1);
   assert.deepEqual(jammedHead({ display: "$2,001", symbol: "BOLD" }), []);
+  assert.equal(jammedHead({ display: "$2,001", symbol: "BOLD" }, "$2,001 BOLD").length, 1);
+  assert.equal(jammedHead({ display: "1K ETH", symbol: "ETH" }, "1K ETH ETH").length, 1);
   assert.deepEqual(jammedHead({ display: "1K", symbol: "ETH" }), []);
   assert.deepEqual(jammedHead({ display: "1K ETH", symbol: "ETH" }), []);
   assert.deepEqual(jammedHead({ display: "\u2212$1,234.50" }), []);
