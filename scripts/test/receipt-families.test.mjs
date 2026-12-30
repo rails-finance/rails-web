@@ -519,6 +519,28 @@ test("a sheet dollar figure that keys on its face is flagged; its cents or exact
   assert.deepEqual(wholeDollarKeys([e("0", "$0"), e("$2,201", "$2,201", null), e("2201", "2,201")]), []);
 });
 
+/** What is wrong with a receipt's head as printed: a word run into the figure, or the token run into it or said twice. */
+export function jammedHead({ display = "", symbol }) {
+  const head = symbol && !display.endsWith(` ${symbol}`) ? `${display} ${symbol}` : display;
+  const out = [];
+  if (/(^|\s)[A-Za-z]{3,}[+\u2212-]?\$?\d+[\d,.]*[KMBT]?(?![\w-])/.test(display))
+    out.push(`a word runs into the figure: "${head}"`);
+  if (symbol && display.length > symbol.length && display.endsWith(symbol) && !display.endsWith(` ${symbol}`))
+    out.push(`the token runs into the figure: "${head}"`);
+  if (symbol && head.split(/\s+/).filter((w) => w === symbol).length > 1)
+    out.push(`the token is said twice: "${head}"`);
+  return out;
+}
+
+test("a head with a word or a token run into the figure is flagged, and a plain one passes", () => {
+  assert.equal(jammedHead({ display: "worth1KETH", symbol: "ETH" }).length > 0, true);
+  assert.equal(jammedHead({ display: "Seized0.0123", symbol: "WETH" }).length, 1);
+  assert.equal(jammedHead({ display: "5 cETH cETH", symbol: "cETH" }).length, 1);
+  assert.deepEqual(jammedHead({ display: "1K", symbol: "ETH" }), []);
+  assert.deepEqual(jammedHead({ display: "1K ETH", symbol: "ETH" }), []);
+  assert.deepEqual(jammedHead({ display: "\u2212$1,234.50" }), []);
+});
+
 test("one value from one source under two labels is flagged, and repeats are counted under one key", () => {
   const e = (label, value, via = "Liquidation log · collSurplus", symbol = "WETH") => ({ label, value, symbol, via });
   assert.equal(splitsOf("t", [e("Surplus", "1.5"), e("Collateral surplus", "1.5")], true).length, 1);
@@ -1167,6 +1189,7 @@ test("every family's card registers one key per figure, on its event page and as
         failures.push(`${card}: names no repeated figure (REPEATS) and no reason (NO_REPEATS)`);
       for (const s of missingRepeats(card, r.entries, r.eventScoped)) failures.push(`${card}: ${s}`);
       for (const s of wholeDollarKeys(r.entries)) failures.push(`${card}: ${s}`);
+      for (const e of r.entries) for (const s of jammedHead(e)) failures.push(`${card}: ${e.label}: ${s}`);
     }
     assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
   } finally {
