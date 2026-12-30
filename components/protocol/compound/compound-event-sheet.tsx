@@ -122,7 +122,7 @@ const VIA = "the position's replay of its rows (lib/compound/flows.ts) · each a
 const rateMoveProv = (now: number, then: number): Provenance => ({
   kind: "derived",
   words: COMET_EVENT_NOTES.rateSince,
-  summary: "Borrow rate change. In percentage points, since the previous event.",
+  summary: "Borrow rate change. How far the rate moved since the previous event, in percentage points.",
   formula: "now − at the previous event",
   inputs: [
     { label: "now", value: pct(now), kind: "chain", pclass: "state", note: "the borrow rate just before this event" },

@@ -86,6 +86,13 @@ test("the account's figures say what they leave out, and the LTV lists both side
   assert.equal(total("collateral", 10), A.collateralTotal);
   assert.equal(total("collateral", null), A.collateralTotal);
   assert.equal(total("debt", 9), A.debtTotal);
+  // Each protocol's spelling of the mode.
+  const max = (pool) => P.accountRatioProv("ltv", "after", { ...at, pool }, { bps: 1, emode: true }).words.says;
+  assert.match(max(undefined), /E-Mode category takes/);
+  assert.match(max({ name: "SparkLend" }), /E-mode category takes/);
+  const S = await import("../../lib/spark/position-provenance.ts");
+  assert.match(S.accountDataProv("Max LTV", "ltv").words.says, /E-mode category takes/);
+  assert.equal(S.accountDataProv("Debt", "totalDebtBase").words, N.ACCOUNT_WORDS.totalDebtBase);
   const ltv = P.currentLtvProv("after", at, { debtUsd: 500, collateralUsd: 2000 });
   const value = (label) => ltv.inputs.find((i) => i.label === label).value;
   assert.deepEqual([value("debt"), value("collateral")], ["$500.00", "$2,000.00"]);
