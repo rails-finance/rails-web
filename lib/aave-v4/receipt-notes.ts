@@ -106,7 +106,7 @@ export const V4_POSITION_NOTES = note({
     says: "How far the collateral covers the debt, with each asset counted only up to its collateral factor. Below one, the position can be liquidated.",
   },
   healthListed: {
-    says: "How far the collateral covered the debt at the last stored balances and prices, with each asset counted only up to its collateral factor. Below one, the position can be liquidated.",
+    says: "How far the collateral covered the debt at the balances and prices Rails last read, with each asset counted only up to its collateral factor. Below one, the position can be liquidated.",
   },
   factor: {
     says: "The share of the collateral's value that counts towards covering the debt: the factor on each asset, averaged by what each is worth.",
@@ -228,11 +228,11 @@ export const V4_PARAM_NOTES: Readonly<Record<string, ReceiptNote>> = {
 /** The columns of the positions table, on the listing and the wallet page. */
 export const V4_TABLE_NOTES = note({
   supplied: {
-    says: "What the position supplied on this spoke, interest included, whether or not it backs a debt, and what it was worth at the last stored price.",
+    says: "What the position supplied on this spoke, interest included, whether or not it backs a debt, and what it was worth at the price when Rails last read it.",
     working: "each supply × its price, added up",
   },
   debt: {
-    says: "What the position owed on this spoke, interest included, and what it was worth at the last stored price.",
+    says: "What the position owed on this spoke, interest included, and what it was worth at the price when Rails last read it.",
     working: "each debt × its price, added up",
   },
   health: { ...V4_POSITION_NOTES.healthListed, working: "collateral × collateral factor ÷ debt" },

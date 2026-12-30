@@ -31,7 +31,7 @@ export const COMPTROLLER_EVENT_NOTES = note({
   seizedByLiquidator: { says: "The market's tokens the liquidator took from the account in this liquidation." },
   seizedAsLiquidator: { says: "The market's tokens this account took as the liquidator of another." },
   seizedByProtocol: {
-    says: "The protocol's part of the tokens this liquidation took. They were burned, so nobody received them.",
+    says: "The protocol's part of the tokens this liquidation took. They were burned, and their value went to the market's reserves.",
   },
   price: { says: "The price the protocol's oracle gave for this asset at this event's block." },
   seizedWorth: {

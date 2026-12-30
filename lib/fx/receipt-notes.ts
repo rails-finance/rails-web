@@ -174,10 +174,10 @@ export const FX_EVENT_NOTES = note({
     says: "Why this event is on the timeline: the position was in the group of positions, called a tick, that the pool moved at once.",
   },
   wholeCollateral: {
-    says: "The collateral taken from every position the event reached. This position's part is the change in its own collateral.",
+    says: "The collateral taken from every position the event reached. This position's part is the change in its collateral.",
   },
   wholeDebt: {
-    says: "The debt cleared for every position the event reached. This position's part is the change in its own debt.",
+    says: "The debt cleared for every position the event reached. This position's part is the change in its debt.",
   },
   from: { says: "The address that held the position's NFT before this transfer." },
   to: { says: "The address the position's NFT went to, and control of the position with it." },

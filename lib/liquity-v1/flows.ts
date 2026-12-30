@@ -207,7 +207,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     }
     let surplus = 0;
     let surplusExact: string | undefined = "0";
-    const unreadBefore = surplusUnread;
+    let splitUnread = false;
     if (closes && (kind === "liquidation" || kind === "redemption")) {
       const credit = input.surplus && input.surplus.tx.toLowerCase() === tx ? input.surplus : null;
       if (kind === "redemption") {
@@ -222,7 +222,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
         const closing = input.closing?.tx.toLowerCase() === tx ? input.closing : null;
         const split = liquidationSplit(c, closing?.credit ?? credit?.raw, closing?.read ?? c.eventRead);
         if (split?.state === "unread") {
-          surplusUnread = true;
+          surplusUnread = splitUnread = true;
           surplusExact = undefined;
         } else if (split) {
           surplus = split.surplus;
@@ -246,7 +246,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
       collFromRedist: redistColl,
       debtFromRedist: redistDebt,
       surplus,
-      ...(surplusUnread && !unreadBefore ? { surplusUnread: true as const } : {}),
+      ...(splitUnread ? { surplusUnread: true as const } : {}),
       exact: {
         collAfter: c.collAfter,
         debtOp: digitsSum([

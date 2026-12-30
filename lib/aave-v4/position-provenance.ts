@@ -971,7 +971,7 @@ export const liqPriceProv = (symbol: string, price: number, healthFactor: number
   kind: "derived",
   words: V4_POSITION_NOTES.liquidationPrice,
   summary:
-    "Liquidation price for this collateral — the price at which the health factor reaches 1; below it the position can be liquidated. Derived from the current price and the health factor.",
+    "Liquidation price for this collateral — the price at which the health factor reaches 1; below it the position can be liquidated.",
   via: "current price ÷ health factor",
   formula: "current price ÷ health factor",
   inputs: [

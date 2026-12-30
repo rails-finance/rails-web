@@ -54,6 +54,7 @@ import type { RouterSale } from "@/lib/shared/tx-legs";
 import { numberText } from "@/lib/utils/format";
 import {
   AAVE_ACCOUNT_NOTES as ACCOUNT,
+  inModeTerm,
   AAVE_EVENT_NOTES as NOTES,
   AAVE_POSITION_NOTES as POSITION,
   balanceNote,
@@ -1266,7 +1267,7 @@ export const emodeCategoryProv = (
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
-    words: ACCOUNT.efficiencyMode,
+    words: inModeTerm(ACCOUNT.efficiencyMode, aaveFamilyTermsOfPool(coords.pool).emode),
     summary: `${aaveFamilyTermsOfPool(coords.pool).emode} ${when} this transaction — ${vals.id === 0 ? "no category" : vals.name}: the ${aaveFamilyTermsOfPool(coords.pool).emode} category the position had chosen ${upTo(when)} this transaction. A reserve in the category is borrowed against at the category's loan-to-value and liquidation threshold, in place of the ones set on the reserve.`,
     contract: poolOf(coords),
     via: `${V3_INDEX_VIA} · last UserEModeSet log ${orderCut(when)} (block, tx index)${vals.id === 0 ? "" : ` · label: Pool ${vals.generation === "legacy" ? "getEModeCategoryData" : "getEModeCategoryLabel"} read at the block`}`,
@@ -1308,7 +1309,12 @@ export const accountTotalProv = (
     {
       kind: "chain-derived",
       pclass: "oracle",
-      words: what === "collateral" ? ACCOUNT.collateralTotal : ACCOUNT.debtTotal,
+      words:
+        what === "debt"
+          ? ACCOUNT.debtTotal
+          : vals.poolRevision != null && vals.poolRevision < 10
+            ? ACCOUNT.collateralTotalCounted
+            : ACCOUNT.collateralTotal,
       summary: `Total ${what} ${when} this transaction — ${
         what === "collateral"
           ? `every reserve the position has a balance in and its collateral switch on, valued at the oracle's price at this block and added up in US dollars${vals.poolRevision != null && vals.poolRevision < 10 ? ", leaving out a reserve whose liquidation threshold is zero" : ""}`
@@ -1358,7 +1364,20 @@ export const currentLtvProv = (
   contract: poolOf(coords),
   via: "total debt ÷ total collateral, the position's figures above",
   formula: "debt ÷ collateral",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    {
+      label: "debt",
+      value: `$${numberText(vals.debtUsd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+    },
+    {
+      label: "collateral",
+      value: `$${numberText(vals.collateralUsd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+    },
+  ]),
 });
 
 /** What the account could still borrow once the transaction had run: the
@@ -1417,7 +1436,7 @@ export const accountRatioProv = (
     {
       kind: "chain-derived",
       pclass: "state",
-      words: which === "ltv" ? ACCOUNT.maxLtv : ACCOUNT.threshold,
+      words: inModeTerm(which === "ltv" ? ACCOUNT.maxLtv : ACCOUNT.threshold, aaveFamilyTermsOfPool(coords.pool).emode),
       summary: `${which === "ltv" ? "Loan to value" : "Liquidation threshold"} ${when} this transaction — each collateral reserve's ${which === "ltv" ? "loan-to-value" : "liquidation threshold"} averaged by what that reserve is worth in US dollars, the way ${ACCOUNT_RULE} averages it.${vals.emode ? ` A reserve in the position's ${aaveFamilyTermsOfPool(coords.pool).emode} category counts at the category's figure.` : ""} ${which === "ltv" ? "It is the share of the collateral the position could borrow against." : "Debt above this share of the collateral makes the position liquidatable."} The Pool writes the share in hundredths of a percent, so ${vals.bps} stands for ${(vals.bps / 100).toFixed(2).replace(/\.?0+$/, "")}%.`,
       contract: poolOf(coords),
       via: `Σ (collateral value × ${which === "ltv" ? "LTV" : "liquidation threshold"}) ÷ Σ collateral value, configuration read at the block = ${vals.bps} bps`,

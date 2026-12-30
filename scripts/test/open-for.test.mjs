@@ -54,10 +54,12 @@ test("every family's tip makes the count's sentence, with no figure in it", asyn
     .filter((f) => f.endsWith("first-view-words.ts"))
     .flatMap(
       (f) =>
-        readFileSync(path.join(REPO, "lib", f), "utf8").match(/openFor\w*Tip:\s*(?:\(\w+\) =>\s*)?["`]([^"`]+)["`]/g) ??
-        [],
+        readFileSync(path.join(REPO, "lib", f), "utf8").match(
+          /openFor\w*Tip:\s*(?:\([^)]*\) =>\s*)?(?:\w+\s*\?\s*["`][^"`]+["`]\s*:\s*)?["`][^"`]+["`]/g,
+        ) ?? [],
     )
-    .map((m) => m.match(/["`]([^"`]+)["`]$/)[1])
+    // Both arms, where the tip is one of two.
+    .flatMap((m) => [...m.matchAll(/["`]([^"`]+)["`]/g)].map((x) => x[1]))
     // PWN's counts to now, in a row of its own.
     .filter((t) => !t.startsWith("How long"));
   assert.ok(tips.length > 20, `${tips.length} tips`);

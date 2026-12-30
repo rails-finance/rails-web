@@ -19,7 +19,7 @@ export function lifetimeFlowsBarsContent(
 ): LearnMoreContent {
   // The hue words are cased; the labels are the bars' own ("USDp deposit").
   const which = sides
-    ? `${sides.collateral.hue} is the ${viewWord(sides.collateral.label)}, ${sides.debt.hue.toLowerCase()} the ${viewWord(sides.debt.label)}.`
+    ? `${sides.collateral.hue} is the ${sides.collateral.label}, ${sides.debt.hue.toLowerCase()} the ${sides.debt.label}.`
     : "Blue is the collateral, green the debt.";
   return {
     title: "How to read the bars",

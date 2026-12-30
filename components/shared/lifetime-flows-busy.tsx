@@ -44,6 +44,7 @@ import {
   leftOutWords,
   listWords,
   NO_FIGURE,
+  NOT_READ,
   spokenHeld,
   TURNOVER_LEFT_OUT,
 } from "@/lib/shared/flows-sum";
@@ -63,6 +64,7 @@ import {
   spokenUsd,
   stateAt,
   unitOf,
+  whySentence,
   wordSide,
   type FlowModel,
   type FlowSide,
@@ -74,7 +76,7 @@ import { OldPriceLabel, OldPriceTip } from "@/components/shared/flow-old-price";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ExplainBullet } from "@/components/shared/explain-groups";
 import { flowBins, highLeftOut, throughput, todayShort, type FlowBin } from "@/lib/shared/flows-busy";
-import { FLOW_NOTES, flowNotes, withNote } from "@/lib/shared/flow-notes";
+import { FLOW_NOTES, flowNotes, leastNote, withNote } from "@/lib/shared/flow-notes";
 import { lastPointWords } from "@/lib/shared/flows-last-point";
 
 /** Set by the combined panel (`lifetime-flows-combined.tsx`): each side's
@@ -269,13 +271,33 @@ const throughputProv = (
   priced: string,
   formula: string,
   span: SumSpan | undefined,
+  since: SinceLast | undefined,
 ): Provenance => ({
   kind: "chain-derived",
-  words: FLOW_NOTES.cameIn,
+  words: since && "why" in since ? leastNote(FLOW_NOTES.cameIn) : FLOW_NOTES.cameIn,
   summary: `${what} over the position's life. Every such flow its events record, ${priced}, added up (${figure}).`,
   formula,
-  ...(span ? { inputs: sumRows(span) } : {}),
+  ...(span || since
+    ? {
+        inputs: [
+          ...(span ? sumRows(span) : []),
+          ...(since
+            ? [
+                {
+                  label: "since the last event",
+                  value: "why" in since ? "—" : since.figure,
+                  kind: "derived" as const,
+                  ...("why" in since ? { note: since.why } : {}),
+                },
+              ]
+            : []),
+        ],
+      }
+    : {}),
 });
+
+/** What came in after the last event: the amount in the total, or why it was not read. */
+type SinceLast = { figure: string } | { why: string };
 
 /** What the scrubber reports for the panel's Totals: the throughput over the
  *  bars' stops, its figures already formatted in each side's unit. */
@@ -306,10 +328,26 @@ export type FlowsTotalsData = {
   /** The events each figure adds up, for its receipt. */
   depositedSpan?: SumSpan;
   borrowedSpan?: SumSpan;
+  /** Why a total stops at the last event read (`FlowModel.sinceUnread`), and which: each is the least it can be. */
+  atLeast?: { why: string; deposited: boolean; borrowed: boolean };
+  /** What each figure adds since the last event, for its receipt. */
+  depositedSince?: string;
+  borrowedSince?: string;
 };
 
 export function flowsTotals(model: FlowModel, since: string | null): FlowsTotalsData {
   const t = throughput(model);
+  // On a side the protocol pays into between events, what the live read added since the last one.
+  const sinceLast = (side: FlowSide): number => {
+    const ins = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
+    return model.secondHeld
+      ? (model.live.pending ?? []).reduce((a, p) => a + (ins.has(p.bucket) ? (p.usd ?? 0) : 0), 0)
+      : 0;
+  };
+  const short = (side: FlowSide): boolean =>
+    model.buckets.some((b) => b.side === side && b.dir === "in" && model.sinceUnread?.keys.includes(b.key));
+  const added = { collateral: sinceLast("collateral"), debt: sinceLast("debt") };
+  const paid = t.borrowed + added.debt;
   const hasDebt = model.buckets.some((b) => b.side === "debt");
   // A side whose inflows hold an unpriced leg draws no figure (ui-jobs 743).
   const gaps = model.rows.at(-1)?.unpriced ?? {};
@@ -355,18 +393,27 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
   const debtLeft = left("debt");
   const high = highLeftOut(model);
   return {
-    deposited: gapIn("collateral") ? NO_FIGURE : formatFlowUsd(t.deposited, unitOf(model, "collateral")),
+    deposited: gapIn("collateral")
+      ? NO_FIGURE
+      : formatFlowUsd(t.deposited + added.collateral, unitOf(model, "collateral")),
     borrowed: !hasDebt
       ? null
       : gapIn("debt")
         ? NO_FIGURE
-        : t.borrowed > 0.5
-          ? formatFlowUsd(t.borrowed, unitOf(model, "debt"))
-          : null,
+        : paid > 0.5
+          ? formatFlowUsd(paid, unitOf(model, "debt"))
+          : short("debt")
+            ? NOT_READ
+            : null,
+    ...(model.sinceUnread
+      ? { atLeast: { why: model.sinceUnread.why, deposited: short("collateral"), borrowed: short("debt") } }
+      : {}),
+    ...(added.collateral > 0 ? { depositedSince: formatFlowUsd(added.collateral, unitOf(model, "collateral")) } : {}),
+    ...(added.debt > 0 ? { borrowedSince: formatFlowUsd(added.debt, unitOf(model, "debt")) } : {}),
     ...(model.secondHeld ? { secondHeld: true as const } : {}),
     txs: t.txs,
     unit: t.unit,
-    turnover: collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
+    turnover: model.sinceUnread || collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
     ...(collLeft
       ? { turnoverWhy: TURNOVER_LEFT_OUT }
       : high.all
@@ -390,22 +437,40 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
 export function FlowsTotalsBullets({ t, said }: { t: FlowsTotalsData; said?: "flows" | "all" }) {
   // `said`: under text that states the flows, on a page whose info bar counts
   // the events. An inflow that leaves events out says so, unless the text does.
-  const sums = !said || (said === "flows" && (t.depositedLeft || t.borrowedLeft));
-  const fig = (v: string, what: string, span: SumSpan | undefined) => (
-    <Prov info={throughputProv(what, v, t.priced, t.formula, span)}>
-      <span className="font-medium tabular-nums">{v}</span>
-    </Prov>
+  const sums = !said || (said === "flows" && (t.depositedLeft || t.borrowedLeft || t.atLeast));
+  const fig = (v: string, what: string, span: SumSpan | undefined, since: string | undefined, least?: boolean) => (
+    <>
+      {least && v !== NOT_READ && v !== NO_FIGURE && "at least "}
+      <Prov
+        info={throughputProv(
+          what,
+          v,
+          t.priced,
+          t.formula,
+          span,
+          least && t.atLeast ? { why: t.atLeast.why } : since ? { figure: since } : undefined,
+        )}
+      >
+        <span className="font-medium tabular-nums">{v}</span>
+      </Prov>
+    </>
   );
   return (
     <>
       {sums && (
         <ExplainBullet data-flow-throughput="" data-anatomy="F11">
-          {t.inflow} {fig(t.deposited, t.inflow, t.depositedSpan)}
+          {t.inflow} {fig(t.deposited, t.inflow, t.depositedSpan, t.depositedSince, t.atLeast?.deposited)}
           {t.depositedLeft && ` (${t.depositedLeft})`}
           {t.borrowed && (
             <>
-              , {t.secondHeld ? "paid" : "borrowed"}{" "}
-              {fig(t.borrowed, t.secondHeld ? "Paid in" : "Borrowed", t.borrowedSpan)}
+              , {t.secondHeld ? (t.borrowed === NOT_READ ? "paid in" : "paid") : "borrowed"}{" "}
+              {fig(
+                t.borrowed,
+                t.secondHeld ? "Paid in" : "Borrowed",
+                t.borrowedSpan,
+                t.borrowedSince,
+                t.atLeast?.borrowed,
+              )}
             </>
           )}
           {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`}
@@ -422,6 +487,7 @@ export function FlowsTotalsBullets({ t, said }: { t: FlowsTotalsData; said?: "fl
             </>
           )}
           {t.since ? ` since ${t.since}` : ""}
+          {t.atLeast && `. ${whySentence(t.atLeast.why)}`}
         </ExplainBullet>
       )}
       {t.turnover != null && (

@@ -235,6 +235,7 @@ const groupedProv = (note: RateStepNote): Provenance => {
   return {
     kind: "derived",
     words: MAKER_STRETCH_NOTES.grouped,
+    rule: "the events of each group whose first and last block fall inside the stretch, added up",
     pclass: "indexed",
     summary:
       `How many of the vault's events this stretch holds as grouped rows. The page holds a repetitive ` +
@@ -288,6 +289,7 @@ const stepsProv = (note: RateStepNote): Provenance => {
   return {
     kind: "derived",
     words: MAKER_STRETCH_NOTES.steps,
+    rule: "one note for each run of stretches that moved the fee the same way",
     pclass: "indexed",
     summary:
       `How many of this vault's own stretches this note states as one. Each of them moved the ${ilk} stability fee ` +

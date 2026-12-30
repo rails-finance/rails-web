@@ -571,6 +571,18 @@ export const estimatedNow = (
 ): { lastFrom?: LastFrom } =>
   open && sides.some(([held, read]) => held > 0 && read == null) ? { lastFrom: "estimated" } : {};
 
+/** A reason as a sentence. */
+export const whySentence = (why: string): string => `${why[0].toUpperCase()}${why.slice(1)}.`;
+
+/** What moved after the last event the page holds was not read, so each line of
+ *  `keys` is the least it can be today. */
+export interface SinceUnread {
+  /** Why, as a clause: "the liquidations since the last event were not read". */
+  why: string;
+  /** The buckets it can have moved. */
+  keys: readonly string[];
+}
+
 export interface FlowTimeline {
   /** Set where the days carry their marks and counts and no amount: the page
    *  draws the scrubber from them while it reads the rest. `open`: something
@@ -590,6 +602,7 @@ export interface FlowTimeline {
    *  paid and has not claimed. The day's bars then draw it as the first side,
    *  paid in above the line and claimed below it. */
   secondHeld?: true;
+  sinceUnread?: SinceUnread;
   buckets: FlowBucket[];
   /** Ascending by day. */
   days: FlowDayRow[];
@@ -835,6 +848,7 @@ export interface FlowModel {
   /** The unit of each side that holds and moves that token alone. */
   alone?: Partial<Record<FlowSide, FlowUnit>>;
   secondHeld?: true;
+  sinceUnread?: SinceUnread;
   buckets: FlowBucket[];
   /** One per active day, ascending. */
   rows: FlowRow[];
@@ -974,6 +988,8 @@ export interface FlowSegment {
   unpriced?: string[];
   /** The line's dollars leave out events with no price. */
   leftOut?: true;
+  /** The least the line can be today, and why (`FlowTimeline.sinceUnread`). */
+  atLeast?: string;
   /** Which, on a served series' line, which has no legs to say it. */
   leftOutBy?: LeftOut;
   /** On the live held segment in a token's units: `unpriced` are the assets
@@ -1758,6 +1774,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
       : {}),
     ...(alone.collateral || alone.debt ? { alone } : {}),
     ...(t.secondHeld ? { secondHeld: true as const } : {}),
+    ...(t.sinceUnread ? { sinceUnread: t.sinceUnread } : {}),
     buckets: t.buckets,
     rows,
     start,
@@ -2001,6 +2018,15 @@ function liveFromRows(
  *  is "held", as the first is, and never "owed". */
 export const wordSide = (m: { secondHeld?: true } | null | undefined, side: FlowSide): FlowSide =>
   m?.secondHeld ? "collateral" : side;
+
+/** A side's label inside a sentence. Where the second side is held its label
+ *  can hold a token's name, which keeps its case ("the pending pETH"); any
+ *  other label is `plain`, lowercased unless given. */
+export const labelWord = (
+  m: { secondHeld?: true; labels: Record<FlowSide, string> },
+  side: FlowSide,
+  plain = m.labels[side].toLowerCase(),
+): string => (m.secondHeld ? m.labels[side].replace(/(?<![\w-])[A-Z][a-z]+(?!\w)/g, (w) => w.toLowerCase()) : plain);
 
 /** Whether anything is held or owed after the last day's events, collateral
  *  its figure stands without included. */
@@ -2257,14 +2283,23 @@ export function lineSpan(
 
 /** What a stop's receipts read that its state does not carry, set on the
  *  segments not enumerable, as `withLegs` does. */
-function withOperands(st: FlowSideState, m: FlowModel, i: number, unitRows?: FlowAssetHeld[]): FlowSideState {
-  for (const x of [...st.bar, ...st.sources])
+function withOperands(
+  st: FlowSideState,
+  m: FlowModel,
+  i: number,
+  unitRows: FlowAssetHeld[] | undefined,
+  isLive: boolean,
+): FlowSideState {
+  const short = isLive ? m.sinceUnread : undefined;
+  for (const x of [...st.bar, ...st.sources]) {
+    if (short?.keys.includes(x.key)) x.atLeast = short.why;
     if ((x.fill === "in" || x.fill === "out") && !x.key.endsWith("-opening"))
       Object.defineProperty(x, "adds", {
         value: (symbol?: string) => lineSpan(m, i, x.key, symbol),
         enumerable: false,
         configurable: true,
       });
+  }
   if (unitRows?.length)
     Object.defineProperty(st.bar[0], "unitRows", { value: unitRows, enumerable: false, configurable: true });
   return st;
@@ -2475,7 +2510,14 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       ? here.filter((h) => h.side === side && h.unpriced).map((h) => h.symbol)
       : (m.heldUnpriced?.get(vi)?.[side] ?? []);
     if (unitOf(m, side))
-      return unpriced.length ? { rows: [], unpriced, ...(isLive ? { notRead: true as const } : {}) } : undefined;
+      return unpriced.length
+        ? {
+            rows: [],
+            unpriced,
+            ...(isLive ? { notRead: true as const } : {}),
+            ...(isLive && m.sinceUnread ? { unseen: whySentence(m.sinceUnread.why) } : {}),
+          }
+        : undefined;
     const why = here.find((h) => h.side === side && h.unreadWhy)?.unreadWhy;
     return {
       rows: isLive ? here.filter((h) => m.liveStated.includes(h.side)) : here,
@@ -2520,12 +2562,14 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       m,
       i,
       unitRows("collateral"),
+      isLive,
     ),
     debt: withOperands(
       sideState(m, "debt", cum, debtNow, null, parts, owedOn(), saidOf("debt")),
       m,
       i,
       unitRows("debt"),
+      isLive,
     ),
     stale: isLive ? [] : (m.stale.get(stop) ?? []),
   };

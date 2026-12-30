@@ -26,7 +26,7 @@ import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { formatDate } from "@/lib/date";
 import { MORPHO_APY_FORMULA, morphoApy, morphoRatePerSecondRaw } from "./terms";
-import type { MorphoPriceGives } from "./use-market-at-block";
+import { isCallsPrice, type MorphoPriceGives } from "./use-market-at-block";
 import type { MorphoIndexRead, MorphoSupplyHeld } from "@/lib/sources/api/morpho-positions";
 
 const MORPHO = { name: "Morpho Blue", address: MORPHO_ADDRESSES.MORPHO_BLUE };
@@ -800,8 +800,8 @@ export const morphoHealthAtEventProv = (
   pclass: "oracle",
   verify: oracleReadVerify(vals.priceBlock),
   summary: vals.liquidation
-    ? `The position's ${metric} ${side} this liquidation. Its ${collSym} collateral and ${loanSym} debt ${side} it, as this row states them, with the collateral valued at ${vals.gives === "seized" ? `the oracle price the liquidation ran at — the read, at the end of block ${vals.priceBlock}, that reproduces seized = repaid × Liquidation Incentive Factor ÷ price.` : `the market's oracle at the end of block ${vals.priceBlock}.${priceMissText(vals.gives)}`} Both sides use that one price, so the move is the liquidation's alone.${priceNote(vals.price)}`
-    : `The position's ${metric} ${side} this event. Its ${collSym} collateral and ${loanSym} debt ${side} the event, as this row states them, with the collateral valued at the market's oracle at the end of block ${vals.priceBlock}. Both sides use that one price, so the move is the event's alone.${priceNote(vals.price)}`,
+    ? `The position's ${metric} ${side} this liquidation. Its ${collSym} collateral and ${loanSym} debt ${side} it, as this row states them, with the collateral valued at ${isCallsPrice(vals.gives) ? `the oracle price the liquidation ran at — the read, at the end of block ${vals.priceBlock}, that reproduces seized = repaid × Liquidation Incentive Factor ÷ price.` : `the market's oracle price at the end of block ${vals.priceBlock}.${priceMissText(vals.gives)}`} Both sides use that one price, so the move is the liquidation's alone.${priceNote(vals.price)}`
+    : `The position's ${metric} ${side} this event. Its ${collSym} collateral and ${loanSym} debt ${side} the event, as this row states them, with the collateral valued at the market's oracle price at the end of block ${vals.priceBlock}. Both sides use that one price, so the move is the event's alone.${priceNote(vals.price)}`,
   contract: blueOf(coords),
   via: `market oracle price() at block ${vals.priceBlock} · row collateral and debt`,
   formula: vals.noDebt
@@ -892,7 +892,7 @@ export const liqPriceUsedProv = (
       ? "the block before the liquidation"
       : "the liquidation's block"
   }.${
-    gives !== "seized"
+    !isCallsPrice(gives)
       ? priceMissText(gives)
       : coords.blockNumber != null && block !== coords.blockNumber
         ? ` The oracle updated later in block ${coords.blockNumber}, after the liquidation had run; this earlier price is the one that reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.`

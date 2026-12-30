@@ -150,7 +150,7 @@ const TAKEN = [
   [
     event("liquity-v1", { eventType: "liquidation", collDelta: "-2", debtDelta: "-3000.5" }, []),
     // No price and no receipt: how much stayed the owner's is not known.
-    "ETH 2 left the position; LUSD 3000.5 of debt cleared",
+    "ETH 2 left the Trove; LUSD 3000.5 of debt cleared",
   ],
   [
     event(

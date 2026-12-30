@@ -67,7 +67,7 @@ export const FRANKENCOIN_EVENT_NOTES = note({
   heldJustBefore: { says: "The collateral in the position just before this event." },
   priceJustBefore: { says: "The price the owner had declared for the collateral just before this event." },
   opened: {
-    says: "The log that created the position. It names the position this one was cloned from, or the position's own address where it is an original.",
+    says: "The log that created the position. It names the position this one was cloned from, or the position's address where it is an original.",
   },
   denied: {
     says: "Who stopped the position. Holders of enough of Frankencoin's votes can deny a new position before it can mint.",
@@ -173,7 +173,7 @@ export const FRANKENCOIN_SYSTEM_NOTES = note({
     working: "three × equity ÷ pool shares",
   },
   baseRate: {
-    says: "The yearly base rate for new mints on the second minting hub. Each position adds its own risk premium. Governance sets it, and ZCHF already minted keeps the rate it paid.",
+    says: "The yearly base rate for new mints on the second minting hub. Each position adds a risk premium. Governance sets it, and ZCHF already minted keeps the rate it paid.",
   },
   nextRate: { says: "The yearly base rate that has been announced and is not in force yet." },
   openingFee: { says: "What it costs to open a new position with terms of its own. Cloning a position costs nothing." },

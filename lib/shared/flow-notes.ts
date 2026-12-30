@@ -32,7 +32,7 @@ const nounsOf = (m: FlowModel): FlowNouns => ({
   ...m.words.nouns,
 });
 
-/** When a figure stands: the four ways a sentence can end its first clause. */
+/** When a figure stands: the five ways a sentence can end its first clause. */
 export const FLOW_THEN = {
   day: "at the end of this day",
   now: "now",
@@ -98,7 +98,7 @@ export const riskSentences = ({ position, first, second }: FlowNouns) => ({
   health: says(
     second
       ? `How the ${first} compared with the ${second} on this day, by the protocol's rule for liquidation.`
-      : "How the position stood on this day, by the protocol's rule for liquidation.",
+      : `How the ${position} stood on this day, by the protocol's rule for liquidation.`,
   ),
   line: says(`The figure at which the ${position} could be liquidated, by the protocol's rule.`),
   level: says(
@@ -108,6 +108,12 @@ export const riskSentences = ({ position, first, second }: FlowNouns) => ({
 
 /** `note`, of one token's part of the figure it is about. */
 export const oneToken = (note: ReceiptNote): ReceiptNote => says(`${note.says} Only this token is counted here.`);
+
+/** `note`, of a figure that leaves out what moved since the last event, which was not read. */
+export const leastNote = (note: ReceiptNote): ReceiptNote => ({
+  ...note,
+  says: `${note.says} What moved since the last event was not read, so it is the least it can be.`,
+});
 
 /** A receipt opening on `note`, unless it has words already. Its rows stay
  *  unbuilt until it opens (`lazyProv`). */
@@ -155,7 +161,8 @@ export function flowNotes(m: FlowModel) {
     if (s.fill === "estimate")
       return s.key.endsWith("-interest") ? n.built : s.market ? n.priceMove : n.remainder(then(when, isLive));
     if (s.key.endsWith("-opening")) return n.opening;
-    return built.has(s.key) ? n.built : n.line;
+    const line = built.has(s.key) ? n.built : n.line;
+    return s.atLeast ? leastNote(line) : line;
   };
   return {
     of,

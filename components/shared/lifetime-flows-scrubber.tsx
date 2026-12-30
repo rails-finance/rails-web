@@ -43,7 +43,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
-import { spokenSide } from "@/lib/shared/flows-sum";
+import { lineText, spokenSide } from "@/lib/shared/flows-sum";
 import {
   fillStyle,
   FlowCursorContext,
@@ -373,7 +373,7 @@ function Strip({
                 type="button"
                 className={`block h-full w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${!focus && (on || isOpen) ? "outline outline-2 -outline-offset-2 outline-foreground" : ""}`}
                 style={{ borderRadius: boxes[i].radius }}
-                aria-label={`${s.label}: ${spokenUsd(shownValue(s), unit)}`}
+                aria-label={`${s.label}: ${lineText(s, spokenUsd(shownValue(s), unit))}`}
                 aria-expanded={isOpen}
                 aria-haspopup="dialog"
                 data-flow-seg={s.key}

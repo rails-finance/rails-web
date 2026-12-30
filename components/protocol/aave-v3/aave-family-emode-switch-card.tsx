@@ -33,7 +33,7 @@ import { V3_HEAD_WORDS } from "@/lib/aave-v3/event-templates";
 import { SPARK_HEAD_WORDS } from "@/lib/spark/event-templates";
 import { useContext } from "react";
 import { useTimelineEntry } from "@/components/shared/section-sidebar";
-import { AAVE_ACCOUNT_NOTES } from "@/lib/aave-family/receipt-notes";
+import { AAVE_ACCOUNT_NOTES, inModeTerm } from "@/lib/aave-family/receipt-notes";
 
 type Switch = EmodeSwitchFields;
 
@@ -62,7 +62,7 @@ function switchProv(
   return {
     kind: "chain",
     pclass: "emitted",
-    words: AAVE_ACCOUNT_NOTES.efficiencyModeSwitch,
+    words: inModeTerm(AAVE_ACCOUNT_NOTES.efficiencyModeSwitch, em),
     summary: `The position's ${em} category changed from ${name(s.fromId, s.fromLabel)} to ${name(s.toId, s.toLabel)} in this transaction.${s.toId !== 0 && s.ltvBps != null && s.liquidationThresholdBps != null ? ` At this block the category lent up to ${bpsPct(s.ltvBps)} of the collateral it covers and liquidated at ${bpsPct(s.liquidationThresholdBps)}.` : ""}`,
     contract: { name: pool.name, address: pool.address },
     source: { block: coords.blockNumber, txHash: coords.txHash },

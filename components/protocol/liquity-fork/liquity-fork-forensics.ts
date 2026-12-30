@@ -60,7 +60,7 @@ type LegProv = (coords: LiquityForkCoords, vals: { leg: LiquityForkLiquidationLe
 export const forkCollTakenProv = (split: TroveLiquidationSplit): Provenance => ({
   kind: "derived",
   words: FORK_EVENT_NOTES.collTaken,
-  summary: `Collateral taken by the liquidation. The Trove's whole collateral less the surplus that came back to the owner: what went to the Stability Pool, the branch's other Troves and the liquidator.`,
+  summary: `Collateral taken by the liquidation. The Trove's whole collateral less the surplus set aside for the owner: what went to the Stability Pool, the branch's other Troves and the liquidator.`,
   formula: "collateral before − surplus",
   inputs: [
     {

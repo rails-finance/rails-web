@@ -329,12 +329,19 @@ export function useMakerOpened(
               }),
               change: a == null ? "debt cleared" : `${a >= b ? "+" : "−"}${(Math.abs(a - b) * 100).toFixed(2)} pts`,
               changeExact: a == null ? "debt cleared" : `${a >= b ? "+" : "−"}${Math.abs(a - b) * 100}`,
-              changeProv: eventChangeProv(
-                "Collateral ratio change over this event, in percentage points",
-                a != null ? fmtRatio(a) : "no debt",
-                fmtRatio(b),
-                a != null ? undefined : MAKER_EVENT_NOTES.ratioGone,
-              ),
+              changeProv:
+                a != null
+                  ? eventChangeProv(
+                      "Collateral ratio change over this event, in percentage points",
+                      fmtRatio(a),
+                      fmtRatio(b),
+                    )
+                  : {
+                      kind: "derived",
+                      words: MAKER_EVENT_NOTES.ratioGone,
+                      summary:
+                        "No ratio after this event. It cleared the vault's debt, so there is nothing to compare the collateral with.",
+                    },
               shownAsIs: true,
             }
           : undefined,

@@ -42,7 +42,7 @@ import { type AmountDigits, dollarReceipt, productDigits, tokenUsd, WHOLE_FACE_N
 import { decimalAdd } from "@/lib/utils/format";
 import { aaveV3PriceNote, AAVE_V3_FACE_NOTE } from "@/lib/aave-v3/price-notes";
 import { numberText } from "@/lib/utils/format";
-import { AAVE_RESERVE_NOTES as NOTES } from "@/lib/aave-family/receipt-notes";
+import { AAVE_RESERVE_NOTES as NOTES, inModeTerm } from "@/lib/aave-family/receipt-notes";
 
 /** The identity of a market-overview receipt: the block, and the two live
  *  contracts the surface read from (threaded from the payload). Reserve-level
@@ -390,7 +390,7 @@ function makeVocab(cfg: AaveMarketConfig): (coords: AaveMarketCoords) => AaveMar
       pclass: "state",
       source: { block: coords.blockNumber },
       verify: recompute("Pool.getEModeCategory* ", coords),
-      words: NOTES.modeThreshold,
+      words: inModeTerm(NOTES.modeThreshold, terms.emode),
       summary: `${symbol} in ${terms.emode}. The threshold the Pool applies to this reserve for a wallet inside ${categories.length === 1 ? "the category" : "one of the categories"} ${categories.map((c) => `${c.label} (${c.ltv != null ? `loan-to-value ${(c.ltv * 100).toFixed(2)}%, ` : ""}threshold ${(c.lt * 100).toFixed(2)}%)`).join(", ")}${atBlock(coords)}, IN PLACE of the reserve's usual threshold. Read from the Pool's ${terms.emode} categories: the collateral bitmap and threshold on the newer Pools, the category each reserve names for itself on the pre-3.2 ones. Which category applies is each wallet's own choice (getUserEMode), so a market table can only list them.`,
       contract: poolContract(coords),
       via: `${cfg.lane} · Pool eMode category threshold + membership @ head`,
