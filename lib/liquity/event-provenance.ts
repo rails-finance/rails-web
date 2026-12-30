@@ -13,7 +13,6 @@ import type { TroveLiquidationSplit } from "@/lib/shared/trove-liquidation";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import { gasWorking } from "@/lib/shared/gas-working";
 import { V2_EVENT_NOTES } from "@/lib/liquity-v2/event-notes";
-import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
@@ -656,7 +655,7 @@ export function liquidationSurplusProv(ctx: LiquityContext, coords?: EventCoords
     kind: "chain",
     pclass: "emitted",
     verify: changeVerify(coords),
-    words: TROVE_NOTES.collateralClaimable,
+    words: V2_EVENT_NOTES.liquidationSurplus,
     summary: `Claimable collateral — the ${ctx.collateralType} the liquidation left over after covering the Trove's debt and penalty. The branch's CollSurplusPool holds it until the owner claims it.`,
     contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
     via: `${streamVia()} · Liquidation · collSurplus`,
