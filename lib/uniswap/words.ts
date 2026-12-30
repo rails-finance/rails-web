@@ -60,8 +60,8 @@ export function day(ts: number): string {
 /** "0x1234…abcd". */
 export const short = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** "#1,083,471". */
-export const positionNumber = (id: string): string => `#${Number(id).toLocaleString("en-US")}`;
+/** "#1083471": the number is the position's name, so it takes no commas. */
+export const positionNumber = (id: string): string => `#${BigInt(id)}`;
 
 /** "Uniswap V3", "PancakeSwap V3". */
 export const versionLabel = (v: UniswapVersion, protocol: UniProtocol = "uniswap"): string =>
@@ -213,10 +213,11 @@ export const POSITION_PAGE = {
    *  and the hook. */
   sub: (p: PoolPosition) =>
     `${p.dynamicFee ? "Dynamic fee" : `Fee ${feeText(p.fee)}`} · ${chainName(p)}${p.hooks ? ` · hook ${short(p.hooks)}` : ""}`,
-  /** An NFT that does not exist now: burned, or never minted. */
+  /** Ethereum's number with no NFT now and no history held: never minted, burned past the archive's last block, or
+   *  opened and burned in one block. */
   notFound: {
-    heading: (v: UniswapVersion) => `This ${versionLabel(v, "uniswap")} position is closed or never existed`,
-    body: "No position NFT has this number now. An NFT is burned when its owner closes the position for good. If this one was burned, Rails cannot show its history yet.",
+    heading: (v: UniswapVersion) => `No ${versionLabel(v, "uniswap")} position has this number`,
+    body: "Rails found no history for this number. A position burned in the last few minutes may not show here yet.",
   },
   /** The page's name where its read did not answer. */
   unnamed: (id: string) => `Position ${positionNumber(id)}`,

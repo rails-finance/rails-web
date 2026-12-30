@@ -1,5 +1,5 @@
-// A Uniswap position's 404 (ui-jobs 1230): a number with no NFT now may have
-// been burned; an address whose id is no number names no position. Drawn in
+// A Uniswap position's 404 (ui-jobs 1230): a number with no NFT now and no
+// history held; an address whose id is no number names no position. Drawn in
 // scripts/test/uniswap-not-found.render.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -21,9 +21,9 @@ const got = JSON.parse(
   ),
 );
 
-test("a number with no NFT is said to be closed or never to have existed", () => {
-  assert.equal(got.v4, "This Uniswap V4 position is closed or never existed");
-  assert.equal(got.v3, "This Uniswap V3 position is closed or never existed");
+test("a number with no NFT and no history is named by its version", () => {
+  assert.equal(got.v4, "No Uniswap V4 position has this number");
+  assert.equal(got.v3, "No Uniswap V3 position has this number");
 });
 
 test("an id that is no number gets the general 404", () => {
