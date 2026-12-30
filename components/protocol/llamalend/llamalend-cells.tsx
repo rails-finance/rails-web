@@ -70,6 +70,7 @@ import { decimalSub, exactAbs, formatNumber, formatUnitsExact, numberText } from
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useLlamalendLedgerCells } from "./llamalend-ledger";
 import { llamalendRowSheet, llamalendSheet } from "./llamalend-sheet";
+import { LLAMALEND_EVENT_NOTES } from "@/lib/llamalend/receipt-notes";
 
 export interface LlamalendCellsProps {
   ctx: LlamalendContext;
@@ -354,7 +355,10 @@ export function useLlamalendOpened({
     f && f.healthStart != null && f.healthBefore != null && f.healthStart < 0 !== f.healthBefore < 0 ? (
       <>
         <Prov
-          info={stateAtBlockProv("Health", "Controller.health(user, true)", block, coords)}
+          info={{
+            ...stateAtBlockProv("Health", "Controller.health(user, true)", block, coords),
+            words: LLAMALEND_EVENT_NOTES.healthStart,
+          }}
           value={`${f.healthStart * 100}%`}
         >
           {fmtHealth(f.healthStart)}
@@ -386,7 +390,10 @@ export function useLlamalendOpened({
         ),
         change: "loan closed",
         changeExact: "loan closed",
-        changeProv: stateChangeProv("health", coords, { before: `${f.healthBefore * 100}%`, after: "no loan" }),
+        changeProv: {
+          ...stateChangeProv("health", coords, { before: `${f.healthBefore * 100}%`, after: "no loan" }),
+          words: LLAMALEND_EVENT_NOTES.healthGone,
+        },
         shownAsIs: true,
       },
     });

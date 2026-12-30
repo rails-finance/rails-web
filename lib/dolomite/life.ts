@@ -5,12 +5,13 @@
 //
 // Client-safe.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { DL, isDolomiteLiquidation, type DolomiteFlowReplay, type DolomiteReplayed } from "@/lib/dolomite/flows";
 import { dolomiteLives } from "@/lib/dolomite/lives";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 import { lifeTotals, type CTokenLife } from "@/lib/shared/ctoken-life";
+import { DOLOMITE_POSITION_NOTES } from "@/lib/dolomite/receipt-notes";
 
 /** The page's Lifetime flows, as `useDolomiteFlows` gives them. */
 export interface DolomiteLifeFlows {
@@ -68,25 +69,29 @@ export function dolomiteLifeOf({ read, replay }: DolomiteLifeFlows): DolomiteLif
   };
 }
 
-const prov = (summary: string, formula: string): Provenance => ({
+const prov = (words: ReceiptNote, summary: string, rule: string): Provenance => ({
   kind: "derived",
   via: "added up across the account's Lifetime flows replay, from its last start from nothing",
+  words,
   summary,
-  formula,
+  rule,
 });
 
 /** The overview's lifetime figures' receipts. */
 export const DOLOMITE_LIFE_PROV = {
   paid: prov(
+    DOLOMITE_POSITION_NOTES.lifePaid,
     "Interest paid. Each debt's growth between the account's events beyond what they moved, from its market's borrow index, in dollars at Dolomite's oracle price at each event, over every market, since the account last started from nothing.",
-    "Σ interest accrued × price at the event",
+    "interest charged × the price at the event, added up",
   ),
   earned: prov(
+    DOLOMITE_POSITION_NOTES.lifeEarned,
     "Interest earned. Each supply's growth between the account's events beyond what they moved, from its market's supply index, in dollars at Dolomite's oracle price at each event, over every market, since the account last started from nothing.",
-    "Σ interest earned × price at the event",
+    "interest earned × the price at the event, added up",
   ),
   seized: prov(
+    DOLOMITE_POSITION_NOTES.lifeSeized,
     "Collateral seized. The supplies the account's liquidations took, in dollars at Dolomite's oracle price at each liquidation, over every market, since the account last started from nothing.",
-    "Σ seized × price at the liquidation",
+    "each supply seized × the price at the liquidation, added up",
   ),
 };

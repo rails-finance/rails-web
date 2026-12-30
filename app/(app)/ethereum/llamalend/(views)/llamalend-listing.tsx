@@ -12,6 +12,7 @@
 import { llamalendCountLine } from "@/lib/llamalend/listing-visibility";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import { fetchLlamalendPage, countLlamalend } from "@/lib/llamalend/list-fetch";
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { LLAMALEND_POSITIONS_TABLE } from "@/components/protocol/llamalend/positions-table";
 import {
@@ -31,31 +32,34 @@ export interface LlamalendListingProps {
 
 export function LlamalendListing({ initialItems, initialTotal, initialKey, initialSearch }: LlamalendListingProps) {
   return (
-    <ChainTruthListingPage<LlamalendPositionSummary, LlamalendListFilters>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="LlamaLend Positions"
-      noun="positions"
-      countLine={llamalendCountLine}
-      basePath="/ethereum/llamalend"
-      defaults={LLAMALEND_LIST_DEFAULTS}
-      sortOptions={LLAMALEND_SORT_OPTIONS}
-      searchPlaceholder="User address or ENS"
-      table={LLAMALEND_POSITIONS_TABLE}
-      hrefFor={(p) => `/ethereum/llamalend/${p.controller}/${p.user}`}
-      keyFor={(p) => `${p.controller}-${p.user}`}
-      strategy={serverStrategy<LlamalendPositionSummary, LlamalendListFilters>({
-        dimensions: llamalendListDimensions(),
-        itemsPerPage: LLAMALEND_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) => fetchLlamalendPage(filters, page),
-        countDraft: countLlamalend,
-      })}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<LlamalendPositionSummary, LlamalendListFilters>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="LlamaLend Positions"
+        noun="positions"
+        countLine={llamalendCountLine}
+        basePath="/ethereum/llamalend"
+        defaults={LLAMALEND_LIST_DEFAULTS}
+        sortOptions={LLAMALEND_SORT_OPTIONS}
+        searchPlaceholder="User address or ENS"
+        table={LLAMALEND_POSITIONS_TABLE}
+        hrefFor={(p) => `/ethereum/llamalend/${p.controller}/${p.user}`}
+        keyFor={(p) => `${p.controller}-${p.user}`}
+        strategy={serverStrategy<LlamalendPositionSummary, LlamalendListFilters>({
+          dimensions: llamalendListDimensions(),
+          itemsPerPage: LLAMALEND_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) => fetchLlamalendPage(filters, page),
+          countDraft: countLlamalend,
+        })}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

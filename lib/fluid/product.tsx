@@ -30,7 +30,7 @@ import { SubPageHeader } from "@/components/shared/sub-page-header";
 import { AssetUnit } from "@/components/shared/asset-unit";
 import { RatioBar, type RatioBarTick } from "@/components/shared/ratio-bar";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
-import { formatTinyNonZero, numberText } from "@/lib/utils/format";
+import { formatExact, formatExactDecimal, formatTinyNonZero, numberText } from "@/lib/utils/format";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
@@ -154,6 +154,19 @@ function LegSize({ v, side }: { v: FluidVaultRow; side: "supply" | "borrow" }) {
   );
 }
 
+const exactly = (digits: string | null | undefined, n: number) =>
+  digits ? formatExactDecimal(digits) : formatExact(n);
+
+/** The amounts the vault's debt over its collateral is worked from. */
+const usedFrom = (v: FluidVaultRow) => ({
+  borrow: `${exactly(v.exact?.totalBorrow, v.totalBorrow)} ${debtOf(v)}`,
+  supply: `${exactly(v.exact?.totalSupply, v.totalSupply)} ${colOf(v)}`,
+  price:
+    v.oraclePriceLiquidate == null
+      ? "—"
+      : `${exactly(v.exact?.oraclePriceLiquidate, v.oraclePriceLiquidate)} ${debtOf(v)}`,
+});
+
 function legProv(v: FluidVaultRow, side: "supply" | "borrow", c: FluidVaultCoords): Provenance {
   const tokens = side === "supply" ? v.supplyLegTokens : v.borrowLegTokens;
   const smart = side === "supply" ? v.isSmartCol : v.isSmartDebt;
@@ -224,7 +237,7 @@ function Ladder({ v, c }: { v: FluidVaultRow; c: FluidVaultCoords }) {
         {v.aggregateRatio != null && (
           <span>
             ·{" "}
-            <Prov {...readReceipt(fluidVaultUsedProv(c), v.aggregateRatio, undefined, { percent: true })}>
+            <Prov {...readReceipt(fluidVaultUsedProv(usedFrom(v), c), v.aggregateRatio, undefined, { percent: true })}>
               {pctText(v.aggregateRatio, 1)}
             </Prov>{" "}
             used
@@ -789,7 +802,9 @@ function headOf(x: Ctx): ProductHead {
         value: (
           <span data-vital="used">
             {v.aggregateRatio != null ? (
-              <Prov {...readReceipt(fluidVaultUsedProv(c), v.aggregateRatio, undefined, { percent: true })}>
+              <Prov
+                {...readReceipt(fluidVaultUsedProv(usedFrom(v), c), v.aggregateRatio, undefined, { percent: true })}
+              >
                 {pctText(v.aggregateRatio, 1)}
               </Prov>
             ) : (

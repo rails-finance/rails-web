@@ -22,11 +22,14 @@ export interface EventNouns {
 /** Each family's nouns. */
 export const EVENT_NOUNS = {
   fx: { position: "position", held: "collateral", owed: "debt", pricedBy: "the pool's oracle" },
+  fluid: { position: "position", held: "collateral", owed: "debt", pricedBy: "the vault's oracle" },
   frankencoin: { position: "position", held: "collateral", owed: "debt", pricedBy: "the owner" },
   liquity: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "Liquity" },
   aaveFamily: { position: "position", held: "asset", owed: "debt", pricedBy: "the Pool's oracle" },
   comet: { position: "account", held: "collateral", owed: "debt", pricedBy: "the market's price feed" },
   liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
+  llamalend: { position: "position", held: "collateral", owed: "debt", pricedBy: "the market's oracle" },
+  dolomite: { position: "account", held: "asset", owed: "debt", pricedBy: "Dolomite's oracle" },
   makerdao: { position: "vault", held: "collateral", owed: "debt", pricedBy: "MakerDAO" },
   polaris: { position: "position", held: "collateral", owed: "debt", pricedBy: "the market's price feed" },
   polarisLoan: { position: "loan", held: "fpETH", owed: "debt", pricedBy: "the bonding curve" },

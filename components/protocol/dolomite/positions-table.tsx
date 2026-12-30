@@ -20,6 +20,7 @@ import {
   storedValue,
   transactionCount,
 } from "@/lib/shared/positions-table-words";
+import { DOLOMITE_TABLE_NOTES } from "@/lib/dolomite/receipt-notes";
 
 const held = (legs: DolomiteBalanceAmount[]): HeldAsset[] =>
   legs.map((l) => ({
@@ -41,6 +42,7 @@ export const DOLOMITE_POSITIONS_TABLE: PositionsTableParts<DolomitePositionSumma
   sides: [
     {
       label: CARD_VOCAB.collateral,
+      note: DOLOMITE_TABLE_NOTES.supplied,
       word: "collateral",
       empty: "No collateral",
       held: (r) => held(r.supplies),
@@ -49,6 +51,7 @@ export const DOLOMITE_POSITIONS_TABLE: PositionsTableParts<DolomitePositionSumma
     },
     {
       label: CARD_VOCAB.debt,
+      note: DOLOMITE_TABLE_NOTES.owed,
       word: "debt",
       empty: "No debt",
       held: (r) => held(r.borrows),

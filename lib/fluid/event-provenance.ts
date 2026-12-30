@@ -27,6 +27,7 @@ import { formatExactDecimal } from "@/lib/utils/format";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { FLUID_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { FLUID_EVENT_NOTES, FLUID_POSITION_NOTES } from "./receipt-notes";
 
 // Custody, not origin — the via line's leading segment only (the embedded
 // receipt renderer drops it; provenance-receipts-grammar §3). Summaries state
@@ -95,6 +96,7 @@ export const colDeltaProv = (sym: string, coords: FluidCoords, raw?: string | nu
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: FLUID_EVENT_NOTES.heldMoved,
   summary: `The ${sym} this operation moved on the collateral leg — the signed amount the vault's LogOperate event itself carries${atBlock(coords)}, scaled by the supply token's decimals. Positive deposits, negative withdraws. Decoded from the log, never recomputed.`,
   contract: vaultContract(coords),
   via: `${FLUID_VIA} · LogOperate log · ${fieldSeg("colAmt_", raw)}`,
@@ -106,6 +108,7 @@ export const debtDeltaProv = (sym: string, coords: FluidCoords, raw?: string | n
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: FLUID_EVENT_NOTES.owedMoved,
   summary: `The ${sym} this operation moved on the debt leg — the signed amount the vault's LogOperate event itself carries${atBlock(coords)}, scaled by the borrow token's decimals. Positive borrows, negative repays (a max-repay sentinel is resolved to the actual figure before the event fires). Decoded from the log, never recomputed.`,
   contract: vaultContract(coords),
   via: `${FLUID_VIA} · LogOperate log · ${fieldSeg("debtAmt_", raw)}`,
@@ -135,6 +138,7 @@ export const colAfterProv = (sym: string, coords: FluidCoords, raw?: string | nu
     ? {
         kind: "chain",
         pclass: "state",
+        words: FLUID_EVENT_NOTES.collateralAfter,
         summary: CHAIN_SUMMARY("collateral", sym, `after this event${atBlock(coords)}`),
         contract: resolverContract,
         via: RESOLVER_VIA("supply", raw),
@@ -143,6 +147,7 @@ export const colAfterProv = (sym: string, coords: FluidCoords, raw?: string | nu
     : {
         kind: "derived",
         pclass: "indexed",
+        words: FLUID_EVENT_NOTES.collateralAfterSummed,
         summary: SIGMA_SUMMARY("collateral", sym, `after this event${atBlock(coords)}`),
         contract: vaultContract(coords),
         via: `${FLUID_VIA} · Σ colAmt_ across LogOperate logs + liquidation attributions${raw ? ` = ${raw}` : ""}`,
@@ -155,6 +160,7 @@ export const debtAfterProv = (sym: string, coords: FluidCoords, raw?: string | n
     ? {
         kind: "chain",
         pclass: "state",
+        words: FLUID_EVENT_NOTES.debtAfter,
         summary: CHAIN_SUMMARY("debt", sym, `after this event${atBlock(coords)}`),
         contract: resolverContract,
         via: RESOLVER_VIA("borrow", raw),
@@ -163,6 +169,7 @@ export const debtAfterProv = (sym: string, coords: FluidCoords, raw?: string | n
     : {
         kind: "derived",
         pclass: "indexed",
+        words: FLUID_EVENT_NOTES.debtAfterSummed,
         summary: SIGMA_SUMMARY("debt", sym, `after this event${atBlock(coords)}`),
         contract: vaultContract(coords),
         via: `${FLUID_VIA} · Σ debtAmt_ across LogOperate logs + liquidation attributions${raw ? ` = ${raw}` : ""}`,
@@ -195,6 +202,7 @@ const beforeProv = (
     ? {
         kind: "chain-derived",
         pclass: "state",
+        words: side === "collateral" ? FLUID_EVENT_NOTES.collateralBefore : FLUID_EVENT_NOTES.debtBefore,
         summary: `${sym} ${side} just before this event — the vault's settled figure after it less this event's own ${field}, both at the same block and exchange price. It includes the interest accrued since the previous event.`,
         contract: resolverContract,
         via: `settled ${side} after − ${field}`,
@@ -219,6 +227,7 @@ const beforeProv = (
     : {
         kind: "derived",
         pclass: "indexed",
+        words: side === "collateral" ? FLUID_EVENT_NOTES.collateralBeforeSummed : FLUID_EVENT_NOTES.debtBeforeSummed,
         summary: `${SIGMA_SUMMARY(side, sym, "before this event")} Reconstructed in the browser as the after-value minus this event's own ${field} (after − change).`,
         contract: vaultContract(coords),
         via: `Σ-lane ${side} after − ${field}`,
@@ -258,6 +267,7 @@ export const interestSincePreviousProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: side === "collateral" ? FLUID_EVENT_NOTES.earnedSince : FLUID_EVENT_NOTES.chargedSince,
   summary: `Interest the ${side} ${side === "collateral" ? "earned" : "accrued"} since the position's previous event, up to this one${atBlock(coords)} — the ${side} just before this event less the ${side} just after the previous one, both the vault's settled figures. No event moved the raw balance between them; the vault's exchange price did.`,
   contract: resolverContract,
   via: `${side} before this event − ${side} after the previous event`,
@@ -266,6 +276,11 @@ export const interestSincePreviousProv = (
 });
 
 // ── liquidation attribution (the settled reads) ──────────────────────────────
+
+const SETTLED_NOTES = {
+  collateral: { before: FLUID_EVENT_NOTES.collateralBefore, after: FLUID_EVENT_NOTES.collateralAfter },
+  debt: { before: FLUID_EVENT_NOTES.debtBefore, after: FLUID_EVENT_NOTES.debtAfter },
+};
 
 /** One settled boundary value of a liquidation-attribution row — the vault's
  *  own fetchLatestPosition read at the block just before / at the liquidation.
@@ -293,6 +308,7 @@ export const liqSettledProv = (
       kind: "recompute",
       text: `Re-run the vault's fetchLatestPosition eth_call at ${blockPhrase} against an archive node — the contract's own settlement math reproduces this figure`,
     },
+    words: SETTLED_NOTES[side][boundary],
     summary: `${sym} ${side} the position held ${boundary === "before" ? "BEFORE" : "AFTER"} this liquidation — the vault's own fetchLatestPosition(tick, tickId, debtRaw, tickData) read at ${blockPhrase}: the contract's settlement math as a view, applied to this position's tick coordinates. Fluid liquidates price-band ticks and LogLiquidate names no position, so this figure is a settled read — exact, partial-liquidation math included.`,
     contract: vaultContract(coords),
     via: `vault fetchLatestPosition (eth_call at ${blockPhrase}) — LogLiquidate carries no position id, so the impact is a settled read`,
@@ -329,6 +345,7 @@ export const liqImpactProv = (
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition eth_call at the boundary blocks (B−1 and B) against an archive node and subtract",
   },
+  words: side === "collateral" ? FLUID_EVENT_NOTES.seized : FLUID_EVENT_NOTES.cleared,
   summary: `${sym} ${side === "collateral" ? "seized from" : "cleared for"} this position in this liquidation — the vault's own settled ${side} read at the block before the liquidation minus the same read at the liquidation block. Both legs are the contract's settlement math as a view (LogLiquidate sweeps ticks and names no position), so the difference IS this position's exact impact.`,
   contract: vaultContract(coords),
   via: `vault fetchLatestPosition at B−1 − the same read at B — LogLiquidate carries no position id`,
@@ -344,6 +361,7 @@ export const fullyLiquidatedProv = (coords: FluidCoords): Provenance => ({
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition eth_call at the liquidation block against an archive node — a zeroed position reads zero on both legs",
   },
+  words: FLUID_EVENT_NOTES.emptied,
   summary: `Whether this liquidation emptied the position — the vault's own settled read at the liquidation block landing at zero on both legs. Fluid liquidates only enough of a swept tick to restore its health, so a partial outcome is the norm; the flag is the settled math's verdict.`,
   contract: vaultContract(coords),
   via: "vault fetchLatestPosition at the liquidation block → both legs zero",
@@ -390,6 +408,7 @@ export const atBlockOraclePriceProv = (
         ? `Re-run ${oracleGetter(source)} on ${oracle} at block ${coords.blockNumber} against an archive node — the oracle address is the one the vault's own vaultVariables2 named at that block`
         : `Re-run ${oracleGetter(source)} on ${oracle} against an archive node`,
   },
+  words: FLUID_EVENT_NOTES.price,
   summary: `${colSym} priced in ${debtSym} at this event's block — the vault's OWN oracle, read at the block and captured into the index. This is the exact figure Fluid's liquidation engine judged this position with. ${
     source === "fluid-oracle-liquidate"
       ? "Read from the liquidate leg of the oracle's operate/liquidate split — the leg the engine itself uses to price a seizure."
@@ -422,6 +441,7 @@ export const liqSeizedValueProv = (
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition eth_call at B−1 and B, subtract, and multiply by the vault oracle's rate at B — all three reads against an archive node",
   },
+  words: FLUID_EVENT_NOTES.seizedWorth,
   summary: `What the seized collateral was worth at the moment of the liquidation — in the vault's own debt token: this position's settled collateral impact (the vault's fetchLatestPosition read at B−1 minus the same read at B) times the vault oracle's price at the block. Both factors are chain values pinned to this block. The denomination is the debt token because that is the only unit Fluid itself prices in.`,
   contract: vaultContract(coords),
   via: `vault fetchLatestPosition at B−1 − the same read at B, × the vault oracle's rate at B`,
@@ -450,6 +470,7 @@ export const liqClearedValueProv = (debtSym: string, coords: FluidCoords, reads:
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition eth_call at B−1 and B against an archive node and subtract",
   },
+  words: FLUID_EVENT_NOTES.cleared,
   summary: `The ${debtSym} debt this liquidation cleared for this position — the vault's own settled debt read at the block before minus the same read at the liquidation block. Already in the vault's debt token: no price is applied to this leg. Unlike a protocol whose liquidation log states the repayment, Fluid's LogLiquidate sweeps tick ranges and names no position, so this is the contract's settlement math read as a view — exact, and inclusive of any residual written off as the branch closed.`,
   contract: vaultContract(coords),
   via: `vault fetchLatestPosition at B−1 − the same read at B — LogLiquidate carries no position id`,
@@ -469,6 +490,7 @@ export const liqPremiumProv = (
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition at B−1 and B and the vault oracle's rate at B against an archive node; the ratio of the valued legs reproduces the vault's own liquidationPenalty",
   },
+  words: FLUID_EVENT_NOTES.premium,
   summary: `The premium realized on this liquidation — the seized collateral's value (at the vault oracle's price this block, in ${debtSym}) over the debt cleared, minus one. This is what the liquidator actually took, not what the vault promises.${
     vals.penaltyPct != null
       ? ` It is derived from the two settled legs alone and never from the vault's liquidationPenalty shown beside it, so the two are an independent check. Across Fluid's liquidation history a real-sized sweep meets or exceeds its vault's penalty almost always, and matches it in most; a figure above the penalty is the sweep clearing the tick on better terms. On a seizure small enough that the tick-settled legs quantize, the ratio is dominated by that rounding and can land either side.`
@@ -507,6 +529,7 @@ export const liqOwnerCostProv = (
     kind: "recompute",
     text: "Re-run the vault's fetchLatestPosition at B−1 and B and the vault oracle's rate at B against an archive node; value the collateral difference at that rate and subtract the debt difference",
   },
+  words: FLUID_EVENT_NOTES.ownerCost,
   summary: `The penalty the owner paid on this liquidation — the seized collateral valued at the vault oracle's price this block, in ${debtSym}, less the debt the sweep cleared. The owner gave up collateral worth the first figure to be relieved of the second.`,
   contract: vaultContract(coords),
   via: "seized value − cleared · both legs in the vault's debt token",
@@ -528,6 +551,7 @@ export const liqPenaltyAtBlockProv = (coords: FluidCoords, pct: number): Provena
         ? `Re-run eth_getStorageAt(vault, slot 1) at block ${coords.blockNumber} against an archive node — vaultVariables2 bits [72-81], 1e4-scaled`
         : "Re-run eth_getStorageAt(vault, slot 1) against an archive node — vaultVariables2 bits [72-81], 1e4-scaled",
   },
+  words: FLUID_EVENT_NOTES.penalty,
   summary: `The vault's own liquidation penalty at this block — what a liquidated position pays in collateral beyond the debt cleared, read from the vault's vaultVariables2 slot (bits [72-81], 1e4-scaled). Governance can change it, so it is a per-block fact and read at this block, not today's. It is shown as the reference the realized premium above is measured against: a realized premium at the penalty is the ordinary case and one above it means the sweep cleared on better terms than the minimum. The premium is computed from the settled legs and never consults this number — that independence is what makes the pair worth showing.`,
   contract: vaultContract(coords),
   via: "vault storage · vaultVariables2 (slot 1) bits [72-81] at the event's block · 1e4-scaled",
@@ -566,6 +590,13 @@ export const settledNowProv = (
         ? `Re-run the VaultPositionsResolver.getAllVaultPositions eth_call at block ${atBlockNum}${atLastTx && atBlockNum < RESOLVER_LIVE_BLOCK ? ", with the resolver's runtime code as a state override because it was deployed later," : ""} and pick this NFT id — the resolver reproduces this figure`
         : "Re-run the VaultPositionsResolver.getAllVaultPositions eth_call and pick this NFT id — the resolver reproduces this figure",
   },
+  words: atLastTx
+    ? side === "supply"
+      ? FLUID_POSITION_NOTES.collateralLast
+      : FLUID_POSITION_NOTES.debtLast
+    : side === "supply"
+      ? FLUID_POSITION_NOTES.collateral
+      : FLUID_POSITION_NOTES.debt,
   summary: atLastTx
     ? `${sym} ${side === "supply" ? "collateral" : "debt"} at block ${atBlockNum}, the block of the position's last transaction. Liquidations and interest up to that block are in it. Interest since then is left out.`
     : `${sym} the position's ${side === "supply" ? "collateral" : "debt"} settles to NOW — VaultPositionsResolver.getAllVaultPositions(vault) read at ${atBlockNum != null ? `block ${atBlockNum}` : "the stamped block"}: the protocol's own settlement math with every liquidation sweep AND the interest accrued between events applied. This is the lane the Σ replay deliberately is not.`,
@@ -586,6 +617,7 @@ export const settledNowProv = (
 export const positionSigmaProv = (side: "supply" | "borrow", sym: string): Provenance => ({
   kind: "derived",
   pclass: "indexed",
+  words: side === "supply" ? FLUID_POSITION_NOTES.collateralSummed : FLUID_POSITION_NOTES.debtSummed,
   summary: `${sym} ${side === "supply" ? "collateral" : "debt"} at the indexed head — the running Σ of the position's operate deltas plus the liquidation-attribution deltas, across its whole captured history. Exact at liquidation boundaries, but it EXCLUDES interest accrued since each event; no chain slot holds this number. The settled resolver read is the lane that carries interest — absent here, so the replay is what is asserted.`,
   contract: { name: "Fluid vault", address: "" },
   via: `${FLUID_VIA} · Σ ${side === "supply" ? "colAmt_" : "debtAmt_"} across LogOperate logs + liquidation attributions · mint → head`,
@@ -604,6 +636,7 @@ export const accruedInterestProv = (
   kind: "derived",
   pclass: "indexed",
   formula: "settled figure − sum of events",
+  words: side === "supply" ? FLUID_POSITION_NOTES.earned : FLUID_POSITION_NOTES.charged,
   summary: `${side === "supply" ? "Interest the collateral earned" : "Interest the debt accrued"} over the position's life — the settled ${sym} figure above less the sum of the position's deposits, ${side === "supply" ? "withdrawals and seized collateral" : "borrows, repays and cleared debt"}. No event moves this amount; the vault's exchange price adds it between events.`,
   contract: RESOLVER_CONTRACT,
   via: `settled ${side} (resolver) − Σ ${side === "supply" ? "colAmt_" : "debtAmt_"} across LogOperate logs + liquidation attributions`,
@@ -629,6 +662,7 @@ export const peakLegProv = (
     ? {
         kind: "derived",
         pclass: "state",
+        words: side === "supply" ? FLUID_POSITION_NOTES.peakCollateral : FLUID_POSITION_NOTES.peakDebt,
         summary: `The highest ${sym} ${leg} this position ever held. The largest of the vault's settled balances just before and just after each of its rows, from mint to close. Each is the resolver's figure at the row's block, interest included, so a ${side === "supply" ? "peak reached as the collateral earned" : "peak reached as interest built up before a repay"} counts. The collateral and debt peaks can fall on different dates. A token amount in the vault's leg; Fluid runs no USD feed.`,
         contract: RESOLVER_CONTRACT,
         via: `max over the position's rows of the settled ${side} before and after (VaultPositionsResolver at each row's block, less later same-block deltas) · mint → close`,
@@ -637,6 +671,7 @@ export const peakLegProv = (
     : {
         kind: "derived",
         pclass: "indexed",
+        words: side === "supply" ? FLUID_POSITION_NOTES.peakCollateralSummed : FLUID_POSITION_NOTES.peakDebtSummed,
         summary: `The highest ${sym} ${leg} this position ever recorded. The maximum of the leg's running balance after each captured event, the operate deltas plus every liquidation-attribution row, from mint to close. Interest accrues between events with no log of its own (a Fluid ${side === "supply" ? "collateral leg earns" : "debt leg pays"} continuously), so the true peak can sit above this figure; the settled figures replace it once every row has been read at its block. A token amount in the vault's leg; Fluid runs no USD feed.`,
         contract: vaultContract(coords),
         via: `${FLUID_VIA} · max(${side === "supply" ? "col" : "debt"}_after) across the position's captured events · mint → close`,
@@ -654,6 +689,7 @@ export const ownerProv = (coords: FluidCoords, owner?: string): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: FLUID_EVENT_NOTES.owner,
   summary: `The position's owner${owner ? ` (${owner})` : ""} — the \`to\` party of the factory's ERC721 Transfer for this NFT id${atBlock(coords)}. Every Fluid position is a factory-minted NFT: the mint Transfer (from the zero address) opens it, and any later Transfer moves the whole position — collateral, debt, liquidation exposure — to the new owner.`,
   contract: FACTORY_CONTRACT,
   via: "VaultFactory · ERC721 Transfer log · to",
@@ -671,6 +707,7 @@ export const externalActorProv = (
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: FLUID_EVENT_NOTES.thirdParty,
   summary: `This ${args.eventType.replace(/_/g, " ")} was executed by a third party. The position owner neither signed the transaction nor was the operate's initiator (the vault call's msg.sender). Both facts are chain values${atBlock(coords)}; each is compared against the owner at this event. Routed flows keep the owner as signer and contract-owned positions keep the owner as initiator — this event has the owner as neither.`,
   contract: vaultContract(coords),
   via: `${FLUID_VIA} · tx envelope from + LogOperate initiator vs owner`,
@@ -696,6 +733,7 @@ export const liquidatorProv = (coords: FluidCoords, raw?: string | null): Proven
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: FLUID_EVENT_NOTES.liquidator,
   summary: `Who executed this liquidation — the liquidator param the vault's LogLiquidate event itself carries${atBlock(coords)}. The one emitted identity on a tick sweep: the EVENT names its liquidator but no position, so this party is a log fact while the per-position amounts beside it are settled reads.`,
   contract: vaultContract(coords),
   via: `${FLUID_VIA} · LogLiquidate log · ${fieldSeg("liquidator", raw)}`,

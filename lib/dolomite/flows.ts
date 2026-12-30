@@ -907,6 +907,7 @@ export function dolomiteFlowTimeline(rows: DolomiteFlowRow[], o: DolomiteFlowOpt
 /** The panel's words for a Dolomite account. */
 export function dolomiteFlowWords(borrower: boolean): FlowWords {
   return {
+    nouns: { position: "account", first: "supply" },
     held: "Still supplied",
     // A flow at the latest read's price stands on another basis (dolomiteLeg).
     priceBasis: { collateral: DOLOMITE_BLOCK_BASIS, debt: DOLOMITE_BLOCK_BASIS },

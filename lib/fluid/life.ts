@@ -10,11 +10,12 @@
 import { digitsAbs, digitsOf, digitsSum } from "@/lib/shared/figure-receipt";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { fluidLegHolds, type FluidEvent } from "@/lib/fluid/explainer-clauses";
 import { unreadToken } from "@/lib/shared/decimals-unread";
 import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
 import type { FluidContext } from "@/lib/shared/types/event-shape";
+import { FLUID_POSITION_NOTES } from "./receipt-notes";
 
 export interface FluidLife {
   /** Unix seconds of the life's first row. */
@@ -142,36 +143,46 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
   };
 }
 
-const prov = (summary: string, basis: Pick<Provenance, "formula" | "rule" | "inputs">): Provenance => ({
+const prov = (
+  words: ReceiptNote,
+  summary: string,
+  basis: Pick<Provenance, "formula" | "rule" | "inputs">,
+): Provenance => ({
   kind: "derived",
   via: "from the vault's settled balances at the events of the position's latest life",
+  words: words,
   summary,
   ...basis,
 });
 /** A sum over the life's events, given when each ran. */
-const sum = (summary: string, formula: string) => (times: readonly number[]) =>
-  prov(summary, { formula, inputs: sumRowsOf(times) });
+const sum = (words: ReceiptNote, summary: string, formula: string) => (times: readonly number[]) =>
+  prov(words, summary, { formula, inputs: sumRowsOf(times) });
 
 /** The overview's figures' receipts. */
 export const FLUID_LIFE_PROV = {
   // A peak is one reading picked from the timeline, read as it is: a rule in words.
   peakCollateral: prov(
+    FLUID_POSITION_NOTES.lifePeakCollateral,
     "Peak collateral. The highest collateral the vault settled for the position just before or after an event, interest included.",
     { rule: "the highest collateral before or after any event" },
   ),
   peakDebt: prov(
+    FLUID_POSITION_NOTES.lifePeakDebt,
     "Peak debt. The highest debt the vault settled for the position just before or after an event, interest included.",
     { rule: "the highest debt before or after any event" },
   ),
   interest: sum(
+    FLUID_POSITION_NOTES.lifePaid,
     "Interest paid. What the debt grew by between the position's events, with no event of its own.",
     "Σ (debt before one event − debt after the event before)",
   ),
   seized: sum(
+    FLUID_POSITION_NOTES.lifeSeized,
     "Collateral seized. The collateral the vault's liquidations took from the position.",
     "Σ (collateral before − after) over its liquidations",
   ),
   cleared: sum(
+    FLUID_POSITION_NOTES.lifeCleared,
     "Debt cleared. The debt the vault's liquidations removed from the position.",
     "Σ (debt before − after) over its liquidations",
   ),

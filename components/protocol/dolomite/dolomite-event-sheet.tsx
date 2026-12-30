@@ -55,6 +55,8 @@ import type { DolomiteContext } from "@/lib/shared/types/event-shape";
 import { balanceChangeProv, type DolomiteCoords } from "@/lib/dolomite/event-provenance";
 import type { DolomiteEvent } from "@/lib/dolomite/explainer-clauses";
 import { decimalSub, DIFFERENCE_NOTE, differenceValue, formatExactDecimal } from "@/lib/utils/format";
+import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import { balanceNote } from "@/lib/shared/event-notes";
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
@@ -116,6 +118,7 @@ const TIPS = {
  *  states it. */
 const changeProv = (side: FlowSide, sym: string, b: AssetBalance): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.acrossTransaction,
   summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change at this event. The balance once the transaction had run less the balance just before it, as the market's rows state them.`,
   formula: "after − before",
   inputs: [amountRow("after", b.amount, sym), amountRow("before", b.before, sym)],
@@ -124,6 +127,7 @@ const changeProv = (side: FlowSide, sym: string, b: AssetBalance): Provenance =>
 /** What one of the transaction's lines moved, where it moved the market both ways. */
 const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.line,
   summary: `${sym} moved by ${word} in this transaction. ${
     n > 1
       ? `The sum of its ${n} events, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`
@@ -136,11 +140,13 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
 /** A market's balance once the transaction had run. */
 const balanceProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
+  words: balanceNote(side === "collateral" ? "supply" : "debt", "after", "transaction", "account"),
   summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event. The market's balance ${side === "collateral" ? "above zero (the par × the supply index at the block)" : "below zero (the par × the borrow index at the block)"} as the row states it.`,
 });
 
 const interestProv = (side: FlowSide, sym: string, before: number, last: number): Provenance => ({
   kind: "chain-derived",
+  words: side === "collateral" ? AAVE_EVENT_NOTES.earnedSince : AAVE_EVENT_NOTES.chargedSince,
   summary: `${sym} interest since the last event. The ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index. ${DIFFERENCE_NOTE}`,
   formula: "before this event − after the last event",
   inputs: [amountRow("before this event", before, sym), amountRow("after the last event", last, sym)],

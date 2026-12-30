@@ -22,6 +22,7 @@
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { LLAMALEND_POSITION_NOTES } from "./receipt-notes";
 
 const LANE_VIA = "GET /api/chain/llamalend/position";
 
@@ -56,6 +57,7 @@ export function llamalendConvertedProv(
     verify: recompute(
       "Re-run TWO independent eth_calls: the Controller's user_state(user) — this figure is its `stablecoin` leg — and the AMM's get_sum_xy(user), whose .x must equal it EXACTLY (measured wei-exact on 130/130 in-soft-liquidation positions). Two contracts agreeing on the same integer is the proof this surface is read from the chain, not inference — the figure lives in NO event, which is why it is a state read.",
     ),
+    words: LLAMALEND_POSITION_NOTES.converted,
     summary: `${borrowedSymbol} the LLAMMA AMM has ALREADY converted from this position's collateral — user_state(user).stablecoin, read live. > 0 means the position is in SOFT-liquidation right now: the oracle price is inside its band, and the AMM is converting collateral to the borrowed token continuously, in place, with no per-user event. ${crossCheck}`,
     contract: controllerOf(controller),
     via: `${LANE_VIA} · user_state @ head · stablecoin leg ≡ AMM.get_sum_xy(user).x`,
@@ -112,6 +114,7 @@ export function llamalendBandEdgeProv(edge: "pUp" | "pDown", r: LlamalendBandRea
     verify: recompute(
       `Re-run the AMM's own ${edge === "pUp" ? "p_oracle_up(n1)" : "p_oracle_down(n2)"} eth_call — it reproduces this figure to the wei. The rendered number comes from the deployed integer math itself (the Vault's ln_int for LOG_A_RATIO and the AMM's solmate-expWad power), ported bit-for-bit and verified BigInt-exact against those reads across A ∈ {10…500} and negative ticks.`,
     ),
+    words: edge === "pUp" ? LLAMALEND_POSITION_NOTES.bandTop : LLAMALEND_POSITION_NOTES.bandBottom,
     summary:
       edge === "pUp"
         ? `The price where SOFT-liquidation begins for this position — base_price · ((A−1)/A)^n1, the top of its band, in ${unit} per collateral token. At this price health reads exactly 1.0; below it the AMM starts converting collateral. Derived from three same-block state reads (A, get_base_price, n1) by the deployed integer formula — chain-derived over state, not an oracle figure.`
@@ -152,6 +155,7 @@ export function llamalendOraclePriceProv(
     kind: "chain",
     pclass: "oracle",
     verify: recompute("Re-run the AMM's price_oracle eth_call against any node."),
+    words: LLAMALEND_POSITION_NOTES.oraclePrice,
     summary: `${collateralSymbol} priced in ${borrowedSymbol} — the AMM's own price_oracle() at the latest block (1e18), the same price the LLAMMA conversion mechanism trades against. ${
       isCrvusd
         ? "The borrowed token is crvUSD (~$1); the card states the price in crvUSD, the protocol's own denomination."
@@ -170,6 +174,7 @@ export function llamalendHealthProv(r: LlamalendBandRead): Provenance {
     verify: recompute(
       "Re-run the AMM's price_oracle and p_oracle_up(n1) eth_calls and divide — both legs are same-block chain reads in the same unit; only the division is arithmetic. (This deliberately differs from the Controller's health(), which incorporates the liquidation discount and value-above-band accounting; the band ratio is the price-distance read, and each is labeled as itself.)",
     ),
+    words: LLAMALEND_POSITION_NOTES.bandRatio,
     summary:
       "How far the price stands above the soft-liquidation onset — the collateral price over this position's band top, price_oracle ÷ pUp: two prices in the same unit at the same block. Exactly 1.0 at the band's top; below 1.0 the price is inside or beneath the bands. Whether the AMM holds converted collateral is the Converted figure. The division is client arithmetic over two chain reads, graded state because every input is.",
     contract: ammOf(r.amm),
@@ -188,6 +193,7 @@ export function llamalendBandDistanceProv(r: LlamalendBandRead): Provenance {
     verify: recompute(
       "Re-run the AMM's price_oracle and p_oracle_up(n1) eth_calls, then take 1 − pUp ÷ price_oracle; only that step is arithmetic.",
     ),
+    words: LLAMALEND_POSITION_NOTES.fall,
     summary:
       "Fall to soft-liquidation — how far the collateral's oracle price can fall before it reaches this position's top band and the AMM begins converting collateral: 1 − pUp ÷ price_oracle, two prices in the same unit at the same block, rounded to a whole percent.",
     contract: ammOf(r.amm),
@@ -203,6 +209,7 @@ export function llamalendHealthFullProv(controller?: string, raw?: string | null
     kind: "chain",
     pclass: "state",
     verify: recompute("Re-run the Controller's health(user, true) eth_call; it returns this figure scaled by 1e18."),
+    words: LLAMALEND_POSITION_NOTES.health,
     summary:
       "The position's health, from the Controller — what its bands would hold with the price through their bottom, less the liquidation discount stored on the position, over the debt, minus 1; while the price is above the bands, the price gap adds to it. Below 0, anyone may liquidate the position.",
     contract: controllerOf(controller),
@@ -221,6 +228,7 @@ export function llamalendSeizableProv(
     kind: "chain-derived",
     pclass: "state",
     verify: recompute("Re-run user_state(user) and price_oracle at the same block and multiply."),
+    words: LLAMALEND_POSITION_NOTES.seizable,
     summary: `What a liquidation of the whole loan returns. The ${collateralSymbol} in its bands at the AMM's oracle price, plus the ${borrowedSymbol} the AMM holds for it.`,
     formula: "collateral × price_oracle + converted",
     contract: controllerOf(controller),
@@ -249,6 +257,7 @@ export function llamalendBandCountProv(controller?: string): Provenance {
     kind: "chain",
     pclass: "state",
     verify: recompute("Re-run the Controller's user_state eth_call — N is its fourth leg."),
+    words: LLAMALEND_POSITION_NOTES.bandCount,
     summary:
       "The number of bands this position's collateral is spread across — user_state's fourth leg, chosen at open (4…50). More bands means a wider, more gradual soft-liquidation range; fewer concentrates it.",
     contract: controllerOf(controller),

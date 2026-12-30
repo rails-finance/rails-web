@@ -204,7 +204,8 @@ test("the shared event words are full sentences in every family's nouns, and in 
   const nounsOf = (n) => [n.position, n.held, n.owed, n.pricedBy.match(/\b[A-Z]\w+/)?.[0] ?? n.pricedBy];
   for (const [family, nouns] of families) {
     const own = nounsOf(nouns);
-    const others = families.flatMap(([, n]) => nounsOf(n)).filter((w) => !own.includes(w));
+    // A word inside one of its own is its own: "vault" in "the vault's oracle".
+    const others = families.flatMap(([, n]) => nounsOf(n)).filter((w) => !own.some((o) => o.includes(w)));
     for (const [key, { says }] of Object.entries(eventSentences(nouns))) {
       const at = `${family}.${key}: ${says}`;
       assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);

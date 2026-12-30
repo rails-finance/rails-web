@@ -33,6 +33,7 @@ import { DOLOMITE_ADDRESSES } from "@/lib/dolomite/asset-catalog";
 import type { HealthPick, HealthReader } from "@/hooks/useFlowsHealth";
 import { healthRead } from "@/lib/shared/health-reads";
 import { groupsByBlock } from "@/lib/shared/level-reads";
+import { DOLOMITE_SETTING_NOTES } from "./receipt-notes";
 
 const DAY_S = 86_400;
 
@@ -163,6 +164,7 @@ export function dolomiteRiskChanges(log: DolomiteRiskLog | null, markets: Readon
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: premium ? DOLOMITE_SETTING_NOTES.premium : DOLOMITE_SETTING_NOTES.ratio,
           summary: premium
             ? `${symbol}'s margin premium (market ${s.marketId}), set to ${riskPct(s.value)} by the core's LogSetMarginPremium at block ${block}. Before it, ${riskPct(before)}. The premium multiplies the margin ratio for every account that supplies or borrows the market, except an account whose risk override is set, which skips the premiums.`
             : `The core's global margin ratio, set to ${riskPct(s.value)} by its LogSetMarginRatio at block ${block}. Before it, ${riskPct(before)}. Every account without a risk override is held to 1 + this ratio.`,
