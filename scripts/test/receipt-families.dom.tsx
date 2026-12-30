@@ -691,6 +691,7 @@ const CARDS: Record<string, () => ReactNode> = {
         collChange: LONG,
         debtChange: "0.3",
         collBefore: "0.8",
+        priceAtBlock: { pethInDebt: 4861.78, raw: "4861780000000000000000" },
         debtBefore: "2000.8",
         newColl: "1235.367890123456789012",
         newDebt: "2001.1",
@@ -743,6 +744,8 @@ CARDS["polaris-liquidation"] = () =>
       collLiquidated: "1100.123456789012345678",
       debtLiquidated: LONG2,
       collSurplus: "134.444433334444444334",
+      collateralComp: "0.1",
+      priceAtBlock: { pethInDebt: 4861.78, raw: "4861780000000000000000" },
       liquidator: "0x" + "43".repeat(20),
     }),
   } as never);

@@ -20,6 +20,7 @@ const side = (sheet) => {
   return { before: s.before?.amount.value ?? null, rows: s.rows.map(figure), after: s.totalAmount.value };
 };
 const out = [];
+let selfGroup;
 for (const name of ["sample", "position"]) {
   const { history, stake } = JSON.parse(
     readFileSync(new URL(`../fixtures/lido-history/${name}.json`, import.meta.url), "utf8"),
@@ -30,6 +31,21 @@ for (const name of ["sample", "position"]) {
     history.rows.map((_, i) => i),
     (i) => history.rows[i].txHash,
   );
+  // A transfer to self grouped with the one sent after it.
+  const self = history.rows.findIndex((r) => r.direction === "self");
+  if (self > 0) {
+    const cards = [self, self - 1].map((i) => ({
+      id: String(i),
+      number: i + 1,
+      sheet: lidoSheet({ row: history.rows[i], kind: kinds[i], stake: stakes.rows[i], read: history }),
+    }));
+    selfGroup = {
+      sent: history.rows[self - 1],
+      sheets: cards.map((c) => c.sheet && side(c.sheet)),
+      moves: cards[0].sheet?.sides[0].rows.map((r) => r.move?.amount),
+      group: side(mergeGroupSheet(cards, "Group")),
+    };
+  }
   for (const [tx, is] of txs) {
     if (is.length < 2) continue;
     const cards = is.map((i) => ({
@@ -48,4 +64,4 @@ for (const name of ["sample", "position"]) {
     });
   }
 }
-process.stdout.write(JSON.stringify(out));
+process.stdout.write(JSON.stringify({ txs: out, selfGroup }));

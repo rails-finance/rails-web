@@ -17,7 +17,7 @@ interface ElementNode extends TextNode {
 const TEXT = 3;
 const ELEMENT = 1;
 /** A Tailwind gap between items, `gap-0` apart. */
-const GAP = /(?:^|\s)(?:[\w-]+:)*gap-(?:x-)?(?!0(?:\s|$)|y-)/;
+const GAP = /(?:^|\s)(?:[\w-]+:)*gap-(?:x-)?(?!(?:x-)?0(?:\s|$)|y-)/;
 
 function read(node: TextNode): string {
   if (node.nodeType === TEXT) return node.nodeValue ?? "";

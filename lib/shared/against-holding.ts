@@ -179,7 +179,7 @@ const amountWords = (t: AgainstHoldingToken): string => {
 };
 
 /** What the figure is, `at` a unit's prices or today's. */
-export const againstHoldingNote = (at = "at today's price"): ReceiptNote => ({
+export const againstHoldingNote = (at = "at today's prices"): ReceiptNote => ({
   says: `What the position made or lost against keeping its tokens in the wallet, with every token ${at}.`,
   working: "each token taken out, held, owed or put in × its price, added up",
 });

@@ -37,11 +37,13 @@ const TOKEN = {
 };
 const signOf = (r: LidoHistoryRow) => (r.direction === "self" ? "" : r.direction === "in" ? "+" : "−");
 const sum = (raws: string[]) => raws.reduce((t, r) => t + BigInt(r), BigInt(0)).toString();
-const signed = (r: LidoHistoryRow, raw: string) => (r.direction === "out" ? -1 : 1) * weiNumber(raw);
+const signed = (r: LidoHistoryRow, raw: string) =>
+  r.direction === "self" ? 0 : (r.direction === "out" ? -1 : 1) * weiNumber(raw);
 
 /** What transfers of one kind moved: the amount, and a wstETH amount's worth
  *  in ETH, which the stakes are in. `own`: the event's transfer, else one of
- *  the transaction's others. */
+ *  the transaction's others. A transfer to self has its row on its sheet, and
+ *  no part in a group's sum. */
 function movedRows(
   rows: LidoHistoryRow[],
   kind: LidoTransferKind,
@@ -53,8 +55,10 @@ function movedRows(
   const word = SHEET.moved(HISTORY.leg[kind], token.symbol);
   const id = `${row.token}-${row.logIndex}`;
   const amount = sum(rows.map((r) => r.amount));
+  const outsideSum = row.direction === "self" ? { parts: [] } : {};
   const out: SheetRow[] = [
     {
+      ...outsideSum,
       key: `moved-${id}`,
       label: word,
       move: { word, amount: signed(row, amount), own },
@@ -70,6 +74,7 @@ function movedRows(
   if (row.token === "wsteth" && rows.every((r) => r.eth != null)) {
     const eth = sum(rows.map((r) => r.eth!));
     out.push({
+      ...outsideSum,
       key: `worth-${id}`,
       label: SHEET.worth,
       move: { word: `${word}, in ETH`, amount: signed(row, eth), own },

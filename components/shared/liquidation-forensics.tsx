@@ -75,6 +75,8 @@ export interface AtBlockPricePill {
    *  token): the page's Prices chip states another unit, so the pill has no
    *  "today" side to offer (ui-jobs 283). */
   noToday?: boolean;
+  /** The token the price is in, where its format prints a bare number. */
+  unit?: string;
 }
 
 export interface LiquidationForensicsProps {
@@ -194,6 +196,9 @@ const NotRead = ({ info }: { info: Provenance }) => (
   </Prov>
 );
 
+/** A printed figure that says what it is in: a dollar sign, or a token after it. */
+const NAMES_UNIT = /\$|\d\S* \S/;
+
 function LegStat({
   label,
   leg,
@@ -210,9 +215,9 @@ function LegStat({
       </StatCard>
     );
   const worth = formatValue(leg.usd);
-  // The worth names its unit ("$500", "500 USDC"). The leg's token goes on the
-  // receipt only where it is that unit.
-  const unit = leg.symbol && worth.endsWith(` ${leg.symbol}`) ? leg.symbol : undefined;
+  // The leg's token goes on the receipt unless the worth names another unit
+  // ("$500", "500 USDC"); a bare number is in the leg's token.
+  const unit = NAMES_UNIT.test(worth) && !worth.endsWith(` ${leg.symbol}`) ? undefined : leg.symbol;
   return (
     <StatCard label={label}>
       <StateTransition>
@@ -327,8 +332,8 @@ export function AtBlockPriceFootnote({
               format={format}
               noToday={pill.noToday}
               then={
-                // A price in another token names that token ("2,500 USDC").
-                <Prov info={pill.priceProv} value={price} symbol={price.startsWith("$") ? pill.symbol : undefined}>
+                // A price in another token names that token.
+                <Prov info={pill.priceProv} value={price} symbol={price.startsWith("$") ? pill.symbol : pill.unit}>
                   {price}
                 </Prov>
               }

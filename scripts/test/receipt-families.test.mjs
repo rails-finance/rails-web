@@ -658,6 +658,30 @@ test("a Fluid liquidation's valued legs state Seized and Cleared as the head doe
   }
 });
 
+test("Polaris's price and a liquidation's worths name the debt token on their receipts", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    for (const [card, label, least] of [
+      ["polaris|page", /^pETH priced in USDp/, 1],
+      ["polaris-liquidation|page", /^pETH priced in USDp|^What the .* (was worth in USDp|counts as)/, 3],
+    ]) {
+      const r = await collectFamilyCard(page, card);
+      assert.equal(r.error, undefined);
+      const bare = r.entries.filter((e) => label.test(e.label) && /^[\d,.]+$/.test(e.display));
+      assert.ok(bare.length >= least, `${card}: ${r.entries.map((e) => `${e.label} = ${e.display}`).join(" | ")}`);
+      for (const e of bare) assert.equal(e.symbol, "USDp", `${card}: ${e.label} ${e.display}`);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test("a Liquity V1 draw whose row carries the received and the fee states both as the receipt read does, at every site", async (t) => {
   const { bundle, launch, openPage } = await import("./dom-harness.mjs");
   const browser = await launch();

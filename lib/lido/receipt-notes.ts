@@ -85,9 +85,9 @@ export const LIDO_TRANSFER_NOTES = note({
     says: "The shares moved, in ETH at Lido's last oracle report by its block.",
     working: "shares × share rate",
   },
-  others: { says: "What this transaction's other transfers of the kind moved, added together." },
+  others: { says: "What the transaction's other transfers of this kind moved, added together." },
   othersWorth: {
-    says: "What this transaction's other transfers of the kind were worth in ETH, added together, each at Lido's last oracle report by its block.",
+    says: "What the transaction's other transfers of this kind were worth in ETH, added together, each at Lido's last oracle report by its block.",
   },
   worthLogged: { says: "Lido recorded no shares for transfers this old, so each stETH is counted as one ETH." },
   stakeBefore: {

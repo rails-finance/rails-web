@@ -390,7 +390,7 @@ export function polarisEventBody(
           address: d.contracts.tokens.peth,
           usd: ctx.priceAtBlock.pethInDebt,
           info: atBlockPriceProv(d, coords, ctx.priceAtBlock, ctx.market),
-          unit: { format: priceFormat(ctx.market) },
+          unit: { format: priceFormat(ctx.market), symbol: stable },
           named: { note: "oracle at block" },
         }
       : undefined;

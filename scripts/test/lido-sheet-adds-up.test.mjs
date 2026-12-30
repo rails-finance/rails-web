@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const txs = JSON.parse(
+const { txs, selfGroup } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -65,4 +65,12 @@ test("a transaction's group counts each transfer once", () => {
     );
   const five = txs.find((t) => t.moved.length === 5);
   assert.deepEqual(five.group.rows.at(-1).text, "\u22125,000");
+});
+
+test("a transfer to self is on its sheet and in no group's sum", () => {
+  const { sheets, moves, group, sent } = selfGroup;
+  assert.equal(sheets[0].rows.find((r) => r.key.startsWith("moved-")).text, "0.5");
+  assert.ok(moves.length > 0 && moves.every((m) => m === 0), JSON.stringify(moves));
+  assert.equal(sent.direction, "out");
+  assert.equal(movedOf(group.rows), -BigInt(sent.amount), JSON.stringify(group.rows));
 });

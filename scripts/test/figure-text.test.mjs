@@ -25,6 +25,7 @@ test("words a gap keeps apart read apart", () => {
 test("the parts of one number stay together", () => {
   assert.equal(figureText(el({ class: "tabular-nums" }, "1,234", el({}, ".56"))), "1,234.56");
   assert.equal(figureText(el({ class: "inline-flex gap-0" }, "\u2212", el({}, "$5"))), "\u2212$5");
+  assert.equal(figureText(el({ class: "flex lg:gap-x-0" }, "\u2212", el({}, "$5"))), "\u2212$5");
   assert.equal(figureText(el({ class: "flex gap-y-2" }, "\u2212", el({}, "$5"))), "\u2212$5");
 });
 
