@@ -16,6 +16,10 @@ after(() => Promise.all([chromium?.close(), webkit?.close()]));
 
 const ROWS = {
   "a market's reserves": 3,
+  "the vaults": 3,
+  "a vault's assets": 3,
+  "a vault's assets, as the index draws them": 3,
+  "a protocol's assets": 3,
   "markets in groups": 2,
   "a token over its protocol": 1,
   "Pendle's markets": 1,
@@ -32,8 +36,26 @@ for (const [name, browser] of [
       const wrong = [];
       const titles = new Set();
       for (const width of [390, 1280]) {
-        const { ctx, page } = await openPage(browser, { html, js, viewport: { width, height: 900 } });
+        const { ctx, page } = await openPage(browser, {
+          html,
+          js,
+          viewport: { width, height: 900 },
+          hasTouch: width < 640,
+        });
         assert.deepEqual(await page.evaluate(() => window.t.names), Object.keys(ROWS));
+        // A press goes no further than the link it lands in.
+        await page.evaluate(() => {
+          window.pressed = [];
+          addEventListener(
+            "click",
+            (e) => {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              window.pressed.push(e.target.closest("a")?.getAttribute("href") ?? null);
+            },
+            true,
+          );
+        });
         for (const [table, count] of Object.entries(ROWS)) {
           await page.evaluate((n) => window.t.draw(n), table);
           // No file is served: each icon settles on its token's letter.
@@ -55,7 +77,11 @@ for (const [name, browser] of [
                   const title = tr.contains(el) && el.closest("[title]")?.title;
                   if (title && !seen.titles.includes(title)) seen.titles.push(title);
                 }
-              return { href, ...seen };
+              const icon = link
+                .closest("th")
+                .querySelector('svg, [role="img"][title], [role="img"]')
+                .getBoundingClientRect();
+              return { href, ...seen, x: icon.left + icon.width / 2, y: icon.top + icon.height / 2 };
             }),
           );
           assert.equal(rows.length, count, `${table} at ${width}`);
@@ -63,6 +89,9 @@ for (const [name, browser] of [
             r.titles.forEach((w) => titles.add(w));
             t.diagnostic(`${table} at ${width}, ${r.href}: ${r.opens} points open it, ${r.not} do not`);
             assert.ok(r.opens > 20, `${table} at ${width}: an icon stands before the name`);
+            await (width < 640 ? page.touchscreen.tap(r.x, r.y) : page.mouse.click(r.x, r.y));
+            const pressed = await page.evaluate(() => window.pressed.splice(0));
+            if (pressed.join() !== r.href) wrong.push(`${table} at ${width}, ${r.href}: a press opened ${pressed}`);
             if (r.not) wrong.push(`${table} at ${width}, ${r.href}: ${r.not} points`);
           }
           assert.equal(await page.locator("a a, button a").count(), 0, `${table}: no link inside a link or a button`);
