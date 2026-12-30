@@ -137,3 +137,30 @@ test("an event alone in its block is as it was: the reads of the block before an
   assert.deepEqual(events.adds.collateral.formulas, [null, "last stated − collateral at block − 1", null]);
   assert.ok(events.adds.copy.includes("The figures under Risk and Limits stand after this event."));
 });
+
+test("the sentences give health and the bands to the block, and a loan's start and end to its own event", () => {
+  const says = (c, e, start) => got[c].events[e].sentences.filter((s) => s.startsWith(start));
+  for (const e of ["adds", "repays"]) {
+    assert.deepEqual(says("two", e, "Health"), ["Health fell from 100.00% to 50.00% over this block."]);
+    assert.deepEqual(says("two", e, "The bands"), ["The bands moved 3 down in price over this block, to 4…13."]);
+  }
+  const opened = ["The loan opened in bands 7…16; a higher band number is a lower price."];
+  assert.deepEqual(says("opens", "opens", "The loan opened"), opened);
+  assert.deepEqual(says("opens", "adds", "The loan opened"), []);
+  // One loan ended and another begun: each on its event, and no health between them.
+  assert.match(got.again.events.ends.sentences[0], /closed the position/);
+  assert.deepEqual(says("again", "opens", "The loan opened"), opened);
+  assert.deepEqual([...says("again", "ends", "Health"), ...says("again", "opens", "Health")], []);
+  // What a partial liquidation left is in no log.
+  for (const e of ["one", "other"]) {
+    assert.deepEqual(says("parts", e, "It took part"), []);
+    assert.equal(says("parts", e, "A partial liquidation").length, 1);
+  }
+});
+
+test("an event alone in its block keeps its sentences", () => {
+  assert.deepEqual(got.one.events.adds.sentences.slice(2, 4), [
+    "Health fell from 100.00% to 50.00%.",
+    "Borrowing with the added collateral moved the bands 3 down in price, to 4…13.",
+  ]);
+});

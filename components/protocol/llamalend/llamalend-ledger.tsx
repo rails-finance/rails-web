@@ -20,12 +20,13 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
+import { eventTokenSum, focusEventOf, txEventsOf } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 import { LL } from "@/lib/llamalend/flows";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
+import type { LlamalendBlockPlace } from "@/lib/llamalend/event-figures";
 import type { LlamalendCoords } from "@/lib/llamalend/event-provenance";
 import { ConvertedFigure, useLlamalendConverted } from "./llamalend-cells";
 
@@ -33,17 +34,22 @@ import { ConvertedFigure, useLlamalendConverted } from "./llamalend-cells";
 interface LlamalendLedgerEvent {
   ctx: LlamalendContext;
   coords: LlamalendCoords;
+  /** Set where the block holds another of the position's events. */
+  place?: LlamalendBlockPlace | null;
 }
 
 /** The Collateral ledger's last row: the borrowed token the AMM held from sold
  *  collateral, before → after the event, where there was any. It is in the
  *  borrowed token, so it stands after the collateral's total. */
-function ConvertedRow({ ctx, coords }: LlamalendLedgerEvent) {
-  const c = useLlamalendConverted(ctx, coords);
+function ConvertedRow({ ctx, coords, place }: LlamalendLedgerEvent) {
+  const c = useLlamalendConverted(ctx, place ? { ...coords, sharedBlock: true } : coords);
   if (!c) return null;
   return (
     <div className="flex items-baseline gap-2 py-1 text-sm text-rb-500" data-ledger-row="converted">
-      <span>Converted{c.soft ? ", in soft-liquidation" : ""}</span>
+      <span>
+        Converted{c.soft ? ", in soft-liquidation" : ""}
+        {place ? ", over this block" : ""}
+      </span>
       <span className="ml-auto whitespace-nowrap text-right font-semibold text-foreground tabular-nums">
         <ConvertedFigure c={c} />
       </span>
@@ -78,7 +84,9 @@ function LlamalendLedger({
   if (!sum) return null;
   const f = ev.sides[side];
   const ledger = tokenLedger({ model, side, ev, sum, usd: null });
-  const at = `this event (${dayStamp(eventTs)})`;
+  // The figures are the transaction's, whose events may be several.
+  const several = (txEventsOf(focus.events, eventId)?.events.length ?? 1) > 1;
+  const at = `this ${several ? "transaction" : "event"} (${dayStamp(eventTs)})`;
   const held: FlowSegment = {
     key: `${side}-held`,
     label: side === "collateral" ? "Held" : "Owed",
