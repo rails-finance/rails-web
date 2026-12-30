@@ -239,7 +239,7 @@ export const ALLOCATION_NOTES = note({
     says: "The smallest of this address's parts at this event, added up because the band has no room for each.",
   },
   partShareUnread: {
-    says: "How much of what this address's shares stood for at this event was in this market. A market that was not read is left out, so this may be too high.",
+    says: "How much of what this address's shares stood for at this event was in this market. A market that was not read is left out, so the share is this much at most.",
     working: "its part here ÷ its parts in the markets read",
   },
   partShare: {

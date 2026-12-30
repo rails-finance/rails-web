@@ -60,6 +60,23 @@ test("an event whose markets were not read says so, and one whose were draws the
   assert.ok(!/row-markets-unread/.test(said.marketsRead));
 });
 
+test("a share is a ceiling where another market was not read", () => {
+  const shares = (html) =>
+    [...html.matchAll(/data-cell="leg-share"[^>]*>(.*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
+  const whole = shares(said.marketsRead);
+  const short = shares(said.marketShort);
+  assert.ok(
+    whole.some((t) => /^[\d.]+%$/.test(t)),
+    whole.join(),
+  );
+  assert.ok(!whole.some((t) => /at most/.test(t)));
+  assert.ok(
+    short.slice(1).some((t) => /^at most [\d.]+%$/.test(t)),
+    short.join(),
+  );
+  assert.ok(!short.some((t) => /^\d/.test(t)), short.join());
+});
+
 test("the vault page's health tile has the yield, withdrawals and losses lines", () => {
   for (const line of ["Yield", "Withdrawals", "Losses"]) assert.match(said.health, new RegExp(`\\b${line}\\b`));
   assert.ok(!/\b(Size|Steward)\b/.test(said.health));
