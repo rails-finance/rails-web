@@ -60,8 +60,6 @@ export interface TokenFlowsInput {
   rest?: string;
   /** What `rest` holds, for the sum's words and its receipt. */
   restNote?: string;
-  /** The Totals' word for what came in (`FlowWords.inflow`). */
-  inflow?: string;
   buckets: FlowBucket[];
   open: boolean;
   nowSec: number;
@@ -229,7 +227,6 @@ function tokenTimeline(
     words: {
       nouns: o.nouns,
       held: "Held",
-      ...(o.inflow ? { inflow: o.inflow } : {}),
       ...(o.rest
         ? {
             restBySide: { collateral: o.rest },

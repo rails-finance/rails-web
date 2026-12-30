@@ -76,6 +76,9 @@ export interface FlowBucket {
   /** The ledger row's name, where it is not the label (a redemption-toned
    *  line reads "Redeemed" there by default): an f(x) rebalance's. */
   ledgerLabel?: string;
+  /** An inflow's word in the Totals, where its label does not give it
+   *  (lib/shared/came-in-words.ts). */
+  totalWord?: string;
 }
 
 /** The outflow hatches: reverse diagonal (a withdrawal or repayment), cross
@@ -748,9 +751,6 @@ export interface FlowWords {
   /** The Explanation's clause on the prices the line is drawn at, where it is
    *  not the index's daily prices. */
   linePrices?: string;
-  /** The Totals' word for what came in, where the page does not call it
-   *  "Deposited" (a stake's "Put in"). */
-  inflow?: string;
   /** How the Totals' Deposited and Borrowed price each flow, where it is not
    *  "each at the oracle price at its block". */
   throughput?: string;

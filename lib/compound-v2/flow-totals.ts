@@ -8,7 +8,8 @@
 import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
 import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
 import type { CTokenLife } from "@/lib/shared/ctoken-life";
-import { CT } from "@/lib/shared/ctoken-flows";
+import { cameInWords } from "@/lib/shared/came-in-words";
+import { CT, ctokenFlowBuckets } from "@/lib/shared/ctoken-flows";
 import type { FlowSums, HeldNow } from "@/lib/shared/flow-sums";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
 import type { SidePeakResult } from "@/lib/shared/flows-peak";
@@ -323,6 +324,15 @@ export function compoundV2TotalsData(
   const into = (side: FlowSide) => t.lines.filter((l) => IN[side].has(l[0]));
   const usd = (side: FlowSide) =>
     into(side).reduce((sum, l) => sum + (l[3] ?? pricedPart.get(`${l[0]}|${l[1]}`) ?? 0), 0);
+  // The lines that hold something, named as the chart names them.
+  const cameIn = (side: FlowSide) => {
+    const priced = into(side).filter((l) => (l[3] ?? pricedPart.get(`${l[0]}|${l[1]}`) ?? 0) > 0);
+    const held = new Set((priced.length > 0 ? priced : into(side)).map((l) => `ct-${l[0]}`));
+    return cameInWords(
+      ctokenFlowBuckets({ brand: "Compound", receipt: "cToken" }).filter((b) => held.has(b.key)),
+      side === "debt" ? "borrowed" : "supplied",
+    );
+  };
   // Events with no price are left out; a side with no other has no figure.
   const left = (side: FlowSide) => leftOutWords(into(side).map((l) => ({ symbol: symbolOf(l[1]), events: l[5] })));
   const gap = (side: FlowSide) => left(side) !== "" && into(side).every((l) => l[5] >= l[4]);
@@ -365,7 +375,7 @@ export function compoundV2TotalsData(
               : {}),
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
-    inflow: o.words.inflow ?? "Deposited",
+    cameIn: { collateral: cameIn("collateral"), debt: cameIn("debt") },
     formula: o.words.throughputFormula ?? "Σ amount × price at block",
     depositedSpan: span("collateral"),
     borrowedSpan: span("debt"),

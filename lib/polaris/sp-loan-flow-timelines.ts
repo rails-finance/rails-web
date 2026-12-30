@@ -250,7 +250,6 @@ function depositTimeline(
       pending.push({ bucket: D.pethIn, symbol: PETH.symbol, usd: units(n.bcSinceTouch) * G.debt });
   }
   // The first side's total adds the yield paid in to what was deposited.
-  const earned = days.some((x) => (x.cum[D.yieldIn] ?? 0) > 0) || (n?.pendingStable ?? ZERO) > ZERO;
   const unread = o.open && !n;
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = unread
     ? [
@@ -285,7 +284,6 @@ function depositTimeline(
     addresses: { [s]: d.contracts.markets[market].stable, [PETH.symbol]: d.contracts.tokens.peth },
     words: {
       nouns: { position: "deposit", first: "balance", second: "collateral waiting to be claimed" },
-      ...(earned ? { inflow: "Deposited and earned" } : {}),
       held: "Held",
       restBySide: {
         collateral: "Burned since the last deposit, withdrawal or claim",

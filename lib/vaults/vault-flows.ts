@@ -47,7 +47,7 @@ const HELD_FLOOR = 1e-9;
 const SHARE = "share";
 
 const BUCKETS: FlowBucket[] = [
-  { key: "deposited", label: "Deposited", event: "Deposit", side: "collateral", dir: "in" },
+  { key: "deposited", label: "Deposited", event: "Deposit", side: "collateral", dir: "in", totalWord: "put in" },
   { key: "received", label: "Received by transfer", event: "Received", side: "collateral", dir: "in", hatch: "grid" },
   { key: "withdrawn", label: "Withdrawn", event: "Withdrawal", side: "collateral", dir: "out", hatch: "reverse" },
   { key: "sent", label: "Sent to another account", event: "Sent", side: "collateral", dir: "out", hatch: "dots" },
@@ -389,7 +389,6 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
     words: {
       nouns: { position: "holding", first: "claim" },
       held: "Still in the vault",
-      inflow: "Put in",
       valueLine: `the claim's value in ${o.assetSymbol}`,
       live: `At block ${o.blockNumber.toLocaleString("en-US")}`,
       restBySide: { collateral: "Share price change" },
