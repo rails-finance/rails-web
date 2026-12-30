@@ -490,10 +490,16 @@ export const systemOsmPriceProv = (ilk: string, collSym: string, mat: string | n
   // A rule: the page has the price and not every part of it.
   rule: "spot × par × mat ÷ RAY³",
   inputs: [
-    unsent("spot", "Vat.ilks(ilk).spot; the price is worked from it"),
-    unsent("par", "Spotter.par(); the price is worked from it"),
+    unsent("spot", "Vat.ilks(ilk).spot, not in this page's read"),
+    unsent("par", "Spotter.par(), not in this page's read"),
     mat != null
-      ? { label: "mat", value: mat, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat, the minimum ratio" }
+      ? {
+          label: "mat",
+          value: mat,
+          kind: "chain",
+          pclass: "state",
+          note: "Spotter.ilks(ilk).mat ÷ RAY, as a percentage",
+        }
       : unsent("mat", "Spotter.ilks(ilk).mat, the minimum ratio; not read"),
     RAY_ROW,
   ],

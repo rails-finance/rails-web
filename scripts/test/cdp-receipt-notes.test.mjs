@@ -72,7 +72,7 @@ test("MakerDAO's shares and sums list the amounts they are worked out from", asy
     assert.match(prov.rule, /RAY/);
     assert.ok(prov.inputs.some((r) => r.label === "RAY" && r.value === "10^27"));
     for (const row of prov.inputs.filter((r) => r.value === "—"))
-      assert.match(row.note, /is worked from it$|; not read$/);
+      assert.match(row.note, /is worked from it$|; not read$|not in this page's read$/);
   }
   const mat = S.systemOsmPriceProv("ETH-A", "ETH", "145%").inputs.find((r) => r.label === "mat");
   assert.equal(mat.value, "145%");

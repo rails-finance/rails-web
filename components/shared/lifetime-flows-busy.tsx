@@ -42,6 +42,7 @@ import {
   highUnknown,
   leftOutOf,
   leftOutWords,
+  lineText,
   listWords,
   NO_FIGURE,
   NOT_READ,
@@ -579,7 +580,7 @@ export function Headline({
         )}
       >
         <span className="text-xl font-semibold tabular-nums text-foreground">
-          {formatFlowUsd(shownNow(st), unitOf(model, side))}
+          {lineText(st.bar[0], formatFlowUsd(shownNow(st), unitOf(model, side)))}
         </span>
       </Prov>
       <Partial side={side} lines={partial} className="-ml-1.5 self-start" />

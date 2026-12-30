@@ -1488,7 +1488,9 @@ export function CombinedFlows({
                 )
           }
         >
-          <span className="sr-only">{model.labels[side]} </span>
+          <span className="sr-only">
+            {model.labels[side]} {st.bar[0]?.atLeast && "at least "}
+          </span>
           {formatFlowUsd(shownNow(st), unit)}
         </Prov>
       </span>
@@ -2022,18 +2024,18 @@ const dotsAfter = ({ collateral, debt }: AfterSides) => ({
 });
 
 /** Where a page reads the position after the selected event. */
-const afterHelp = ({ labels, words, secondHeld }: FlowModel, hasDebt: boolean) => [
+const afterHelp = (model: FlowModel, hasDebt: boolean) => [
   {
     bold: "The dots",
-    text: `with an event selected, ${secondHeld ? `the ${labels.collateral} and the ${labels.debt}` : hasDebt ? "collateral and debt" : `the ${labels.collateral.toLowerCase()}`} right after it. For a group, right after its last event. With only a day selected, at that day's close.`,
+    text: `with an event selected, ${model.secondHeld ? `the ${labelWord(model, "collateral")} and the ${labelWord(model, "debt")}` : hasDebt ? "collateral and debt" : `the ${labelWord(model, "collateral")}`} right after it. For a group, right after its last event. With only a day selected, at that day's close.`,
   },
   {
     bold: "The rings",
-    text: `the line at that day's close, which a dot can sit off because more happened that day, or because ${words.dotOffLine ?? "the line uses the day's price and the dot the event's"}.`,
+    text: `the line at that day's close, which a dot can sit off because more happened that day, or because ${model.words.dotOffLine ?? "the line uses the day's price and the dot the event's"}.`,
   },
   {
     bold: "With an event selected",
-    text: `the bars show what was held${hasDebt && !secondHeld ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
+    text: `the bars show what was held${hasDebt && !model.secondHeld ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
   },
 ];
 
