@@ -217,7 +217,7 @@ export function liquityV1HolderStrip(
         "The LUSD the wallet's deposit held at its last deposit, withdrawal or claim, from the index. Liquidations since then burn part of it; the deposit's page reads the pool at the latest block.",
         `${DEPOSIT_VIA} · deposit`,
         POOL,
-        { rule: "The index's record of the deposit after its last event." },
+        { rule: "the deposit after its last event" },
       ),
     });
   }
@@ -236,7 +236,7 @@ export function liquityV1HolderStrip(
         "The LQTY the wallet has staked, from the index: the stake its last event left, which LQTYStaking's stakes(staker) holds until the next.",
         `${STAKE_VIA} · stake`,
         STAKING,
-        { rule: "The index's record of the stake after its last event." },
+        { rule: "the stake after its last event" },
       ),
     });
   }

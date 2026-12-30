@@ -2,7 +2,7 @@
 // (scripts/test/receipt-notes.test.mjs). The figures V1 shares with Liquity V2
 // take that family's words (lib/liquity/receipt-notes.ts, which says where a
 // note shows). V1 charges no interest, states a collateral ratio, and redeems
-// the lowest ratio first, so these are its own. Where a figure is of more than
+// the lowest ratio first, so these differ. Where a figure is of more than
 // one kind, its receipt picks the note by the condition the figure is read under.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
@@ -13,26 +13,26 @@ const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 /** The figures on a Trove's page. */
 export const V1_TROVE_NOTES = note({
   ethPrice: { says: "The price Liquity uses for ETH now, when it liquidates or redeems." },
-  ethPriceStored: { says: "The last ETH price Liquity stored. Its price now was not read." },
+  ethPriceStored: { says: "The last ETH price Liquity stored. The price now was not read." },
   debt: {
     says: "What the Trove owes now, with its share of any debt passed to it from liquidated Troves.",
     working: "debt at the last event + debt passed to it",
   },
   debtLogged: { says: "What the Trove owed after its last event. Debt passed to it since then is not in it." },
   collateralUsdStored: {
-    says: "What the collateral is worth at the last ETH price Liquity stored. Its price now was not read.",
+    says: "What the collateral is worth at the last ETH price Liquity stored. The price now was not read.",
   },
   ratio: {
     says: "What the collateral is worth, as a share of the debt. Below the minimum, anyone can liquidate the Trove.",
     working: "collateral × ETH price ÷ debt",
   },
   ratioInRecovery: {
-    says: "What the collateral is worth, as a share of the debt. In Recovery Mode a Trove above the minimum can be liquidated too, if its ratio is under that of all Troves together.",
+    says: "What the collateral is worth, as a share of the debt. In Recovery Mode a Trove above the minimum can be liquidated too, if its ratio is below the total collateral ratio and the Stability Pool can cover its debt.",
     working: "collateral × ETH price ÷ debt",
   },
   minimumRatio: { says: "A Trove whose collateral ratio is below this can be liquidated by anyone. It never changes." },
   criticalRatio: {
-    says: "Recovery Mode is on while the collateral ratio of all Troves together is below this. It never changes.",
+    says: "Recovery Mode is on while the total collateral ratio is below this. It never changes.",
   },
   totalRatio: {
     says: "What the collateral of all Troves together is worth, as a share of what they owe.",
@@ -47,11 +47,11 @@ export const V1_TROVE_NOTES = note({
     working: "debt × minimum ratio ÷ collateral",
   },
   roomToBorrow: {
-    says: "The debt that would bring the Trove down to the minimum ratio, less the debt it has, or zero if it is already there. The borrowing fee uses some of it.",
+    says: "The LUSD the Trove could add to its debt before its collateral ratio falls to the minimum, or zero if it is there already. The borrowing fee uses some of it.",
     working: "collateral × ETH price ÷ minimum ratio − debt",
   },
   roomToBorrowInRecovery: {
-    says: "The debt that would bring the Trove down to the ratio Recovery Mode asks for, less the debt it has. It is zero for a Trove already under that ratio.",
+    says: "The LUSD the Trove could add to its debt before its collateral ratio falls to the one Recovery Mode applies. It is zero for a Trove under that ratio.",
     working: "collateral × ETH price ÷ Recovery Mode's ratio − debt",
   },
   debtInFront: {
@@ -61,7 +61,7 @@ export const V1_TROVE_NOTES = note({
   trovesInFront: {
     says: "How many Troves have a lower collateral ratio. Redemptions reach them before this one.",
   },
-  shareInFront: { says: "How much of the debt of all Troves redemptions reach before this one." },
+  shareInFront: { says: "The share of all Troves' debt that redemptions reach before this one." },
   peakCollateral: { says: "The most collateral the Trove has held after any of its events." },
   peakDebt: { says: "The most the Trove has owed after any of its events." },
   feesPaid: {
@@ -82,7 +82,7 @@ export const V1_TROVE_NOTES = note({
   surplusClaimed: { says: "The ETH left over when the Trove ended, which its owner has claimed." },
   surplusUsd: { says: "What the ETH left to claim is worth at the price Liquity uses now." },
   surplusUsdStored: {
-    says: "What the ETH left to claim is worth at the last price Liquity stored. Its price now was not read.",
+    says: "What the ETH left to claim is worth at the last price Liquity stored. The price now was not read.",
   },
 });
 
@@ -102,7 +102,7 @@ export const V1_TABLE_NOTES = note({
     working: "collateral × price ÷ debt",
   },
   deposit: {
-    says: "The LUSD in the deposit now, or after its last event where the pool was not read, with each LUSD counted at one dollar. For a deposit that has ended, everything put into it.",
+    says: "The LUSD in the deposit now, or after its last event where the pool was not read. For a deposit that has ended, everything put into it.",
     working: "deposit × one dollar",
   },
   depositEth: {
@@ -159,10 +159,10 @@ export const V1_EVENT_NOTES = note({
   },
   leftAfterLiquidation: { says: "The ETH the liquidation left over, set aside for the owner to claim." },
   redemptionsNet: {
-    says: "The debt redemptions cleared, less what the ETH they took was worth at the time of each.",
+    says: "The debt redemptions cleared, less what the ETH taken from the Trove was worth at the time of each.",
   },
   redemptionsNetNow: {
-    says: "The debt redemptions cleared, less what the ETH they took is worth at Liquity's latest price.",
+    says: "The debt redemptions cleared, less what the ETH taken from the Trove is worth at Liquity's latest price.",
   },
 });
 
@@ -203,7 +203,7 @@ export const V1_DEPOSIT_NOTES = note({
   frontEnd: { says: "The front end the deposit was opened through. It may take a share of the deposit's LQTY." },
   ethToClaimUsd: { says: "What the ETH to claim is worth at the price Liquity uses now." },
   ethToClaimUsdStored: {
-    says: "What the ETH to claim is worth at the last price Liquity stored. Its price now was not read.",
+    says: "What the ETH to claim is worth at the last price Liquity stored. The price now was not read.",
   },
   netSince: {
     says: "What the ETH to claim is worth at Liquity's latest price, less the LUSD liquidations used for it. LQTY is not counted.",
@@ -262,7 +262,7 @@ export const V1_SYSTEM_NOTES = note({
   collateral: { says: "The ETH in all open Troves together." },
   openTroves: { says: "How many Troves are open now." },
   recoveryMode: {
-    says: "On while the collateral ratio of all Troves together is below the critical ratio. Borrowing is then limited, and some Troves above the minimum can be liquidated.",
+    says: "On while the total collateral ratio is below the critical ratio. Borrowing is then limited, and some Troves above the minimum can be liquidated.",
   },
   baseRate: { says: "The rate both fees are built on. Each redemption raises it, and it falls again with time." },
   redemptionFee: {
@@ -273,7 +273,7 @@ export const V1_SYSTEM_NOTES = note({
     says: "The fee on new borrowing outside Recovery Mode, as a share of the LUSD borrowed. While Recovery Mode is on, none is charged.",
   },
   poolDeposits: { says: "All the LUSD in the Stability Pool now." },
-  poolCover: { says: "How much of what all open Troves owe the Stability Pool's deposits could repay." },
+  poolCover: { says: "The share of all open Troves' debt that the Stability Pool's deposits could repay." },
   queueLength: { says: "How many Troves are in the protocol's list, which it keeps in order of collateral ratio." },
   queueDebt: {
     says: "What every Trove in the list owes. Debt passed to a Trove since its last event is not in it.",

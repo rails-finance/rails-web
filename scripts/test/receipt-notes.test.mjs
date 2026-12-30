@@ -60,14 +60,17 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
 });
 
 test("a listing whose headings carry notes draws the inspector that turns them on", () => {
-  const screens = ["app/**/*.tsx", "components/**/*.tsx"].flatMap((g) => globSync(g, { cwd: REPO }));
-  const tables = screens.filter((f) => f.endsWith("/positions-table.tsx") && /note: \w*TABLE_NOTES\./.test(read(f)));
-  assert.ok(tables.length >= 2);
+  const files = ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"].flatMap((g) => globSync(g, { cwd: REPO }));
+  const source = new Map(files.map((f) => [f, read(f)]));
+  const importers = (f) => files.filter((g) => source.get(g).includes(`from "@/${f.replace(/\.tsx?$/, "")}"`));
+  // A table's screens: a .ts module on the way (a wallet table, their list) is followed to the page that draws it.
+  const screensOf = (f) => importers(f).flatMap((g) => (g.endsWith(".ts") ? screensOf(g) : [g]));
+  const tables = files.filter((f) => /note: \w*TABLE_NOTES\./.test(source.get(f)));
+  for (const f of USERS.TABLE_NOTES.concat(USERS.V1_TABLE_NOTES)) assert.ok(tables.includes(f), f);
   for (const table of tables) {
-    const from = `from "@/${table.replace(/\.tsx$/, "")}"`;
-    const listings = screens.filter((f) => read(f).includes(from));
-    assert.ok(listings.length > 0, `${table} is on no listing`);
-    for (const f of listings) assert.match(read(f), /<ProvInspectorLayer \/>/, f);
+    const screens = new Set(screensOf(table));
+    assert.ok(screens.size > 0, `${table} is on no page`);
+    for (const f of screens) assert.match(source.get(f), /<ProvInspectorLayer \/>/, `${f} draws ${table}`);
   }
 });
 

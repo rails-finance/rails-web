@@ -26,9 +26,9 @@ export const EVENT_NOTES = note({
   redemptionTaken: {
     says: "The collateral given up for the debt redeemed. The redemption fee is taken out of it before the redeemer is paid.",
   },
-  redemptionNet: { says: "The debt the redemption cleared, less what the collateral it took was worth at the time." },
+  redemptionNet: { says: "The debt the redemption cleared, less what the collateral taken was worth at the time." },
   redemptionNetNow: {
-    says: "The debt the redemption cleared, less what the collateral it took is worth at Liquity's latest price.",
+    says: "The debt the redemption cleared, less what the collateral taken is worth at Liquity's latest price.",
   },
   liquidationNet: {
     says: "How much more the collateral taken was worth than the debt it cleared, as a share of that debt.",

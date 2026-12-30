@@ -308,7 +308,7 @@ export const positionDebtProv = (atBlockNum?: number): Provenance => ({
   kind: "chain",
   pclass: "emitted",
   words: V1_TROVE_NOTES.debtLogged,
-  summary: `LUSD debt the Trove currently owes — the latest absolute debt the TroveManager emitted for this borrower${atBlockNum ? ` at block ${atBlockNum}` : ""}. Interest-free, so this is the exact obligation, not a principal approximation.`,
+  summary: `LUSD debt the Trove currently owes — the latest absolute debt the TroveManager emitted for this borrower${atBlockNum ? ` at block ${atBlockNum}` : ""}.`,
   contract: TROVE_MANAGER,
   via: `${LIQUITY_V1_VIA} · latest TroveUpdated log · _debt · ÷10^18`,
 });
@@ -465,7 +465,7 @@ export const lusdReceivedProv = (coords: LiquityV1Coords, amount: string, split?
     ...(split
       ? [
           {
-            label: "new debt",
+            label: "added debt",
             value: opVal(split.debtAdded),
             kind: "chain-derived" as const,
             pclass: "indexed" as const,
@@ -739,10 +739,10 @@ export const drawReceivedProv = (
     : "LUSD the owner received — the debt the draw added, less the one-time borrowing fee, which stays in the Trove's debt.",
   contract: BORROWER_OPS,
   via: `${LIQUITY_V1_VIA} · TroveUpdated Δ_debt − LUSDBorrowingFeePaid._LUSDFee${v.open ? " − 200" : ""} · ÷10^18`,
-  formula: v.open ? "new debt − borrowing fee − 200 LUSD reserve" : "new debt − borrowing fee",
+  formula: v.open ? "added debt − borrowing fee − 200 LUSD reserve" : "added debt − borrowing fee",
   inputs: [
     {
-      label: "new debt",
+      label: "added debt",
       value: opVal(v.debtAdded),
       kind: "chain-derived",
       pclass: "indexed",
