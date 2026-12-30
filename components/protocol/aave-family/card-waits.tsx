@@ -3,9 +3,11 @@
 // The waits of an Aave V3 or SparkLend event's card on a page that holds part
 // of its history (hooks/useAaveFamilyHistory.ts).
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { paneShowsBody, useEventPaneState } from "@/components/shared/event-pane";
 import { FlowFocusContext, useFlowFocus, type FlowFocusValue } from "@/components/shared/flow-focus-context";
+import { WaitLine } from "@/components/shared/ask-again";
+import { notYet, waitHook, type ReadWait } from "@/lib/shared/read-wait";
 import { TryAgain } from "@/components/shared/try-again";
 import type { AskedRead } from "@/hooks/useAskedRead";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
@@ -31,29 +33,42 @@ const useCardShown = (id: string) => useEventPaneState((s) => s.card?.endsWith(`
  *  one, and says so where it cannot. */
 export function BeforeUnread({ id, read }: { id: string; read: ReturnType<CardWaits["readBefore"]> }) {
   const shown = useCardShown(id);
-  const [failed, setFailed] = useState(false);
+  const [at, setAt] = useState<{ failed: boolean; wait?: ReadWait }>({ failed: false });
   const [tries, setTries] = useState(0);
+  const press = useRef<(() => void) | null>(null);
   const never = typeof read === "string" ? read : null;
   // `read` is a new function every render; the event is what it is made for.
   useEffect(() => {
     if (!shown || typeof read === "string") return;
+    const one = read();
+    press.current = one.press;
     let live = true;
-    setFailed(false);
-    const { done, leave } = read();
-    void done.then((ok) => live && setFailed(!ok));
+    const hear = () => live && setAt({ failed: false, wait: one.wait() });
+    hear();
+    const leaveWords = one.hear(hear);
+    void one.done.then((ok) => live && setAt({ failed: !ok, wait: one.wait() }));
     return () => {
       live = false;
-      leave();
+      leaveWords();
+      one.leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, never, id, tries]);
+  const wait = at.wait && notYet(at.wait) ? at.wait : undefined;
   return (
-    <p className="text-sm text-rb-500" data-before-unread={never ?? (failed ? "failed" : "reading")}>
+    <p
+      className="text-sm text-rb-500"
+      data-before-unread={never ?? (wait ? waitHook(wait) : at.failed ? "failed" : "reading")}
+    >
       {never === "group" ? (
         "The event before this one is in a group and is not loaded, so what changed since it is left out."
       ) : never ? (
         "The event before this one cannot be loaded here, so what changed since it is left out."
-      ) : failed ? (
+      ) : wait ? (
+        <WaitLine wait={wait} ask={() => (at.failed ? setTries((n) => n + 1) : press.current?.())}>
+          The event before this one is not read yet, so what changed since it is left out.
+        </WaitLine>
+      ) : at.failed ? (
         <TryAgain ask={() => setTries((n) => n + 1)}>
           The event before this one was not read, so what changed since it is left out.
         </TryAgain>

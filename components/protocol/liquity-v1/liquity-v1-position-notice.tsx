@@ -120,7 +120,7 @@ function riskStatements(chain: Chain): ReactNode[] {
     said.push(
       positionNodes("recovery_tcr_route", {
         icr: (
-          <Prov info={stampServerRead(icrProv(), by)}>
+          <Prov info={stampServerRead(icrProv({ ...chain, stale: chain.priceStale }), by)}>
             <H>{(icr * 100).toFixed(1)}%</H>
           </Prov>
         ),

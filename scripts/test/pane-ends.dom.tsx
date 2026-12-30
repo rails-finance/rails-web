@@ -25,7 +25,10 @@ const anchor = (id: string): RowAnchor => {
 };
 let pane: EventPane | null = null;
 let setRows: (ids: string[]) => void = () => {};
-let gap: { lo: number; hi: number; reads?: boolean; stuck?: boolean; late?: boolean } | null = null;
+let gap: { lo: number; hi: number; reads?: boolean; stuck?: boolean; late?: boolean; slow?: boolean } | null = null;
+/** Where the gap's read stands, and what hears it change. */
+let at: { is: string; wait?: { why: string; ended?: boolean } } = { is: "idle" };
+const heard = new Set<() => void>();
 let reads = 0;
 
 function List() {
@@ -37,9 +40,14 @@ function List() {
   const placed = gap
     ? {
         total: 9,
-        gaps: read ? [] : [{ ...gap, from: 0, to: 0 }],
+        gaps: read ? [] : [{ ...gap, from: gap.slow ? noon(20) : 0, to: gap.slow ? noon(10) : 0 }],
+        statusOf: () => at.is,
+        waitOf: () => at.wait,
+        subscribe: (hear: () => void) => (heard.add(hear), () => void heard.delete(hear)),
         readDay: async () => {
           reads++;
+          // A step's wait is over, and the read goes on.
+          if (gap?.slow) at = { is: "failed", wait: { why: "slow" } };
           if (gap?.late) {
             // The list draws other rows while the read is out.
             setTimeout(() => setDraws((n) => n + 1), 20);
@@ -81,6 +89,13 @@ const ends = () => {
   },
   ends,
   reads: () => reads,
+  before: () => pane!.get().before,
+  /** The gap's read moves on. */
+  say: (to: typeof at) => {
+    at = to;
+    for (const hear of heard) hear();
+    return pane!.get().before;
+  },
   step: (dir: -1 | 1 | "oldest") => {
     pane!.step(dir);
     return ends();

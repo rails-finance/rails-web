@@ -110,7 +110,7 @@ const LEDGER_SUM: Record<LedgerSum, { summary: string; formula: string }> = {
   },
   ethOut: {
     summary:
-      "ETH out — the ETH and WETH this address received from its curve sales, its Swap router trades from pETH or fpETH to ETH or WETH and its fpETH redemptions. PSM mints and POLAR conversions are valued on their rows and not counted here.",
+      "ETH out — the ETH and WETH this address received from its curve sales, its Swap router trades from pETH or fpETH to ETH or WETH and its fpETH redemptions. Mints at the peg stability module (PSM) and POLAR conversions are valued on their rows and not counted here.",
     formula:
       "Σ BcTokensSold.reserveOut + Σ MultiSwap.amountOut (pETH or fpETH in, ETH or WETH out) + Σ Redeem.reserveAmount",
   },
@@ -251,7 +251,7 @@ export function pethCdpPlaceProv(
     kind: "chain",
     pclass: "emitted",
     verify: { kind: "recompute", text: "To check: open the transaction and read CDPUpdated's _newColl." },
-    summary: `${m.stable.symbol} CDP #${cdpId}'s collateral — the pETH collateral recorded at its last event. Reward pETH and PSM shares built up since land at its next event.`,
+    summary: `${m.stable.symbol} CDP #${cdpId}'s collateral — the pETH collateral recorded at its last event. Reward pETH and peg stability module (PSM) shares built up since land at its next event.`,
     contract: { name: `Polaris ${m.stable.symbol} CdpManager`, address: d.contracts.markets[market].cdpManager },
     via: CDP_VIA,
     source: { block, txHash: tx },
@@ -572,8 +572,8 @@ export function pethRowValuationProv(
           : "the XAU/USD and ETH/USD medianisers' previewExternalPrice()",
       ),
       summary: usdp
-        ? "The USDp this PSM mint paid, in ETH at the USDp market's ETH price at its block. ETH out does not count this valuation."
-        : "The GOLDp this PSM mint paid, in ETH at the gold and ETH prices the protocol's medianisers state at its block. ETH out does not count this valuation.",
+        ? "The USDp this mint at the peg stability module (PSM) paid, in ETH at the USDp market's ETH price at its block. ETH out does not count this valuation."
+        : "The GOLDp this mint at the peg stability module (PSM) paid, in ETH at the gold and ETH prices the protocol's medianisers state at its block. ETH out does not count this valuation.",
       contract: usdp
         ? { name: "Polaris USDp PriceFeed", address: d.contracts.markets[usdp ? "usdp" : "goldp"].priceFeed }
         : { name: "Polaris XAU/USD Medianiser", address: d.contracts.core.xauUsdMedianiser },
@@ -590,7 +590,7 @@ export function pethRowValuationProv(
   }
   const what =
     v?.kind === "psm_mint"
-      ? `The pETH this PSM mint gave up, at the curve's ${at} at its block.`
+      ? `The pETH this mint at the peg stability module (PSM) gave up, at the curve's ${at} at its block.`
       : v?.kind === "polar_conversion"
         ? "The pETH this conversion burned for POLAR, at the curve's floor at its block. ETH out does not count this valuation."
         : `The pETH that arrived with no ETH paid, valued at the curve's ${at} at its block.`;

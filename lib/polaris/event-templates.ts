@@ -9,6 +9,7 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { eventProseEngine } from "@/lib/shared/event-prose/engine";
 import type { ProseFile, Words } from "@/lib/shared/event-prose/types";
 import type { PolarisEchoKey } from "@/lib/polaris/event-prose";
+import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import raw from "@/content/polaris/event-prose.yaml";
 
 export type PolarisL5Key =
@@ -36,6 +37,12 @@ export const PROSE = eventProseEngine<PolarisL5Key, PolarisEchoKey>(FILE, { doc:
 
 /** Words the code puts into a sentence or between a list's items. */
 export const POLARIS_WORDS = FILE.words;
+
+/** What peg defence is, on one market. */
+export function pegDefenceSays(market: PolarisMarket): string {
+  const { stable, peg } = POLARIS_MARKET_CONFIG[market];
+  return PROSE.fillText(POLARIS_WORDS.psm_gap_says, { stable: stable.symbol, peg });
+}
 
 const POSITION = PROSE.words(FILE.position_words, "position_words");
 

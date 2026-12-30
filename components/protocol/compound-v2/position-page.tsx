@@ -43,6 +43,7 @@ export interface CompoundV2PositionPageProps extends TextPageServed {
 }
 
 const UNREAD = "The account’s balances after this event were not read.";
+const NOT_YET = "The account’s balances after this event are not read yet.";
 
 /** A card with the account at its event, read when the pane shows its body. A
  *  page that holds its history hands every card one replay instead. */
@@ -59,10 +60,11 @@ function AtEvent({ event, children }: { event: CompoundV2Event; children: ReactN
   const got = shown ? stretches?.at(id) : "reading";
   const unread = typeof got === "string" ? got : null;
   const store = page?.store;
+  const wait = stretches?.waitOf(id);
   const failed = got === "failed" && read != null;
   const figuresWhy = useMemo(
-    () => (failed ? { why: UNREAD, again: () => read(event) } : undefined),
-    [failed, read, event],
+    () => (failed ? { why: wait ? NOT_YET : UNREAD, again: () => read(event, true), wait } : undefined),
+    [failed, read, event, wait],
   );
   const waiting = useMemo<CardAccount | null>(
     () =>
@@ -127,7 +129,11 @@ export function CompoundV2PositionPage({
               after,
               levels,
               standing: byDays
-                ? { read: !told.asked ? "idle" : told.read === "withheld" ? "failed" : told.read, ask: told.ask }
+                ? {
+                    read: !told.asked ? "idle" : told.read === "withheld" ? "failed" : told.read,
+                    ask: told.ask,
+                    wait: told.wait,
+                  }
                 : undefined,
               totals: told.totals,
               explanation: <CompoundV2FlowsNote facts={told.facts} />,

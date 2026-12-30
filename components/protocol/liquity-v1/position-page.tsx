@@ -56,7 +56,9 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
   const closed = view != null && view.status !== "open";
 
   const assets: LatestPriceAsset[] =
-    chain && priceNow != null ? [{ ...ETH, price: priceNow, info: protocolPriceProv(serverReadOf(chain)) }] : [];
+    chain && priceNow != null
+      ? [{ ...ETH, price: priceNow, info: protocolPriceProv(serverReadOf(chain), chain.priceStale ?? false) }]
+      : [];
   // A closed Trove's price is its closing row's, or the close's receipt's.
   const closing = closed
     ? closingPricesAt(events, (row) => {
