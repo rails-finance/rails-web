@@ -45,6 +45,13 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
         .locator("[data-wallet-elsewhere-row]")
         .evaluateAll((rs) => rs.map((r) => [r.getAttribute("aria-label"), r.getAttribute("href")]));
     const says = async () => (await menu.innerText()).replace(/\s+/g, " ");
+    /** What failed, by name: `TryAgain` adds its words a render after its button. */
+    const failure = async () => {
+      const line = menu.locator("[role=status]:not(:empty)", { hasText: "could not be read" });
+      await line.waitFor();
+      return line.innerText();
+    };
+    const buttons = () => menu.getByRole("button", { name: "Try again" }).count();
 
     for (const [width, d] of [
       [1280, { pendle: "1", trades: "2", liquidity: "3" }],
@@ -68,7 +75,8 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
           if (href) assert.equal(to, href(wallet(d[sample])));
           else assert.ok(to.endsWith(`/${wallet(d[sample])}`), to);
           assert.match(await says(), /Positions/);
-          assert.doesNotMatch(await says(), /No other positions|could not|Reading/);
+          assert.doesNotMatch(await says(), /No other positions|Reading/);
+          assert.equal(await buttons(), 0, "no read failed");
           assert.deepEqual(asked, []);
           await shut();
         });
@@ -98,14 +106,15 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
       await open("pendle", { wallet: "9", cowFailed: true });
       await settled();
       assert.equal((await rows()).length, 1);
-      assert.match(await says(), /CoW Protocol trades on Ethereum could not be read\. Try again/);
+      assert.equal(await failure(), "CoW Protocol trades on Ethereum could not be read.");
+      assert.equal(await buttons(), 1);
       await shut();
     });
 
     await t.test("a listing that failed is named, and Try again reads the page again", async () => {
       await open("pendle", { wallet: "a", read: { trailPartial: ["Fluid on Ethereum"] } });
       await settled();
-      assert.match(await says(), /Fluid on Ethereum could not be read\./);
+      assert.equal(await failure(), "Fluid on Ethereum could not be read.");
       const before = await page.evaluate(() => window.probe.refreshed);
       await menu.getByRole("button", { name: "Try again" }).click();
       assert.equal(await page.evaluate(() => window.probe.refreshed), before + 1);
@@ -124,7 +133,8 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
     await t.test("the protocols' read failed: its line, and the other rows under it", async () => {
       await open("trades", { wallet: "c", pendle: null, read: { error: "no answer", trail: undefined } });
       await settled();
-      assert.match(await says(), /The positions could not be read\. Try again/);
+      assert.equal(await failure(), "The positions could not be read.");
+      assert.equal(await buttons(), 1);
       assert.doesNotMatch(await says(), /No other positions/);
       assert.deepEqual(
         (await rows()).map(([label]) => label.split(": ")[0]),
