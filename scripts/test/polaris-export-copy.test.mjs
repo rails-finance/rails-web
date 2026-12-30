@@ -11,6 +11,7 @@ import { copies, longer, section, told } from "./export-page.mjs";
 
 registerAppResolver();
 const { POLARIS_2026_08 } = await import("../../lib/polaris/deployments.ts");
+const { polarisFilterKey } = await import("../../lib/polaris/row-kinds.ts");
 const { polarisSummaryFromEvents } = await import("../../lib/polaris/summary-from-events.ts");
 const { buildPolarisTimeline } = await import("../../lib/sources/api/polaris-timeline.ts");
 
@@ -52,6 +53,15 @@ test("what peg defence is stands once in the copy, over the swaps", opts, async 
   const says = section(md, "Market notes").split("Peg defence keeps USDp near $1. Anyone can swap pETH for new USDp");
   assert.equal(says.length, 2);
   assert.match(says[1], /swaps? at the peg stability module \(PSM\) moved the market/);
+});
+
+test("the rate's sentence and the kinds of event name peg defence, never PSM", opts, async () => {
+  const { md } = await copyOf("sample");
+  const rates = md.match(/the market re-set the primary rate[^.]*\./g) ?? [];
+  assert.ok(rates.length > 0);
+  for (const said of rates) assert.match(said, /, once per swap in its peg defence\.$/);
+  const share = { eventType: "adjust", collChange: "1", debtChange: "1", mintRedeemCollGain: "1" };
+  assert.equal(polarisFilterKey(share), "Deposit, Borrow, Peg defence");
 });
 
 test("the live section keeps what the overview does not state", opts, async () => {

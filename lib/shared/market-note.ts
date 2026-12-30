@@ -1414,7 +1414,7 @@ export function marketNoteSentence(note: MarketNote): string {
       `Since this position's ${polarisEndLabel(note.from)} at block ${f.fromBlock} the ${note.marketSymbol} market's ` +
       `primary rate has moved ${f.fromRate} → ${f.toRate} per year, ${f.delta}, at the latest block ${f.toBlock}`;
     sentence += f.sets
-      ? `; the market re-set the primary rate ${f.sets} times since, once per PSM mint or redemption.`
+      ? `; the market re-set the primary rate ${f.sets} times since, once per swap in its peg defence.`
       : `.`;
     if (note.interest && f.debt && f.before && f.after) {
       sentence +=
@@ -1435,7 +1435,7 @@ export function marketNoteSentence(note: MarketNote): string {
       `between this position's ${polarisEndLabel(note.from)} at block ${f.fromBlock} and its ` +
       `${polarisEndLabel(note.to)} at block ${f.toBlock}`;
   sentence += f.sets
-    ? `; the market re-set the primary rate ${f.sets} times in between, once per PSM mint or redemption.`
+    ? `; the market re-set the primary rate ${f.sets} times in between, once per swap in its peg defence.`
     : `.`;
   if (note.interest && f.debt && f.before && f.after) {
     sentence +=
