@@ -21,10 +21,16 @@
 //
 // Usage: BASE=http://localhost:3831 node scripts/verify/verify-rate-cooldown.mjs
 
+import { tsImport } from "tsx/esm/api";
 import { chromium } from "./lib/browser.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { notChecked, passExit, shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { numberAbsence, rowCensus } from "./lib/row-numbers.mjs";
+
+// The open row's sentences from the code that writes them, in each
+// deployment's name for the fee.
+const { rateCooldownWords } = await tsImport("../../lib/shared/learn-more-content.ts", import.meta.url);
+const { LIQUITY_FAMILY_TERMS } = await tsImport("../../lib/liquity/ltv.ts", import.meta.url);
 
 const COOLDOWN = 7 * 86_400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -95,6 +101,7 @@ async function samples() {
     const tl = await json(`/api/trove/${t.collateralType}/${t.id}/timeline`);
     out.push({
       label: `Liquity V2 ${label}`,
+      terms: LIQUITY_FAMILY_TERMS["liquity-v2"],
       path: `/ethereum/liquity-v2/trove/${t.collateralType}/${t.id}`,
       events: tl.events ?? [],
       opOf: (e) => e.context?.data?.operation,
@@ -113,6 +120,7 @@ async function samples() {
     const tl = await json(`/api/${proto}/${t.collateralType}/${t.id}/timeline`);
     out.push({
       label: `${proto} touched last`,
+      terms: LIQUITY_FAMILY_TERMS[proto],
       path: `/${chain}/${proto}/${t.collateralType}/${t.id}`,
       events: tl.events ?? [],
       opOf: (e) => e.context?.data?.eventType,
@@ -186,20 +194,10 @@ for (const s of list) {
   await row.locator('[role="button"]').first().click();
   await row.locator("[data-rate-cooldown-fee]").waitFor({ timeout: 10_000 });
   const fee = await row.locator("[data-rate-cooldown-fee]").innerText();
-  assert(
-    exp.batched
-      ? fee ===
-          "Until then, leaving the batch at any other rate adds an Upfront Borrowing Fee to the debt: 7 days of average interest."
-      : fee === "Until then, a rate change adds an Upfront Borrowing Fee to the debt: 7 days of average interest.",
-    `the fee rule "${fee}"`,
-  );
+  const want = rateCooldownWords(exp.batched, s.terms);
+  assert(fee === want.rule, `the fee rule "${fee}"${fee === want.rule ? "" : `, wanted "${want.rule}"`}`);
   const same = await row.locator("[data-rate-cooldown-same]").innerText();
-  assert(
-    exp.batched
-      ? same === "Leaving at the batch's rate adds no fee."
-      : same === "A change to the same rate adds no fee.",
-    `same-rate line "${same}"`,
-  );
+  assert(same === want.same, `same-rate line "${same}"${same === want.same ? "" : `, wanted "${want.same}"`}`);
   // The Learn more modal holds the clocks and the events that set them.
   await row.locator("[data-rate-cooldown-learn-more]").click();
   const dialog = page.locator('[role="dialog"][data-anatomy="L7.3"]');

@@ -24,7 +24,13 @@
 
 import { formatUsdValue } from "@/lib/utils/format";
 import { allDigits } from "@/lib/shared/leg-rows";
-import { laneBalanceRows, laneInterestRows, transferRows, type LaneRow } from "@/lib/aave-family/lane-rows";
+import {
+  laneBalanceRows,
+  laneInterestRows,
+  roundingLine,
+  transferRows,
+  type LaneRow,
+} from "@/lib/aave-family/lane-rows";
 import { interestRows } from "@/lib/shared/interest-rows";
 import { aaveFamilyTermsOfPool } from "@/lib/aave-family/terms";
 import type { CaptureSource } from "@/lib/shared/capture-source";
@@ -1586,7 +1592,7 @@ export const rowChainBalanceProv = (
   side: "supply" | "debt",
   when: "before" | "after",
   coords: V3Coords,
-  v: { raw?: string | null } & Pick<
+  v: { raw?: string | null; places?: number | null } & Pick<
     Parameters<typeof laneBalanceRows>[0],
     "scaled" | "index" | "other" | "change" | "stated"
   > = {},
@@ -1599,7 +1605,11 @@ export const rowChainBalanceProv = (
     pclass: "indexed",
     summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} ${when} this event — what ${token} held${
       when === "after" ? " once this event's log had applied" : " just before this event's log"
-    }, interest included: the position's scaled balance on this reserve (the scaled amounts of its Supply, Withdraw, Borrow, Repay, BalanceTransfer and LiquidationCall logs, summed in log order) times the reserve's ${index} at this transaction, which its ReserveDataUpdated log states. It equals balanceOf at that point.`,
+    }, interest included: the position's scaled balance on this reserve (the scaled amounts of its Supply, Withdraw, Borrow, Repay, BalanceTransfer and LiquidationCall logs, summed in log order) times the reserve's ${index} at this transaction, which its ReserveDataUpdated log states. It equals balanceOf at that point.${roundingLine(
+      when === "before"
+        ? { before: v.stated, after: v.other, change: v.change, places: v.places }
+        : { before: v.other, after: v.stated, change: v.change, places: v.places },
+    )}`,
     contract: poolOf(coords),
     via: `${captureVia(coords)} · scaled × ${index} ÷ 1e27${
       v.scaled && v.index ? ` = ${v.scaled} × ${v.index} ÷ 1e27` : ""
@@ -1608,6 +1618,21 @@ export const rowChainBalanceProv = (
     inputs: eventInputs(coords, working.inputs),
   };
 };
+
+/** A balance of zero before the event, on a row that states no index for it. */
+export const zeroBeforeProv = (
+  sym: string,
+  side: "supply" | "debt",
+  coords: V3Coords,
+  moved: { after?: string | null; change?: string | null; places?: number | null },
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} before this event. It is 0: the scaled amounts of the position's logs on this reserve summed to zero until then.${roundingLine({ before: "0", ...moved })}`,
+  contract: poolOf(coords),
+  via: `${captureVia(coords)} · scaled balance = 0`,
+  inputs: eventInputs(coords),
+});
 
 /** Interest a row's lane accrued between the transaction that last moved it
  *  and this event. */

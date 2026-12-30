@@ -95,3 +95,47 @@ export async function reachRow(page, id, n, { reads = 12, timeout = 30_000 } = {
     await restoreNearRows(page, synced).catch(() => {});
   }
 }
+
+/** Read on into the older events until `drawn()` is true, for a row whose number
+ *  the caller does not know. `{ found, reads, why }`: `reads` is how many times
+ *  the gap was read, `why` what stopped it. The page also reads a gap by itself
+ *  once it is near the window, so a caller holding a budget passes `spent`, the
+ *  reads made so far as it counts them, and `reads` is then its rise. `spent`
+ *  in the answer says that `reads` is what stopped it. The whole list stays drawn. */
+export async function readBack(page, drawn, { reads: most = 12, timeout = 30_000, spent } = {}) {
+  const before = spent?.();
+  const gap = page.locator("[data-timeline-gap]").last();
+  const at = async () =>
+    (await gap.count()) === 0
+      ? null
+      : gap.evaluate((g) => ({
+          lies: g.getAttribute("data-timeline-gap"),
+          status: g.getAttribute("data-timeline-gap-status"),
+          button: g.querySelector("[data-timeline-gap-read]") != null,
+        }));
+  for (let turn = 0; ; turn++) {
+    const reads = spent ? spent() - before : turn;
+    if (await drawn()) return { found: true, reads, why: null };
+    // A row or a gap far from the window is not drawn until the whole list is.
+    await drawWholeList(page);
+    if (await drawn()) return { found: true, reads, why: null };
+    // Drawing the list can bring the gap near: give the page's read the turn.
+    await page.waitForTimeout(150);
+    const was = await at();
+    const stop = (why) => ({ found: false, reads: spent ? spent() - before : turn, why });
+    if (!was) return stop("the list holds the whole history");
+    if (was.status === "failed") return stop(`events ${was.lies} did not load`);
+    if (!was.button && was.status !== "reading") return stop("the page reads no more of a history this long");
+    if ((spent ? spent() - before : turn) >= most)
+      return { ...stop(`events ${was.lies} are still to read`), spent: true };
+    if (was.status === "idle") await gap.locator("[data-timeline-gap-read]").evaluate((b) => b.click());
+    const until = Date.now() + timeout;
+    let now = was;
+    while (Date.now() < until && now?.lies === was.lies && now.status !== "failed") {
+      await page.waitForTimeout(100);
+      now = await at();
+    }
+    if (now?.lies === was.lies && now.status !== "failed")
+      return stop(`events ${was.lies} did not load in ${timeout / 1000} seconds`);
+  }
+}

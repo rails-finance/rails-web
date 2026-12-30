@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { CopyProse } from "@/components/shared/copy-prose";
 import { sentenceCase } from "@/lib/shared/sentence-case";
 import { EXPLAIN_TEXT, EXPLAIN_TEXT_IN_NOTICE, INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { provInspector } from "@/components/shared/provenance";
+import { provInspector, useProvArmed } from "@/components/shared/provenance";
 import { OutArrow } from "@/components/shared/out-arrow";
 import { useModalFocus } from "@/components/shared/use-modal-focus";
 
@@ -342,6 +342,9 @@ export function LearnMoreWords({
   /** Passed to the modal (`LearnMoreModal`'s `intro`). */
   intro?: ReactNode;
 }) {
+  // A finger's room round the words. With the inspector on, the figures beside
+  // them take presses too, so the words keep to their own box.
+  const reach = useProvArmed() ? "" : "after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']";
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return (
@@ -351,7 +354,7 @@ export function LearnMoreWords({
         onClick={() => setOpen(true)}
         aria-label={`Learn more: ${content.title}`}
         aria-haspopup="dialog"
-        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${inNotice ? EXPLAIN_TEXT_IN_NOTICE : EXPLAIN_TEXT}`}
+        className={`focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-sm ${reach} ${inNotice ? EXPLAIN_TEXT_IN_NOTICE : EXPLAIN_TEXT}`}
         data-anatomy={anatomy}
         data-learn-more-words=""
         // The copy leaves the control out (lib/shared/overview-markdown.ts).

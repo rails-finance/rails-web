@@ -54,11 +54,7 @@ async function menu(page) {
  *  for a phone. */
 const headings = (page) =>
   page.evaluate(() => [
-    ...new Set(
-      [...document.querySelectorAll("thead th button")]
-        .map((e) => e.textContent.replace(/[▲▼]/g, "").trim())
-        .filter(Boolean),
-    ),
+    ...new Set([...document.querySelectorAll("thead th button")].map((e) => e.textContent.trim()).filter(Boolean)),
   ]);
 
 const NONE = "Filter to one token to sort by amount";

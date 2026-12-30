@@ -114,7 +114,14 @@ async function openMenu(heading) {
  *  corner: a press there opens the wallet panel, whose scrim then takes the
  *  next click. */
 async function dismiss() {
+  // A filter's open list takes the first press.
+  const list = page.locator('[data-filter-sheet="inline"] [data-filter-sheet-view]:not([data-filter-sheet-in-place])');
+  const inList = (await list.count()) > 0;
   await page.keyboard.press("Escape");
+  if (inList) {
+    await list.first().waitFor({ state: "detached", timeout: 5000 });
+    await page.keyboard.press("Escape");
+  }
   // The Filters sheet leaves through its history entries before it goes.
   await page
     .locator("[data-filter-sheet]")

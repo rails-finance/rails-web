@@ -1,6 +1,8 @@
 // The words of the Aave family's position overview (the first view) for a
 // pooled lending account (components/protocol/aave-family/aave-family-first-view.tsx).
 
+import { LIQUIDATION_WORDS, type LiquidationWords } from "@/lib/shared/liquidation-words";
+
 /** The ⋯ menu header's word for each status. */
 export const AAVE_FAMILY_STATUS_WORD = {
   open: "Open",
@@ -9,7 +11,8 @@ export const AAVE_FAMILY_STATUS_WORD = {
   unread: "Not loaded",
 } as const;
 
-export interface AaveFamilyFirstViewWords {
+/** With the note's lines (`liquidationNote`). */
+export interface AaveFamilyFirstViewWords extends LiquidationWords {
   protocolTip: string;
   /** Null where the protocol has one market. */
   market: { label: string; tip: string } | null;
@@ -41,11 +44,6 @@ export interface AaveFamilyFirstViewWords {
   /** Where only the first and last events' dates are known. */
   firstToLast: string;
   firstToLastTip: string;
-  /** The note's lines (`liquidationNote`). */
-  endedBorrowing: (date: string) => string;
-  liquidatedOn: (date: string) => string;
-  liquidatedTimes: (n: number) => string;
-  liquidatedBefore: (date: string) => string;
   /** How a closed account's figures stand until its history is read. */
   unread: string;
 }
@@ -103,10 +101,7 @@ export function aaveFamilyFirstViewWords(
       `From the event that last opened the account to the event that left it holding nothing. It has been opened ${n} times.`,
     firstToLast: "First to last event",
     firstToLastTip: "From the account's first event to its last. Any time it stood empty in between is included.",
-    endedBorrowing: (date) => `Its borrowing ended in a liquidation on ${date}.`,
-    liquidatedOn: (date) => `It was last liquidated on ${date}.`,
-    liquidatedTimes: (n) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
-    liquidatedBefore: (date) => `It was liquidated on ${date}, before it last started from nothing.`,
+    ...LIQUIDATION_WORDS,
     unread: "The page has not read the account's whole history, so this figure is not shown.",
   };
 }

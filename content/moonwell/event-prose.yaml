@@ -378,9 +378,22 @@ position_words:
   earns_nothing_one: |-
     The supply earns no interest now.
   no_price_one: |-
-    {syms} has no price now, so its side is shown in tokens with no dollar total.
+    {syms} has no oracle price now, so its side is shown in tokens with no dollar total.
   no_price_many: |-
-    {syms} have no price now, so their sides are shown in tokens with no dollar total.
+    {syms} have no oracle price now, so their sides are shown in tokens with no dollar total.
+  price_unread_one: |-
+    The {syms} price was not read, so its side is shown in tokens with no dollar total.
+  price_unread_many: |-
+    The {syms} prices were not read, so their sides are shown in tokens with no dollar total.
+  # Why the account has no credit limit (lib/moonwell/credit-gap.ts).
+  gap_price_one: |-
+    Moonwell's Comptroller gives this account no credit limit while {syms} has no oracle price.
+  gap_price_many: |-
+    Moonwell's Comptroller gives this account no credit limit while {syms} have no oracle price.
+  gap_unread: |-
+    Moonwell's oracle prices were not read, so the credit limit is not shown. Reload to try again.
+  gap_error: |-
+    The Comptroller returned an error for this account, so its credit limit is not shown.
 
 # ── Sentences more than one template says ──
 shared_sentences:

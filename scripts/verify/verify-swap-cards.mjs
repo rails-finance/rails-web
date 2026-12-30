@@ -11,14 +11,15 @@
 // server migs 243, 245, 247 and 248 and the merge is lib/sources/api/aave-v3-timeline.ts.
 //
 // Fixtures are pinned by the chain facts that make them swaps, not by counts of
-// other events (every wallet is live). Each names its TRANSACTION, and the list
-// is paged until that transaction's row is drawn before anything is read: the
-// page lands on `TIMELINE_PAGE_ROWS` rows (lib/shared/timeline-opening-balance.ts)
-// and the rest is one press, so a wallet that keeps acting sinks its old swap
-// below the landing. Read without pressing, 0x56b8a8's debt swap (row 206 on
-// 2026-09-25) and 0xf0838f's repay with collateral (row 161) were both off the
-// page, and the run reported a card the served history had and the page was
-// never asked to draw.
+// other events (every wallet is live). Each names its TRANSACTION. The page opens
+// on an account's newest rows, and a gap row under them reads the older ones, 60
+// rows to a press (components/shared/timeline-gap-row.tsx): a wallet that keeps
+// acting sinks its old swap below them, so the script presses the gap until the
+// transaction's row is drawn, before anything is read. A swap is never put in a
+// group of like events, so its row stands alone wherever it is. The budget is 12
+// reads an account and 30 a run, one browser /api request and one server read
+// each, the reads the page makes by itself near a gap among them. An account
+// that reaches either is NOT CHECKED.
 //
 // The fixtures:
 //   0x81dbec…ad5a tx 0x8a01f2c1…7614 (block 25,971,859): aUSDC → aWETH, permit route
@@ -48,10 +49,10 @@
 //   BASE=http://localhost:3000 node scripts/verify/verify-swap-cards.mjs
 
 import { chromium } from "./lib/browser.mjs";
-import { PRESS_SHOW_MORE, drawWholeList } from "../lib/timeline-draw.mjs";
-
 import { BASE } from "./lib/host.mjs";
 import { openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { readBack } from "./lib/reach-row.mjs";
+import { notChecked, passExit } from "./lib/shown-chains.mjs";
 // CoW's chip draws its mono glyph (data-party-icon="glyph:cow"), no image.
 const COW_ICON = "glyph:cow";
 const COW_VENUE = { text: "via CoW", icon: COW_ICON };
@@ -179,17 +180,18 @@ const FIXTURES = [
     readsWhenOpen: [
       /Withdraw and swap WBTC → WETH\b.{0,80}?−\$548\b/,
       /After this event\b.{0,60}?\$38\b/,
-      // The bought line prints the compact figure first, then the exact one.
-      /Bought\b.{0,12}?0\.339 WETH/,
+      // The bought line's figure, then the exact one a screen reader has, then
+      // the token.
+      /Bought\s*0\.339\s*0\.3388\d*\s*WETH\b/,
       "Still borrowable",
     ],
   },
 ];
 
-/** Presses allowed before a transaction is called undrawable. The served window
- *  is TIMELINE_WINDOW_ROWS (2,500) and a press paints TIMELINE_PAGE_ROWS (50),
- *  so fifty reaches the bottom of it; the rest is slack. */
-const PRESSES_MAX = 60;
+/** Reads of older events allowed for one fixture, each of 60 rows, and for the
+ *  run. A read the page makes by itself near a gap counts too. */
+const READS_MAX = 12;
+const RUN_READS_MAX = 30;
 
 /** Is the fixture's transaction drawn? The row's `data-event-id` is Aave V3's
  *  own event key, `action:contract:txHash:logIndex`, so the hash is in it. */
@@ -201,26 +203,6 @@ const rowDrawn = (page, tx) =>
       ),
     tx,
   );
-
-/** Page the list until the fixture's transaction is on it. Returns the presses
- *  it took, or −1 when the transaction never arrived. */
-async function drawUntilTx(page, tx) {
-  // Beside a pane a long list draws only the rows near the window; a row far
-  // from it carries no id until the whole list is drawn.
-  if (!(await rowDrawn(page, tx)) && (await page.locator("[data-timeline-rows-near]").count()) > 0) {
-    const whole = await drawWholeList(page);
-    if (await rowDrawn(page, tx)) return whole.presses;
-  }
-  for (let presses = 0; presses <= PRESSES_MAX; presses++) {
-    if (await rowDrawn(page, tx)) return presses;
-    if (!(await page.evaluate(PRESS_SHOW_MORE))) {
-      await page.waitForTimeout(600);
-      if (!(await page.evaluate(PRESS_SHOW_MORE))) break;
-    }
-    await page.waitForTimeout(400);
-  }
-  return (await rowDrawn(page, tx)) ? PRESSES_MAX : -1;
-}
 
 const only = process.env.FIXTURES ? new RegExp(process.env.FIXTURES) : null;
 let pass = 0;
@@ -236,20 +218,32 @@ const bad = (msg) => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+let olderReads = 0;
+page.on("request", (r) => {
+  if (new URL(r.url()).pathname.endsWith("/timeline/place")) olderReads++;
+});
 
 for (const fx of FIXTURES) {
   if (only && !only.test(fx.label)) continue;
   let read;
-  let presses = 0;
   try {
     await page.goto(`${BASE}${fx.path}`, { waitUntil: "load", timeout: 120000 });
-    // Wait on the swap node itself: a page on a build without the merge draws
-    // the two legs instead and never shows one, which is the failure to catch.
-    await page.waitForSelector(SWAP_NODE, { timeout: 90000 }).catch(() => null);
+    await page.waitForSelector("[data-event-id]", { timeout: 90000 }).catch(() => null);
     await page.waitForTimeout(1500);
-    presses = await drawUntilTx(page, fx.tx);
-    if (presses < 0) bad(`${fx.label}: ${fx.tx}… is drawn by no row in the served window`);
-    else ok(`${fx.label}: ${fx.tx}… is drawn (${presses} press${presses === 1 ? "" : "es"})`);
+    const back = await readBack(page, () => rowDrawn(page, fx.tx), {
+      reads: Math.min(READS_MAX, Math.max(0, RUN_READS_MAX - olderReads)),
+      spent: () => olderReads,
+    });
+    const said = `${back.reads} read${back.reads === 1 ? "" : "s"} of older events`;
+    if (back.found) ok(`${fx.label}: ${fx.tx}… is drawn (${said})`);
+    else if (back.spent) {
+      const limit = olderReads >= RUN_READS_MAX ? `the run's ${RUN_READS_MAX}` : `an account's ${READS_MAX}`;
+      notChecked(fx.label, `${limit} reads of older events are spent, ${said} on this account; ${back.why}`);
+      continue;
+    } else bad(`${fx.label}: ${fx.tx}… is drawn by no row after ${said}: ${back.why}`);
+    // A page on a build without the merge draws the two legs instead and never
+    // shows a swap node, which is the failure to catch.
+    await page.waitForSelector(SWAP_NODE, { timeout: 15000 }).catch(() => null);
     await page.waitForTimeout(500);
     read = await page.evaluate(
       ({ swapNode, kindLabel, neverNamed, tx }) => {
@@ -414,7 +408,9 @@ for (const fx of FIXTURES) {
         `${fx.label}: no open "${fx.kind}" card reads ${wanted} (opened ${n}; missing ${fx.readsWhenOpen
           .filter((want) => !opened.some((t) => reads(t, want)))
           .map(String)
-          .join(", ")}: ${opened.map((t) => t.slice(0, 600)).join(" | ") || "none"})`,
+          .join(
+            ", ",
+          )}: ${opened.map((t) => [t.slice(0, 600), ...(t.match(/Bought.{0,60}/g) ?? [])].join(" … ")).join(" | ") || "none"})`,
       );
     if (opened.some((t) => t.includes("Position state isn’t available")))
       bad(`${fx.label}: an open "${fx.kind}" card says its position state isn't available`);
@@ -437,9 +433,10 @@ for (const fx of FIXTURES) {
 }
 
 await browser.close();
+console.log(`${olderReads} read(s) of older events in all, ${RUN_READS_MAX} allowed`);
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
-if (pass + fail === 0) {
+if (pass + fail === 0 && passExit(pass) === 0) {
   console.log("No checks ran — a verdict over zero checks is not a pass.");
   process.exit(1);
 }
-process.exit(fail === 0 ? 0 : 1);
+process.exit(fail === 0 ? passExit(pass) : 1);
