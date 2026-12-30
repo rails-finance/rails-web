@@ -114,6 +114,7 @@ import {
   dayStart,
   formatFlowToken,
   formatFlowUsd,
+  labelWord,
   leavesAt,
   oldPriceAt,
   partialAt,
@@ -124,6 +125,7 @@ import {
   lineUnitWords,
   shownNow,
   unitOf,
+  whySentence,
   wordSide,
 } from "@/lib/shared/flows-timeline";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
@@ -627,7 +629,7 @@ function valueLineWords(model: FlowModel): string | undefined {
   if (model.words.valueLine) return model.words.valueLine;
   const u = model.sideUnits;
   if (!u) return undefined;
-  return `the ${viewWord(model.labels.collateral)} in ${u.collateral.symbol} and the ${viewWord(model.labels.debt)} in ${u.debt.symbol}, each on its own axis,`;
+  return `the ${labelWord(model, "collateral")} in ${u.collateral.symbol} and the ${labelWord(model, "debt")} in ${u.debt.symbol}, each on its own axis,`;
 }
 
 /** This position's Key, under the bars' how-to-read: provided by the panel,
@@ -1277,10 +1279,10 @@ export function CombinedFlows({
       hues.debt.name === DEFAULT_HUES.debt.name && !model.secondHeld
         ? BARS_HELP
         : lifetimeFlowsBarsContent({
-            collateral: { hue: hues.collateral.name, label: model.labels.collateral },
-            debt: { hue: hues.debt.name, label: model.labels.debt },
+            collateral: { hue: hues.collateral.name, label: labelWord(model, "collateral", model.labels.collateral) },
+            debt: { hue: hues.debt.name, label: labelWord(model, "debt", model.labels.debt) },
           }),
-    [hues, model.labels, model.secondHeld],
+    [hues, model],
   );
   const oldPrice = <OldPriceLabel note={readHead.isLive ? null : oldPriceAt(model, read.stop)} />;
   const bareHeadline = (side: "collateral" | "debt") => (
@@ -1524,7 +1526,7 @@ export function CombinedFlows({
           data-anatomy="F4.3"
         >
           <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
-          At least this much {viewWord(model.labels.debt)}
+          At least this much {model.labels.debt.toLowerCase()}
         </p>
       )}
       {/* The same for a part of the collateral left out, on the days that leave one out. */}
@@ -1656,6 +1658,7 @@ export function CombinedFlows({
   ) : null;
   const scrubber = joined && flows && (
     <MarksStrip
+      since={model.sinceUnread}
       ticks={ticks}
       match={match}
       startDay={startDay}
@@ -3777,6 +3780,7 @@ function MarksStrip({
   words,
   at: stopAt,
   docked,
+  since,
 }: {
   ticks: FlowModel["ticks"];
   /** The days with a match, by their stop, under a filter; the others fade. */
@@ -3806,6 +3810,8 @@ function MarksStrip({
   /** At the foot of the screen, the whole life across it: the bars and marks
    *  alone, and a drag up or down is the page's. */
   docked: boolean;
+  /** What moved since the last event was not read. */
+  since: FlowModel["sinceUnread"];
 }) {
   const pane = useEventPane();
   const [ref, room] = useWidth();
@@ -3833,7 +3839,8 @@ function MarksStrip({
   const shared = bars.some((b) => b.days.length > 1);
   // In the panel's date row both are said short.
   const noteSlot = useEventPaneState((s) => s.slots.dockNote);
-  const short = barNote(missing, chosen?.days.length ?? 0);
+  // The bars end at the last event the page read where what moved since was not.
+  const short = [since && SINCE_BARS, barNote(missing, chosen?.days.length ?? 0)].filter(Boolean).join("; ");
   // The mark a press landed on, which the press goes to until it drags.
   const marked = useRef<{ day: number; note?: PaneNote; px?: number } | null>(null);
   // The market note the last answer stands for.
@@ -3965,6 +3972,12 @@ function MarksStrip({
             : ""}
         </p>
       )}
+      {since && !docked && (
+        <p className="text-xs text-rb-500" data-flow-bars-since="">
+          {SINCE_BARS[0].toUpperCase()}
+          {SINCE_BARS.slice(1)}. {whySentence(since.why)}
+        </p>
+      )}
       {left && !docked && (
         <p className="text-xs text-rb-500" data-flow-bars-gap="">
           {left}
@@ -3973,6 +3986,9 @@ function MarksStrip({
     </div>
   );
 }
+
+/** What the day bars leave out, in the panel's short row and under the chart. */
+const SINCE_BARS = "the bars stop at the last event read";
 
 interface CursorDateProps {
   word: string;

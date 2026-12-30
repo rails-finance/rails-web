@@ -43,7 +43,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
-import { spokenSide } from "@/lib/shared/flows-sum";
+import { lineText, spokenSide } from "@/lib/shared/flows-sum";
 import {
   fillStyle,
   FlowCursorContext,

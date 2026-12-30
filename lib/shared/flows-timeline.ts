@@ -2019,6 +2019,15 @@ function liveFromRows(
 export const wordSide = (m: { secondHeld?: true } | null | undefined, side: FlowSide): FlowSide =>
   m?.secondHeld ? "collateral" : side;
 
+/** A side's label inside a sentence. Where the second side is held its label
+ *  can hold a token's name, which keeps its case ("the pending pETH"); any
+ *  other label is `plain`, lowercased unless given. */
+export const labelWord = (
+  m: { secondHeld?: true; labels: Record<FlowSide, string> },
+  side: FlowSide,
+  plain = m.labels[side].toLowerCase(),
+): string => (m.secondHeld ? m.labels[side].replace(/(?<![\w-])[A-Z][a-z]+(?!\w)/g, (w) => w.toLowerCase()) : plain);
+
 /** Whether anything is held or owed after the last day's events, collateral
  *  its figure stands without included. */
 export function holdsAtEnd(m: FlowModel): boolean {

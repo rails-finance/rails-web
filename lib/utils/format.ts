@@ -414,7 +414,6 @@ export function shiftDecimal(raw: string, places: number): string {
   return `${neg ? "-" : ""}${int}${frac ? `.${frac}` : ""}`;
 }
 
-/** A name on the chart inside a sentence: its plain words lowercased, an
- *  acronym or a token's name kept ("the health factor", "the LTV", "the
- *  pending pETH"). */
-export const viewWord = (name: string) => name.replace(/(?<![\w-])[A-Z][a-z]+(?![\w])/g, (w) => w.toLowerCase());
+/** A view's name inside a sentence: lowercased, an acronym kept ("the
+ *  health factor", "the LTV"). */
+export const viewWord = (name: string) => (/^[A-Z]{2,}$/.test(name) ? name : name.toLowerCase());

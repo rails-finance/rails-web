@@ -347,6 +347,12 @@ function depositTimeline(
           : o.liquidations !== undefined
             ? STRETCH_WHY.openUnread
             : null;
+  // The lines that stop at the last event read: every one where the page lacks a newer event.
+  const sinceUnread = unread
+    ? { why: unread, keys: o.behind ? buckets.map((b) => b.key) : [D.burned, D.yieldIn, D.collIn] }
+    : o.open && !n && o.liquidations !== undefined
+      ? { why: STRETCH_WHY.yieldUnread, keys: [D.yieldIn] }
+      : null;
   const pending: NonNullable<FlowTimeline["live"]["pending"]> = [];
   if (n) {
     const burned = max0(n.pendingLoss - since.burned);
@@ -387,6 +393,7 @@ function depositTimeline(
       assets,
       ...(pending.length ? { pending } : {}),
     },
+    ...(sinceUnread ? { sinceUnread } : {}),
     todayPrices: { [A]: G.collateral, [B]: G.debt },
     dailyPrices: sidePrices(firstDay, endDay, G),
     seriesCarry: true,

@@ -50,6 +50,7 @@ import {
   sideSumRows,
   smallAmountText,
   sumBasis,
+  lineText,
   wholeUsd,
   withoutWords,
 } from "@/lib/shared/flows-sum";
@@ -57,8 +58,7 @@ import { flowNotes, withNote } from "@/lib/shared/flow-notes";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { AfterSides } from "@/lib/shared/after-event";
 import { roundAway } from "@/lib/shared/shown-usd";
-import { barShare, shownValue, wordSide } from "@/lib/shared/flows-timeline";
-import { viewWord } from "@/lib/utils/format";
+import { barShare, labelWord, shownValue, wordSide } from "@/lib/shared/flows-timeline";
 import type {
   FlowAssetHeld,
   FlowHatch,
@@ -483,8 +483,7 @@ export function SegmentTipBody({
       </div>
       {pct && (
         <p className="text-rb-500" data-flow-seg-share="" data-prov-exempt="">
-          {pct} of the{" "}
-          {model?.secondHeld ? viewWord(model.labels[side]) : side === "collateral" ? "collateral" : "debt"} bar
+          {pct} of the {model?.secondHeld ? labelWord(model, side) : side === "collateral" ? "collateral" : "debt"} bar
         </p>
       )}
       {seg.without && seg.without.length > 0 && !listed && (
