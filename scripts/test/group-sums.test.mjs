@@ -124,6 +124,48 @@ for (const [family, [count, mixed, headed, accruals, walked]] of Object.entries(
     assert.deepEqual([both, headers, interest, walks], [mixed, headed, accruals, walked]);
   });
 
+/** How many times two or more members of one kind moved one asset in one
+ *  transaction. Each member's sheet states the transaction's whole move, so a
+ *  group counts it once. */
+const PAIRED = { compoundV2: 0, compoundV2InTwo: 65, moonwell: 20, dolomite: 1 };
+for (const [family, pairs] of Object.entries(PAIRED))
+  test(`${family}: a group's card adds up to what its members' logs moved, two in one transaction included`, () => {
+    let paired = 0;
+    for (const g of families[family]) {
+      paired += g.paired;
+      const net = g.logged.some((m) => m.side === "net");
+      // A net is what is held less what is owed.
+      const owed = (r) => (r.text.startsWith("\u2212") ? r.text.slice(1) : `\u2212${r.text}`);
+      const card = sums(
+        net ? g.card.map((r) => ({ ...r, side: "net", text: r.side === "debt" ? owed(r) : r.text })) : g.card,
+      );
+      const logs = sums(g.logged);
+      for (const k of new Set([...logs.keys(), ...card.keys()])) {
+        const [a, b] = [card.get(k) ?? NONE, logs.get(k) ?? NONE];
+        assert.ok(Math.abs(a.all - b.all) <= a.slack + 1e-5, `${k}: ${a.all}, logged ${b.all}`);
+      }
+    }
+    assert.equal(paired, pairs);
+  });
+
+for (const [family, dust] of [
+  ["alchemix", 0],
+  ["fx", 0.005],
+])
+  test(`${family}: two of a position's own events of one kind in one block add up to their logs`, () => {
+    const built = made.inTwo[family];
+    assert.ok(built.length > 5, `${built.length} saved events, each as two`);
+    for (const { logged, card, unread } of built) {
+      const [stated, logs] = [sums(card), sums(logged)];
+      for (const [k, b] of logs) {
+        const a = stated.get(k) ?? NONE;
+        assert.ok(Math.abs(a.all - b.all) <= a.slack + 1e-5 + dust, `${k}: ${a.all}, logged ${b.all}`);
+      }
+      // With no read of the block, f(x) sums nothing: a row knows its own event's debt.
+      assert.ok(unread == null, "no summed card where the block was not read");
+    }
+  });
+
 /** The families whose saved sheets draw dollars, some at a made-up $1. */
 const PRICED = ["makerdao", "compoundV3", "compoundV2", "moonwell", "dolomite", "llamalend", "fx", "alchemix"];
 for (const family of [...PRICED, "aaveV3", "sparkLend"])
