@@ -99,16 +99,16 @@ const TIPS = {
     `The ${sym} moved under this name in this transaction, which moved ${sym} both ways on the ${sideWords(side).held} side, at Dolomite's latest ${sym} oracle price by this event.`,
   asset: (sym: string) =>
     `The ${sym} owed after this transaction, its par below zero times the market's borrow index, at Dolomite's latest ${sym} oracle price by this event.`,
-  repaid: "The assets this account once borrowed and owes none of after this event.",
+  repaid: "The assets this account once borrowed and owes none of after this transaction.",
   total: (side: FlowSide) =>
     `The ${sideWords(side).name}'s total in dollars after this transaction: each ${side === "collateral" ? "balance above zero" : "balance below zero"}, ${sideWords(side).bal}, at Dolomite's latest oracle price by this event. Where the side holds one market, its amount stands beside the dollars.`,
   margin:
-    "The account's supply over its debt after this event, each adjusted by its market's margin premium, as the core's getAdjustedAccountValues states them; at the minimum margin the account can be liquidated.",
+    "The account's supply over its debt after this transaction, each adjusted by its market's margin premium, as the core's getAdjustedAccountValues states them; at the minimum margin the account can be liquidated.",
   fall: "How far the collateral's total value can fall, the debt's value held, before the margin ratio reaches the minimum margin: one less the minimum over the margin ratio.",
   limit_used:
     "The adjusted debt as a share of the borrowing limit, the adjusted supply over the minimum margin; Dolomite liquidates the account at 100%.",
   borrowable:
-    "What the account could still borrow in dollars after this event before its margin ratio reaches the minimum margin, the markets' margin premiums counted.",
+    "What the account could still borrow in dollars after this transaction before its margin ratio reaches the minimum margin, the markets' margin premiums counted.",
   min_margin:
     "The lowest margin ratio the account may hold: one plus the core's getMarginRatioForAccount, the account's risk override where one is set.",
   premium: (sym: string) =>
@@ -120,7 +120,7 @@ const TIPS = {
 const changeProv = (side: FlowSide, sym: string, b: AssetBalance): Provenance => ({
   kind: "chain-derived",
   words: AAVE_EVENT_NOTES.acrossTransaction,
-  summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change at this event. The balance once the transaction had run less the balance just before it, as the market's rows state them.`,
+  summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change in this transaction. The balance once the transaction had run less the balance just before it, as the market's rows state them.`,
   formula: "after − before",
   inputs: [amountRow("after", b.amount, sym), amountRow("before", b.before, sym)],
 });
@@ -142,15 +142,15 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
 const balanceProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
   words: balanceNote(side === "collateral" ? "supply" : "debt", "after", "transaction", "account"),
-  summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event. The market's balance ${side === "collateral" ? "above zero (the par × the supply index at the block)" : "below zero (the par × the borrow index at the block)"} as the row states it.`,
+  summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this transaction. The market's balance ${side === "collateral" ? "above zero (the par × the supply index at the block)" : "below zero (the par × the borrow index at the block)"} as the row states it.`,
 });
 
 const interestProv = (side: FlowSide, sym: string, before: number, last: number): Provenance => ({
   kind: "chain-derived",
   words: side === "collateral" ? AAVE_EVENT_NOTES.earnedSince : AAVE_EVENT_NOTES.chargedSince,
   summary: `${sym} interest since the last event. The ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index. ${DIFFERENCE_NOTE}`,
-  formula: "before this event − after the last event",
-  inputs: [amountRow("before this event", before, sym), amountRow("after the last event", last, sym)],
+  formula: "before this transaction − after the last event",
+  inputs: [amountRow("before this transaction", before, sym), amountRow("after the last event", last, sym)],
 });
 
 const mag = (v: string) => v.replace(/^-/, "");
@@ -368,7 +368,7 @@ function sheetSide(
             info: (b.grown ? grownProv : balanceProv)(side, b.symbol),
           },
           usd: cellOf(
-            amountsUsd(`The ${b.symbol} owed after this event, in USD`, [b], {
+            amountsUsd(`The ${b.symbol} owed after this transaction, in USD`, [b], {
               amountNote: "the debt once the transaction had run",
               grownNote: grownNote(side),
               via: VIA,

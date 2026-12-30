@@ -127,8 +127,8 @@ const TIPS = {
     `The ${sym} ${side === "collateral" ? "supplied" : "owed"} after this transaction, as the event's row states it, at the oracle's ${sym} price at this block.`,
   rowTotal:
     "The side's total in dollars needs the position read at this block, which this row does not make: it states the reserve it moved.",
-  repaid: "The assets this position once borrowed and owes none of after this event.",
-  gone: "The assets this position once supplied and holds none of after this event.",
+  repaid: "The assets this position once borrowed and owes none of after this transaction.",
+  gone: "The assets this position once supplied and holds none of after this transaction.",
   total: (side: FlowSide) =>
     `The ${side === "collateral" ? "collateral" : "debt"}'s total in dollars after this transaction, read from the Pool at the oracle's prices at this block; where the side holds one reserve, its amount beside the dollars.`,
   health:
@@ -510,7 +510,7 @@ function sheetSide(
           ? { text: state.sources.market ? WORDS.no_price : WORDS.price_unread }
           : cellOf(
               amountsUsd(
-                `The ${sym} ${side === "debt" ? "owed" : "supplied"} after this event, in USD`,
+                `The ${sym} ${side === "debt" ? "owed" : "supplied"} after this transaction, in USD`,
                 [pricedOf(state, r, sym, Number(after))],
                 {
                   amountNote: `the ${side === "debt" ? "debt" : "supplied balance"} after the transaction, read from the Pool`,
