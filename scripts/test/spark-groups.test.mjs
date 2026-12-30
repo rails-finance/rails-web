@@ -40,6 +40,8 @@ const groups = JSON.parse(
     {
       cwd: REPO,
       encoding: "utf8",
+      // It takes under a second. Past a minute it fails with ETIMEDOUT.
+      timeout: 60_000,
       input: JSON.stringify({
         cases: [...saved.cases, mixed],
         metas: Object.entries(saved.tokens),

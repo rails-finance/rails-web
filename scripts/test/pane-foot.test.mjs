@@ -98,7 +98,7 @@ for (const width of [390, 320])
     await lone(page).first().click();
     await value(page).waitFor();
     for (let i = 0; i < 3; i++) {
-      const [box, wide, room, tops] = await foot(page).evaluate((el) => [
+      const [box, wide, room, tops, cut] = await foot(page).evaluate((el) => [
         el.getBoundingClientRect().height,
         // The menu's button and its press area stand past the foot's end, in the
         // sheet's side room: what counts is that no box round it scrolls sideways.
@@ -119,9 +119,28 @@ for (const width of [390, 320])
           const r = b.getBoundingClientRect();
           return Math.round(r.top + r.height / 2);
         }),
+        // Every word and icon drawn in the foot, inside each box that clips.
+        (() => {
+          const drawn = [...el.querySelectorAll("svg")].map((x) => [x.tagName, x.getBoundingClientRect()]);
+          const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let t = words.nextNode(); t; t = words.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            const at = range.getBoundingClientRect();
+            if (at.width > 0) drawn.push([t.nodeValue, at]);
+          }
+          const boxes = [new DOMRect(0, 0, innerWidth, innerHeight)];
+          for (let up = el; up; up = up.parentElement)
+            if (getComputedStyle(up).overflowX !== "visible") boxes.push(up.getBoundingClientRect());
+          return drawn
+            .filter(([, at]) => at.width > 0 && boxes.some((b) => at.left < b.left - 0.5 || at.right > b.right + 0.5))
+            .map(([name]) => name);
+        })(),
       ]);
       assert.equal(box, 48);
       assert.ok(wide <= 0, `${wide}px too wide`);
+      assert.deepEqual(cut, []);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.ok(room >= 12, `${room}px between the button and the value`);
       assert.equal(tops.length, 3);
       assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `on one line: ${tops}`);
