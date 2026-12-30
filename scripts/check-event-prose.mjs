@@ -230,6 +230,7 @@ const FAMILIES = {
       readers: [
         "components/protocol/compound/compound-position-explanation.tsx",
         "components/protocol/compound/compound-account-notice.tsx",
+        "lib/compound/other-senders.ts",
       ],
     },
     faq: null,
@@ -372,6 +373,7 @@ const FAMILIES = {
         "components/protocol/aave-v3/aave-v3-position-explanation.tsx",
         "components/protocol/aave-v3/aave-v3-account-notice.tsx",
         "lib/aave-v3/ending.ts",
+        "lib/aave-v3/other-senders.ts",
         "lib/aave-v3/past-line.ts",
         // The first view's headings and tips.
         "components/protocol/aave-v3/aave-v3-first-view.tsx",
@@ -517,6 +519,7 @@ const FAMILIES = {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
       readers: [
+        "lib/moonwell/other-senders.ts",
         "components/protocol/moonwell/moonwell-position-explanation.tsx",
         "components/protocol/moonwell/moonwell-account-notice.tsx",
       ],

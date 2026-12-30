@@ -100,7 +100,14 @@ export function CompoundFlowsNote({ facts, timeline, asksFor, baseSymbol }: Comp
   );
 }
 
-export function compoundFlowsContent({ ethQuoted = false }: { ethQuoted?: boolean } = {}): LearnMoreContent {
+export function compoundFlowsContent({
+  ethQuoted = false,
+  senders,
+}: {
+  ethQuoted?: boolean;
+  /** How many of the events other addresses sent (lib/compound/other-senders.ts). */
+  senders?: string | null;
+} = {}): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro:
@@ -142,6 +149,7 @@ export function compoundFlowsContent({ ethQuoted = false }: { ethQuoted?: boolea
         text: "a liquidation takes the whole account: every collateral asset is seized and the debt cleared; the protocol sells the collateral later.",
       },
     ],
+    extraParagraphs: senders ? [senders] : undefined,
     links: [
       { label: "docs.compound.xyz: Collateral and borrowing", url: DOCS.ACCOUNTS },
       { label: "docs.compound.xyz: Interest rates", url: DOCS.INTEREST },

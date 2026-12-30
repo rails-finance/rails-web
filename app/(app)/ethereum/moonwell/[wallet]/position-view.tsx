@@ -67,6 +67,7 @@ import { moonwellPriceProv } from "@/lib/moonwell/position-provenance";
 import { externalActor } from "@/lib/shared/external-actor";
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
+import { moonwellSendersText } from "@/lib/moonwell/other-senders";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
@@ -286,6 +287,8 @@ export default function MoonwellPositionView({
     return out;
   }, [view]);
 
+  const exportScope = markdownHistoryScope(historyWindow, moonwellEvents);
+  const senders = moonwellSendersText(moonwellEvents, exportScope);
   const exports = liveView
     ? moonwellExports({
         wallet,
@@ -294,7 +297,8 @@ export default function MoonwellPositionView({
         events: moonwellEvents,
         csvFilename: `moonwell-${wallet.slice(0, 10)}-activity.csv`,
         fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
-        history: markdownHistoryScope(historyWindow, moonwellEvents),
+        history: exportScope,
+        senders,
         scopeNote: exportScopeNote(historyWindow, moonwellEvents, "this wallet's whole history"),
         page: () => moonwellExportPage(tl),
       })
@@ -396,6 +400,7 @@ export default function MoonwellPositionView({
         read={liveView != null}
         flows={flows}
         levels={levels}
+        senders={senders}
         tl={tl}
         closed={closed}
         retryHistory={tailFailed ? retryTail : undefined}

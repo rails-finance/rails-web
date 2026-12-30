@@ -96,6 +96,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
+import { aaveV3SendersText } from "@/lib/aave-v3/other-senders";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { readExportPage } from "@/lib/shared/export-page";
 import { numbersOfRows } from "@/lib/shared/timeline-folder";
@@ -638,6 +639,7 @@ export default function AaveV3PositionDetail({
   // The configurator log the markdown export's "Protocol changes" section reads.
   const configLog = useExportConfigLog(market);
   const exportScope = markdownHistoryScope(historyWindow, aaveEvents, servedFolders);
+  const senders = aaveV3SendersText(aaveEvents, exportScope, servedFolders);
   const tell = tellAaveV3Event({
     market,
     neighbours: read.neighbours,
@@ -665,6 +667,7 @@ export default function AaveV3PositionDetail({
         chain,
         captions,
         pastLine: aaveV3PastText(chain, cardView?.priceByAddress),
+        senders,
         events: aaveEvents,
         notes,
         liveNotes,
@@ -794,6 +797,7 @@ export default function AaveV3PositionDetail({
           copies={{ tell, position: identityText }}
           positionNotice={cardView && <AaveV3AccountNotice view={cardView} chain={chain} settled={chainSettled} />}
           pastLine={aaveV3PastText(chain, cardView?.priceByAddress)}
+          senders={senders}
           wallet={wallet}
           market={market}
           heading={topRow}

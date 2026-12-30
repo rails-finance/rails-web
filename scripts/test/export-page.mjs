@@ -121,6 +121,22 @@ export async function copies(entry, prefix, engine = "chromium") {
       assert.ok(told(md).every((e) => /^- \S/m.test(e)));
       return md;
     },
+    /** The page `saved` mounts before its Learn more is opened, what that
+     *  says, and what the press asked for. */
+    async learnMore(saved) {
+      const { ctx, page } = await openPage(browser, { html: shell(css), js });
+      page.setDefaultTimeout(10_000);
+      await page.evaluate((x) => window.probe.mount(x), saved);
+      const words = page.locator("[data-learn-more-words]").first();
+      await words.waitFor();
+      await page.waitForTimeout(1500);
+      const [drawn, before] = await page.evaluate(() => [document.body.textContent, window.probe.asked.length]);
+      await words.click();
+      const said = await page.getByRole("dialog").last().textContent();
+      const asked = await page.evaluate((n) => window.probe.asked.slice(n), before);
+      await ctx.close();
+      return { drawn, said, asked };
+    },
     /** The copies of up to `most` events of the page `saved` mounts, a copy a
      *  kind of event, its rules checked, with its number and the words the
      *  open pane draws beside it. */
