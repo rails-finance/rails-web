@@ -22,8 +22,14 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
     await page.route("**/api/chain/wallet/**", (r) => {
       const [, digit, part] = new URL(r.request().url()).pathname.match(/wallet\/0x(\w)\w+\/(\w+)$/);
       asked.push(`${digit} ${part}`);
+      // A wallet whose address starts with 0 has trades and no Pendle position.
+      const trader = digit === "0";
+      const cow = { id: "cow", name: "CoW", href: `/ethereum/cow/${wallet("0")}`, words: "3 trades", open: false };
       return r.fulfill({
-        json: part === "pendle" ? { open: 1, failed: false } : { rows: [], unread: [], notRead: [] },
+        json:
+          part === "pendle"
+            ? { open: trader ? 0 : 1, failed: false }
+            : { rows: trader ? [cow] : [], unread: [], notRead: [] },
       });
     });
     const menu = page.locator("[role=menu]");
@@ -181,6 +187,40 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
           await shut();
         },
       );
+    await page.setViewportSize({ width: 1280, height: 844 });
+
+    const HELD = [{ slug: "liquity-v2", name: "Liquity V2", positions: 1, testnet: true }];
+    for (const [width, d] of [
+      [1280, ["01", "02", "03", "04"]],
+      [390, ["05", "06", "07", "08"]],
+    ])
+      await t.test(`trades on one protocol's page, beside a testnet position, at ${width}: Positions`, async () => {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [i, what, change, word] of [
+          [
+            0,
+            "the page chose the protocol, and hides the position",
+            { testnet: true, read: { protocol: "liquity-v2", chosen: {}, held: HELD } },
+            "Positions",
+          ],
+          [
+            1,
+            "the link named it, so the position stands",
+            { testnet: true, read: { protocol: "liquity-v2", held: HELD } },
+            "Positions",
+          ],
+          [2, "the link named another protocol", { read: { protocol: "aave-v3", held: HELD } }, "Positions"],
+          [3, "no position anywhere", { read: { protocol: "aave-v3" } }, "Trades"],
+        ]) {
+          await open("trades", { wallet: d[i], asks: true, ...change });
+          assert.equal(await page.locator("[data-wallet-protocol-heading]").count(), 1, what);
+          await settled();
+          assert.equal(await page.locator("[data-wallet-elsewhere-row=cow]").count(), 1, what);
+          assert.equal(await page.locator("[data-wallet-testnets-hidden]").count(), i === 0 ? 1 : 0, what);
+          assert.equal(await heading(), word, what);
+          await shut();
+        }
+      });
     await page.setViewportSize({ width: 1280, height: 844 });
 
     await t.test("trades on a position's page, which is a position the wallet has: Positions", async () => {

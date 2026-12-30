@@ -82,11 +82,11 @@ const elsewhere = (t: WalletTrail, close: () => void, large: boolean, onOnlyTrad
 const NONE_MISSING: string[] = [];
 
 /** The heading over the rows: "Trades" once a wallet page's reads have found those and
- *  nothing else. "Positions" for any other wallet: one whose position is the page, and one
- *  with positions the page hides, included. */
+ *  nothing else. "Positions" for any other wallet, including one whose position is the page
+ *  and one whose positions are on a testnet, which the rows leave out. */
 function useHeadingWord(t: WalletTrail) {
   const [onlyTrades, setOnlyTrades] = useState(false);
-  const none = t.page === "wallet" && t.groups.length === 0 && t.nothing == null;
+  const none = t.page === "wallet" && t.groups.length === 0 && !t.holds;
   const word = none && onlyTrades ? HEADING_PROTOCOL.menuTradesWord : HEADING_PROTOCOL.menuSectionWord;
   return { word, setOnlyTrades };
 }
