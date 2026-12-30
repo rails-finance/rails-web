@@ -693,9 +693,11 @@ function useFiguresCard(pane: EventPane) {
   /** `under`: the row's tabs stand over them. */
   const figures = (under: boolean) => (
     <>
+      {!before && why("figures")}
       <Slot name="risk" pane={pane} hidden={figureTab !== "risk"} />
       {riskChart && figureTab === "risk" && riskAsked && why("chart")}
-      {why("figures")}
+      {/* It stands empty until then: what comes into it is read out. */}
+      <div role="status">{before && why("figures")}</div>
       <Slot
         name="figures"
         pane={pane}

@@ -8,7 +8,14 @@
 import { nextEnd, type ListHides } from "@/lib/shared/step-end";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { TODAY_CARD, useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
+import {
+  openFigureTab,
+  paneShowsFigures,
+  TODAY_CARD,
+  useEventPane,
+  useEventPaneState,
+  type EventPane,
+} from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { dayStamp } from "@/components/shared/flow-day-mark";
 import { KEEP_PANEL } from "@/components/shared/lifetime-flows-tip";
@@ -36,6 +43,7 @@ export function PlaceLine({
   after = null,
   away = false,
   chartShows = null,
+  priceShows = null,
   chartsMark = null,
   steps,
 }: {
@@ -55,6 +63,9 @@ export function PlaceLine({
    *  the one pressed over the timeline, or a market note's ("Chart shows
    *  28 Sep '26"). */
   chartShows?: string | null;
+  /** What the price chart under Risk and limits shows, beside the timeline, where its day is another than the
+   *  event's: that tab's figures and the line's date stay the event's. */
+  priceShows?: string | null;
   /** The mark on the charts' figures there: an old price, a repricing. */
   chartsMark?: ReactNode;
   steps: ReactNode;
@@ -84,6 +95,7 @@ export function PlaceLine({
   const tab = useEventPaneState((s) => s.tab);
   // With no chart drawn, the line that stands in its place gives the reason.
   const drawn = useEventPaneState((s) => s.parts.chart === "drawn");
+  const risk = useEventPaneState((s) => s.riskChart && paneShowsFigures(s) && openFigureTab(s) === "risk");
   const early = useEventPaneState((s) => s.before);
   const noMatch = useEventPaneState((s) => s.noMatch);
   const now = useEventPaneState((s) => s.card === TODAY_CARD && s.notToday == null) && day == null && !early;
@@ -100,7 +112,7 @@ export function PlaceLine({
         ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
         : (of === "chart" && !side) || moving
           ? null
-          : (of === "chart" && chartShows) || said.note;
+          : (of === "chart" && chartShows) || said.note || (side && risk && priceShows);
     const time = said.time != null ? formatTimestamp(said.time) : null;
     return (
       <div className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap ${className}`}>
