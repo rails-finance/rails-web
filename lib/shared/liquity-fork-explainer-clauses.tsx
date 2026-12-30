@@ -92,6 +92,7 @@
 //     capturing the receipt's l1Fee. The mainnet forks state gas in T2's price
 //     row (components/shared/event-price-row.tsx), as Liquity V2 does.
 
+import { forkLiquidationSplit } from "@/lib/shared/trove-liquidation";
 import { collFigure } from "@/lib/shared/coll-figure";
 import type { ReactNode } from "react";
 import type { EbisuContext, AsymmetryContext, BasedollarContext, OriginEnvelope } from "@/lib/shared/types/event-shape";
@@ -897,8 +898,7 @@ function eventSlots(
       const mcrMaxLtv = ctx.mcrAtEvent != null ? fmtLtv(100 / ctx.mcrAtEvent, 2) : null;
       // The collateral taken is the Trove's whole collateral less the surplus
       // that came back to the owner, which is its own figure below.
-      const surplusN = ctx.liquidation ? Number(ctx.liquidation.collSurplus) : 0;
-      const taken = Math.abs(collDelta) - (surplusN > 0 ? surplusN : 0);
+      const liq = forkLiquidationSplit(ctx);
       const happened = (
         <>
           {t.ltv ? (
@@ -914,12 +914,12 @@ function eventSlots(
           )}{" "}
           at the branch&rsquo;s own price, so anyone could liquidate it: {debtDeltaFig()} of debt was cleared and its{" "}
           {collDeltaFig()} of collateral left the Trove
-          {surplusN > 0 ? (
+          {liq?.state === "split" ? (
             <>
-              , of which {forkCollAmount(taken)} {coll} was taken and the rest came back to the owner as surplus
+              , of which {forkCollAmount(liq.taken)} {coll} was taken and the rest came back to the owner as surplus
             </>
           ) : null}
-          .
+          .{liq?.state === "unread" ? " How much of it was set aside for the owner was not read." : null}
         </>
       );
       const changed: ClauseInput[] = [

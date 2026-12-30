@@ -50,6 +50,7 @@ import { forkEscrowWords, type LiquityForkEscrow } from "./liquity-fork-escrow";
 import { liquityForkT1Words } from "@/lib/shared/liquity-fork-head-words";
 import { liquityT1Caption } from "@/lib/liquity/event-prose";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
+import { forkLiquidationSplit, LIQUIDATION_LEFT_WORDS, LIQUIDATION_SURPLUS_WORD } from "@/lib/shared/trove-liquidation";
 import { useSurplusClaimRead } from "@/components/protocol/liquity-family/coll-surplus-context";
 
 /** A fork's provenance vocabulary: every builder the card's parts read. */
@@ -181,20 +182,23 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
     });
   // A redemption's or a liquidation's legs, drawn as nodes on the spine: the
   // collateral that left the Trove below the debt it cleared, on the same
-  // receipts the sheet traces.
+  // receipts the sheet traces. A liquidation's surplus for the owner is a leg
+  // of its own.
+  const liq = forkLiquidationSplit(ctx);
+  const collLeg = (label: string, value: number): SpineWarningLeg => ({
+    label,
+    direction: "left",
+    value,
+    symbol: ctx.collateralSymbol,
+    address: soleFlowAddress(event.flows, ctx.collateralSymbol),
+  });
   const warningLegs: SpineWarningLeg[] | undefined = isWarning
     ? [
-        ...(collDelta !== 0
-          ? [
-              {
-                label: isRedemption ? L1_WORDS.reduced : L1_WORDS.liquidated,
-                direction: "left" as const,
-                value: Math.abs(collDelta),
-                symbol: ctx.collateralSymbol,
-                address: soleFlowAddress(event.flows, ctx.collateralSymbol),
-              },
-            ]
+        ...(liq && liq.taken > 0
+          ? [collLeg(liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : L1_WORDS.liquidated, liq.taken)]
           : []),
+        ...(liq?.state === "split" ? [collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus)] : []),
+        ...(!liq && collDelta !== 0 ? [collLeg(L1_WORDS.reduced, Math.abs(collDelta))] : []),
         ...(debtMoved
           ? [
               {

@@ -58,6 +58,8 @@ import {
   liquityForkStateFigures,
   type LiquityForkStateProvs,
 } from "./liquity-fork-state-stats";
+import { forkCollTakenProv } from "./liquity-fork-forensics";
+import { forkLiquidationSplit, LIQUIDATION_LEFT_WORDS, LIQUIDATION_SURPLUS_WORD } from "@/lib/shared/trove-liquidation";
 import type { LiquityForkEventContext, LiquityForkHeaderBuilders } from "./liquity-fork-event-header";
 import { forkEscrowTip, type LiquityForkEscrow } from "./liquity-fork-escrow";
 import { gasEscrowMove } from "@/lib/shared/liquity-gas-escrow";
@@ -78,7 +80,8 @@ export interface LiquityForkSheetBranch {
 
 /** The vocabulary the sheet reads: the cells' builders and the header's
  *  redistribution receipt. */
-export type LiquityForkSheetProvs = LiquityForkStateProvs & Pick<LiquityForkHeaderBuilders, "redistProv">;
+export type LiquityForkSheetProvs = LiquityForkStateProvs &
+  Pick<LiquityForkHeaderBuilders, "redistProv" | "liquidationLegProv">;
 
 export interface LiquityForkSheetArgs {
   ctx: LiquityForkEventContext;
@@ -118,6 +121,9 @@ function tips(coll: string, debt: string, noun: string, t: LiquityFamilyTerms) {
     collLast: `The Trove's ${coll} after its previous event, from the TroveManager's log.`,
     collBefore: `The Trove's ${coll} just before this event, at the branch's ${coll} price at this block.`,
     collEvent: `The ${coll} this event moved, from the TroveManager's log, at the branch's ${coll} price at this block.`,
+    collTaken: `The ${coll} the liquidation took from the Trove, at the branch's ${coll} price at this block.`,
+    collLeftUnread: `The ${coll} that left the Trove, at the branch's ${coll} price at this block. How much was set aside for the owner was not read.`,
+    collSurplus: `The ${coll} the liquidation left over after the debt and its penalty, held in the CollSurplusPool for the owner to claim.`,
     collRedist: `The ${coll} that liquidated Troves passed to this one, applied at this event, from the TroveManager's log.`,
     collTotal: `The Trove's ${coll} after this event, from the TroveManager's log, and its dollars at the branch's ${coll} price at this block.`,
     collTotalUnpriced: `The Trove's ${coll} after this event, from the TroveManager's log. The page carries no ${coll} price for this block, so there is no dollar figure.`,
@@ -300,25 +306,53 @@ export function liquityForkSheet({
 
     // ── Collateral ──
     const collRows: SheetRow[] = [];
-    if (Math.abs(opColl) >= DUST_COLL)
+    // A liquidation's row is what it took, and the owner's surplus the next.
+    const liq = forkLiquidationSplit(ctx);
+    const moved = liq ? -liq.taken : opColl;
+    if (Math.abs(moved) >= DUST_COLL)
       collRows.push({
         key: "event",
-        label: sideWord("coll"),
+        label: liq?.state === "unread" ? LIQUIDATION_LEFT_WORDS : sideWord("coll"),
         amount: {
-          text: signed(opColl, forkCollAmount(Math.abs(opColl))),
+          text: signed(moved, forkCollAmount(Math.abs(moved))),
           symbol: collSym,
           address: collAddr,
-          info: collDeltaProv,
-          value: exactAbs(forkCollMoveExact(ctx), opColl),
+          info:
+            liq?.state === "split"
+              ? forkCollTakenProv(liq)
+              : liq?.state === "unread"
+                ? { ...collDeltaProv, words: FORK_EVENT_NOTES.collLeftUnread }
+                : collDeltaProv,
+          value: exactAbs(liq?.takenExact ?? forkCollMoveExact(ctx), moved),
         },
         usd:
           price != null
             ? withWords(
-                priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O),
-                FORK_EVENT_NOTES.heldUsdMoved,
+                priceCell(`${collSym} this event moved, in USD`, collAt(moved), FORK_O),
+                liq?.state === "split" ? FORK_EVENT_NOTES.takenUsd : FORK_EVENT_NOTES.heldUsdMoved,
               )
             : undefined,
-        tip: TIP.collEvent,
+        tip: liq?.state === "split" ? TIP.collTaken : liq?.state === "unread" ? TIP.collLeftUnread : TIP.collEvent,
+      });
+    if (liq?.state === "split")
+      collRows.push({
+        key: "surplus",
+        label: LIQUIDATION_SURPLUS_WORD,
+        amount: {
+          text: signed(-1, forkCollAmount(liq.surplus)),
+          symbol: collSym,
+          address: collAddr,
+          info: provs.liquidationLegProv?.(coords, { leg: "surplus", amount: liq.surplusExact }) ?? collDeltaProv,
+          value: exactAbs(liq.surplusExact, liq.surplus),
+        },
+        usd:
+          price != null
+            ? withWords(
+                priceCell(`${collSym} set aside for the owner, in USD`, collAt(-liq.surplus), FORK_O),
+                FORK_EVENT_NOTES.surplusUsd,
+              )
+            : undefined,
+        tip: TIP.collSurplus,
       });
     if (redistColl > 0)
       collRows.push({

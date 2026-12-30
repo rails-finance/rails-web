@@ -23,8 +23,9 @@
 //     on the touch's "Redistribution gains" / "Redistributed debt". A pending
 //     share a liquidation or a full redemption takes with it is not on the
 //     rows (TroveLiquidated states the whole; the rows state the recorded
-//     part). L_ETH and L_LUSDDebt read zero at block 26,098,636 (1 Oct 2026):
-//     no V1 liquidation has ever been redistributed.
+//     part). L_ETH and L_LUSDDebt only ever rise, and both read zero at block
+//     26,098,636 (1 Oct 2026): no V1 liquidation had been redistributed by
+//     then, so no Trove had a share waiting and no `accrue` row was due.
 //
 // Prices: ETH at Liquity's PriceFeed price at the event's block — on the
 // redemption and liquidation rows (server mig 110), else the receipt read's
@@ -37,7 +38,8 @@ import { LIQUITY_V1_RECEIPT_READS } from "@/lib/liquity-v1/receipt-reads";
 import type { BaseActivityEvent, LiquityV1Context } from "@/lib/shared/types/event-shape";
 import { isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import type { LiquityFlowEvent } from "@/lib/shared/liquity-flows";
-import { LIQUITY_V1_RESERVE, redemptionSplit } from "@/lib/liquity-v1/event-figures";
+import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
+import { LIQUITY_V1_RESERVE, liquidationSplit, redemptionSplit } from "@/lib/liquity-v1/event-figures";
 import { digitsSum, negated } from "@/lib/shared/figure-receipt";
 import { formatUnitsExact, toPlainDecimal } from "@/lib/utils/format";
 import type { DayObs } from "@/lib/shared/price-series";
@@ -71,6 +73,9 @@ export interface LiquityV1FlowInput {
   /** The ETH the life's closing transaction left in the CollSurplusPool; `raw`, the credit in wei, sets a full
    *  redemption's surplus through the split the card draws (`redemptionSplit`). */
   surplus: { tx: string; eth: number; raw?: string | null } | null;
+  /** The two reads that divide a closing liquidation's ETH (`liquidationSplit`): the CollSurplusPool's credit in
+   *  wei, "0" where it found none, and the receipt; each null where it was not read. */
+  closing?: { tx: string; credit: string | null; read: LiquityV1EventRead | null } | null;
 }
 
 export interface LiquityV1FlowEvents {
@@ -91,6 +96,8 @@ export interface LiquityV1FlowEvents {
   /** A full redemption's surplus is the collateral less the LUSD redeemed over the PriceFeed price at its block:
    *  the page holds no CollSurplusPool read for it. */
   surplusOnBlockPrice: boolean;
+  /** The closing liquidation's surplus was not read, so all its ETH is counted as liquidated. */
+  surplusUnread: boolean;
 }
 
 const num = (s: string | undefined | null): number => {
@@ -127,6 +134,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
   const notAsked = { fees: 0, prices: 0, gas: 0 };
   let redistributions = 0;
   let surplusOnBlockPrice = false;
+  let surplusUnread = false;
   const gas = { eth: 0, txs: 0, unread: 0 };
   const gasSeen = new Set<string>();
   const out: LiquityFlowEvent[] = [];
@@ -199,6 +207,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     }
     let surplus = 0;
     let surplusExact: string | undefined = "0";
+    const unreadBefore = surplusUnread;
     if (closes && (kind === "liquidation" || kind === "redemption")) {
       const credit = input.surplus && input.surplus.tx.toLowerCase() === tx ? input.surplus : null;
       if (kind === "redemption") {
@@ -206,9 +215,19 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
         if (split?.ethFrom === "price") surplusOnBlockPrice = true;
         surplus = split?.ethSurplus ?? credit?.eth ?? 0;
         surplusExact = split?.ethSurplusExact ?? undefined;
-      } else if (credit) {
+      } else if (credit && !credit.raw) {
         surplus = credit.eth;
-        surplusExact = credit.raw && /^\d+$/.test(credit.raw) ? formatUnitsExact(credit.raw, 18) : undefined;
+        surplusExact = undefined;
+      } else {
+        const closing = input.closing?.tx.toLowerCase() === tx ? input.closing : null;
+        const split = liquidationSplit(c, closing?.credit ?? credit?.raw, closing?.read ?? c.eventRead);
+        if (split?.state === "unread") {
+          surplusUnread = true;
+          surplusExact = undefined;
+        } else if (split) {
+          surplus = split.surplus;
+          surplusExact = split.surplusExact;
+        }
       }
     }
     out.push({
@@ -227,6 +246,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
       collFromRedist: redistColl,
       debtFromRedist: redistDebt,
       surplus,
+      ...(surplusUnread && !unreadBefore ? { surplusUnread: true as const } : {}),
       exact: {
         collAfter: c.collAfter,
         debtOp: digitsSum([
@@ -263,5 +283,5 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     debtExact = c.debtAfter;
     gainExact = { coll: "0", debt: "0" };
   }
-  return { events: out, prices, feesUnread, notAsked, redistributions, gas, surplusOnBlockPrice };
+  return { events: out, prices, feesUnread, notAsked, redistributions, gas, surplusOnBlockPrice, surplusUnread };
 }

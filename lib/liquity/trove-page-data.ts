@@ -26,6 +26,7 @@ import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { LIQUITY_V2_BRANCHES } from "@/lib/shared/preferences";
 import type { TrovesResponse, TroveSummary } from "@/types/api/trove";
 import type { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
+import { ownLiquidations } from "@/lib/liquity/own-liquidation";
 import type { FetchTroveTimelineResult } from "@/lib/api/fetch-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
@@ -147,7 +148,7 @@ export const loadTroveTail = cache(async (collateralType: string, troveId: strin
     // than a wrong one.
     return {
       trove,
-      events: timeline.events ?? [],
+      events: ownLiquidations(timeline.events ?? []),
       totalEvents: typeof timeline.totalEvents === "number" ? timeline.totalEvents : null,
       hasMore: timeline.pagination?.hasMore === true,
       prices: pricesResp?.success ? (pricesResp.data ?? null) : null,
@@ -196,7 +197,7 @@ export const loadTroveHistory = cache(async (collateralType: string, troveId: st
         readerIp,
       );
       if (page == null) return tail;
-      for (const e of page.events ?? []) seen.set(e.id, e);
+      for (const e of ownLiquidations(page.events ?? [])) seen.set(e.id, e);
       if (!page.pagination?.hasMore) return { ...tail, events: [...seen.values()] };
     }
     return tail;

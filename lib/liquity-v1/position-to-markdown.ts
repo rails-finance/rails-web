@@ -11,6 +11,7 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCollSurplusClaimEvent, isLiquityV1Event, type LiquityV1EventType } from "@/lib/shared/types/event-shape";
+import { liquidationSplit } from "@/lib/liquity-v1/event-figures";
 import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
 import type { LiquityV1PositionView } from "@/components/protocol/liquity-v1/liquity-v1-position-card";
 import type { LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
@@ -41,8 +42,9 @@ export interface LiquityV1PositionMarkdownArgs {
   chain: LiquityV1PositionChainResponse | null;
   /** Chronologically sorted (oldest → newest) events of the shown life. */
   events: BaseActivityEvent[];
-  /** The collateral the life's last event left its owner, where it was read. */
-  surplus?: { tx: string; surplus: number } | null;
+  /** What the CollSurplusPool credited in wei for the life's last event, "0"
+   *  where it credited nothing; null where it was not read. */
+  credit?: { tx: string; raw: string } | null;
   /** What the page says and holds at the press of the copy. */
   page?: ExportPage;
   /** When the snapshot was taken (copy time) — passed in so the serializer
@@ -69,7 +71,8 @@ function outcome(view: LiquityV1PositionView, events: BaseActivityEvent[]): stri
     lines.push(
       `- **Liquidated** — the collateral ratio fell below the protocol's liquidation threshold; the ETH ` +
         `collateral was seized and the LUSD debt cleared, absorbed by the Stability Pool or redistributed ` +
-        `to other Troves.`,
+        `to other Troves. In Recovery Mode a liquidation takes ETH worth at most 110% of the debt and sets the rest ` +
+        `aside for the owner.`,
     );
   } else if (lastType === "redemption") {
     lines.push(
@@ -234,7 +237,7 @@ export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs)
   return lines.join("\n");
 }
 
-function timelineTable({ events, history, page, surplus }: LiquityV1PositionMarkdownArgs): string[] {
+function timelineTable({ events, history, page, credit }: LiquityV1PositionMarkdownArgs): string[] {
   const out: string[] = [];
   const { rows, heading, firstIndex } = markdownTimelineSlice(page?.rows ?? events, history, { most: page?.most });
   out.push(heading);
@@ -257,12 +260,15 @@ function timelineTable({ events, history, page, surplus }: LiquityV1PositionMark
     if (!isLiquityV1Event(e)) return;
     const d = e.context.data;
     // A liquidation names both sides, and what of the collateral stayed the owner's.
-    const struck = d.eventType === "liquidation";
-    const left = struck && surplus?.tx.toLowerCase() === e.txHash.toLowerCase() ? surplus.surplus : 0;
-    const taken = !struck ? "" : left > 0 ? ` left the Trove, ${amt(left)} of it the owner's to claim` : " taken";
+    const liq = liquidationSplit(d, credit?.tx.toLowerCase() === e.txHash.toLowerCase() ? credit.raw : null);
+    const collMoved = !liq
+      ? amt(parseFloat(d.collDelta))
+      : liq.state === "unread"
+        ? `${amt(-liq.taken)} left the Trove; how much was set aside for the owner was not read`
+        : `${amt(-liq.taken)} seized${liq.state === "split" ? `, ${amt(-liq.surplus)} set aside for the owner` : ""}`;
     const label = ACTION_LABEL[d.eventType] ?? d.eventType;
     out.push(
-      `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${amt(parseFloat(d.collDelta))}${taken} | ${num(parseFloat(d.debtDelta), 2)}${struck ? " cleared" : ""} | ${amt(parseFloat(d.collAfter))} | ${num(parseFloat(d.debtAfter), 2)} |${txTail(e)}`,
+      `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${collMoved} | ${num(parseFloat(d.debtDelta), 2)}${liq ? " cleared" : ""} | ${amt(parseFloat(d.collAfter))} | ${num(parseFloat(d.debtAfter), 2)} |${txTail(e)}`,
     );
   });
   out.push("");

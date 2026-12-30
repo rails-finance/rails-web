@@ -223,7 +223,12 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     (lastType === "liquidation" || (lastType === "redemption" && Number(lastRow.context.data.debtAfter) <= 1e-9))
       ? lastRow.txHash
       : null;
-  const { surplus, failed: surplusFailed } = useLiquityV1SurplusState(closingTx, wallet);
+  const {
+    surplus,
+    credit,
+    pending: surplusPending,
+    failed: surplusFailed,
+  } = useLiquityV1SurplusState(closingTx, wallet);
   // The closing receipt says whether ETH was left where the pool's read failed.
   const receiptTx = surplusFailed && lastType === "liquidation" ? (closingTx ?? undefined) : undefined;
   const { read: closingReceipt, pending: receiptPending } = useLiquityV1EventReadState(receiptTx, wallet);
@@ -343,15 +348,18 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
         asked: flowTxs && new Set(flowTxs),
         daily: daily.obs,
         surplus: surplus && closingTx ? { tx: closingTx, eth: surplus.surplus, raw: surplus.surplusRaw } : null,
+        closing: closingTx ? { tx: closingTx, credit, read: closingReceipt } : null,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flowRows, flowTxs, flowReads, daily.obs, closingTx, surplus?.surplus, surplus?.surplusRaw],
+    [flowRows, flowTxs, flowReads, daily.obs, closingTx, surplus?.surplus, surplus?.surplusRaw, credit, closingReceipt],
   );
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now() / 1000), []);
   const surplusClaimed = surplus?.claimed != null;
-  const ready = now != null && daily.settled && flowReads != null;
+  // What an ending left its owner divides the collateral that left: the figures wait for its read.
+  const surplusOut = surplusPending || (receiptTx != null && receiptPending);
+  const ready = now != null && daily.settled && flowReads != null && !surplusOut;
   const over = useCallback(
     (only: ReadonlySet<string>) =>
       now == null
@@ -428,6 +436,9 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     fetchAllHistory,
     closingTx,
     surplus,
+    /** What the closing transaction credited the owner in wei, "0" where nothing;
+     *  null where it was not read. */
+    credit,
     /** What was left over, where the pool's read failed. */
     surplusUnread,
     claimRow,
@@ -443,7 +454,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
       dailyFailed: daily.failed,
       hasReceipts: flowReads != null,
       /** `mapped` once the whole history and its receipts are held. */
-      held: lifeRows != null && flowReads != null ? mapped : null,
+      held: lifeRows != null && flowReads != null && !surplusOut ? mapped : null,
       focus,
     },
     tl,

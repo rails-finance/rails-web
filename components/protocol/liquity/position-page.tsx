@@ -174,6 +174,7 @@ export function LiquityV2PositionPage({
                   shutDown={shutdown != null}
                   dailyFailed={dailyFailed}
                   gasEth={economics.gas.totalGasCostEth}
+                  surplusUnread={flowEvents.some((e) => e.surplusUnread)}
                 />
               ),
               inText: "all",

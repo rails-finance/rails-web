@@ -17,12 +17,25 @@ import {
   closeRepaidProv,
   collDeltaProv,
   debtDeltaProv,
+  liqSurplusProv,
+  liqTakenProv,
   receivedProv,
   type LiquityV1Coords,
 } from "@/lib/liquity-v1/event-provenance";
 import { COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
-import { LIQUITY_V1_RESERVE, drawOf, lessReserveExact, sidesOf } from "@/lib/liquity-v1/event-figures";
-import { useLiquityV1EventReadState, type LiquityV1EventRead } from "@/lib/liquity-v1/use-event-read";
+import {
+  LIQUITY_V1_RESERVE,
+  drawOf,
+  lessReserveExact,
+  liquidationSplit,
+  sidesOf,
+  type LiquityV1LiquidationSplit,
+} from "@/lib/liquity-v1/event-figures";
+import {
+  useLiquityV1EventReadState,
+  useLiquityV1LiquidationSplit,
+  type LiquityV1EventRead,
+} from "@/lib/liquity-v1/use-event-read";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
 import { liquityV1EventPrice, liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 
@@ -53,11 +66,18 @@ function echoFor(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
   read: LiquityV1EventRead | null,
+  liq: LiquityV1LiquidationSplit | null,
 ): ProseEcho | null {
   const s = sidesOf(ctx);
   const labeled = ctx.eventType !== "closeTrove";
   switch (key) {
     case "coll_change":
+      if (liq)
+        return {
+          info: liqTakenProv(coords, ctx, liq),
+          value: chainTruthDeltaValue(-liq.taken, labeled, liq.takenExact),
+          symbol: COLLATERAL_SYMBOL,
+        };
       return {
         info: collDeltaProv(coords, {
           after: ctx.collAfter,
@@ -66,6 +86,14 @@ function echoFor(
         value: chainTruthDeltaValue(s.collDelta, labeled, ctx.collDelta),
         symbol: COLLATERAL_SYMBOL,
       };
+    case "surplus":
+      return liq
+        ? {
+            info: liqSurplusProv(coords, liq.from, read?.liquidation),
+            value: chainTruthDeltaValue(-liq.surplus, labeled, liq.surplusExact),
+            symbol: COLLATERAL_SYMBOL,
+          }
+        : null;
     case "debt_change":
       return {
         info: debtDeltaProv(coords, {
@@ -101,7 +129,8 @@ function echoFor(
 export function LiquityV1EventExplainer(props: LiquityV1EventExplainerProps) {
   // The same read the opened grid makes; the hooks share one request.
   const { read } = useLiquityV1EventReadState(props.txHash, props.wallet);
-  return <LiquityV1Explanation {...props} read={read} />;
+  const liquidation = useLiquityV1LiquidationSplit(props.ctx, props.txHash, props.wallet);
+  return <LiquityV1Explanation {...props} read={read} liquidation={liquidation} />;
 }
 
 /** The bullets with the event's read in hand; null while it is out. */
@@ -112,11 +141,19 @@ export function LiquityV1Explanation({
   ownerOutcome,
   part,
   read,
-}: LiquityV1EventExplainerProps & { read: LiquityV1EventRead | null }) {
+  liquidation = { split: liquidationSplit(ctx, null, read ?? ctx.eventRead), pending: false },
+}: LiquityV1EventExplainerProps & {
+  read: LiquityV1EventRead | null;
+  /** How a liquidation's ETH divides; unset, what the row and `read` say. */
+  liquidation?: ReturnType<typeof useLiquityV1LiquidationSplit>;
+}) {
   const coords: LiquityV1Coords = { txHash, blockNumber, priceExact: liquityV1EventPriceExact(ctx, read) };
   const collDecimals = useLedgerDecimals("collateral");
-  const prose = liquityV1EventProse({ ctx, read, price: liquityV1EventPrice(ctx, read), ownerOutcome, collDecimals });
-  const echo = (key: LiquityV1EchoKey) => echoFor(key, ctx, coords, read);
+  const prose = liquityV1EventProse({
+    ...{ ctx, read, price: liquityV1EventPrice(ctx, read) },
+    ...{ ownerOutcome, liquidation, collDecimals },
+  });
+  const echo = (key: LiquityV1EchoKey) => echoFor(key, ctx, coords, read, liquidation.split);
   const lead = prose.L4[0];
   if (part === "lead") return lead ? <ProseSentenceText s={lead} echo={echo} /> : null;
   const items = liquityV1ExplanationRuns(prose).flatMap((run) =>

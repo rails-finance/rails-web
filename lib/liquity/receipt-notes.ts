@@ -77,6 +77,9 @@ export const TROVE_NOTES = note({
     says: "The collateral the liquidation took from the Trove. What was left over for the owner to claim is not in it.",
     working: "collateral taken − collateral left to claim",
   },
+  collateralLeftUnread: {
+    says: "All the collateral that left the Trove as it was liquidated. How much was set aside for the owner was not read.",
+  },
   collateralClaimable: {
     says: "The collateral left over after the liquidation covered the debt. The owner can claim it.",
   },

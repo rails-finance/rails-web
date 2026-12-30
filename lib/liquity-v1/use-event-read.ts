@@ -14,11 +14,12 @@
 import { CARD_READS } from "@/lib/shared/card-reads";
 import { useCardRead } from "@/lib/shared/told-reads";
 import { useEffect, useMemo, useState } from "react";
+import { liquidationSplit, type LiquityV1LiquidationSplit } from "@/lib/liquity-v1/event-figures";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import { useLeaveSignal } from "@/hooks/useLeaveSignal";
 import { blockName } from "@/lib/shared/grouped-blocks";
 import { cutGroups, readGroups, type GroupedReads } from "@/lib/shared/level-reads";
-import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { isLiquityV1Event, type BaseActivityEvent, type LiquityV1Context } from "@/lib/shared/types/event-shape";
 import type { CollSurplusRead, CollSurplusClaim } from "@/lib/sources/chain/liquity-coll-surplus";
 
 export type { LiquityV1EventRead };
@@ -247,14 +248,39 @@ export function useLiquityV1Surplus(txHash?: string | null, owner?: string | nul
   return useLiquityV1SurplusState(txHash, owner).surplus;
 }
 
-/** The surplus, and whether its read failed. */
+/** The surplus, and whether its read is out or failed. `credit`: what the
+ *  transaction credited the owner in wei, "0" where the read found none; null
+ *  while it is not read. */
 export function useLiquityV1SurplusState(
   txHash?: string | null,
   owner?: string | null,
-): { surplus: LiquityV1Surplus | null; failed: boolean } {
+): { surplus: LiquityV1Surplus | null; credit: string | null; pending: boolean; failed: boolean } {
   const url = collSurplusUrl(txHash, owner);
   const { value, pending } = useLoadState(url, isSurplusRead);
-  return { surplus: surplusOf(value), failed: url != null && !pending && value == null };
+  return {
+    surplus: surplusOf(value),
+    credit: value == null ? null : value.pool ? value.surplusRaw : "0",
+    pending,
+    failed: url != null && !pending && value == null,
+  };
+}
+
+/** How a liquidation's collateral divides (`liquidationSplit`), and whether a
+ *  read that would settle it is still out. The row's own receipt or its ratio
+ *  settles most; the rest ask the CollSurplusPool, then the receipt, the two
+ *  reads the position page makes of a liquidated life. */
+export function useLiquityV1LiquidationSplit(
+  ctx: LiquityV1Context,
+  txHash?: string | null,
+  owner?: string | null,
+): { split: LiquityV1LiquidationSplit | null; pending: boolean } {
+  const ask = liquidationSplit(ctx)?.state === "unread";
+  const { credit, pending, failed } = useLiquityV1SurplusState(ask ? txHash : null, ask ? owner : null);
+  const receipt = useLiquityV1EventReadState(failed ? (txHash ?? undefined) : undefined, owner ?? undefined);
+  return {
+    split: liquidationSplit(ctx, credit, receipt.read ?? ctx.eventRead),
+    pending: ask && (pending || receipt.pending),
+  };
 }
 
 function surplusOf(d: CollSurplusRead | null): LiquityV1Surplus | null {

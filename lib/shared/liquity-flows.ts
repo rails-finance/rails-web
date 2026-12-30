@@ -36,6 +36,7 @@ import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, LiquityForkPriceAtBlock } from "@/lib/shared/types/event-shape";
 import { isLiquityEvent } from "@/lib/shared/types/event-shape";
 import { batchRateDebtMove } from "@/lib/liquity/batch-rate-move";
+import { forkLiquidationSplit, liquityV2LiquidationSplit } from "@/lib/shared/trove-liquidation";
 import type { DayObs, PriceLevel, PriceMarks } from "@/lib/shared/price-series";
 import { levelByDay } from "@/lib/shared/price-series";
 import { formatDate } from "@/lib/date";
@@ -93,6 +94,10 @@ export interface LiquityFlowEvent {
   /** Collateral left for the owner to claim after a liquidation (or, on
    *  Liquity V1, a redemption that closed the Trove). */
   surplus: number;
+  /** A liquidation's surplus was not read (Liquity V1, whose row does not
+   *  state it; a V2 or fork log that totals several Troves): `surplus` is 0 and the replay counts all that left the Trove
+   *  as liquidated. */
+  surplusUnread?: true;
   /** Liquity V1's 200 LUSD liquidation reserve: added to the debt at an
    *  open (+), burned at an owner's close or a full redemption (−). */
   reserve?: number;
@@ -1251,6 +1256,7 @@ export function liquityV2FlowEvents(events: BaseActivityEvent[]): LiquityFlowEve
       collFromRedist: op ? raw18(op.raw?.collIncreaseFromRedist, op.collIncreaseFromRedist) : 0,
       debtFromRedist: op ? raw18(op.raw?.debtIncreaseFromRedist, op.debtIncreaseFromRedist) : 0,
       surplus: c.liquidation ? num(c.liquidation.collSurplus) : 0,
+      ...(liquityV2LiquidationSplit(c)?.state === "unread" ? { surplusUnread: true as const } : {}),
       price: c.collateralPrice > 0 ? c.collateralPrice : null,
       ...(c.redemption && c.redemption.redemptionPrice > 0 ? { redemptionPrice: c.redemption.redemptionPrice } : {}),
       rate: after.rate,
@@ -1266,6 +1272,8 @@ export function liquityV2FlowEvents(events: BaseActivityEvent[]): LiquityFlowEve
  *  Basedollar). */
 interface ForkCtx {
   eventType: string;
+  collDelta: string;
+  debtDelta: string;
   collAfter: string;
   debtAfter: string;
   collBefore: string;
@@ -1326,6 +1334,7 @@ export function liquityForkFlowEvents(
       collFromRedist: op ? num(op.collFromRedist) : 0,
       debtFromRedist: op ? num(op.debtFromRedist) : 0,
       surplus: c.liquidation ? num(c.liquidation.collSurplus) : 0,
+      ...(forkLiquidationSplit(c)?.state === "unread" ? { surplusUnread: true as const } : {}),
       exact: {
         collAfter: c.collAfter,
         debtOp: op?.debtFromOperation,

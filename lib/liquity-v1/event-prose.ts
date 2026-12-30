@@ -18,11 +18,18 @@ import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
-import { LIQUITY_V1_RESERVE, drawOf, ratioOf, sidesOf } from "@/lib/liquity-v1/event-figures";
+import {
+  LIQUITY_V1_RESERVE,
+  drawOf,
+  liquidationSplit,
+  ratioOf,
+  sidesOf,
+  type LiquityV1LiquidationSplit,
+} from "@/lib/liquity-v1/event-figures";
 import { liquityV1Modal, PROSE, V1_WORDS, type LiquityV1L5Key } from "@/lib/liquity-v1/event-templates";
 
 /** The receipt a figure echoes on the card. */
-export type LiquityV1EchoKey = "coll_change" | "debt_change" | "received" | "repaid";
+export type LiquityV1EchoKey = "coll_change" | "debt_change" | "received" | "repaid" | "surplus";
 
 export type LiquityV1EventProse = EventProseCore<LiquityV1L5Key, LiquityV1EchoKey>;
 
@@ -34,6 +41,9 @@ export interface LiquityV1ProseInput {
   price?: number | null;
   /** On a liquidation, what the Trove's life left its owner. */
   ownerOutcome?: LiquityV1OwnerOutcome | null;
+  /** On a liquidation, how its ETH divides, and whether a read that would
+   *  settle it is still out; unset, what the row and `read` say. */
+  liquidation?: { split: LiquityV1LiquidationSplit | null; pending: boolean };
   /** The decimals the card's collateral ledger prints at. */
   collDecimals?: number | null;
 }
@@ -148,11 +158,17 @@ export function liquityV1EventProse(input: LiquityV1ProseInput): LiquityV1EventP
       break;
     }
     case "liquity1.liquidation": {
-      sp.say("liq.what", echo);
-      if (variant === "below_min") sp.say("liq.why_below");
+      const liq = input.liquidation?.split ?? liquidationSplit(ctx, null, read ?? ctx.eventRead);
+      if (liq) v.coll_change = liq.taken;
+      sp.say(liq?.state === "unread" ? "liq.what_left" : "liq.what", echo);
+      if (liq?.state === "split") {
+        v.surplus = liq.surplus;
+        sp.say("liq.why_capped", { surplus: "surplus" });
+      } else if (variant === "below_min") sp.say("liq.why_below");
       else if (variant === "recovery") sp.say("liq.why_recovery");
       const near = ownerOutcome?.nearLine;
-      if (near) {
+      if (liq?.state === "unread" && !input.liquidation?.pending) sp.say("liq.surplus_unread");
+      else if (near) {
         const both = near.kinds.includes("withdraw") && near.kinds.includes("borrow");
         v.act = both
           ? V1_WORDS.act_both

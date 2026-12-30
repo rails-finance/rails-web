@@ -52,6 +52,8 @@ export interface FamilyFirstViewWords {
     seized: string;
     seizedTip: string;
     seizedSurplusTip: (surplus: string, coll: string) => string;
+    /** Where what was left for the owner was not read (Liquity V1). */
+    seizedUnread: string;
     /** Interest and fees on the forks; Liquity V1's borrowing fees. */
     charged: string;
     /** `fees`: the upfront fees as printed, null where there were none. */
@@ -85,6 +87,8 @@ export interface FamilyFirstViewWords {
     redeemedOut: string;
     liquidated: string;
     liquidatedSurplus: string;
+    /** Where what was left for the owner was not read (Liquity V1). */
+    liquidatedUnread: string;
     /** Where the liquidation's cleared debt is not recorded. */
     liquidatedSeized: string;
     liquidatedSeizedSurplus: string;
@@ -144,6 +148,7 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       seizedTip: "The collateral taken by the liquidation.",
       seizedSurplusTip: (surplus, coll) =>
         `The collateral taken by the liquidation. ${surplus} ${coll} over the debt's value was left for the owner to claim.`,
+      seizedUnread: "Not shown: how much the liquidation set aside for the owner was not read.",
       charged: n.interestFree ? "Fees paid" : "Interest paid",
       chargedTip: (fees) =>
         n.interestFree
@@ -176,6 +181,8 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
         "It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral.",
       liquidatedSurplus:
         "It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.",
+      liquidatedUnread:
+        "It was liquidated on {closed}, which cleared {debt_cleared} of debt. {coll_left} of collateral left it, and how much was set aside for the owner was not read.",
       liquidatedSeized: "It was liquidated on {closed}, which seized {coll_seized} of collateral.",
       liquidatedSeizedSurplus:
         "It was liquidated on {closed}, which seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.",

@@ -86,6 +86,15 @@ export function liquityBeforeAmounts(ctx: LiquityContext): { coll: number; debt:
   return { coll: stateBefore ? exactCollBefore(ctx) : 0, debt: stateBefore ? exactDebtBefore(ctx) : 0 };
 }
 
+/** What a liquidation's log counts that no earlier event recorded: the
+ *  collateral and debt waiting from other Troves' liquidations. TroveManager
+ *  applies them first, so `liquityBeforeAmounts` has them in it, and the
+ *  sheet states them on a row of their own (ui-jobs 1348). */
+export function liquityWaitingAtLiquidation(ctx: LiquityContext): { coll: number; debt: number } {
+  const op = ctx.operation === "liquidate" && ctx.liquidation ? ctx.troveOperation : undefined;
+  return { coll: Math.max(0, op?.collIncreaseFromRedist ?? 0), debt: Math.max(0, op?.debtIncreaseFromRedist ?? 0) };
+}
+
 export function liquityEventSafety(ctx: LiquityContext, previousEvent?: BaseActivityEvent): LiquityEventSafety {
   const price = ctx.operation === "liquidate" && ctx.liquidation ? ctx.liquidation.price : (ctx.collateralPrice ?? 0);
   const { coll: collBefore, debt: debtBefore } = liquityBeforeAmounts(ctx);

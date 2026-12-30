@@ -55,6 +55,21 @@ export const V2_EVENT_NOTES = {
     says: "How much the collateral held since the event before this one gained or lost in value as its price changed.",
   },
   inDollars: { says: "The same amount in dollars, with each BOLD counted at one dollar." },
+  liquidationTaken: {
+    says: "The Trove's collateral, less what the liquidation left over for the owner to claim.",
+  },
+  liquidationLeftUnread: {
+    says: "The collateral that left the Trove as it was liquidated. How much was set aside for the owner was not read.",
+  },
+  liquidationSurplus: {
+    says: "The collateral left over after the liquidation covered the debt and its penalty. It was set aside for the owner to claim.",
+  },
+  heldUsdTaken: {
+    says: "What the collateral the liquidation took was worth, at the price the liquidation used.",
+  },
+  heldUsdSurplus: {
+    says: "What the collateral set aside for the owner was worth, at the price the liquidation used.",
+  },
   heldPassed: { says: "Collateral passed to the Trove from liquidated Troves, recorded at this event." },
   owedPassed: { says: "Debt passed to the Trove from liquidated Troves, recorded at this event." },
   heldPassedUsd: {

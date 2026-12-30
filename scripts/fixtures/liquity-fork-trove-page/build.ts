@@ -6,7 +6,10 @@
 // as a tBTC Trove, at a twentieth of the collateral and twenty times the
 // price; `dormant` is a later part, below the minimum debt, on a branch under
 // its critical ratio at a price that did not refresh; `delegate` is `sample`
-// in a made-up batch, whose delegate has set the rate once. Reads nothing live.
+// in a made-up batch, whose delegate has set the rate once; `liquidated` is
+// `sample` ended by a made-up liquidation that left the owner a surplus, and
+// `several` the same in a transaction that liquidated other Troves too, whose
+// one log the server gives to none of them. Reads nothing live.
 //
 //   npx tsx scripts/fixtures/liquity-fork-trove-page/build.ts
 
@@ -39,6 +42,8 @@ interface Spec {
   live?: Partial<LiquityForkTroveChainResponse>;
   /** The Trove is in this delegate's batch, the last row its rate change. */
   delegate?: string;
+  /** The last row liquidates the Trove: alone in its transaction, or one of several. */
+  liquidated?: "alone" | "several";
 }
 
 const DELEGATE_FEE = "2500000000000000";
@@ -80,6 +85,39 @@ function batchRow(last: MvRow, manager: string): MvRow {
   } as unknown as MvRow;
 }
 
+/** TroveManager._getOffsetAndRedistributionVals with the Stability Pool holding
+ *  enough to cover the debt: a ten-day-old Trove at 118% under a 5% penalty. */
+function liquidationRow(last: MvRow, how: "alone" | "several"): MvRow {
+  const r = last as unknown as Record<string, string>;
+  const WAD = BigInt(10) ** BigInt(18);
+  const coll = BigInt(r.coll_after);
+  const debt =
+    BigInt(r.debt_after) + (BigInt(r.debt_after) * BigInt(r.annual_interest_rate) * BigInt(10)) / BigInt(365) / WAD;
+  const price = (debt * BigInt(118) * WAD) / (coll * BigInt(100));
+  const gas = coll / BigInt(200);
+  const toPool = (debt * BigInt(105) * WAD) / (price * BigInt(100));
+  const alone = how === "alone";
+  return {
+    ...Object.fromEntries(Object.keys(r).map((k) => [k, /^(redemption|liq)_/.test(k) ? null : r[k]])),
+    block_timestamp: String(Number(r.block_timestamp) + 10 * DAY),
+    block_number: String(Number(r.block_number) + (10 * DAY) / 12),
+    tx_hash: `0x${"d2".repeat(32)}`,
+    tx_from: `0x${"b2".repeat(20)}`,
+    action: "liquidate",
+    ...{ coll_before: r.coll_after, debt_before: r.debt_after, coll_after: "0", debt_after: "0", stake: "0" },
+    ...{ debt_increase_from_upfront_fee: "0", debt_increase_from_redist: "0", coll_increase_from_redist: "0" },
+    debt_change_from_operation: `-${debt}`,
+    coll_change_from_operation: `-${coll}`,
+    price_usd: String(Number(price) / 1e18),
+    liq_debt_offset_by_sp: alone ? String(debt) : null,
+    liq_debt_redistributed: alone ? "0" : null,
+    liq_coll_sent_to_sp: alone ? String(toPool) : null,
+    liq_coll_redistributed: alone ? "0" : null,
+    liq_coll_gas_compensation: alone ? String(gas) : null,
+    liq_coll_surplus: alone ? String(coll - gas - toPool) : null,
+  } as unknown as MvRow;
+}
+
 function rowsOf(s: Spec): MvRow[] {
   const by = s.scale ?? 1;
   const down = (v: string | null) => (v == null ? v : (BigInt(v) / BigInt(by)).toString());
@@ -100,11 +138,16 @@ function rowsOf(s: Spec): MvRow[] {
 
 function make(s: Spec) {
   const taken = rowsOf(s);
-  const rows = s.delegate ? [...taken, batchRow(taken[taken.length - 1], s.delegate)] : taken;
+  const end = taken[taken.length - 1];
+  const rows = s.delegate
+    ? [...taken, batchRow(end, s.delegate)]
+    : s.liquidated
+      ? [...taken, liquidationRow(end, s.liquidated)]
+      : taken;
   const last = rows[rows.length - 1] as unknown as Record<string, string>;
   const build = s.fork === "ebisu" ? buildEbisuTimeline : buildAsymmetryTimeline;
   const { events } = build(rows as never, s.symbol, s.troveId);
-  const open = last.action !== "closeTrove";
+  const open = last.action !== "closeTrove" && !s.liquidated;
   const coll = units(last.coll_after);
   const debt = units(last.debt_after);
   const price = Number(last.price_usd);
@@ -113,7 +156,7 @@ function make(s: Spec) {
   const own = taken.filter((r) => (r as unknown as Record<string, string>).action !== "redeemCollateral").length;
   const trove = {
     id: s.troveId,
-    status: open ? "open" : "closed",
+    status: open ? "open" : s.liquidated ? "liquidated" : "closed",
     isZombie: s.live?.status === "zombie",
     collateralType: s.symbol,
     collateral: coll,
@@ -127,7 +170,7 @@ function make(s: Spec) {
     ...(s.delegate ? { delegate: s.delegate } : {}),
     lastActivityAt: Number(last.block_timestamp),
     txCount: own,
-    liquidationCount: 0,
+    liquidationCount: s.liquidated ? 1 : 0,
     redemptionCount: taken.length - own,
     priceUsd: price,
     priceStale: false,
@@ -206,3 +249,5 @@ make({
 });
 make({ ...tbtc, file: "asymmetry-sample", troveId: MADE_UP(3), take: 13 });
 make({ ...tbtc, file: "asymmetry-delegate", troveId: MADE_UP(5), take: 13, delegate: `0x${"b1".repeat(20)}` });
+make({ ...tbtc, file: "asymmetry-liquidated", troveId: MADE_UP(6), take: 13, liquidated: "alone" });
+make({ ...tbtc, file: "asymmetry-several", troveId: MADE_UP(7), take: 13, liquidated: "several" });

@@ -230,6 +230,12 @@ const V1_LIQUIDATED = [
   v1e(0, "openTrove", { ca: 14, da: 11000, fee: 50 }),
   v1e(4, "liquidation", { cb: 14, ca: 0, db: 11000, da: 0 }),
 ];
+// The same end with its receipt: 4 of the 14 ETH was set aside for the owner.
+const V1_CAPPED = structuredClone(V1_LIQUIDATED);
+Object.assign(V1_CAPPED[1].context.data, {
+  collDelta: "-14",
+  eventRead: { liquidation: { share: "trove", surplusEth: "4" } },
+});
 const V1_CLAIMED = {
   pool: "0x3D32e8b97Ed5881324241Cf03b2DA5E2EBcE5521",
   blockNumber: 24_400_000,
@@ -712,6 +718,7 @@ process.stdout.write(
       null,
       { surplus: V1_CLAIMED },
     ),
+    v1Capped: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_CAPPED),
     v1Kept: v1({ status: "liquidated", collateral: 0, debt: 0 }, null, V1_LIQUIDATED, null, {
       ownerOutcome: { lusdReceived: 10750, lusdRepaid: 1000 },
     }),
