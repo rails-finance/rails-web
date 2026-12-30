@@ -16,6 +16,8 @@ import {
 import { GroupedMarketsTable } from "@/components/shared/product/grouped-table";
 import { ReserveTableSection } from "@/components/shared/product/market-page";
 import { TokenPairIcons } from "@/components/shared/token-pair-icons";
+import { polarisTokens } from "@/lib/polaris/contracts";
+import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import type { PendleMarketTokens, PendleRosterEntry } from "@/lib/pendle/types";
 import aaveV3 from "../fixtures/aave-v3-rail-map/sample.json";
 import pendle from "../fixtures/pendle-position-page/sample.json";
@@ -43,7 +45,7 @@ const TABLES: Record<string, () => ReactNode> = {
         label: "Reserves",
         assetLabel: "Asset",
         emptyFiltered: "",
-        rows: [PLAIN, PT, { symbol: "vpETH", address: "" }].map((asset) => ({
+        rows: [PLAIN, PT, polarisTokens(POLARIS_2026_08.contracts).vpeth].map((asset) => ({
           key: asset.symbol,
           href: `/reserve/${asset.symbol}`,
           asset,

@@ -43,8 +43,11 @@ for (const [name, browser] of [
               const link = tr.querySelector("[data-row-link]");
               const href = link.getAttribute("href");
               const [cell, name] = [link.closest("th").getBoundingClientRect(), link.getBoundingClientRect()];
+              // On a phone a market's pills, with tips of their own, stand under the icon.
+              const pills = [...tr.querySelectorAll("th [data-pill]")].map((p) => p.getBoundingClientRect());
+              const end = Math.min(cell.bottom, ...pills.filter((p) => p.left < name.left).map((p) => p.top));
               const seen = { opens: 0, not: 0, titles: [] };
-              for (let y = cell.top + 1; y < cell.bottom - 1; y += 3)
+              for (let y = cell.top + 1; y < end - 1; y += 3)
                 for (let x = cell.left + 1; x < name.left - 1; x += 3) {
                   const el = document.elementFromPoint(x, y);
                   if (el?.closest("a")?.getAttribute("href") === href) seen.opens++;
@@ -71,6 +74,10 @@ for (const [name, browser] of [
       assert.ok(
         [...titles].some((w) => /principal token/i.test(w)),
         "a principal token's icon still says what it is",
+      );
+      assert.ok(
+        [...titles].some((w) => w.startsWith("vpETH, ")),
+        "a Polaris token's icon still says what it is",
       );
     },
   );
