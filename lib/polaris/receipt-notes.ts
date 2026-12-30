@@ -1,0 +1,239 @@
+// What a Polaris figure is, in words that hold no values
+// (scripts/test/receipt-notes.test.mjs; lib/liquity/receipt-notes.ts says where a
+// note shows). A figure at a testnet price says so here, once; a figure in
+// tokens alone does not. Where a figure is of more than one kind, its receipt
+// picks the note by the condition the figure is read under.
+
+import type { ReceiptNote } from "@/components/shared/provenance";
+
+const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
+
+/** After a figure worked out at a price, and after a price. */
+const TEST_WORTH = "At the testnet's price; test tokens have no market value.";
+const TEST_PRICE = "This is the testnet's price; test tokens have no market value.";
+
+/** The figures on a position's page, in the wallet's totals and on the markets page. */
+export const POLARIS_CDP_NOTES = note({
+  collateral: {
+    says: "The pETH in the position now: what its last event left, the reward pETH since, and its share of the pETH moved by mints and redemptions at the peg stability module (PSM).",
+    working: "collateral at the last event + reward pETH + PSM share",
+  },
+  collateralLogged: {
+    says: "The pETH in the position after its last event. What has built up since then is not in it.",
+  },
+  debt: {
+    says: "What the position owes now: its debt at its last event, the interest since, and its share of the debt moved by mints and redemptions at the peg stability module (PSM), less its stability gains. Below zero, the position is owed the difference.",
+    working: "debt at the last event + interest + PSM share − stability gains",
+  },
+  debtLogged: {
+    says: "What the position owed after its last event. What has built up since then is not in it.",
+  },
+  interestPending: {
+    says: "The interest built up on the debt since the last event. The next event adds it to the debt.",
+  },
+  stabilityGainPending: {
+    says: "The position's share of the secondary-rate interest that this market's positions pay, built up since the last event. The next event takes it off the debt.",
+  },
+  rewardPending: {
+    says: "The position's share of the pETH that Polaris pays out of its fees, built up since the last event. The next event adds it to the collateral.",
+  },
+  psmCollateralPending: {
+    says: "The position's share of the pETH that mints and redemptions at the peg stability module (PSM) have moved since its last event. Mints add pETH to it and redemptions take pETH out.",
+  },
+  psmDebtPending: {
+    says: "The position's share of the debt that mints and redemptions at the peg stability module (PSM) have moved since its last event. Mints add debt to it and redemptions clear debt.",
+  },
+  pending: {
+    says: "What has built up since the last event, as one figure: stability gains, reward pETH and the position's share of mints and redemptions at the peg stability module (PSM), less interest. The pETH is counted at the market's price for it now.",
+  },
+  ratio: {
+    says: "What the collateral is worth, as a share of the debt. Below the minimum, the position can be liquidated.",
+  },
+  ratioListed: {
+    says: "What the collateral is worth, as a share of the debt, with both as the last event left them and the market's price now. What has built up since that event is not in it.",
+  },
+  minimumRatio: {
+    says: "A position whose collateral ratio is below this can be liquidated. While the market is in defensive mode, a new position needs a higher ratio to open.",
+  },
+  defensiveMinimum: {
+    says: "The collateral ratio a new position needs to open while the market is in defensive mode. Liquidation keeps the lower minimum.",
+  },
+  rate: {
+    says: "The yearly interest that every position in this market pays on its debt. It moves with the market.",
+  },
+  primaryRate: {
+    says: "The part of the yearly interest that moves with mints and redemptions at the peg stability module (PSM).",
+  },
+  secondaryRate: {
+    says: "The part of the yearly interest that rises as the market's debt grows against its reserve. Polaris calls it the Health Rate.",
+  },
+  yearlyInterest: {
+    says: "What the debt would cost over a year if the rate and the debt recorded at the last event stayed as they are.",
+  },
+  liquidationDrop: {
+    says: "How far the pETH price can fall before the position's collateral ratio reaches the minimum. Interest shortens the distance as the debt grows.",
+  },
+  liquidationPrice: {
+    says: "The pETH price at which the position's collateral ratio reaches the minimum. Interest raises it as the debt grows.",
+  },
+  mode: {
+    says: "Whether the market is in defensive mode, which is on while its reserve is too small for its debt. Borrowing, withdrawing, and closing with debt are blocked until it ends.",
+  },
+  reserveRatio: {
+    says: "The market's reserve against the debt it backs. When this falls too low, the market enters defensive mode.",
+  },
+  owner: { says: "The address that holds the position's NFT now. The holder controls the position." },
+  collateralUsd: { says: `What the pETH in the position is worth in dollars. ${TEST_WORTH}` },
+  debtUsd: {
+    says: "The debt in dollars, with each USDp counted at one dollar. Test tokens have no market value.",
+  },
+  debtUsdGold: {
+    says: `The debt in dollars, with each GOLDp counted as a troy ounce of gold. ${TEST_WORTH}`,
+  },
+  worth: { says: "What the collateral is worth now, in the token the position owes." },
+  equity: { says: "What the collateral is worth now, less the debt, in the token the position owes." },
+  equityMove: {
+    says: "How much the position's equity has changed since its last event. Equity is what the collateral is worth, less the debt.",
+  },
+  equityFromPrice: {
+    says: "How much of the change in equity comes from the pETH price moving since the last event, on the collateral that event left.",
+  },
+  psmPendingValued: {
+    says: "What mints and redemptions at the peg stability module (PSM) have done to the position's equity since its last event: its share of the pETH they moved, at the price now, less its share of the debt.",
+  },
+  rewardPendingValued: {
+    says: "The position's share of the pETH that Polaris pays out of its fees, built up since the last event, at the price now.",
+  },
+  ratioAtEvent: { says: "The collateral ratio the last event left, at the pETH price at its block." },
+  liquidationPriceAtEvent: {
+    says: "The pETH price at which the position would have reached the minimum ratio, with the collateral and debt the last event left.",
+  },
+  againstHolding: {
+    says: "What the position comes to in pETH, less the pETH put into it. Above zero, it has done better than keeping the pETH.",
+  },
+  againstHoldingShare: {
+    says: "How far the position is ahead of keeping the pETH put into it, or behind, as a share of that pETH.",
+  },
+  psmOutcome: {
+    says: "What mints and redemptions at the peg stability module (PSM) have done to the position's equity over its life: its share of the pETH they moved, at the price when each share was recorded, less its share of the debt.",
+  },
+  psmOutcomeNow: {
+    says: "What mints and redemptions at the peg stability module (PSM) have done to the position's equity over its life: its share of the pETH they moved, at the price now, less its share of the debt.",
+  },
+  peakCollateral: { says: "The most pETH the position has held after any of its events." },
+  peakCollateralLiquidated: {
+    says: "The most pETH the position held after any of its events, or just before its liquidation.",
+  },
+  peakDebt: { says: "The most the position has owed after any of its events." },
+  peakDebtLiquidated: {
+    says: "The most the position owed after any of its events, or just before its liquidation.",
+  },
+  pethPrice: {
+    says: `The price this market puts on pETH, which a position's collateral ratio is worked out at. ${TEST_PRICE}`,
+  },
+  curvePrice: { says: "The price of pETH in ETH on Polaris's bonding curve now." },
+  curvePriceEnded: {
+    says: "The price of pETH in ETH on Polaris's bonding curve at the block the position ended.",
+  },
+  ethPrice: { says: `The price Polaris uses for ETH now. ${TEST_PRICE}` },
+  goldPrice: { says: `The price Polaris uses for a troy ounce of gold now. ${TEST_PRICE}` },
+  marketCollateral: {
+    says: "All the pETH in the market's positions now, with what mints and redemptions at the peg stability module (PSM) have moved.",
+  },
+  marketDebt: {
+    says: "All the debt of the market's positions now, with what mints and redemptions at the peg stability module (PSM) have moved. Interest since each position's last event is not in it.",
+  },
+  marketCollateralUsd: {
+    says: `What all the pETH in the market's positions is worth in dollars. ${TEST_WORTH}`,
+  },
+  earnPool: {
+    says: "What is deposited in the market's Earn Pool now. It clears the debt of liquidated positions, and the depositors are paid in their pETH.",
+  },
+  earnPoolLeft: {
+    says: "What is left of each token deposited when the Earn Pool opened. Liquidations have used the rest, and their pETH was paid to the depositors.",
+  },
+  positionsOpened: { says: "How many positions have been opened in this market." },
+  psmTrades: {
+    says: "How many times someone has minted or redeemed at the market's peg stability module (PSM).",
+  },
+  liquidations: { says: "How many of the market's positions have been liquidated." },
+  earnPoolMoves: { says: "How many deposits, withdrawals and claims the market's Earn Pool has had." },
+  openCollateral: {
+    says: "The pETH in the market's open positions, each as its last event left it.",
+    working: "the collateral of each open position, added up",
+  },
+  openDebt: {
+    says: "What the market's open positions owe, each as its last event left it.",
+    working: "the debt of each open position, added up",
+  },
+  walletCollateral: {
+    says: "The pETH in the wallet's open positions, each as its last event left it.",
+  },
+  walletCollateralUsd: {
+    says: `What the pETH in the wallet's open positions is worth in dollars. ${TEST_WORTH}`,
+  },
+  walletDebt: { says: "What the wallet's open positions owe, each as its last event left it." },
+  walletDebtUsd: {
+    says: "The debt of the wallet's open positions in dollars, with each USDp counted at one dollar and each GOLDp as a troy ounce of gold at the testnet's price. Test tokens have no market value.",
+  },
+  walletDeposits: {
+    says: "What the wallet has in its open Earn Pool deposits, each as its last event left it. Liquidations since then may have used some of it.",
+  },
+  walletLoans: {
+    says: "What the wallet's open Floor Loans owe, each at the debt per share last stored. The fee since then is not in it.",
+  },
+});
+
+/** The totals over a position's life. */
+export const POLARIS_LIFE_NOTES = note({
+  deposited: { says: "All the pETH its holders have put into the position.", working: "each deposit, added up" },
+  withdrawn: { says: "All the pETH its holders have taken out of the position.", working: "each withdrawal, added up" },
+  collateralLiquidated: { says: "The pETH the liquidation took from the position." },
+  collateralFromPsm: {
+    says: "The position's share of the pETH that mints at the peg stability module (PSM) have added, over its life.",
+    working: "the pETH added at each event, added up",
+  },
+  collateralToPsm: {
+    says: "The position's share of the pETH that redemptions at the peg stability module (PSM) have taken, over its life.",
+    working: "the pETH taken at each event, added up",
+  },
+  reward: {
+    says: "The pETH Polaris has paid the position out of its fees.",
+    working: "the reward pETH at each event, added up",
+  },
+  borrowed: { says: "All the position has borrowed over its life.", working: "each amount borrowed, added up" },
+  repaid: { says: "All that has been paid back to the position over its life.", working: "each repayment, added up" },
+  debtLiquidated: { says: "The debt the liquidation took off the position." },
+  interest: {
+    says: "The interest added to the debt over the position's life.",
+    working: "the interest added at each event, added up",
+  },
+  stabilityGains: {
+    says: "The position's share of the secondary-rate interest that this market's positions pay, taken off its debt over its life.",
+    working: "the gain at each event, added up",
+  },
+  debtFromPsm: {
+    says: "The position's share of the debt that mints at the peg stability module (PSM) have added, over its life.",
+    working: "the debt added at each event, added up",
+  },
+  debtToPsm: {
+    says: "The position's share of the debt that redemptions at the peg stability module (PSM) have cleared, over its life.",
+    working: "the debt cleared at each event, added up",
+  },
+  mintedToHolder: {
+    says: "What the position's holders were paid when its debt fell below zero.",
+    working: "each amount paid, added up",
+  },
+});
+
+/** The columns of the position list. */
+export const POLARIS_TABLE_NOTES = note({
+  collateral: {
+    says: "The pETH in the position after its last event, and what it is worth at the testnet's last stored price. For a position that has ended, the most it held. Test tokens have no market value.",
+    working: "collateral × price",
+  },
+  debt: {
+    says: "What the position owed after its last event, with each USDp counted at one dollar and each GOLDp at the testnet's last stored gold price. For a position that has ended, the most it owed. Test tokens have no market value.",
+    working: "debt × price",
+  },
+});

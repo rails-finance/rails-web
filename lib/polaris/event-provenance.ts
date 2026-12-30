@@ -20,11 +20,12 @@
 // USD lives only in live-provenance.ts, where the protocol's own feed is read.
 
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
 import { POLARIS_CHAIN_ID, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { formatExact, numberText } from "@/lib/utils/format";
+import { POLARIS_CDP_NOTES, POLARIS_LIFE_NOTES } from "./receipt-notes";
 
 // Custody, not origin — the via line's leading segment only.
 const POLARIS_VIA = "captured cdpManager + cdpNft events (polaris_*)";
@@ -650,6 +651,7 @@ export const latestStateProv = (d: PolarisDeployment, what: "coll" | "debt", mar
     kind: "recompute",
     text: `Re-run the cdpManager's getCDP(id) eth_call at the last event's block — its .${what} equals the last CDPUpdated's resulting figure exactly.`,
   },
+  words: what === "coll" ? POLARIS_CDP_NOTES.collateralLogged : POLARIS_CDP_NOTES.debtLogged,
   summary:
     what === "coll"
       ? "pETH the position holds as of its last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a peg stability module (PSM) share) are not in it; the live overlay adds them."
@@ -676,6 +678,14 @@ export const peakProv = (
     kind: "derived",
     pclass: "indexed",
     verify: { kind: "rollup", text: "Rolls up to the CDPUpdated rows the maximum was taken over" },
+    words:
+      what === "coll"
+        ? liquidationCounted
+          ? POLARIS_CDP_NOTES.peakCollateralLiquidated
+          : POLARIS_CDP_NOTES.peakCollateral
+        : liquidationCounted
+          ? POLARIS_CDP_NOTES.peakDebtLiquidated
+          : POLARIS_CDP_NOTES.peakDebt,
     summary: liquidationCounted
       ? `${lead} — the maximum over its own CDPUpdated \`${field}\` figures across its whole life and the Liquidation log's \`${liqField}\` (its state once the pending legs settled). A liquidated position's latest figures are zero, so the headline states the ledger's height instead.`
       : `${lead} — the maximum over its own CDPUpdated \`${field}\` figures across its whole life. A closed or liquidated position's latest figures are zero, so the headline states the ledger's height instead. A liquidation's own state is not in it here; the position's page counts it.`,
@@ -729,6 +739,23 @@ const LEG_VIA: Record<PolarisLifetimeLeg, string> = {
   "minted to the holder": "Σ _stablesMintedToEnsureZeroDebt",
 };
 
+const LEG_WORDS: Record<PolarisLifetimeLeg, ReceiptNote> = {
+  deposited: POLARIS_LIFE_NOTES.deposited,
+  withdrawn: POLARIS_LIFE_NOTES.withdrawn,
+  "collateral liquidated": POLARIS_LIFE_NOTES.collateralLiquidated,
+  "pETH from PSM mints": POLARIS_LIFE_NOTES.collateralFromPsm,
+  "pETH to PSM redemptions": POLARIS_LIFE_NOTES.collateralToPsm,
+  "reward pETH": POLARIS_LIFE_NOTES.reward,
+  borrowed: POLARIS_LIFE_NOTES.borrowed,
+  repaid: POLARIS_LIFE_NOTES.repaid,
+  "debt liquidated": POLARIS_LIFE_NOTES.debtLiquidated,
+  "interest charged": POLARIS_LIFE_NOTES.interest,
+  "stability gains": POLARIS_LIFE_NOTES.stabilityGains,
+  "debt from PSM mints": POLARIS_LIFE_NOTES.debtFromPsm,
+  "debt cleared by PSM redemptions": POLARIS_LIFE_NOTES.debtToPsm,
+  "minted to the holder": POLARIS_LIFE_NOTES.mintedToHolder,
+};
+
 // A reader who opens one PSM leg's own receipt has no reason to know it is
 // one half of a figure stated elsewhere on the page — so each of the four
 // PSM legs' summaries points at the outcome strip on the Lifetime flows
@@ -763,6 +790,7 @@ export const lifetimeLegProv = (
   kind: "derived",
   pclass: "indexed",
   verify: { kind: "rollup", text: "Rolls up to the CDPUpdated rows summed" },
+  words: LEG_WORDS[leg],
   summary:
     LEG_SUMMARY_OVERRIDE[leg]?.(unit) ??
     `Lifetime ${leg} (${unit}) — the sum of the CDPUpdated leg that carries it, over every event from the open. Each term is a field the cdpManager itself emitted; the sum is the index's, and the replay identity ties every side's sums back to the last resulting figure exactly.`,

@@ -34,6 +34,7 @@ import {
 } from "@/lib/polaris/live-provenance";
 import { polarisPaths } from "@/lib/polaris/routes";
 import { bookCountProv, openBookProv } from "@/lib/polaris/book-provenance";
+import { POLARIS_CDP_NOTES } from "@/lib/polaris/receipt-notes";
 import { POLARIS_MARKET_CONFIG, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
 import { POLARIS_CHAIN_ID } from "@/lib/polaris/asset-catalog";
@@ -100,6 +101,7 @@ function MarketCard({
   const collUsd = chain
     ? polarisPethUsd(deployment, {
         what: "The market's collateral in USD",
+        words: POLARIS_CDP_NOTES.marketCollateralUsd,
         coll: chain.totalColl,
         amountNote: "the market's total collateral, peg stability module (PSM) shares included",
         curve: chain.price.curve,
@@ -164,7 +166,13 @@ function MarketCard({
                 </>
               }
             >
-              <Prov info={liveRateProv(deployment, "combined", market, true)} value={pct(chain.interestRate)}>
+              <Prov
+                info={liveRateProv(deployment, "combined", market, true, {
+                  primary: chain.primaryRate,
+                  secondary: chain.secondaryRate,
+                })}
+                value={pct(chain.interestRate)}
+              >
                 {pct(chain.interestRate)}
               </Prov>
             </Stat>
@@ -218,7 +226,15 @@ function MarketCard({
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             <Stat label={`pETH in ${stable}`}>
               <Prov
-                info={livePethInDebtProv(deployment, market, true, block, chain.price.xauState, chain.price.ethState)}
+                info={livePethInDebtProv(
+                  deployment,
+                  market,
+                  true,
+                  block,
+                  chain.price.xauState,
+                  chain.price.ethState,
+                  chain.price,
+                )}
                 value={formatExact(chain.price.pethInDebt)}
               >
                 <AmountText value={chain.price.pethInDebt} /> {unit}
@@ -286,6 +302,7 @@ function MarketCard({
                   "Positions ever opened",
                   market,
                   "Open, closed and liquidated, by the last CDPUpdated's operation.",
+                  POLARIS_CDP_NOTES.positionsOpened,
                 )}
               >
                 {book.openCount + book.closedCount + book.liquidatedCount}
@@ -316,6 +333,7 @@ function MarketCard({
                     "Mints and redemptions at the peg stability module (PSM)",
                     market,
                     "Minted and Redeemed logs on the market's PSM.",
+                    POLARIS_CDP_NOTES.psmTrades,
                   )}
                 >
                   {book.psmMintCount} mints · {book.psmRedeemCount ?? 0} redemptions
@@ -324,7 +342,14 @@ function MarketCard({
             )}
             {book.liquidationCount != null && (
               <Stat label="Liquidations">
-                <Prov info={bookCountProv("Liquidations", market, "Liquidation logs on the market's cdpManager.")}>
+                <Prov
+                  info={bookCountProv(
+                    "Liquidations",
+                    market,
+                    "Liquidation logs on the market's cdpManager.",
+                    POLARIS_CDP_NOTES.liquidations,
+                  )}
+                >
                   {book.liquidationCount}
                 </Prov>
               </Stat>
@@ -336,6 +361,7 @@ function MarketCard({
                     "Earn Pool operations",
                     market,
                     "DepositOperation logs on the market's Earn Pool: deposits, withdrawals and gain claims.",
+                    POLARIS_CDP_NOTES.earnPoolMoves,
                   )}
                 >
                   {book.spDepositOps}

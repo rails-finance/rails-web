@@ -1,5 +1,5 @@
 // The words a figure's receipt opens with (rails-ops ui-jobs 1242): those of
-// lib/liquity/receipt-notes.ts, each used and holding no value; then, in a
+// lib/liquity/receipt-notes.ts and lib/polaris/receipt-notes.ts, each used and holding no value; then, in a
 // browser (dom-harness.mjs, receipt-notes.dom.tsx), the inspector off registers
 // nothing and marks no heading while an export still reads every digit, and on
 // opens the words with the figures under them. Run: npm test
@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
+import { POLARIS_CDP_NOTES, POLARIS_LIFE_NOTES, POLARIS_TABLE_NOTES } from "../../lib/polaris/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
@@ -16,10 +17,18 @@ const read = (f) => readFileSync(path.join(REPO, f), "utf8");
 const USERS = {
   TROVE_NOTES: ["economics", "trove-card", "trove", "trove-queue"].map((f) => `lib/liquity/${f}-provenance.ts`),
   TABLE_NOTES: ["components/protocol/liquity/positions-table.tsx", "components/wallet/tables/liquity-v2.ts"],
+  POLARIS_CDP_NOTES: [
+    ...["live", "since-last-event", "book", "event"].map((f) => `lib/polaris/${f}-provenance.ts`),
+    ...["usd-receipt.ts", "holder-strip.ts", "economics-explanation.tsx"].map((f) => `lib/polaris/${f}`),
+    "components/protocol/polaris/polaris-markets-view.tsx",
+  ],
+  POLARIS_LIFE_NOTES: ["lib/polaris/event-provenance.ts"],
+  POLARIS_TABLE_NOTES: ["components/protocol/polaris/positions-table.tsx"],
 };
+const SETS = { TROVE_NOTES, TABLE_NOTES, POLARIS_CDP_NOTES, POLARIS_LIFE_NOTES, POLARIS_TABLE_NOTES };
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
-  for (const [name, notes] of Object.entries({ TROVE_NOTES, TABLE_NOTES })) {
+  for (const [name, notes] of Object.entries(SETS)) {
     const users = USERS[name].map(read).join("\n");
     for (const [key, { says, working }] of Object.entries(notes)) {
       const at = `${name}.${key}`;

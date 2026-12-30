@@ -50,14 +50,15 @@ import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { holderCollProv, holderDebtSumProv } from "@/lib/polaris/live-provenance";
 import type { HolderKindPage } from "@/components/shared/holder-kinds";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import type { PolarisDepositRow, PolarisLoanRow } from "@/lib/sources/api/polaris-sp-loans";
 import { kindsLine, type KindCount } from "@/lib/liquity/holder-deposits";
 import { big, units } from "./sp-loan-math";
 import { polarisPethAccountHref } from "./routes";
+import { POLARIS_CDP_NOTES } from "./receipt-notes";
+import { sumRows } from "@/lib/shared/sum-receipt";
 
 const BOARD_VIA = "GET /api/chain/polaris/markets";
-const TESTNET = "A Sepolia testnet figure: a test dollar.";
 
 /** What each leg leaves out, in a sentence or two. */
 const LEG_TIP = {
@@ -80,14 +81,23 @@ export interface PolarisOtherKinds {
   loans?: HolderKindPage<PolarisLoanRow>;
 }
 
-const sumProv = (summary: string, via: string, contract: Provenance["contract"], formula: string): Provenance => ({
+const sumProv = (
+  words: ReceiptNote,
+  summary: string,
+  via: string,
+  contract: Provenance["contract"],
+  formula: string,
+  added: { events: number; of: string; within: string },
+): Provenance => ({
   kind: "chain",
   pclass: "indexed",
   verify: { kind: "recompute", text: "Add the figure on each open card for this wallet." },
   summary,
   contract,
   via,
+  words,
   formula,
+  inputs: sumRows(added),
 });
 
 /** The other kinds: their sentence, their counts and their legs. */
@@ -143,12 +153,14 @@ function otherKinds(
           ? { figure: { amount: one.amount, tokens: [{ symbol: one.symbol, address: one.address }], usd: null } }
           : {}),
         prov: sumProv(
+          POLARIS_CDP_NOTES.walletDeposits,
           "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last event, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last event burn part of it; a deposit's page reads its pool at the latest block.",
           "GET /api/polaris/stability-pool?wallet=… · Σ deposit over the open rows, per pool",
           one
             ? { name: `Polaris ${one.symbol} StabilityPool`, address: d.contracts.markets[one.m].stabilityPool }
             : undefined,
           "Σ deposit over the wallet's open deposits, per pool",
+          { events: deposits.length, of: "open deposits", within: "each as of its last event" },
         ),
       });
     }
@@ -170,10 +182,12 @@ function otherKinds(
           usd: null,
         },
         prov: sumProv(
+          POLARIS_CDP_NOTES.walletLoans,
           "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed, from the index. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
           "GET /api/polaris/reserve-loans?wallet=… · Σ debt_at_index over the open rows",
           { name: "Polaris ReserveLoansManager", address: d.contracts.core.reserveLoansManager },
           "Σ ceil(shares × debt per share ÷ 1e27) over the wallet's open loans",
+          { events: loans.length, of: "open loans", within: "each at the debt per share last stored" },
         ),
       });
     }
@@ -339,7 +353,6 @@ export function polarisHolderStrip(
             ],
             block: markets.blockNumber,
             via: BOARD_VIA,
-            caveat: TESTNET,
           })
         : null;
     legs.push({
@@ -348,12 +361,12 @@ export function polarisHolderStrip(
       value: `${formatNumber(coll)} pETH`,
       approx: false,
       tip: LEG_TIP.collateral,
-      prov: holderCollProv(),
+      prov: holderCollProv(open.length),
       figure: {
         amount: coll,
         tokens: [{ symbol: "pETH" }],
         usd: receipt?.usd ?? null,
-        usdProv: receipt?.prov,
+        usdProv: receipt ? { ...receipt.prov, words: POLARIS_CDP_NOTES.walletCollateralUsd } : undefined,
       },
     });
   }
@@ -373,7 +386,7 @@ export function polarisHolderStrip(
       value: `${formatNumber(amount)} ${POLARIS_MARKET_CONFIG[market].stable.symbol}`,
       approx: false,
       tip: LEG_TIP.debt,
-      prov: holderDebtSumProv(d, market),
+      prov: holderDebtSumProv(d, market, open.filter((r) => r.debt > 0).length),
       figure: (() => {
         const leg = debtLeg(market, amount);
         const receipt = leg
@@ -382,14 +395,13 @@ export function polarisHolderStrip(
               legs: [leg],
               block: markets.blockNumber,
               via: BOARD_VIA,
-              caveat: TESTNET,
             })
           : null;
         return {
           amount,
           tokens: [{ symbol: POLARIS_MARKET_CONFIG[market].stable.symbol }],
           usd: receipt?.usd ?? null,
-          usdProv: receipt?.prov,
+          usdProv: receipt ? { ...receipt.prov, words: POLARIS_CDP_NOTES.walletDebtUsd } : undefined,
         };
       })(),
     });
@@ -412,7 +424,7 @@ export function polarisHolderStrip(
         legs: usdLegs,
         block: markets.blockNumber,
         via: BOARD_VIA,
-        caveat: `The two markets' debts are different tokens, so their sum exists only at a price. ${TESTNET}`,
+        caveat: "The two markets' debts are different tokens, so their sum exists only at a price.",
       });
       legs.push({
         id: "debt",
@@ -420,7 +432,7 @@ export function polarisHolderStrip(
         value: formatUsdValue(receipt.usd),
         approx: false,
         tip: LEG_TIP.debtValued,
-        prov: receipt.prov,
+        prov: { ...receipt.prov, words: POLARIS_CDP_NOTES.walletDebtUsd },
         // Each market's amount with its token's icon, beneath the dollars
         // (ui-jobs 738).
         footnote: { text: parts.map((p) => p.text).join(" · "), parts },
@@ -442,6 +454,7 @@ export function polarisHolderStrip(
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: POLARIS_CDP_NOTES.walletDebt,
           summary:
             "The wallet's open positions' debt, market by market — the sum of each position's last emitted debt in its market's unit. A market's price is missing, so the two carry no total in dollars.",
           via: `${BOARD_VIA} · Σ last emitted debt, per market`,

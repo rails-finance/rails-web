@@ -8,6 +8,7 @@ import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-c
 import { polarisHeadFallbackNote } from "@/lib/polaris/price-notes";
 import type { PolarisProtocolLegKey, PolarisSinceLastTouch } from "@/lib/polaris/since-last-touch";
 import { formatExact } from "@/lib/utils/format";
+import { POLARIS_CDP_NOTES } from "./receipt-notes";
 
 const XAU_LEG = "XAU/USD medianiser";
 const ETH_LEG = "ETH/USD medianiser";
@@ -55,6 +56,7 @@ export function sinceLastEventProvs(
       `collateral does not change between events, so this is the whole of the feed's effect: the pETH price in ` +
       `${stable} at the end of the event's block (the oracle-at-block lane's previewPrice()) against the same feed ` +
       `read at the head block, times the collateral the chain recorded at that event.`,
+    words: POLARIS_CDP_NOTES.equityFromPrice,
     formula: "collateral × (pETH now − pETH at the event)",
     inputs: [
       {
@@ -101,6 +103,7 @@ export function sinceLastEventProvs(
             `This position's net peg stability module (PSM) share. Its pro-rata share of every PSM mint and redemption since that event, valued ` +
             `at the feed now; its two sides can move in opposite directions. The docs call these the peg-defence fees. ` +
             `It is ${pendingNote}.`,
+          words: POLARIS_CDP_NOTES.psmPendingValued,
           formula: "net PSM share, collateral side × pETH now − net PSM share, debt side",
           inputs: [
             {
@@ -127,6 +130,7 @@ export function sinceLastEventProvs(
           summary:
             `This position's pETH reward. The pETH the protocol has distributed to it in proportion to its debt since ` +
             `that event, valued at the feed now. The docs call it the pETH yield to minters. It is ${pendingNote}.`,
+          words: POLARIS_CDP_NOTES.rewardPendingValued,
           formula: "pETH reward × pETH now",
           inputs: [
             {
@@ -144,6 +148,7 @@ export function sinceLastEventProvs(
           kind: "chain",
           pclass: "state",
           summary: `Interest charged. The interest accrued on the debt since that event, ${pendingNote}.`,
+          words: POLARIS_CDP_NOTES.interestPending,
           formula: "− interest charged",
           inputs: [
             {
@@ -160,6 +165,7 @@ export function sinceLastEventProvs(
           kind: "chain",
           pclass: "state",
           summary: `The stability gain. The Health Rate's credit against the debt since that event, ${pendingNote}.`,
+          words: POLARIS_CDP_NOTES.stabilityGainPending,
           formula: "stability gain",
           inputs: [
             {
@@ -179,6 +185,7 @@ export function sinceLastEventProvs(
     summary:
       `The whole change in this position's equity at the feed since its ${w.sinceOpen ? "open" : "last event"}. The feed's ` +
       `effect plus the protocol's legs. Equity here is a valuation at a block.`,
+    words: POLARIS_CDP_NOTES.equityMove,
     formula: "equity now − equity at the event",
     inputs: [
       {
@@ -233,6 +240,7 @@ export function atLastEvent(
       kind: "chain-derived",
       pclass: "oracle",
       summary: `Collateral ratio at the last event. The collateral that event wrote times the market's pETH price in ${stable} at its block, over the debt it wrote.`,
+      words: POLARIS_CDP_NOTES.ratioAtEvent,
       formula: "collateral × pETH at the event ÷ debt",
       contract,
       inputs: [
@@ -252,6 +260,7 @@ export function atLastEvent(
       kind: "chain-derived",
       pclass: "state",
       summary: `Liquidation price at the last event. The price of pETH, in ${stable}, at which the collateral and debt that event wrote meet the minimum ratio the market has now.`,
+      words: POLARIS_CDP_NOTES.liquidationPriceAtEvent,
       formula: "debt × minimum ratio ÷ collateral",
       contract,
       inputs: [

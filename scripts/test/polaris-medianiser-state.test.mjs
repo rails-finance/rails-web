@@ -139,13 +139,10 @@ test("the gold price note: the last accepted price in the fallback, previewExter
 test("both medianisers' receipts state how many oracles are flagged live, and what it answers only with none", () => {
   for (const which of ["eth", "xau"]) {
     const sum = (state) => liveMedianiserProv(POLARIS_2026_08, which, true, BLOCK, state).summary;
-    assert.match(sum("median"), /\. All three of its oracles are flagged live\. A testnet price/);
-    assert.match(sum("first-of-two"), /\. Two of its three oracles are flagged live\. A testnet price/);
-    assert.match(sum("first-of-one"), /\. One of its three oracles is flagged live\. A testnet price/);
-    assert.match(
-      sum("fallback"),
-      /\. None of its oracles is flagged live, so it answers its last accepted price\. A testnet price/,
-    );
+    assert.match(sum("median"), /\. All three of its oracles are flagged live\.$/);
+    assert.match(sum("first-of-two"), /\. Two of its three oracles are flagged live\.$/);
+    assert.match(sum("first-of-one"), /\. One of its three oracles is flagged live\.$/);
+    assert.match(sum("fallback"), /\. None of its oracles is flagged live, so it answers its last accepted price\.$/);
     for (const state of [null, undefined]) assert.doesNotMatch(sum(state), /flagged|\bmedian\b|accepted/i);
     for (const state of STATES) {
       const p = liveMedianiserProv(POLARIS_2026_08, which, true, BLOCK, state);
@@ -159,15 +156,15 @@ test("both medianisers' receipts state how many oracles are flagged live, and wh
   }
   assert.equal(
     liveMedianiserProv(POLARIS_2026_08, "xau", true, BLOCK, "fallback").summary,
-    "Gold in USD — the XAU/USD medianiser's previewExternalPrice() at block 9,123,456. None of its oracles is flagged live, so it answers its last accepted price. A testnet price: a test figure, not the market.",
+    "Gold in USD — the XAU/USD medianiser's previewExternalPrice() at block 9,123,456. None of its oracles is flagged live, so it answers its last accepted price.",
   );
   assert.equal(
     liveMedianiserProv(POLARIS_2026_08, "eth", true, BLOCK, "first-of-one").summary,
-    "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()). One of its three oracles is flagged live. A testnet price: a test figure, not the market.",
+    "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()). One of its three oracles is flagged live.",
   );
   assert.equal(
     liveMedianiserProv(POLARIS_2026_08, "eth", true, BLOCK, null).summary,
-    "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()). A testnet price: a test figure, not the market.",
+    "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()).",
   );
 });
 

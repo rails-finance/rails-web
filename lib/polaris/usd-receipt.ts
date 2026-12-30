@@ -8,23 +8,21 @@
 
 import { numberText } from "@/lib/utils/format";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { amountText, priceText, shownAmount, shownComposedPrice, shownPrice } from "@/lib/shared/shown-usd";
 import { POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 import type { MedianiserState } from "./medianiser-state";
-import {
-  POLARIS_TEST_DOLLAR,
-  POLARIS_USDP_FACE,
-  polarisFeedPriceNote,
-  polarisPethUsdNote,
-  polarisXauNote,
-} from "./price-notes";
+import { POLARIS_USDP_FACE, polarisFeedPriceNote, polarisPethUsdNote, polarisXauNote } from "./price-notes";
+import { POLARIS_CDP_NOTES } from "./receipt-notes";
 
 export interface PolarisUsd {
   prov: Provenance;
   usd: number;
 }
+
+/** The receipt under the words that say what it is. */
+const worded = (words: ReceiptNote, { prov, usd }: PolarisUsd): PolarisUsd => ({ prov: { ...prov, words }, usd });
 
 const stableOf = (market: PolarisMarket): string => POLARIS_MARKET_CONFIG[market].stable.symbol;
 
@@ -33,6 +31,8 @@ export function polarisPethUsd(
   d: PolarisDeployment,
   o: {
     what: string;
+    /** What the figure is, where the pETH is not one position's. */
+    words?: ReceiptNote;
     coll: number;
     amountNote: string;
     curve: number | null | undefined;
@@ -44,7 +44,7 @@ export function polarisPethUsd(
   },
 ): PolarisUsd | null {
   if (!(o.curve != null && o.curve > 0) || !(o.ethUsd != null && o.ethUsd > 0) || !(o.coll > 0)) return null;
-  return holderUsdReceipt({
+  const receipt = holderUsdReceipt({
     what: o.what,
     legs: [
       {
@@ -58,8 +58,8 @@ export function polarisPethUsd(
     ],
     block: o.block && o.block > 0 ? o.block : null,
     via: o.via,
-    caveat: POLARIS_TEST_DOLLAR,
   });
+  return worded(o.words ?? POLARIS_CDP_NOTES.collateralUsd, receipt);
 }
 
 /** A CDP's debt in dollars: USDp at its $1 face, GOLDp at XAU/USD. */
@@ -79,7 +79,7 @@ export function polarisDebtUsd(
   const stable = stableOf(o.market);
   const gold = o.market === "goldp";
   if (gold && !(o.xauUsd != null && o.xauUsd > 0)) return null;
-  return holderUsdReceipt({
+  const receipt = holderUsdReceipt({
     what: "Debt in USD",
     legs: [
       {
@@ -95,8 +95,8 @@ export function polarisDebtUsd(
     ],
     block: gold && o.block && o.block > 0 ? o.block : null,
     via: o.via,
-    caveat: POLARIS_TEST_DOLLAR,
   });
+  return worded(gold ? POLARIS_CDP_NOTES.debtUsdGold : POLARIS_CDP_NOTES.debtUsd, receipt);
 }
 
 /** The CDP's equity at the feed from the figures as shown: the collateral at
@@ -148,6 +148,7 @@ export function polarisEquity(
       kind: "chain-derived",
       pclass: "oracle",
       summary: `The collateral's worth in ${stable}. The pETH amount times the market's feed price${at}, ${gold ? "to six decimals" : "to the cent"}.`,
+      words: POLARIS_CDP_NOTES.worth,
       formula: "amount × price",
       inputs: rows,
     },
@@ -155,6 +156,7 @@ export function polarisEquity(
       kind: "chain-derived",
       pclass: "oracle",
       summary: `The position's equity at the feed. The collateral times the market's price for pETH in ${stable}, less the entire debt, all read${at}. A debt below zero is owed to the holder of the NFT and adds to it. It values the position at this block; a profit would need a price for each of the holder's deposits.`,
+      words: POLARIS_CDP_NOTES.equity,
       formula: "amount × price − entire debt",
       inputs: [
         ...rows,

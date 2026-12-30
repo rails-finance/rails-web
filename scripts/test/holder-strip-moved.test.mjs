@@ -128,7 +128,7 @@ test("Liquity V2: the same truncation on the answer's total", () => {
 test("Polaris's dollar receipts say they are a testnet figure, at the board's block", () => {
   const s = polarisHolderStrip(POLARIS_2026_08, [row("1", "open"), row("2", "open")], 2, board, 20, 0, "0xabc");
   const coll = s.legs.find((l) => l.id === "collateral");
-  assert.match(coll.figure.usdProv.summary, /A Sepolia testnet figure: a test dollar\./);
+  assert.match(coll.figure.usdProv.words.says, /test tokens have no market value\.$/);
   assert.match(coll.figure.usdProv.summary, /at block 1/);
   // USDp's debt is a face alone: no read named, no block.
   const debt = s.legs.find((l) => l.id === "debt");

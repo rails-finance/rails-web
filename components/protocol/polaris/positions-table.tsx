@@ -6,6 +6,7 @@ import type { HeldAsset, PositionsTableParts } from "@/components/shared/positio
 import { polarisStable, polarisTokens } from "@/lib/polaris/contracts";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { polarisStoredFallbackNote } from "@/lib/polaris/price-notes";
+import { POLARIS_TABLE_NOTES } from "@/lib/polaris/receipt-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
   NO_LATER_EVENT,
@@ -43,6 +44,7 @@ export const polarisPositionsTable = (d: PolarisDeployment): PositionsTableParts
   sides: [
     {
       label: CARD_VOCAB.collateral,
+      note: POLARIS_TABLE_NOTES.collateral,
       word: "collateral",
       empty: "No collateral",
       held: (p) => held(polarisTokens(d.contracts).peth, p.coll),
@@ -55,6 +57,7 @@ export const polarisPositionsTable = (d: PolarisDeployment): PositionsTableParts
     },
     {
       label: CARD_VOCAB.debt,
+      note: POLARIS_TABLE_NOTES.debt,
       word: "debt",
       empty: "No debt",
       held: (p) => held(polarisStable(d.contracts, p.market), p.debt),
