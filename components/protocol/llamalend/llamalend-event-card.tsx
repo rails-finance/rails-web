@@ -170,8 +170,9 @@ export function LlamalendEventCard({
     () => ({
       ctx,
       coords: { txHash: event.txHash, blockNumber: event.blockNumber, controller: ctx.controller, user: event.wallet },
+      place,
     }),
-    [ctx, event.txHash, event.blockNumber, event.wallet],
+    [ctx, event.txHash, event.blockNumber, event.wallet, place],
   );
 
   const slots: EventCardSlots = {
@@ -222,6 +223,7 @@ export function LlamalendEventCard({
           loanMark={loanMark}
           marketDiscount={marketDiscount}
           next={next}
+          place={place}
         />
       ),
       first: llamalendExplainerTeaser(ctx, coords, loanMark),

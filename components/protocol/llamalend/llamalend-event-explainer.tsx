@@ -24,7 +24,7 @@ import {
 import { composeBullets, splitLead, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { llamalendClauses, nextRowToRead } from "@/lib/llamalend/explainer-clauses";
 import { useLlamalendEventState } from "@/lib/llamalend/use-event-state";
-import type { LlamalendLoanMark, LlamalendNextRow } from "@/lib/llamalend/event-figures";
+import type { LlamalendBlockPlace, LlamalendLoanMark, LlamalendNextRow } from "@/lib/llamalend/event-figures";
 
 export interface LlamalendEventExplainerProps {
   ctx: LlamalendContext;
@@ -39,6 +39,8 @@ export interface LlamalendEventExplainerProps {
   marketDiscount?: number | null;
   /** The loan's next row (a partial liquidation states what became of the rest). */
   next?: LlamalendNextRow | null;
+  /** Set where the block holds another of the position's events. */
+  place?: LlamalendBlockPlace | null;
 }
 
 /** Mechanic modal content for this event — never-empty floor: every event type
@@ -68,15 +70,16 @@ export function LlamalendEventExplainer({
   loanMark,
   marketDiscount,
   next,
+  place,
 }: LlamalendEventExplainerProps) {
   const coords: LlamalendCoords = { txHash, blockNumber, controller: ctx.controller, user: wallet };
   // The same before/after read the grid uses (one request, shared).
   const state = useLlamalendEventState(ctx, blockNumber, wallet);
   // After a partial liquidation, the next row's read gives the health the
   // remainder had fallen to (the same request that row's card makes).
-  const read = nextRowToRead({ ctx, state, next });
+  const read = nextRowToRead({ ctx, state, next, place });
   const nextState = useLlamalendEventState(read?.ctx ?? ctx, read?.blockNumber, wallet, CARD_READS.llamalendNext);
-  const clauses = llamalendClauses({ ctx, coords, state, loanMark, marketDiscount, next, nextState });
+  const clauses = llamalendClauses({ ctx, coords, state, loanMark, marketDiscount, next, nextState, place });
   const items = composeBullets(skipLead ? splitLead(clauses).rest : clauses);
 
   return <ProseExplainer items={items} />;

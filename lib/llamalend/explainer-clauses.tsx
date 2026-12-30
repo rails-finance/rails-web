@@ -59,7 +59,7 @@ import {
   liquidationProv,
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
-import { exactAbs, formatNumber, numberText } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatNumber, numberText } from "@/lib/utils/format";
 import {
   convertedAgainstDebt,
   convertedTakenOf,
@@ -67,6 +67,7 @@ import {
   fmtHealth,
   fmtPrice,
   llamalendEventFigures,
+  type LlamalendBlockPlace,
   type LlamalendEventFigures,
   type LlamalendLoanMark,
   type LlamalendNextRow,
@@ -159,14 +160,23 @@ export function llamalendEventSlots(
   /** A liquidation row's context beyond its own reads: the market's current
    *  liquidation discount, and the loan's next row with the health before it. */
   liq?: LlamalendLiquidationContext | null,
+  /** Set where the block holds another of the position's events. */
+  place?: LlamalendBlockPlace | null,
 ): EventProseSlots {
   const collSym = ctx.collateralSymbol;
   const debtSym = ctx.borrowedSymbol;
   const rs = resultingState(ctx);
-  const health = healthMoveClause(f);
-  const bands = bandMoveClause(ctx, f);
-  const inBand = inBandRepayClause(ctx, f);
-  const distance = distanceClause(ctx, f);
+  // The reads are of blocks. In one that holds several of the position's events
+  // they say what the block did, on an event that leaves a loan, and what the
+  // event left is its log's.
+  const shared = place != null;
+  const over = shared && closesByLog(ctx) ? null : f;
+  const own = shared ? null : f;
+  // A health across two loans is no move of either.
+  const health = shared && opensByLog(ctx) ? null : healthMoveClause(over, shared);
+  const bands = bandMoveClause(ctx, over, shared);
+  const inBand = inBandRepayClause(ctx, own);
+  const distance = distanceClause(ctx, over);
 
   // Emitted-delta figures echo the header row (the bare magnitude its verb
   // label carries, same prov vocabulary + coords → same entry key). Only the
@@ -316,7 +326,7 @@ export function llamalendEventSlots(
     }
 
     case "liquidation":
-      return liquidationSlots(ctx, coords, collSym, debtSym, rs, f, liq);
+      return liquidationSlots(ctx, coords, collSym, debtSym, rs, f, liq, place);
 
     default:
       return { happened: [] };
@@ -413,7 +423,10 @@ function liquidationSlots(
   rs: LlamalendResultingState,
   f?: LlamalendEventFigures | null,
   liq?: LlamalendLiquidationContext | null,
+  place?: LlamalendBlockPlace | null,
 ): EventProseSlots {
+  // What the event left: the reads', where the block holds no other event.
+  const own = place == null ? f : null;
   // Match the header's echo role exactly (`ctx.role ?? "borrower"`), so the
   // liquidation figures twin the header's liquidationProv primary.
   const role = ctx.role ?? "borrower";
@@ -470,13 +483,13 @@ function liquidationSlots(
 
   if (isSelf) {
     // The AMM held converted tokens: what the log took of them, or the read before.
-    const soft = taken > 0 || (f?.convBefore ?? 0) > 0;
+    const soft = taken > 0 || (own?.convBefore ?? 0) > 0;
     // A part of the debt can be cleared this way too (liquidate_extended). The
     // lead is drawn without the read, so it says closed and soft-liquidation on
     // the log's word alone; what the read at the block adds is a sentence of its own.
     const from = taken > 0 ? " from soft-liquidation" : "";
-    const closed = rs.closedLoan || (f != null && !f.hasLoan);
-    const debtLeft = closed ? null : f?.hasLoan ? f.debtAfter : rs.debtAfter;
+    const closed = rs.closedLoan || (own != null && !own.hasLoan);
+    const debtLeft = closed ? null : own?.hasLoan ? own.debtAfter : rs.debtAfter;
     const happened = rs.closedLoan ? (
       <>The borrower closed the position{from}, settling the debt themselves.</>
     ) : (
@@ -498,7 +511,7 @@ function liquidationSlots(
     const wasSoft =
       soft && !from && !closed ? (
         <>
-          The position was in soft-liquidation: the AMM held {formatNumber(f!.convBefore)} {debtSym} from sold
+          The position was in soft-liquidation: the AMM held {formatNumber(own!.convBefore)} {debtSym} from sold
           collateral.
         </>
       ) : null;
@@ -595,7 +608,7 @@ function liquidationSlots(
   // or adds to the loan (Controller _create_loan, _add_collateral_borrow).
   const mkt = liq?.marketDiscount;
   const discountVsPremium: ClauseInput =
-    f?.discountBefore != null
+    f?.discountBefore != null && (place == null || place.first)
       ? clause(
           <>
             The liquidation discount on this position was {pct(f.discountBefore)}, copied from the market&rsquo;s when
@@ -619,15 +632,15 @@ function liquidationSlots(
   // Controller then logs no after-state, and the read at this block states it.
   const next = liq?.next ?? null;
   const partialPath: ClauseInput =
-    f && f.hasLoan
+    own && own.hasLoan
       ? clause(
           <>
-            It took part of the loan: {formatNumber(f.debtAfter)} {debtSym} of debt stayed, against{" "}
-            {fmtColl(f.collAfter)} {collSym}
-            {f.convAfter > 0 ? (
+            It took part of the loan: {formatNumber(own.debtAfter)} {debtSym} of debt stayed, against{" "}
+            {fmtColl(own.collAfter)} {collSym}
+            {own.convAfter > 0 ? (
               <>
                 {" "}
-                and {formatNumber(f.convAfter)} {debtSym} converted
+                and {formatNumber(own.convAfter)} {debtSym} converted
               </>
             ) : null}
             .{" "}
@@ -693,8 +706,9 @@ function distanceClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null)
 /** Where the event placed the bands, from the ticks at block − 1 and after:
  *  how many bands, and which way in price (a higher band number is a lower
  *  price, so the direction is always said in price). */
-function bandMoveClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null): ClauseInput {
+function bandMoveClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null, shared = false): ClauseInput {
   if (!f || !f.hasLoan || f.n1After == null) return null;
+  if (shared) return blockBandClause(ctx, f);
   if (!f.hadLoan) {
     return clause(
       <>
@@ -726,16 +740,43 @@ function bandMoveClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null)
   );
 }
 
+/** The same where the block holds several of the position's events: the loan's
+ *  opening on the event whose log starts from no debt, else the block's move. */
+function blockBandClause(ctx: LlamalendContext, f: LlamalendEventFigures): ClauseInput {
+  if (opensByLog(ctx) && ctx.n1 != null && ctx.n2 != null)
+    return clause(
+      <>
+        The loan opened in bands {ctx.n1}…{ctx.n2}; a higher band number is a lower price.
+      </>,
+    );
+  if (!f.hadLoan || f.n1Before == null || f.n1After == null || f.n1Before === f.n1After) return null;
+  const k = f.n1After - f.n1Before;
+  return clause(
+    <>
+      The bands moved {Math.abs(k)} {k > 0 ? "down" : "up"} in price over this block, to {f.n1After}…{f.n2After}.
+    </>,
+  );
+}
+
+/** Whether the debt the event's log states is what it borrowed: it opened the loan. */
+const opensByLog = (ctx: LlamalendContext): boolean =>
+  ctx.debtAfter != null && Number(ctx.debtDelta ?? 0) > 0 && decimalSub(ctx.debtAfter, ctx.debtDelta!) === "0";
+
+/** Whether the event's log leaves no debt. */
+const closesByLog = (ctx: LlamalendContext): boolean =>
+  ctx.debtAfter != null && Math.abs(Number(ctx.debtAfter)) <= DUST;
+
 /** Health before and after, in words: the grid's tile shows the pair as
  *  before → after with the before muted, and the sentence says which way it
  *  went. */
-function healthMoveClause(f?: LlamalendEventFigures | null): ClauseInput {
+function healthMoveClause(f?: LlamalendEventFigures | null, shared = false): ClauseInput {
   if (!f || !f.hadLoan || !f.hasLoan || f.healthBefore == null || f.healthAfter == null) return null;
   if (Math.abs(f.healthAfter - f.healthBefore) < 5e-5) return null;
   const fell = f.healthAfter < f.healthBefore;
   return clause(
     <>
-      Health {fell ? "fell" : "rose"} from {fmtHealth(f.healthBefore)} to {fmtHealth(f.healthAfter)}.
+      Health {fell ? "fell" : "rose"} from {fmtHealth(f.healthBefore)} to {fmtHealth(f.healthAfter)}
+      {shared ? " over this block" : null}.
     </>,
   );
 }
@@ -773,6 +814,8 @@ export interface LlamalendExplained {
   next?: LlamalendNextRow | null;
   /** The next row's read (`nextRowToRead`). */
   nextState: LlamalendEventState | null;
+  /** Set where the block holds another of the position's events. */
+  place?: LlamalendBlockPlace | null;
 }
 
 /** The next row, where a partial liquidation states the health its remainder had fallen to by then. */
@@ -780,8 +823,11 @@ export const nextRowToRead = ({
   ctx,
   state,
   next,
-}: Pick<LlamalendExplained, "ctx" | "state" | "next">): LlamalendNextRow | null =>
-  ctx.eventType === "liquidation" && next && state && llamalendEventFigures(ctx, state).hasLoan ? next : null;
+  place,
+}: Pick<LlamalendExplained, "ctx" | "state" | "next" | "place">): LlamalendNextRow | null =>
+  place == null && ctx.eventType === "liquidation" && next && state && llamalendEventFigures(ctx, state).hasLoan
+    ? next
+    : null;
 
 /** The explanation's clauses, as the card draws them and the page's copy words them. */
 export function llamalendClauses(p: LlamalendExplained): ClauseInput[] {
@@ -795,5 +841,5 @@ export function llamalendClauses(p: LlamalendExplained): ClauseInput[] {
           next: next ? { ...next, healthBefore: nextF?.healthBefore ?? null } : null,
         }
       : null;
-  return eventClauses(llamalendEventSlots(ctx, p.coords, f, p.loanMark, liq));
+  return eventClauses(llamalendEventSlots(ctx, p.coords, f, p.loanMark, liq, p.place));
 }

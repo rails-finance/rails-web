@@ -275,6 +275,7 @@ export default function LlamalendPositionView({
   const noun = POSITION_NOUN.llamalend;
   const named = { noun, id: user, market: liveView?.marketLabel };
   const tell = tellLlamalendEvent({
+    places,
     loanMarks,
     next: nextRows,
     marketDiscount: chain?.marketLiquidationDiscount ?? null,

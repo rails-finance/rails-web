@@ -95,9 +95,12 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith(".json")))
         const nextHeld =
           held && next && s % 2 ? await hold({ ...later, context: { data: next.ctx } }, STATES[4]) : null;
         const maps = { loanMarks: new Map([[event.id, loanMark]]), next: new Map([[event.id, next]]) };
-        const said = tellLlamalendEvent({ ...maps, marketDiscount: DISCOUNT })(event, new Set());
+        // One shape in seven shares its block with another event.
+        const place = i % 7 === 3 ? { events: 2, first: s % 2 === 0 } : null;
+        const places = new Map(place ? [[event.id, place]] : []);
+        const said = tellLlamalendEvent({ ...maps, places, marketDiscount: DISCOUNT })(event, new Set());
         const teaser = llamalendExplainerTeaser(ctx, coords, loanMark);
-        const worded = { ctx, loanMark, marketDiscount: DISCOUNT, next };
+        const worded = { ctx, loanMark, marketDiscount: DISCOUNT, next, place };
         const body = held
           ? h(ProseExplainer, {
               items: composeBullets(
