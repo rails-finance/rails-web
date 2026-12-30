@@ -6,7 +6,9 @@
 
 import { inChainOrder } from "@/lib/shared/event-order";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { isMapleEvent } from "@/lib/shared/types/event-shape";
+import { isMapleEvent, type MapleContext } from "@/lib/shared/types/event-shape";
+import type { ClaimParts } from "@/lib/maple/event-provenance";
+import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 
 export interface MapleRowTimes {
@@ -292,6 +294,9 @@ export interface MapleSinceLastEvent {
   blockNow: number;
   /** claimNow − claimThen: the interest no row states. */
   interest: number;
+  /** The newest row, and what the claim now is worked from: its receipts' rows. */
+  row: MapleContext;
+  parts: ClaimParts;
 }
 
 /** Per live pool, the interest since the wallet's newest row: the claim now
@@ -309,9 +314,11 @@ export function mapleSinceLastEvent(
     assetDecimals?: number;
     currentValue: number | null;
     shares: number;
+    sharesRaw: string | null;
     escrowedShares: number;
+    escrowedSharesRaw: string | null;
   }[],
-  blockOf: (pool: string) => number | undefined,
+  stateOf: (pool: string) => MaplePoolState | undefined,
 ): MapleSinceLastEvent[] {
   const unread = unreadFolders(folders, read);
   const newestIn = new Map(
@@ -319,8 +326,8 @@ export function mapleSinceLastEvent(
   );
   const out: MapleSinceLastEvent[] = [];
   for (const p of pools) {
-    const blockNow = blockOf(p.pool);
-    if (p.currentValue == null || blockNow == null || p.shares + p.escrowedShares <= 0) continue;
+    const state = stateOf(p.pool);
+    if (p.currentValue == null || state == null || p.shares + p.escrowedShares <= 0) continue;
     const newest = newestIn.get(p.pool);
     if (!newest || !isMapleEvent(newest)) continue;
     const lastBlock = newest.blockNumber ?? 0;
@@ -338,8 +345,10 @@ export function mapleSinceLastEvent(
       claimThen,
       claimThenExact: then,
       claimNow: p.currentValue,
-      blockNow,
+      blockNow: state.blockNumber,
       interest: p.currentValue - claimThen,
+      row: newest.context.data,
+      parts: { sharesRaw: p.sharesRaw, escrowedRaw: p.escrowedSharesRaw, state },
     });
   }
   return out;

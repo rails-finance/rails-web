@@ -76,7 +76,7 @@ export function useMapleHeadSpec({
   requestAt,
   mode = "title",
 }: MapleEventHeaderProps): ChainTruthRowSpec {
-  const coords: MapleCoords = { txHash, blockNumber, pool: ctx.pool, account: wallet };
+  const coords: MapleCoords = { txHash, blockNumber, pool: ctx.pool, account: wallet, row: ctx };
   const deltas: ChainTruthDelta[] = [];
 
   // The flanked leg — the same builder + signed-value convention the card's

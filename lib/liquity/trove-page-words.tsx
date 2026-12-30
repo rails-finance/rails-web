@@ -1,5 +1,6 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { troveWords } from "@/lib/liquity/event-templates";
+import { PRICE_NOTES } from "@/lib/shared/event-notes";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 
 /** The sub-nav price dropdown's receipt for the collateral's price now, in
@@ -18,6 +19,7 @@ export function closingPriceInfo(collType: string): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
+    words: PRICE_NOTES.atEnd,
     summary: troveWords("price_closing_summary", { coll_type: collType }),
     via: troveWords("price_closing_via"),
   };

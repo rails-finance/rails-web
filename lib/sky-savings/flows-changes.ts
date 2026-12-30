@@ -4,6 +4,7 @@
 
 import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { psmPriceProv, rateChangeProv } from "@/lib/sky-savings/provenance";
+import { SKY_POSITION_NOTES } from "@/lib/sky-savings/receipt-notes";
 import type { SkyRates } from "@/lib/sky-savings/types";
 
 const exitFee = (s: { tout: string; usdcPerUsds: string }) =>
@@ -37,6 +38,7 @@ export function skyFlowChanges(rates: Pick<SkyRates, "ssr" | "psm"> | null): Flo
         to: exitFee(s),
         prov: {
           ...psmPriceProv(s.fromBlock, s.usdcPerUsds, s.tout),
+          words: s.usdcPerUsds === "halted" ? SKY_POSITION_NOTES.psmHalted : SKY_POSITION_NOTES.psmFee,
           ...(s.txHash ? { source: { block: s.fromBlock, txHash: s.txHash } } : {}),
         },
       }),

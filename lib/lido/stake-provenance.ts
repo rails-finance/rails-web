@@ -3,6 +3,7 @@
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { weiExact, type LidoHistoryRow } from "./history";
+import { LIDO_STAKE_NOTES as STAKE, LIDO_TRANSFER_NOTES as T } from "./receipt-notes";
 import type { StakeAt } from "./stake-after";
 import { STETH, type LidoStakeRead } from "./types";
 
@@ -26,6 +27,7 @@ const reportInputs = (row: LidoHistoryRow): ProvInput[] =>
 /** The stake in ETH before or after a transaction. */
 export const stakeAtProv = (when: "before" | "after", at: StakeAt, row: LidoHistoryRow): Provenance => ({
   kind: "chain-derived",
+  words: when === "before" ? T.stakeBefore : T.stakeAfter,
   pclass: "indexed",
   source: { block: row.block, txHash: row.txHash },
   contract,
@@ -35,8 +37,15 @@ export const stakeAtProv = (when: "before" | "after", at: StakeAt, row: LidoHist
   inputs: [input(`shares ${when}`, at.shares.toString()), ...reportInputs(row)],
 });
 
+/** The shares that came in less those that left, between the read and the row. */
+const netSince = (at: StakeAt, row: LidoHistoryRow): bigint => {
+  const read = BigInt(at.from.stethShares) + BigInt(at.from.wstethBalance);
+  return at.from.block >= row.block ? read - at.shares : at.shares - read;
+};
+
 export const sharesAtProv = (at: StakeAt, row: LidoHistoryRow): Provenance => ({
   kind: "chain-derived",
+  words: T.sharesAfter,
   pclass: "indexed",
   source: { block: row.block, txHash: row.txHash },
   contract,
@@ -44,17 +53,22 @@ export const sharesAtProv = (at: StakeAt, row: LidoHistoryRow): Provenance => ({
   summary: `Shares held after this transaction. The stETH shares and wstETH read at block ${n(at.from.block)}, and the wallet's transfers between it and block ${n(row.block)}.`,
   formula:
     at.from.block >= row.block
-      ? "(sharesOf + wstETH.balanceOf) at the read − shares in since + shares out since"
-      : "(sharesOf + wstETH.balanceOf) at the read + shares in since − shares out since",
+      ? "(sharesOf + wstETH.balanceOf) at the read − net shares in since this transaction"
+      : "(sharesOf + wstETH.balanceOf) at the read + net shares in by this transaction",
   inputs: [
     input("sharesOf at the read", at.from.stethShares, "chain"),
     input("wstETH.balanceOf at the read", at.from.wstethBalance, "chain"),
+    input(
+      at.from.block >= row.block ? "net shares in since this transaction" : "net shares in by this transaction",
+      netSince(at, row).toString(),
+    ),
     input("shares after", at.shares.toString()),
   ],
 });
 
 export const rowRateProv = (row: LidoHistoryRow): Provenance => ({
   kind: "chain-derived",
+  words: T.rate,
   pclass: "emitted",
   source: { block: row.block, txHash: row.txHash },
   contract,
@@ -73,6 +87,7 @@ export const rewardsProv = (
   from: number,
 ): Provenance => ({
   kind: "derived",
+  words: T.rewards,
   pclass: "indexed",
   source: { block: row.block },
   contract,
@@ -92,6 +107,7 @@ export const lifetimeEarnedProv = (
   last: LidoHistoryRow,
 ): Provenance => ({
   kind: "derived",
+  words: l.asOf ? STAKE.earnedLifeThen : STAKE.earnedLife,
   pclass: "indexed",
   source: { block: l.asOf ? last.block : r.head.block },
   contract,

@@ -199,7 +199,7 @@ test("Maple: the saved block 24322396 ends at its queue fill, transaction 124", 
   const pool = events.at(-1).context.data.pool;
   const live = { pool, symbol: "", assetSymbol: "USDC", currentValue: 656_179.296171, shares: 1, escrowedShares: 0 };
   for (const list of [events, [...events].reverse()]) {
-    const [since] = mapleSinceLastEvent(list, [], new Set(), [live], () => 24329596);
+    const [since] = mapleSinceLastEvent(list, [], new Set(), [live], () => ({ blockNumber: 24329596 }));
     assert.equal(since.claimThen, Number(fill.value_after) / 1e6);
     assert.equal(since.interest.toFixed(6), "100.000000");
   }

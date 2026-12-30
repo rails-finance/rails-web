@@ -50,6 +50,7 @@ import {
 } from "@/lib/lido-lend/words";
 import { lidoLendEventContent } from "@/lib/lido-lend/learn-more";
 import { atBlockPriceProv, emittedProv, type LidoLendCoords } from "@/lib/lido-lend/provenance";
+import { lidoLendMovedNote } from "@/lib/lido-lend/receipt-notes";
 
 export type LidoLendEvent = BaseActivityEvent & {
   context: { protocol: "lido-lend"; data: LidoLendTimelineRow; riders?: LidoLendRider[]; held?: LidoLendHeld };
@@ -150,7 +151,13 @@ export function LidoLendEventCard({
       value: into ? f.amountFormatted : -f.amountFormatted,
       symbol: token.symbol,
       address: token.address,
-      prov: emittedProv(`${token.symbol} moved`, log?.log ?? kind, log?.field ?? "assets", coords),
+      prov: emittedProv(
+        `${token.symbol} moved`,
+        log?.log ?? kind,
+        log?.field ?? "assets",
+        coords,
+        lidoLendMovedNote(kind),
+      ),
       suffix: token.symbol,
     });
     // The position side (rails-ops decision 0075, point 7): the market's

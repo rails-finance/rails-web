@@ -45,7 +45,7 @@ function EarnedLines({ rows, unread }: { rows: MaplePoolFlowSummary[]; unread: R
           ) : (
             <Prov
               {...figureReceipt(
-                interestEarnedLifetimeProv(p.assetSymbol),
+                interestEarnedLifetimeProv(p.assetSymbol, p),
                 p.earned ?? 0,
                 undefined,
                 MAPLE_POOL_BY_KEY[p.pool]?.decimals,

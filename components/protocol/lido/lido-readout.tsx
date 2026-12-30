@@ -30,7 +30,7 @@ export function LidoReadout({ r }: { r: LidoStakeRead }) {
       rows: g.rows.map((row) => ({
         ...row,
         id: row.label,
-        info: row.withheld ? null : lineProv(row.key, c),
+        info: row.withheld ? null : lineProv(row.key === "rate" && row.single ? "rateChange" : row.key, c),
         data: { "data-lido-line": row.key, ...(row.withheld ? { "data-window-withheld": row.withheld } : {}) },
       })),
     })),

@@ -30,7 +30,8 @@ const FILES = [
     `components/wallet/tables/${p}.ts`,
   ]),
 ];
-const sources = FILES.map(read).join("\n");
+// PRICE_NOTES is every family's, and one of its sentences is on Liquity's figures alone.
+const sources = [...FILES, "lib/liquity/trove-page-words.tsx"].map(read).join("\n");
 const shared = Object.keys(eventNotes("aaveFamily"));
 
 const holds = ({ says, working }, at) => {

@@ -484,7 +484,7 @@ export default function MaplePositionView({
   const sinceLast = useMemo(
     () =>
       view && view.status === "open"
-        ? mapleSinceLastEvent(rowEvents, servedFolders, readFolders, view.pools, (pool) => poolState[pool]?.blockNumber)
+        ? mapleSinceLastEvent(rowEvents, servedFolders, readFolders, view.pools, (pool) => poolState[pool])
         : [],
     [view, rowEvents, servedFolders, readFolders, poolState],
   );

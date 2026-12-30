@@ -3,9 +3,6 @@
 // only falls: ui-jobs 1320 takes them down a family at a time.
 export const PENDING = {
   "components/protocol/alchemix/alchemix-flows-note.tsx": 1,
-  "components/protocol/maple/maple-cells.tsx": 1,
-  "components/protocol/maple/maple-sheet.tsx": 1,
-  "components/protocol/maple/maple-since-last-event.tsx": 1,
   "components/protocol/morpho/morpho-sheet.ts": 1,
   "components/protocol/polaris/polaris-peth-sheet.ts": 2,
   "components/protocol/polaris/polaris-psm-gap-row.tsx": 1,
@@ -25,8 +22,6 @@ export const PENDING = {
   "lib/fluid/vaults-provenance.ts": 3,
   "lib/frankencoin/system-provenance.ts": 1,
   "lib/fx/system-provenance.ts": 9,
-  "lib/lido/provenance.ts": 2,
-  "lib/lido/stake-provenance.ts": 1,
   "lib/llamalend/markets-provenance.ts": 6,
   "lib/makerdao/ilk-provenance.ts": 2,
   "lib/makerdao/market-note-provenance.ts": 2,
@@ -39,6 +34,5 @@ export const PENDING = {
   "lib/polaris/peth-provenance.ts": 7,
   "lib/pwn/event-provenance.ts": 7,
   "lib/shared/flows-timeline-provenance.ts": 7,
-  "lib/sky-savings/provenance.ts": 2,
   "lib/wallet/deposit-claim.ts": 2,
 };

@@ -60,7 +60,7 @@ function useMapleReadAfter(flows: Flows): ReadAfter {
               c.assetSymbol,
               c.poolSymbol,
               c.rateSource,
-              { txHash: event.txHash, blockNumber: event.blockNumber, pool: c.pool, account: event.wallet },
+              { txHash: event.txHash, blockNumber: event.blockNumber, pool: c.pool, account: event.wallet, row: c },
               c.raw?.valueAfter,
             ),
             assets: amount > 0 ? [{ symbol: c.assetSymbol, amount, usd }] : [],

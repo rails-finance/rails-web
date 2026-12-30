@@ -1,6 +1,7 @@
 import { storedPrice, type LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import type { LidoLendMarket } from "@/lib/lido-lend/deployment";
 import { atBlockPriceProv } from "@/lib/lido-lend/provenance";
+import { LIDO_LEND_POSITION_NOTES } from "@/lib/lido-lend/receipt-notes";
 import { closingPricesAt, type ClosingPrices } from "@/lib/shared/closing-prices";
 
 /** A closed position's price: the market oracle's as the closing row met it. */
@@ -26,6 +27,7 @@ export function lidoLendClosingPrices(
             { txHash: tx, blockNumber: block, marketId: market.id },
             Number(row.price_block),
             row.price_raw,
+            LIDO_LEND_POSITION_NOTES.priceAtEnd,
           ),
         },
         { symbol: L.symbol, address: L.address, label: `${L.symbol}, the market's loan asset` },

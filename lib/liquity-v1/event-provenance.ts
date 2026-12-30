@@ -315,7 +315,7 @@ export const liqClearedFaceProv = (coords: LiquityV1Coords, vals: { amount: stri
   kind: "chain-derived",
   pclass: "emitted",
   words: TROVE_NOTES.debtUsd,
-  formula: "debt at $1 redemption face value",
+  rule: "Each unit of the cleared debt counts as $1, its redemption face value.",
   verify: txVerify(coords),
   summary: `What the cleared debt counts as — the trove's entire LUSD obligation (the previous TroveUpdated's emitted debt) at the $1 redemption face value the protocol itself uses: the ICR math that judged this liquidation (collateral × price ÷ debt) counts each LUSD as one dollar, and redemptions enforce that face on chain. No market price for LUSD is asserted.`,
   contract: TROVE_MANAGER,

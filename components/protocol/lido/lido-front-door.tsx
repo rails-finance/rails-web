@@ -76,11 +76,11 @@ function Totals({ r }: { r: LidoProtocolRead }) {
               <HeadingTip text={c.label} tip={c.tip} />
             </dt>
             <dd className="text-sm text-foreground tabular-nums">
-              <Prov info={totalsProv(c.key, r, t)}>{c.value}</Prov>
+              <Prov info={totalsProv(c.key, "value", r, t)}>{c.value}</Prov>
             </dd>
             {c.sub && (
               <dd className="text-xs text-rb-500">
-                <Prov info={totalsProv(c.key, r, t)}>{c.sub}</Prov>
+                <Prov info={totalsProv(c.key, "sub", r, t)}>{c.sub}</Prov>
               </dd>
             )}
           </div>
