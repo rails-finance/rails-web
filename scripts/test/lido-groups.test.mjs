@@ -1,0 +1,167 @@
+// Like transfers back to back are one row on a Lido wallet's timeline: eight
+// groups on the saved page, each with a sheet that adds up and counts a
+// transaction once. Every event is reached by scrolling, grouped or not.
+// Run: npm test
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/lido-groups.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 26 },
+  ),
+);
+
+/** A printed exact figure in wei, signed as its text is. */
+const wei = (value, text = "") => {
+  const [whole, part = ""] = value.replace(/[,+\u2212-]/g, "").split(".");
+  const n = BigInt(whole + part.padEnd(18, "0"));
+  return text.startsWith("\u2212") ? -n : n;
+};
+const size = (n) => (n < 0n ? -n : n);
+
+test("197 transfers are 72 rows, eight of them groups", () => {
+  assert.equal(got.listed, 197);
+  assert.equal(got.drawn, 72);
+  assert.deepEqual(
+    got.groups.map((g) => `${g.count} ${g.token} ${g.kind} in ${g.txs}`),
+    [
+      "10 steth queued in 2",
+      "60 steth queued in 1",
+      "14 steth queued in 1",
+      "5 steth queued in 1",
+      "20 steth queued in 1",
+      "5 wsteth sent in 5",
+      "13 steth queued in 2",
+      "6 steth staked in 6",
+    ],
+  );
+});
+
+test("four withdrawal requests stay rows, and an older event past the gap joins no group", () => {
+  assert.equal(got.four, 4);
+  assert.deepEqual(got.older, [6, 1]);
+});
+
+test("each group's sheet adds up, a transaction counted once", () => {
+  for (const g of got.groups) {
+    const what = `${g.count} ${g.token} ${g.kind}`;
+    assert.ok(g.sheet, `${what} has a sheet`);
+    // The stake is in ETH: stETH as it stands, wstETH by its worth.
+    const rows = g.sheet.rows.filter((r) => r.symbol !== "wstETH");
+    const moved = rows.filter((r) => r.key !== "group-interest").reduce((t, r) => t + wei(r.value, r.text), 0n);
+    assert.equal(
+      moved,
+      g.moved.reduce((t, x) => t + BigInt(x), 0n),
+      `${what} moved`,
+    );
+    const start = g.sheet.before ? wei(g.sheet.before) : 0n;
+    const end = start + rows.reduce((t, r) => t + wei(r.value, r.text), 0n);
+    // What stake-after.ts allows for rounding, a row.
+    assert.ok(size(end - wei(g.sheet.after)) <= 10n * BigInt(g.count + 1), `${what}: ${end}, ${g.sheet.after}`);
+  }
+  const sixty = got.groups.find((g) => g.count === 60).sheet;
+  assert.equal(sixty.rows.find((r) => r.symbol === "stETH").text, "\u221260,000");
+});
+
+const saved = JSON.parse(readFileSync(path.join(REPO, "scripts/fixtures/lido-history/position.json"), "utf8"));
+const events = saved.history.rows.length;
+
+for (const engine of ["chromium", "webkit"]) {
+  const browser = await launch(engine);
+  after(() => browser?.close());
+  const js = browser && (await bundle("lido-groups.dom.tsx"));
+  const css = browser && (await stylesheet(["../components", "../lib", "../app"]));
+  const opts = { skip: browser ? false : `${engine} did not start` };
+
+  /** The page, its count of rows and what is in the window. */
+  const open = async (width, height) => {
+    const { ctx, page } = await openPage(browser, { html: shell(css), js, viewport: { width, height } });
+    page.setDefaultTimeout(20_000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.evaluate((x) => window.probe.mount(x), saved);
+    await page.locator("[data-spine-list] [data-event-id]").first().waitFor({ state: "attached" });
+    await page.waitForTimeout(1000);
+    /** The event numbers in the window, a group's by its range. */
+    const seen = () =>
+      page.evaluate(
+        (ids) => {
+          const out = [];
+          const shown = (el) => {
+            const b = el.getBoundingClientRect();
+            return b.height > 0 && b.bottom > 0 && b.top < innerHeight;
+          };
+          const list = document.querySelector("[data-spine-list]");
+          for (const g of list.querySelectorAll("[data-group-frame]")) {
+            const at = g.querySelector("[data-group-lo]")?.dataset;
+            if (at && shown(g)) for (let n = +at.groupLo; n <= +at.groupHi; n++) out.push(n);
+          }
+          for (const e of list.querySelectorAll("[data-event-id]"))
+            if (shown(e) && !e.closest("[data-group-frame]")) out.push(ids.length - ids.indexOf(e.dataset.eventId));
+          const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+          return { out, end, groups: [...list.querySelectorAll("[data-group-frame]")].filter(shown).length };
+        },
+        saved.history.rows.map((r) => `${r.token}-${r.block}-${r.txIndex}-${r.logIndex}`),
+      );
+    /** Every event a reader's scroll to the page's end brings into the window. */
+    const scrolled = async () => {
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(300);
+      await page.mouse.move(Math.min(width - 40, 300), height / 2);
+      const all = new Set();
+      for (let still = 0, k = 0; still < 3 && k < 600; k++) {
+        const now = await seen();
+        now.out.forEach((n) => all.add(n));
+        still = now.end ? still + 1 : 0;
+        await page.mouse.wheel(0, Math.round(height * 0.6));
+        await page.waitForTimeout(100);
+      }
+      return [...all].sort((a, b) => a - b);
+    };
+    const count = () =>
+      page.evaluate(() => {
+        const list = document.querySelector("[data-spine-list]");
+        const stood = [...list.querySelectorAll("[data-row-stand-of]")].reduce((t, e) => t + +e.dataset.rowStandOf, 0);
+        const groups = list.querySelectorAll("[data-group-frame]").length;
+        const rows = [...list.querySelectorAll("[data-event-id]")].filter((e) => !e.closest("[data-group-frame]"));
+        return stood + groups + new Set(rows.map((e) => e.dataset.eventId)).size;
+      });
+    return { ctx, page, errors, scrolled, count };
+  };
+  const whole = Array.from({ length: events }, (_, i) => i + 1);
+
+  for (const [width, height] of [
+    [1280, 900],
+    [390, 844],
+  ])
+    test(`${engine}, ${width}: every event is reached, grouped and with the switch off`, opts, async () => {
+      const { ctx, page, errors, scrolled, count } = await open(width, height);
+      assert.equal(await count(), 72);
+      assert.deepEqual(await scrolled(), whole);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.getByRole("button", { name: /^Timeline settings/ }).dispatchEvent("click");
+      const group = page.getByRole("switch", { name: "Group like events" });
+      assert.equal(await group.getAttribute("aria-checked"), "true");
+      await group.click();
+      await page.getByRole("button", { name: /^Timeline settings/ }).dispatchEvent("click");
+      await page.waitForTimeout(500);
+      assert.equal(await count(), events);
+      assert.equal(await page.locator("[data-spine-list] [data-group-frame]").count(), 0);
+      assert.deepEqual(await scrolled(), whole);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+}

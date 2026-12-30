@@ -4,7 +4,8 @@
 // stETH and wstETH transfer naming the wallet, newest first, a card each
 // (lido-transfer-card.tsx), with what the wallet held around it where the page
 // knows (lib/lido/stake-after.ts). Rows are keyed by their event ids, so an
-// event's address (/ethereum/lido/<wallet>/event/<id>) finds its card.
+// event's address (/ethereum/lido/<wallet>/event/<id>) finds its card. Like
+// transfers back to back are one row (lib/lido/timeline-runs.tsx).
 //
 // Over the rows: the list's cap, and that stETH logged no shares before 28 May
 // 2022 where a row predates them.
@@ -26,6 +27,7 @@ import {
   type LidoHistoryRow,
 } from "@/lib/lido/history";
 import type { LidoStakes } from "@/lib/lido/stake-after";
+import { lidoRuns } from "@/lib/lido/timeline-runs";
 import { HISTORY } from "@/lib/lido/words";
 import { lidoEventHref } from "@/lib/lido/explorer";
 
@@ -56,6 +58,14 @@ export function useLidoTimeline({
     () => new Map(rows.map((r, i) => [eventRowId(r), { row: r, kind: kinds[i], i }])),
     [rows, kinds],
   );
+  // The older event an address names stands past the gap under a capped list, so no run takes it in.
+  const runs = useMemo(() => {
+    const listed = read?.rows.length ?? 0;
+    return lidoRuns((id) => {
+      const at = byId.get(id);
+      return at && at.i < listed ? at : null;
+    });
+  }, [byId, read]);
   const events = useMemo(
     () => rows.map((r, i) => historyEvent(r, eventRowId(r), wallet, kinds[i], HISTORY.kind[kinds[i]])),
     [rows, wallet, kinds],
@@ -74,6 +84,7 @@ export function useLidoTimeline({
     tl,
     displayItems: CHAIN_TRUTH_DISPLAY_ITEMS,
     emptyLabel: HISTORY.empty,
+    runs,
     eventHref: (id) => (byId.has(id) ? lidoEventHref(wallet, id, fixture) : null),
     notice:
       capped || before ? (
