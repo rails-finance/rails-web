@@ -2,8 +2,10 @@
 // newest events (ui-jobs 1328): dragged past them, it stays in view and goes on
 // with the drag while the day's events load, and the row's figures give way to
 // a line that says so. On a day between events the date line says which day the
-// chart shows, beside the event's date, and nothing moves (1336). A saved Compound V2 page, in Chromium and WebKit; it
-// makes no request. Run: npm test
+// chart shows, beside the event's date, and nothing moves (1336). A day chosen
+// twice says its events are not loaded only once no read of them is out (1345).
+// A saved Compound V2 page, in Chromium and WebKit; it makes no request.
+// Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -244,25 +246,75 @@ for (const [name, browser] of [
   ["Chromium", chromium],
   ["WebKit", webkit],
 ])
+  test(
+    `${name}: a day left and chosen again reads on while its first read fails and another is out`,
+    { skip: browser ? false : "the browser did not start" },
+    async () => {
+      const { page, hand, done } = await open(browser, { viewport: WIDE });
+      await page.evaluate(() => {
+        window.holds = true;
+        window.lines = [];
+        const look = () => {
+          const line = [...document.querySelectorAll("[data-pane-none]")].find((el) => el.checkVisibility());
+          const text = line?.textContent.trim() ?? "";
+          if (window.lines.at(-1) !== text) window.lines.push(text);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      const drag = async (from, to) => {
+        await hand.down(from);
+        await hand.to(to);
+        await hand.up();
+        await page.waitForTimeout(300);
+        return (await at(page)).day;
+      };
+      const day = await drag(0.8, 0.4);
+      await page.waitForFunction(() => window.held.length === 1);
+      assert.notEqual(await drag(0.4, 0.55), day);
+      assert.equal(await drag(0.55, 0.4), day);
+      await page.evaluate(() => {
+        window.fails = true;
+        window.held.shift()();
+      });
+      // The next read of the same events begins as the first one ends.
+      await page.waitForFunction(() => window.held.length > 0);
+      await page.waitForTimeout(500);
+      assert.deepEqual((await at(page)).line, [LOADING]);
+      await page.evaluate(() => {
+        window.fails = false;
+        window.holds = false;
+        window.held.splice(0).forEach((go) => go());
+      });
+      await page.waitForFunction(() => window.lines.at(-1) === "");
+      const last = await at(page);
+      assert.equal(last.day, day);
+      assert.equal(last.row, read.life.findLast((e) => dayOf(e) <= day).id);
+      assert.deepEqual(await page.evaluate(() => window.lines), ["", LOADING, ""], "it never says they are not loaded");
+      await done();
+    },
+  );
+
+for (const [name, browser] of [
+  ["Chromium", chromium],
+  ["WebKit", webkit],
+])
   for (const width of [768, 1280])
     test(
       `${name} at ${width}: the line in the figures' place is as tall as they were`,
       { skip: browser ? false : "the browser did not start" },
       async () => {
         const { page, hand, done } = await open(browser, { viewport: { width, height: 950 } });
-        const today = (await at(page)).day;
         await page.evaluate(() => (window.holds = true));
         await hand.down(0.97);
-        // To an event the page holds, and from it past them all.
+        // Today has no figures here, and an event's come a moment after its row
+        // is chosen: to an event whose figures stand, and from it past them all.
         let held;
-        let share = 0.96;
-        for (; share > 0.8; share -= 0.01) {
+        for (let share = 0.96; share > 0.6; share -= 0.01) {
           await hand.to(share);
           held = await at(page);
-          if (held.day < today) break;
+          if (held.figuresHeight > 0) break;
         }
-        await page.waitForTimeout(300);
-        held = await at(page);
         assert.deepEqual(held.line, [], "the page holds this day's events");
         assert.ok(held.figuresHeight > 0);
         await hand.to(0.4);
