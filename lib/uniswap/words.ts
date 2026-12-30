@@ -214,7 +214,8 @@ export const POSITION_PAGE = {
   sub: (p: PoolPosition) =>
     `${p.dynamicFee ? "Dynamic fee" : `Fee ${feeText(p.fee)}`} · ${chainName(p)}${p.hooks ? ` · hook ${short(p.hooks)}` : ""}`,
   /** Ethereum's number with no NFT now and no history held: never minted, burned past the archive's last block, or
-   *  opened and burned in one block. */
+   *  opened and burned in one block. An api whose archive is off answers the same for every burned position,
+   *  however old. */
   notFound: {
     heading: (v: UniswapVersion) => `No ${versionLabel(v, "uniswap")} position has this number`,
     body: "Rails found no history for this number. A position burned in the last few minutes may not show here yet.",

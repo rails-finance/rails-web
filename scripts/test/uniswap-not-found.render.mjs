@@ -10,8 +10,8 @@ globalThis.React = React;
 const { UniswapNotFound } = await import("@/components/protocol/uniswap/uniswap-not-found");
 
 const router = { push() {}, replace() {}, back() {}, forward() {}, refresh() {}, prefetch() {} };
-const heading = (version, id) =>
-  renderToStaticMarkup(
+const draw = (version, id) => {
+  const html = renderToStaticMarkup(
     React.createElement(
       AppRouterContext.Provider,
       { value: router },
@@ -21,8 +21,8 @@ const heading = (version, id) =>
         React.createElement(UniswapNotFound, { version }),
       ),
     ),
-  ).match(/<h1[^>]*>(.*?)<\/h1>/)?.[1];
+  );
+  return { heading: html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1], body: html.match(/<p(?: [^>]*)?>(.*?)<\/p>/)?.[1] };
+};
 
-process.stdout.write(
-  JSON.stringify({ v4: heading("v4", "434213"), v3: heading("v3", "99"), word: heading("v4", "abc") }),
-);
+process.stdout.write(JSON.stringify({ v4: draw("v4", "434213"), v3: draw("v3", "99"), word: draw("v4", "abc") }));
