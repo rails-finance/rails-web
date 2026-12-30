@@ -89,6 +89,8 @@ const EPS = 1e-9;
 function buildV1LiquidationForensics(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
+  /** Where the transaction's logs sent it, once read. */
+  route: LiquityV1EventRead["liquidation"] | undefined,
 ): LiquidationForensicsProps | undefined {
   const price = ctx.priceAtBlock;
   const seizedAmt = Number(ctx.collBefore);
@@ -112,7 +114,7 @@ function buildV1LiquidationForensics(
     premiumProv: liqPremiumProv(coords, {
       seizedUsd: formatUsdValue(seizedUsd),
       clearedUsd: formatUsdValue(clearedUsd),
-      aboveMinimum: seizedUsd > clearedUsd * 1.1,
+      aboveMinimum: route ? Number(route.surplusEth) > EPS : seizedUsd > clearedUsd * 1.1,
     }),
     pricePills: [
       {
@@ -408,7 +410,7 @@ export function useLiquityV1Opened({
   };
 
   // ── Notes: a redemption's outcome, a liquidation's forensics and route ──
-  const forensics = isLiq ? buildV1LiquidationForensics(ctx, coords) : undefined;
+  const forensics = isLiq ? buildV1LiquidationForensics(ctx, coords, read?.liquidation) : undefined;
   const notes = (
     <>
       {isRedemption && split && (

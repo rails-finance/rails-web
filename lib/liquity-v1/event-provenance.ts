@@ -285,7 +285,7 @@ export const liqPremiumProv = (
   words: vals.aboveMinimum ? V1_EVENT_NOTES.overDebtCapped : V1_EVENT_NOTES.overDebt,
   formula: "seized ÷ cleared − 1",
   verify: txVerify(coords),
-  summary: `The premium realized on this liquidation — seized collateral value over cleared debt, minus one. Because V1 wipes the whole trove, this is exactly the trove's collateral ratio at liquidation minus 100%: what the Stability Pool depositors (or, in a redistribution, the surviving troves) gained for absorbing the debt. A trove liquidates below the 110% minimum, so the premium tops out near +10%.`,
+  summary: `The premium realized on this liquidation — seized collateral value over cleared debt, minus one. Because V1 wipes the whole trove, this is exactly the trove's collateral ratio at liquidation minus 100%: what the Stability Pool depositors (or, in a redistribution, the surviving troves) gained for absorbing the debt. A trove liquidates below the 110% minimum, so the premium tops out near +10%, unless Recovery Mode liquidates it above 110%, when it gives up 110% of its debt and the CollSurplusPool holds the rest.`,
   contract: TROVE_MANAGER,
   via: "seized ÷ cleared − 1 · both legs at the block's own figures",
   inputs: [

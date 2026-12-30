@@ -48,9 +48,7 @@ const USERS = {
     ...["sheet.ts", "event-card.tsx", "since-touch.tsx"].map((f) => `components/protocol/liquity/v1-sp-${f}`),
   ],
   FAMILY_NOTES: [
-    ...["coll-surplus-provenance", "gas-escrow", "family-shutdown", "fork-changes"].map(
-      (f) => `lib/shared/liquity-${f}.ts`,
-    ),
+    ...["coll-surplus-provenance", "gas-escrow", "family-shutdown"].map((f) => `lib/shared/liquity-${f}.ts`),
     "lib/liquity/economics-explanation.tsx",
     ...["rate-cooldown-row", "liquity-family-first-view"].map((f) => `components/protocol/liquity-family/${f}.tsx`),
   ],
@@ -153,7 +151,7 @@ test("a V2 or fork deposit's notes are full sentences in its pool's tokens, and 
 
 test("a fork's notes are full sentences in its terms, and some figure uses each", () => {
   const users = [
-    ...["provenance", "live-provenance"].map((f) => `lib/shared/liquity-fork-${f}.ts`),
+    ...["provenance", "live-provenance", "changes"].map((f) => `lib/shared/liquity-fork-${f}.ts`),
     ...["sheet.tsx", "state-stats.tsx", "forensics.ts", "risk-slot.tsx", "branches-view.tsx"].map(
       (f) => `components/protocol/liquity-fork/liquity-fork-${f}`,
     ),

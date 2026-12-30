@@ -580,7 +580,7 @@ export function useLiquityCells({
           inputs: [
             {
               label: "rate in force",
-              value: `${formatExact(stateAfter.annualInterestRate + batchFee.fee)}%`,
+              value: `${formatExact(batchFee.inForce)}%`,
               kind: "chain",
               note: "the interest rate and the fee together, in the debt ledger",
             },
@@ -915,7 +915,7 @@ export function useLiquityCells({
       pclass: "emitted",
       verify: txVerify,
       words: V2_EVENT_NOTES.owedPassed,
-      summary: `Debt (${debtSym}) redistributed to this Trove. The debt of liquidated Troves in the branch that this event added to the Trove.`,
+      summary: `Debt (${debtSym}) redistributed to this Trove. The log states it apart from what the event moved.`,
       contract: tmContract,
       via: "TroveOperation · _debtIncreaseFromRedist",
     };
@@ -924,7 +924,7 @@ export function useLiquityCells({
       pclass: "emitted",
       verify: txVerify,
       words: V2_EVENT_NOTES.heldPassed,
-      summary: `Collateral (${collSym}) redistributed to this Trove. The collateral of liquidated Troves in the branch that this event added to the Trove.`,
+      summary: `Collateral (${collSym}) redistributed to this Trove. The log states it apart from what the event moved.`,
       contract: tmContract,
       via: "TroveOperation · _collIncreaseFromRedist",
     };

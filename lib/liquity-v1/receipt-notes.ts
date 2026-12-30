@@ -134,7 +134,7 @@ export const V1_EVENT_NOTES = note({
     says: "The figure after this event, less the figure before it, both at the price Liquity had stored at the end of this event's block.",
   },
   ratio: {
-    says: "What the collateral was worth at the price Liquity had stored for it at the end of this event's block, as a share of the debt.",
+    says: "What the collateral was worth, as a share of the debt, at the price Liquity had stored at the end of this event's block.",
   },
   received: { says: "The LUSD the owner was paid: what the event added to the debt, less the borrowing fee." },
   receivedOnOpen: {
@@ -177,7 +177,7 @@ export const V1_EVENT_NOTES = note({
     says: "How much more the Trove's collateral was worth than its debt, as a share of that debt. Below zero, the collateral was worth less.",
   },
   overDebtCapped: {
-    says: "How much more the Trove's collateral was worth than its debt, as a share of that debt. The liquidation took only part of it, and the rest was set aside for the owner.",
+    says: "How much more the Trove's collateral was worth than its debt, as a share of that debt. The liquidation took only part of the collateral and set the rest aside for the owner.",
   },
   leftAfterLiquidation: { says: "The ETH the liquidation left over, set aside for the owner to claim." },
   redemptionsNet: {

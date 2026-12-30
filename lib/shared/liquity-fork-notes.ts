@@ -13,6 +13,8 @@ import { EVENT_NOUNS, eventNotes } from "./event-notes.ts";
 export interface LiquityForkNoteTerms {
   /** The docs state a Trove's risk as an LTV; false, as collateral over debt. */
   ltv: boolean;
+  /** That ratio in a sentence: "LTV", "collateralization ratio". */
+  ratioText: string;
   /** One collateral's market: "branch", "borrow market". */
   branch: string;
   /** A Trove under the minimum debt: "dormant Trove", "zombie position". */
@@ -23,6 +25,10 @@ const EVENT = eventNotes("liquityFork");
 const AT_BLOCK = `at the price ${EVENT_NOUNS.liquityFork.pricedBy} put on it at this event's block`;
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
+
+/** The ratio a minimum is set on. An LTV has a most and no least, so a fork that
+ *  states one keeps the contracts' own ratio here. */
+const minimumRatioText = (ltv: boolean, ratioText: string) => (ltv ? "collateral ratio" : ratioText);
 
 /** The figures of one event whose words are the same on every fork. */
 export const FORK_EVENT_NOTES = note({
@@ -70,13 +76,12 @@ export const FORK_EVENT_NOTES = note({
   heldUsdMoved: { says: `What the collateral this event moved was worth, ${AT_BLOCK}.` },
   heldUsdPassed: { says: `What the collateral passed to the Trove was worth, ${AT_BLOCK}.` },
   maxLtv: { says: "Anyone could liquidate a Trove here at this event if its LTV was above this." },
-  minimumRatio: { says: "Anyone could liquidate a Trove here at this event if its collateral ratio was below this." },
   noneHeld: { says: "The Trove held no collateral once this event was done." },
   owedUsd: TROVE.debtUsd,
 });
 
 /** The figures of one event. */
-export const liquityForkEventNotes = (stable: string, { ltv, branch }: LiquityForkNoteTerms) =>
+export const liquityForkEventNotes = (stable: string, { ltv, branch, ratioText }: LiquityForkNoteTerms) =>
   note({
     ...FORK_EVENT_NOTES,
     ratio: {
@@ -88,6 +93,9 @@ export const liquityForkEventNotes = (stable: string, { ltv, branch }: LiquityFo
       says: ltv
         ? `How much of the collateral's value the Trove owed after the event before this one, ${AT_BLOCK}.`
         : `What the collateral was worth after the event before this one, as a share of the debt, ${AT_BLOCK}.`,
+    },
+    minimumRatio: {
+      says: `Anyone could liquidate a Trove here at this event if its ${minimumRatioText(ltv, ratioText)} was below this.`,
     },
     inDollars: { says: `The same amount in dollars, with each ${stable} counted at one dollar.` },
     redemptionPrice: {
@@ -114,7 +122,7 @@ export const liquityForkEventNotes = (stable: string, { ltv, branch }: LiquityFo
   });
 
 /** The figures of a Trove as it stands, and of a branch. */
-export const liquityForkNotes = ({ ltv, branch, dormantNoun }: LiquityForkNoteTerms) =>
+export const liquityForkNotes = ({ ltv, branch, dormantNoun, ratioText }: LiquityForkNoteTerms) =>
   note({
     collateral: TROVE.collateral,
     collateralLogged: TROVE.collateralLogged,
@@ -163,7 +171,13 @@ export const liquityForkNotes = ({ ltv, branch, dormantNoun }: LiquityForkNoteTe
     criticalRatio: { says: `Borrowing in this ${branch} is limited while its total ratio is below this.` },
     shutdownRatio: { says: `This ${branch} can be shut down for good while its total ratio is below this.` },
     maxLtv: { says: "Anyone can liquidate a Trove here once its LTV is above this." },
-    minimumRatio: { says: "Anyone can liquidate a Trove here once its collateral ratio is below this." },
+    minimumRatio: {
+      says: `Anyone can liquidate a Trove here once its ${minimumRatioText(ltv, ratioText)} is below this.`,
+    },
+    leastRatio: {
+      says: `From this day, the lowest ${minimumRatioText(ltv, ratioText)} a Trove could have before it could be liquidated.`,
+    },
+    dormantNoDebt: { says: `A ${dormantNoun} with no debt has nothing to redeem against.` },
     queued: {
       says: `How many Troves here a redemption takes from in order of interest rate. A ${dormantNoun} is not among them.`,
     },

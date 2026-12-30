@@ -11,7 +11,7 @@ import type { ReceiptNote } from "@/components/shared/provenance";
 export interface EventNouns {
   /** What the protocol calls a position: "Trove", "vault", "loan". */
   position: string;
-  /** What the position holds, after "how much" and "the": a singular or a mass noun ("collateral", "asset"). */
+  /** What the position holds, after "how much" and "the": a mass noun ("collateral"), or a singular one the sentences read right with ("asset"). */
   held: string;
   /** What it owes, after "the", singular as well: "debt". */
   owed: string;

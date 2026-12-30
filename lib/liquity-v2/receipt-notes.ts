@@ -79,7 +79,7 @@ export const depositNotes = (S: string, c: string, branch = "branch") => {
       says: `The yield since the deposit's last event, less the ${S} liquidations used. The ${c} paid is not counted.`,
     },
     sinceNetUsd: {
-      says: `What the ${c} liquidations have paid since the last event is worth now, and the yield since, less the ${S} they used. Each ${S} is counted at one dollar.`,
+      says: `The ${c} liquidations have paid since the last event at its price now, with the yield since, less the ${S} they used. Each ${S} is counted at one dollar.`,
     },
     collSinceUsd: { says: `What the ${c} paid since the last event is worth, at the price the ${branch} uses now.` },
     beforeNext: {
@@ -146,9 +146,9 @@ export const SBOLD_NOTES = note({
   perShare: { says: "The vault's BOLD, shared out equally over every sBOLD." },
   idle: { says: "The BOLD the vault holds outside the Stability Pools." },
   deposit: { says: "The vault's BOLD in this Stability Pool now, after every liquidation so far." },
-  yield: { says: "The BOLD yield the three Stability Pools owe the vault, not yet paid to it." },
+  yield: { says: "The BOLD yield the three Stability Pools owe the vault." },
   collateral: {
-    says: "The collateral liquidations have paid the vault: what it can still claim from the Stability Pool, and what it holds.",
+    says: "The collateral liquidations have paid the vault: what it can still claim from the Stability Pools, and what it holds.",
   },
   difference: {
     says: "What the vault says it has in total, less its deposits, their yield and its BOLD added up here.",
@@ -259,11 +259,11 @@ export const ACTIVITY_NOTES = note({
     working: "each rate change's, added up",
   },
   runFee: {
-    says: "The borrowing fees these rate changes added to the debt. A change made too soon after the last one is charged one.",
+    says: "The fees these rate changes added to the debt. A change made too soon after the last one is charged one.",
     working: "each rate change's, added up",
   },
   runMove: {
-    says: "How much the debt grew by this rate change: the interest and the delegate's fee since the event before, and any borrowing fee.",
+    says: "How much the debt grew by this rate change: the interest and the delegate's fee since the event before, and any fee the change was charged.",
   },
   runFirstRate: { says: "The rate the Trove paid before the first of these changes." },
   runLastRate: { says: "The rate the last of these changes set." },
