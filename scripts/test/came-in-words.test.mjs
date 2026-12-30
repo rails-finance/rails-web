@@ -150,7 +150,7 @@ test("a side of each family that read badly from its labels alone", () => {
   assert.deepEqual(of("pwn/flows", "debt"), { word: "Borrowed", with: "interest" });
   assert.deepEqual(of("polaris/flows", "debt"), {
     word: "Borrowed",
-    with: "interest, net PSM shares, stables minted to the holder and redistributed debt",
+    with: "interest, net PSM shares, stablecoin minted to the holder and redistributed debt",
   });
   assert.deepEqual(of("balancer/flow-timeline", "collateral"), { word: "Deposited and received" });
   assert.deepEqual(of("uniswap/flow-timeline", "collateral"), { word: "Deposited" });

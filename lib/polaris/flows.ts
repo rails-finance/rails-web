@@ -22,7 +22,7 @@
 // The holder's act is `collChange` / `debtChange` (a liquidation's are the
 // seizure and the debt cleared); the rest built up since the CDP's last touch
 // and is written in at this one: interest, stability gains, reward pETH, the
-// PSM's net shares, and the stables minted to the holder where the shares
+// PSM's net shares, and the stablecoin minted to the holder where the shares
 // took the debt below zero.
 //
 // Redistribution (none on Sepolia by 2 Oct 2026). A liquidation's part the
@@ -212,7 +212,7 @@ const ALL_BUCKETS: FlowBucket[] = [
     side: "debt",
     dir: "in",
     hatch: "grid",
-    totalWith: "stables minted to the holder",
+    totalWith: "stablecoin minted to the holder",
   },
   {
     key: PF.debtRedistIn,
