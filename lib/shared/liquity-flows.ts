@@ -93,6 +93,10 @@ export interface LiquityFlowEvent {
   /** Collateral left for the owner to claim after a liquidation (or, on
    *  Liquity V1, a redemption that closed the Trove). */
   surplus: number;
+  /** A liquidation's surplus was not read (Liquity V1, whose row does not
+   *  state it): `surplus` is 0 and the replay counts all that left the Trove
+   *  as liquidated. */
+  surplusUnread?: true;
   /** Liquity V1's 200 LUSD liquidation reserve: added to the debt at an
    *  open (+), burned at an owner's close or a full redemption (−). */
   reserve?: number;

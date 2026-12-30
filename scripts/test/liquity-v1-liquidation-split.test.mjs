@@ -9,6 +9,8 @@ registerAppResolver();
 const { liquidationSplit } = await import("../../lib/liquity-v1/event-figures.ts");
 const { liquityV1EventTitle } = await import("../../lib/liquity-v1/explorer.ts");
 const { eventMoves } = await import("../../lib/shared/event-moves.ts");
+const { liquityV1FlowEvents } = await import("../../lib/liquity-v1/flows.ts");
+const { familyLife } = await import("../../lib/liquity/family-life.ts");
 const { formatUnitsExact } = await import("../../lib/utils/format.ts");
 
 const E18 = BigInt(10) ** BigInt(18);
@@ -96,4 +98,28 @@ test("the title and the files name both parts, from the receipt the row carries"
     eventMoves(event).map((m) => `${m.amount} ${m.symbol} ${m.as}`),
     ["50 ETH seized", "10 ETH set aside for the owner", "100000 LUSD of debt cleared"],
   );
+});
+
+test("the lifetime figures: a surplus that was not read is null, and the replay is told", () => {
+  const at = (n, data) => ({
+    ...{ id: String(n), txHash: `0x${n}`, timestamp: 1_600_000_000 + n, blockNumber: n, actionLabel: "" },
+    context: { protocol: "liquity-v1", data: { epoch: 1, ...data } },
+  });
+  const open = {
+    ...{ eventType: "openTrove", collBefore: "0", debtBefore: "0", collAfter: "60", debtAfter: "100000" },
+    ...{ collDelta: "60", debtDelta: "100000", borrowingFee: "0", priceAtBlock: { usd: 3_000 } },
+  };
+  const life = (price, credit, read = null) => {
+    const events = [at(1, open), at(2, row(60, 100_000, price))];
+    const closing = { tx: "0x2", credit, read };
+    const f = liquityV1FlowEvents({ events, reads: new Map(), daily: null, surplus: null, closing });
+    const { collSeized, surplus, collLeft } = familyLife(f.events).liquidated;
+    return [f.surplusUnread, collSeized, surplus, collLeft];
+  };
+  assert.deepEqual(life(2_200, wei(10).toString()), [false, 50, 10, 60]);
+  assert.deepEqual(life(2_200, null, receipt("10")), [false, 50, 10, 60]);
+  assert.deepEqual(life(2_200, null), [true, null, null, 60]);
+  // The pool's read found nothing, or nothing can have been left.
+  assert.deepEqual(life(1_830, "0"), [false, 60, 0, 60]);
+  assert.deepEqual(life(1_750, null), [false, 60, 0, 60]);
 });

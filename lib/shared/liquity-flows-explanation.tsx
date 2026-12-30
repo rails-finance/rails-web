@@ -159,6 +159,8 @@ export interface LiquityV1FlowsNoteProps {
   /** The full redemption that closed the life has its surplus on the block price: no CollSurplusPool read
    *  (lib/liquity-v1/flows.ts). */
   surplusOnBlockPrice?: boolean;
+  /** The closing liquidation's surplus was not read (lib/liquity-v1/flows.ts). */
+  surplusUnread?: boolean;
 }
 
 /** A Liquity V1 Trove's lines. Its debt grows by nothing but a redistribution. */
@@ -212,6 +214,7 @@ export function LiquityV1FlowsNote({
   life,
   gas,
   surplusOnBlockPrice,
+  surplusUnread,
 }: LiquityV1FlowsNoteProps): ReactNode {
   if (!timeline) return null;
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
@@ -233,6 +236,12 @@ export function LiquityV1FlowsNote({
       {surplusOnBlockPrice && (
         <ExplainBullet>
           What the closing redemption left over was not read, so it is worked out from ETH&apos;s price at that block.
+        </ExplainBullet>
+      )}
+      {surplusUnread && (
+        <ExplainBullet>
+          How much of the liquidated ETH was set aside for the owner was not read, so all of it is counted as
+          liquidated.
         </ExplainBullet>
       )}
       {feesUnread > 0 && (

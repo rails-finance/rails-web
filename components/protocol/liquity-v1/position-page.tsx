@@ -245,6 +245,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
                   life={t.life}
                   gas={flows.hasReceipts ? flows.mapped.gas : undefined}
                   surplusOnBlockPrice={flows.mapped.surplusOnBlockPrice}
+                  surplusUnread={flows.mapped.surplusUnread}
                 />
               ),
               inText: "all",

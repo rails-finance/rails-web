@@ -187,6 +187,17 @@ export const troveCollSeizedProv = (parts: SeizedParts): Provenance => ({
   ],
 });
 
+/** All the collateral that left a liquidated Trove, where its surplus was not read. */
+export const troveCollLeftProv = (parts: SeizedParts): Provenance => ({
+  ...flow({
+    words: TROVE_NOTES.collateralLeftUnread,
+    summary:
+      "Collateral that left the Trove in its liquidation. What the liquidation set aside for the owner was not read, so what it seized is not stated.",
+    formula: "Σ |liquidation collateral changes|",
+  }),
+  inputs: [{ label: "liquidation collateral changes", value: partText(parts.taken), kind: "chain" }],
+});
+
 export const troveInterestPaidProv = (terms: InterestTerms): Provenance => ({
   ...flow({
     words: TROVE_NOTES.interestPaid,

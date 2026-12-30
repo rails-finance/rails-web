@@ -43,6 +43,7 @@ import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import {
   collClaimableProv,
   troveBorrowingFeesProv,
+  troveCollLeftProv,
   troveCollSeizedProv,
   troveDelegateJoinsProv,
   troveEndedProv,
@@ -284,40 +285,42 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
     });
   const liq = life.liquidated;
   figures.push(
-    p.ending === "liquidated" && liq
-      ? {
-          label: w.seized,
-          value: (
-            <Prov
-              {...figureReceipt(troveCollSeizedProv(life.digits), liq.collSeized, life.digits.seized)}
-              symbol={coll}
-            >
-              {formatHeadlineAmount(liq.collSeized, coll)} {coll}
-            </Prov>
-          ),
-          tip: liq.surplus > 0 ? w.seizedSurplusTip(formatHeadlineAmount(liq.surplus, coll), coll) : w.seizedTip,
-        }
-      : {
-          label: w.redemptions,
-          value:
-            life.redeemed.count === 0 ? (
-              <Prov info={troveRedemptionCountProv(0, [])} value="0">
-                {w.redemptionsNone}
-              </Prov>
-            ) : life.redeemed.debtCleared == null ? (
+    p.ending === "liquidated" && liq?.collSeized === null
+      ? { label: w.seized, value: "—", tip: w.seizedUnread }
+      : p.ending === "liquidated" && liq?.collSeized != null
+        ? {
+            label: w.seized,
+            value: (
               <Prov
-                info={troveRedemptionCountProv(life.redeemed.count, life.times.redeemed)}
-                value={String(life.redeemed.count)}
+                {...figureReceipt(troveCollSeizedProv(life.digits), liq.collSeized, life.digits.seized)}
+                symbol={coll}
               >
-                {life.redeemed.count}
-              </Prov>
-            ) : (
-              <Prov info={troveRedemptionsProvFor(debt, life.redeemed.count, life.times.redeemed)}>
-                {life.redeemed.count} · {amount(life.redeemed.debtCleared)} {debt}
+                {formatHeadlineAmount(liq.collSeized, coll)} {coll}
               </Prov>
             ),
-          tip: w.redemptionsTip,
-        },
+            tip: liq.surplus ? w.seizedSurplusTip(formatHeadlineAmount(liq.surplus, coll), coll) : w.seizedTip,
+          }
+        : {
+            label: w.redemptions,
+            value:
+              life.redeemed.count === 0 ? (
+                <Prov info={troveRedemptionCountProv(0, [])} value="0">
+                  {w.redemptionsNone}
+                </Prov>
+              ) : life.redeemed.debtCleared == null ? (
+                <Prov
+                  info={troveRedemptionCountProv(life.redeemed.count, life.times.redeemed)}
+                  value={String(life.redeemed.count)}
+                >
+                  {life.redeemed.count}
+                </Prov>
+              ) : (
+                <Prov info={troveRedemptionsProvFor(debt, life.redeemed.count, life.times.redeemed)}>
+                  {life.redeemed.count} · {amount(life.redeemed.debtCleared)} {debt}
+                </Prov>
+              ),
+            tip: w.redemptionsTip,
+          },
   );
   const charged = p.interestFree ? life.fees : life.interest;
   figures.push({
@@ -491,12 +494,26 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
   const debt = p.debtSymbol;
   const nodes = {
     closed,
-    coll_seized: (
-      <Prov {...figureReceipt(troveCollSeizedProv(life.digits), liq.collSeized, life.digits.seized)} symbol={coll} echo>
-        {formatHeadlineAmount(liq.collSeized, coll)} {coll}
-      </Prov>
-    ),
-    ...(liq.surplus > 0
+    ...(liq.collSeized != null
+      ? {
+          coll_seized: (
+            <Prov
+              {...figureReceipt(troveCollSeizedProv(life.digits), liq.collSeized, life.digits.seized)}
+              symbol={coll}
+              echo
+            >
+              {formatHeadlineAmount(liq.collSeized, coll)} {coll}
+            </Prov>
+          ),
+        }
+      : {
+          coll_left: (
+            <Prov {...figureReceipt(troveCollLeftProv(life.digits), liq.collLeft, life.digits.taken)} symbol={coll}>
+              {formatHeadlineAmount(liq.collLeft, coll)} {coll}
+            </Prov>
+          ),
+        }),
+    ...(liq.surplus
       ? {
           surplus: (
             <Prov {...figureReceipt(collClaimableProv([liq.event.ts]), liq.surplus, life.digits.surplus)} symbol={coll}>
@@ -507,7 +524,8 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
       : {}),
   };
   // A liquidation with no operation row states what it seized alone.
-  if (liq.debtCleared == null) return n(liq.surplus > 0 ? h.liquidatedSeizedSurplus : h.liquidatedSeized, nodes);
+  if (liq.debtCleared == null)
+    return n(liq.collSeized == null ? h.closed : liq.surplus ? h.liquidatedSeizedSurplus : h.liquidatedSeized, nodes);
   const cleared = (
     <Prov
       {...figureReceipt(
@@ -521,7 +539,10 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
       {formatHeadlineAmount(liq.debtCleared, debt)} {debt}
     </Prov>
   );
-  return n(liq.surplus > 0 ? h.liquidatedSurplus : h.liquidated, { ...nodes, debt_cleared: cleared });
+  return n(liq.collSeized == null ? h.liquidatedUnread : liq.surplus ? h.liquidatedSurplus : h.liquidated, {
+    ...nodes,
+    debt_cleared: cleared,
+  });
 }
 
 export function LiquityFamilyFirstView(props: LiquityFamilyFirstViewProps) {
