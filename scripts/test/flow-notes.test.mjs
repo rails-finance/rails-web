@@ -81,15 +81,12 @@ test("a deposit's figures say what each is, in the deposit's words", () => {
   const m = page("open");
   const n = F.flowNotes(m);
   const st = stateAt(m, m.liveStop);
-  assert.equal(
-    n.segment(st.collateral.bar[0], "collateral", "now", true).says,
-    "The deposit's balance now, in the token this side is counted in.",
-  );
+  assert.equal(n.segment(st.collateral.bar[0], "collateral", "now", true).says, "The deposit's balance now.");
   assert.equal(
     n.segment(st.debt.bar[0], "debt", "12 May", false).says,
-    "The deposit's collateral waiting to be claimed at the end of this day, in the token this side is counted in.",
+    "The deposit's collateral waiting to be claimed at the end of this day.",
   );
-  assert.match(n.segment(st.debt.bar[0], "debt", "the last event on 12 May", true).says, /as of the last event,/);
+  assert.match(n.segment(st.debt.bar[0], "debt", "the last event on 12 May", true).says, /as of the last event\.$/);
   const line = (side, label) => st[side].sources.find((x) => x.label === label);
   assert.match(
     n.segment(line("collateral", "Deposited"), "collateral", "now", true).says,
@@ -161,4 +158,60 @@ test("a receipt with words keeps them, and its rows stay unbuilt", () => {
   assert.equal(built, 0);
   assert.equal(F.withNote(noted, F.FLOW_NOTES.share), noted);
   assert.equal(p.words, undefined);
+});
+
+test("a side in one token counted in it names no price, and a converted one does", async () => {
+  const { flowSegmentProv, flowAssetProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
+  const { unitOf } = await import("../../lib/shared/flows-timeline.ts");
+  const own = page("open");
+  const st = stateAt(own, own.liveStop).debt;
+  const unit = unitOf(own, "debt");
+  const line = st.sources.find((x) => x.fill === "in");
+  for (const p of [
+    flowSegmentProv(st.bar[0], "collateral", "now", true, true, unit),
+    flowAssetProv("WETH", st.bar[0], "collateral", "now", true, true, unit),
+    flowSegmentProv(line, "collateral", "now", true, true, unit),
+  ]) {
+    assert.doesNotMatch(`${p.summary} ${p.formula ?? ""} ${p.inputs.map((x) => x.label)}`, /price|oracle/, p.summary);
+    assert.ok(p.inputs.length > 0);
+  }
+  assert.equal(flowSegmentProv(st.bar[0], "collateral", "now", true, true, unit).formula, undefined);
+
+  // A debt in the chart's token beside collateral converted into it.
+  const day = {
+    day: 1,
+    events: 1,
+    prices: [
+      { asset: "c", usd: 2 },
+      { asset: "d", usd: 1 },
+    ],
+    cum: { in: 20, out: 5 },
+    balances: [
+      { asset: "c", symbol: "WETH", side: "collateral", amount: 10 },
+      { asset: "d", symbol: "crvUSD", side: "debt", amount: 5 },
+    ],
+  };
+  const m = buildFlowModel({
+    unit: { symbol: "crvUSD", scale: 0 },
+    buckets: [
+      { key: "in", label: "Deposited", side: "collateral", dir: "in" },
+      { key: "out", label: "Borrowed", side: "debt", dir: "in" },
+    ],
+    days: [day],
+    live: {
+      collateralUsd: 20,
+      debtUsd: 5,
+      assets: [
+        { side: "collateral", symbol: "WETH", amount: 10, usd: 20 },
+        { side: "debt", symbol: "crvUSD", amount: 5, usd: 5 },
+      ],
+    },
+    todayPrices: { c: 2, d: 1 },
+    today: 3,
+  });
+  const n = F.flowNotes(m);
+  assert.equal(n.of("debt").total("now").says, "The position's debt now.");
+  const held = { key: "debt-held", label: "Still owed", fill: "held", width: 1, value: 1 };
+  assert.equal(n.token(held, "crvUSD", "debt", "now", true).says, "The position's debt now.");
+  assert.equal(n.of("collateral").total("now").says, "The position's collateral now, counted in the chart's token.");
 });

@@ -564,8 +564,8 @@ function segmentProv(
   return summedProv(
     {
       kind: "chain-derived",
-      summary: `${s.label} up to ${when}. Every such flow the position's events record by then, each at the oracle price at its block, added up.`,
-      formula: "Σ amount × price at block",
+      summary: `${s.label} up to ${when}. Every such flow the position's events record by then, ${unit?.alone ? `in ${unit.symbol}` : "each at the oracle price at its block"}, added up.`,
+      formula: unit?.alone ? "Σ amount" : "Σ amount × price at block",
     },
     `${s.key}:${when}:${s.value}`,
     s.adds && (() => s.adds!()),
@@ -577,12 +577,15 @@ function segmentProv(
 function unitHeldProv(label: string, when: string, rows: readonly FlowAssetHeld[], unit: FlowUnit): Provenance {
   const scale = 10 ** (unit.scale ?? 0);
   const held = rows.filter((r) => (r.amount ?? 0) > 0);
+  const balances = held.map((r) => operand(`${r.symbol} balance`, tokenText(r.amount as number, r.symbol)));
+  if (unit.alone)
+    return { kind: "chain-derived", summary: `${label} ${when}. The balance in ${unit.symbol}.`, inputs: balances };
   return {
     kind: "chain-derived",
     summary: `${label} ${when}. Each asset's balance times its price in ${unit.symbol}, added up.`,
     formula: "Σ balance × price",
-    inputs: held.flatMap((r) => [
-      operand(`${r.symbol} balance`, tokenText(r.amount as number, r.symbol)),
+    inputs: held.flatMap((r, i) => [
+      balances[i],
       operand(`${r.symbol} price`, tokenText(r.usd / scale / (r.amount as number), unit.symbol)),
     ]),
   };
@@ -724,8 +727,8 @@ export function flowAssetProv(
   return summedProv(
     {
       kind: "chain-derived",
-      summary: `${s.label} in ${symbol} up to ${when}. Every ${symbol} flow of this kind the position's events record by then, each at the oracle price at its block, added up.`,
-      formula: "Σ amount × price at block",
+      summary: `${s.label} in ${symbol} up to ${when}. Every ${symbol} flow of this kind the position's events record by then, ${unit?.alone ? "" : "each at the oracle price at its block, "}added up.`,
+      formula: unit?.alone ? "Σ amount" : "Σ amount × price at block",
     },
     `${s.key}:${symbol}:${when}:${s.value}`,
     s.adds && (() => s.adds!(symbol)),

@@ -46,7 +46,9 @@ export type FlowThen = keyof typeof FLOW_THEN;
 export const FLOW_PRICED = {
   recorded: "each token at the price recorded for it",
   face: "each token counted as one dollar",
-  unit: "in the token this side is counted in",
+  unit: "counted in the chart's token",
+  /** The side holds that token alone. */
+  alone: "",
 } as const;
 export type FlowPriced = keyof typeof FLOW_PRICED;
 
@@ -54,11 +56,11 @@ const says = (sentence: string): ReceiptNote => ({ says: sentence });
 
 /** The sentences on one side, in any nouns: for the test, which reads them in a made-up family's. */
 export const flowSentences = (position: string, side: string, priced: FlowPriced) => {
-  const at = FLOW_PRICED[priced];
+  const at = FLOW_PRICED[priced] && `, ${FLOW_PRICED[priced]}`;
   return {
-    line: says(`Every amount of this kind up to this point, added together, ${at}.`),
+    line: says(`Every amount of this kind up to this point, added together${at}.`),
     built: says(`What built up between the ${position}'s events, added together up to this point.`),
-    total: (then: FlowThen) => says(`The ${position}'s ${side} ${FLOW_THEN[then]}, ${at}.`),
+    total: (then: FlowThen) => says(`The ${position}'s ${side} ${FLOW_THEN[then]}${at}.`),
     remainder: (then: FlowThen) =>
       says(`The difference between the ${side} ${FLOW_THEN[then]} and what the lines above add up to.`),
     priceMove: says(`How much the change in prices has added to the ${side}, or taken off it. No token moved.`),
@@ -68,7 +70,7 @@ export const flowSentences = (position: string, side: string, priced: FlowPriced
     dayKept: says(`The ${side} the last event left. Nothing had changed by the end of this day.`),
     last: says(`The ${side} the last event left.`),
     lastUsd: says(`The ${side} the last event left, counted at this day's price.`),
-    peak: says(`The ${side} at the end of the day with the highest figure, ${at}.`),
+    peak: says(`The ${side} at the end of the day with the highest figure${at}.`),
   };
 };
 
@@ -127,7 +129,13 @@ export const peakNote = (m: FlowModel | null, side: FlowSide, label: string): Re
 export function flowNotes(m: FlowModel) {
   const nouns = nounsOf(m);
   const pricedOf = (side: FlowSide): FlowPriced =>
-    (m.sideUnits?.[side] ?? m.unit) ? "unit" : m.words.moment?.face?.includes(side) ? "face" : "recorded";
+    m.alone?.[side]
+      ? "alone"
+      : (m.sideUnits?.[side] ?? m.unit)
+        ? "unit"
+        : m.words.moment?.face?.includes(side)
+          ? "face"
+          : "recorded";
   const of = (side: FlowSide) =>
     flowSentences(nouns.position, side === "collateral" ? nouns.first : (nouns.second ?? nouns.first), pricedOf(side));
   const built = new Set(m.buckets.filter((b) => b.flow === "interest" || b.builds).map((b) => b.key));
@@ -159,7 +167,8 @@ export function flowNotes(m: FlowModel) {
         return s.unpriced.includes(symbol)
           ? FLOW_NOTES.noFigure
           : oneToken(segment({ ...s, unpriced: undefined }, side, when, isLive));
-      return oneToken(segment(s, side, when, isLive));
+      const whole = segment(s, side, when, isLive);
+      return m.alone?.[side] ? whole : oneToken(whole);
     },
   };
 }

@@ -210,7 +210,8 @@ export const FlowSideUnitsContext = createContext<Record<FlowSide, FlowUnit> | n
 export const useFlowUnit = (side?: FlowSide): FlowUnit | undefined => {
   const unit = useContext(FlowUnitContext);
   const sides = useContext(FlowSideUnitsContext);
-  return (side ? sides?.[side] : undefined) ?? unit ?? undefined;
+  const alone = useContext(FlowModelContext)?.alone;
+  return (side ? (alone?.[side] ?? sides?.[side]) : undefined) ?? unit ?? undefined;
 };
 
 export const FlowCursorContext = createContext<FlowCursor | null>(null);

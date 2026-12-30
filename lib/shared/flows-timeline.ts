@@ -539,6 +539,25 @@ export interface FlowDayRow {
 export interface FlowUnit {
   symbol: string;
   scale: number;
+  /** The side holds and moves this token alone, one for one: its receipts
+   *  name no price (`FlowModel.alone`). */
+  alone?: true;
+}
+
+/** A unit whose side holds and moves no other token, each worth one of it. */
+function aloneUnit(
+  unit: FlowUnit | undefined,
+  held: readonly FlowAssetHeld[],
+  moved: readonly (string | null | undefined)[],
+): FlowUnit | null {
+  if (!unit) return null;
+  const rows = held.filter((h) => (h.amount ?? 0) > 0);
+  const one = 10 ** unit.scale;
+  return rows.length + moved.length > 0 &&
+    moved.every((x) => x === unit.symbol) &&
+    rows.every((h) => h.symbol === unit.symbol && Math.abs(h.usd / one / h.amount! - 1) < 1e-6)
+    ? { ...unit, alone: true }
+    : null;
 }
 
 type LastFrom = "event" | "estimated";
@@ -813,6 +832,8 @@ export interface FlowModel {
    *  (`FlowTimeline.sideUnits`), and each bar's axis. */
   sideUnits?: Record<FlowSide, FlowUnit>;
   sideAxes?: Record<FlowSide, { max: number; ticks: number[] }>;
+  /** The unit of each side that holds and moves that token alone. */
+  alone?: Partial<Record<FlowSide, FlowUnit>>;
   secondHeld?: true;
   buckets: FlowBucket[];
   /** One per active day, ascending. */
@@ -1713,6 +1734,16 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     sidePeak.collateral = Math.max(sidePeak.collateral, coll);
     sidePeak.debt = Math.max(sidePeak.debt, owed);
   }
+  const alone: Partial<Record<FlowSide, FlowUnit>> = {};
+  for (const side of ["collateral", "debt"] as const) {
+    const keys = new Set(t.buckets.filter((b) => b.side === side).map((b) => b.key));
+    const unit = aloneUnit(
+      t.sideUnits?.[side] ?? t.unit,
+      [...heldAt.flat(), ...liveHeld].filter((h) => h.side === side),
+      days.flatMap((d) => (d.legs ?? []).filter((l) => keys.has(l.bucket)).map((l) => l.symbol)),
+    );
+    if (unit) alone[side] = unit;
+  }
   // An exact inflow can exceed its bar where a price fell; the drill-down
   // strip clamps to the bar, so the axis follows the bars alone.
   return {
@@ -1725,6 +1756,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
           sideAxes: { collateral: axisFor(sidePeak.collateral), debt: axisFor(sidePeak.debt) },
         }
       : {}),
+    ...(alone.collateral || alone.debt ? { alone } : {}),
     ...(t.secondHeld ? { secondHeld: true as const } : {}),
     buckets: t.buckets,
     rows,
@@ -2760,8 +2792,8 @@ export function spokenUsd(v: number, unit?: FlowUnit): string {
 export const lineUnitWords = (m: Pick<FlowModel, "unit" | "sideUnits"> | null | undefined): string =>
   m?.sideUnits ? `${m.sideUnits.collateral.symbol} and ${m.sideUnits.debt.symbol}` : (m?.unit?.symbol ?? "USD");
 
-export const unitOf = (m: Pick<FlowModel, "unit" | "sideUnits">, side: FlowSide): FlowUnit | undefined =>
-  m.sideUnits?.[side] ?? m.unit;
+export const unitOf = (m: Pick<FlowModel, "unit" | "sideUnits" | "alone">, side: FlowSide): FlowUnit | undefined =>
+  m.alone?.[side] ?? m.sideUnits?.[side] ?? m.unit;
 
 /** A side's bar axis: its own where the sides have no common unit, else the
  *  shared one. */
