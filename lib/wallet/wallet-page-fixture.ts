@@ -6,7 +6,7 @@
 import path from "node:path";
 import { railFixturesAllowed, type RailFixtureEnv } from "../shared/rail-map/fixture";
 import type { CowWalletEntry } from "../cow/types";
-import { walletElsewhere, type WalletElsewhere } from "./elsewhere";
+import { walletElsewhere, type PendleHeld, type WalletElsewhere } from "./elsewhere";
 import { firstProtocol } from "./position-protocol";
 import type { WalletLiquidity, WalletRead } from "./types";
 
@@ -14,8 +14,8 @@ import type { WalletLiquidity, WalletRead } from "./types";
  *  opens each): `sample` holds nine positions over six explorers,
  *  `troves` Liquity V2 Troves of every status with three deposits,
  *  `protocols` made-up positions of each other protocol whose wallet page draws a table, and the
- *  last four a wallet with no protocol to draw: liquidity, CoW trades, both, and
- *  both with two reads that failed. */
+ *  last five a wallet with no protocol to draw: liquidity, CoW trades, both,
+ *  both with two reads that failed, and Pendle positions alone. */
 export const WALLET_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "troves",
@@ -24,6 +24,7 @@ export const WALLET_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "trades",
   "liquidity-and-trades",
   "read-failed",
+  "pendle",
 ]);
 
 /** The fixture file `name` names, or null. */
@@ -39,6 +40,8 @@ export interface WalletPageFixture {
   cow: CowWalletEntry | null;
   /** The trades did not answer. */
   cowFailed?: true;
+  /** What the Pendle read answers; absent, the wallet holds none. */
+  pendle?: PendleHeld;
   liquidity: WalletLiquidity | null;
 }
 

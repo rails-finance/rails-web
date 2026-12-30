@@ -98,6 +98,7 @@ const reads: InfoReads = {
   how: "Rails's server reads each market at the chain's finalized block. The markets page serves the last roster at once and reads it again once it is ten minutes old; a market's page and a wallet's page read at each load. The list of markets and every router event come from Rails's server store of the routers' logs.",
   notes: [
     "A market enters the roster once a router event names it, so a market no one has traded through the routers is not listed.",
+    "A wallet's page finds the markets the wallet has used through the routers. Tokens that only arrived by transfer are not found.",
   ],
 };
 

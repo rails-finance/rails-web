@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
-import { askElsewhere } from "@/components/shared/elsewhere-rows";
+import { askElsewhere, askPendle } from "@/components/shared/elsewhere-rows";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { PageShare } from "@/components/shared/page-share";
 import { HeadingFace, HeadingRow, StackedHeading } from "@/components/shared/wallet-heading";
@@ -160,7 +160,9 @@ export function WalletProtocolHeader({
   // explorers, or the read found no position in any protocol.
   const none = counted != null && positions.length === 0 && !partial?.length;
   useEffect(() => {
-    if (!fixture && (asks || none)) void askElsewhere(address);
+    if (fixture || !(asks || none)) return;
+    void askElsewhere(address);
+    void askPendle(address);
   }, [address, fixture, asks, none]);
   const line = counted && counted.length > 0 ? positionsLine(counted) : null;
   const ProtocolTag = line ? "div" : "h1";

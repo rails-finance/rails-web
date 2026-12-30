@@ -1,12 +1,16 @@
 // Server-side reads of rails-server's Pendle routes (api/src/routes/pendle.ts),
-// with the bearer token. Imported by the Pendle pages and the markets proxy only.
+// with the bearer token. Imported by the Pendle pages, the markets proxy, and the wallet
+// view's page and its heading's panel.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { READ_WAIT_MS } from "@/lib/api/kept-read";
 import { forReader } from "@/lib/api/kept-hourly";
 import { ApiReadError, sharedApiRead } from "@/lib/api/shared-read";
+import { positionClosed } from "@/lib/pendle/rules";
 import type { PendleMarketPage, PendleRoster, PendleTokenMeta, PendleWalletPositions } from "@/lib/pendle/types";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { PendleHeld } from "@/lib/wallet/elsewhere";
 
 /** A read that did not answer: the backend's status and its `code` where it sent one. */
 export interface PendleReadFailure {
@@ -16,12 +20,12 @@ export interface PendleReadFailure {
 }
 export type PendleRead<T> = { ok: true; data: T } | PendleReadFailure;
 
-async function read<T>(path: string, readerIp?: string): Promise<PendleRead<T>> {
+async function read<T>(path: string, readerIp?: string, signal?: AbortSignal): Promise<PendleRead<T>> {
   const base = process.env.RAILS_API_URL;
   if (!base) return { ok: false, status: 500, code: "no_api_url" };
   try {
     const res = await fetch(`${base}/api/pendle${path}`, {
-      ...createAuthFetchOptions(undefined, readerIp),
+      ...createAuthFetchOptions(signal && { signal }, readerIp),
       cache: "no-store",
     });
     if (!res.ok) {
@@ -40,6 +44,25 @@ export const readPendleWallet = (wallet: string, readerIp?: string, market?: str
     `/wallet/${wallet.toLowerCase()}/positions${market ? `?market=${market.toLowerCase()}` : ""}`,
     readerIp,
   );
+
+/** How many positions the wallet's Pendle page draws as open, for the wallet view
+ *  (lib/wallet/elsewhere.ts). An answer cut short with none open says neither. */
+export async function readPendleHeld(wallet: string, readerIp?: string): Promise<PendleHeld> {
+  const got = await read<PendleWalletPositions>(
+    `/wallet/${wallet.toLowerCase()}/positions`,
+    readerIp,
+    AbortSignal.timeout(READ_WAIT_MS),
+  );
+  if (!got.ok) return { open: 0, failed: true };
+  try {
+    const open = got.data.positions.filter((p) => !positionClosed(p)).length;
+    if (!got.data.truncated) return { open, failed: false };
+    return open > 0 ? { open, more: true, failed: false } : { open, failed: true };
+  } catch {
+    // An answer of another shape is a read that failed.
+    return { open: 0, failed: true };
+  }
+}
 
 /** A market at the finalized block; with `before` (a page's `next`), its router events below that cursor. */
 export const readPendleMarket = (market: string, readerIp?: string, before?: string) =>

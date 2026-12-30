@@ -110,7 +110,12 @@ for (const [says, query] of [
 for (const [name, found, says] of [
   ["liquidity", "liquidity", /^Rails found liquidity positions for this wallet and no others\.$/],
   ["trades", "trades", /^Rails found CoW Protocol trades for this wallet and no positions\.$/],
-  ["liquidity-and-trades", "both", /^Rails found liquidity positions and CoW Protocol trades .* no other positions\.$/],
+  [
+    "liquidity-and-trades",
+    "liquidity trades",
+    /^Rails found liquidity positions and CoW Protocol trades .* no other positions\.$/,
+  ],
+  ["pendle", "pendle", /^Rails found Pendle positions for this wallet and no others\.$/],
   ["read-failed", "unread", /could not be read\..*Try again/s],
 ]) {
   console.log(`[${name}]`);
@@ -118,7 +123,7 @@ for (const [name, found, says] of [
   const line = page.locator("[data-wallet-found]");
   const text = (await line.count()) === 1 ? (await line.innerText()).trim() : `${await line.count()} lines`;
   check((await line.getAttribute("data-wallet-found").catch(() => null)) === found && says.test(text), text);
-  check((await page.locator("[data-wallet-not-read]").count()) === 1, "the explorers not read are named");
+  check((await page.locator("[data-wallet-not-read]").count()) === 0, "every explorer is read");
   await page.setViewportSize({ width: 390, height: 900 });
   await page.waitForTimeout(300);
   const by = await over(page);

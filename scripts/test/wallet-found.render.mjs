@@ -26,7 +26,8 @@ async function page(name, change = (s) => s, reads = {}, shell = false) {
     ...sample,
     cow: Promise.resolve({ entry: sample.cow, failed: sample.cowFailed ?? false }),
     liquidity: sample.liquidity && Promise.resolve(sample.liquidity),
-    notRead: [{ id: "pendle", name: "Pendle", href: `/ethereum/pendle/${sample.address}` }],
+    pendle: Promise.resolve(sample.pendle ?? { open: 0, failed: false }),
+    notRead: [],
     back: null,
     ...reads,
   };
@@ -70,6 +71,11 @@ process.stdout.write(
     listingWaits: await page("trades", listingFailed, { liquidity: new Promise(() => {}) }, true),
     listingAlone: await page("trades", (s) => ({ ...listingFailed(s), liquidity: null })),
     tradesAlone: await page("trades", (s) => ({ ...s, cow: null, cowFailed: true, liquidity: null })),
+    pendle: await page("pendle"),
+    pendleOthersFailed: await page("read-failed", (s) => ({ ...s, pendle: { open: 1, failed: false } })),
+    pendleAlone: await page("pendle", (s) => ({ ...s, liquidity: null })),
+    pendleFailed: await page("pendle", (s) => ({ ...s, pendle: { open: 0, failed: true } })),
+    pendleSlow: await page("liquidity-and-trades", undefined, { pendle: new Promise(() => {}) }, true),
     nothing: await page("trades", (s) => ({ ...s, cow: null })),
   }),
 );

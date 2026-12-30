@@ -303,10 +303,11 @@ export function walletUnreadExplorers(address: string): UnreadExplorer[] {
     ...LIQUIDITY_SOURCES.flatMap((s) => s.explorers),
   ]);
   const wallet = address.toLowerCase();
-  // An indexed explorer is covered where the wallet page or CoW's row lists it:
-  // Pendle's positions are on its own wallet page alone.
+  // An indexed explorer is covered where the wallet page lists it, or CoW's or
+  // Pendle's row does (lib/wallet/elsewhere.ts).
   const listed = (p: (typeof PROTOCOLS)[number]) =>
-    p.history !== "none" && (walletProtocol(p.slug) != null || isVaultRoot(p.slug) || p.slug === "cow");
+    p.history !== "none" &&
+    (walletProtocol(p.slug) != null || isVaultRoot(p.slug) || p.slug === "cow" || p.slug === "pendle");
   return PROTOCOLS.filter((p) => isShownChain(p.chainId) && !p.unlaunched && !listed(p) && !read.has(p.id)).map(
     (p) => ({
       id: p.id,
