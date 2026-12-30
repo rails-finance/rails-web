@@ -694,7 +694,7 @@ function Row({ m, block, at }: { m: PendleRosterEntry; block: number; at: number
         label="Maturity"
         align="right"
         valign="middle"
-        className="whitespace-nowrap tabular-nums"
+        className="tabular-nums sm:whitespace-nowrap"
         data-col="maturity"
       >
         <span className="text-sm font-semibold text-foreground">
@@ -702,7 +702,8 @@ function Row({ m, block, at }: { m: PendleRosterEntry; block: number; at: number
             {maturityDate(t.expiry)}
           </Prov>
         </span>{" "}
-        <span className="text-[11px] text-rb-500">{maturityWords(t.expiry, at)}</span>
+        {/* Under the date where a phone's card has no room beside it. */}
+        <span className="inline-block text-[11px] text-rb-500">{maturityWords(t.expiry, at)}</span>
       </DataTableCell>
     </DataTableRow>
   );

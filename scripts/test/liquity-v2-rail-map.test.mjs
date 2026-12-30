@@ -329,7 +329,7 @@ test("another address's act on a Trove (ui-jobs 986): its whole path dashed in t
   const tap = m.lanes["lowest-rate:weth"].hit;
   assert.deepEqual(
     [tap.tone, tap.n, tap.words, tap.popup.head],
-    ["caution", 1, "Redeemed against 1 time", "Redeemed against"],
+    ["caution", 1, "Redeemed against once", "Redeemed against"],
   );
   assert.deepEqual(m.lanes["from-redemptions:weth"].hit.n, 1);
   // The trunk: the branches reached, and no redemption by the address.
@@ -1021,7 +1021,7 @@ test("another address's redemption and liquidation of a Trove (ui-jobs 986): the
   // The redemption's pop-up, on its flow: head, figures in the caution tone,
   // the line, the Trove and its timeline filtered to the redemption.
   const red = mm.lanes["lowest-rate:weth"].hit;
-  assert.deepEqual([red.tone, red.n, red.words], ["caution", 1, "Redeemed against 1 time"]);
+  assert.deepEqual([red.tone, red.n, red.words], ["caution", 1, "Redeemed against once"]);
   assert.deepEqual(mm.lanes["from-redemptions:weth"].hit, red);
   const sec = red.popup.section;
   assert.deepEqual(
@@ -1047,7 +1047,7 @@ test("another address's redemption and liquidation of a Trove (ui-jobs 986): the
   const liq = mm.lanes["liquidations:weth"].hit;
   assert.deepEqual(
     [liq.tone, liq.words, liq.popup.head, liq.popup.section.tone],
-    ["critical", "Liquidated 1 time", "Liquidated", "critical"],
+    ["critical", "Liquidated once", "Liquidated", "critical"],
   );
   assert.equal(
     liq.popup.section.note,
@@ -1106,7 +1106,7 @@ test("another address's act (ui-jobs 986): the address's own redemption is none,
   assert.equal(two.lanes["lowest-rate:weth"].hit.n, 1);
   assert.equal(two.lanes["lowest-rate:wsteth"].hit.n, 1);
   assert.deepEqual([two.lanes["lowest-rate"].hit.n, two.lanes["lowest-rate"].hit.groups], [1, ["weth", "wsteth"]]);
-  assert.equal(two.lanes["lowest-rate"].hit.words, "Redeemed against 1 time");
+  assert.equal(two.lanes["lowest-rate"].hit.words, "Redeemed against once");
   // The newest of more rows read: the count's words, the line and the
   // receipt say so; the Borrow line too.
   const part = Q.buildLiquityRailModel(
@@ -1117,7 +1117,7 @@ test("another address's act (ui-jobs 986): the address's own redemption is none,
     ctx,
   );
   const hit = part.lanes["lowest-rate:weth"].hit;
-  assert.equal(hit.words, "Redeemed against 1 time in the newest 2 transactions read");
+  assert.equal(hit.words, "Redeemed against once in the newest 2 transactions read");
   assert.equal(
     hit.popup.section.note,
     "In the newest 2 transactions read, another address’s redemption of BOLD took this collateral from the Trove and cleared this debt.",
