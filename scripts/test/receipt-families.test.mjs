@@ -46,6 +46,12 @@ const ALLOW_LABELS = {
     "the deposit before a compound, its yield in, and after it: two figures, equal where nothing is added or withdrawn",
   "liquity-v2-sp-compound:Collateral before this event / Collateral stashed after":
     "the stash before a compound and after it: two figures, equal where nothing is claimed",
+  "polaris-priced:Before this event in US dollars: the amount times the price / Last event in US dollars: the amount times the price":
+    "no event stands between the last one and this: two figures, equal where nothing accrued",
+  "polaris-liquidation-priced:Before this event in US dollars: the amount times the price, the price … / Taken by the liquidation in US dollars: the amount times the price, the…":
+    "the liquidation took the whole collateral: the collateral before and what was taken are two figures of one size",
+  "polaris-liquidation-priced:Before this event in US dollars: the amount times the price / Cleared by the liquidation in US dollars: the amount times the price / Last event in US dollars: the amount times the price":
+    "the liquidation cleared the whole debt: the debt last recorded, the debt before and what was cleared are figures of one size",
 };
 
 const PLAIN = /^\d+(\.\d+)?$/;
@@ -205,6 +211,7 @@ const REPEATS = {
     ["Cleared, in USD", "−$5,678.12"],
   ],
   polaris: [["pETH the holder moved in this event", LONG]],
+  "polaris-priced": [["pETH the holder moved in this event", LONG]],
   "polaris-liquidation": [
     ["pETH the holder moved in this event", LONG],
     ["USDp the holder borrowed or repaid", LONG2],
@@ -396,6 +403,7 @@ const NO_REPEATS = {
   "fluid-liquidation-title|page": "as aave-v4-title",
   "compound-v3": "the head is words: each figure has one site",
   dolomite: "the head is words: each figure has one site",
+  "polaris-liquidation-priced": "priced, the sentence states no amount: the legs register once each, in their rows",
   "lido-lend-": "a step's figures each have one site",
   "alchemix-": "a log line's figures each have one site",
   "pendle|page": "the page's title is the sentence: the legs register once",
@@ -668,8 +676,8 @@ test("Polaris's price and a liquidation's worths name the debt token on their re
     const { page } = await openPage(browser, { html, js });
     await page.evaluate(() => window.probe.arm());
     for (const [card, label, least] of [
-      ["polaris|page", /^pETH priced in USDp/, 1],
-      ["polaris-liquidation|page", /^pETH priced in USDp|^What the .* (was worth in USDp|counts as)/, 3],
+      ["polaris-priced|page", /^pETH priced in USDp/, 1],
+      ["polaris-liquidation-priced|page", /^pETH priced in USDp|^What the .* (was worth in USDp|counts as)/, 3],
     ]) {
       const r = await collectFamilyCard(page, card);
       assert.equal(r.error, undefined);
