@@ -299,6 +299,16 @@ const notToldApart = (what: string, symbols: string[]): SheetFigure => ({
   },
 });
 
+/** A figure that needs the balances of `symbols`, held before this event, at
+ *  the previous one. */
+const notThen = (what: string, symbols: string[]): SheetFigure => ({
+  text: NO_FIGURE,
+  info: {
+    kind: "derived",
+    summary: `${what}. Not stated: ${[...new Set(symbols)].join(" and ")} stood in the balances at the previous event or before this one, and not in both.`,
+  },
+});
+
 function sheetSide({
   ctx,
   prev,
@@ -513,13 +523,13 @@ function sheetSide({
     // the previous one; no event moved the shares between them.
     const legs: PricedAmount[] = [];
     // A reserve held then and in no row now leaves the interest unstated.
-    let complete = alike.length === 0 && prevItems.every((_, i) => thenAt.includes(i));
+    const unpaired = prevItems.filter((_, i) => !thenAt.includes(i)).map((h) => aaveV4DisplaySymbol(h.symbol));
     const sub: SheetRow[] = [];
     for (const [i, h] of alike.length > 0 ? [] : beforeItems.entries()) {
       const then: Holding | undefined = prevItems[thenAt[i]];
       if (!then) {
         // Nothing before this event: no interest to state.
-        if (Number(h.amount) > 0) complete = false;
+        if (Number(h.amount) > 0) unpaired.push(aaveV4DisplaySymbol(h.symbol));
         continue;
       }
       const gain = decSub(h.amount, then.amount);
@@ -563,12 +573,15 @@ function sheetSide({
             words: V4_EVENT_NOTES.interestUsdAll,
           })
         : null;
-    if (interestCell)
+    const complete = alike.length === 0 && unpaired.length === 0;
+    const unstated = (what: string) => notThen(`${what} since the previous event`, unpaired);
+    if (interestCell || (alike.length === 0 && !complete))
       carry.push({
         key: "interest",
         label: SHEET_WORDS.interest,
-        // An asset not held at the previous event leaves the interest unstated.
-        usd: complete ? cellOf(interestCell) : undefined,
+        // An asset not held at the previous event leaves the interest
+        // unstated, "—", so a group's sum is blocked (ui-jobs 1368).
+        usd: complete && interestCell ? cellOf(interestCell) : unstated(`Interest on the ${side}`),
         tip: TIPS.interest(side),
         sub,
       });
@@ -588,7 +601,13 @@ function sheetSide({
           usd: cellOf(move),
           tip: TIPS.market(side),
         });
-    }
+    } else if (alike.length === 0)
+      carry.push({
+        key: "market",
+        label: SHEET_WORDS.market,
+        usd: unstated(`Market move on the ${side}`),
+        tip: TIPS.market(side),
+      });
     if (carry.length > 0)
       beforeRow = {
         key: "before",

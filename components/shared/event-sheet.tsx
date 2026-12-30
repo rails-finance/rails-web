@@ -112,6 +112,10 @@ export interface SheetRow {
    *  sums them. Each has the key its own event's row has, so a group counts
    *  an event once. */
   parts?: SheetRow[];
+  /** On a row whose figure is not given ("—"): a group's sum leaves it out and
+   *  says so. `label` is the sum's label with `n` left out, and `info` its
+   *  receipt, where `all` of its rows are. */
+  leftOut?: { label: (label: string, n: number) => string; info: (n: number, all: boolean) => Provenance };
 }
 
 /** One side of the sheet. */

@@ -119,7 +119,17 @@ export const LIDO_TRANSFER_NOTES = note({
   },
 });
 
+const leftOutWords = (n: number) =>
+  n === 1 ? "One that no report rates is left out." : `${n} that no report rates are left out.`;
+
+/** A group's transfers in ETH, where no oracle report rates `n` of them, or `all`. */
+export const groupWorthNote = (n: number, all: boolean): ReceiptNote => ({
+  says: all
+    ? "No oracle report rates these transfers, so their worth in ETH is not given."
+    : `What these transfers were worth in ETH, added together, each at Lido's last oracle report by its block. ${leftOutWords(n)}`,
+});
+
 /** `othersWorth` where no oracle report rates `n` of them. */
 export const othersWorthLeavesOutNote = (n: number): ReceiptNote => ({
-  says: `${LIDO_TRANSFER_NOTES.othersWorth.says} ${n === 1 ? "One that no report rates is" : `${n} that no report rates are`} left out.`,
+  says: `${LIDO_TRANSFER_NOTES.othersWorth.says} ${leftOutWords(n)}`,
 });

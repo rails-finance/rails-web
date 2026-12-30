@@ -15,6 +15,7 @@ import {
   LIDO_STAKE_NOTES as STAKE,
   LIDO_TOTAL_NOTES,
   LIDO_TRANSFER_NOTES,
+  groupWorthNote,
   othersWorthLeavesOutNote,
 } from "./receipt-notes";
 import type { LidoRequestRow, LidoStake, LidoTotals } from "@/lib/lido/stake";
@@ -505,6 +506,23 @@ export function worthUnratedProv(
     summary: `Worth in ETH. Not given: the index holds no oracle report at or before block ${n(first.block)} that rates ${which}.`,
   };
 }
+
+/** What a group's wstETH transfers were worth in ETH, where no oracle report
+ *  rates `unrated` of them, or `all`: then "—". */
+export const groupWorthProv = (
+  unrated: number,
+  all: boolean,
+  read: Pick<LidoHistoryRead, "checkpoint">,
+): Provenance => ({
+  kind: "chain-derived",
+  words: groupWorthNote(unrated, all),
+  pclass: "emitted",
+  contract: { name: "Lido wstETH", address: WSTETH },
+  via: indexVia(read.checkpoint.block),
+  summary: all
+    ? "Worth in ETH across this group. Not given: the index holds no oracle report that rates these transfers."
+    : `Worth in ETH across this group. The total over the transfers an oracle report rates; ${unrated === 1 ? "one more is" : `${n(unrated)} more are`} left out.`,
+});
 
 /** What a transaction's other transfers of one kind moved, summed; `unrated`,
  *  how many the worth leaves out for want of an oracle report. */

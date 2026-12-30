@@ -66,15 +66,34 @@ for (const name of ["sample", "position"]) {
   const sent = history.rows.findIndex((r) => r.token === "wsteth" && r.eth == null);
   if (sent >= 0) {
     const row = history.rows[sent];
-    const stake = { before: null, after: { shares: 1n, eth: 1n, from: { ...HELD, block: row.block } }, tx: [row] };
-    const sheet = lidoSheet({ row, kind: "sent", stake, read: history });
+    const after = { shares: 1n, eth: 1n, from: { ...HELD, block: row.block } };
+    const sheetOf = (r) => lidoSheet({ row: r, kind: "sent", stake: { before: null, after, tx: [r] }, read: history });
+    const sheet = sheetOf(row);
+    const groupRows = (g) =>
+      g.sides[0].rows.map((r) => ({
+        label: r.label,
+        text: r.amount.text,
+        symbol: r.amount.symbol,
+        says: r.amount.info.words.says,
+      }));
     const group = mergeGroupSheet(
       [1, 2].map((n) => ({ id: String(n), number: n, sheet })),
       "Group",
     );
     ownUnrated = {
       rows: sheet.sides[0].rows.map((r) => ({ text: r.amount.text, says: r.amount.info.words.says })),
-      group: group && side(group).rows.map((r) => r.text),
+      group: group && groupRows(group),
+      // One more, which a report rates.
+      withRated: groupRows(
+        mergeGroupSheet(
+          [sheet, sheet, sheetOf({ ...row, logIndex: row.logIndex + 1, eth: "1200000000000000000" })].map((s, i) => ({
+            id: String(i),
+            number: i + 1,
+            sheet: s,
+          })),
+          "Group",
+        ),
+      ),
     };
   }
   unrated ??= {

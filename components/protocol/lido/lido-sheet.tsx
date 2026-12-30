@@ -21,7 +21,7 @@ import {
   type LidoHistoryRow,
   type LidoTransferKind,
 } from "@/lib/lido/history";
-import { othersProv, transferProv, worthUnratedProv } from "@/lib/lido/provenance";
+import { groupWorthProv, othersProv, transferProv, worthUnratedProv } from "@/lib/lido/provenance";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import type { RowStake, StakeAt } from "@/lib/lido/stake-after";
 import { rewardsProv, rowRateProv, sharesAtProv, stakeAtProv } from "@/lib/lido/stake-provenance";
@@ -72,7 +72,7 @@ function movedRows(
     },
   ];
   // The worth of those an oracle report rates, saying how many it leaves out;
-  // "—" where it rates none, which a group's sum passes over.
+  // "—" where it rates none, which a group's sum leaves out and says so.
   const rated = rows.filter((r) => r.eth != null);
   if (row.token === "wsteth" && rated.length > 0) {
     const eth = sum(rated.map((r) => r.eth!));
@@ -80,7 +80,7 @@ function movedRows(
     out.push({
       ...outsideSum,
       key: `worth-${id}`,
-      label: unrated > 0 ? SHEET.worthLeavesOut(unrated) : SHEET.worth,
+      label: unrated > 0 ? SHEET.leavesOut(SHEET.worth, unrated) : SHEET.worth,
       move: { word: `${word}, in ETH`, amount: signed(row, eth), own },
       amount: {
         text: `${signOf(row)}${amountOf(eth)}`,
@@ -92,7 +92,11 @@ function movedRows(
     });
   } else if (row.token === "wsteth")
     out.push({
-      parts: [],
+      ...outsideSum,
+      leftOut: {
+        label: SHEET.leavesOut,
+        info: (n, all) => groupWorthProv(n, all, read),
+      },
       key: `worth-${id}`,
       label: SHEET.worth,
       move: { word: `${word}, in ETH`, amount: 0, own },
@@ -123,7 +127,7 @@ function otherRows(
       ...r,
       key: `others-${r.key}`,
       label: i === 0 ? SHEET.others(r.move!.word, rows.length) : r.label,
-      parts: parts.flatMap((p) => (p[i] && !p[i].parts ? [p[i]] : [])),
+      parts: parts.flatMap((p) => p[i] ?? []),
     }));
   });
 }
