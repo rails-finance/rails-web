@@ -674,7 +674,8 @@ function eventSlots(
 
     case "adjustTrove": {
       const collMoved = Math.abs(collDelta) > COLL_EPS;
-      const debtMoved = Math.abs(debtMove) > DEBT_EPS;
+      // Where the figure is the operation's, any move is said; a net change is only said past the interest in it.
+      const debtMoved = Math.abs(debtMove) > (forkDebtMove(ctx).fromOperation ? 0 : DEBT_EPS);
       const collPhrase = collMoved ? (
         collDelta > 0 ? (
           <>added {collDeltaFig()} of collateral</>

@@ -1570,14 +1570,39 @@ templates:
           The trove's collateral was the same after as before, and borrowing or repayment came to under 0.01 {debt_symbol} net.
       nochange.dust:
         when: |-
-          variant single, debt repaid
+          variant single, debt repaid and no collateral moved
         text: |-
           This adjustment moved no collateral and repaid only {dust} {debt_symbol}, the interest accrued since the last event.
       nochange.none:
         when: |-
-          variant single, nothing repaid
+          variant single, neither side moved
         text: |-
           This adjustment moved no collateral and no debt.
+      nochange.borrowed:
+        when: |-
+          variant single, debt borrowed and no collateral moved
+        text: |-
+          This adjustment moved no collateral and borrowed only {dust} {debt_symbol}.
+      nochange.coll_out:
+        when: |-
+          variant single, collateral withdrawn
+        text: |-
+          This adjustment took out only {run_coll} {coll_symbol}.
+      nochange.coll_in:
+        when: |-
+          variant single, collateral added
+        text: |-
+          This adjustment added only {run_coll} {coll_symbol}.
+      nochange.repaid_too:
+        when: |-
+          variant single, collateral moved and debt repaid
+        text: |-
+          It repaid {dust} {debt_symbol}.
+      nochange.borrowed_too:
+        when: |-
+          variant single, collateral moved and debt borrowed
+        text: |-
+          It borrowed {dust} {debt_symbol}.
       nochange.capped_run:
         when: |-
           variant run, the debt after is the minimum
@@ -1585,28 +1610,46 @@ templates:
           The debt sits at the {min_debt} {debt_symbol} minimum, so each repayment could clear only the interest since the event before.
       nochange.capped:
         when: |-
-          variant single, the debt after is the minimum
+          variant single, nothing borrowed, the debt after is the minimum
         text: |-
           The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the last event.
       nochange.bot:
         when: |-
-          always
+          a run, or a single event that moved no collateral and borrowed nothing
         text: |-
-          Repeated no-change adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nothing.
+          Repeated adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nearly nothing.
     order:
       - nochange.run
       - nochange.run_same
       - nochange.dust
       - nochange.none
+      - nochange.borrowed
+      - nochange.coll_out
+      - nochange.coll_in
+      - nochange.repaid_too
+      - nochange.borrowed_too
       - nochange.capped_run
       - nochange.capped
       - nochange.bot
       - same_block
     groups:
-      happened: [nochange.run, nochange.run_same, nochange.dust, nochange.none, nochange.bot]
+      happened:
+        [
+          nochange.run,
+          nochange.run_same,
+          nochange.dust,
+          nochange.none,
+          nochange.borrowed,
+          nochange.coll_out,
+          nochange.coll_in,
+          nochange.repaid_too,
+          nochange.borrowed_too,
+          nochange.bot,
+        ]
       leaves: [nochange.capped_run, nochange.capped, same_block]
     alternates:
-      - [nochange.dust, nochange.none]
+      - [nochange.dust, nochange.none, nochange.borrowed, nochange.coll_out, nochange.coll_in]
+      - [nochange.repaid_too, nochange.borrowed_too]
 
   - id: liquity2.adjust.small
     title: |-

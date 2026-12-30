@@ -395,13 +395,13 @@ export function eventGasProv(
 
 /** A liquidated neighbour's redistribution that an adjust applied: the
  *  TroveOperation's `_debtIncreaseFromRedist` / `_collIncreaseFromRedist`.
- *  Null on every other operation and where neither leg is above dust. */
+ *  Null on every other operation and where neither leg moved. */
 export function liquityRedistOnAdjust(ctx: LiquityContext): { debt: number; coll: number } | null {
   const op = ctx.troveOperation;
   if (ctx.operation !== "adjustTrove" || !op) return null;
   const debt = Math.max(0, exactDebtRedist(ctx));
   const coll = Math.max(0, exactCollRedist(ctx));
-  return debt >= 0.01 || coll > 1e-9 ? { debt, coll } : null;
+  return debt > 0 || coll > 1e-9 ? { debt, coll } : null;
 }
 
 /** The receipt for one leg of a redistribution an adjust applied. */

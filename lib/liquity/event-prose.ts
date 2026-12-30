@@ -34,9 +34,11 @@ import { liquityBeforeAmounts, liquityEventSafety, liquityWaitingAtLiquidation }
 import {
   exactCollAfter,
   exactCollBefore,
+  exactCollChange,
   exactCollRedist,
   exactDebtAfter,
   exactDebtBefore,
+  exactDebtChange,
   exactDebtRedist,
 } from "@/lib/liquity/utils/interest-calculator";
 import { isLiquityEvent } from "@/lib/shared/types/activity";
@@ -595,30 +597,36 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
       // A liquidated neighbour's redistribution this touch applied.
       const redist = liquityRedistOnAdjust(ctx);
       if (redist) {
-        if (redist.debt >= 0.01) v.redist_debt = redist.debt;
+        if (redist.debt > 0) v.redist_debt = redist.debt;
         if (redist.coll > 1e-9) v.redist_coll = redist.coll;
         const e = { redist_debt: "redist_debt", redist_coll: "redist_coll" } as const;
-        if (redist.debt >= 0.01 && redist.coll > 1e-9) sp.say("redist.both", e);
-        else if (redist.debt >= 0.01) sp.say("redist.debt", e);
+        if (redist.debt > 0 && redist.coll > 1e-9) sp.say("redist.both", e);
+        else if (redist.debt > 0) sp.say("redist.debt", e);
         else sp.say("redist.coll", e);
       }
       break;
     }
     case "liquity2.adjust.no_change": {
       const run = ctx.noChangeRun;
-      const dust = op ? op.debtChangeFromOperation : 0;
-      if (dust < 0) v.dust = Math.abs(dust);
+      const dust = exactDebtChange(ctx);
+      const collMoved = exactCollChange(ctx);
+      if (dust !== 0) v.dust = Math.abs(dust);
       if (run) {
         v.run_count = run.count;
         v.run_what = run.count === 1 ? L1_WORDS.run_what_one : L1_WORDS.run_what_many;
         v.run_when = runWhen(run);
         sp.say("nochange.run");
         sp.say("nochange.run_same");
-      } else if (dust < 0) sp.say("nochange.dust");
+      } else if (collMoved !== 0) {
+        v.run_coll = Math.abs(collMoved);
+        sp.say(collMoved < 0 ? "nochange.coll_out" : "nochange.coll_in");
+        if (dust !== 0) sp.say(dust < 0 ? "nochange.repaid_too" : "nochange.borrowed_too");
+      } else if (dust > 0) sp.say("nochange.borrowed");
+      else if (dust < 0) sp.say("nochange.dust");
       else sp.say("nochange.none");
-      if (Math.abs(stateAfter.debt - LIQUITY_MIN_DEBT) < TROVE_DELTA_EPSILON)
+      if ((run || dust <= 0) && Math.abs(stateAfter.debt - LIQUITY_MIN_DEBT) < TROVE_DELTA_EPSILON)
         sp.say(run ? "nochange.capped_run" : "nochange.capped");
-      sp.say("nochange.bot");
+      if (run || (collMoved === 0 && dust <= 0)) sp.say("nochange.bot");
       break;
     }
     case "liquity2.adjust.small": {
@@ -878,7 +886,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
   const redist = liquityRedistOnAdjust(ctx);
   if (redist) {
     const parts: string[] = [];
-    if (redist.debt >= 0.01) parts.push(`${fmtHeaderMagnitude(redist.debt, debtSym)} ${debtSym}`);
+    if (redist.debt > 0) parts.push(`${fmtHeaderMagnitude(redist.debt, debtSym)} ${debtSym}`);
     if (redist.coll > 1e-9) parts.push(`${fmtHeaderMagnitude(redist.coll, collSym)} ${collSym}`);
     v.redist_l1 = parts.join(` ${L1_WORDS.and} `);
   }

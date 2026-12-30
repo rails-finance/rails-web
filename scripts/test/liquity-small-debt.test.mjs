@@ -10,22 +10,42 @@ import { fmtAccrued, fmtColl, fmtDebt, fmtKept } from "../../lib/liquity/figure-
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+const drawn = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/liquity-small-debt.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8" },
+  ),
+);
+
 test("a sheet states the debt left and the debt taken in at three significant digits", () => {
-  const { debt, collateral } = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [
-        path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
-        "--tsconfig",
-        "tsconfig.json",
-        "scripts/test/liquity-small-debt.render.mjs",
-      ],
-      { cwd: REPO, encoding: "utf8" },
-    ),
-  );
+  const { debt, collateral, words } = drawn.left;
   assert.equal(debt.total, "0.0003");
   assert.equal(debt.rows.redistribution, "0.0072");
   assert.equal(collateral.rows.redistribution, "0.0004");
+  assert.match(words, /0\.0072 BOLD/);
+});
+
+test("a move too small for a row keeps its before and after, and nothing says the side did not change", () => {
+  for (const [name, says] of [
+    ["repaid", /moved no collateral and repaid only 0\.003 BOLD/],
+    ["borrowed", /moved no collateral and borrowed only 0\.003 BOLD/],
+    ["out", /took out only 0\.004 WETH ?\. It repaid 0\.003 BOLD/],
+  ]) {
+    const { debt, collateral, words } = drawn[name];
+    assert.deepEqual(debt, { rows: {}, before: "100.5", total: "100.5", untouched: "After this event" }, name);
+    assert.equal(collateral.untouched, name === "out" ? "After this event" : null, name);
+    assert.match(words, says);
+    assert.doesNotMatch(words, /no debt|no-change/, name);
+  }
+  const { debt, words } = drawn.none;
+  assert.equal(debt.untouched, null);
+  assert.match(words, /moved no collateral and no debt/);
 });
 
 test("the cards' formats print 0 for zero alone", () => {

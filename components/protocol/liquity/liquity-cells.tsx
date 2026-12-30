@@ -26,6 +26,7 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import {
+  exactCollChange,
   exactCollRedist,
   exactDebtAfter,
   exactDebtChange,
@@ -1139,11 +1140,17 @@ export function useLiquityCells({
           tip: TIP.collMarket,
         });
     }
-    // A group of small adjustments with no row for its move: the total says it
-    // is unchanged only where the page compared it and it is.
+    // A move too small for a row, one event's or a group's: the total says the
+    // side is unchanged only where it is.
     const run = ctx.noChangeRun;
-    const collUntouched = run && run.collNet !== 0 ? SHEET_WORDS.after : undefined;
-    const debtUntouched = run && run.totalDebtChange !== 0 ? SHEET_WORDS.after : undefined;
+    const collUntouched = (run ? run.collNet !== 0 : exactCollChange(ctx) !== 0 || exactCollRedist(ctx) !== 0)
+      ? SHEET_WORDS.after
+      : undefined;
+    const debtUntouched = (
+      run ? run.totalDebtChange !== 0 : exactDebtChange(ctx) !== 0 || exactDebtRedist(ctx) !== 0 || upfrontFee !== 0
+    )
+      ? SHEET_WORDS.after
+      : undefined;
     const collSide: EventSheet["sides"][number] = {
       side: "collateral",
       icons: [collSym],

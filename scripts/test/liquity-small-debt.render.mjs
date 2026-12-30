@@ -2,7 +2,8 @@
 // V2 adjustment with made-up amounts under 0.01. It had 100.5 BOLD of debt, took
 // in 0.0072 BOLD and 0.0004 WETH from another Trove's liquidation, and repaid all
 // but 0.0003 BOLD. The served numbers round to 0.01, 0.0004 and 0, as the api's do.
-// Prints the debt and collateral sides of its sheet, and its explanation's debt.
+// The other events move under 0.01 BOLD or WETH, or nothing. Prints each one's
+// debt and collateral sides, and its explanation.
 import * as React from "react";
 import { readFileSync } from "node:fs";
 import Module, { createRequire } from "node:module";
@@ -18,36 +19,65 @@ const { PageFixtureProvider } = await import("@/components/shared/page-fixture")
 const { useLiquityEventProse } = await import("@/components/protocol/liquity/event-prose-render");
 const { useLiquityCells } = await import("@/components/protocol/liquity/liquity-cells");
 
+const { ProseSentenceText } = await import("@/components/protocol/liquity/event-prose-render");
+
 const sample = new URL("../fixtures/liquity-v2-trove-page/redemptions.json", import.meta.url);
-const [event, previousEvent] = JSON.parse(readFileSync(sample, "utf8")).timeline.events;
-const ctx = event.context.data;
+const saved = readFileSync(sample, "utf8");
 const put = (at, key, wei, served) => {
   at[key] = served;
   at.raw[key] = wei;
 };
-put(ctx.stateBefore, "debt", "100500000000000000000", 100.5);
-put(previousEvent.context.data.stateAfter, "debt", "100500000000000000000", 100.5);
-put(ctx.stateAfter, "debt", "300000000000000", 0);
-const op = ctx.troveOperation;
-put(op, "debtIncreaseFromRedist", "7200000000000000", 0.01);
-put(op, "collIncreaseFromRedist", "400000000000000", 0.0004);
-put(op, "debtChangeFromOperation", "-100506900000000000000", -100.51);
-
-let cells;
-const Probe = () => {
-  const prose = useLiquityEventProse(event, previousEvent, undefined);
-  cells = useLiquityCells({ ctx, txHash: event.txHash, blockNumber: event.blockNumber, prose, previousEvent });
-  return null;
-};
-renderToStaticMarkup(h(PageFixtureProvider, { value: { name: "small" } }, h(Probe)));
-const row = (r) => [r.key, r.amount.text];
-console.log(
-  JSON.stringify(
-    Object.fromEntries(
+/** The sample's adjustment with 100.5 BOLD before it, and these amounts in wei. */
+function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl = "0" }) {
+  const [event, previousEvent] = JSON.parse(saved).timeline.events;
+  const ctx = event.context.data;
+  const served = (wei, places) => Number((Number(wei) / 1e18).toFixed(places));
+  put(ctx.stateBefore, "debt", "100500000000000000000", 100.5);
+  put(previousEvent.context.data.stateAfter, "debt", "100500000000000000000", 100.5);
+  put(ctx.stateAfter, "debt", debtAfter, served(debtAfter, 2));
+  const op = ctx.troveOperation;
+  put(op, "debtIncreaseFromRedist", redistDebt, served(redistDebt, 2));
+  put(op, "collIncreaseFromRedist", redistColl, served(redistColl, 4));
+  put(op, "debtChangeFromOperation", debt, served(debt, 2));
+  put(op, "collChangeFromOperation", coll, served(coll, 4));
+  let cells;
+  let words;
+  const Probe = () => {
+    const prose = useLiquityEventProse(event, previousEvent, undefined);
+    cells = useLiquityCells({ ctx, txHash: event.txHash, blockNumber: event.blockNumber, prose, previousEvent });
+    words = prose.L4.map((s, i) => h(ProseSentenceText, { key: i, s, ctx, coords: {}, eventId: event.id }));
+    return null;
+  };
+  const page = (child) => renderToStaticMarkup(h(PageFixtureProvider, { value: { name: "small" } }, child));
+  page(h(Probe));
+  return {
+    words: page(words)
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " "),
+    ...Object.fromEntries(
       cells.sheet.sides.map((s) => [
         s.side,
-        { rows: Object.fromEntries(s.rows.map(row)), before: s.before?.amount.text ?? null, total: s.totalAmount.text },
+        {
+          rows: Object.fromEntries(s.rows.map((r) => [r.key, r.amount.text])),
+          before: s.before?.amount.text ?? null,
+          total: s.totalAmount.text,
+          untouched: s.untouched ?? null,
+        },
       ]),
     ),
-  ),
+  };
+}
+console.log(
+  JSON.stringify({
+    left: draw({
+      debtAfter: "300000000000000",
+      debt: "-100506900000000000000",
+      redistDebt: "7200000000000000",
+      redistColl: "400000000000000",
+    }),
+    repaid: draw({ debtAfter: "100497000000000000000", debt: "-3000000000000000" }),
+    borrowed: draw({ debtAfter: "100503000000000000000", debt: "3000000000000000" }),
+    out: draw({ debtAfter: "100497000000000000000", debt: "-3000000000000000", coll: "-4000000000000000" }),
+    none: draw({ debtAfter: "100500000000000000000" }),
+  }),
 );
