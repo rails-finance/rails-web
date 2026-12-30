@@ -63,9 +63,10 @@ for (const [name, browser] of [
       const row = page.locator("[data-wallet-trades-row=cow]");
       const drawn = await row.evaluate((tr) => {
         const shown = (el) => Boolean(el) && el.getClientRects().length > 0;
+        // The cell's last child: its first is the link's cover, which has the cell's box.
         const left = (el) => {
           const words = document.createRange();
-          words.selectNodeContents(el);
+          words.selectNode(el.lastChild);
           return words.getBoundingClientRect().left;
         };
         const [lead, name, count] = tr.children;
@@ -76,7 +77,7 @@ for (const [name, browser] of [
           leadPlain: lead.hasAttribute("data-lead-plain"),
           mark: shown(name.querySelector(".dt-lead-mark")),
           count: count.textContent,
-          lefts: [name.querySelector(".dt-lead-mark"), count].map((el) => Math.round(left(el))),
+          lefts: [name, count].map((el) => Math.round(left(el))),
           link: tr.querySelector("[data-row-link]").getAttribute("aria-label"),
         };
       });
