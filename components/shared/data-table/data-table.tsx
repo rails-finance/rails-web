@@ -411,16 +411,22 @@ function RowCover({ href }: { href: string }) {
 
 /** A picture in a row that stands over its cell's cover, with no press of its
  *  own: a press on it opens the row's page, and the titles inside it still show
- *  on hover. `label` is read out in the pictures' place. */
-export function DataTableRowPicture({ label, children }: { label: string; children: ReactNode }) {
+ *  on hover. `label` is read out in the pictures' place; without it they are
+ *  silent. */
+export function DataTableRowPicture({ label, children }: { label?: string; children: ReactNode }) {
   const href = useContext(RowHref);
   if (!href) return children;
-  return (
+  const link = (
+    <ListLink href={href} tabIndex={-1} aria-hidden data-row-cover="" className="inline-flex">
+      {children}
+    </ListLink>
+  );
+  return label ? (
     <span role="img" aria-label={label} className="inline-flex">
-      <ListLink href={href} tabIndex={-1} aria-hidden data-row-cover="" className="inline-flex">
-        {children}
-      </ListLink>
+      {link}
     </span>
+  ) : (
+    link
   );
 }
 

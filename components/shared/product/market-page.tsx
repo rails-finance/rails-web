@@ -38,6 +38,7 @@ import {
   DataTableHead,
   DataTableHeader,
   DataTableRow,
+  DataTableRowPicture,
   DataTableRowLink,
 } from "@/components/shared/data-table/data-table";
 import type {
@@ -105,7 +106,9 @@ function Row({ r, t }: { r: ReserveRowModel; t: ReserveTableModel }) {
       <DataTableRow data-reserve-row={r.key} href={r.href} {...r.hooks}>
         <DataTableCell rowHeader>
           <div className="flex items-center gap-3">
-            <TokenChipIcon symbol={r.asset.symbol} address={r.asset.address} size={36} filterable={false} />
+            <DataTableRowPicture label={r.asset.symbol}>
+              <TokenChipIcon symbol={r.asset.symbol} address={r.asset.address} size={36} filterable={false} />
+            </DataTableRowPicture>
             <div className="min-w-0 flex-1 leading-snug">
               <div className="flex flex-wrap items-center gap-x-1.5 text-[14px] font-medium text-foreground">
                 {r.href ? (

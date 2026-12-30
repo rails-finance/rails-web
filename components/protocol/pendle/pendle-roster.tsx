@@ -57,6 +57,7 @@ import {
   DataTableHead,
   DataTableHeader,
   DataTableRow,
+  DataTableRowPicture,
   DataTableRowLink,
   type DataTableDir,
 } from "@/components/shared/data-table/data-table";
@@ -606,7 +607,9 @@ function Row({ m, block, at }: { m: PendleRosterEntry; block: number; at: number
       >
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:flex-nowrap">
           <span className="shrink-0" data-prov-exempt>
-            <PendleTokenIcon kind="pt" tokens={t} size={28} />
+            <DataTableRowPicture label={t.yieldToken.symbol ?? undefined}>
+              <PendleTokenIcon kind="pt" tokens={t} size={28} />
+            </DataTableRowPicture>
           </span>
           <DataTableRowLink
             href={href}

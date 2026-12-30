@@ -2934,22 +2934,23 @@ table.dt > tbody > tr:has(+ tr[data-returned]) > :is(td, th) {
   animation: dt-returned-line 1s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  table.dt > tbody > tr[data-returned] > *::before,
-  table.dt-stacked > tbody > tr[data-returned]::before {
-    animation: none;
-    background-color: var(--surface-row-hover);
-  }
-  table.dt > tbody > tr,
-  table.dt > tbody > tr > *,
-  table.dt > tbody > tr::before,
-  table.dt > tbody > tr > *::before {
-    transition: none;
-  }
   table.dt > tbody > tr[data-returned],
   table.dt > tbody > tr[data-returned] > *,
+  table.dt > tbody > tr[data-returned]::before,
+  table.dt > tbody > tr[data-returned] > *::before,
   table.dt > tbody > tr:has(+ tr[data-returned]),
   table.dt > tbody > tr:has(+ tr[data-returned]) > :is(td, th) {
     animation: none;
+    transition: none;
+  }
+  table.dt > tbody > tr[data-returned=""] > *::before,
+  table.dt-stacked > tbody > tr[data-returned=""]::before {
+    background-color: var(--surface-row-hover);
+  }
+  table.dt > tbody > tr[data-returned=""],
+  table.dt > tbody > tr[data-returned=""] > *,
+  table.dt > tbody > tr:has(+ tr[data-returned=""]),
+  table.dt > tbody > tr:has(+ tr[data-returned=""]) > :is(td, th) {
     border-bottom-color: transparent;
   }
 }

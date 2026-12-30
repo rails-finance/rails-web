@@ -6,7 +6,7 @@
 
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
-import { DATA_TABLE_PILL } from "@/components/shared/data-table/data-table";
+import { DATA_TABLE_PILL, DataTableRowPicture } from "@/components/shared/data-table/data-table";
 
 export interface PairToken {
   symbol: string;
@@ -33,18 +33,20 @@ export function TokenPairIcons({
 }) {
   return (
     <span className={`flex shrink-0 items-center ${fixed ? "w-[62px]" : ""}`} aria-hidden data-prov-exempt="">
-      <span className={second || protocol ? RING : "rounded-full"}>
-        <TokenChipIcon symbol={first.symbol} address={first.address} size={36} filterable={false} untitled />
-      </span>
-      {second ? (
-        <span className={UNDER}>
-          <TokenChipIcon symbol={second.symbol} address={second.address} size={36} filterable={false} untitled />
+      <DataTableRowPicture>
+        <span className={second || protocol ? RING : "rounded-full"}>
+          <TokenChipIcon symbol={first.symbol} address={first.address} size={36} filterable={false} untitled />
         </span>
-      ) : protocol ? (
-        <span className={`${UNDER} flex h-9 w-9 items-center justify-center ${DATA_TABLE_PILL} rounded-full!`}>
-          <ProtocolIcon id={protocol} className="h-5 w-5 shrink-0" />
-        </span>
-      ) : null}
+        {second ? (
+          <span className={UNDER}>
+            <TokenChipIcon symbol={second.symbol} address={second.address} size={36} filterable={false} untitled />
+          </span>
+        ) : protocol ? (
+          <span className={`${UNDER} flex h-9 w-9 items-center justify-center ${DATA_TABLE_PILL} rounded-full!`}>
+            <ProtocolIcon id={protocol} className="h-5 w-5 shrink-0" />
+          </span>
+        ) : null}
+      </DataTableRowPicture>
     </span>
   );
 }

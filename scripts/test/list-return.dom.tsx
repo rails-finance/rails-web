@@ -53,6 +53,8 @@ const probe = {
   gone: "",
   /** Whether each row holds an asset, whose icon is drawn. */
   holds: false,
+  /** Whether two tables with no name follow. */
+  unnamed: false,
   /** From each frame since the list was drawn: its tables' sideways places. */
   frames: [] as number[],
   open: (href: string) => {
@@ -118,6 +120,18 @@ function Lists() {
           ))}
         </DataTableBody>
       </DataTable>
+      {probe.unnamed &&
+        ["a", "b"].map((k) => (
+          <DataTable key={k} tableClassName="min-w-[1024px]" data-unnamed={k}>
+            <DataTableBody>
+              <DataTableRow href={`/${k}`}>
+                <DataTableCell rowHeader>
+                  <DataTableRowLink href={`/${k}`}>{k}</DataTableRowLink>
+                </DataTableCell>
+              </DataTableRow>
+            </DataTableBody>
+          </DataTable>
+        ))}
     </main>
   );
 }
