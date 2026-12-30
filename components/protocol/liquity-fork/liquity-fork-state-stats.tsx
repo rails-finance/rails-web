@@ -36,6 +36,7 @@ import {
 import { exactAbs, formatExact } from "@/lib/utils/format";
 import { forkAmount, forkCollAmount, forkDebtMove, forkRedistArrival } from "@/lib/shared/liquity-fork-ops";
 import { AmountText } from "@/components/shared/amount-text";
+import { FORK_EVENT_NOTES } from "@/lib/shared/liquity-fork-notes";
 import { faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { L2_WORDS } from "@/lib/liquity/event-templates";
@@ -162,8 +163,19 @@ export function liquityForkStateFigures(ctx: LiquityForkEventContext): LiquityFo
   return out;
 }
 
+const debtFaceProv = (...a: Parameters<typeof faceUsdProv>): Provenance => ({
+  ...faceUsdProv(...a),
+  words: FORK_EVENT_NOTES.owedUsd,
+});
+
 /** A percentage cell's before → after, where the two differ. */
-function pctTransition(before: number, after: number, beforeProv: Provenance, what: string): ChainTruthTransition {
+function pctTransition(
+  before: number,
+  after: number,
+  beforeProv: Provenance,
+  what: string,
+  atPrice = false,
+): ChainTruthTransition {
   const change = after - before;
   const sign = change >= 0 ? "+" : "−";
   const changeText = `${sign}${Math.abs(change).toFixed(2)}%`;
@@ -175,8 +187,13 @@ function pctTransition(before: number, after: number, beforeProv: Provenance, wh
     changeExact: `${sign}${Math.abs(change)}%`,
     changeProv: {
       kind: "derived",
+      words: atPrice ? FORK_EVENT_NOTES.changeAtPrice : FORK_EVENT_NOTES.change,
       summary: `${what} change at this event, in percentage points. The figure after minus the figure before.`,
       formula: "after − before",
+      inputs: [
+        { label: "after", value: `${after}%`, kind: "derived" },
+        { label: "before", value: `${before}%`, kind: "derived" },
+      ],
     },
   };
 }
@@ -257,6 +274,7 @@ export function liquityForkStateStats(
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: FORK_EVENT_NOTES.delegateFee,
           summary: "Management fee after this change. As the batch logged it.",
           via: "BatchUpdated log · _annualManagementFee · ÷10^16",
           inputs: [{ label: "fee", value: `${br.managementFee}%`, kind: "chain", pclass: "emitted" }],
@@ -269,6 +287,7 @@ export function liquityForkStateStats(
                 {
                   kind: "chain",
                   pclass: "emitted",
+                  words: FORK_EVENT_NOTES.delegateFeeLast,
                   summary: "Management fee before this change. From the batch's previous update.",
                   via: "the batch's previous BatchUpdated log · _annualManagementFee · ÷10^16",
                   inputs: [{ label: "fee", value: `${before}%`, kind: "chain", pclass: "emitted" }],
@@ -438,12 +457,12 @@ export function liquityForkStateStats(
     // The debt's USD at its $1 face, as the cell's ledger counts it.
     ...(Number(ctx.debtAfter) > 0
       ? {
-          usd: { value: Number(ctx.debtAfter), prov: faceUsdProv(debtSymbol, Number(ctx.debtAfter), "after") },
+          usd: { value: Number(ctx.debtAfter), prov: debtFaceProv(debtSymbol, Number(ctx.debtAfter), "after") },
           ...(Number(ctx.debtBefore) > 0
             ? {
                 usdBefore: {
                   value: Number(ctx.debtBefore),
-                  prov: faceUsdProv(debtSymbol, Number(ctx.debtBefore), "before"),
+                  prov: debtFaceProv(debtSymbol, Number(ctx.debtBefore), "before"),
                 },
               }
             : {}),
@@ -477,6 +496,7 @@ export function liquityForkStateStats(
                 which: "before",
               }),
               terms.ratio,
+              true,
             ),
           }
         : {}),

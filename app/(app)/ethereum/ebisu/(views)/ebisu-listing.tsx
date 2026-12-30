@@ -9,6 +9,7 @@
 // The count names the Status choice ("open Troves"); the in-memory tier draws
 // the listing's noun, so the noun follows the filters (ui-jobs 805).
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { useState } from "react";
 import type { EbisuTroveSummary } from "@/lib/sources/api/ebisu-troves";
 import { fetchEbisuTroves } from "@/lib/api/fetch-ebisu-troves";
@@ -48,33 +49,36 @@ export function EbisuListing({
       ).noun,
   );
   return (
-    <ChainTruthListingPage<EbisuTroveSummary, EbisuListFilters>
-      title="Ebisu Troves"
-      noun={noun}
-      onFilters={(f) => setNoun(troveCountLine(f).noun)}
-      basePath="/ethereum/ebisu"
-      defaults={EBISU_LIST_DEFAULTS}
-      sortOptions={EBISU_SORT_OPTIONS}
-      searchPlaceholder="Trove id, collateral, address or ENS"
-      table={EBISU_POSITIONS_TABLE}
-      walletSearch="ebisu"
-      hrefFor={(t) => `/ethereum/ebisu/${t.collateralType}/${t.id}`}
-      keyFor={(t) => `${t.collateralType}-${t.id}`}
-      strategy={memoryStrategy<EbisuTroveSummary, EbisuListFilters>({
-        fetchAll: () =>
-          fetchEbisuTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true, stored: true }).then(
-            (r) => r.data,
-          ),
-        dimensions: ebisuListDimensions,
-        apply: EBISU_APPLY,
-        // A searched ENS name narrows to its owner (ui-jobs 906).
-        ownerSearch: true,
-      })}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-      initialEnsOwner={initialEnsOwner}
-    />
+    <>
+      <ChainTruthListingPage<EbisuTroveSummary, EbisuListFilters>
+        title="Ebisu Troves"
+        noun={noun}
+        onFilters={(f) => setNoun(troveCountLine(f).noun)}
+        basePath="/ethereum/ebisu"
+        defaults={EBISU_LIST_DEFAULTS}
+        sortOptions={EBISU_SORT_OPTIONS}
+        searchPlaceholder="Trove id, collateral, address or ENS"
+        table={EBISU_POSITIONS_TABLE}
+        walletSearch="ebisu"
+        hrefFor={(t) => `/ethereum/ebisu/${t.collateralType}/${t.id}`}
+        keyFor={(t) => `${t.collateralType}-${t.id}`}
+        strategy={memoryStrategy<EbisuTroveSummary, EbisuListFilters>({
+          fetchAll: () =>
+            fetchEbisuTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true, stored: true }).then(
+              (r) => r.data,
+            ),
+          dimensions: ebisuListDimensions,
+          apply: EBISU_APPLY,
+          // A searched ENS name narrows to its owner (ui-jobs 906).
+          ownerSearch: true,
+        })}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+        initialEnsOwner={initialEnsOwner}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

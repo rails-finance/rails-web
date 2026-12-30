@@ -23,7 +23,8 @@
 
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
+import { FORK_EVENT_NOTES, liquityForkEventNotes, liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
 import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { exactAbs, numberText } from "@/lib/utils/format";
@@ -151,13 +152,29 @@ const pts = (a: number) => `${a.toFixed(2)} pts`;
 const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (ratio: number) => `${+(ratio * 100).toFixed(1)}%`;
 
-function sinceProv(what: string, formula: string): Provenance {
+/** A change's receipt, over the figure either side of it. */
+function sinceProv(what: string, words: ReceiptNote, before: string, after: string): Provenance {
   return {
     kind: "derived",
+    words,
     summary: `${what}. The figure after this event less the figure before it.`,
-    formula,
+    formula: "after − before",
+    inputs: [
+      { label: "after", value: after, kind: "derived" },
+      { label: "before", value: before, kind: "derived" },
+    ],
   };
 }
+
+/** A figure's receipt with its words before it. */
+const withWords = <T extends { info: Provenance }>(cell: T, words: ReceiptNote): T => ({
+  ...cell,
+  info: { ...cell.info, words },
+});
+const debtFaceProv = (...a: Parameters<typeof faceUsdProv>): Provenance => ({
+  ...faceUsdProv(...a),
+  words: FORK_EVENT_NOTES.owedUsd,
+});
 
 /** The collateral's amount at the branch's price, named at the event's block
  *  (ui-jobs 743). */
@@ -177,6 +194,7 @@ export function forkTotals(ctx: LiquityForkEventContext, debtSym: string, block?
   const { price } = liquityForkStateFigures(ctx);
   const none: Provenance = {
     kind: "derived",
+    words: FORK_EVENT_NOTES.noneHeld,
     summary: `Collateral after this event, in USD. The Trove holds no ${collSym} after it.`,
     inputs: [{ label: "collateral", value: `0 ${collSym}`, kind: "chain", note: "after" }],
   };
@@ -185,12 +203,15 @@ export function forkTotals(ctx: LiquityForkEventContext, debtSym: string, block?
       coll === 0
         ? { text: "$0", cents: 0, info: none }
         : price != null
-          ? priceCell("Collateral after this event, in USD", collPriced(collSym, coll, price, block), FORK_O)
+          ? withWords(
+              priceCell("Collateral after this event, in USD", collPriced(collSym, coll, price, block), FORK_O),
+              FORK_EVENT_NOTES.heldUsd,
+            )
           : null,
     debt: {
       text: debt > 0 ? faceParts(debt).text : "$0",
       cents: faceParts(debt).cents,
-      info: faceUsdProv(debtSym, debt, "after"),
+      info: debtFaceProv(debtSym, debt, "after"),
     },
   };
 }
@@ -212,6 +233,8 @@ export function liquityForkSheet({
   return sheetOnRead(() => {
     const collSym = ctx.collateralSymbol;
     const debtSym = debtSymbol;
+    const notes = liquityForkEventNotes(debtSym, terms);
+    const live = liquityForkNotes(terms);
     const f = liquityForkStateFigures(ctx);
     const price = f.price;
     const collAt = (amount: number) => collPriced(collSym, amount, price, coords.blockNumber);
@@ -263,6 +286,7 @@ export function liquityForkSheet({
     const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
     const debtMoveUsdProv = (moved: number, redistributed = false): Provenance => ({
       kind: "derived",
+      words: notes.inDollars,
       summary: `Debt (${debtSym}) ${redistributed ? "redistributed to this Trove" : "this event moved"}, in US dollars. The debt at its $1 face.`,
       formula: `${debtSym} moved × $1`,
       inputs: faceRows(debtSym, moved, { label: `${debtSym} moved`, kind: "derived" }),
@@ -281,7 +305,13 @@ export function liquityForkSheet({
           info: collDeltaProv,
           value: exactAbs(forkCollMoveExact(ctx), opColl),
         },
-        usd: price != null ? priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O) : undefined,
+        usd:
+          price != null
+            ? withWords(
+                priceCell(`${collSym} this event moved, in USD`, collAt(opColl), FORK_O),
+                FORK_EVENT_NOTES.heldUsdMoved,
+              )
+            : undefined,
         tip: TIP.collEvent,
       });
     if (redistColl > 0)
@@ -295,7 +325,13 @@ export function liquityForkSheet({
           info: provs.redistProv?.(coords, { leg: "coll", amount: redist!.collText }) ?? collDeltaProv,
           value: exactAbs(redist!.collText),
         },
-        usd: price != null ? priceCell(`${collSym} redistributed, in USD`, collAt(redistColl), FORK_O) : undefined,
+        usd:
+          price != null
+            ? withWords(
+                priceCell(`${collSym} redistributed, in USD`, collAt(redistColl), FORK_O),
+                FORK_EVENT_NOTES.heldUsdPassed,
+              )
+            : undefined,
         tip: TIP.collRedist,
       });
 
@@ -333,7 +369,10 @@ export function liquityForkSheet({
               },
               usd:
                 price != null
-                  ? priceCell("Collateral before this event, in USD", collAt(collBefore), FORK_O)
+                  ? withWords(
+                      priceCell("Collateral before this event, in USD", collAt(collBefore), FORK_O),
+                      FORK_EVENT_NOTES.heldUsdBefore,
+                    )
                   : undefined,
               tip: TIP.collBefore,
             }
@@ -382,6 +421,7 @@ export function liquityForkSheet({
           ...faceParts(upfrontFee),
           info: {
             kind: "derived",
+            words: notes.inDollars,
             summary: `Upfront Borrowing Fee (${debtSym}) added to the debt by this event, in US dollars. The debt at its $1 face.`,
             formula: "upfront fee × $1",
             inputs: faceRows(debtSym, upfrontFee, { label: "upfront fee" }),
@@ -419,6 +459,7 @@ export function liquityForkSheet({
     const debtBeforeEvent = debtBefore + (accrualProv ? accrued : 0);
     const debtBeforeEventProv: Provenance = {
       kind: "derived",
+      words: accrualProv ? notes.owedJustBefore : notes.owedLast,
       summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${noun} accrued since.`,
       formula: accrualProv ? "debt at the previous event + accrual" : "debt at the previous event",
       inputs: [
@@ -431,12 +472,14 @@ export function liquityForkSheet({
     // The interest's and the debt before's dollars at the $1 face, each under its own receipt.
     const accrualUsdProv: Provenance = {
       kind: "derived",
+      words: notes.inDollars,
       summary: `${noun === "interest" ? "Interest" : "Interest and batch fees"} accrued since the Trove's last change, in US dollars. The debt at its $1 face.`,
       formula: `${noun} × $1`,
       inputs: faceRows(debtSym, accrued, { label: noun, kind: "derived" }),
     };
     const debtBeforeEventUsdProv: Provenance = {
       kind: "derived",
+      words: notes.inDollars,
       summary: `Debt (${debtSym}) immediately before this event, in US dollars. The debt at its $1 face.`,
       formula: "debt × $1",
       inputs: faceRows(debtSym, debtBeforeEvent, { label: "debt", note: "before this event", kind: "derived" }),
@@ -453,7 +496,7 @@ export function liquityForkSheet({
           info: debtBeforeProv,
           value: exactAbs(ctx.debtBefore),
         },
-        usd: { ...faceParts(debtBefore), info: faceUsdProv(debtSym, debtBefore, "before") },
+        usd: { ...faceParts(debtBefore), info: debtFaceProv(debtSym, debtBefore, "before") },
         tip: TIP.debtLast,
       });
       if (accrualProv)
@@ -546,7 +589,9 @@ export function liquityForkSheet({
               terms.ltv
                 ? "LTV change in percentage points, both LTVs at this block's price"
                 : `${terms.ratio} change in percentage points, both ratios at this block's price`,
-              "after − before",
+              notes.changeAtPrice,
+              forkCrText(ratioBefore),
+              forkCrText(ratioAfter),
             ),
           }
         : null;
@@ -577,6 +622,7 @@ export function liquityForkSheet({
       mcr != null && terms.ltv
         ? {
             kind: "chain-derived",
+            words: notes.liquidationPrice,
             summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV, ${fmtLtv(100 / mcr, 2)}. The debt divided by the collateral times the Max LTV, after this event.`,
             formula: LTV_LIQUIDATION_PRICE_FORMULA,
             inputs: [
@@ -589,6 +635,7 @@ export function liquityForkSheet({
         : mcr != null
           ? {
               kind: "chain-derived",
+              words: notes.liquidationPrice,
               summary: `The ${collSym} price at which this Trove's ${terms.ratioText} meets the branch's ${terms.limitText}, ${pct(mcr)}. The debt times the ${terms.limitShort}, divided by the collateral, after this event.`,
               formula: "debt × minimum ratio ÷ collateral",
               inputs: [
@@ -616,7 +663,9 @@ export function liquityForkSheet({
                 terms.ltv
                   ? "Liquidation price change, at this event's Max LTV"
                   : "Liquidation price change, at this event's minimum ratio",
-                "after − before",
+                notes.change,
+                usd2(liqPrev),
+                usd2(liqAfter),
               ),
             }
           : null,
@@ -639,15 +688,21 @@ export function liquityForkSheet({
         !isClose && f.rate != null && f.rateBefore != null && Math.abs(f.rate - f.rateBefore) > 1e-9
           ? {
               text: changeText(f.rate - f.rateBefore, pts),
-              info: provs.rateBeforeProv(coords, { rate: String(f.rateBefore) }),
+              info: sinceProv(
+                "Interest rate change in percentage points",
+                notes.change,
+                `${f.rateBefore}%`,
+                `${f.rate}%`,
+              ),
             }
           : null,
     };
     const limits: SheetStat[] = [rateRow];
 
-    const paramProv = (what: string, ratio: number): Provenance => ({
+    const paramProv = (what: string, ratio: number, words: ReceiptNote): Provenance => ({
       kind: "chain",
       pclass: "state",
+      words,
       summary: `The ${collSym} branch's ${what}: ${pct(ratio)}. A constant the branch's contracts were deployed with.`,
       contract: branch?.constants,
     });
@@ -663,6 +718,7 @@ export function liquityForkSheet({
                     text: fmtLtv(100 / mcr, 2),
                     info: {
                       kind: "derived",
+                      words: notes.maxLtv,
                       summary: `The ${collSym} branch's Max LTV: ${fmtLtv(100 / mcr, 2)}. 1 ÷ the branch's minimum collateral ratio (MCR), a constant its contracts were deployed with.`,
                       formula: "1 ÷ MCR",
                       inputs: [
@@ -681,13 +737,16 @@ export function liquityForkSheet({
                   key: "minimum-ratio",
                   label: terms.limit,
                   tip: TIP.minimumRatio,
-                  value: { text: pct(mcr), info: paramProv("minimum collateral ratio (MCR)", mcr) },
+                  value: { text: pct(mcr), info: paramProv("minimum collateral ratio (MCR)", mcr, notes.minimumRatio) },
                 },
             {
               key: "critical-ratio",
               label: terms.ccr,
               tip: TIP.criticalRatio,
-              value: { text: pct(branch.ccr), info: paramProv("critical collateral ratio (CCR)", branch.ccr) },
+              value: {
+                text: pct(branch.ccr),
+                info: paramProv("critical collateral ratio (CCR)", branch.ccr, live.criticalRatio),
+              },
             },
           ]
         : [];

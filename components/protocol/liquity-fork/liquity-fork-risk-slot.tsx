@@ -8,6 +8,7 @@
 // figure keeps its receipt. A zombie Trove sits outside the redemption queue
 // and carries one Redemption row instead.
 
+import { liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
 import type { ReactNode } from "react";
 import type { PositionPanelColumns, PositionPanelRow } from "@/components/shared/position-card";
 import { forkLiveVocab, FORK_DEBT_SYMBOL, forkReadBy } from "@/lib/shared/liquity-fork-live-provenance";
@@ -39,6 +40,7 @@ export function liquityForkPanelColumns(
   const debtSym = FORK_DEBT_SYMBOL[chain.protocol] ?? "";
   const vocab = forkLiveVocab(chain.protocol, forkReadBy(chain));
   const terms = liquityFamilyTerms(chain.protocol);
+  const notes = liquityForkNotes(terms);
   const left: PositionPanelRow[] = [];
   const right: PositionPanelRow[] = [];
 
@@ -100,6 +102,7 @@ export function liquityForkPanelColumns(
   if (annualCost > 0) {
     const costsProv: Provenance = {
       kind: "derived",
+      words: feePct > 0 ? notes.yearlyInterestDelegated : notes.yearlyInterest,
       summary:
         feePct > 0
           ? "Estimated cost per year. The recorded debt times the annual interest rate plus the delegate's management fee rate. It is a year's cost at today's rates; the rates can change."
@@ -169,6 +172,7 @@ function roomToBorrow(chain: LiquityForkTroveChainResponse): { room: number; inf
   const room = Math.max(0, (chain.entireColl * chain.priceUsd) / chain.mcr - chain.entireDebt);
   const roomProv: Provenance = {
     kind: "derived",
+    words: liquityForkNotes(terms).room,
     summary: terms.ltv
       ? `Room to borrow. The further ${debtSym} debt this Trove could carry before its LTV reaches the ${chain.symbol} branch's ${fmtLtv(100 / chain.mcr, 2)} Max LTV, at today's price: the collateral's worth times the Max LTV (1 ÷ MCR), less the debt.`
       : `Room to borrow. The further ${debtSym} debt this Trove could carry before its ${terms.ratioText} reaches the ${chain.symbol} branch's ${pct(chain.mcr)} ${terms.limitText}, at today's price: the collateral's worth divided by the MCR, less the debt.`,

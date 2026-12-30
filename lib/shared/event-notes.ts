@@ -29,6 +29,7 @@ export const EVENT_NOUNS = {
     pricedBy: "Liquity",
     owedIncludes: "A borrowing fee the event charged is in it.",
   },
+  liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
 } satisfies Record<string, EventNouns>;
 
 const says = (...sentences: (string | undefined)[]): ReceiptNote => ({ says: sentences.filter(Boolean).join(" ") });

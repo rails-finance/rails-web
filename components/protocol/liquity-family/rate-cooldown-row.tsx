@@ -15,6 +15,7 @@
 // date, and a Learn more whose modal holds the mechanics and this Trove's
 // clocks (lib/shared/learn-more-content.ts `liquityRateCooldownContent`).
 
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { LearnMoreModal } from "@/components/shared/learn-more-modal";
@@ -161,6 +162,7 @@ function deadlineProv(state: RateCooldown, chainId: ChainId, fee: string): Prove
     : [clockInput("lastInterestRateAdjTime", state.clock, chainId), COOLDOWN_INPUT];
   return {
     kind: "chain-derived",
+    words: batched ? FAMILY_NOTES.rateFreeInBatch : FAMILY_NOTES.rateFree,
     summary: batched
       ? `End of the Trove's rate-change cooldown — the later of the Trove's and the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; leaving the batch at any other rate before it adds ${fee} to the debt.`
       : `End of the Trove's rate-change cooldown — its lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a rate change before it adds ${fee} to the debt.`,
@@ -176,6 +178,7 @@ function deadlineProv(state: RateCooldown, chainId: ChainId, fee: string): Prove
 function delegateProv(clock: RateCooldownClock, chainId: ChainId, fee: string): Provenance {
   return {
     kind: "chain-derived",
+    words: FAMILY_NOTES.batchRateFree,
     summary: `End of the batch's rate-change cooldown — the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a batch rate change before it adds ${fee} to the batch's debt.`,
     formula: "batch lastInterestRateAdjTime + INTEREST_RATE_ADJ_COOLDOWN",
     inputs: [clockInput("batch lastInterestRateAdjTime", clock, chainId), COOLDOWN_INPUT],

@@ -4,7 +4,8 @@
 // The card's parts are components/protocol/liquity-family/gas-escrow.ts
 // (rails-ops TO-DO-ui-jobs 363, 366, 388).
 
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
+import type { Provenance, ReceiptNote, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import type { SheetFigure, SheetFootnote } from "@/components/shared/event-sheet";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 
@@ -93,6 +94,13 @@ export function gasEscrowFootnote(a: {
   };
 }
 
+const RESERVE_NOTES: Record<GasEscrowMove, ReceiptNote> = {
+  sent: FAMILY_NOTES.reserveSent,
+  returned: FAMILY_NOTES.reserveReturned,
+  paid: FAMILY_NOTES.reservePaid,
+  held: FAMILY_NOTES.reserveHeld,
+};
+
 /** The receipt for the escrow at an event. `verify` and `inputs` are the
  *  event's own (its transaction's logs and coordinates). */
 export function gasEscrowProv(
@@ -109,6 +117,7 @@ export function gasEscrowProv(
     held: `${name} held by the branch's GasPool${at.block != null ? ` at block ${at.block}` : ""}. ${what}. No event between the open and the close moves it.`,
   }[move];
   return {
+    words: RESERVE_NOTES[move],
     kind: "chain-derived",
     pclass: "state",
     verify:

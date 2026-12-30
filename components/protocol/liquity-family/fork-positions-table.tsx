@@ -5,6 +5,7 @@
 
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
+import { liquityForkTableNotes } from "@/lib/shared/liquity-fork-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
 import { listingTagId } from "@/lib/shared/position-name";
@@ -44,7 +45,9 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
   /** An open Trove under the minimum debt. */
   dormant: (t: T) => boolean;
 }): PositionsTableParts<T> {
-  const { dormant } = liquityFamilyTerms(fork.family);
+  const terms = liquityFamilyTerms(fork.family);
+  const { dormant } = terms;
+  const TABLE_NOTES = liquityForkTableNotes(fork.stable, terms);
   return {
     caption: `${fork.name} Troves`,
     phone: { tags: [null, "ID"] },
@@ -54,6 +57,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
     sides: [
       {
         label: CARD_VOCAB.collateral,
+        note: TABLE_NOTES.collateral,
         word: "collateral",
         empty: "No collateral",
         held: (t) => held(t.collateralType, t.collateral),
@@ -72,6 +76,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
       },
       {
         label: CARD_VOCAB.debt,
+        note: TABLE_NOTES.debt,
         word: "debt",
         empty: "No debt",
         held: (t) => held(fork.stable, t.debt),
@@ -85,6 +90,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
     ],
     measure: {
       label: "Interest rate",
+      note: TABLE_NOTES.rate,
       of: (t) => (t.status === "open" ? { text: `${t.interestRate.toFixed(2)}%` } : null),
     },
     status: (t) => (fork.dormant(t) ? { ...POSITION_STATUS.dormant, word: dormant } : POSITION_STATUS[t.status]),

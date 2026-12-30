@@ -26,8 +26,9 @@
 // TroveUpdated has a different signature and interest story (a cousin, not a
 // clone). Editorial judgment stays per-protocol where the chains differ.
 
+import { liquityForkEventNotes, liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
 import { priceOperand } from "@/lib/shared/price-operand";
-import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
@@ -183,6 +184,8 @@ export function forkFolderLegNote(leg: { asset: string; netCount?: number }): st
 export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   // The deployment's documented terms (decision 0065).
   const terms = liquityFamilyTerms(cfg.protocolName);
+  const EVENT = liquityForkEventNotes(cfg.stablecoin, terms);
+  const TROVE = liquityForkNotes(terms);
   const Delegate = terms.delegate.charAt(0).toUpperCase() + terms.delegate.slice(1);
   // Custody, not origin — the via line's leading segment only (the embedded
   // receipt renderer drops it; provenance-receipts-grammar §3). A via line
@@ -247,6 +250,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.heldMoved,
     summary: `Collateral moved by this act. The amount the contract logged for the operation. Collateral passed on from a liquidated Trove in the same event is logged as a separate figure.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · TroveOperation log · _collChangeFromOperation · ÷10^${collDecimals(coords)}`,
@@ -268,6 +272,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: vals.leg === "debt" ? EVENT.owedPassed : EVENT.heldPassed,
     summary:
       vals.leg === "debt"
         ? `${cfg.stablecoin} debt this Trove received from a liquidation on its branch. The part of a liquidated Trove's debt the Stability Pool could not absorb, shared among the branch's other Troves in proportion to their collateral, and added to this Trove when it was next touched.`
@@ -290,6 +295,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain-derived",
     pclass: "indexed",
     verify: txVerify(coords),
+    words: ops ? EVENT.heldMoved : EVENT.netMoved,
     summary: `Collateral moved by this operation. The balance the contract logged after this event, minus the balance it logged at the Trove's previous change.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · ${originDeltaSeg(origin, `TroveUpdated logs · Δ_coll · ÷10^${collDecimals(coords)}`)}`,
@@ -323,6 +329,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.owedMovedApart,
     summary: `${cfg.stablecoin} debt moved by this act. The amount the contract logged for the operation; what was borrowed, repaid, redeemed or cleared. Interest accrued since the Trove's last change, the upfront fee and any debt passed on from a liquidated Trove are logged as separate figures.`,
     contract: ops.redemption ? redemptionContract(coords) : troveManagerContract(coords),
     via: `${streamVia()} · TroveOperation log · _debtChangeFromOperation · ÷10^18`,
@@ -342,6 +349,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain-derived",
     pclass: "indexed",
     verify: txVerify(coords),
+    words: EVENT.owedMovedLogged,
     summary: `${
       coords.isBatched
         ? `${cfg.stablecoin} debt moved by this operation. This Trove's share of its batch's debt after this event, minus its debt at the Trove's previous change. The share is the Trove's debt shares divided by the batch's total shares, times the batch's debt.`
@@ -384,7 +392,13 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
 
   /** A transfer row's balance: the previous event's figure, carried. No log of
    *  this transaction states it, so the receipt links none. */
-  const carriedAfterProv = (coords: LiquityForkCoords, what: string, field: string): Provenance => ({
+  const carriedAfterProv = (
+    coords: LiquityForkCoords,
+    what: string,
+    field: string,
+    words: ReceiptNote,
+  ): Provenance => ({
+    words,
     kind: "chain",
     pclass: "indexed",
     summary: `${what} the Trove held at its previous event, carried to this row. The TroveNFT's Transfer log in this transaction moves the Trove and none of its balances.`,
@@ -395,13 +409,14 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
 
   const collAfterProv = (coords: LiquityForkCoords, origin?: OriginEnvelope | null): Provenance =>
     coords.carried
-      ? carriedAfterProv(coords, `The ${collSym(coords)} collateral`, "coll")
+      ? carriedAfterProv(coords, `The ${collSym(coords)} collateral`, "coll", EVENT.heldAfter)
       : collAfterEventProv(coords, origin);
 
   const collAfterEventProv = (coords: LiquityForkCoords, origin?: OriginEnvelope | null): Provenance => ({
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.heldAfter,
     summary: `Collateral after this event. Every time a Trove changes, the contract logs its full ${collSym(coords)} balance. This is that balance after this event.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · ${originSeg(origin, `TroveUpdated log · coll · ÷10^${collDecimals(coords)}`)}`,
@@ -411,13 +426,14 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
 
   const debtAfterProv = (coords: LiquityForkCoords, origin?: OriginEnvelope | null): Provenance =>
     coords.carried
-      ? carriedAfterProv(coords, `The ${cfg.stablecoin} debt`, "debt")
+      ? carriedAfterProv(coords, `The ${cfg.stablecoin} debt`, "debt", EVENT.owedAfter)
       : debtAfterEventProv(coords, origin);
 
   const debtAfterEventProv = (coords: LiquityForkCoords, origin?: OriginEnvelope | null): Provenance => ({
     kind: coords.isBatched ? "chain-derived" : "chain",
     pclass: coords.isBatched ? "indexed" : "emitted",
     verify: txVerify(coords),
+    words: EVENT.owedAfter,
     summary: coords.isBatched
       ? `${cfg.stablecoin} debt after this event. ${batchDebtSentence("this event")}`
       : `${cfg.stablecoin} debt after this event. Every time a Trove changes, the contract logs its full debt, with interest added up to that moment. This is that debt after this event.`,
@@ -444,6 +460,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   const collBeforeProv = (coords: LiquityForkCoords, origin?: OriginEnvelope | null): Provenance => ({
     kind: "chain",
     pclass: "indexed",
+    words: EVENT.heldLast,
     summary: `Collateral before this event. The full balance the contract logged at this Trove's previous change, or zero if this is its first.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · ${originSeg(origin, `previous TroveUpdated log · coll · ÷10^${collDecimals(coords)}`, true)}`,
@@ -460,6 +477,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       ? {
           kind: "chain-derived",
           pclass: "indexed",
+          words: EVENT.owedLast,
           summary: `${cfg.stablecoin} debt before this event. At its previous change this Trove was in a batch. ${batchDebtSentence("that change")}`,
           contract: troveManagerContract(coords),
           via: `${streamVia()} · previous BatchedTroveUpdated log · _batchDebtShares ÷ BatchUpdated _totalDebtShares × _debt`,
@@ -468,6 +486,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       : {
           kind: "chain",
           pclass: "indexed",
+          words: EVENT.owedLast,
           summary: `${cfg.stablecoin} debt before this event. The full debt the contract logged at this Trove's previous change, or zero if this is its first.`,
           contract: troveManagerContract(coords),
           via: `${streamVia()} · ${originSeg(origin, "previous TroveUpdated log · debt · ÷10^18", true)}`,
@@ -511,6 +530,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
             ? `To check: ask an archive node for the branch PriceFeed's lastGoodPrice at block ${coords.blockNumber}.`
             : "To check: ask any node for the branch PriceFeed's lastGoodPrice.",
       },
+      words: EVENT.price,
       summary: `${collSym(coords)} price at this block. The US-dollar price the branch's PriceFeed contract held at the end of this block. A liquidation or a redemption updates that price before it acts, so this is the price the branch last used in the block. ${priceScaleSentence(coords)}`,
       contract: { name: pf.name, address: pf.address },
       via: `PriceFeed.lastGoodPrice() at the event's block, ÷10^${36 - pf.decimals}`,
@@ -536,6 +556,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.fee,
     summary: `${terms.upfrontFee} added to the debt. A one-off fee ${cfg.protocolName} adds to a Trove's debt when it opens, borrows more or joins a batch (about a week of the branch's average interest), and when the owner changes the rate soon after the last change. Nothing is paid at the time; the fee becomes part of what the Trove owes.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · TroveOperation log · _debtIncreaseFromUpfrontFee · ÷10^18`,
@@ -567,6 +588,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain-derived",
     pclass: "indexed",
     verify: txVerify(coords),
+    words: vals.batched ? EVENT.interestAndFee : EVENT.interest,
     summary: `Interest accrued since the Trove's last change. The contract does not log this figure, but it logs every other reason the debt moved: the owner's borrowing or repayment, the upfront fee, and any share of a liquidated Trove's debt passed to this one. The interest is the change in debt minus those.${vals.batched ? " On a batched Trove the debt is its share of the batch's debt, so the figure also carries its share of the batch's management fee and of any fee the batch paid for an early rate change." : ""}`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · TroveUpdated Δ_debt − TroveOperation legs · ÷10^18`,
@@ -610,6 +632,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.redemptionFee,
     summary: `Redemption fee left in this Trove. The redeemer pays the fee in ${collSym(coords)}, and it stays in this Trove. The Trove gives up collateral worth the debt it sheds and keeps this fee on top.`,
     contract: redemptionContract(coords),
     via: `${streamVia()} · RedemptionFeePaidToTrove log · _ETHFee · ÷10^${collDecimals(coords)}`,
@@ -630,6 +653,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.redemptionWhole,
     summary: `The whole redemption on this branch. How much ${cfg.stablecoin} this redemption asked the branch to redeem, and how much the branch redeemed. A redemption takes from the branch's Troves in order of lowest interest rate, so this Trove's figures are one part of it.`,
     contract: redemptionContract(coords),
     via: `${streamVia()} · Redemption log · _actualBoldAmount / _attemptedBoldAmount · ÷10^18`,
@@ -660,6 +684,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.redemptionPrice,
     summary: `${collSym(coords)} price for this redemption. The price the branch checked each Trove's collateral ratio against, logged with the redemption. The CollateralRegistry contract reads it from the branch's PriceFeed just before redeeming. The collateral paid out is priced at the redemption price, which a PriceFeed combining several sources can set above this one. ${priceScaleSentence(coords)}`,
     contract: redemptionContract(coords),
     via: `${streamVia()} · Redemption log · _price · ÷10^${36 - collDecimals(coords)}`,
@@ -680,6 +705,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     pclass: "oracle",
     formula: "collateral × price at block",
     verify: txVerify(coords),
+    words: EVENT.liquidatedUsd,
     summary: `Value of the liquidated collateral. The Trove's whole ${collSym(coords)} balance as the contract logged it at the Trove's previous change, times the branch's price at this block. ${cfg.protocolName} liquidates a Trove's whole balance. A share of an earlier liquidation passed to this Trove since that change is missing from the logged balance.`,
     contract: troveManagerContract(coords),
     via: "collateral × lastGoodPrice at block",
@@ -710,6 +736,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     pclass: "emitted",
     formula: "debt at $1 redemption face value",
     verify: txVerify(coords),
+    words: vals.fromOperation ? EVENT.liquidatedDebt : EVENT.liquidatedDebtLogged,
     summary: vals.fromOperation
       ? `Value of the cleared debt. The ${cfg.stablecoin} debt the liquidation cleared, as its TroveOperation log records it (the whole debt, interest accrued since the Trove's previous change included), counted at $1 per ${cfg.stablecoin}. The contract's collateral-ratio check counts each ${cfg.stablecoin} as one dollar, and redemptions hold it to that value.`
       : `Value of the cleared debt. The Trove's whole ${cfg.stablecoin} debt as the contract logged it at the Trove's previous change, counted at $1 per ${cfg.stablecoin}. The contract's collateral-ratio check counts each ${cfg.stablecoin} as one dollar, and redemptions hold it to that value. Interest accrued since that change is missing from the logged debt.`,
@@ -738,31 +765,37 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   ): Provenance => {
     const legs = {
       collToPool: {
+        words: EVENT.collToPool,
         param: "_collSentToSP",
         unit: collSym(coords),
         summary: `Collateral sent to the Stability Pool. What the pool's depositors received for the debt they absorbed; that debt plus the branch's pool liquidation penalty, at the branch's price.`,
       },
       collRedistributed: {
+        words: EVENT.collRedistributed,
         param: "_collRedistributed",
         unit: collSym(coords),
         summary: `Collateral redistributed. What went with the redistributed debt to the branch's other Troves; that debt plus the branch's redistribution penalty, at the branch's price.`,
       },
       gasComp: {
+        words: EVENT.gasComp,
         param: "_collGasCompensation",
         unit: collSym(coords),
         summary: `Gas compensation. The small part of the collateral paid to the liquidator.`,
       },
       offset: {
+        words: EVENT.offset,
         param: "_debtOffsetBySP",
         unit: cfg.stablecoin,
         summary: `Debt the Stability Pool absorbed. The part of the liquidated debt the branch's Stability Pool deposits paid off, taking the matching collateral in exchange.`,
       },
       redistributed: {
+        words: EVENT.redistributed,
         param: "_debtRedistributed",
         unit: cfg.stablecoin,
         summary: `Debt redistributed. The part of the liquidated debt the Stability Pool could not absorb, passed with its collateral to the branch's other Troves in proportion to their collateral.`,
       },
       surplus: {
+        words: EVENT.surplus,
         param: "_collSurplus",
         unit: collSym(coords),
         summary: `Collateral surplus. The collateral left after the debt and the liquidation penalty were covered. The contract credits it to the Trove's owner in the branch's CollSurplusPool, where the owner can claim it.`,
@@ -772,6 +805,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       kind: "chain",
       pclass: "emitted",
       verify: txVerify(coords),
+      words: legs.words,
       summary: legs.summary,
       contract: troveManagerContract(coords),
       via: `${streamVia()} · Liquidation log · ${legs.param} · ÷10^${vals.leg === "offset" || vals.leg === "redistributed" ? 18 : collDecimals(coords)}`,
@@ -796,6 +830,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
           pclass: "oracle",
           formula: "cleared debt ÷ collateral value",
           verify: txVerify(coords),
+          words: EVENT.liquidatedRatio,
           summary: `LTV at liquidation. The debt the liquidation cleared, divided by the Trove's whole collateral at the branch's price, on the balances logged at its previous change. The contract gives the Stability Pool depositors (or, in a redistribution, the branch's other Troves) the debt plus the branch's liquidation penalty, pays the liquidator a small part of the collateral, and leaves anything above that for the owner to claim.${
             vals.mcrPct != null
               ? ` A Trove can be liquidated only above the branch's Max LTV of ${(10000 / vals.mcrPct).toFixed(2)}%, 1 ÷ its minimum collateral ratio of ${vals.mcrPct}%.`
@@ -814,6 +849,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
           pclass: "oracle",
           formula: "collateral value ÷ cleared debt",
           verify: txVerify(coords),
+          words: EVENT.liquidatedRatio,
           summary: `${terms.ratio} at liquidation. The Trove's whole collateral at the branch's price, divided by the debt the liquidation cleared, on the balances logged at its previous change. The contract gives the Stability Pool depositors (or, in a redistribution, the branch's other Troves) the debt plus the branch's liquidation penalty, pays the liquidator a small part of the collateral, and leaves anything above that for the owner to claim.${
             vals.mcrPct != null
               ? ` A Trove can be liquidated only below the branch's ${terms.limitText} of ${vals.mcrPct}%.`
@@ -828,23 +864,6 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
           ],
         };
 
-  /** A branch's liquidation penalty — the constant the branch applies to the
-   *  debt the Stability Pool absorbs, or to the debt it redistributes. Where
-   *  the fork's catalogue carries a chain read of it. */
-  const liqPenaltyProv = (
-    coords: LiquityForkCoords,
-    vals: { which: "pool" | "redistribution"; pct: string; source: string },
-  ): Provenance => ({
-    kind: "chain",
-    pclass: "state",
-    summary:
-      vals.which === "pool"
-        ? `The branch's liquidation penalty on debt the Stability Pool absorbs. The pool receives that debt plus this share of it, in collateral at the branch's price.`
-        : `The branch's liquidation penalty on redistributed debt. The other Troves receive that debt plus this share of it, in collateral at the branch's price.`,
-    via: vals.source,
-    inputs: [{ label: "penalty", value: vals.pct, kind: "chain", pclass: "state" }, ...eventInputs(coords)],
-  });
-
   // ── Position card + economics tower: the Trove's latest logged state ───────
 
   const latestSource = (coords?: LiquityForkCoords) =>
@@ -853,6 +872,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   const positionCollateralProv = (coords?: LiquityForkCoords): Provenance => ({
     kind: "chain",
     pclass: "emitted",
+    words: TROVE.collateralLogged,
     summary: `Collateral the Trove holds. The full balance the contract logged at the Trove's latest change. The balance moves only when the Trove changes, apart from any share of a liquidated Trove's collateral, which is added at its next change.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · ${
@@ -871,6 +891,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       ? {
           kind: "chain",
           pclass: "indexed",
+          words: TROVE.rateLogged,
           summary: `Annual interest rate at the Trove's latest change. The rate of its batch, as the batch last logged it at or before that change. The ${terms.delegate} can change the batch's rate between this Trove's changes; the Trove's page reads the current rate. The contract stores a rate as a fraction with 18 decimal places, shown here as a percentage.`,
           contract: troveManagerContract(coords),
           via: `${streamVia()} · BatchUpdated log (this Trove's batch, latest at or before its last change) · _annualInterestRate · ÷10^16`,
@@ -879,6 +900,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       : {
           kind: "chain",
           pclass: "emitted",
+          words: TROVE.rate,
           summary: `Annual interest rate the Trove pays. The rate the contract logged at the Trove's latest change. Only a change to the Trove moves it. The contract stores a rate as a fraction with 18 decimal places, shown here as a percentage.`,
           contract: troveManagerContract(coords),
           via: `${streamVia()} · latest TroveUpdated log · annual_interest_rate · ÷10^16`,
@@ -894,6 +916,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   const positionDebtProv = (coords?: LiquityForkCoords): Provenance => ({
     kind: coords?.isBatched ? "chain-derived" : "chain",
     pclass: coords?.isBatched ? "indexed" : "emitted",
+    words: TROVE.debtLogged,
     summary: coords?.isBatched
       ? `${cfg.stablecoin} debt at the Trove's latest change. ${batchDebtSentence("that change")} The batch's debt moves with interest and whenever any Trove in the batch changes, so this figure can be well behind the live debt; the Trove's page reads the live figure.`
       : `${cfg.stablecoin} debt at the Trove's latest change. The full debt the contract logged then. Interest accrues on it from that moment, so while the Trove is open it owes more than this.`,
@@ -912,6 +935,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   const peakCollateralProv = (coords?: LiquityForkCoords): Provenance => ({
     kind: "chain",
     pclass: "indexed",
+    words: TROVE.peakCollateral,
     summary: `Highest collateral over the Trove's life. The largest balance the contract logged for it after any of its changes. The highest debt beside it can come from a different change.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · max(coll) over this Trove's TroveUpdated and BatchedTroveUpdated logs · ÷10^${collDecimals(coords)}`,
@@ -920,6 +944,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   const peakDebtProv = (coords?: LiquityForkCoords): Provenance => ({
     kind: "chain",
     pclass: "indexed",
+    words: TROVE.peakDebt,
     summary: `Highest ${cfg.stablecoin} debt over the Trove's life. The largest debt the contract logged for it after any of its changes; while it was in a batch, its shares of the batch's debt. The highest collateral beside it can come from a different change.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · max(debt) over this Trove's TroveUpdated and BatchedTroveUpdated logs · ÷10^18`,
@@ -982,7 +1007,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
         summary: `Lifetime ${flow}. ${flowStory(flow, collSym(coords))}, added up over the Trove's changes. Each change counts the collateral its TroveOperation log says a redistribution added in that event. The figure shows only when all the flows add up to the Trove's latest balances.`,
         contract: troveManagerContract(coords),
         via: `${streamVia()} · Σ TroveOperation _collIncreaseFromRedist · ÷10^${collDecimals(coords)}`,
-        formula: "Σ collIncreaseFromRedist over the Trove's changes",
+        rule: "collIncreaseFromRedist of each of the Trove's changes, added up",
       };
     }
     return {
@@ -1005,14 +1030,12 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
               ? "Σ TroveOperation _debtChangeFromOperation, else TroveUpdated deltas"
               : "Σ TroveOperation _debtChangeFromOperation"
       } (${flow}) · ÷10^${debt ? 18 : collDecimals(coords)}`,
-      formula: !debt
-        ? "Σ (after − before − collIncreaseFromRedist) over this flow's events"
-        : `Σ ${
-            netCount > 0
-              ? "(debtFromOperation, or after − before where no TroveOperation matched)"
-              : "debtFromOperation"
-          } over this flow's events${
-            flow === "borrowed" ? " + Σ (after − before − debtFromOperation) over the Trove's changes" : ""
+      rule: !debt
+        ? "after − before − collIncreaseFromRedist of each of this flow's events, added up"
+        : `${
+            netCount > 0 ? "debtFromOperation, or after − before where no TroveOperation matched," : "debtFromOperation"
+          } of each of this flow's events, added up${
+            flow === "borrowed" ? ", and after − before − debtFromOperation of each of the Trove's changes" : ""
           }`,
     };
   };
@@ -1028,6 +1051,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       kind: "chain",
       pclass: coords?.isBatched ? "indexed" : "emitted",
       verify: txVerify(coords),
+      words: EVENT.rate,
       summary: `Annual interest rate at this event. ${
         coords?.isBatched
           ? `the rate of this Trove's batch, as the batch last logged it at or before this event. The ${terms.delegate} sets it for every Trove in the batch.`
@@ -1064,6 +1088,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   ): Provenance => ({
     kind: "chain-derived",
     pclass: "oracle",
+    words: vals.which === "after" ? EVENT.heldUsd : EVENT.heldUsdBefore,
     summary: `Collateral value ${vals.which} this event in US dollars. The collateral ${vals.which} the event, times the price the branch's PriceFeed held for ${collSym(coords)} at this block.`,
     contract: cfg.priceFeedContract(coords.collateralType),
     formula: "collateral × price",
@@ -1083,6 +1108,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   ): Provenance => ({
     kind: "chain-derived",
     pclass: "oracle",
+    words: vals.which === "after" ? EVENT.ratio : EVENT.ratioBefore,
     summary: terms.ltv
       ? vals.which === "after"
         ? `LTV after this event. The debt divided by the collateral's dollar value at the branch price for this block.`
@@ -1104,6 +1130,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   const rateBeforeProv = (coords: LiquityForkCoords, vals: { rate: string; batchRow?: boolean }): Provenance => ({
     kind: "chain",
     pclass: vals.batchRow ? "emitted" : "indexed",
+    words: EVENT.rateBefore,
     summary: vals.batchRow
       ? `Annual interest rate before this change. The rate the batch logged on its previous update.`
       : `Annual interest rate before this event. The rate the contract logged for the Trove at its previous change.`,
@@ -1120,6 +1147,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   /** A year's interest at the rate after this event, on the debt after it. */
   const costPerYearProv = (coords: LiquityForkCoords, vals: { debt: string; rate: string }): Provenance => ({
     kind: "derived",
+    words: EVENT.yearlyInterest,
     summary: `Interest cost per year. The debt after this event times the annual rate after it. A year's interest at this rate; the rate can change.`,
     formula: "debt × rate ÷ 100",
     inputs: [
@@ -1158,6 +1186,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain-derived",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.owedInBatch,
     summary: `The Trove's debt at this change. Its share of the batch's debt, which the batch logged with this change, interest and management fee included.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · BatchUpdated log · _debt × shares ÷ _totalDebtShares · ÷10^18`,
@@ -1183,6 +1212,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain-derived",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.feeInBatch,
     summary: `Premature-adjustment fee this Trove carried. The ${terms.delegate} changed the rate inside the protocol's cooldown after its last change, so ${cfg.protocolName} added a fee to the batch's debt. Each member Trove carries it in proportion to its shares of the batch.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · BatchUpdated log · _debtIncreaseFromUpfrontFee × shares ÷ _totalDebtShares · ÷10^18`,
@@ -1207,6 +1237,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: EVENT.delegate,
     summary: `${Delegate} at this event. The address the owner handed control of the Trove's interest rate to, logged with the Trove's change. A Trove in a batch pays the rate its manager sets for the whole batch, plus the manager's annual fee. The manager cannot move the Trove's collateral or debt.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · BatchedTroveUpdated log · _interestBatchManager`,
@@ -1221,6 +1252,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: dir === "to" ? EVENT.passedTo : EVENT.cameFrom,
     summary:
       dir === "to"
         ? `The account the Trove passed to, named as the receiver in the TroveNFT's Transfer log. Holding the NFT is holding the Trove; no collateral or ${cfg.stablecoin} moved.`
@@ -1248,7 +1280,6 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     liqClearedFaceProv,
     liqPremiumProv,
     liquidationLegProv,
-    liqPenaltyProv,
     redistProv,
     positionCollateralProv,
     positionDebtProv,

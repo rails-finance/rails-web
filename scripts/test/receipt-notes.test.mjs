@@ -13,6 +13,8 @@ import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
 import { V2_EVENT_NOTES } from "../../lib/liquity-v2/event-notes.ts";
 import { EVENT_NOUNS, eventNotes } from "../../lib/shared/event-notes.ts";
 import * as V2 from "../../lib/liquity-v2/receipt-notes.ts";
+import { FAMILY_NOTES } from "../../lib/liquity/family-notes.ts";
+import { liquityForkEventNotes, liquityForkNotes, liquityForkTableNotes } from "../../lib/shared/liquity-fork-notes.ts";
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -44,6 +46,13 @@ const USERS = {
     "lib/liquity-v1/sp-provenance.ts",
     ...["sheet.ts", "event-card.tsx", "since-touch.tsx"].map((f) => `components/protocol/liquity/v1-sp-${f}`),
   ],
+  FAMILY_NOTES: [
+    ...["coll-surplus-provenance", "gas-escrow", "family-shutdown", "fork-changes"].map(
+      (f) => `lib/shared/liquity-${f}.ts`,
+    ),
+    "lib/liquity/economics-explanation.tsx",
+    ...["rate-cooldown-row", "liquity-family-first-view"].map((f) => `components/protocol/liquity-family/${f}.tsx`),
+  ],
   SBOLD_NOTES: ["lib/liquity-v2/sbold-provenance.ts"],
   BRANCH_NOTES: [
     "lib/liquity-v2/branch-ccr-provenance.ts",
@@ -71,7 +80,7 @@ const SHARED = Object.keys(eventNotes(EVENT_NOUNS.liquity));
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
   const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
   const v2 = Object.fromEntries(Object.entries(V2).filter(([name]) => name.endsWith("_NOTES")));
-  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, ...v1, ...v2 };
+  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, FAMILY_NOTES, ...v1, ...v2 };
   assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());
   for (const [name, notes] of Object.entries(sets)) {
     const users = USERS[name]
@@ -136,16 +145,46 @@ test("a V2 or fork deposit's notes are full sentences in its pool's tokens, and 
     }
 });
 
+test("a fork's notes are full sentences in its terms, and some figure uses each", () => {
+  const users = [
+    ...["provenance", "live-provenance"].map((f) => `lib/shared/liquity-fork-${f}.ts`),
+    ...["sheet.tsx", "state-stats.tsx", "forensics.ts", "risk-slot.tsx", "branches-view.tsx"].map(
+      (f) => `components/protocol/liquity-fork/liquity-fork-${f}`,
+    ),
+    "components/protocol/liquity-family/liquity-position-card.tsx",
+    "components/protocol/liquity-family/fork-positions-table.tsx",
+    "components/wallet/tables/forks.ts",
+  ]
+    .map(read)
+    .join("\n");
+  const forks = [
+    ["USDaf", { ltv: true, branch: "borrow market", dormantNoun: "dormant Trove" }],
+    ["ebUSD", { ltv: false, branch: "branch", dormantNoun: "zombie position" }],
+  ];
+  for (const [stable, terms] of forks) {
+    const others = forks.filter(([s]) => s !== stable).flatMap(([s, t]) => [s, t.dormantNoun]);
+    const sets = [liquityForkEventNotes(stable, terms), liquityForkNotes(terms), liquityForkTableNotes(stable, terms)];
+    for (const [key, { says, working }] of sets.flatMap(Object.entries)) {
+      const at = `${stable} ${key}: ${says}`;
+      assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
+      assert.doesNotMatch(`${says} ${working ?? ""}`, /undefined|\s\s|[\d$Σ]|\w\(|\b(BOLD|Liquity)\b/, at);
+      for (const w of others) assert.ok(!says.includes(w), `${at} names ${w}`);
+      if (!terms.ltv) assert.doesNotMatch(says, key.toLowerCase().includes("ltv") ? /^$/ : /\bLTV\b/, at);
+      assert.match(users, new RegExp(`[."]${key}\\b`), `${key} is on no figure`);
+    }
+  }
+});
+
 test("a listing whose headings carry notes draws the inspector that turns them on", () => {
   const files = ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"].flatMap((g) => globSync(g, { cwd: REPO }));
   const source = new Map(files.map((f) => [f, read(f)]));
   const importers = (f) => files.filter((g) => source.get(g).includes(`from "@/${f.replace(/\.tsx?$/, "")}"`));
-  // A table's screens: a .ts module on the way (a wallet table, their list) is followed to the page that draws it.
+  // A table's screens: a module with no screen of its own (a wallet table, a fork's table) is followed to the page that draws it.
   const screensOf = (f, seen = new Set([f])) =>
     importers(f).flatMap((g) => {
       if (seen.has(g)) return [];
       seen.add(g);
-      return g.endsWith(".ts") ? screensOf(g, seen) : [g];
+      return g.endsWith(".ts") || g.endsWith("/positions-table.tsx") ? screensOf(g, seen) : [g];
     });
   const tables = files.filter((f) => /note: \w*TABLE_NOTES\./.test(source.get(f)));
   for (const f of USERS.TABLE_NOTES.concat(USERS.V1_TABLE_NOTES)) assert.ok(tables.includes(f), f);

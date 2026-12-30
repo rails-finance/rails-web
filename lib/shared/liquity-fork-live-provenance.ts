@@ -29,7 +29,8 @@
 //     one head block, behind the protocol view: the same contracts, read for
 //     the whole roster and its queues rather than a single trove.
 
-import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
+import { liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
+import type { Provenance, ReceiptNote, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { scalingOf } from "@/lib/liquity/event-provenance";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
@@ -204,13 +205,10 @@ export interface LiquityForkLiveVocab {
   /** `icrPct`: getCurrentICR in percent, the row the LTV is worked from. */
   contractIcrProv: (branchSymbol: string, icrPct: number | null) => Provenance;
   forkPriceProv: (branchSymbol: string, stale: boolean) => Provenance;
-  constantProv: (what: string, name: string, branchSymbol: string) => Provenance;
   /** `vals`: the Trove's entire amounts and the branch's MCR in percent. */
   liqPriceProv: (branchSymbol: string, vals: { debt: number; coll: number; mcrPct?: number }) => Provenance;
-  tcrProv: (branchSymbol: string) => Provenance;
   debtInFrontProv: (branchSymbol: string) => Provenance;
   trovesAheadProv: (branchSymbol: string) => Provenance;
-  queueShareProv: (branchSymbol: string) => Provenance;
   /** `vals`: the balance and the price the figure was drawn from, so the
    *  rows rebuild it; `stale` where only lastGoodPrice answered. */
   forkUsdProv: (
@@ -218,22 +216,31 @@ export interface LiquityForkLiveVocab {
     branchSymbol: string,
     vals?: { amount: number; price: number; stale?: boolean },
   ) => Provenance;
-  debtFaceUsdProv: (what: string) => Provenance;
   // ── The branch-roster (protocol view) lane — /api/chain/<fork>/branches ──
-  branchAggregateProv: (what: string, getter: string, branchSymbol: string) => Provenance;
+  branchAggregateProv: (
+    what: string,
+    getter: "getEntireBranchDebt" | "getEntireBranchColl",
+    branchSymbol: string,
+  ) => Provenance;
   branchTcrProv: (branchSymbol: string) => Provenance;
   branchPriceProv: (branchSymbol: string, stale: boolean) => Provenance;
   /** The same PriceFeed read as served with the Trove's summary
    *  (/api/<fork>/troves), before the live position read lands. */
   trovesPriceProv: (branchSymbol: string, stale: boolean) => Provenance;
-  branchConstantProv: (what: string, name: string, branchSymbol: string) => Provenance;
+  branchConstantProv: (what: string, name: "MCR" | "CCR" | "SCR", branchSymbol: string) => Provenance;
   branchListSizeProv: (branchSymbol: string) => Provenance;
   /** `idsCapped` = the ids enumeration hit its bound — the census is a floor. */
   zombieProv: (branchSymbol: string, idsCapped?: boolean) => Provenance;
   /** `cappedShown` = the rates were read over the queue's first N troves only. */
-  branchRateSpanProv: (what: string, branchSymbol: string, cappedShown?: number) => Provenance;
+  branchRateSpanProv: (what: keyof typeof RATE_NOTES, branchSymbol: string, cappedShown?: number) => Provenance;
   branchCollUsdProv: (branchSymbol: string) => Provenance;
 }
+
+const RATE_NOTES = {
+  "The lowest user-set interest rate": "lowestRate",
+  "The span of user-set interest rates": "rateSpan",
+  "The debt-weighted average interest rate": "averageRate",
+} as const;
 
 interface ForkLiveConfig {
   protocolId: "ebisu" | "asymmetry" | "basedollar" | "liquity-v2";
@@ -260,6 +267,17 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       : "its TCR gates only its own borrowing (below CCR) and only it can be shut down (below SCR).";
   // The deployment's documented terms for a Trove's ratio (decision 0065).
   const terms = liquityFamilyTerms(cfg.protocolId);
+  const N = liquityForkNotes(terms);
+  // A Trove's figure by the field it is read from, a branch's by its name.
+  const STATE_NOTES: Record<string, ReceiptNote | undefined> = {
+    "entire collateral": N.collateral,
+    "entire debt": N.debt,
+  };
+  const CONSTANT_NOTES = {
+    MCR: N.minimumRatio,
+    CCR: N.criticalRatio,
+    SCR: N.shutdownRatio,
+  };
   const ROSTER_VIA = `GET /api/chain/${cfg.protocolId}/branches`;
   const tmContract = (sym: string) => ({
     name: `${cfg.protocolName} ${sym} TroveManager`,
@@ -295,6 +313,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain",
       pclass: pricePclass(sym),
       verify: recompute("PriceFeed", stale ? "lastGoodPrice" : "fetchPrice"),
+      words: stale ? N.priceLast : N.price,
       summary:
         (stale
           ? `${sym} price in USD. The branch PriceFeed's lastGoodPrice; the last value a user operation fetched (the live fetchPrice simulation failed on this read). It lags between operations on a quiet branch; treat it as the protocol's most recent price, not this block's.`
@@ -311,6 +330,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain",
       pclass: "state",
       verify: recompute("TroveManager", "getLatestTroveData"),
+      words: STATE_NOTES[field],
       summary: `${what}. Read live from the ${sym} branch's TroveManager (getLatestTroveData(): ${field}) at the latest block. The ENTIRE figure: pending redistribution gains from liquidations and interest accrued to this moment are included. It is the branch's live reckoning, which redemptions shrink without the captured events necessarily showing it.`,
       contract: tmContract(sym),
       via: `${LANE_VIA} · TroveManager.getLatestTroveData(): ${field}`,
@@ -320,6 +340,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain",
       pclass: "state",
       verify: recompute("TroveManager", "getLatestTroveData"),
+      words: N.rate,
       summary: isBatched
         ? `Annual interest rate. Read live from the ${sym} branch's TroveManager (getLatestTroveData(): annual interest rate) at the latest block. This Trove is a batch member, so the contract serves its batch's CURRENT rate, the rate its interest-batch manager sets for every member, which can differ from the rate on the Trove's last recorded event.`
         : `Annual interest rate. Read live from the ${sym} branch's TroveManager (getLatestTroveData(): annual interest rate) at the latest block. The rate the owner set with the Trove's latest adjustment; it accrues continuously on the recorded debt.`,
@@ -333,6 +354,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
             kind: "chain-derived",
             pclass: "state",
             verify: recompute("TroveManager", "getCurrentICR"),
+            words: N.ratio,
             summary: `LTV. The Trove's entire debt ÷ its collateral's dollar value at the branch's own oracle price: 1 ÷ the TroveManager's OWN getCurrentICR, computed by the contract at the latest block (the arithmetic identity entireColl × price ÷ entireDebt is verified BigInt-exact by scripts/verify-liquity-forks-chain.mjs).`,
             contract: tmContract(sym),
             via: `${LANE_VIA} · 1 ÷ TroveManager.getCurrentICR @ head`,
@@ -351,6 +373,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
             kind: "chain",
             pclass: "state",
             verify: recompute("TroveManager", "getCurrentICR"),
+            words: N.ratio,
             summary: `${terms.ratio}. The TroveManager's OWN getCurrentICR at the branch's own oracle price, computed by the contract at the latest block (the arithmetic identity entireColl × price ÷ entireDebt is verified BigInt-exact by scripts/verify-liquity-forks-chain.mjs).`,
             contract: tmContract(sym),
             via: `${LANE_VIA} · TroveManager.getCurrentICR @ head`,
@@ -361,6 +384,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
         kind: "chain",
         pclass: pricePclass(sym),
         verify: recompute("PriceFeed", stale ? "lastGoodPrice" : "fetchPrice"),
+        words: stale ? N.priceLast : N.price,
         summary:
           (stale
             ? `${sym} price in USD. The branch PriceFeed's lastGoodPrice; the last value a user operation fetched (the live fetchPrice simulation failed on this read). It lags between operations on a quiet branch; treat it as the protocol's most recent price, not this block's.`
@@ -371,21 +395,11 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
         ...(g && { ...g.working, inputs: g.inputs }),
       };
     },
-    constantProv: (what, name, sym) => ({
-      kind: "chain",
-      pclass: "state",
-      verify: {
-        kind: "recompute",
-        text: `Re-derive from the TroveManager (${cfg.constantsSource}): scripts/verify-liquity-forks-chain.mjs does this`,
-      },
-      summary: `${what} (${name}) for the ${sym} branch. The governance-set constant, chain-verified against ${cfg.constantsSource} (each branch sets its own).`,
-      contract: tmContract(sym),
-      via: `${LANE_VIA} · ${cfg.constantsSource} · ${name}`,
-    }),
     liqPriceProv: (sym, { debt, coll, mcrPct }) => ({
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("TroveManager", "getLatestTroveData"),
+      words: N.liquidationPrice,
       summary: terms.ltv
         ? `Liquidation price. The ${sym} price at which this trove's LTV reaches the branch's Max LTV; entire debt ÷ (entire collateral × Max LTV), Max LTV = 1 ÷ MCR, every input a chain read at the same block (the liquidation equation rearranged for price).`
         : `Liquidation price. The ${sym} price at which this trove's ${terms.ratioText} hits the branch ${terms.limitText}; entire debt × MCR ÷ entire collateral, every input a chain read at the same block (the liquidation equation rearranged for price).`,
@@ -427,19 +441,11 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
         },
       ],
     }),
-    tcrProv: (sym) => ({
-      kind: "chain-derived",
-      pclass: "state",
-      verify: recompute("TroveManager", "getEntireBranchColl / getEntireBranchDebt"),
-      summary: `The ${sym} branch's total collateral ratio. Entire branch collateral × the branch's own oracle price ÷ entire branch debt, every input read at the same block. ${belowCcr} below SCR it can be shut down.`,
-      contract: tmContract(sym),
-      via: `${LANE_VIA} · derived ratio`,
-      formula: "branch coll × price ÷ branch debt",
-    }),
     debtInFrontProv: (sym) => ({
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("SortedTroves", "getFirst/getNext + TroveManager.getLatestTroveData + lastZombieTroveId"),
+      words: N.debtInFront,
       summary: `${cfg.stablecoin} debt redeemed before this Trove. The entire debt of the ${sym} branch Troves sitting at LOWER interest rates (redemptions sweep the lowest user-set rate first in this family, not the lowest collateral ratio), from a live walk of the branch's own SortedTroves in its descending-rate order, plus the Trove the TroveManager holds as lastZombieTroveId when it has debt: the one dormant Trove a redemption takes, before the whole list. Branch-scoped: cross-branch redemption routing splits by each branch's unbacked portion.`,
       contract: {
         name: `${cfg.protocolName} ${sym} SortedTroves`,
@@ -451,6 +457,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("SortedTroves", "getFirst/getNext walk"),
+      words: N.trovesInFront,
       summary: `Troves in front. The number of other ${sym} branch Troves sitting at a lower or equal interest rate, counted in the same live walk of the branch's SortedTroves as the debt in front. A redemption reaches them first.`,
       contract: {
         name: `${cfg.protocolName} ${sym} SortedTroves`,
@@ -459,25 +466,10 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       via: `${LANE_VIA} · SortedTroves walk @ head`,
       rule: "a count of the branch's Troves at this Trove's rate or less",
     }),
-    queueShareProv: (sym) => ({
-      kind: "chain-derived",
-      pclass: "state",
-      verify: recompute("SortedTroves", "getFirst/getNext walk + TroveManager.getEntireBranchDebt"),
-      summary: `Share of the ${sym} branch's debt redeemed before this trove. Debt in front ÷ entire branch debt, both live reads at the same block. This is the redemption runway's fill: redemptions sweep from the front of the rate-ordered queue, so a larger share is a longer runway before they reach this trove.`,
-      contract: {
-        name: `${cfg.protocolName} ${sym} SortedTroves`,
-        address: cfg.branchBySymbol[sym]?.sortedTroves ?? "",
-      },
-      via: `${LANE_VIA} · derived ratio`,
-      formula: "debt in front ÷ branch debt",
-      inputs: [
-        { label: "debt in front", kind: "chain-derived", pclass: "state", note: "SortedTroves walk @ head" },
-        { label: "branch debt", kind: "chain", pclass: "state", note: "getEntireBranchDebt @ head" },
-      ],
-    }),
     forkUsdProv: (what, sym, vals) => ({
       kind: "chain-derived",
       pclass: pricePclass(sym),
+      words: vals?.stale ? N.collateralUsdLast : N.collateralUsd,
       summary: vals
         ? `${what} valued in USD from the branch's PriceFeed. The balance times the price the branch liquidates and redeems with, as the rows show them, to the cent. ${
             vals.stale
@@ -507,14 +499,6 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
         },
       ],
     }),
-    debtFaceUsdProv: (what) => ({
-      kind: "chain-derived",
-      pclass: "state",
-      summary: `${what} valued at ${cfg.stablecoin}'s $1 redemption face. The protocol's mechanism; any holder can redeem 1 ${cfg.stablecoin} against exactly $1 of collateral at the branch oracle price (the TroveManager's own redemption machinery, its redeemability read live). The redemption face is what the debt costs to clear, which is what a debt figure states.`,
-      contract: { name: `${cfg.protocolName} TroveManager`, address: "" },
-      via: "debt × $1 redemption face (protocol mechanism)",
-      formula: "debt × 1.00",
-    }),
 
     // ── The branch-roster lane ────────────────────────────────────────────
     // Same contracts as the position lane, read for every branch at ONE head
@@ -526,6 +510,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain",
       pclass: "state",
       verify: recompute("TroveManager", getter),
+      words: getter === "getEntireBranchDebt" ? N.branchDebt : N.branchCollateral,
       summary: `${what}. Read live from the ${sym} branch's own TroveManager (${getter}) at the latest block. The ENTIRE figure: every trove's pending redistribution gains and accrued interest are already in it.`,
       contract: tmContract(sym),
       via: `${ROSTER_VIA} · TroveManager.${getter} @ head`,
@@ -534,6 +519,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("TroveManager", "getEntireBranchColl / getEntireBranchDebt"),
+      words: N.branchRatio,
       summary: `The ${sym} branch's total collateral ratio. Entire branch collateral × the branch's own oracle price ÷ entire branch debt, every input read at the same block. Each branch stands alone in this family: ${rosterCcr}`,
       contract: tmContract(sym),
       via: `${ROSTER_VIA} · derived ratio`,
@@ -559,6 +545,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
         kind: "recompute",
         text: `Re-derive from the TroveManager (${cfg.constantsSource}): scripts/verify-liquity-forks-chain.mjs does this`,
       },
+      words: CONSTANT_NOTES[name],
       summary: `${what} (${name}) for the ${sym} branch. The governance-set constant, chain-verified against ${cfg.constantsSource}. Each branch sets its own, which is why they differ down this column.`,
       contract: tmContract(sym),
       via: `${ROSTER_VIA} · ${cfg.constantsSource} · ${name}`,
@@ -567,6 +554,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain",
       pclass: "state",
       verify: recompute("SortedTroves", "getSize"),
+      words: N.queued,
       summary: `Troves in the ${sym} branch's redemption queue. SortedTroves.getSize at the latest block; the branch's own count of its listed troves. Dormant Troves are NOT in this figure; they sit outside the list (and are counted separately here) because a partial redemption left them below the branch's minimum debt.`,
       contract: {
         name: `${cfg.protocolName} ${sym} SortedTroves`,
@@ -578,6 +566,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain",
       pclass: "state",
       verify: recompute("TroveManager", "getTroveStatus + getTroveIdsCount/getTroveFromTroveIdsArray"),
+      words: idsCapped ? N.dormantAtLeast : N.dormant,
       summary:
         `A dormant Trove (status 4, Zombie, on the ${sym} branch's TroveManager). A partial redemption left it below the branch minimum debt, so the protocol removed it from SortedTroves. The one the TroveManager holds as lastZombieTroveId is redeemed before everything in the list while it has debt, and leads the queue here; every other dormant Trove stands outside every redemption path and keeps its collateral on the branch. Found through the TroveManager's trove-ids array (it enumerates every trove the branch has, listed or not), because a walk of the sorted list alone cannot see it.` +
         (idsCapped ? ` The enumeration is bounded on this read, so the dormant count is a floor, not a census.` : ""),
@@ -588,6 +577,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("SortedTroves", "getLast/getPrev + TroveManager.getLatestTroveData"),
+      words: N[RATE_NOTES[what]],
       summary: `${what} ${cappedShown ? `across the first ${cappedShown} troves of the ${sym} branch's queue (the walk's bound; the branch lists more behind them, at higher rates)` : `across the ${sym} branch's listed troves`}. The user-set rates read live from the branch's queue at this block. Borrowers set these rates themselves, so this describes what this branch's borrowers are currently choosing to pay; it is not a protocol-set rate.`,
       contract: tmContract(sym),
       via: `${ROSTER_VIA} · SortedTroves tail-first walk @ head · over getLatestTroveData.annualInterestRate`,
@@ -596,6 +586,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       kind: "chain-derived",
       pclass: pricePclass(sym),
       verify: recompute("PriceFeed", "fetchPrice"),
+      words: N.branchCollateralUsd,
       summary: `The ${sym} branch's collateral in USD. Its entire collateral multiplied by the same price the branch liquidates and redeems with (fetchPrice simulated at head).`,
       contract: pfContract(sym),
       via: `${ROSTER_VIA} · getEntireBranchColl × PriceFeed.fetchPrice (simulated) @ head`,

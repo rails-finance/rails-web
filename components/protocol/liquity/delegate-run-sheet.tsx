@@ -53,8 +53,8 @@ const sumProv = (what: string, times: number[], words: ReceiptNote): Provenance 
   kind: "chain-derived",
   words,
   summary: troveWords("run_sheet_sum", { what, count: times.length }),
-  formula: "Σ over the rate adjustments",
-  inputs: sumRowsOf(times, { of: "rate adjustments" }),
+  formula: troveWords("run_sheet_sum_formula"),
+  inputs: sumRowsOf(times, { of: troveWords("run_sheet_sum_of") }),
 });
 
 const moveProv = (number: number | undefined, [before, after]: [number, number], usd = false): Provenance => ({
@@ -63,8 +63,8 @@ const moveProv = (number: number | undefined, [before, after]: [number, number],
   summary: troveWords("run_sheet_move", { number: number ?? "", usd: usd ? troveWords("run_sheet_face") : "" }),
   formula: troveWords("run_sheet_move_formula"),
   inputs: [
-    { label: "debt after", value: formatExact(after), kind: "chain" },
-    { label: "debt the previous event recorded", value: formatExact(before), kind: "chain" },
+    { label: troveWords("run_sheet_debt_after"), value: formatExact(after), kind: "chain" },
+    { label: troveWords("run_sheet_debt_before"), value: formatExact(before), kind: "chain" },
   ],
 });
 
@@ -163,8 +163,8 @@ export function mergeDelegateRunSheet(cards: CollectedCard[], steps: DelegateRun
                 words: ACTIVITY_NOTES.runRate,
                 formula: troveWords("run_sheet_rate_formula"),
                 inputs: [
-                  { label: "rate after the last adjustment", value: `${formatExact(sN.after)}%`, kind: "chain" },
-                  { label: "rate before the first", value: `${formatExact(s0.before)}%`, kind: "chain" },
+                  { label: troveWords("run_sheet_rate_after"), value: `${formatExact(sN.after)}%`, kind: "chain" },
+                  { label: troveWords("run_sheet_rate_before"), value: `${formatExact(s0.before)}%`, kind: "chain" },
                 ],
               } as Provenance,
             },

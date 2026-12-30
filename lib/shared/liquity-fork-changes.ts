@@ -3,6 +3,7 @@
 // ruling 10): each step its catalog lists ends at the branch manager's log
 // that set the next value (Ebisu's two, 4 Jan 2026).
 
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
 import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
 import type { LiquityForkLevel } from "@/lib/shared/liquity-flows";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
@@ -24,6 +25,7 @@ export function forkMcrChanges(fork: LiquityForkLevel): FlowChange[] {
       prov: {
         kind: "chain",
         pclass: "emitted",
+        words: FAMILY_NOTES.leastRatio,
         summary: `The branch's minimum collateral ratio (MCR), set to ${ratio(to)} from ${ratio(s.mcr)} by ${fork.name}'s branch manager at block ${s.untilBlock.toLocaleString("en-US")}${s.setBy ? `, log ${s.setBy.logIndex}` : ""}. Parameter 0 of its parameter log, ${to} × 10¹⁸. The earlier value is MCR() read at the block before. A Trove of the branch is liquidated below it.`,
         contract: {
           name: `${fork.name} branch manager`,

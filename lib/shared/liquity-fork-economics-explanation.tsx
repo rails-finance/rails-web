@@ -1,6 +1,7 @@
 // The Lifetime flows' redemption outcome and Learn more for the Liquity V2 forks
 // (Asymmetry, Ebisu, Basedollar), by name and debt symbol.
 
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
 import type { ReactNode } from "react";
 import type { LearnMoreContent, LearnMoreLink } from "@/components/shared/learn-more-modal";
 import type { ChainTruthTowerData } from "@/lib/shared/chain-truth-economics";
@@ -56,6 +57,7 @@ export function liquityForkRedemptionOutcome(
   const atRedemption = o.debtCleared - o.collValueAtRedemption;
   const realizedProv: Provenance = {
     kind: "derived",
+    words: FAMILY_NOTES.redemptionsNet,
     summary: `Redemption net outcome. The ${debtSymbol} debt that redemptions cleared, counted at $1 each, minus the dollar value of the collateral taken from the trove at the price ${name}'s branch emitted in each Redemption log.`,
     via: "added up across the trove's redemptions",
     formula: "debt cleared − collateral value at redemption",
@@ -75,6 +77,7 @@ export function liquityForkRedemptionOutcome(
     o.currentPrice != null
       ? {
           kind: "derived",
+          words: FAMILY_NOTES.redemptionsNetNow,
           summary: `Redemption net outcome at the latest block's price. The ${debtSymbol} debt that redemptions cleared, counted at $1 each, minus the collateral taken from the trove valued at the branch's price at the latest block.`,
           via: "added up across the trove's redemptions",
           formula: "debt cleared − collateral taken × current price",
