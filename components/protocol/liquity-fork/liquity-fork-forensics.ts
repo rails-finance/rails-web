@@ -11,6 +11,7 @@
 // the branch's Stability Pool (or the redistributed troves) realized.
 // Undefined until the block is priced; the card stays token-only meanwhile.
 
+import { FORK_EVENT_NOTES } from "@/lib/shared/liquity-fork-notes";
 import type { LiquityFamilyTerms } from "@/lib/liquity/ltv";
 import type { EbisuContext, AsymmetryContext, BasedollarContext } from "@/lib/shared/types/event-shape";
 import type {
@@ -115,6 +116,7 @@ export function forkLiquidationStats(
       symbol: coll,
       prov: {
         kind: "derived",
+        words: FORK_EVENT_NOTES.collTaken,
         summary: `Collateral taken by the liquidation. The Trove's whole collateral less the surplus that came back to the owner: what went to the Stability Pool, the branch's other Troves and the liquidator.`,
         formula: "collateral before − surplus",
         inputs: [

@@ -70,6 +70,9 @@ export const TROVE_NOTES = note({
   interestToDate: {
     says: "The interest and fees the Trove has been charged so far: the debt it has repaid or had redeemed, and what it still owes, less what it borrowed.",
   },
+  interestToLastEvent: {
+    says: "The interest and fees the Trove had been charged by its last event. Interest since then is not in it.",
+  },
   collateralSeized: {
     says: "The collateral the liquidation took from the Trove. What was left over for the owner to claim is not in it.",
     working: "collateral taken − collateral left to claim",
@@ -95,6 +98,10 @@ export const TROVE_NOTES = note({
   trovesInFront: {
     says: "How many Troves redemptions reach before this one: every other Trove in the branch at this rate or lower, and the branch's last dormant Trove.",
   },
+  dormantNext: {
+    says: "A redemption can reach only one Trove below the minimum debt: the last one a redemption left there. It takes that one first, whatever its rate.",
+  },
+  dormantNoDebt: { says: "A dormant Trove with no debt has nothing to redeem against." },
   shareInFront: {
     says: "How much of the branch's debt redemptions reach before this Trove.",
   },

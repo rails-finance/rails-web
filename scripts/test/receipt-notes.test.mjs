@@ -8,10 +8,16 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LIQUITY_FAMILY_TERMS } from "../../lib/liquity/ltv.ts";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 import * as POLARIS from "../../lib/polaris/receipt-notes.ts";
-import { eventNotes } from "../../lib/shared/event-notes.ts";
-import { V1_TABLE_NOTES, V1_TROVE_NOTES } from "../../lib/liquity-v1/receipt-notes.ts";
+import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
+import { V2_EVENT_NOTES } from "../../lib/liquity-v2/event-notes.ts";
+import { EVENT_NOUNS, eventNotes, eventSentences } from "../../lib/shared/event-notes.ts";
+import * as V2 from "../../lib/liquity-v2/receipt-notes.ts";
+import { FAMILY_NOTES } from "../../lib/liquity/family-notes.ts";
+import { liquityForkEventNotes, liquityForkNotes, liquityForkTableNotes } from "../../lib/shared/liquity-fork-notes.ts";
+import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
@@ -60,22 +66,149 @@ const USERS = {
   POLARIS_DEPOSIT_EVENT_NOTES: SP_LOAN_EVENTS,
   POLARIS_LOAN_EVENT_NOTES: [...SP_LOAN_EVENTS, "lib/polaris/sp-loan-provenance.ts"],
   POLARIS_TABLE_NOTES: ["components/protocol/polaris/positions-table.tsx"],
+  EVENT_NOTES: ["lib/liquity-v1/event-provenance.ts"],
+  V2_EVENT_NOTES: [
+    "lib/liquity/event-provenance.ts",
+    ...["liquity-cells.tsx", "read-after.ts"].map((f) => `components/protocol/liquity/${f}`),
+  ],
+  V1_EVENT_NOTES: ["event-provenance", "economics"].map((f) => `lib/liquity-v1/${f}.ts`),
+  V1_SYSTEM_NOTES: [
+    "lib/liquity-v1/position-provenance.ts",
+    "components/protocol/liquity-v1/liquity-v1-system-view.tsx",
+  ],
+  V1_WALLET_NOTES: ["lib/liquity-v1/holder-strip.ts"],
+  V1_DEPOSIT_NOTES: [
+    "lib/liquity-v1/sp-provenance.ts",
+    ...["sheet.ts", "event-card.tsx", "since-touch.tsx"].map((f) => `components/protocol/liquity/v1-sp-${f}`),
+  ],
+  FAMILY_NOTES: [
+    ...["coll-surplus-provenance", "gas-escrow", "family-shutdown"].map((f) => `lib/shared/liquity-${f}.ts`),
+    "lib/liquity/economics-explanation.tsx",
+    ...["rate-cooldown-row", "liquity-family-first-view"].map((f) => `components/protocol/liquity-family/${f}.tsx`),
+  ],
+  SBOLD_NOTES: ["lib/liquity-v2/sbold-provenance.ts"],
+  BRANCH_NOTES: [
+    "lib/liquity-v2/branch-ccr-provenance.ts",
+    "lib/liquity-v2/sp-depth.ts",
+    "lib/liquity/branch-mcr-provenance.ts",
+  ],
+  BOLD_NOTES: ["lib/liquity-v2/bold-price.ts", "lib/liquity-v2/bold-event-price.ts"],
+  REDEEMER_NOTES: ["lib/liquity-v2/redeemer-provenance.ts"],
+  WALLET_NOTES: ["lib/liquity-v2/holder-strip.ts"],
+  ACTIVITY_NOTES: [
+    "lib/liquity-v2/redemption-pace.ts",
+    ...[
+      "redemption-reach-prov.ts",
+      "redemption-reach-chart.tsx",
+      "delegate-run-sheet.tsx",
+      "delegate-adjust-run-card.tsx",
+    ].map((f) => `components/protocol/liquity/${f}`),
+  ],
+  V1_STAKE_NOTES: ["lib/liquity-v1/staking-provenance.ts", "components/protocol/liquity/v1-staking-sheet.ts"],
 };
+
 /** The keys of the sentences every family shares (lib/shared/event-notes.ts). */
 const SHARED = Object.keys(eventNotes("liquity"));
-const SETS = { TROVE_NOTES, TABLE_NOTES, V1_TROVE_NOTES, V1_TABLE_NOTES, ...POLARIS };
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
-  for (const [name, notes] of Object.entries(SETS)) {
-    const users = USERS[name].map(read).join("\n");
+  const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
+  const v2 = Object.fromEntries(Object.entries(V2).filter(([name]) => name.endsWith("_NOTES")));
+  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, FAMILY_NOTES, ...v1, ...v2, ...POLARIS };
+  assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());
+  for (const [name, notes] of Object.entries(sets)) {
+    const users = USERS[name]
+      .map(read)
+      .map((f) => f.replace(new RegExp(`\\b${name} as NOTES\\b`), "").replace(/\bNOTES\./g, `${name}.`))
+      .join("\n");
     for (const [key, { says, working }] of Object.entries(notes)) {
       const at = `${name}.${key}`;
       assert.match(says, /^[A-Z].*\.$/, at);
       assert.doesNotMatch(`${says} ${working ?? ""}`, /[\d$Σ]|\w\(/, `${at} holds a value or a function's name`);
       if (working) assert.doesNotMatch(working, /\.$/, at);
-      // A family need not use every shared sentence: some family does.
+      // A family need not use every shared sentence: some family does (the next test).
       if (name.endsWith("EVENT_NOTES") && SHARED.includes(key)) continue;
+      // Liquity V2 has V1's sentences beside its own, and V1's figures answer for those.
+      if (name === "V2_EVENT_NOTES" && EVENT_NOTES[key] === notes[key]) continue;
       assert.match(users, new RegExp(`\\b${at.replace(".", "\\.")}\\b`), `${at} is used by no figure`);
+    }
+  }
+});
+
+test("the shared event words are full sentences in every family's nouns, and in no other's", () => {
+  const provenances = ["lib/*/*.ts", "components/protocol/*/*.{ts,tsx}"]
+    .flatMap((g) => globSync(g, { cwd: REPO }))
+    .map(read)
+    .join("\n");
+  for (const key of SHARED) assert.match(provenances, new RegExp(`EVENT_NOTES\\.${key}\\b`), `${key} is on no figure`);
+  // A made-up family beside the real ones: a noun left in a sentence shows in its words.
+  const made = { position: "locker", held: "deposits", owed: "dues", pricedBy: "the keeper" };
+  const families = Object.entries({ ...EVENT_NOUNS, made });
+  // A family's price source by its name, or whole where it has none ("the protocol's oracle").
+  const nounsOf = (n) => [n.position, n.held, n.owed, n.pricedBy.match(/\b[A-Z]\w+/)?.[0] ?? n.pricedBy];
+  for (const [family, nouns] of families) {
+    const own = nounsOf(nouns);
+    const others = families.flatMap(([, n]) => nounsOf(n)).filter((w) => !own.includes(w));
+    for (const [key, { says }] of Object.entries(eventSentences(nouns))) {
+      const at = `${family}.${key}: ${says}`;
+      assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
+      assert.doesNotMatch(says, /undefined|\s\s|[\d$Σ]/, at);
+      for (const w of others) assert.doesNotMatch(says, new RegExp(`\\b${w}\\b`), `${at} names ${w}`);
+      // The made-up family has no name in capitals, so any is one a sentence brought: a token's, a protocol's.
+      if (family === "made") assert.doesNotMatch(says.slice(1), /[A-Z]/, `${at} names a word no family gave it`);
+    }
+  }
+});
+
+test("a V2 or fork deposit's notes are full sentences in its pool's tokens, and some figure uses each", () => {
+  const users = [
+    "lib/liquity-v2/sp-provenance.ts",
+    ...["sp-sheet.ts", "sp-event-card.tsx", "sp-liquidations.tsx", "sp-since-touch.tsx"].map(
+      (f) => `components/protocol/liquity/${f}`,
+    ),
+  ]
+    .map(read)
+    .join("\n");
+  const pools = [
+    ["BOLD", "wstETH", "branch"],
+    ["USDaf", "tBTC", LIQUITY_FAMILY_TERMS.asymmetry.branch],
+    ["ebUSD", "weETH", LIQUITY_FAMILY_TERMS.ebisu.branch],
+  ];
+  for (const [S, c, branch] of pools)
+    for (const [key, { says, working }] of Object.entries(V2.depositNotes(S, c, branch))) {
+      const at = `${key}: ${says}`;
+      assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
+      assert.doesNotMatch(`${says} ${working ?? ""}`, /undefined|\s\s\w|[\d$Σ]|\w\(/, at);
+      for (const w of pools.flat()) if (![S, c, branch].includes(w)) assert.ok(!says.includes(w), `${at} names ${w}`);
+      assert.match(users, new RegExp(`[."]${key}\\b`), `${key} is on no figure`);
+    }
+});
+
+test("a fork's notes are full sentences in its terms, and some figure uses each", () => {
+  const users = [
+    ...["provenance", "live-provenance", "changes"].map((f) => `lib/shared/liquity-fork-${f}.ts`),
+    ...["sheet.tsx", "state-stats.tsx", "forensics.ts", "risk-slot.tsx", "branches-view.tsx"].map(
+      (f) => `components/protocol/liquity-fork/liquity-fork-${f}`,
+    ),
+    "components/protocol/liquity-family/liquity-position-card.tsx",
+    "components/protocol/liquity-family/fork-positions-table.tsx",
+    "components/wallet/tables/forks.ts",
+  ]
+    .map(read)
+    .join("\n");
+  const forks = [
+    ["USDaf", LIQUITY_FAMILY_TERMS.asymmetry],
+    ["ebUSD", LIQUITY_FAMILY_TERMS.ebisu],
+  ];
+  for (const [stable, terms] of forks) {
+    const others = forks.filter(([s]) => s !== stable).flatMap(([s, t]) => [s, t.dormantNoun]);
+    const sets = [liquityForkEventNotes(stable, terms), liquityForkNotes(terms), liquityForkTableNotes(stable, terms)];
+    for (const [key, { says, working }] of sets.flatMap(Object.entries)) {
+      const at = `${stable} ${key}: ${says}`;
+      assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
+      assert.doesNotMatch(`${says} ${working ?? ""}`, /undefined|\s\s|[\d$Σ]|\w\(|\b(BOLD|LUSD|Liquity)\b/, at);
+      for (const w of others) assert.ok(!says.includes(w), `${at} names ${w}`);
+      if (!terms.ltv) assert.doesNotMatch(says, key.toLowerCase().includes("ltv") ? /^$/ : /\bLTV\b/, at);
+      assert.match(users, new RegExp(`[."]${key}\\b`), `${key} is on no figure`);
     }
   }
 });
@@ -84,8 +217,13 @@ test("a listing whose headings carry notes draws the inspector that turns them o
   const files = ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"].flatMap((g) => globSync(g, { cwd: REPO }));
   const source = new Map(files.map((f) => [f, read(f)]));
   const importers = (f) => files.filter((g) => source.get(g).includes(`from "@/${f.replace(/\.tsx?$/, "")}"`));
-  // A table's screens: a .ts module on the way (a wallet table, their list) is followed to the page that draws it.
-  const screensOf = (f) => importers(f).flatMap((g) => (g.endsWith(".ts") ? screensOf(g) : [g]));
+  // A table's screens: a module with no screen of its own (a wallet table, a fork's table) is followed to the page that draws it.
+  const screensOf = (f, seen = new Set([f])) =>
+    importers(f).flatMap((g) => {
+      if (seen.has(g)) return [];
+      seen.add(g);
+      return g.endsWith(".ts") || g.endsWith("/positions-table.tsx") ? screensOf(g, seen) : [g];
+    });
   const tables = files.filter((f) => /note: \w*TABLE_NOTES\./.test(source.get(f)));
   for (const f of USERS.TABLE_NOTES.concat(USERS.V1_TABLE_NOTES)) assert.ok(tables.includes(f), f);
   for (const table of tables) {

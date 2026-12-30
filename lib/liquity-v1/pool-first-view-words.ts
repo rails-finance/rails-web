@@ -32,7 +32,7 @@ export const DEPOSIT_WORDS = {
   withdrawn: "Withdrawn",
   withdrawnTip: "All the LUSD taken out over the deposit's life.",
   ethEarned: "ETH from liquidations",
-  ethEarnedTip: "The ETH liquidations have paid for the LUSD they used.",
+  ethEarnedTip: "The ETH liquidations have paid the deposit for the LUSD they used.",
   lqtyEarned: "LQTY earned",
   lqtyEarnedTip: "The LQTY the protocol has issued to the deposit, with the front end's share taken out.",
   used: "Used by liquidations",

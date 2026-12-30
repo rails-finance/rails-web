@@ -8,6 +8,7 @@ import { EBISU_POSITIONS_TABLE } from "@/components/protocol/ebisu/positions-tab
 import type { PositionsTableParts } from "@/components/shared/positions-table";
 import { stateOf } from "@/components/wallet/wallet-position-card";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
+import { liquityForkTableNotes } from "@/lib/shared/liquity-fork-notes";
 import { isOff } from "@/lib/shared/feature-off";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { amountOf, depositParts, heldOf, inside } from "./deposits";
@@ -21,13 +22,15 @@ const FORKS = {
 
 function troves<T>(fork: Fork, table: PositionsTableParts<T>, rowOf: (p: WalletPosition) => T): WalletTable {
   const { measure } = table;
+  const terms = liquityFamilyTerms(fork);
+  const TABLE_NOTES = liquityForkTableNotes(FORKS[fork].stable, terms);
   const usd = walletUsd("collateralUsd", `the branch's price in ${FORKS[fork].name}'s price feed`);
   return {
     kind: fork,
     heading: "Troves",
     parts: valued(
       overWallet(table, rowOf, {
-        risk: risk(liquityFamilyTerms(fork).ratio),
+        risk: { ...risk(terms.ratio), note: TABLE_NOTES.ratio },
         // Interest stops when a branch is shut down.
         ...(isOff(measure)
           ? {}
@@ -54,6 +57,7 @@ const deposit = (p: WalletPosition) => cardOf("fork-deposit")(p).row;
 
 function deposits(fork: Fork): WalletTable {
   const { name, stable } = FORKS[fork];
+  const TABLE_NOTES = liquityForkTableNotes(stable, liquityFamilyTerms(fork));
   const paid = { label: "Collateral paid in", title: "Collateral from liquidations this deposit was paid." };
   const collateral = (p: WalletPosition) => heldOf(deposit(p).collateral_type, deposit(p).coll_gain_raw, paid.title);
   return {
@@ -67,6 +71,7 @@ function deposits(fork: Fork): WalletTable {
       sides: [
         inside({
           label: "Deposit",
+          note: TABLE_NOTES.deposit,
           word: "deposited",
           symbol: stable,
           now: () => null,
@@ -77,6 +82,7 @@ function deposits(fork: Fork): WalletTable {
         }),
         {
           label: paid.label,
+          note: TABLE_NOTES.depositCollateral,
           word: "paid in",
           empty: "None paid in",
           held: collateral,
@@ -86,6 +92,7 @@ function deposits(fork: Fork): WalletTable {
       ],
       measure: {
         label: `${stable} yield`,
+        note: TABLE_NOTES.depositYield,
         of: (p) =>
           amountOf(stable, deposit(p).yield_gain_raw, "Yield paid at this deposit's deposits, withdrawals and claims."),
       },

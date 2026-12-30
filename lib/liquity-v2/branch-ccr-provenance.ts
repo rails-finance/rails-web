@@ -7,6 +7,7 @@
 // so that receipt names each read's block and carries no single source block.
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import { BRANCH_NOTES } from "./receipt-notes";
 import { formatExactFromString, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { tcrPercentText, type LiquityV2BranchCcr, type TroveCloseCheck } from "./branch-ccr";
 
@@ -73,6 +74,7 @@ export function branchTcrProv(s: LiquityV2BranchCcr): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: BRANCH_NOTES.ratio,
     summary: `${s.branch} branch total collateral ratio — the branch's entire collateral × ${priceLabel(s)} ÷ its entire debt, all read at block ${blockOf(s.blockNumber)}. The contract compares this ratio with the CCR before each borrower operation, at the price fetchPrice returns.`,
     contract: tm(s),
     via: `${VIA} · block ${blockOf(s.blockNumber)}`,
@@ -91,6 +93,7 @@ export function branchCcrProv(s: LiquityV2BranchCcr): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: BRANCH_NOTES.criticalRatio,
     summary: `${s.branch} branch critical collateral ratio — BorrowerOperations.CCR() at block ${blockOf(s.blockNumber)}, a constant set at deployment. While the branch's TCR is below it, the contract restricts borrower operations.`,
     contract: bo(s),
     via: `${VIA} · block ${blockOf(s.blockNumber)}`,
@@ -109,6 +112,7 @@ export function branchShutdownPriceProv(s: LiquityV2BranchCcr): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: BRANCH_NOTES.shutdownPrice,
     summary: `${s.branch} price at the shutdown ratio — the ${s.branch} price at which the branch's TCR equals its SCR, at the collateral and debt read at block ${blockOf(s.blockNumber)}: SCR × debt ÷ collateral. Below the SCR, BorrowerOperations.shutdown() succeeds for any caller.`,
     contract: bo(s),
     via: `${VIA} · block ${blockOf(s.blockNumber)}`,
@@ -130,6 +134,7 @@ export function branchBatchFloorProv(s: LiquityV2BranchCcr): Provenance | null {
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: BRANCH_NOTES.delegatedFloor,
     summary: `${s.branch} branch floor for a delegated rate — the collateral ratio, ${pct(Number(floor) / 1e18, 0)} at block ${blockOf(s.blockNumber)}, that each change to a Trove with a delegated rate must leave it at or above (BorrowerOperations._requireICRisAboveMCRPlusBCR).`,
     contract: bo(s),
     via: `${VIA} · block ${blockOf(s.blockNumber)}`,
@@ -151,6 +156,7 @@ export function troveCloseTcrProv(s: LiquityV2BranchCcr, c: TroveCloseCheck, tro
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: BRANCH_NOTES.ratioAfterClose,
     summary: `${s.branch} branch TCR after this Trove's close — the branch's collateral and debt without this Trove, at ${priceLabel(s)}, give ${tcrPercentText(c.newTcrRaw)} against the CCR of ${pct(s.ccr, 0)}. BorrowerOperations.closeTrove reverts while this ratio is below the CCR. Two reads: the branch at block ${blockOf(s.blockNumber)}, the Trove at the chain head when this page loaded.`,
     contract: bo(s),
     via: `two reads: ${VIA} · block ${blockOf(s.blockNumber)}; ${troveVia} · chain head`,

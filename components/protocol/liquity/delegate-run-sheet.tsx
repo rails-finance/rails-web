@@ -10,7 +10,9 @@
 // the rate before the run and after each adjustment.
 
 import { createContext } from "react";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
+import { ACTIVITY_NOTES } from "@/lib/liquity-v2/receipt-notes";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import type { EventSheet, SheetRow, SheetSide } from "@/components/shared/event-sheet";
 import { GROUP_SHEET_WORDS, type CollectedCard } from "@/components/shared/group-sheet";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
@@ -18,7 +20,7 @@ import type { BatchRateDebtMove } from "@/lib/liquity/batch-rate-move";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
-import { numberText } from "@/lib/utils/format";
+import { formatExact, numberText } from "@/lib/utils/format";
 
 /** The Trove's chronologically previous event, by event id: the first
  *  member's accrual runs from the event before the run (position-page.tsx). */
@@ -47,16 +49,23 @@ const fmt = (n: number) =>
     maximumFractionDigits: PLACES,
   })}`;
 
-const sumProv = (what: string, count: number): Provenance => ({
+const sumProv = (what: string, times: number[], words: ReceiptNote): Provenance => ({
   kind: "chain-derived",
-  summary: troveWords("run_sheet_sum", { what, count }),
-  formula: `Σ over ${count} events`,
+  words,
+  summary: troveWords("run_sheet_sum", { what, count: times.length }),
+  formula: troveWords("run_sheet_sum_formula"),
+  inputs: sumRowsOf(times, { of: troveWords("run_sheet_sum_of") }),
 });
 
-const moveProv = (number: number | undefined, usd = false): Provenance => ({
+const moveProv = (number: number | undefined, [before, after]: [number, number], usd = false): Provenance => ({
   kind: "chain-derived",
+  words: ACTIVITY_NOTES.runMove,
   summary: troveWords("run_sheet_move", { number: number ?? "", usd: usd ? troveWords("run_sheet_face") : "" }),
   formula: troveWords("run_sheet_move_formula"),
+  inputs: [
+    { label: troveWords("run_sheet_debt_after"), value: formatExact(after), kind: "chain" },
+    { label: troveWords("run_sheet_debt_before"), value: formatExact(before), kind: "chain" },
+  ],
 });
 
 /** The run's sheet from its members' (oldest first) and its adjustments;
@@ -79,22 +88,23 @@ export function mergeDelegateRunSheet(cards: CollectedCard[], steps: DelegateRun
   const moveOf = (st: DelegateRunStep) => st.move?.total ?? st.debt[1] - st.debt[0];
   const upfront = steps.reduce((a, st) => a + (st.move?.upfront ?? 0), 0);
   const interest = steps.reduce((a, st) => a + moveOf(st), 0) - upfront;
-  const fig = (v: number, what: string): Pick<SheetRow, "amount" | "usd"> => ({
-    amount: { text: fmt(v), symbol, info: sumProv(what, n) },
-    usd: { ...faceParts(v), info: sumProv(`${what} in USD`, n) },
+  const times = steps.map((st) => st.timestamp);
+  const fig = (v: number, what: string, words: ReceiptNote): Pick<SheetRow, "amount" | "usd"> => ({
+    amount: { text: fmt(v), symbol, info: sumProv(what, times, words) },
+    usd: { ...faceParts(v), info: sumProv(`${what} in USD`, times, words) },
   });
   const rows: SheetRow[] = [
     {
       key: "group-interest",
       label: troveWords("run_sheet_interest"),
-      ...fig(interest, troveWords("run_sheet_interest")),
+      ...fig(interest, troveWords("run_sheet_interest"), ACTIVITY_NOTES.runInterest),
     },
     ...(upfront >= DUST
       ? [
           {
             key: "group-upfront",
             label: troveWords("run_sheet_upfront"),
-            ...fig(upfront, troveWords("run_sheet_upfront")),
+            ...fig(upfront, troveWords("run_sheet_upfront"), ACTIVITY_NOTES.runFee),
           },
         ]
       : []),
@@ -110,8 +120,8 @@ export function mergeDelegateRunSheet(cards: CollectedCard[], steps: DelegateRun
         number: number ?? "",
         date: `${shortDate(st.timestamp)} ${shortDateYear(st.timestamp)}`,
       }),
-      amount: { text: fmt(v), symbol, info: moveProv(number) },
-      usd: { ...faceParts(v), info: moveProv(number, true) },
+      amount: { text: fmt(v), symbol, info: moveProv(number, st.debt) },
+      usd: { ...faceParts(v), info: moveProv(number, st.debt, true) },
     };
   });
   // Before the run: the debt the first member's previous event recorded.
@@ -150,7 +160,12 @@ export function mergeDelegateRunSheet(cards: CollectedCard[], steps: DelegateRun
               info: {
                 kind: "derived",
                 summary: troveWords("run_sheet_rate_change"),
+                words: ACTIVITY_NOTES.runRate,
                 formula: troveWords("run_sheet_rate_formula"),
+                inputs: [
+                  { label: troveWords("run_sheet_rate_after"), value: `${formatExact(sN.after)}%`, kind: "chain" },
+                  { label: troveWords("run_sheet_rate_before"), value: `${formatExact(s0.before)}%`, kind: "chain" },
+                ],
               } as Provenance,
             },
           }

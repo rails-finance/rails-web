@@ -81,8 +81,8 @@ test("a lifetime debt flow with one fallback states the count, and its formula a
     /In 1 of these events no TroveOperation matched, so it counts the net change \(after − before\)\./,
   );
   assert.equal(
-    redeemed.formula,
-    "Σ (debtFromOperation, or after − before where no TroveOperation matched) over this flow's events",
+    redeemed.rule,
+    "debtFromOperation, or after − before where no TroveOperation matched, of each of this flow's events, added up",
   );
   assert.match(redeemed.via, /_debtChangeFromOperation, else TroveUpdated deltas/);
 });
@@ -91,7 +91,7 @@ test("a lifetime debt flow with no fallback names debtFromOperation only", () =>
   const { repaid } = OUT.lifetime;
   assert.ok(repaid, "the repaid line renders");
   assert.doesNotMatch(repaid.summary, FALLBACK);
-  assert.equal(repaid.formula, "Σ debtFromOperation over this flow's events");
+  assert.equal(repaid.rule, "debtFromOperation of each of this flow's events, added up");
   assert.doesNotMatch(repaid.via, /else/);
 });
 

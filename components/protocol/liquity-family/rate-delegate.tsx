@@ -4,6 +4,7 @@
 // the management fee they charge on the debt, which the rate's tip calls yearly. A press on the name gives the
 // address; a fee the page has not read is "—", a press giving the reason.
 
+import { V2_EVENT_NOTES } from "@/lib/liquity-v2/event-notes";
 import { UserGlyph } from "@/components/shared/rate-pill";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -20,6 +21,7 @@ const PRESS = "focus-ring rounded-sm py-1.5 -my-1.5";
  *  holds, or the listing's index of that log. */
 const feeProv = (fee: DelegateFee): Provenance => ({
   kind: "chain",
+  words: V2_EVENT_NOTES.delegateFee,
   summary:
     "Management fee. The share of the debt the delegate charges each year, on top of the interest. It is the batch's fee, the same for every Trove in it.",
   ...(fee.at

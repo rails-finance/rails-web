@@ -35,6 +35,7 @@
 // borrowers' own choices, not a protocol setting, so nothing here reads as
 // "better"; redemption is exposure, not danger.
 
+import { liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
@@ -356,6 +357,7 @@ function BranchCard({
               <Prov
                 info={{
                   kind: "derived",
+                  words: liquityForkNotes(terms).maxLtv,
                   summary: `Max LTV for the ${sym} branch. The highest debt a Trove may carry per dollar of collateral, 1 ÷ the branch's minimum collateral ratio (MCR).`,
                   formula: "1 ÷ MCR",
                   inputs: [

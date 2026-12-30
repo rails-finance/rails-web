@@ -17,6 +17,8 @@
 // Pure: tested offline in scripts/verify/verify-redemption-pace.ts.
 
 import type { ProtocolActivity, PaceDay } from "@/lib/shared/flows-pace";
+import { sumRows } from "../shared/sum-receipt.ts";
+import { ACTIVITY_NOTES } from "./receipt-notes.ts";
 
 export type PaceBranch = "WETH" | "wstETH" | "rETH";
 
@@ -128,11 +130,13 @@ export function branchRedemptionPace(src: PaceSource, body: unknown): ProtocolAc
     prov: (at, dayWord) => ({
       kind: "chain-derived",
       pclass: "indexed",
+      words: at.count === 0 ? ACTIVITY_NOTES.noneRedeemed : ACTIVITY_NOTES.redeemed,
       summary:
         at.count === 0
           ? `No redemption reached the ${branch} branch on ${dayWord} (UTC). The day has no Redemption log in the index.`
           : `${unit} redeemed on the ${branch} branch on ${dayWord} (UTC), across every Trove on the branch. The sum of the ${at.count.toLocaleString("en-US")} TroveManager Redemption ${at.count === 1 ? "log's" : "logs'"} _actualBoldAmount, the ${unit} burned before the redemption fee.`,
       formula: "Σ _actualBoldAmount ÷ 10¹⁸ over the day's Redemption logs",
+      inputs: sumRows({ events: at.count, of: "redemptions", within: `${dayWord} (UTC)` }),
       via,
     }),
   };

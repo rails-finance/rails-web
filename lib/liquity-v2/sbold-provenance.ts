@@ -4,8 +4,9 @@
 // and the block.
 
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { SBOLD_ASSET, SBOLD_VAULT } from "@/lib/liquity-v2/sbold";
+import { SBOLD_NOTES } from "@/lib/liquity-v2/receipt-notes";
 import type { SpBranch } from "@/lib/liquity-v2/sp-routes";
 import { explorerUrl } from "@/lib/shared/chains";
 
@@ -29,7 +30,8 @@ const recompute = (call: string, on: string, c: SboldCoords): Provenance["verify
   text: `To check: ask any Ethereum archive node for ${call} on ${on}${atBlock(c)}.`,
 });
 
-const vaultRead = (c: SboldCoords, call: string, summary: string): Provenance => ({
+const vaultRead = (c: SboldCoords, call: string, summary: string, words?: ReceiptNote): Provenance => ({
+  words,
   kind: "chain",
   pclass: "state",
   source: { block: c.blockNumber },
@@ -51,6 +53,7 @@ const sboldTotalAssetsProv_ = (c: SboldCoords): Provenance =>
     c,
     "totalAssets()",
     `Total assets — the BOLD the vault reports holding${atBlock(c)}, as its ERC-4626 totalAssets() answers.`,
+    SBOLD_NOTES.assets,
   );
 
 const sboldTotalSupplyProv_ = (c: SboldCoords, raw: string, shareDecimals: number): Provenance =>
@@ -58,6 +61,7 @@ const sboldTotalSupplyProv_ = (c: SboldCoords, raw: string, shareDecimals: numbe
     c,
     "totalSupply()",
     `Shares issued — every sBOLD share in existence${atBlock(c)}: ${raw} share units, ${shareDecimals} decimals as decimals() answers.`,
+    SBOLD_NOTES.shares,
   );
 
 const sboldSharePriceProv_ = (c: SboldCoords): Provenance =>
@@ -65,6 +69,7 @@ const sboldSharePriceProv_ = (c: SboldCoords): Provenance =>
     c,
     "convertToAssets(10 ** 18)",
     `Share price — the BOLD one whole sBOLD share (10 ** 18 share units) converts to${atBlock(c)}, as the vault's convertToAssets answers. A zero is a reading.`,
+    SBOLD_NOTES.sharePrice,
   );
 
 const sboldAssetProv_ = (c: SboldCoords): Provenance =>
@@ -82,6 +87,7 @@ const sboldPerShareProv_ = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node for totalAssets() and totalSupply() on ${SBOLD_VAULT}${atBlock(c)}, and divide the first by the second.`,
   },
+  words: SBOLD_NOTES.perShare,
   summary: `Total assets ÷ shares issued — ${r.assets} BOLD of totalAssets() over ${r.supply} shares of totalSupply(), both on the sBOLD vault${atBlock(c)}: ${r.ratio} BOLD per share, rounded half-up to four significant digits.`,
   contract: vaultContract,
   via: `${LANE} · sBOLD.totalAssets() ÷ sBOLD.totalSupply() @ the pinned block`,
@@ -100,6 +106,7 @@ const sboldIdleProv_ = (c: SboldCoords): Provenance => ({
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(`balanceOf(${SBOLD_VAULT})`, SBOLD_ASSET.address, c),
+  words: SBOLD_NOTES.idle,
   summary: `Idle BOLD — the BOLD token's balanceOf for the sBOLD vault${atBlock(c)}.`,
   contract: boldContract,
   via: `${LANE} · BOLD.balanceOf(sBOLD) @ the pinned block`,
@@ -117,6 +124,7 @@ const sboldYieldProv_ = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node${atBlock(c)} for getDepositorYieldGainWithPending(${SBOLD_VAULT}) on each of the three Stability Pools, and add them.`,
   },
+  words: SBOLD_NOTES.yield,
   summary: `BOLD yield pending — the BOLD yield each Stability Pool's getDepositorYieldGainWithPending(sBOLD) answers${atBlock(c)}, summed over the three pools: ${r.sumRaw} raw BOLD.`,
   contract: vaultContract,
   via: `${LANE} · Σ StabilityPool.getDepositorYieldGainWithPending(sBOLD) @ the pinned block`,
@@ -150,6 +158,7 @@ const sboldCollProv_ = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node${atBlock(c)} for getDepositorCollGain(${SBOLD_VAULT}) and stashedColl(${SBOLD_VAULT}) on ${r.pool}, and balanceOf(${SBOLD_VAULT}) on ${r.coll.address}, and add them.`,
   },
+  words: SBOLD_NOTES.collateral,
   summary: `${r.coll.symbol} in the vault's name — the ${r.branch} Stability Pool's getDepositorCollGain(sBOLD) (${r.gainRaw}) and stashedColl(sBOLD) (${r.stashRaw}), and the ${r.coll.symbol} token's balanceOf(sBOLD) (${r.heldRaw}), raw ${r.coll.symbol}${atBlock(c)}: ${r.text} ${r.coll.symbol}.`,
   contract: { name: `Liquity V2 ${r.branch} Stability Pool`, address: r.pool },
   via: `${LANE} · StabilityPool.getDepositorCollGain + stashedColl, ${r.coll.symbol}.balanceOf(sBOLD) @ the pinned block`,
@@ -199,6 +208,7 @@ const sboldReconcileProv_ = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node${atBlock(c)} for getCompoundedBoldDeposit(${SBOLD_VAULT}) and getDepositorYieldGainWithPending(${SBOLD_VAULT}) on each of the three Stability Pools, balanceOf(${SBOLD_VAULT}) on BOLD and totalAssets() on the vault; add the first seven and compare the sum with the last.`,
   },
+  words: SBOLD_NOTES.difference,
   summary: `The rows against total assets — the three Stability Pool deposits, their BOLD yield pending and the vault's BOLD balance${atBlock(c)} sum to ${r.sumRaw} raw BOLD; totalAssets() answers ${r.totalRaw}; totalAssets() less the sum is ${r.diffRaw}.`,
   contract: vaultContract,
   via: `${LANE} · Σ getCompoundedBoldDeposit(sBOLD) + Σ getDepositorYieldGainWithPending(sBOLD) + BOLD.balanceOf(sBOLD) vs sBOLD.totalAssets() @ the pinned block`,
@@ -228,10 +238,10 @@ const sboldReconcileProv_ = (
 
 export type SboldSeriesKey = "totalAssets" | "totalSupply" | "sharePrice";
 
-const POINT_CALL: Record<SboldSeriesKey, { label: string; call: string }> = {
-  totalAssets: { label: "Total assets", call: "totalAssets()" },
-  totalSupply: { label: "Shares issued", call: "totalSupply()" },
-  sharePrice: { label: "Share price", call: "convertToAssets(10 ** 18)" },
+const POINT_CALL: Record<SboldSeriesKey, { label: string; call: string; words: ReceiptNote }> = {
+  totalAssets: { label: "Total assets", call: "totalAssets()", words: SBOLD_NOTES.assets },
+  totalSupply: { label: "Shares issued", call: "totalSupply()", words: SBOLD_NOTES.shares },
+  sharePrice: { label: "Share price", call: "convertToAssets(10 ** 18)", words: SBOLD_NOTES.sharePrice },
 };
 
 /** One point of a daily line: one getter at one block. */
@@ -245,6 +255,7 @@ export const sboldPointProv = (
     pclass: "state",
     source: { block: p.block },
     verify: recompute(POINT_CALL[key].call, SBOLD_VAULT, { blockNumber: p.block }),
+    words: POINT_CALL[key].words,
     summary: `${POINT_CALL[key].label} at block ${n(p.block)} — the sBOLD vault's ${POINT_CALL[key].call} at block ${n(p.block)} (${when} UTC${p.day != null ? ", the UTC day's last block" : ""}): ${p.text}, raw ${p.raw}.`,
     contract: vaultContract,
     via: `${LANE} · sBOLD.${POINT_CALL[key].call} @ block ${n(p.block)}`,
@@ -267,6 +278,7 @@ const sboldDepositProv_ = (c: SboldCoords, branch: SpBranch, pool: string): Prov
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(`getCompoundedBoldDeposit(${SBOLD_VAULT})`, pool, c),
+  words: SBOLD_NOTES.deposit,
   summary: `${branch} Stability Pool deposit — the BOLD the ${branch} Stability Pool credits to the sBOLD vault${atBlock(c)}: the deposit after every liquidation the pool has absorbed.`,
   contract: { name: `Liquity V2 ${branch} Stability Pool`, address: pool },
   via: `${LANE} · StabilityPool.getCompoundedBoldDeposit(sBOLD) @ the pinned block`,
@@ -325,6 +337,7 @@ const sboldHolderSharesProv_ = (c: SboldCoords, h: { holder: string; raw: string
     c,
     `balanceOf(${h.holder})`,
     `Shares held — the sBOLD vault's balanceOf(${h.holder})${atBlock(c)}: ${h.raw} share units, ${h.decimals} decimals as decimals() answers.`,
+    SBOLD_NOTES.sharesHeld,
   );
 
 const sboldHolderClaimProv_ = (c: SboldCoords, h: { holder: string; sharesRaw: string; raw: string }): Provenance => ({
@@ -332,6 +345,7 @@ const sboldHolderClaimProv_ = (c: SboldCoords, h: { holder: string; sharesRaw: s
     c,
     `convertToAssets(${h.sharesRaw})`,
     `convertToAssets(balance) — the BOLD the vault's convertToAssets answers${atBlock(c)} for the ${h.sharesRaw} share units ${h.holder} holds: ${h.raw} raw BOLD.`,
+    SBOLD_NOTES.claim,
   ),
   inputs: [
     { label: `balanceOf(${h.holder})`, value: h.sharesRaw, kind: "chain", pclass: "state", contract: vaultContract },
@@ -350,6 +364,7 @@ const sboldHolderDiffProv_ = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node${atBlock(c)} for balanceOf(${h.holder}), totalAssets() and totalSupply() on ${SBOLD_VAULT}, and convertToAssets of that balance; take balance × totalAssets ÷ totalSupply, rounded down to the wei, less the conversion.`,
   },
+  words: SBOLD_NOTES.claimDifference,
   summary: `Pro-rata less convertToAssets(balance) — balance × totalAssets() ÷ totalSupply() for ${h.holder}${atBlock(c)}, ${h.proRataRaw} raw BOLD rounded down to the wei, less convertToAssets(balance), ${h.claimRaw} raw BOLD: ${h.diffRaw} raw BOLD.`,
   contract: vaultContract,
   via: `${LANE} · balanceOf × totalAssets ÷ totalSupply − convertToAssets(balance) @ the pinned block`,
@@ -371,6 +386,7 @@ const sboldHolderProRataProv_ = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node${atBlock(c)} for balanceOf(${h.holder}), totalAssets() and totalSupply() on ${SBOLD_VAULT}; multiply the first two and divide by the third.`,
   },
+  words: SBOLD_NOTES.proRata,
   summary: `Pro-rata BOLD — ${h.holder}'s share units times the vault's totalAssets(), over its totalSupply()${atBlock(c)}: ${h.text} BOLD, rounded half-up to four significant digits.`,
   contract: vaultContract,
   via: `${LANE} · sBOLD.balanceOf(holder) × sBOLD.totalAssets() ÷ sBOLD.totalSupply() @ the pinned block`,

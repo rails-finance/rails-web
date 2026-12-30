@@ -19,7 +19,7 @@
 import type { Provenance, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
-import { V1_TROVE_NOTES } from "./receipt-notes";
+import { V1_SYSTEM_NOTES, V1_TROVE_NOTES } from "./receipt-notes";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import { formatExact } from "@/lib/utils/format";
@@ -480,10 +480,11 @@ const SYSTEM_VIA = "GET /api/chain/liquity-v1/system";
 
 /** A system-wide aggregate or verdict on the system lane — total collateral /
  *  debt, the TCR, the recovery-mode flag, the open-Trove count. */
-export function systemLaneProv(what: string, call: string, note?: string): Provenance {
+export function systemLaneProv(what: string, call: string, words: ReceiptNote, note?: string): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: words,
     verify: STATE_VERIFY,
     summary: `${what} — read from the TroveManager at the latest block (${call}). System-wide protocol state${note ? `. ${note}` : ", not any one Trove's"}.`,
     contract: TROVE_MANAGER,
@@ -496,6 +497,7 @@ export function systemPriceProv(stale: boolean): Provenance {
   return {
     kind: "chain",
     pclass: "oracle",
+    words: stale ? V1_TROVE_NOTES.ethPriceStored : V1_TROVE_NOTES.ethPrice,
     verify: STATE_VERIFY,
     summary: stale
       ? "ETH price in USD — the PriceFeed's lastGoodPrice: the last value a user operation fetched (the live fetchPrice simulation failed on this read). Treat it as the protocol's most recent price, not this block's."
@@ -511,6 +513,7 @@ export function systemTcrProv(): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: V1_TROVE_NOTES.totalRatio,
     verify: STATE_VERIFY,
     summary:
       "Total collateral ratio — TroveManager.getTCR at the protocol's own price, computed by the contract itself: the entire system's collateral value against its entire LUSD debt. Below the 150% critical ratio the system enters recovery mode, where the liquidation line rises from 110% to the TCR itself and borrowing is restricted.",
@@ -533,6 +536,7 @@ export function baseRateProv(): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: V1_SYSTEM_NOTES.baseRate,
     verify: STATE_VERIFY,
     summary:
       "The baseRate — TroveManager.baseRate at the latest block. Liquity V1 has no per-Trove interest rate: this single protocol-wide value is what both fees derive from. Redeeming raises it (in proportion to how much of the supply was redeemed) and time decays it back toward zero, so it reads as a measure of recent redemption pressure rather than a price anyone sets.",
@@ -542,10 +546,11 @@ export function baseRateProv(): Provenance {
 }
 
 /** A current fee rate with decay applied, on the system lane. */
-export function systemFeeRateProv(what: string, call: string): Provenance {
+export function systemFeeRateProv(what: string, call: string, words: ReceiptNote): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: words,
     verify: STATE_VERIFY,
     summary: `${what} — TroveManager.${call} at the latest block: the contract's own current rate (the shared baseRate with time decay applied). A one-time fee, not an ongoing interest rate — V1 charges no interest.`,
     contract: TROVE_MANAGER,
@@ -558,6 +563,7 @@ export function stabilityPoolProv(): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: V1_SYSTEM_NOTES.poolDeposits,
     verify: STATE_VERIFY,
     summary:
       "LUSD in the Stability Pool — StabilityPool.getTotalLUSDDeposits at the latest block. This is the protocol's first line against liquidations: a liquidated Trove's debt is cleared against these deposits and its ETH handed to the depositors. What the pool can't absorb is redistributed to the remaining Troves instead, which is why its depth is a system fact and not a depositor's private one.",
@@ -571,6 +577,7 @@ export function spCoverageProv(vals: { deposits: number; debt: number }): Proven
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: V1_SYSTEM_NOTES.poolCover,
     verify: STATE_VERIFY,
     summary:
       "Share of the system's debt the Stability Pool could absorb — pool deposits ÷ entire system debt, both read at the same block. Not a prediction: liquidations arrive one Trove at a time and only ever need to absorb the ones below the minimum ratio. It states how deep the backstop is against the whole book, which is the bound on how much could ever be redistributed to other Troves instead.",
@@ -602,6 +609,7 @@ export function queueOrderProv(): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: V1_SYSTEM_NOTES.queueLength,
     verify: STATE_VERIFY,
     summary:
       "The redemption order — the protocol's OWN SortedTroves list, swept through MultiTroveGetter at the latest block. The contract keeps it in descending collateral ratio and redemptions take the LOWEST first, so the queue is shown reversed: front (redeemed first) at the top. The order is the protocol's. Unlike Liquity V2 and its forks, nothing about this position is chosen — a Trove's place is its collateral ratio, which the ETH price moves.",
@@ -615,6 +623,7 @@ export function queueIcrProv(): Provenance {
   return {
     kind: "chain",
     pclass: "state",
+    words: V1_SYSTEM_NOTES.lowestRatio,
     verify: STATE_VERIFY,
     summary:
       "Collateral ratio — TroveManager.getCurrentICR for this Trove at the protocol's own price, computed by the contract itself (not client arithmetic), at the same block as the rest of the queue. This is both the figure the liquidation path checks against the 110% minimum and the Trove's place in the redemption queue.",
@@ -629,6 +638,7 @@ export function queueDebtTotalProv(troves: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: V1_SYSTEM_NOTES.queueDebt,
     verify: STATE_VERIFY,
     summary:
       "The whole queue's LUSD debt — every Trove in the protocol's own sorted list, summed from one MultiTroveGetter sweep at the latest block. This is what a redemption would have to consume to reach the back of the queue. RECORDED debt, not entire: pending redistribution rewards from earlier liquidations aren't applied to swept entries (they land on a Trove's next operation), so a Trove's own page — which reads getEntireDebtAndColl — can state a slightly larger figure than its share of this one. Both are the chain's; they answer different questions.",
@@ -644,6 +654,7 @@ export function queueBelowMinimumProv(troves: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: V1_SYSTEM_NOTES.belowMinimum,
     verify: STATE_VERIFY,
     summary:
       "Troves below the 110% minimum — how many in the protocol's own sorted list sit under its minimum collateral ratio at its own price. The contract's own comparison, counted over EVERY listed Trove rather than inferred from where the queue's order breaks: each ICR is TroveManager.getCurrentICR at the same block and price as the rest of this page. Below the minimum means liquidatable now, by anyone — a fact about the contract's threshold.",

@@ -36,6 +36,7 @@ import {
 import { LinkedAddress } from "@/components/shared/linked-address";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate, formatDaySpan } from "@/lib/date";
+import { ACTIVITY_NOTES } from "@/lib/liquity-v2/receipt-notes";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { troveNodes } from "@/lib/liquity/trove-nodes";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -106,6 +107,7 @@ export function delegateRunRateProv(which: DelegateRunRateWhich, span: [number, 
     const bound = troveWords(which === "low" ? "run_lowest" : "run_highest");
     return {
       kind: "chain",
+      words: which === "low" ? ACTIVITY_NOTES.runLowest : ACTIVITY_NOTES.runHighest,
       summary: troveWords("run_rate_bound_summary", { bound }),
       inputs: [
         {
@@ -119,6 +121,7 @@ export function delegateRunRateProv(which: DelegateRunRateWhich, span: [number, 
   const first = which === "first";
   return {
     kind: "chain",
+    words: first ? ACTIVITY_NOTES.runFirstRate : ACTIVITY_NOTES.runLastRate,
     summary: first
       ? troveWords("run_rate_from_summary")
       : troveWords("run_rate_summary", { which: troveWords("run_last") }),

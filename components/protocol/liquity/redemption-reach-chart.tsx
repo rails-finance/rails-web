@@ -23,6 +23,9 @@
 // - The readout under the plot is its key too, and holds its height.
 
 import { ArrowLeft } from "lucide-react";
+import { ACTIVITY_NOTES } from "@/lib/liquity-v2/receipt-notes";
+import { sumRows } from "@/lib/shared/sum-receipt";
+import { formatExact } from "@/lib/utils/format";
 import { reachProv } from "./redemption-reach-prov";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
@@ -594,7 +597,7 @@ function Readout({
           none("not open")
         ) : (
           <>
-            <Prov info={OWN_RATE_PROV} value={String(own.rate)}>
+            <Prov info={ownRateProv(own.rate)} value={String(own.rate)}>
               {ratePct(own.rate)}
             </Prov>
             {own.changed && (
@@ -610,7 +613,7 @@ function Readout({
         {price == null ? (
           none(isLive && reach.price ? "the day isn't over" : "not read")
         ) : (
-          <Prov info={PRICE_PROV} value={String(price)}>
+          <Prov info={priceProv(price)} value={String(price)}>
             ${price.toFixed(3)}
           </Prov>
         )}
@@ -636,7 +639,7 @@ function Readout({
       >
         {mine ? (
           <>
-            <Prov info={TAKEN_PROV} value={String(mine.amount)}>
+            <Prov info={takenProv(mine.count, word)} value={String(mine.amount)}>
               {Math.round(mine.amount).toLocaleString("en-US")} {activity.unit}
             </Prov>{" "}
             <Aside>
@@ -684,26 +687,42 @@ const Swatch = ({ kind }: { kind: keyof typeof SWATCH }) => (
   </span>
 );
 
-const OWN_RATE_PROV: Provenance = {
+const ownRateProv = (rate: number): Provenance => ({
+  words: ACTIVITY_NOTES.ownRate,
   kind: "chain-derived",
   pclass: "indexed",
   summary:
     "This Trove's rate at the day's end. The annual interest rate at the end of the day (UTC), its delegate's while it had one.",
   formula: "the rate after the Trove's last event by the day's end",
+  inputs: [
+    { label: "the rate after the Trove's last event by the day's end", value: `${formatExact(rate)}%`, kind: "chain" },
+  ],
   contract: { name: "TroveManager" },
-};
-const TAKEN_PROV: Provenance = {
+});
+const takenProv = (count: number, day: string): Provenance => ({
+  words: ACTIVITY_NOTES.taken,
   kind: "chain-derived",
   pclass: "indexed",
   summary: "Debt redeemed from this Trove. What redemptions cleared on the day (UTC).",
-  formula: "Σ −_debtChangeFromOperation over the Trove's redeemCollateral operations that day",
+  formula: "Σ −_debtChangeFromOperation over the day's redemptions",
+  inputs: sumRows({ events: count, of: "redemptions", within: `${day} (UTC)` }),
   contract: { name: "TroveManager" },
-};
-const PRICE_PROV: Provenance = {
+});
+const priceProv = (price: number): Provenance => ({
+  words: ACTIVITY_NOTES.stablePrice,
   kind: "chain-derived",
   pclass: "indexed",
   summary:
     "BOLD's price at the day's end. In USDC, from the Curve BOLD/USDC pool's last trade by the end of the day (UTC).",
-  formula: "last_price(0) at the day's newest stored block",
+  formula: "last_price(0)",
+  inputs: [
+    {
+      label: "last_price(0)",
+      value: `$${formatExact(price)}`,
+      kind: "chain",
+      pclass: "oracle",
+      note: "at the day's newest stored block",
+    },
+  ],
   via: "rails-server · /api/liquity-v2/bold-prices/daily",
-};
+});

@@ -3,6 +3,7 @@
 // date and the collateral withdrawal. The state itself settles in
 // lib/liquity-fork/shutdown.ts.
 
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -101,6 +102,12 @@ export function shutdownDateProv(
   return {
     kind: "chain",
     pclass: live?.shutDown ? "state" : "emitted",
+    words:
+      s.disagree && rec && live
+        ? FAMILY_NOTES.shutdownDisputed
+        : rec && !live?.shutDown
+          ? FAMILY_NOTES.shutdownRecorded
+          : FAMILY_NOTES.shutdown,
     summary,
     contract,
     via: live?.shutDown ? `${call} @ head` : "the shutdown transaction",
@@ -123,6 +130,7 @@ export function withdrawalDateProv(protocol: string, symbol: string, rec: Branch
   return {
     kind: "chain",
     pclass: "emitted",
+    words: FAMILY_NOTES.withdrawal,
     summary: w.amount
       ? `Collateral withdrawal — the admin's transaction at block ${blockOf(w.block)} (${utc(w.at)}) sent ${w.amount} ${symbol}, the ${symbol} ActivePool's whole balance, to the admin's Safe.`
       : `Collateral withdrawal — the admin's transaction at block ${blockOf(w.block)} (${utc(w.at)}) emptied the ${symbol} branch's pools to the admin's Safe.`,

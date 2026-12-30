@@ -32,6 +32,7 @@ export function forkLastHolderProv(
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: { says: "The account that held the Trove when it closed." },
     summary: `The TroveNFT passed between wallets ${n === 1 ? "once" : `${n} times`}. The wallet named here held it when the Trove closed. The inputs list its Transfer logs, mint and burn left out.`,
     contract: { name: "TroveNFT" },
     via: `GET /api/${deployment}/troves?troveId=…&former=1 · ${deployment}_trove_nft_transfers (the ${NAMES[deployment]} branch TroveNFT's Transfer logs)`,
