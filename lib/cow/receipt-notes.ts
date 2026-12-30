@@ -38,7 +38,7 @@ export const COW_SURPLUS_NOTES = note({
   feeAboveClearing: { says: "The trade got a better price than the settlement's clearing price, so this is no fee." },
   feeUsd: { says: `What the trade gave up against the settlement's clearing price, in dollars. ${FEES}` },
   feeShare: { says: `What the trade gave up, as a share of its size at the settlement's clearing price. ${FEES}` },
-  signedFee: { says: "The fee the order agreed to when it was signed, as a share of the trade at the clearing price." },
+  signedFee: { says: "The fee the order agreed to when it was signed." },
   flashFee: { says: "What the lender charged for the loan that was taken and repaid within this swap." },
   receivedUsd: { says: "What the order received above the least it would accept, in dollars." },
   unspentUsd: { says: "What the order did not spend of the most it would pay, in dollars." },

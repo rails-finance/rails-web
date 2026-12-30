@@ -286,6 +286,8 @@ test("a CoW figure's words go by the order's side, its shape and whether the gap
   assert.equal(A.cowSwapTokenProv(swap("returned", "3"), "surplus").words, S.returned);
   assert.equal(A.cowSwapTokenProv(swap("paidLess", "3"), "fees").words, S.fee);
   assert.equal(A.cowSwapTokenProv(swap("paidLess", "-3"), "fees").words, S.feeAboveClearing);
+  assert.equal(A.cowSwapBpProv(swap("paidLess", "3")).words, S.feeShare);
+  assert.equal(A.cowSwapBpProv(swap("paidLess", "-3")).words, S.feeAboveClearing);
   assert.equal(A.cowSwapUsdProv("aave-v4", swap("paidLess", "3"), "surplus").words, S.unspentUsd);
   assert.deepEqual(
     A.cowSwapUsdProv("aave-v4", swap("paidLess", "3"), "fees")

@@ -315,7 +315,7 @@ export function cowSwapBpProv(s: CowAaveSwap): Provenance | null {
   return {
     kind: "derived",
     pclass: "input",
-    words: COW_SURPLUS_NOTES.feeShare,
+    words: t.feeGap.startsWith("-") ? COW_SURPLUS_NOTES.feeAboveClearing : COW_SURPLUS_NOTES.feeShare,
     summary: `Fees in the trade's price — what this trade gave up against its settlement's clearing price, in basis points (0.01%) of its amount at that price. The gap holds the network cost as well as protocol and partner fees; Rails does not split them.`,
     formula: "fee gap ÷ trade at the clearing price × 10,000, cut to 3 decimals",
     inputs: [
