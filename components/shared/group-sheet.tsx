@@ -75,6 +75,8 @@ export interface GroupLane {
   /** The asset's USD price the row carries, at its block; undefined where it
    *  has none, and left out by a family that prices no row. */
   price?: number;
+  /** With no price: why (`PricedAmount`). */
+  noPrice?: PricedAmount["noPrice"];
   /** The price's block and where it comes from, for the receipts (ui-jobs
    *  743). */
   priceBlock?: number | null;
@@ -560,6 +562,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
     symbol: l?.symbol ?? "",
     amount,
     price: l?.price ?? null,
+    noPrice: l?.noPrice,
     block: l?.priceBlock ?? null,
     priceNote: l?.priceNote,
   });

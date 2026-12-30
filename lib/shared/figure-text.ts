@@ -36,7 +36,9 @@ export const figureText = (el: unknown): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+const ENDS_IN_DOLLARS = /\$[\d.,]+\D*$/;
+
 /** A receipt's head: the figure, then its token where the figure names no unit
- *  of its own. A dollar figure's unit is its sign. */
+ *  of its own. A figure that ends in dollars has its sign for a unit. */
 export const figureHead = (display: string, symbol: string | null | undefined): string =>
-  !symbol || display.includes("$") || display.endsWith(` ${symbol}`) ? display : `${display} ${symbol}`;
+  !symbol || ENDS_IN_DOLLARS.test(display) || display.endsWith(` ${symbol}`) ? display : `${display} ${symbol}`;

@@ -48,6 +48,18 @@ test("Polaris: a GOLDp event with no gold price blanks its group's dollars and l
     dash(one[key], /a member's figure has none/);
     assert.equal(one[key].amount, whole[key].amount);
   }
+  const why = (rows) => rows.filter((r) => r.usd === "\u2014").map((r) => r.why);
+  const [own, next] = goldp.alone.map(why);
+  assert.ok(
+    own.length > 1 && own.every((w) => /the (GOLDp|pETH) price at this event was not read\.$/.test(w)),
+    own.join("\n"),
+  );
+  assert.ok(
+    next.length > 0 && next.every((w) => /price at the previous event was not read\.$/.test(w)),
+    next.join("\n"),
+  );
+  const none = why(goldp.noFeed);
+  assert.ok(none.length > 1 && none.every((w) => /the prices at this event were not read\.$/.test(w)), none.join("\n"));
 });
 
 test("Polaris: a group with an interest under a millionth draws its sheet, and its interest is the sum of the full amounts", () => {
@@ -60,18 +72,19 @@ test("Polaris: a group with an interest under a millionth draws its sheet, and i
   assert.equal(rowsOf(tiny.group, "debt")["group-interest"].amount, formatNumber(sum));
 });
 
-test("Aave V3 and SparkLend: an event with no price leaves its group's dollars a dash that names the asset", () => {
+test("Aave V3 and SparkLend: an event with no price leaves its group's dollars a dash that says whether it was not read or there is none", () => {
   const [whole, one, none] = [aave.whole, aave.one, aave.none].map((g) => rowsOf(g, "collateral"));
   for (const key of ["interest-WETH", "group-WETH"]) {
     assert.match(whole[key].usd, /^\$[\d,.]+$/);
     for (const g of [one, none]) {
-      dash(g[key], /WETH has no price at this block/);
+      dash(g[key], /the WETH price near this event was not read/);
       assert.equal(g[key].amount, whole[key].amount);
     }
   }
   for (const g of [one, none]) dash(g["group-market"], /has none/);
   assert.equal(aave.one[0].before.usd, "$2,000");
-  dash(aave.none[0].before, /WETH has no price/);
+  dash(aave.none[0].before, /WETH price near this event was not read/);
+  dash(rowsOf(aave.zero, "collateral")["group-WETH"], /WETH has no price at this block/);
 });
 
 test("an event that moved none of the asset takes nothing from the sum", () => {
