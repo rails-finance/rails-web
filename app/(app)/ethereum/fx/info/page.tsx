@@ -131,7 +131,7 @@ const reads: InfoReads = {
       reads: "each pool's caps on collateral and debt.",
     },
   ],
-  how: "The pools pages read both pools at most every ten minutes, and a position page reads its pool at each load. Position histories come from Rails's server store of f(x)'s events.",
+  how: "The pools pages read both pools at most every ten minutes, and a position page reads its pool at each load. Position histories come from f(x)'s events, which Rails's server indexes.",
   notes: [
     <>
       Rails checks each pool&apos;s ticks against its total on every read: the debt shares in every tick add up to the

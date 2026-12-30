@@ -160,7 +160,7 @@ const reads: InfoReads = {
     },
     { name: "Each token", reads: "its symbol and decimals, so amounts read in whole tokens." },
   ],
-  how: "The vaults page reads the VaultResolver at each load, and a vault's page at most every ten minutes, through Rails's server where it answers. Position histories come from Rails's server store of Fluid's events, and the vaults page's count of open positions from its index of Fluid positions.",
+  how: "The vaults page reads the VaultResolver at each load, and a vault's page at most every ten minutes, through Rails's server where it answers. Position histories come from Fluid's events, which Rails's server indexes, and the vaults page's count of open positions from its index of Fluid positions.",
   notes: [
     "The VaultResolver's read of the whole list fails as a unit when one vault's read fails, so Rails reads each vault on its own; a vault whose read fails is left out, and the vaults page says how many.",
     "On a smart side the vault's own rate is only the DEX pool's fee and reward share, so its pages state no rate there. Fluid's Liquidity Layer, which sets the rates of token sides, is outside this explorer.",
