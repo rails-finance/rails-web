@@ -33,7 +33,7 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
       held: (r) => eth(r.collateral),
       value: {
         of: (r) => r.collateralUsd ?? null,
-        title: (r) => `At the ETH price at block ${r.priceBlock?.toLocaleString("en-US")}, as last stored.`,
+        title: (r) => `At the ETH price at block ${r.priceBlock?.toLocaleString("en-US")}, as Rails last read it.`,
         missing: "No stored ETH price.",
       },
       peak: { label: CARD_VOCAB.peakCollateral, held: (r) => eth(r.peakCollateral) },

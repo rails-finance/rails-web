@@ -747,6 +747,45 @@ CARDS["polaris-liquidation"] = () =>
     }),
   } as never);
 
+// The two with their block's price: the row's price, and the liquidation's valued block.
+CARDS["polaris-priced"] = () =>
+  onPolaris({
+    event: ev(80, "polaris", {
+      eventType: "adjust",
+      market: "usdp",
+      cdpId: "1",
+      stableSymbol: "USDp",
+      collChange: LONG,
+      debtChange: "0.3",
+      collBefore: "0.8",
+      debtBefore: "2000.8",
+      newColl: "1235.367890123456789012",
+      newDebt: "2001.1",
+      priceAtBlock: { pethInDebt: 4861.78, raw: "4861780000000000000000" },
+    }),
+  } as never);
+CARDS["polaris-liquidation-priced"] = () =>
+  onPolaris({
+    event: ev(81, "polaris", {
+      eventType: "liquidate",
+      market: "usdp",
+      cdpId: "1",
+      stableSymbol: "USDp",
+      collChange: `-${LONG}`,
+      debtChange: `-${LONG2}`,
+      collBefore: LONG,
+      debtBefore: LONG2,
+      newColl: "0",
+      newDebt: "0",
+      collLiquidated: "1100.123456789012345678",
+      debtLiquidated: LONG2,
+      collSurplus: "134.444433334444444334",
+      collateralComp: "0.1",
+      priceAtBlock: { pethInDebt: 4861.78, raw: "4861780000000000000000" },
+      liquidator: "0x" + "43".repeat(20),
+    }),
+  } as never);
+
 CARDS.llamalend = () =>
   h(LlamalendEventCard, {
     event: ev(44, "llamalend", {

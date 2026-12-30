@@ -213,6 +213,7 @@ export function buildPolarisLiquidationForensics(
             priceProv: atBlockPriceProv(d, coords, ctx.priceAtBlock, market),
             note: "oracle at block",
             noToday: true,
+            unit: stable,
           },
         ]
       : [],

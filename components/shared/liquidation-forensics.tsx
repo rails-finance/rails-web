@@ -75,6 +75,8 @@ export interface AtBlockPricePill {
    *  token): the page's Prices chip states another unit, so the pill has no
    *  "today" side to offer (ui-jobs 283). */
   noToday?: boolean;
+  /** The token the price is in, where its format prints a bare number. */
+  unit?: string;
 }
 
 export interface LiquidationForensicsProps {
@@ -194,6 +196,9 @@ const NotRead = ({ info }: { info: Provenance }) => (
   </Prov>
 );
 
+/** A printed figure that says what it is in: a dollar sign, or a token after it. */
+const NAMES_UNIT = /\$|\d\S* \S/;
+
 function LegStat({
   label,
   leg,
@@ -209,17 +214,20 @@ function LegStat({
         <NotRead info={leg.usdProv} />
       </StatCard>
     );
+  const worth = formatValue(leg.usd);
+  // The leg's token goes on the receipt unless the worth names another unit
+  // ("$500", "500 USDC"); a bare number is in the leg's token.
+  const unit = NAMES_UNIT.test(worth) && !worth.endsWith(` ${leg.symbol}`) ? undefined : leg.symbol;
   return (
     <StatCard label={label}>
       <StateTransition>
-        <Prov info={leg.usdProv} value={leg.value ?? formatValue(leg.usd)} symbol={leg.symbol}>
+        <Prov info={leg.usdProv} value={leg.value ?? worth} symbol={unit}>
           {leg.amount ? (
             <span className="text-sm tabular-nums">
-              <span className="font-semibold">{leg.amount}</span>{" "}
-              <span className="text-rb-500">≈ {formatValue(leg.usd)}</span>
+              <span className="font-semibold">{leg.amount}</span> <span className="text-rb-500">≈ {worth}</span>
             </span>
           ) : (
-            <span className="text-sm font-semibold tabular-nums">{formatValue(leg.usd)}</span>
+            <span className="text-sm font-semibold tabular-nums">{worth}</span>
           )}
         </Prov>
       </StateTransition>
@@ -313,25 +321,29 @@ export function AtBlockPriceFootnote({
   if (pills.length === 0) return null;
   return (
     <PriceBasisGroup chips={pills} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-rb-500">
-      {pills.map((pill, i) => (
-        <span key={i} className="inline-flex items-center gap-1 tabular-nums">
-          <TokenChipIcon symbol={pill.symbol} address={pill.address} size={14} />
-          {pill.symbol} {/* On an event card, the price flips with a press on the group (ui-jobs 283, 761). */}
-          <ThenTodayChip
-            symbol={pill.symbol}
-            format={format}
-            noToday={pill.noToday}
-            then={
-              <Prov info={pill.priceProv} value={pill.display ?? format(pill.priceUsd)} symbol={pill.symbol}>
-                {pill.display ?? format(pill.priceUsd)}
-              </Prov>
-            }
-          />
-          <span className="text-rb-400">
-            · {!pill.noToday && todayOf(pill.symbol) != null ? "latest block" : (pill.note ?? "oracle at block")}
+      {pills.map((pill, i) => {
+        const price = pill.display ?? format(pill.priceUsd);
+        return (
+          <span key={i} className="inline-flex items-center gap-1 tabular-nums">
+            <TokenChipIcon symbol={pill.symbol} address={pill.address} size={14} />
+            {pill.symbol} {/* On an event card, the price flips with a press on the group (ui-jobs 283, 761). */}
+            <ThenTodayChip
+              symbol={pill.symbol}
+              format={format}
+              noToday={pill.noToday}
+              then={
+                // A price in another token names that token.
+                <Prov info={pill.priceProv} value={price} symbol={price.startsWith("$") ? pill.symbol : pill.unit}>
+                  {price}
+                </Prov>
+              }
+            />
+            <span className="text-rb-400">
+              · {!pill.noToday && todayOf(pill.symbol) != null ? "latest block" : (pill.note ?? "oracle at block")}
+            </span>
           </span>
-        </span>
-      ))}
+        );
+      })}
     </PriceBasisGroup>
   );
 }

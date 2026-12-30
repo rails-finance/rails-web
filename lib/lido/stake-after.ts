@@ -47,8 +47,8 @@ export interface RowStake {
   /** The transaction before it, among the rows: its stake after, null where
    *  not known; undefined where no older row is held. */
   previous: { row: LidoHistoryRow; after: StakeAt | null } | undefined;
-  /** The rows of its transaction. */
-  inTx: number;
+  /** The rows of its transaction, itself among them, the newest first. */
+  tx: LidoHistoryRow[];
 }
 
 export interface LidoStakes {
@@ -163,7 +163,7 @@ export function lidoStakes(read: LidoHistoryRead, r: LidoStakeRead): LidoStakes 
         row: older,
         after: stake(after[j], rows.slice(j).find((x) => x.txHash === older.txHash && x.postTotalPooledEther) ?? older),
       },
-      inTx: j - i,
+      tx: rows.slice(i, j),
     };
     for (; i < j; i++) out.push(one);
   }

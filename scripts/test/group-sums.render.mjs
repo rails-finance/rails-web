@@ -114,8 +114,22 @@ const dollarsOf = (sheets) => {
   return out;
 };
 
+/** What each member's own log says it moved, and how many moved an asset beside
+ *  another member of the same kind in one transaction (or one block). */
+const loggedIn = (evs, logOf, sharedBy = (e) => e.txHash) => {
+  const logged = evs.flatMap((e) => {
+    const log = logOf(e);
+    return log ? [{ kind: `${sharedBy(e)} ${data(e).eventType}`, ...log }] : [];
+  });
+  const alike = Map.groupBy(logged, (m) => `${m.kind} ${m.side} ${m.symbol}`);
+  return {
+    logged: logged.map(({ side, symbol, amount }) => ({ side, symbol, amount })),
+    paired: [...alike.values()].filter((ms) => ms.length > 1).length,
+  };
+};
+
 /** One group: the card's lines, the header's and the members' own moves. */
-const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
+const group = (events, { cardFor, movesOf, logOf, sharedBy, specs, header, lanes }) => {
   const members = events.map((event, i) => ({
     event,
     card: { id: event.id, timestamp: event.timestamp, number: i + 1, ...cardFor(event) },
@@ -185,6 +199,7 @@ const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
           })),
       ),
     moves: movesOf(evs).filter((m) => m.amount !== 0),
+    ...(logOf ? loggedIn(evs, logOf, sharedBy) : {}),
     header: header ? header(evs) : headerOf(specs, evs),
   };
 };
@@ -383,7 +398,7 @@ const unpricedStates = (states) => ({
 
 // ── Compound V2 and Moonwell ──
 const C = await import("@/lib/shared/ctoken-flows");
-const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
+const ctoken = async (family, fixtures, rowsOf, useSheet, brand, built = false) => {
   for (const f of fixtures) {
     const rows = rowsOf(f);
     const opts = { vocab: { brand, receipt: "cToken" }, now: f.events.at(-1).timestamp + 60, live: null };
@@ -400,7 +415,8 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
         (x) =>
           h(FlowFocusContext.Provider, { value }, h(CTokenLedgerContext.Provider, { value: { states, brand } }, x)),
       );
-    for (const st of [states, unpricedStates(states)]) for (const e of f.events) listOut(family, sheetIn(st)(e));
+    if (!built)
+      for (const st of [states, unpricedStates(states)]) for (const e of f.events) listOut(family, sheetIn(st)(e));
     const how = {
       cardFor: (e) => ({ sheet: sheetIn(states)(e) }),
       movesOf: (evs) =>
@@ -413,6 +429,19 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
             amount: debt ? num(c.debtAfter) - num(c.debtBefore) : num(c.supplyAfter) - num(c.supplyBefore),
           };
         }),
+      // The log's amount; a seizure's or a transfer's is in cTokens, at the rate its balance is worked out at.
+      logOf: (e) => {
+        const c = data(e);
+        // Moonwell's liquidation restates the repayment logged beside it, with no balances of its own.
+        if (c.eventType === "liquidation" && c.debtAfter == null) return null;
+        const debt = c.debtAfter != null && c.supplyAfter == null;
+        const at = { side: debt ? "debt" : "collateral", symbol: c.marketSymbol };
+        const out = /redeem|repay|liquidation|out/.test(c.eventType) ? -1 : 1;
+        if (c.assetsDelta != null) return { ...at, amount: out * Math.abs(num(c.assetsDelta)) };
+        const [d, after, before] = ["Delta", "After", "Before"].map((k) => num(c[`cTokens${k}`] ?? c[`mTokens${k}`]));
+        const rate = after > 0 ? num(c.supplyAfter) / after : num(c.supplyBefore) / before;
+        return { ...at, amount: d * rate };
+      },
     };
     add(family, groups(chunks(f.events), how));
   }
@@ -420,12 +449,36 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 {
   const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
   const { useCompoundV2Sheet } = await import("@/components/protocol/compound-v2/compound-v2-event-sheet");
+  const rowsOf = (f) =>
+    compoundV2FlowRows(f.events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)]));
+  const { fixtures } = saved("compound-v2-flows");
+  await ctoken("compoundV2", fixtures, rowsOf, useCompoundV2Sheet, "Compound");
+  // No saved transaction holds two events of one kind in a market: each supply,
+  // withdrawal, borrow and repayment as two, the balance between them a third of the way.
+  const twice = (e) => {
+    const c = data(e);
+    if (!["mint", "redeem", "borrow", "repay"].includes(c.eventType)) return [e];
+    const part = (i) => {
+      const cut = { ...c };
+      for (const k of ["supply", "debt", "cTokens"]) {
+        if (c[`${k}After`] == null) continue;
+        const [a, b] = [num(c[`${k}Before`]), num(c[`${k}After`])];
+        const mid = (a + (b - a) / 3).toFixed(12);
+        cut[`${k}${i ? "Before" : "After"}`] = mid;
+      }
+      cut.assetsDelta = ((num(c.assetsDelta) * (i ? 2 : 1)) / 3).toFixed(12);
+      if (c.cTokensDelta != null) cut.cTokensDelta = ((num(c.cTokensDelta) * (i ? 2 : 1)) / 3).toFixed(12);
+      return { ...e, id: `${e.id}${i ? "-2" : ""}`, context: { ...e.context, data: cut } };
+    };
+    return [part(0), part(1)];
+  };
   await ctoken(
-    "compoundV2",
-    saved("compound-v2-flows").fixtures,
-    (f) => compoundV2FlowRows(f.events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)])),
+    "compoundV2InTwo",
+    fixtures.map((f) => ({ ...f, events: f.events.flatMap(twice) })),
+    rowsOf,
     useCompoundV2Sheet,
     "Compound",
+    true,
   );
 }
 
@@ -487,6 +540,7 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
             { side: "debt", symbol: c.marketSymbol, amount: Math.max(0, -after) - Math.max(0, -before) },
           ];
         }),
+      logOf: (e) => ({ side: "net", symbol: data(e).marketSymbol, amount: num(data(e).weiDelta) }),
     };
     add("dolomite", groups(chunks(events), how));
   }
@@ -734,6 +788,65 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
   }
 }
 
+/** Two members in one block whose logs add up to a saved event's: a third of
+ *  its amount, and the rest. */
+const inTwo = (raw) => [BigInt(raw) / 3n, BigInt(raw) - BigInt(raw) / 3n].map(String);
+const rowsOfGroup = (sheet) =>
+  sheet.sides.flatMap((s) =>
+    s.rows
+      .filter(
+        (r) => r.amount && /^group-/.test(r.key) && !/interest|market|moved|yield|bad-debt|debt-added/.test(r.key),
+      )
+      .map((r) => ({ side: s.side, symbol: r.amount.symbol, text: r.amount.text })),
+  );
+made.inTwo = { fx: [], alchemix: [] };
+
+// ── f(x): no saved position has two of its own events of one kind in a block ──
+{
+  const { buildFxTimeline } = await import("@/lib/sources/api/fx-timeline");
+  const { fxSheet } = await import("@/components/protocol/fx/fx-sheet");
+  const { FX_POOLS } = await import("@/lib/fx/asset-catalog");
+  for (const f of saved("fx-flows").fixtures) {
+    for (const row of f.resp.events) {
+      if (row.action !== "operate" || !f.reads[row.block_number] || !f.reads[row.block_number - 1]) continue;
+      const [colls, debts] = [inTwo(row.delta_colls), inTwo(row.delta_debts)];
+      const pair = [0, 1].map((i) => ({
+        ...row,
+        log_index: row.log_index + i,
+        delta_colls: colls[i],
+        delta_debts: debts[i],
+        is_open_event: row.is_open_event && i === 0,
+      }));
+      const events = buildFxTimeline({ ...f.resp, events: pair, socialized: [], transfers: [] }).events;
+      const { normalizedSymbol, tokenSymbol } = FX_POOLS[data(events[0]).pool];
+      const card = (reads) =>
+        mergeGroupSheet(
+          events.map((e, i) => ({
+            id: e.id,
+            timestamp: e.timestamp,
+            number: i + 1,
+            sheet: fxSheet(
+              { ctx: data(e), txHash: e.txHash, blockNumber: e.blockNumber, normalizedSymbol, blockEvents: 2 },
+              { value: reads && { reads }, settled: true },
+            ),
+          })),
+          "Group",
+        );
+      made.inTwo.fx.push({
+        logged: events.flatMap((e) => [
+          // A log in wstETH states no stETH, which the sheet's balances are in.
+          ...(normalizedSymbol === tokenSymbol
+            ? [{ side: "collateral", symbol: normalizedSymbol, amount: num(data(e).collDelta) }]
+            : []),
+          { side: "debt", symbol: "fxUSD", amount: num(data(e).debtDelta) },
+        ]),
+        card: rowsOfGroup(card(f.reads)),
+        unread: card(null),
+      });
+    }
+  }
+}
+
 // ── Alchemix ──
 {
   const { alchemixSheet } = await import("@/components/protocol/alchemix/alchemix-event-sheet");
@@ -803,6 +916,44 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
   for (const f of saved("alchemix-flows").fixtures) {
     const at = readingsBefore(f.events);
     const before = (e) => at.get(e.blockNumber) ?? null;
+    // A saved event alone in its block, as two of its kind.
+    for (const e of f.events) {
+      const { eventType, raw, stateAtBlockFromReading: state } = data(e);
+      const side = { deposit: "collateral", withdraw: "collateral", mint: "debt", burn: "debt" }[eventType];
+      if (!side || state?.status !== "stated" || state.positionEventsInBlock !== 1) continue;
+      // After a transfer the yield is not read, and the group has no summed card.
+      if (before(e)?.sharePriceRaw == null || BigInt(raw.amount) < 3n) continue;
+      const pair = inTwo(raw.amount).map((amount, i) => ({
+        ...e,
+        id: `${e.id}-${i}`,
+        context: { ...e.context, data: { ...data(e), raw: { ...raw, amount } } },
+      }));
+      const cards = pair.map((leg, i) => ({
+        id: leg.id,
+        timestamp: leg.timestamp,
+        number: i + 1,
+        sheet: alchemixSheet({
+          legs: [leg],
+          state: { ...state, positionEventsInBlock: 2 },
+          before: before(e),
+          mytSymbol: f.mytSymbol,
+          syntheticSymbol: f.syntheticSymbol,
+          unit: { symbol: f.underlyingSymbol, decimals: f.underlyingDecimals },
+          ratios: null,
+          coords: {},
+        }),
+      }));
+      made.inTwo.alchemix.push({
+        kind: eventType,
+        side,
+        logged: pair.map((leg) => ({
+          side,
+          symbol: side === "debt" ? f.syntheticSymbol : f.mytSymbol,
+          amount: (/withdraw|burn/.test(eventType) ? -1 : 1) * (Number(data(leg).raw.amount) / 1e18),
+        })),
+        card: rowsOfGroup(mergeGroupSheet(cards, "Group")),
+      });
+    }
     const how = {
       cardFor: (e) => ({
         sheet:

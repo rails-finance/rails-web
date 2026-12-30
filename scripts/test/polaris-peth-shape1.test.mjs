@@ -51,7 +51,10 @@ const amountUnheld = (s) => {
 // loans to the docs' "Earn Pool" and "Floor Loan". A row is compared with the
 // old names put back, so the rename is the only difference allowed.
 const beforeNames = (s) =>
-  amountUnheld(withoutCopy(s))
+  // A figure's word stays out of its receipt's head (ui-jobs 1242).
+  amountUnheld(
+    withoutCopy(s).replaceAll('<span class="text-rb-500" data-prov-hidden="">', '<span class="text-rb-500">'),
+  )
     .replaceAll("Floor Loan collateral", "Reserve-loan collateral")
     .replaceAll("Earn Pool gain", "Stability Pool gain")
     // 941: the routers wear capitals; 955 renamed the zap router the Swap router

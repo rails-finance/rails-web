@@ -164,7 +164,7 @@ export function morphoFlowsContent(
       },
       {
         bold: "Prices",
-        text: `a collateral flow takes the oracle's price on its day, and a liquidation the price it ran on. A flow with none takes the nearest within ${NEAR_DAYS} days, and an older price between events is marked with its date.`,
+        text: `a collateral flow takes the oracle's price on its day, and a liquidation the price it ran on, where that is known. A flow with none takes the nearest within ${NEAR_DAYS} days, and an older price between events is marked with its date.`,
       },
       {
         bold: "Bad debt",

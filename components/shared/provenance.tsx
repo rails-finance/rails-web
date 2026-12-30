@@ -45,6 +45,7 @@ import { explorerPageOf } from "@/lib/shared/chains";
 import { recordFigure } from "@/lib/shared/drawn-figures";
 import { DustToggle } from "@/components/shared/dust-reserves";
 import { toTopLayer, useModalFocus } from "@/components/shared/use-modal-focus";
+import { figureText } from "@/lib/shared/figure-text";
 import { untracedInputs } from "@/lib/shared/prov-untraced";
 import { notationApplies } from "@/lib/shared/prov-notation";
 import { resolveClass, weakestClass } from "@/lib/shared/prov-class";
@@ -1199,7 +1200,7 @@ export function Prov({
   const inspecting = armed && registry != null && !inert;
   // Structured capture. `display` = the value as it READS on the card: the
   // rendered text minus decoration (`[data-prov-hidden]` — hover tooltips, token
-  // glyphs), whitespace-collapsed. The exact figure comes from the `value` prop,
+  // glyphs), as lib/shared/figure-text.ts reads it. The exact figure comes from the `value` prop,
   // or a `[data-prov-exact]` attribute in the subtree (AssetAmount stamps one),
   // falling back to the display text. The ticker comes from the `symbol` prop or
   // a `[data-prov-symbol]` stamp. The receipt headlines the display form and
@@ -1208,9 +1209,7 @@ export function Prov({
     const el = ref.current;
     let display = "";
     if (el) {
-      const clone = el.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll("[data-prov-hidden]").forEach((n) => n.remove());
-      display = clone.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      display = figureText(el);
     }
     const exact = value ?? el?.querySelector("[data-prov-exact]")?.getAttribute("data-prov-exact") ?? display;
     const sym = symbol ?? el?.querySelector("[data-prov-symbol]")?.getAttribute("data-prov-symbol") ?? null;

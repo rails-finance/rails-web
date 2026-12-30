@@ -65,8 +65,8 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
           of: (t) => t.collateralUsd,
           title: (t) =>
             t.priceBlock == null
-              ? "At the branch's last stored price."
-              : `At the branch's price at block ${t.priceBlock.toLocaleString("en-US")}, as last stored.`,
+              ? "At the branch's price, as Rails last read it."
+              : `At the branch's price at block ${t.priceBlock.toLocaleString("en-US")}, as Rails last read it.`,
           missing:
             fork.shutDownAt != null
               ? `${fork.name} was shut down on ${shutdownDay(fork.shutDownAt)}, so this branch has no recent price.`

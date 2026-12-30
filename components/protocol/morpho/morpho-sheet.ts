@@ -64,6 +64,7 @@ import {
   subDecimal,
   type MorphoAtBlock,
   type MorphoHealthMove,
+  isCallsPrice,
 } from "@/lib/morpho/use-market-at-block";
 import { MORPHO_WORDS, PROSE } from "@/lib/morpho/event-templates";
 import { morphoApy } from "@/lib/morpho/terms";
@@ -454,7 +455,11 @@ export function morphoSheet({
     {
       key: "oracle",
       label: MORPHO_WORDS.sheet_oracle,
-      tip: fillText(MORPHO_WORDS.tip_oracle, { symbol: collSym }),
+      tip: !move?.liquidationPrice
+        ? fillText(MORPHO_WORDS.tip_oracle, { symbol: collSym })
+        : isCallsPrice(move.gives)
+          ? fillText(MORPHO_WORDS.tip_oracle_ran, { symbol: collSym })
+          : fillText(MORPHO_WORDS.tip_oracle_unknown, { symbol: collSym }),
       value:
         price != null && priceBlock != null
           ? {

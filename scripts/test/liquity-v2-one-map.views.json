@@ -1331,7 +1331,7 @@
             "n": 1
           }
         ],
-        "label": "Interest rate: set 2 times by this address, 1 time by a batch manager"
+        "label": "Interest rate: set 2 times by this address, once by a batch manager"
       },
       {
         "select": "mark:rate:wsteth",
@@ -1340,7 +1340,7 @@
         "at": [478, 489],
         "own": 1,
         "delegates": [],
-        "label": "Interest rate: set 1 time by this address"
+        "label": "Interest rate: set once by this address"
       }
     ],
     "counts": [
@@ -2745,7 +2745,7 @@
         "at": [478, 217],
         "own": 1,
         "delegates": [],
-        "label": "Interest rate: set 1 time by this address"
+        "label": "Interest rate: set once by this address"
       }
     ],
     "counts": [

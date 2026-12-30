@@ -36,6 +36,7 @@ import {
 import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 import { liquityNotCounted, type LiquityRouteKind } from "../liquity-fork/rail-map-family";
+import { timesInWords } from "../shared/times-in-words.ts";
 
 // ── What the map is drawn for ───────────────────────────────────────────────
 
@@ -447,10 +448,9 @@ export function liquityOneMapView(
         role: p.role,
         ...(p.counted && rate?.served ? { n: rate.byDelegate } : {}),
       }));
-      const times = (n: number) => `${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`;
       const counted = [
-        ...(own > 0 ? [`${times(own)} by this address`] : []),
-        ...delegates.flatMap((d) => (d.n ? [`${times(d.n)} by ${liquityRoleWords(d.role).who}`] : [])),
+        ...(own > 0 ? [`${timesInWords(own)} by this address`] : []),
+        ...delegates.flatMap((d) => (d.n ? [`${timesInWords(d.n)} by ${liquityRoleWords(d.role).who}`] : [])),
       ];
       // On a partial read with the manager's changes served, both counts
       // are the rows read, and the name says so.

@@ -45,11 +45,11 @@ const side = (raw: "supplyBalanceRaw" | "debtBalanceRaw") => {
         ),
       title: (r: AaveV4SpokePositionRow): string => {
         const blocks = on(r).flatMap((x) => x.priceBlock ?? []);
-        if (blocks.length === 0) return "At the oracle price last stored for each asset.";
+        if (blocks.length === 0) return "At the oracle price Rails last read for each asset.";
         const oldest = Math.min(...blocks).toLocaleString("en-US");
         return new Set(blocks).size === 1
-          ? `At the oracle price stored at block ${oldest}.`
-          : `At the oracle price last stored for each asset, the oldest at block ${oldest}.`;
+          ? `At the oracle price at block ${oldest}.`
+          : `At the oracle price Rails last read for each asset, the oldest at block ${oldest}.`;
       },
       missing: "An asset here has no recent stored price.",
     },
