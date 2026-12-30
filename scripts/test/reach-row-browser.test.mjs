@@ -57,6 +57,68 @@ test("an older row is read into the list, a grouped one out of its group, and a 
   assert.equal(await reachRow(await open(true), "e30", 30), false);
 });
 
+/** The page, but for a gap that goes as soon as it has been looked at once: the
+ *  page's read lands then, and brings `rows` in. */
+const goneOnceSeen = (page, rows) => {
+  let gone = false;
+  const land = async (seen) => {
+    if (!seen || gone) return;
+    gone = true;
+    await page.evaluate((rows) => {
+      document.querySelector("[data-timeline-gap]").remove();
+      for (const n of rows) list.insertAdjacentHTML("beforeend", row(n));
+    }, rows);
+  };
+  const after = (target, name, seen) =>
+    new Proxy(target, {
+      get(t, key) {
+        const own = t[key];
+        if (typeof own !== "function") return own;
+        return async (...args) => {
+          const got = await own.apply(t, args);
+          if (key === name) await land(seen(got));
+          return got;
+        };
+      },
+    });
+  return new Proxy(page, {
+    get(t, key) {
+      if (key === "evaluate") return after(t, "evaluate", (got) => got?.lies).evaluate;
+      if (key === "locator")
+        return (sel) => {
+          const found = t.locator(sel);
+          return sel === "[data-timeline-gap]" ? { last: () => after(found.last(), "count", (n) => n > 0) } : found;
+        };
+      return typeof t[key] === "function" ? t[key].bind(t) : t[key];
+    },
+  });
+};
+
+test("reading back takes a gap that has gone as read, and looks for the row again", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const open = async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(2000);
+    await page.setContent(PAGE(false));
+    return page;
+  };
+  const drawn = (page, n) => async () => (await page.locator(`[data-event-id="e${n}"]`).count()) > 0;
+
+  const plain = await open();
+  assert.deepEqual(await readBack(plain, drawn(plain, 30)), { found: true, reads: 1, why: null });
+
+  const there = await open();
+  const got = await readBack(goneOnceSeen(there, [30]), drawn(there, 30));
+  assert.equal(got.found, true);
+  assert.equal(await there.evaluate(() => reads), 0, "a gap that has gone is not pressed");
+
+  const missing = await open();
+  const not = await readBack(goneOnceSeen(missing, [30]), drawn(missing, 7));
+  assert.equal(not.found, false);
+  assert.equal(not.why, "the list holds the whole history");
+});
+
 test("a gap whose events can still come is waited for, and named where they do not", async (t) => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
