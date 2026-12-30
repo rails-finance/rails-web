@@ -50,6 +50,7 @@ import {
   fmtPrice,
   llamalendEventFigures,
   soldSincePrevious,
+  type LlamalendBlockPlace,
   type LlamalendPreviousStated,
 } from "@/lib/llamalend/event-figures";
 import { formatDayMonth } from "@/lib/date";
@@ -80,6 +81,8 @@ export interface LlamalendCellsProps {
   /** The last collateral balance an earlier row stated (see
    *  lib/llamalend/event-figures.ts), for what the AMM sold since. */
   previousStated?: LlamalendPreviousStated | null;
+  /** Set where the block holds another of the position's events. */
+  place?: LlamalendBlockPlace | null;
   /** The tokens' contracts, where the event's flows carry them. */
   collateralAddress?: string;
   borrowedAddress?: string;
@@ -192,6 +195,7 @@ export function useLlamalendOpened({
   blockNumber,
   wallet,
   previousStated,
+  place,
   collateralAddress,
   borrowedAddress,
   amm,
@@ -503,6 +507,7 @@ export function useLlamalendOpened({
             f,
             coords,
             previousStated,
+            place,
             loanDiscount: block != null ? llamalendLoanDiscountAt(focus, block) : null,
             collateralAddress,
             borrowedAddress,

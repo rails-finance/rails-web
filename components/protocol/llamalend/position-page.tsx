@@ -14,6 +14,7 @@ import { useLlamalendReadAfter } from "@/components/protocol/llamalend/read-afte
 import type { LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import type {
+  llamalendBlockPlaces,
   llamalendLoanMarks,
   llamalendNextRowMap,
   llamalendPreviousStatedMap,
@@ -25,6 +26,7 @@ import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 /** What an event's card reads of the events around it. */
 export interface LlamalendNeighbours {
   previousStated: ReturnType<typeof llamalendPreviousStatedMap>;
+  places: ReturnType<typeof llamalendBlockPlaces>;
   next: ReturnType<typeof llamalendNextRowMap>;
   /** Which row opens or closes each loan; null where the history is not whole. */
   loanMarks: ReturnType<typeof llamalendLoanMarks> | null;
@@ -90,6 +92,7 @@ export function LlamalendPositionPage({
             eventNumber={meta.eventNumber}
             isLast={meta.isLast}
             previousStated={neighbours.previousStated.get(event.id) ?? null}
+            place={neighbours.places.get(event.id) ?? null}
             loanMark={neighbours.loanMarks?.get(event.id) ?? null}
             marketDiscount={chain?.marketLiquidationDiscount ?? null}
             controllerHasApprovals={chain?.controllerHasApprovals ?? null}

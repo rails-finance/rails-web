@@ -12,18 +12,40 @@ const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 const NOT_CONVERTED = "Any of it the AMM has converted is not counted.";
 const DONE = "once this event was done";
 const BEFORE = "at the start of this event's block";
+const AHEAD = "just before this event";
+
+/** What the position stood at at one point; `at` names it. */
+const after = (at: string) =>
+  note({
+    collateralAfter: { says: `The collateral in the position ${at}. ${NOT_CONVERTED}` },
+    convertedAfter: { says: `What the AMM held for the position ${at}, converted from its collateral.` },
+    debtAfter: { says: `The debt on the position ${at}, with the interest charged up to then.` },
+    healthAfter: { says: `The position's health ${at}. Below zero, anyone could liquidate it.` },
+    firstBand: {
+      says: `The collateral's price at the top of the position's bands ${at}. Below it, the AMM converts the collateral.`,
+    },
+    bandPrices: { says: `The collateral's prices at the top and the bottom of the position's bands ${at}.` },
+    bands: { says: `The price bands the position's collateral was spread over ${at}.` },
+  });
+
+/** The figures after a block that holds more than one of the position's events. */
+export const LLAMALEND_BLOCK_NOTES = {
+  ...after("at the end of this event's block"),
+  ...note({
+    change: { says: "The figure at the end of this event's block, less the figure at the start of it." },
+  }),
+};
 
 export const LLAMALEND_EVENT_NOTES = {
   ...eventNotes("llamalend"),
+  ...after(DONE),
   ...note({
     collateralBefore: { says: `The collateral in the position ${BEFORE}. ${NOT_CONVERTED}` },
-    collateralAfter: { says: `The collateral in the position ${DONE}. ${NOT_CONVERTED}` },
+    collateralAhead: { says: `The collateral in the position ${AHEAD}. ${NOT_CONVERTED}` },
     convertedBefore: { says: `What the AMM held for the position ${BEFORE}, converted from its collateral.` },
-    convertedAfter: { says: `What the AMM held for the position ${DONE}, converted from its collateral.` },
     debtBefore: { says: `The debt on the position ${BEFORE}, with the interest charged up to then.` },
-    debtAfter: { says: `The debt on the position ${DONE}, with the interest charged up to then.` },
+    debtAhead: { says: `The debt on the position ${AHEAD}, with the interest charged up to then.` },
     healthBefore: { says: `The position's health ${BEFORE}. Below zero, anyone could liquidate it.` },
-    healthAfter: { says: `The position's health ${DONE}. Below zero, anyone could liquidate it.` },
     healthStart: {
       says: "The position's health at the start of this event's block. Below zero, anyone could liquidate it.",
     },
@@ -31,13 +53,8 @@ export const LLAMALEND_EVENT_NOTES = {
     firstBandBefore: {
       says: `The collateral's price at the top of the position's bands ${BEFORE}. Below it, the AMM converts the collateral.`,
     },
-    firstBand: {
-      says: `The collateral's price at the top of the position's bands ${DONE}. Below it, the AMM converts the collateral.`,
-    },
     bandPricesBefore: { says: `The collateral's prices at the top and the bottom of the position's bands ${BEFORE}.` },
-    bandPrices: { says: `The collateral's prices at the top and the bottom of the position's bands ${DONE}.` },
     bandsBefore: { says: `The price bands the position's collateral was spread over ${BEFORE}.` },
-    bands: { says: `The price bands the position's collateral was spread over ${DONE}.` },
     discountBefore: { says: `The part of the collateral's value the position's health left out ${BEFORE}.` },
     discount: {
       says: "The part of the collateral's value the position's health leaves out. The market stores it on the loan each time the loan changes.",
