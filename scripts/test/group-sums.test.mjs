@@ -220,6 +220,36 @@ test("Alchemix: two deposits in a position's first block both count", () => {
   assert.deepEqual(made.firstBlock[0], ["Deposits 42"]);
 });
 
+test("a sheet that is its whole block's names the block, on its lines, tips and receipts", () => {
+  const names = ["After this block", "Not changed in this block"];
+  const { alchemix, alone, firstBlock } = made.blockWords;
+  for (const [of, before] of [
+    [alchemix, "Before this block"],
+    [firstBlock, null],
+    [made.aave.blockWords, null],
+  ]) {
+    assert.deepEqual(of.sides, [
+      [before, ...names],
+      [before, ...names],
+    ]);
+    assert.equal(of.levels, "block");
+  }
+  assert.deepEqual([...alchemix.event, ...made.aave.blockWords.event], []);
+  // The deposit's row is its own log's, and says so.
+  assert.deepEqual(
+    firstBlock.event.filter((t) => !/ log/.test(t)),
+    [],
+  );
+  assert.ok(firstBlock.event.length > 0);
+  // An event alone in its block keeps its words.
+  assert.deepEqual(alone.sides, [
+    ["Before this event", null, null],
+    ["Before this event", null, null],
+  ]);
+  assert.equal(alone.levels, null);
+  assert.ok(alone.event.includes("The debt on the position once this event was done."));
+});
+
 test("Aave V3: a read of a block with other transactions keeps its net", () => {
   assert.deepEqual(made.aave.ofBlock, [["Supply 20"], []]);
 });

@@ -382,6 +382,7 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
     // A side that is its whole block's holds what the block's other members moved.
     const repeats = (x: SheetSide | undefined, i: number) =>
       x?.ofBlock?.whole &&
+      !x.ofBlock.rowsOwn &&
       memberSides.some(
         (y, j) => j !== i && y?.ofBlock?.block === x.ofBlock!.block && (sheets[i]!.tx == null || txOf[i] !== txOf[j]),
       );

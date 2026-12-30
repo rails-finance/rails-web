@@ -159,6 +159,14 @@ export default function FxPositionView({
     return perBlock;
   }, [fxEvents]);
 
+  // Every row the block's read covers: an ownership transfer moves no balance.
+  const blockEvents = useMemo(() => {
+    const perBlock = new Map<number, number>();
+    for (const e of fxEvents)
+      if (e.context.data.eventType !== "transfer") perBlock.set(e.blockNumber, (perBlock.get(e.blockNumber) ?? 0) + 1);
+    return perBlock;
+  }, [fxEvents]);
+
   // The socialized rows (rebalances, pool-wide liquidations): the position is
   // read at each of their blocks once, for the card's split, each row's own
   // change in its header and each run's total (lib/fx/socialized-reads.tsx).
@@ -523,6 +531,7 @@ export default function FxPositionView({
       beforeById={beforeById}
       rebalancesAt={blockPeers}
       operatesAt={ownPeers}
+      eventsAt={blockEvents}
       facts={flows.facts}
       terms={terms}
       flows={{ read: flows.read, timeline: flows.timeline, over: flows.over }}

@@ -14,6 +14,7 @@
 // borrowed; the weighted max LTV, the liquidation threshold and the eMode
 // category as parameters.
 
+import { wholeBlock } from "@/components/shared/whole-block";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { allDigits } from "@/lib/shared/leg-rows";
 import { fallText } from "@/lib/shared/price-fall";
@@ -715,7 +716,7 @@ export function aaveFamilySheet({
   const acc = state.account;
   const prevAcc = fresh ? prev!.account : null;
   // The read is the block's, which here holds more than this transaction.
-  if (balancesOnly) return { sides, tx: String(state.block), txIs: "block", panels: [] };
+  if (balancesOnly) return wholeBlock({ sides, tx: String(state.block), txIs: "block", panels: [] }, state.block, 2);
   if (!acc)
     return wholeTransaction({ sides, tx, panels: accountUnread(onDebt({ none: WORDS.unread })) }, events.length);
   const a = acc.after;

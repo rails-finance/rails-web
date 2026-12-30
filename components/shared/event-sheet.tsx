@@ -149,8 +149,9 @@ export interface SheetSide {
   repaidShort?: boolean;
   /** The block this side's figures share with another of the position's
    *  events. `whole`: they are the block's, before it and after it, where the
-   *  event's log states no balance; else the event's own. */
-  ofBlock?: { block: string; whole: boolean };
+   *  event's log states no balance; else the event's own. `rowsOwn`: its rows
+   *  are the event's logs all the same. */
+  ofBlock?: { block: string; whole: boolean; rowsOwn?: boolean };
   /** The side's total after the event, in dollars; `none` names why there is
    *  none (`SHEET_NO_USD` where the family states no dollar). */
   total: SheetFigure | { none: string };

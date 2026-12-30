@@ -34,6 +34,8 @@ export interface FxPositionPageProps extends LendingPageServed {
    *  a block. */
   rebalancesAt: ReadonlyMap<number, number>;
   operatesAt: ReadonlyMap<number, number>;
+  /** How many events of any kind that move a balance share a block. */
+  eventsAt: ReadonlyMap<number, number>;
   facts: FxFlowsNoteFacts | null;
   /** The pool's terms, read for an open position. */
   terms: FxPoolTerms | null;
@@ -49,6 +51,7 @@ export function FxPositionPage({
   beforeById,
   rebalancesAt,
   operatesAt,
+  eventsAt,
   facts,
   terms,
   flows,
@@ -91,6 +94,7 @@ export function FxPositionPage({
             isLast={meta.isLast}
             before={beforeById.get(event.id)}
             blockPeers={peers?.get(event.blockNumber)}
+            blockEvents={eventsAt.get(event.blockNumber)}
           />
         );
       }}

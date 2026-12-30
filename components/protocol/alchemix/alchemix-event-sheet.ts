@@ -21,6 +21,7 @@
 // force, or say why there is none). With no reading before, only the log's
 // amounts on deposit, withdraw, mint and burn make the event's rows.
 
+import { wholeBlock } from "@/components/shared/whole-block";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
@@ -826,16 +827,18 @@ export function alchemixSheet({
       },
     ];
 
-    return {
+    const ofBlock = before != null && !(before.unread && logsState);
+    const sheet: EventSheet = {
       sides,
       // Between two readings the rows are the block's: two of a group's
       // redemptions in one block state one change. With none before, each
       // sheet's rows are its events' logs.
-      ...(before && !(before.unread && logsState) ? { tx: String(atBlock), txIs: "block" as const } : {}),
+      ...(ofBlock ? { tx: String(atBlock), txIs: "block" as const } : {}),
       panels: [
         { panel: "risk", rows: risk, caption: fall != null && fall > 0 ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },
       ],
     };
+    return wholeBlock(sheet, atBlock, beyond ? state.positionEventsInBlock : 1, !ofBlock);
   });
 }

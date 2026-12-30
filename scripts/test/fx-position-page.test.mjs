@@ -170,3 +170,21 @@ test("a rebalance run's sheet states the position after its last block, on the p
   assert.equal(alone, null);
   assert.equal(unread, null);
 });
+
+test("a block's figures name the block where it holds several of the position's events, of any kind", () => {
+  const { single, rebalances, mixed } = got.runSheet.words;
+  const lines = (coll, debt) => [
+    ["Before this block", "After this block", [coll]],
+    ["Before this block", "After this block", [debt]],
+  ];
+  const two = " · this block (2 rebalances)";
+  assert.deepEqual(rebalances.sides, lines(`Taken by the rebalance${two}`, `Cleared by the rebalance${two}`));
+  assert.deepEqual(mixed.sides, lines("This block’s events", "This block’s events"));
+  for (const s of [rebalances, mixed]) assert.deepEqual([s.levels, s.said, s.tx], ["block", null, single.tx]);
+  assert.deepEqual(single.sides, [
+    ["Before this event", null, ["Taken by the rebalance"]],
+    ["Before this event", null, ["Cleared by the rebalance"]],
+  ]);
+  assert.equal(single.levels, null);
+  assert.ok(single.said.includes("The debt on the position once this event was done."));
+});

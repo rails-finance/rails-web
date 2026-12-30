@@ -20,6 +20,22 @@ const h = React.createElement;
 /** Every event with its transaction's hash, which some saved rows hold in the id alone. */
 const hashed = (events) =>
   events.map((e) => ({ ...e, txHash: (e.txHash ?? `0x${/[0-9a-f]{64}/i.exec(e.id)[0]}`).toLowerCase() }));
+/** A sheet's names, and every sentence of its tips and receipts. */
+function words(sheet) {
+  const said = [];
+  const walk = (x) => {
+    if (typeof x === "string") said.push(x);
+    else if (x && typeof x === "object" && !React.isValidElement(x)) Object.values(x).forEach(walk);
+  };
+  sheet.sides.forEach(walk);
+  sheet.panels.forEach(walk);
+  return {
+    sides: sheet.sides.map((s) => [s.before?.label ?? null, s.after ?? null, s.untouched ?? null]),
+    levels: sheet.levelsOf ?? null,
+    event: said.filter((t) => /this (event|transaction)/i.test(t)),
+    block: said.filter((t) => /this block/i.test(t)),
+  };
+}
 const saved = (name) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}.json`, import.meta.url), "utf8"));
 
 const { mergeGroupSheet, mergeLaneSheet } = await import("@/components/shared/group-sheet");
@@ -1027,6 +1043,12 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
     [redemption("1", second, first), redemption("2", second, first), redemption("3", third, second)],
     "Redemptions",
   );
+  // The words of a card in a shared block, and of one alone in its block.
+  made.blockWords = {
+    alchemix: words(redemption("1", second, first).sheet),
+    alone: words(redemption("3", third, second).sheet),
+    firstBlock: null,
+  };
   made.oneBlock = { lines: labels(sheet), members: sheet.sides[1].assets.map((r) => `${r.label} ${r.amount.text}`) };
   // Two deposits in a position's first block, 30 and 12: no reading before it.
   const deposit = (id, amount) => ({
@@ -1051,6 +1073,7 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
       coords: {},
     }),
   });
+  made.blockWords.firstBlock = words(deposit("1", 30).sheet);
   made.firstBlock = labels(mergeGroupSheet([deposit("1", 30), deposit("2", 12)], "Deposits"));
 }
 {
@@ -1150,6 +1173,7 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
     nameless: labels(sheetOf(nameless, byAddress, "in", "Supply")),
     namesakes: labels(sheetOf(namesakes, twoTokens, "in", "Supply")),
     receipts: receipts(sheetOf(kept, both, "in", "Supply", { own })),
+    blockWords: words(sheetOf(kept, both, "in", "Supply", { balancesOnly: true })),
     // A group that reads this sheet counts the transaction once.
     grouped: labels(
       mergeGroupSheet(
