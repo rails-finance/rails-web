@@ -5,7 +5,7 @@
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { FPETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
-import { POLARIS_DEPOSIT_NOTES, POLARIS_LOAN_NOTES } from "./receipt-notes";
+import { POLARIS_DEPOSIT_NOTES, POLARIS_LOAN_EVENT_NOTES, POLARIS_LOAN_NOTES } from "./receipt-notes";
 
 const SP_VIA = "GET /api/chain/polaris/stability-pool";
 const LOAN_VIA = "GET /api/chain/polaris/reserve-loan";
@@ -280,6 +280,7 @@ export function loanIndexProv(d: PolarisDeployment, txHash: string | null, block
   return {
     kind: "chain",
     pclass: "emitted",
+    words: POLARIS_LOAN_EVENT_NOTES.debtPerShare,
     summary:
       "Debt per share at this event — the newDebtPerShare of the last FeesAccrued at or before the event, which the manager logs before the event in the same transaction.",
     contract: manager(d),
@@ -296,10 +297,12 @@ export function touchProv(
   block: string,
   contract: "pool" | "loans",
   market?: PolarisMarket,
+  words?: ReceiptNote,
 ): Provenance {
   return {
     kind: "chain",
     pclass: "emitted",
+    words,
     summary,
     contract: contract === "pool" && market ? pool(d, market) : manager(d),
     source: { block, txHash },

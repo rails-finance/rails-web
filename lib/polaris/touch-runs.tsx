@@ -10,6 +10,7 @@
 // off the page: the position's holder at its open, then each NFT transfer's
 // recipient (`polarisHoldersAt`).
 
+import { POLARIS_TOUCH_NOTES } from "@/lib/polaris/receipt-notes";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { ReactNode } from "react";
 import { isPolarisEvent, type BaseActivityEvent, type PolarisContext } from "@/lib/shared/types/event-shape";
@@ -72,7 +73,7 @@ function sumProv(what: string, field: string, members: PolarisRow[], pick: (d: P
   return {
     kind: "derived",
     summary: `${what} — the sum over the run of what each update's CDPUpdated log wrote (${field}).`,
-    formula: `Σ ${field}`,
+    words: POLARIS_TOUCH_NOTES.runSum,
     inputs: members.map((e) => ({
       label: `update at block ${e.blockNumber.toLocaleString("en-US")}`,
       value: formatExact(pick(e.context.data)),

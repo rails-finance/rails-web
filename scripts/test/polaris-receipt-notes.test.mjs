@@ -173,3 +173,52 @@ test("an amount the page does not have says why", () => {
     assert.ok(price.note);
   }
 });
+
+test("an event's receipts list their amounts, and its dollars name the testnet once", async () => {
+  const event = await import("../../lib/polaris/event-provenance.ts");
+  const { polarisSheetUsd, shownPricesOf } = await import("../../lib/polaris/sheet-usd.ts");
+  const T = notes.POLARIS_TOUCH_NOTES;
+  const at = { market: "usdp", cdpId: "1", blockNumber: 5, txHash: "0x1" };
+  const net = event.psmShareNetProv(D, at, { coll: 1, debt: 2, price: 3 });
+  const premium = event.liqPremiumProv(D, at, { legValue: "3", clearedValue: "2", constant: "5%", fn: "f()" });
+  const fired = event.liqIcrAtFireProv(D, at, { seized: "3", priceInDebt: "2", cleared: "1", mcrPct: "115%" });
+  const pool = event.liqPoolLegProv(D, at, { seized: "3", surplus: "2", comp: "1" });
+  for (const prov of [net, premium, fired, pool]) whole(prov);
+  assert.equal(net.words, T.psmNet);
+  assert.equal(event.ledgerFieldProv(D, "accruedInterest", at).words, T.interest);
+  assert.equal(event.liquidationFieldProv(D, "collSurplus", at).words, T.surplus);
+
+  const prices = (market, stableSymbol) =>
+    shownPricesOf({ market, stableSymbol, priceAtBlock: { pethInDebt: 2, curve: 1, ethUsd: 3000, xauUsd: 4000 } });
+  const usd = (market, stable, token) => polarisSheetUsd(prices(market, stable), "x", token, 1, 5, stable).prov;
+  assert.equal(usd("usdp", "USDp", "coll").words, T.collateralAtPrice);
+  assert.equal(usd("usdp", "USDp", "debt").words, T.debtAtPrice);
+  assert.equal(usd("goldp", "GOLDp", "debt").words, T.debtAtPriceGold);
+  for (const prov of [usd("usdp", "USDp", "coll"), usd("goldp", "GOLDp", "debt")]) {
+    assert.match(prov.words.says, /test tokens have no market value\.$/);
+    assert.doesNotMatch(prov.summary, /test/i);
+  }
+});
+
+test("a rate's move and a stretch's time list both ends", async () => {
+  const { rateStepProv, rateStepInterestProv } = await import("../../lib/polaris/market-note-provenance.ts");
+  const S = notes.POLARIS_STRETCH_NOTES;
+  const end = (block, value) => ({ block, value, timestamp: block * 12, txHash: `0x${block}` });
+  const log = (block) => ({ block, logIndex: 0, txHash: "0x1", txFrom: "0x2" });
+  const step = {
+    market: "usdp",
+    marketSymbol: "USDp",
+    deployment: D.apiId,
+    from: end(1, 0.02),
+    to: end(9, 0.05),
+    deltaPp: 3,
+    observed: { from: { ordinal: 4, ...log(1) }, to: { ordinal: 7, ...log(9) } },
+    interest: { debt: 100 },
+    live: false,
+  };
+  for (const part of ["delta", "elapsed", "sets"]) whole(rateStepProv(step, part));
+  whole(rateStepInterestProv(step, "after"));
+  assert.equal(rateStepProv(step, "elapsed").words, S.elapsed);
+  assert.equal(rateStepProv({ ...step, live: true }, "elapsed").words, S.elapsedNow);
+  assert.equal(rateStepInterestProv({ ...step, live: true }, "after").words, S.yearNow);
+});

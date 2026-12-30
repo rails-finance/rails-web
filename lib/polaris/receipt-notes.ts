@@ -324,6 +324,152 @@ export const POLARIS_LOAN_NOTES = note({
   repaid: { says: "All the WETH paid back to the loan over its life.", working: "each repayment, added up" },
 });
 
+/** What one event of a position did, where the sentence is Polaris's own. */
+export const POLARIS_TOUCH_NOTES = note({
+  holderCollateral: { says: "The pETH the holder put into the position in this event, or took out of it." },
+  holderDebt: { says: "How much the holder borrowed or paid back in this event." },
+  reward: { says: "The reward pETH built up since the event before this one, added to the collateral by this event." },
+  psmCollateral: {
+    says: "The position's share of the pETH that mints and redemptions at the peg stability module (PSM) moved since the event before this one.",
+  },
+  psmDebt: {
+    says: "The position's share of the debt that mints and redemptions at the peg stability module (PSM) moved since the event before this one.",
+  },
+  psmNet: {
+    says: "The position's share of the mints and redemptions at the peg stability module (PSM) since the event before this one, as one figure: what its pETH was worth at this event's block, less its debt.",
+  },
+  interest: { says: "The interest built up since the event before this one, added to the debt by this event." },
+  stabilityGain: {
+    says: "The position's share of the interest the market charged since the event before this one, taken off its debt by this event.",
+  },
+  mintedToHolder: {
+    says: "What this event paid the holder. The position's debt had fallen below zero, and the event paid out the difference and set the debt to zero.",
+  },
+  debtJustBefore: { says: "What the position owed just before this event, with the interest up to then." },
+  seized: { says: "All the pETH the liquidation took from the position." },
+  poolDebt: { says: "The debt the Earn Pool cleared in the liquidation." },
+  sharedDebt: { says: "The debt the Earn Pool could not clear, shared out among the market's other positions." },
+  sharedCollateral: { says: "The pETH that went to the market's other positions with the debt they took on." },
+  surplus: { says: "The pETH left over after the liquidation, set aside for the owner to claim." },
+  surplusClaimed: { says: "When the owner claimed what was left over. A claim pays out all the owner has set aside." },
+  surplusUnread: {
+    says: "Whether the owner has claimed what was left over is not known yet: claims have been read only to a block before this liquidation.",
+  },
+  escrowPaid: { says: "The pETH set apart when the position opened, paid to the liquidator." },
+  liquidatorShare: { says: "The share of the collateral the liquidator kept." },
+  liquidator: { says: "The address that carried out the liquidation." },
+  poolCollateral: {
+    says: "The pETH the Earn Pool received: all that was taken, less what was left for the owner and what the liquidator kept.",
+  },
+  legWorth: { says: "What this pETH was worth at this event's block, in the token the position owed." },
+  clearedWorth: {
+    says: "The debt the liquidation cleared. Polaris counts it at face value when it works out a collateral ratio.",
+  },
+  premium: { says: "How much more the collateral taken was worth than the debt it cleared, as a share of that debt." },
+  ratioLiquidated: {
+    says: "What all the collateral taken was worth when the position was liquidated, as a share of its debt.",
+  },
+  escrowSent: {
+    says: "The pETH the holder set apart, beside the collateral, to open the position. It comes back when the position closes, or pays the liquidator.",
+  },
+  escrowReturned: { says: "The pETH set apart when the position opened, returned to the holder as it closed." },
+  escrowHeld: {
+    says: "The pETH set apart when the position opened. It comes back when the position closes, or pays the liquidator.",
+  },
+  penalty: { says: "What a liquidation costs the position on top of its debt, as a share of that debt." },
+  minimumRatio: { says: "The collateral ratio under which a position can be liquidated." },
+  liquidationPrice: { says: "The price of pETH at which the collateral ratio would meet the market's minimum." },
+  liquidationPriceMoved: {
+    says: "How far this event moved the price of pETH at which the position can be liquidated.",
+  },
+  rate: {
+    says: "The market's primary rate at this event. Mints and redemptions at the peg stability module (PSM) move it, and the secondary rate is charged on top.",
+  },
+  transfer: {
+    says: "The position's NFT went to a new address, and control of the position with it. Its collateral and debt did not change.",
+  },
+  sender: { says: "The address that sent this transaction. It was not the position's holder." },
+  collateralAtPrice: { says: `What this row's pETH was worth in dollars at this event's block. ${TEST_WORTH}` },
+  debtAtPrice: {
+    says: "What this row's debt came to in dollars, with each USDp counted at one dollar. Test tokens have no market value.",
+  },
+  debtAtPriceGold: {
+    says: `What this row's debt came to in dollars, with each GOLDp counted as a troy ounce of gold at this event's block. ${TEST_WORTH}`,
+  },
+  collateralWorth: {
+    says: "What the collateral was worth once this event was done, at the price at its block, in the token the position owes.",
+  },
+  runSum: {
+    says: "How much these events together added to the position, or took out of it.",
+    working: "the amount at each event, added up",
+  },
+  marketMove: {
+    says: `What the change in prices did, in dollars, to what the position held or owed between the two events. ${TEST_WORTH}`,
+  },
+  marketMoveUnread: {
+    says: "What the change in prices did between the two events is not known: a price was not read.",
+  },
+});
+
+/** What the market's rate did between a position's two events. */
+export const POLARIS_STRETCH_NOTES = note({
+  rates: {
+    says: "The market's primary rate at each of the position's two events. Mints and redemptions at the peg stability module (PSM) move it.",
+  },
+  ratesNow: {
+    says: "The market's primary rate at the position's last event, and now. Mints and redemptions at the peg stability module (PSM) move it.",
+  },
+  set: {
+    says: "The market's primary rate, as a mint or redemption at the peg stability module (PSM) set it. The rate is the market's, the same for every position in it.",
+  },
+  move: { says: "How far the market's primary rate moved between the position's two events." },
+  moveNow: { says: "How far the market's primary rate has moved since the position's last event." },
+  steps: {
+    says: "How many times in a row the rate moved the same way from one of the position's events to the next. This row states them as one.",
+  },
+  resets: { says: "How many times the market changed its primary rate between the position's two events." },
+  trades: {
+    says: "How many mints and redemptions were made at the peg stability module (PSM) between the position's two events. Each one changes the market's primary rate, so the changes are counted.",
+  },
+  elapsed: { says: "The time between the position's two events." },
+  elapsedNow: { says: "The time since the position's last event." },
+  debt: { says: "What the position owed after the earlier event." },
+  yearBefore: { says: "What that debt would cost over a year at the rate at the earlier event." },
+  yearAfter: { says: "What that debt would cost over a year at the rate at the later event." },
+  yearNow: { says: "What that debt would cost over a year at the rate now." },
+});
+
+/** What one event of an Earn Pool deposit did. */
+export const POLARIS_DEPOSIT_EVENT_NOTES = note({
+  last: { says: "What was in the deposit after the event before this one." },
+  used: { says: "What liquidations used from the deposit between the event before this one and this one." },
+  yield: { says: "The yield the deposit earned between the event before this one and this one." },
+  before: { says: "What was in the deposit just before this event's own change." },
+  moved: { says: "How much this event put into the deposit, or took out of it." },
+  yieldClaimed: { says: "The yield this event paid out to the holder. The rest stays in the deposit." },
+  after: { says: "What was in the deposit once this event was done." },
+  pethLast: { says: "The pETH the holder had left unclaimed after the event before this one." },
+  pethPaid: {
+    says: "The pETH liquidations paid the deposit between the event before this one and this one.",
+  },
+  pethBefore: { says: "The pETH the holder could claim just before this event." },
+  pethClaimed: { says: "The pETH this event paid out to the holder." },
+  pethAfter: { says: "The pETH left unclaimed once this event was done." },
+  block: { says: "The block this event is in." },
+});
+
+/** What one event of a Floor Loan did, where the sentence is a loan's own. */
+export const POLARIS_LOAN_EVENT_NOTES = note({
+  fees: { says: "The fees the loan was charged between the event before this one and this one." },
+  debtJustBefore: { says: "What the loan owed just before this event, with the fees up to then." },
+  floor: { says: "What one fpETH was worth in WETH at the floor, at this event." },
+  collateralAtFloor: { says: "What the loan's fpETH was worth in WETH at the floor, once this event was done." },
+  debtPerShare: {
+    says: "How much WETH one share of the debt stood for at this event. A loan's debt is a number of shares, and fees raise what each one stands for.",
+  },
+  block: { says: "The block this event is in." },
+});
+
 /** A pETH account's figures and its events'. The floor is the lowest price the bonding curve puts on pETH. */
 export const POLARIS_PETH_NOTES = note({
   ethIn: {
@@ -424,6 +570,7 @@ export const POLARIS_PETH_NOTES = note({
     says: "What the pETH that arrived was worth in ETH, at the floor at this block. No ETH was paid for it.",
     working: "pETH × floor price",
   },
+  block: { says: "The block this transaction is in." },
   before: {
     says: "How much of this token the address held just before this transaction.",
     working: "each amount in − each amount out, added up",

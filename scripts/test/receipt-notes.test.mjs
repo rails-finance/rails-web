@@ -14,6 +14,7 @@ import * as POLARIS from "../../lib/polaris/receipt-notes.ts";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
 
+const SP_LOAN_EVENTS = ["sheet.ts", "event-cards.tsx"].map((f) => `components/protocol/polaris/polaris-sp-loan-${f}`);
 const SP_LOAN = ["lib/polaris/sp-loan-provenance.ts", "components/protocol/polaris/polaris-sp-loan-since-touch.tsx"];
 const USERS = {
   TROVE_NOTES: ["economics", "trove-card", "trove", "trove-queue"].map((f) => `lib/liquity/${f}-provenance.ts`),
@@ -26,7 +27,27 @@ const USERS = {
   POLARIS_LIFE_NOTES: ["lib/polaris/event-provenance.ts"],
   POLARIS_DEPOSIT_NOTES: SP_LOAN,
   POLARIS_LOAN_NOTES: SP_LOAN,
-  POLARIS_PETH_NOTES: ["lib/polaris/peth-provenance.ts", "components/protocol/polaris/polaris-peth-sheet.ts"],
+  POLARIS_PETH_NOTES: [
+    "lib/polaris/peth-provenance.ts",
+    "components/protocol/polaris/polaris-peth-sheet.ts",
+    "components/protocol/polaris/polaris-peth-event-card.tsx",
+  ],
+  POLARIS_TOUCH_NOTES: [
+    "lib/polaris/event-provenance.ts",
+    "lib/polaris/surplus-claim.ts",
+    "lib/polaris/sheet-usd.ts",
+    "lib/polaris/touch-runs.tsx",
+    "components/protocol/polaris/read-after.ts",
+    "components/protocol/polaris/polaris-sheet.ts",
+  ],
+  POLARIS_STRETCH_NOTES: [
+    "lib/polaris/market-note-provenance.ts",
+    "lib/polaris/flows-changes.ts",
+    "components/protocol/polaris/polaris-psm-gap-row.tsx",
+    "components/protocol/polaris/polaris-sheet.ts",
+  ],
+  POLARIS_DEPOSIT_EVENT_NOTES: SP_LOAN_EVENTS,
+  POLARIS_LOAN_EVENT_NOTES: [...SP_LOAN_EVENTS, "lib/polaris/sp-loan-provenance.ts"],
   POLARIS_TABLE_NOTES: ["components/protocol/polaris/positions-table.tsx"],
 };
 const SETS = { TROVE_NOTES, TABLE_NOTES, ...POLARIS };

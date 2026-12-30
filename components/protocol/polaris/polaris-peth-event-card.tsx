@@ -10,6 +10,7 @@
 // went to or came from (T10.1·polaris; ui-jobs 872). A valuation is labelled
 // as one and is never added into ETH out.
 
+import { POLARIS_PETH_NOTES } from "@/lib/polaris/receipt-notes";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import Link from "next/link";
@@ -309,6 +310,7 @@ export function PolarisPethEventCard({
       info: {
         kind: "chain",
         pclass: "emitted",
+        words: POLARIS_PETH_NOTES.block,
         summary: "Block — the block this transaction landed in.",
         source: { block: row.block_number, txHash: row.tx_hash },
       },

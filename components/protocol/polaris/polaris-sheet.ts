@@ -40,6 +40,7 @@ import {
 } from "@/lib/polaris/event-provenance";
 import { crPct1, polarisCrAtEvent, polarisCrReceipt, POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
+import { POLARIS_STRETCH_NOTES, POLARIS_TOUCH_NOTES } from "@/lib/polaris/receipt-notes";
 import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
 import {
   POLARIS_LIQ_CONSTANTS,
@@ -179,6 +180,7 @@ export function polarisSheet(
           text: NO_FIGURE,
           info: {
             kind: "derived",
+            words: POLARIS_TOUCH_NOTES.marketMoveUnread,
             summary: `Market move on the ${what} since the last event. No dollar figure: ${noPriceWords([token === "coll" ? "pETH" : stable])}.`,
           },
         },
@@ -195,6 +197,7 @@ export function polarisSheet(
         info: {
           kind: "chain-derived",
           pclass: "oracle",
+          words: POLARIS_TOUCH_NOTES.marketMove,
           summary: `Market move on the ${what} since the last event. The ${token === "coll" ? "pETH" : stable} held between the two events, valued at this event's prices less the previous event's. No token moved.`,
           formula: "held × (price at this event − price at the previous event)",
           via: "polaris_oracle_at_block",
@@ -425,6 +428,7 @@ export function polarisSheet(
   const debtBeforeEventProv: Provenance = {
     kind: "derived",
     pclass: "indexed",
+    words: POLARIS_TOUCH_NOTES.debtJustBefore,
     summary: `${stable} owed immediately before this event. The debt the previous event recorded plus the interest charged into it at this event.`,
     formula: "debt at the previous event + interest charged",
     contract: manager,
@@ -543,6 +547,7 @@ export function polarisSheet(
   const liqProv = (what: string, coll: number, debt: number): Provenance => ({
     kind: "chain-derived",
     pclass: "state",
+    words: POLARIS_TOUCH_NOTES.liquidationPrice,
     summary: `${what}. The price of pETH, in ${stable}, at which this position's collateral ratio meets the market's minimum, ${mcr.label}: the debt times the minimum ratio, divided by the collateral. The minimum is the same in every mode.`,
     formula: "debt × minimum ratio ÷ collateral",
     contract: manager,
@@ -589,7 +594,12 @@ export function polarisSheet(
                 kind: "derived",
                 summary:
                   "Liquidation price change at this event. The price after this event less the price on the figures before it.",
+                words: POLARIS_TOUCH_NOTES.liquidationPriceMoved,
                 formula: "price after − price before",
+                inputs: [
+                  { label: "price after", value: unitText(liqPrice), kind: "derived" },
+                  { label: "price before", value: unitText(liqBefore), kind: "derived" },
+                ],
               },
             }
           : null,
@@ -615,7 +625,22 @@ export function polarisSheet(
                 kind: "derived",
                 summary:
                   "Primary rate change since the previous event. The rate in force at this event less the rate in force at the previous one, in percentage points.",
-                formula: "rate now − rate at the previous event",
+                words: POLARIS_STRETCH_NOTES.move,
+                formula: "rate at this event − rate at the previous event",
+                inputs: [
+                  {
+                    label: "rate at this event",
+                    value: `${(ctx.primaryRate * 100).toFixed(2)}%`,
+                    kind: "chain",
+                    pclass: "emitted",
+                  },
+                  {
+                    label: "rate at the previous event",
+                    value: `${(prev.primaryRate * 100).toFixed(2)}%`,
+                    kind: "chain",
+                    pclass: "emitted",
+                  },
+                ],
               },
             }
           : null,
@@ -655,6 +680,7 @@ export function polarisParamStats(d: PolarisDeployment, coords: PolarisCoords): 
       kind: "recompute",
       text: `To check: ask any Sepolia node for the cdpManager's ${mcr.fn}; it returns ${mcr.raw} (1e18 = 100%).`,
     },
+    words: POLARIS_TOUCH_NOTES.minimumRatio,
     summary: `The market's minimum collateral ratio, in every mode. The cdpManager's \`${mcr.fn}\`, ${mcr.label}. A constant of the deployment, so every row compares against this one; defensive mode's 150% gates opening a new position only.`,
     contract: manager,
     via: `${mcr.fn} ÷ 1e18 (read at block ${POLARIS_LIQ_CONSTANTS.readAtBlock}, identical on both markets)`,
