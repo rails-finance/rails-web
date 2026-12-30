@@ -138,6 +138,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
           isLast={meta.isLast}
           // A redemption's outcome at today's price, on any life.
           currentPrice={priceNow}
+          priceStale={chain?.priceStale}
           ownerOutcome={t.ownerOutcome}
         />
       ) : null,
@@ -247,7 +248,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
               inText: "all",
               liveOut: !closed && !t.chainSettled,
               learnMore: liquityV1Modal("flows"),
-              outcome: liquityV1RedemptionOutcome(t.redemptions, priceNow),
+              outcome: liquityV1RedemptionOutcome(t.redemptions, priceNow, chain?.priceStale),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

@@ -65,6 +65,7 @@ export function liquityForkPanelColumns(
                 chain.symbol,
               ),
               chain.entireDebt > 0,
+              { noun: terms.dormantNoun, noDebt: notes.dormantNoDebt },
             )}
           >
             {troveWords(chain.redeemedFirst ? "first_view_redemption_first" : "first_view_redemption_none")}

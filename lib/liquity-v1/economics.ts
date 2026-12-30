@@ -74,6 +74,8 @@ export const ON_BLOCK_PRICE =
 export function liquityV1RedemptionOutcomeProvs(
   t: LiquityV1RedemptionTotals,
   priceNow?: number | null,
+  /** That price is the last one stored: the live read failed. */
+  priceStale?: boolean,
 ): { netThen: number; netNow: number | null; thenProv: Provenance; nowProv: Provenance | null } {
   const onBlock = t.onBlockPrice ? ON_BLOCK_PRICE : "";
   const netThen = t.lusdRedeemed - t.ethValueAtRedemption;
@@ -99,7 +101,7 @@ export function liquityV1RedemptionOutcomeProvs(
     netNow != null
       ? {
           kind: "derived",
-          words: V1_EVENT_NOTES.redemptionsNetNow,
+          words: priceStale ? V1_EVENT_NOTES.redemptionsNetStored : V1_EVENT_NOTES.redemptionsNetNow,
           summary:
             "Redemption net outcome at the latest block's price — the LUSD the redeemers paid in, counted at $1, less the ETH taken from the Trove valued at the PriceFeed price at the latest block." +
             onBlock,

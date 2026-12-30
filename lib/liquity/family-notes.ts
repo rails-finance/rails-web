@@ -37,7 +37,7 @@ export const FAMILY_NOTES = note({
     working: "the last change + the wait",
   },
   rateFreeInBatch: {
-    says: "When the Trove can leave its batch at another rate without a fee: a set time after its rate or the batch's last changed.",
+    says: "When the Trove can leave its batch at another rate without a fee: a set time after the later of the Trove's and the batch's last rate change.",
     working: "the later of the two changes + the wait",
   },
   batchRateFree: {
@@ -53,7 +53,6 @@ export const FAMILY_NOTES = note({
     says: "The day of the shutdown, from its recorded transaction. The contract now answers that there has been none.",
   },
   withdrawal: { says: "The day the protocol's admin moved all the collateral out of the contracts." },
-  leastRatio: { says: "The lowest collateral ratio a Trove could have, from this day, before it could be liquidated." },
   redemptionsNet: {
     says: "The debt redemptions cleared, less what the collateral that left with it was worth at the time of each.",
   },

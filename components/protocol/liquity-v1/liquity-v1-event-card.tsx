@@ -36,6 +36,8 @@ export interface LiquityV1EventCardProps {
   eventNumber?: number;
   /** The PriceFeed price now — a redemption's net outcome at today's price. */
   currentPrice?: number | null;
+  /** That price is the last one stored: the live read failed. */
+  priceStale?: boolean;
   /** On a liquidation, what the Trove's life left its owner. */
   ownerOutcome?: LiquityV1OwnerOutcome | null;
 }
@@ -45,6 +47,7 @@ export function LiquityV1EventCard({
   isLast,
   eventNumber,
   currentPrice,
+  priceStale,
   ownerOutcome,
 }: LiquityV1EventCardProps) {
   const ctx = event.context.data;
@@ -136,6 +139,7 @@ export function LiquityV1EventCard({
     blockNumber: event.blockNumber,
     wallet: event.wallet,
     currentPrice,
+    priceStale,
     gas: event.gas,
   };
   const sheet = useLiquityV1Sheet({

@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as N from "../../lib/aave-family/receipt-notes.ts";
-import { EVENT_NOUNS, PRICE_NOTES, VAULT_SUPPLY_NOTES, eventNotes } from "../../lib/shared/event-notes.ts";
+import { PRICE_NOTES, VAULT_SUPPLY_NOTES, eventNotes } from "../../lib/shared/event-notes.ts";
 
 const read = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 const FILES = [
@@ -31,11 +31,13 @@ const FILES = [
   ]),
 ];
 const sources = FILES.map(read).join("\n");
-const shared = Object.keys(eventNotes(EVENT_NOUNS.aaveFamily));
+const shared = Object.keys(eventNotes("aaveFamily"));
 
 const holds = ({ says, working }, at) => {
   assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, `${at}: ${says}`);
   assert.doesNotMatch(`${says} ${working ?? ""}`, /undefined|\s\s|[\d$Σ]|\w\(|\b(Aave|Spark\w*|aToken|spToken)\b/, at);
+  // The Liquity family's measures and fee, which no Aave V3 or SparkLend position has.
+  assert.doesNotMatch(says, /Trove|collateral(ization)? ratio|total ratio|borrowing fee|one-off fee/i, at);
   assert.ok(says.split(/\. /).length <= 2, `${at} runs past two sentences`);
 };
 

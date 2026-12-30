@@ -7,7 +7,7 @@
 // sentence has to hold for both. scripts/test/aave-receipt-notes.test.mjs.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
-import { EVENT_NOUNS, eventNotes } from "../shared/event-notes.ts";
+import { eventNotes } from "../shared/event-notes.ts";
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
@@ -31,7 +31,7 @@ export const principalNote = (side: Side, when: When): ReceiptNote => ({
 });
 
 export const AAVE_EVENT_NOTES = {
-  ...eventNotes(EVENT_NOUNS.aaveFamily),
+  ...eventNotes("aaveFamily"),
   ...note({
     suppliedMoved: {
       says: "How much of the asset this event added to the supply, or took out of it. Interest earned since the event before is counted apart.",

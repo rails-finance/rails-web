@@ -23,7 +23,7 @@
 
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { FORK_EVENT_NOTES, liquityForkEventNotes, liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
 import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { soleFlowAddress } from "@/lib/shared/format-event";
@@ -152,16 +152,22 @@ const pts = (a: number) => `${a.toFixed(2)} pts`;
 const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (ratio: number) => `${+(ratio * 100).toFixed(1)}%`;
 
-/** A change's receipt, over the figure either side of it. */
-function sinceProv(what: string, words: ReceiptNote, before: string, after: string): Provenance {
+/** A change's receipt, over the figure either side of it. `read`: where each side is a value the chain logged. */
+function sinceProv(
+  what: string,
+  words: ReceiptNote,
+  before: string,
+  after: string,
+  read?: { before: Partial<ProvInput>; after: Partial<ProvInput> },
+): Provenance {
   return {
     kind: "derived",
     words,
     summary: `${what}. The figure after this event less the figure before it.`,
     formula: "after − before",
     inputs: [
-      { label: "after", value: after, kind: "derived" },
-      { label: "before", value: before, kind: "derived" },
+      { label: "after", value: after, kind: "derived", ...read?.after },
+      { label: "before", value: before, kind: "derived", ...read?.before },
     ],
   };
 }
@@ -693,6 +699,10 @@ export function liquityForkSheet({
                 notes.change,
                 `${f.rateBefore}%`,
                 `${f.rate}%`,
+                {
+                  before: { kind: "chain", pclass: "indexed", note: "the rate the previous event's log left" },
+                  after: { kind: "chain", pclass: coords.isBatched ? "indexed" : "emitted", note: "this event's rate" },
+                },
               ),
             }
           : null,

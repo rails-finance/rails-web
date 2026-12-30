@@ -11,7 +11,7 @@
 // debt. All reads are at the latest block.
 
 import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { TROVE_MANAGER } from "@/lib/liquity/event-provenance";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import { formatExact } from "@/lib/utils/format";
@@ -74,15 +74,20 @@ export function troveQueueShareProv(collateralType: string, vals: { debtInFront:
 }
 
 /** Receipt for how a redemption treats a dormant Trove, on Liquity V2 and its
- *  forks. `read`: the branch's TroveManager and how it was read. */
-export function dormantRedemptionProv(read: Pick<Provenance, "contract" | "via" | "verify">, owes = true): Provenance {
+ *  forks. `read`: the branch's TroveManager and how it was read. `dormant`: the
+ *  deployment's name for a Trove under the minimum debt ("zombie position"), and
+ *  its note for one that owes nothing. */
+export function dormantRedemptionProv(
+  read: Pick<Provenance, "contract" | "via" | "verify">,
+  owes = true,
+  dormant: { noun: string; noDebt: ReceiptNote } = { noun: "dormant Trove", noDebt: TROVE_NOTES.dormantNoDebt },
+): Provenance {
   return {
     ...read,
     kind: "chain-derived",
     pclass: "state",
-    words: owes ? TROVE_NOTES.dormantNext : TROVE_NOTES.dormantNoDebt,
-    summary:
-      "How a redemption treats this dormant Trove. The TroveManager holds one dormant Trove as lastZombieTroveId. The next redemption on the branch takes that Trove first while it has debt, and reaches no other dormant Trove.",
+    words: owes ? TROVE_NOTES.dormantNext : dormant.noDebt,
+    summary: `How a redemption treats this ${dormant.noun}. The TroveManager holds one ${dormant.noun} as lastZombieTroveId. The next redemption on the branch takes that Trove first while it has debt, and reaches no other ${dormant.noun}.`,
     formula: owes
       ? "lastZombieTroveId = this Trove's ID, and its debt is above 0"
       : "debt = 0, so no redemption reaches it",

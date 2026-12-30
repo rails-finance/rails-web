@@ -7,7 +7,7 @@
 // direction.
 
 import type { ProvInput } from "@/components/shared/provenance";
-import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
+import { LIQUITY_V2_BRANCHES } from "./asset-catalog.ts";
 
 /** The Trove card's label, in the docs' spelling. */
 export const LTV_LABEL = "LTV";

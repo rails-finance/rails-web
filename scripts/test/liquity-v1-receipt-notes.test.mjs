@@ -74,15 +74,21 @@ test("a note follows the case its figure is in", () => {
     [E.reserveProv({}, "paid"), V1E.reservePaid],
     [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "redemption" }), EVENT_NOTES.redemptionNet],
     [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "today" }), EVENT_NOTES.redemptionNetNow],
+    [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "today", stale: true }), V1E.redemptionNetStored],
+    [E.liqPremiumProv({}, { seizedUsd: "$108", clearedUsd: "$100", aboveMinimum: false }), V1E.overDebt],
+    // Recovery Mode: 130% of the debt in collateral, of which 110% is taken.
+    [E.liqPremiumProv({}, { seizedUsd: "$130", clearedUsd: "$100", aboveMinimum: true }), V1E.overDebtCapped],
     ...["1", null].flatMap((surplus) => {
       const vals = { debt: 1, priceUsd: 1, coll: "2", taken: 1, surplus };
       return [
-        [E.redemptionLegProv({}, "redeemer", vals), EVENT_NOTES.redemptionTaken],
+        [E.redemptionLegProv({}, "redeemer", vals), V1E.redemptionTaken],
         [E.redemptionLegProv({}, "surplus", vals), V1E.leftAfterRedemption],
       ];
     }),
-    [E.sheetRatioChangeProv({ after: "2", before: "1" }), EVENT_NOTES.changeAtPrice],
-    [E.liquityV1EthUsdCell("move", 1, 2000, 9).info, EVENT_NOTES.heldUsd],
+    [E.sheetRatioChangeProv({ after: "2", before: "1" }), V1E.changeAtPrice],
+    [E.liquityV1EthUsdCell("move", 1, 2000, 9).info, V1E.collateralMovedUsd],
+    [E.liquityV1EthUsdCell("after", 1, 2000, 9).info, V1E.collateralUsd],
+    [E.sheetMoveUsdProv({}, { amount: "1 ETH", priceUsd: 2000 }), V1E.collateralMovedUsd],
     [E.liquityV1EthUsdCell("move", 1, null, 9).info, undefined],
     [P.systemPriceProv(true), V1.ethPriceStored],
     [SP.spFeedProv(true), V1.ethPriceStored],

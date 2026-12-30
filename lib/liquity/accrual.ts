@@ -132,10 +132,10 @@ export function accrualNoun(a: LiquityAccrual): string {
  *  and where it is read: the event's BatchUpdated log, else the ledger's
  *  rate in force (rate + fee) less the trove's rate. Null where the trove is
  *  not batched or neither states it. */
-export interface BatchFeeAfter {
-  fee: number;
-  source: "log" | "ledger";
-}
+export type BatchFeeAfter =
+  | { fee: number; source: "log" }
+  /** `inForce`: the rate and the fee together, as the ledger states them. */
+  | { fee: number; source: "ledger"; inForce: number };
 
 export function batchFeeAfter(ctx: LiquityContext, ledger?: FocusEvent | null): BatchFeeAfter | null {
   if (!ctx.isInBatch) return null;
@@ -143,5 +143,5 @@ export function batchFeeAfter(ctx: LiquityContext, ledger?: FocusEvent | null): 
   if (logged != null) return { fee: logged, source: "log" };
   if (ledger?.rate == null) return null;
   const fee = Math.round((ledger.rate - exactRateAfter(ctx)) * 1e6) / 1e6;
-  return fee > 0 ? { fee, source: "ledger" } : null;
+  return fee > 0 ? { fee, source: "ledger", inForce: ledger.rate } : null;
 }

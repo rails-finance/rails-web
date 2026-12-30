@@ -89,6 +89,8 @@ const EPS = 1e-9;
 function buildV1LiquidationForensics(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
+  /** Where the transaction's logs sent it, once read. */
+  route: LiquityV1EventRead["liquidation"] | undefined,
 ): LiquidationForensicsProps | undefined {
   const price = ctx.priceAtBlock;
   const seizedAmt = Number(ctx.collBefore);
@@ -112,6 +114,7 @@ function buildV1LiquidationForensics(
     premiumProv: liqPremiumProv(coords, {
       seizedUsd: formatUsdValue(seizedUsd),
       clearedUsd: formatUsdValue(clearedUsd),
+      aboveMinimum: route ? Number(route.surplusEth) > EPS : seizedUsd > clearedUsd * 1.1,
     }),
     pricePills: [
       {
@@ -148,6 +151,8 @@ export interface LiquityV1OpenedArgs {
   wallet?: string;
   /** The PriceFeed price now, for a redemption's net outcome at today's price. */
   currentPrice?: number | null;
+  /** That price is the last one stored: the live read failed. */
+  priceStale?: boolean;
   /** The transaction's gas from the index; the receipt read supplies it where
    *  the row carries none. Stated on the owner's events only: a
    *  redemption's or a liquidation's gas is its caller's. */
@@ -163,6 +168,7 @@ export function useLiquityV1Opened({
   blockNumber,
   wallet,
   currentPrice,
+  priceStale,
   gas,
 }: LiquityV1OpenedArgs): EventCardOpened {
   const { read, pending: readPending } = useLiquityV1EventReadState(txHash, wallet);
@@ -404,11 +410,18 @@ export function useLiquityV1Opened({
   };
 
   // ── Notes: a redemption's outcome, a liquidation's forensics and route ──
-  const forensics = isLiq ? buildV1LiquidationForensics(ctx, coords) : undefined;
+  const forensics = isLiq ? buildV1LiquidationForensics(ctx, coords, read?.liquidation) : undefined;
   const notes = (
     <>
       {isRedemption && split && (
-        <RedemptionOutcome ctx={ctx} coords={coords} split={split} surplus={surplus} currentPrice={currentPrice} />
+        <RedemptionOutcome
+          ctx={ctx}
+          coords={coords}
+          split={split}
+          surplus={surplus}
+          currentPrice={currentPrice}
+          priceStale={priceStale}
+        />
       )}
       {/* One then/today clock per card: the price row carries ETH where it has a price. */}
       {forensics && <LiquidationForensics {...forensics} pricePills={price != null ? [] : forensics.pricePills} />}
@@ -459,12 +472,14 @@ function RedemptionOutcome({
   split,
   surplus,
   currentPrice,
+  priceStale,
 }: {
   ctx: LiquityV1Context;
   coords: LiquityV1Coords;
   split: NonNullable<ReturnType<typeof redemptionSplit>>;
   surplus: ReturnType<typeof useLiquityV1Surplus>;
   currentPrice?: number | null;
+  priceStale?: boolean;
 }) {
   const netAtRedemption = split.lusdRedeemed - split.ethToRedeemer * split.price;
   const netToday =
@@ -525,6 +540,7 @@ function RedemptionOutcome({
                 eth: split.ethToRedeemerExact ?? split.ethToRedeemer,
                 priceUsd: currentPrice as number,
                 when: "today",
+                stale: priceStale,
               })}
             >
               <span className={netToday >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}>

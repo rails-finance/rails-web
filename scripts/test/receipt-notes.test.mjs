@@ -8,10 +8,11 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LIQUITY_FAMILY_TERMS } from "../../lib/liquity/ltv.ts";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
 import { V2_EVENT_NOTES } from "../../lib/liquity-v2/event-notes.ts";
-import { EVENT_NOUNS, eventNotes } from "../../lib/shared/event-notes.ts";
+import { EVENT_NOUNS, eventNotes, eventSentences } from "../../lib/shared/event-notes.ts";
 import * as V2 from "../../lib/liquity-v2/receipt-notes.ts";
 import { FAMILY_NOTES } from "../../lib/liquity/family-notes.ts";
 import { liquityForkEventNotes, liquityForkNotes, liquityForkTableNotes } from "../../lib/shared/liquity-fork-notes.ts";
@@ -47,9 +48,7 @@ const USERS = {
     ...["sheet.ts", "event-card.tsx", "since-touch.tsx"].map((f) => `components/protocol/liquity/v1-sp-${f}`),
   ],
   FAMILY_NOTES: [
-    ...["coll-surplus-provenance", "gas-escrow", "family-shutdown", "fork-changes"].map(
-      (f) => `lib/shared/liquity-${f}.ts`,
-    ),
+    ...["coll-surplus-provenance", "gas-escrow", "family-shutdown"].map((f) => `lib/shared/liquity-${f}.ts`),
     "lib/liquity/economics-explanation.tsx",
     ...["rate-cooldown-row", "liquity-family-first-view"].map((f) => `components/protocol/liquity-family/${f}.tsx`),
   ],
@@ -75,7 +74,7 @@ const USERS = {
 };
 
 /** The keys of the sentences every family shares (lib/shared/event-notes.ts). */
-const SHARED = Object.keys(eventNotes(EVENT_NOUNS.liquity));
+const SHARED = Object.keys(eventNotes("liquity"));
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
   const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
@@ -102,7 +101,10 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
 });
 
 test("the shared event words are full sentences in every family's nouns, and in no other's", () => {
-  const provenances = globSync("lib/*/*.ts", { cwd: REPO }).map(read).join("\n");
+  const provenances = ["lib/*/*.ts", "components/protocol/*/*.{ts,tsx}"]
+    .flatMap((g) => globSync(g, { cwd: REPO }))
+    .map(read)
+    .join("\n");
   for (const key of SHARED) assert.match(provenances, new RegExp(`EVENT_NOTES\\.${key}\\b`), `${key} is on no figure`);
   // A made-up family beside the real ones: a noun left in a sentence shows in its words.
   const made = { position: "locker", held: "deposits", owed: "dues", pricedBy: "the keeper" };
@@ -112,11 +114,13 @@ test("the shared event words are full sentences in every family's nouns, and in 
   for (const [family, nouns] of families) {
     const own = nounsOf(nouns);
     const others = families.flatMap(([, n]) => nounsOf(n)).filter((w) => !own.includes(w));
-    for (const [key, { says }] of Object.entries(eventNotes(nouns))) {
+    for (const [key, { says }] of Object.entries(eventSentences(nouns))) {
       const at = `${family}.${key}: ${says}`;
       assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
       assert.doesNotMatch(says, /undefined|\s\s|[\d$Σ]/, at);
       for (const w of others) assert.doesNotMatch(says, new RegExp(`\\b${w}\\b`), `${at} names ${w}`);
+      // The made-up family has no name in capitals, so any is one a sentence brought: a token's, a protocol's.
+      if (family === "made") assert.doesNotMatch(says.slice(1), /[A-Z]/, `${at} names a word no family gave it`);
     }
   }
 });
@@ -132,8 +136,8 @@ test("a V2 or fork deposit's notes are full sentences in its pool's tokens, and 
     .join("\n");
   const pools = [
     ["BOLD", "wstETH", "branch"],
-    ["USDaf", "tBTC", "branch"],
-    ["ebUSD", "weETH", "borrow market"],
+    ["USDaf", "tBTC", LIQUITY_FAMILY_TERMS.asymmetry.branch],
+    ["ebUSD", "weETH", LIQUITY_FAMILY_TERMS.ebisu.branch],
   ];
   for (const [S, c, branch] of pools)
     for (const [key, { says, working }] of Object.entries(V2.depositNotes(S, c, branch))) {
@@ -147,7 +151,7 @@ test("a V2 or fork deposit's notes are full sentences in its pool's tokens, and 
 
 test("a fork's notes are full sentences in its terms, and some figure uses each", () => {
   const users = [
-    ...["provenance", "live-provenance"].map((f) => `lib/shared/liquity-fork-${f}.ts`),
+    ...["provenance", "live-provenance", "changes"].map((f) => `lib/shared/liquity-fork-${f}.ts`),
     ...["sheet.tsx", "state-stats.tsx", "forensics.ts", "risk-slot.tsx", "branches-view.tsx"].map(
       (f) => `components/protocol/liquity-fork/liquity-fork-${f}`,
     ),
@@ -158,8 +162,8 @@ test("a fork's notes are full sentences in its terms, and some figure uses each"
     .map(read)
     .join("\n");
   const forks = [
-    ["USDaf", { ltv: true, branch: "borrow market", dormantNoun: "dormant Trove" }],
-    ["ebUSD", { ltv: false, branch: "branch", dormantNoun: "zombie position" }],
+    ["USDaf", LIQUITY_FAMILY_TERMS.asymmetry],
+    ["ebUSD", LIQUITY_FAMILY_TERMS.ebisu],
   ];
   for (const [stable, terms] of forks) {
     const others = forks.filter(([s]) => s !== stable).flatMap(([s, t]) => [s, t.dormantNoun]);
@@ -167,7 +171,7 @@ test("a fork's notes are full sentences in its terms, and some figure uses each"
     for (const [key, { says, working }] of sets.flatMap(Object.entries)) {
       const at = `${stable} ${key}: ${says}`;
       assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
-      assert.doesNotMatch(`${says} ${working ?? ""}`, /undefined|\s\s|[\d$Σ]|\w\(|\b(BOLD|Liquity)\b/, at);
+      assert.doesNotMatch(`${says} ${working ?? ""}`, /undefined|\s\s|[\d$Σ]|\w\(|\b(BOLD|LUSD|Liquity)\b/, at);
       for (const w of others) assert.ok(!says.includes(w), `${at} names ${w}`);
       if (!terms.ltv) assert.doesNotMatch(says, key.toLowerCase().includes("ltv") ? /^$/ : /\bLTV\b/, at);
       assert.match(users, new RegExp(`[."]${key}\\b`), `${key} is on no figure`);

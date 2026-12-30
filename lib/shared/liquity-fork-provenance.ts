@@ -295,7 +295,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     kind: "chain-derived",
     pclass: "indexed",
     verify: txVerify(coords),
-    words: ops ? EVENT.heldMoved : EVENT.netMoved,
+    words: EVENT.netMoved,
     summary: `Collateral moved by this operation. The balance the contract logged after this event, minus the balance it logged at the Trove's previous change.`,
     contract: troveManagerContract(coords),
     via: `${streamVia()} · ${originDeltaSeg(origin, `TroveUpdated logs · Δ_coll · ÷10^${collDecimals(coords)}`)}`,

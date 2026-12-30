@@ -10,7 +10,7 @@ export const V2_EVENT_NOTES = {
     says: "What the Trove owed once this event was done, less what it owed after the event before this one. Any interest and fees between the two are in it.",
   },
   owedMovedApart: {
-    says: "How much this event added to the Trove's debt, or took off it. A borrowing fee and any debt passed to the Trove are not in it.",
+    says: "How much this event added to the Trove's debt, or took off it. Any fee the event charged, and any debt passed to the Trove, are not in it.",
   },
   owedJustBefore: {
     says: "What the Trove owed just before this event: its debt after the event before this one, and what that had built up since.",
@@ -40,7 +40,7 @@ export const V2_EVENT_NOTES = {
   },
   maxLtv: { says: "Anyone can liquidate a Trove in this branch once its LTV is above this. It never changes." },
   criticalRatio: {
-    says: "Borrowing in the branch is limited while the collateral ratio of the whole branch is below this. It never changes.",
+    says: "Borrowing in the branch is limited while its total ratio is below this. It never changes.",
   },
   heldUsdBefore: {
     says: "What the collateral was worth just before this event, at the price Liquity used for the event.",
@@ -49,7 +49,7 @@ export const V2_EVENT_NOTES = {
     says: "What the collateral was worth after the event before this one, at the price then.",
   },
   heldUsdMoved: {
-    says: "What the collateral was worth after this event, less what it was worth before it and any passed to it from liquidated Troves.",
+    says: "What the collateral was worth after this event, less its worth before and that of any passed in from liquidated Troves.",
   },
   marketMove: {
     says: "How much the collateral held since the event before this one gained or lost in value as its price changed.",
