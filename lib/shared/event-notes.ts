@@ -143,6 +143,7 @@ export const ROW_PRICE_NOTES = {
 /** A figure beside or across a position's events that no protocol's nouns
  *  enter: an amount at the page's latest price, and what the prices did. */
 export const PRICE_NOTES = {
+  atRead: says("The price of the collateral, as Rails last read it."),
   atEnd: says("The price in the block of the event that ended the position."),
   atLatest: says("What the amount at this event is worth at the latest price."),
   allAtLatest: says("What the amounts at this event are worth, each at its latest price, added up."),
@@ -153,6 +154,12 @@ export const PRICE_NOTES = {
   marketMoveInterest: says(
     "What the change in prices did between the event before this one and this one: this side's worth just before this event, less its worth after the event before and the interest since.",
   ),
+};
+
+/** An event's gas, or that of a run of transactions drawn as one row. */
+export const GAS_NOTES = {
+  one: says("What the gas for this event's transaction cost."),
+  run: { ...says("What the gas for these transactions cost."), working: "the gas of each transaction, added up" },
 };
 
 /** How long a position that has ended was open. */

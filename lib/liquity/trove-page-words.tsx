@@ -9,6 +9,7 @@ export function collateralPriceInfo(collType: string): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
+    words: PRICE_NOTES.atRead,
     summary: troveWords("price_now_summary", { price_note: liquityV2PriceNote(collType) }),
     via: "GET /api/oracle/liquity-v2",
   };
