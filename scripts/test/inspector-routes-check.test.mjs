@@ -20,6 +20,12 @@ const FILES = {
   "app/star-as/page.tsx": page('import { Ns } from "@/ui";', "Ns.ProvInspectorLayer"),
   "app/template/template.tsx": page('import { ProvInspectorLayer } from "@/ui/layer";', "ProvInspectorLayer"),
   "app/template/page.tsx": "export default function Page() { return null; }\n",
+  "ui/factory.tsx":
+    'import { ProvInspectorLayer } from "@/ui/layer";\nexport function pageOf() {\n  function Page() {\n    return <ProvInspectorLayer />;\n  }\n  return { title: "x", Page };\n}\n',
+  "app/destructured/page.tsx":
+    'import { pageOf } from "@/ui/factory";\nconst { title, Page } = pageOf();\nexport { title };\nexport default Page;\n',
+  "app/destructured-as/page.tsx":
+    'import { pageOf } from "@/ui/factory";\nconst { Page: Own } = pageOf();\nexport { Own as default };\n',
   "app/other/page.tsx": page('import * as X from "@/ui/layer";', "X.Other"),
 };
 
@@ -35,7 +41,16 @@ test("every way a page can draw the layer is found, and a sibling of the layer i
       encoding: "utf8",
     });
     const found = [...stdout.matchAll(/✗ (\S+) draws the inspector/g)].map((m) => m[1]).sort();
-    assert.deepEqual(found, ["/alias", "/namespace", "/plain", "/renamed", "/star-as", "/template"]);
+    assert.deepEqual(found, [
+      "/alias",
+      "/destructured",
+      "/destructured-as",
+      "/namespace",
+      "/plain",
+      "/renamed",
+      "/star-as",
+      "/template",
+    ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
