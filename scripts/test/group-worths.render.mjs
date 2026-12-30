@@ -97,6 +97,12 @@ const unpriced = (at) =>
   });
 // The first is there for the second's sheet to read its prices from.
 const goldp = { whole: grouped(polaris(touches).slice(1)), one: grouped(polaris(unpriced(3)).slice(1)) };
+// The second of these charged under a millionth of a GOLDp.
+const early = [...events].sort((a, b) => a.blockNumber - b.blockNumber).slice(1, 5);
+const tiny = {
+  interest: early.slice(1).map((e) => e.context.data.accruedInterest),
+  group: grouped(polaris(early).slice(1)),
+};
 
 const prov = { kind: "chain", summary: "A saved figure." };
 const lane = (side, change, before, after, price) => ({
@@ -157,5 +163,5 @@ for (const [name, sheets] of pages) {
       if (got) runs[name].groups.push(got);
     }
 }
-const out = { aaveV4, goldp, aave };
+const out = { aaveV4, goldp, tiny, aave };
 process.stdout.write(JSON.stringify(process.argv.includes("--runs") ? { ...out, runs } : out));

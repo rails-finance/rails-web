@@ -7,9 +7,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatNumber } from "../../lib/utils/format.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { aaveV4, goldp, aave } = JSON.parse(
+const { aaveV4, goldp, tiny, aave } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -47,6 +48,16 @@ test("Polaris: a GOLDp event with no gold price blanks its group's dollars and l
     dash(one[key], /a member's figure has none/);
     assert.equal(one[key].amount, whole[key].amount);
   }
+});
+
+test("Polaris: a group with an interest under a millionth draws its sheet, and its interest is the sum of the full amounts", () => {
+  assert.ok(
+    tiny.interest.some((n) => Number(n) > 0 && Number(n) < 1e-6),
+    tiny.interest.join(", "),
+  );
+  assert.ok(tiny.group, "the group has a sheet");
+  const sum = tiny.interest.reduce((n, x) => n + Number(x), 0);
+  assert.equal(rowsOf(tiny.group, "debt")["group-interest"].amount, formatNumber(sum));
 });
 
 test("Aave V3 and SparkLend: an event with no price leaves its group's dollars a dash that names the asset", () => {
