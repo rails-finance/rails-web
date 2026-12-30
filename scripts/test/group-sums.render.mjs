@@ -96,6 +96,24 @@ const runsOf = (events, like) => {
   return out.filter((r) => r.length > 1).flatMap(chunks);
 };
 
+/** The dollar figures a sheet draws: how many open on a sentence, and what
+ *  the receipts with none are of. "$0" for nothing held gives that reason. */
+const dollarsOf = (sheets) => {
+  const seen = new Set();
+  const out = { said: 0, without: [] };
+  const walk = (x) => {
+    if (!x || typeof x !== "object" || React.isValidElement(x) || seen.has(x)) return;
+    seen.add(x);
+    if (/^[−+]?(< )?\$\d/.test(x.text) && x.info && !/Nothing held\.$/.test(x.info.summary)) {
+      if (x.info.words?.says) out.said++;
+      else out.without.push(x.info.summary.slice(0, 90));
+    }
+    Object.values(x).forEach(walk);
+  };
+  sheets.forEach(walk);
+  return out;
+};
+
 /** One group: the card's lines, the header's and the members' own moves. */
 const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
   const members = events.map((event, i) => ({
@@ -108,6 +126,7 @@ const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
   const sheet = lanes ? mergeLaneSheet(cards, "Group") : mergeGroupSheet(cards, "Group");
   const evs = kept.map((m) => m.event);
   return {
+    dollars: dollarsOf([...cards.map((c) => c.sheet), sheet]),
     txs: new Set(evs.map((e) => e.txHash)).size,
     blocks: new Set(evs.map((e) => e.blockNumber)).size,
     // What accrued between the members, as each states it: the first member of
@@ -176,11 +195,23 @@ const fxBetween = {};
 const fxExport = [];
 /** Cards of made-up or picked events, by what they show. */
 const made = {};
-const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
+const add = (family, list) => {
+  for (const { dollars } of list) priced(family, dollars);
+  out[family] = [...(out[family] ?? []), ...list];
+};
+
+/** Each family's dollar figures, over its cards and its groups. */
+const dollars = (made.dollars = {});
+const priced = (family, { said, without }) => {
+  const d = (dollars[family] ??= { said: 0, without: [] });
+  d.said += said;
+  d.without = [...new Set([...d.without, ...without])];
+};
 
 /** What each card's Collateral total leaves out, and the rows the side lists. */
 const leftOut = (made.leftOut = {});
 const listOut = (family, sheet) => {
+  if (sheet) priced(family, dollarsOf([sheet]));
   const s = sheet?.sides.find((x) => x.side === "collateral");
   if (!s) return;
   (leftOut[family] ??= []).push({
@@ -189,7 +220,7 @@ const listOut = (family, sheet) => {
   });
 };
 /** The states with two more collateral assets the events left alone, one
- *  with no price; the assets of a fixture that saved none are at $1. */
+ *  with no price; the assets and debts of a fixture that saved none are at $1. */
 const unpricedStates = (states) => ({
   ...states,
   get: (id) => {
@@ -198,7 +229,8 @@ const unpricedStates = (states) => ({
     const still = (symbol, price) => ({ symbol, amount: 5, before: 5, price, ...(price ? {} : { noPrice: "none" }) });
     const collateral = st.balances.collateral.map((b) => ({ ...b, price: b.price ?? 1 }));
     collateral.push(still("DAI2", 1), still("FEI", null));
-    return { ...st, balances: { ...st.balances, collateral } };
+    const debt = st.balances.debt.map((b) => ({ ...b, price: b.price ?? 1 }));
+    return { ...st, balances: { collateral, debt } };
   },
 });
 

@@ -13,6 +13,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import type { SheetFootnote } from "@/components/shared/event-sheet";
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
 import { priceCell } from "@/lib/shared/sheet-usd-rows";
 import { gasEscrowFootnote, type GasEscrowMove, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
 
@@ -51,7 +52,11 @@ export function gasEscrowNote(args: {
               price,
               priceNote: `the branch's price for ${e.symbol} at this event's block`,
             },
-            { amountNote: e.label, via: "the branch price feed at the event's block" },
+            {
+              amountNote: e.label,
+              via: "the branch price feed at the event's block",
+              words: FAMILY_NOTES.reserveUsd,
+            },
           )
         : undefined,
     tip,

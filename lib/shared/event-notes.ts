@@ -162,6 +162,12 @@ export const PRICE_NOTES = {
   marketMoveInterest: says(
     "What the change in prices did between the event before this one and this one: this side's worth just before this event, less its worth after the event before and the interest since.",
   ),
+  groupMove: says(
+    "What the change in prices did across these events: what the side was worth after the last of them, less its worth before the first and what the events moved.",
+  ),
+  groupMoveInterest: says(
+    "What the change in prices did across these events: what the side was worth after the last of them, less its worth before the first, what the events moved and the interest between them.",
+  ),
 };
 
 /** A row of the vaults that supply a market. */

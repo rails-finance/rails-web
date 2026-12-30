@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
 import { LIQUITY_FAMILY_TERMS } from "../../lib/liquity/ltv.ts";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 import * as POLARIS from "../../lib/polaris/receipt-notes.ts";
@@ -88,7 +89,9 @@ const USERS = {
   FAMILY_NOTES: [
     ...["coll-surplus-provenance", "gas-escrow", "family-shutdown"].map((f) => `lib/shared/liquity-${f}.ts`),
     "lib/liquity/economics-explanation.tsx",
-    ...["rate-cooldown-row", "liquity-family-first-view"].map((f) => `components/protocol/liquity-family/${f}.tsx`),
+    ...["rate-cooldown-row.tsx", "liquity-family-first-view.tsx", "gas-escrow.ts"].map(
+      (f) => `components/protocol/liquity-family/${f}`,
+    ),
   ],
   SBOLD_NOTES: ["lib/liquity-v2/sbold-provenance.ts"],
   BRANCH_NOTES: [
@@ -190,6 +193,18 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
       if (name === "V2_EVENT_NOTES" && EVENT_NOTES[key] === notes[key]) continue;
       assert.match(users, new RegExp(`\\b${at.replace(".", "\\.")}\\b`), `${at} is used by no figure`);
     }
+  }
+});
+
+test("the reserve a Trove sets aside has its dollars' sentence at every event", async () => {
+  registerAppResolver();
+  const { gasEscrowNote } = await import("../../components/protocol/liquity-family/gas-escrow.ts");
+  const { EBISU_GAS_ESCROW: escrow } = await import("../../lib/ebisu/event-provenance.ts");
+  const info = { kind: "chain", summary: "The reserve." };
+  for (const move of ["sent", "held", "returned", "paid"]) {
+    const { usd } = gasEscrowNote({ escrow, move, tip: "", price: 2000, info, fmt: String });
+    assert.match(usd.text, /^\$\d/, move);
+    assert.equal(usd.info.words, FAMILY_NOTES.reserveUsd, move);
   }
 });
 

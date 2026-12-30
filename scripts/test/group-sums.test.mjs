@@ -124,6 +124,15 @@ for (const [family, [count, mixed, headed, accruals, walked]] of Object.entries(
     assert.deepEqual([both, headers, interest, walks], [mixed, headed, accruals, walked]);
   });
 
+/** The families whose saved sheets draw dollars, some at a made-up $1. */
+const PRICED = ["makerdao", "compoundV3", "compoundV2", "moonwell", "dolomite", "llamalend", "fx", "alchemix"];
+for (const family of [...PRICED, "aaveV3", "sparkLend"])
+  test(`${family}: every dollar figure's receipt opens on a sentence`, () => {
+    const { said, without } = made.dollars[family];
+    assert.ok(said > 20, `${said} read`);
+    assert.deepEqual(without, []);
+  });
+
 test("f(x): every card's last event and what the pool moved since lead to the balance before it", () => {
   assert.ok(fxCards.length > 400, `${fxCards.length} sides read`);
   for (const { position, block, side, carry, before } of fxCards) {

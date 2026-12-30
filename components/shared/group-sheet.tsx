@@ -18,12 +18,13 @@
 // none, and its card keeps the sums.
 
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import type { EventSheet, SheetFigure, SheetRow, SheetSide } from "@/components/shared/event-sheet";
 import { debtUnseen, SHEET_NO_USD, sheetUsd, unseenBalance } from "@/components/shared/event-sheet";
 import { useUnseenDebt, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventCardPrice, EventPriceChip } from "@/components/shared/event-price-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { ROW_PRICE_NOTES } from "@/lib/shared/event-notes";
 import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { heldTotal } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
@@ -547,8 +548,8 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
     block: l?.priceBlock ?? null,
     priceNote: l?.priceNote,
   });
-  const cell = (what: string, xs: PricedAmount[]) =>
-    amountsUsd(what, xs, { amountNote: "as the events' rows state it", via: LANE_VIA });
+  const cell = (what: string, xs: PricedAmount[], words: ReceiptNote) =>
+    amountsUsd(what, xs, { amountNote: "as the events' rows state it", via: LANE_VIA, words });
   const interest: SheetRow[] = [];
   const moves: SheetRow[] = [];
   const legs: (SheetRow & { at: number })[] = [];
@@ -574,7 +575,10 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
         key: `before-${a.symbol}`,
         label: multi ? a.symbol : WORDS.before,
         amount: amountOf(a, bv, b.prov, b.value),
-        usd: a.first.price != null ? cellOf(cell(`${capital(a.symbol)} before the group, in USD`, [leg])) : undefined,
+        usd:
+          a.first.price != null
+            ? cellOf(cell(`${capital(a.symbol)} before the group, in USD`, [leg], SHELL_NOTES.groupBeforeUsd))
+            : undefined,
         tip: LANE_TIPS.before(a.symbol, side),
       });
     } else priced = false;
@@ -591,7 +595,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           amount: amountOf(a, r, laneInterestProv(a.symbol, bv, av, a.moved, a.legs.length), String(r)),
           usd:
             a.lastWithAfter?.price != null
-              ? cellOf(cell(`Interest on ${a.symbol} across these events, in USD`, [leg]))
+              ? cellOf(cell(`Interest on ${a.symbol} across these events, in USD`, [leg], ROW_PRICE_NOTES.interest))
               : undefined,
           tip: LANE_TIPS.interest(a.symbol),
         });
@@ -613,7 +617,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           value: String(a.moved),
         },
         usd: a.legs.every(({ lane }) => lane.price != null)
-          ? cellOf(cell(`${a.symbol} moved across these events, in USD`, mine))
+          ? cellOf(cell(`${a.symbol} moved across these events, in USD`, mine, SHELL_NOTES.groupMovedUsd))
           : undefined,
         tip: LANE_TIPS.moved(a.symbol),
       });
@@ -633,7 +637,10 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           info: lane.changeProv,
           value: lane.change,
         },
-        usd: lane.price != null ? cellOf(cell(`The ${a.symbol} this event moved, in USD`, [pa(lane, c)])) : undefined,
+        usd:
+          lane.price != null
+            ? cellOf(cell(`The ${a.symbol} this event moved, in USD`, [pa(lane, c)], ROW_PRICE_NOTES.moved))
+            : undefined,
       });
     }
     if (aft && av != null) {
@@ -645,21 +652,23 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
         amount: amountOf(a, av, aft.prov, aft.value),
         usd:
           a.lastWithAfter?.price != null
-            ? cellOf(cell(`${capital(a.symbol)} after these events, in USD`, [leg]))
+            ? cellOf(cell(`${capital(a.symbol)} after these events, in USD`, [leg], SHELL_NOTES.groupAfterUsd))
             : undefined,
         tip: LANE_TIPS.asset(a.symbol, side),
       });
     } else unread = true;
   }
-  const afterCell = cell(`${capital(side)} after these events, in USD`, afterLegs);
-  const beforeCell = cell(`${capital(side)} before the group, in USD`, beforeLegs);
+  const afterCell = cell(`${capital(side)} after these events, in USD`, afterLegs, SHELL_NOTES.groupAfterUsd);
+  const beforeCell = cell(`${capital(side)} before the group, in USD`, beforeLegs, SHELL_NOTES.groupBeforeUsd);
   const market: SheetRow[] = [];
   if (priced && !unread) {
     const move = groupMoveUsd(
       afterCell,
       beforeCell,
-      cell(`${capital(side)} moved across these events, in USD`, movedLegs),
-      interestLegs.length ? cell(`Interest on the ${side} across these events, in USD`, interestLegs) : null,
+      cell(`${capital(side)} moved across these events, in USD`, movedLegs, SHELL_NOTES.groupMovedUsd),
+      interestLegs.length
+        ? cell(`Interest on the ${side} across these events, in USD`, interestLegs, SHELL_NOTES.groupInterestUsd)
+        : null,
     );
     if (move.usd != null && Math.abs(move.usd) >= 0.005)
       market.push({ key: "group-market", label: WORDS.market, usd: cellOf(move), tip: LANE_TIPS.market });

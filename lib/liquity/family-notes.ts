@@ -32,6 +32,9 @@ export const FAMILY_NOTES = note({
   reserveHeld: {
     says: "The amount set aside when the Trove opened. It comes back when the Trove is closed, or pays for its liquidation.",
   },
+  reserveUsd: {
+    says: "What the amount set aside when the Trove opened was worth, at the price at this event's block.",
+  },
   rateFree: {
     says: "When the rate can next change without a fee: a set time after the Trove opened or its rate last changed.",
     working: "the last change + the wait",

@@ -57,7 +57,7 @@ import { balanceChangeProv, type DolomiteCoords } from "@/lib/dolomite/event-pro
 import type { DolomiteEvent } from "@/lib/dolomite/explainer-clauses";
 import { decimalSub, DIFFERENCE_NOTE, differenceValue, formatExactDecimal } from "@/lib/utils/format";
 import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
-import { balanceNote } from "@/lib/shared/event-notes";
+import { balanceNote, ROW_PRICE_NOTES } from "@/lib/shared/event-notes";
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
@@ -238,6 +238,7 @@ function sheetSide(
           amountNote: "what this line's events moved",
           via: VIA,
           signed: true,
+          words: ROW_PRICE_NOTES.moved,
         }),
       ),
       tip: TIPS.line(side, b.symbol),
@@ -266,6 +267,7 @@ function sheetSide(
           amountNote: "the balance once the transaction had run less the balance just before it",
           via: VIA,
           signed: false,
+          words: ROW_PRICE_NOTES.moved,
         }),
       ),
       tip: TIPS.event(side, b.symbol),
@@ -313,6 +315,7 @@ function sheetSide(
           amountsUsd(`Interest on ${b.symbol} since the last event, in USD`, [{ ...b, amount: i }], {
             amountNote: INTEREST_NOTE,
             via: VIA,
+            words: ROW_PRICE_NOTES.interest,
           }),
         ),
         tip: TIPS.interestAsset(side, b.symbol),
@@ -323,6 +326,7 @@ function sheetSide(
         ? amountsUsd(`Interest on the ${side} since the last event, in USD`, legs, {
             amountNote: INTEREST_NOTE,
             via: VIA,
+            words: legs.length > 1 ? ROW_PRICE_NOTES.interestAll : ROW_PRICE_NOTES.interest,
           })
         : null;
     if (interestCell)
@@ -372,6 +376,7 @@ function sheetSide(
               amountNote: "the debt once the transaction had run",
               grownNote: grownNote(side),
               via: VIA,
+              words: ROW_PRICE_NOTES.held,
             }),
           ),
           tip: TIPS.asset(b.symbol),

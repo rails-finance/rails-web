@@ -5,6 +5,16 @@ import type { ReceiptNote } from "@/components/shared/provenance";
 export const SHELL_NOTES = {
   // A row or card that stands for several events.
   groupSum: { says: "This figure for each of these events, added up." },
+  groupMovedUsd: { says: "What each of these events moved, at the price in its row, added up." },
+  groupBeforeUsd: {
+    says: "What the assets these events moved were worth before the first of them, each at the price in its row.",
+  },
+  groupAfterUsd: {
+    says: "What the assets these events moved were worth after the last of them, each at the price in its row.",
+  },
+  groupInterestUsd: {
+    says: "What the interest between the first of these events and the last was worth, each asset at the price in its row.",
+  },
   groupInterest: { says: "The interest between the first of these events and the last." },
   groupProfit: { says: "The profit or loss at each of these events, added up." },
 } satisfies Record<string, ReceiptNote>;
