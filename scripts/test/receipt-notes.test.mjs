@@ -20,6 +20,7 @@ import { liquityForkEventNotes, liquityForkNotes, liquityForkTableNotes } from "
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
 import * as FRANKENCOIN from "../../lib/frankencoin/receipt-notes.ts";
 import * as FX from "../../lib/fx/receipt-notes.ts";
+import { SHELL_NOTES } from "../../lib/shared/shell-notes.ts";
 import * as MAKER from "../../lib/makerdao/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -123,6 +124,11 @@ const USERS = {
     "components/protocol/frankencoin/frankencoin-system-view.tsx",
   ],
   FRANKENCOIN_TABLE_NOTES: ["components/protocol/frankencoin/positions-table.tsx"],
+  SHELL_NOTES: [
+    "components/shared/event-price-row.tsx",
+    "components/shared/first-view/card-extras.tsx",
+    "lib/liquity-v2/event-notes.ts",
+  ],
   FX_POSITION_NOTES: ["event-provenance", "life", "pool-moved", "usd-receipt"].map((f) => `lib/fx/${f}.ts`),
   FX_REBALANCE_NOTES: ["lib/fx/event-provenance.ts"],
   FX_EVENT_NOTES: [
@@ -158,6 +164,7 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
     FAMILY_NOTES,
     ...v1,
     ...v2,
+    SHELL_NOTES,
     ...maker,
     ...fx,
     ...zchf,
