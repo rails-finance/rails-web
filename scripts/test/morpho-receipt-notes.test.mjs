@@ -154,3 +154,59 @@ test("the feeds' age says the oldest only where there are several", async () => 
   assert.equal(of([feed]), NOTES.MORPHO_MARKET_NOTES.priceAge);
   assert.equal(of([feed, feed]), NOTES.MORPHO_MARKET_NOTES.priceAgeOldest);
 });
+
+test("a liquidation's price is said to give the seized amount only where it does", async () => {
+  const { morphoLiquidationPrice, morphoHealthMove } = await import("../../lib/morpho/use-market-at-block.ts");
+  const P = await import("../../lib/morpho/event-provenance.ts");
+  const ctx = (over) => ({
+    eventType: "liquidation",
+    assetsDelta: "-1",
+    loanRepaid: "2000",
+    collateralAfter: "0",
+    debtBefore: "2000",
+    debtAfter: "0",
+    ...over,
+  });
+  const side = (block, price) => ({ block, price, priceExact: String(price), timestamp: 1 });
+  const read = (prev, at) => ({ status: "ok", lif: 1.05, lltv: 0.86, prev: side(99, prev), at: side(100, at) });
+  const used = (c, r) => morphoLiquidationPrice(c, r, 100);
+  const says = (u) => P.liqPriceUsedProv("WETH", "USDC", coords, u.exact, u.block, u.gives).summary;
+
+  // 2,000 repaid × 1.05 ÷ 1 seized is a price of 2,100.
+  const own = used(ctx(), read(2500, 2100));
+  assert.equal(own.gives, "seized");
+  assert.match(says(own), /the liquidation's block\. It reproduces the seized amount/);
+  const earlier = used(ctx(), read(2100, 2500));
+  assert.deepEqual([earlier.gives, earlier.block], ["seized", 99]);
+  assert.match(says(earlier), /this earlier price is the one that reproduces/);
+
+  // The collateral ran out and was worth less than the debt cleared.
+  const short = used(ctx(), read(1500, 1400));
+  assert.deepEqual([short.gives, short.block], ["written-off", 100]);
+  assert.match(says(short), /does not give the seized amount, because part of that debt was written off as bad debt\./);
+  // Collateral is left, or the seizure was worth more: no bad debt to name.
+  for (const u of [used(ctx({ collateralAfter: "3" }), read(1500, 1400)), used(ctx(), read(3000, 2900))]) {
+    assert.equal(u.gives, "other");
+    assert.match(says(u), /does not give the seized amount\./);
+    assert.doesNotMatch(says(u), /written off/);
+  }
+  // With no read there is nothing to say either way.
+  const stored = used(ctx({ oraclePriceAtBlock: { loanPerCollateral: 1400, block: 100 } }), { status: "miss" });
+  assert.equal(stored.gives, undefined);
+  assert.doesNotMatch(says(stored), /seized amount/);
+
+  const health = (r) => {
+    const m = morphoHealthMove(ctx(), r, 100);
+    return P.morphoHealthAtEventProv("LTV", "before", "WETH", "USDC", coords, {
+      collateral: "1",
+      debt: "2000",
+      price: m.price,
+      priceBlock: m.priceBlock,
+      lltv: m.lltv,
+      liquidation: m.liquidationPrice,
+      gives: m.gives,
+    }).summary;
+  };
+  assert.match(health(read(2500, 2100)), /reproduces seized/);
+  assert.match(health(read(1500, 1400)), /written off as bad debt\. Both sides use that one price/);
+});

@@ -87,7 +87,7 @@ export function morphoAfter(
         kind: "chain-derived",
         words: MORPHO_EVENT_NOTES.heldWorth,
         pclass: "oracle",
-        summary: `Collateral in ${loanSymbol} after this event. The ${collateralSymbol} held times ${at.liquidationPrice ? "the price the liquidation ran on" : "the market oracle's price"} at the end of block ${block}, the price the event's Figures take.`,
+        summary: `Collateral in ${loanSymbol} after this event. The ${collateralSymbol} held times ${at.gives === "seized" ? "the price the liquidation ran on" : "the market oracle's price"} at the end of block ${block}, the price the event's Figures take.`,
         formula: "collateral × price",
         inputs: [
           {

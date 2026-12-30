@@ -305,6 +305,7 @@ export function morphoSheet({
       priceBlock: move.priceBlock,
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
+      gives: move.gives,
     });
     // LTV after, and its move in points where both sides carry debt.
     const ltvFig = (l: number | null): SwapFigure | { none: string } =>
@@ -445,7 +446,7 @@ export function morphoSheet({
           ? {
               text: `${fmtMorphoPrice(price)} ${loanSym}`,
               info: move?.liquidationPrice
-                ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock)
+                ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock, move.gives)
                 : atBlockOraclePriceProv(collSym, loanSym, coords, priceIn, priceBlock),
               value: String(priceIn),
             }
