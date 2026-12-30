@@ -162,7 +162,9 @@ export const ALCHEMIX_TRANSMUTER_NOTES = note({
   deposited: { says: "What was deposited in the Transmuter for this position." },
   paidOut: { says: "The vault shares the claim paid out." },
   paidOutWorth: { says: "What the vault shares paid out were worth at the claim." },
-  returned: { says: "The part of the deposit that had not vested at the claim and came back, less any fee for claiming early." },
+  returned: {
+    says: "The part of the deposit that had not vested at the claim and came back, less any fee for claiming early.",
+  },
   removedFromCap: {
     says: "What this event took off the total the Transmuter counts toward its cap on deposits. No token moved.",
   },
