@@ -63,21 +63,22 @@ for (const [name, browser] of [
       const row = page.locator("[data-wallet-trades-row=cow]");
       const drawn = await row.evaluate((tr) => {
         const shown = (el) => Boolean(el) && el.getClientRects().length > 0;
-        // The cell's last child: its first is the link's cover, which has the cell's box.
-        const left = (el) => {
+        // The words alone: the link's cover and a figure's receipt box start before them.
+        const wordsLeft = (cell) => {
           const words = document.createRange();
-          words.selectNode(el.lastChild);
+          words.selectNodeContents(document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode());
           return words.getBoundingClientRect().left;
         };
         const [lead, name, count] = tr.children;
+        const mark = name.querySelector(".dt-lead-mark");
         return {
           card: getComputedStyle(tr).display !== "table-row",
           tinted: tr.querySelectorAll("[data-closed-zone]").length,
           lead: shown(lead),
           leadPlain: lead.hasAttribute("data-lead-plain"),
-          mark: shown(name.querySelector(".dt-lead-mark")),
+          mark: shown(mark),
           count: count.textContent,
-          lefts: [name, count].map((el) => Math.round(left(el))),
+          lefts: [mark.getBoundingClientRect().left, wordsLeft(count)].map(Math.round),
           link: tr.querySelector("[data-row-link]").getAttribute("aria-label"),
         };
       });
