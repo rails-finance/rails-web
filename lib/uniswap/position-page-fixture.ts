@@ -12,7 +12,7 @@ import type { UniPositionRead, UniswapVersion } from "./types";
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): a V3 position in range, one out of it, one that is closed, a V4
  *  position with a hook, an answer from before its events had their times,
- *  which keeps the card and table, and a V4 position whose NFT was burned. */
+ *  which keeps the card and table, and a V4 and a V3 position whose NFT was burned. */
 export const UNISWAP_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "out",
@@ -20,6 +20,7 @@ export const UNISWAP_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "hook",
   "untimed",
   "burned",
+  "burned-v3",
 ]);
 
 /** The fixture file `name` names, or null. */

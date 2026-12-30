@@ -63,6 +63,8 @@ process.stdout.write(
     hook: draw("hook"),
     closed: draw("closed"),
     burned: draw("burned"),
+    burnedV3: draw("burned-v3"),
+    burnedV3Heading: words(lastHeldBy(context("burned-v3"))),
     burnedHeading: words(lastHeldBy(context("burned"))),
     closedHeading: lastHeldBy(context("closed")) ?? null,
     tailOpen: draw("sample", unreadTail()),

@@ -1,0 +1,280 @@
+{
+  "chainId": 1,
+  "version": "v3",
+  "id": "900006",
+  "head": {
+    "block": 26100000,
+    "time": 1798412400
+  },
+  "then": {
+    "block": 25884000,
+    "time": 1795820400
+  },
+  "provider": "fixture",
+  "owner": "0x9E4d1e0000000000000000000000000000000006",
+  "pool": "0x9E4D1e00000000000000000000000000000000b2",
+  "token0": {
+    "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    "symbol": "USDC",
+    "decimals": 6
+  },
+  "token1": {
+    "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+    "symbol": "WETH",
+    "decimals": 18
+  },
+  "fee": 500,
+  "tickSpacing": null,
+  "hooks": null,
+  "hasSubscriber": false,
+  "tickLower": 192890,
+  "tickUpper": 196600,
+  "liquidity": "0",
+  "now": {
+    "sqrtPriceX96": "1346534476427840794945741318520832",
+    "tick": 194824,
+    "activeLiquidity": "6000000000000000000",
+    "feeGrowthGlobal0X128": "500000000000000000000000000000000",
+    "feeGrowthGlobal1X128": "500000000000000000000000000000000",
+    "feeGrowthInside0X128": "0",
+    "feeGrowthInside1X128": "0",
+    "positionFeeGrowthInside0LastX128": "0",
+    "positionFeeGrowthInside1LastX128": "0",
+    "tokensOwed0": "0",
+    "tokensOwed1": "0",
+    "balance0": "84120000000000",
+    "balance1": "21650000000000000000000",
+    "protocolFee": 68,
+    "lpFee": 500
+  },
+  "past": {
+    "sqrtPriceX96": "1309029011552983206573610788454400",
+    "tick": 194259,
+    "activeLiquidity": "6000000000000000000",
+    "feeGrowthGlobal0X128": "495000000000000000000000000000000",
+    "feeGrowthGlobal1X128": "495000000000000000000000000000000",
+    "feeGrowthInside0X128": "0",
+    "feeGrowthInside1X128": "0",
+    "positionFeeGrowthInside0LastX128": "0",
+    "positionFeeGrowthInside1LastX128": "0",
+    "tokensOwed0": "0",
+    "tokensOwed1": "0",
+    "balance0": "84120000000000",
+    "balance1": "21650000000000000000000",
+    "protocolFee": 68,
+    "lpFee": 500,
+    "positionLiquidity": null
+  },
+  "opened": {
+    "block": 24948000,
+    "time": 1784588400
+  },
+  "burned": {
+    "block": 25761600,
+    "time": 1794351600
+  },
+  "daily": [
+    {
+      "block": 26100000,
+      "time": 1798412400,
+      "tick": 194824
+    },
+    {
+      "block": 26092800,
+      "time": 1798326000,
+      "tick": 194590
+    },
+    {
+      "block": 26085600,
+      "time": 1798239600,
+      "tick": 194530
+    },
+    {
+      "block": 26078400,
+      "time": 1798153200,
+      "tick": 194412
+    },
+    {
+      "block": 26071200,
+      "time": 1798066800,
+      "tick": 194329
+    },
+    {
+      "block": 26064000,
+      "time": 1797980400,
+      "tick": 194322
+    },
+    {
+      "block": 26056800,
+      "time": 1797894000,
+      "tick": 194232
+    },
+    {
+      "block": 26049600,
+      "time": 1797807600,
+      "tick": 194241
+    },
+    {
+      "block": 26042400,
+      "time": 1797721200,
+      "tick": 194273
+    },
+    {
+      "block": 26035200,
+      "time": 1797634800,
+      "tick": 194331
+    },
+    {
+      "block": 26028000,
+      "time": 1797548400,
+      "tick": 194409
+    },
+    {
+      "block": 26020800,
+      "time": 1797462000,
+      "tick": 194518
+    },
+    {
+      "block": 26013600,
+      "time": 1797375600,
+      "tick": 194671
+    },
+    {
+      "block": 26006400,
+      "time": 1797289200,
+      "tick": 194809
+    },
+    {
+      "block": 25999200,
+      "time": 1797202800,
+      "tick": 194900
+    },
+    {
+      "block": 25992000,
+      "time": 1797116400,
+      "tick": 195019
+    },
+    {
+      "block": 25984800,
+      "time": 1797030000,
+      "tick": 195114
+    },
+    {
+      "block": 25977600,
+      "time": 1796943600,
+      "tick": 195121
+    },
+    {
+      "block": 25970400,
+      "time": 1796857200,
+      "tick": 195198
+    },
+    {
+      "block": 25963200,
+      "time": 1796770800,
+      "tick": 195159
+    },
+    {
+      "block": 25956000,
+      "time": 1796684400,
+      "tick": 195164
+    },
+    {
+      "block": 25948800,
+      "time": 1796598000,
+      "tick": 195098
+    },
+    {
+      "block": 25941600,
+      "time": 1796511600,
+      "tick": 195067
+    },
+    {
+      "block": 25934400,
+      "time": 1796425200,
+      "tick": 194914
+    },
+    {
+      "block": 25927200,
+      "time": 1796338800,
+      "tick": 194868
+    },
+    {
+      "block": 25920000,
+      "time": 1796252400,
+      "tick": 194741
+    },
+    {
+      "block": 25912800,
+      "time": 1796166000,
+      "tick": 194581
+    },
+    {
+      "block": 25905600,
+      "time": 1796079600,
+      "tick": 194545
+    },
+    {
+      "block": 25898400,
+      "time": 1795993200,
+      "tick": 194420
+    },
+    {
+      "block": 25891200,
+      "time": 1795906800,
+      "tick": 194389
+    }
+  ],
+  "history": {
+    "increase": [
+      {
+        "block": 24948000,
+        "liquidity": "4000000000000000",
+        "amount0": "12323719477",
+        "amount1": "8557051485160096768",
+        "txHash": "0x6b2f00016b2f00016b2f00016b2f00016b2f00016b2f00016b2f00016b2f0001",
+        "time": 1784588400,
+        "order": 0,
+        "orderInTx": 0
+      }
+    ],
+    "decrease": [
+      {
+        "block": 25754400,
+        "liquidity": "4000000000000000",
+        "amount0": "34762682361",
+        "amount1": "2252572346389330176",
+        "txHash": "0x6b2f00036b2f00036b2f00036b2f00036b2f00036b2f00036b2f00036b2f0003",
+        "time": 1794265200,
+        "order": 2,
+        "orderInTx": 0
+      }
+    ],
+    "collect": [
+      {
+        "block": 25236000,
+        "amount0": "55600000",
+        "amount1": "15200000000000000",
+        "txHash": "0x6b2f00026b2f00026b2f00026b2f00026b2f00026b2f00026b2f00026b2f0002",
+        "time": 1788044400,
+        "order": 1,
+        "orderInTx": 0
+      },
+      {
+        "block": 25754400,
+        "amount0": "34834682361",
+        "amount1": "2271372346389330176",
+        "txHash": "0x6b2f00036b2f00036b2f00036b2f00036b2f00036b2f00036b2f00036b2f0003",
+        "time": 1794265200,
+        "order": 3,
+        "orderInTx": 1
+      }
+    ]
+  },
+  "source": "sieve",
+  "checkpoint": {
+    "block": 26099990,
+    "updatedAt": "2026-12-27T23:58:00Z",
+    "ageSeconds": 60
+  }
+}

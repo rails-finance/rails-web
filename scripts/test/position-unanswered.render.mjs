@@ -89,7 +89,10 @@ for (const [name, page] of Object.entries(PAGES)) {
   const slow = await draw(page);
   answer = refuse(503, { error: "read_ceiling", until: "2026-12-29T00:00:00.000Z" });
   const ceiling = await draw(page);
+  answer = refuse(503, { error: "burned_unread", message: "the burn index" });
+  const burned = name === "v3" ? await draw(page) : null;
   got[name] = {
+    burned,
     quick,
     slow,
     ceiling,

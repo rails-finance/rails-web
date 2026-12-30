@@ -201,7 +201,11 @@ async function Answered({ version, id, protocol = "uniswap", chainId = 1, search
         home={home}
         title={POSITION_PAGE.unnamed(id)}
         ceiling={answer.kind === "ceiling"}
-        why={POSITION_PAGE.unanswered}
+        why={
+          answer.kind === "error" && answer.code === "burned_unread"
+            ? POSITION_PAGE.burnedUnread
+            : POSITION_PAGE.unanswered
+        }
       />
     );
   const r = answer.data;

@@ -216,11 +216,16 @@ export const POSITION_PAGE = {
   /** An NFT that does not exist now: burned, or never minted. */
   notFound: {
     heading: (v: UniswapVersion) => `This ${versionLabel(v, "uniswap")} position is closed or never existed`,
-    body: "No position NFT has this number now. An NFT is burned when its owner closes the position for good, and Rails cannot show a burned position's history yet.",
+    body: (v: UniswapVersion) =>
+      v === "v3"
+        ? "No position NFT has this number now. An NFT is burned when its owner closes the position for good. If this one was burned, Rails cannot show its history yet."
+        : "No position NFT has this number now. An NFT is burned when its owner closes the position for good, and Rails cannot show a burned position's history yet.",
   },
   /** The page's name where its read did not answer. */
   unnamed: (id: string) => `Position ${positionNumber(id)}`,
   unanswered: "This position's figures could not be read.",
+  /** The api's `burned_unread`: the chain has no owner for the number, and the burns were not read. */
+  burnedUnread: "No position NFT has this number now, and Rails could not read whether it was burned.",
 };
 
 /** A position with no liquidity: the card says Closed and the readout drops its rows. */

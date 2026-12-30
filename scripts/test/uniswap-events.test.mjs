@@ -279,10 +279,16 @@ test("a burned position's receipts cite the block before its burn (ui-jobs 1230)
   assert.match(range.via, /blocks 26,084,199 and 26,100,000/);
   assert.match(cardProv("burned", burned).summary, /zero address for token id 900005.*block 26,084,200/);
   assert.ok(lineProv("burned", burned));
+  const v3 = c("burned-v3");
+  assert.match(
+    cardProv("range", v3).summary,
+    /positions\(900006\) at block 25,761,599, the one before its NFT was burned/,
+  );
+  assert.match(cardProv("burned", v3).summary, /zero address for token id 900006.*block 25,761,600/);
   const open = c("hook");
   assert.doesNotMatch(JSON.stringify(cardProv("range", open)), /burned|blocks/);
   assert.equal(cardProv("range", open).inputs[0].label, "tickLower, tickUpper");
   assert.equal(lineProv("burned", open), null);
-  for (const x of [burned, open])
+  for (const x of [burned, v3, open])
     for (const key of ["days", "price"]) assert.doesNotMatch(lineProv(key, x).summary, / {2}/, key);
 });

@@ -59,6 +59,16 @@ test("a burned position is closed on the day of its burn, and its wallet is the 
   assert.equal(got.closedHeading, null);
 });
 
+test("a burned V3 position reads as a V4 one does (ui-jobs 1321)", () => {
+  assert.match(got.burnedV3, /Status.*Closed.*Burned 10 Nov 2026/);
+  has("burnedV3", "Its NFT was burned on 10 Nov 2026.");
+  for (const word of ["Last event", "Worth now", "In range"]) lacks("burnedV3", word);
+  // The sample is the closed one's history, so its totals are the closed one's.
+  const totals = (s) => got[s].match(/Put in.*?USDC/)[0];
+  assert.equal(totals("burnedV3"), totals("closed"));
+  assert.equal(got.burnedV3Heading.trim(), "Last held by");
+});
+
 test("a closed position's total says which fees it leaves out", () => {
   assert.match(got.closedFeesUnknown, /Taken out.*USDC, short by the fees of 1 event/);
 });

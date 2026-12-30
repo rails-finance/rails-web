@@ -628,5 +628,8 @@ test("Ethereum's two versions read the index, with the tail from the logs", () =
 
 test("a position whose NFT is gone is not called missing: it may have been burned (ui-jobs 1230)", () => {
   assert.equal(POSITION_PAGE.notFound.heading("v4"), "This Uniswap V4 position is closed or never existed");
-  assert.match(POSITION_PAGE.notFound.body, /burned when its owner closes the position/);
+  for (const v of ["v3", "v4"])
+    assert.match(POSITION_PAGE.notFound.body(v), /burned when its owner closes the position/);
+  // V3's holds before and after the api answers a burned position (ui-jobs 1321).
+  assert.match(POSITION_PAGE.notFound.body("v3"), /If this one was burned, Rails cannot show its history yet\.$/);
 });
