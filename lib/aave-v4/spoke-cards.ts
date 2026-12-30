@@ -8,6 +8,7 @@
 // plus the chain-read liquidation thresholds (lib/aave-v4/apply-chain-truth.ts). Interest
 // carry (computeAaveV4InterestPnl) additionally consumes chain-state balances.
 
+import { AAVE_POSITION_NOTES } from "@/lib/aave-family/receipt-notes";
 import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import type { OnchainUsdTotals } from "@/lib/aave-v4/onchain-usd";
@@ -633,6 +634,7 @@ export function computeAaveV4InterestSinceZero(
     const what = which === "supply" ? "Earned interest inside the collateral" : "Accrued interest inside the debt";
     const got = aaveV4UsdReceipt({
       what,
+      words: which === "supply" ? AAVE_POSITION_NOTES.interestEarned : AAVE_POSITION_NOTES.interestCharged,
       rows,
       face: "compact",
       via: "the spoke's rows and its read now · Σ (row before − previous row after) + (spoke balance now − last row after) · the oracle read's prices",

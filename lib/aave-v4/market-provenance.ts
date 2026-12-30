@@ -14,7 +14,9 @@
 // receipt names the call. Contract names and explorer links live here, never on
 // the page.
 
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import { V4_MARKET_NOTES, V4_PARAM_NOTES, V4_POSITION_NOTES } from "@/lib/aave-v4/receipt-notes";
+import { amountText } from "@/lib/shared/shown-usd";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import type { PricedSum, V4Price, V4ReserveFigures } from "@/lib/aave-v4/markets";
 import { aaveV4UsdReceipt, type AaveV4UsdRow } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4NoPriceLine } from "@/lib/aave-v4/price-notes";
@@ -53,6 +55,7 @@ export function storedStampProv(c: StoredCoords, what: string, at: number | null
 /** A count of a spoke's reserves. */
 export const reserveCountProv = (spoke: string, count: number, c: StoredCoords): Provenance => ({
   kind: "chain",
+  words: V4_MARKET_NOTES.assetCount,
   pclass: "indexed",
   source: { block: c.block ?? undefined },
   summary: `${spoke} reserves. ${count} in all, one per token and hub the spoke draws that token from, each a line the hub keeps for the spoke${atStored(c)}.`,
@@ -62,6 +65,7 @@ export const reserveCountProv = (spoke: string, count: number, c: StoredCoords):
 /** A count of a hub's assets. */
 export const hubAssetCountProv = (hub: string, count: number, c: StoredCoords): Provenance => ({
   kind: "chain",
+  words: V4_MARKET_NOTES.hubAssetCount,
   pclass: "indexed",
   source: { block: c.block ?? undefined },
   summary: `${hub} hub assets. ${count} in all, each an asset the hub holds for at least one spoke's credit line${atStored(c)}.`,
@@ -71,6 +75,7 @@ export const hubAssetCountProv = (hub: string, count: number, c: StoredCoords): 
 /** A spoke's open positions. */
 export const positionsProv = (spoke: string, c: StoredCoords): Provenance => ({
   kind: "derived",
+  words: V4_MARKET_NOTES.positions,
   pclass: "indexed",
   summary: `Open positions on ${spoke}. The wallets with a balance on the spoke in rails-server's position table, each read from the spoke at the block of its last refresh.`,
   via: `${storedLane(c)} · ${c.chainId === 8453 ? "aave_v4_base_position_chain" : "aave_v4_spoke_position_chain"} · counted per spoke`,
@@ -79,6 +84,7 @@ export const positionsProv = (spoke: string, c: StoredCoords): Provenance => ({
 /** A hub's open positions: those on the spokes whose collateral sits in it. */
 export const hubPositionsProv = (hub: string, c: StoredCoords): Provenance => ({
   kind: "derived",
+  words: V4_MARKET_NOTES.hubPositions,
   pclass: "indexed",
   summary: `Open positions on the ${hub} hub. The wallets on the spokes whose collateral sits in it, from rails-server's position table, each read from its spoke at the block of its last refresh.`,
   via: `${storedLane(c)} · position table · counted per home hub`,
@@ -115,6 +121,7 @@ const sumRows = (sum: PricedSum, amountNote: string): AaveV4UsdRow[] =>
  *  where an asset has no on-chain price, no figure and the asset named. Long
  *  sums list every asset by value, those under a cent behind the dust control. */
 function sumReceipt(
+  words: ReceiptNote,
   base: Pick<Provenance, "summary" | "via" | "source" | "contract">,
   sum: PricedSum,
   amountNote: string,
@@ -125,19 +132,21 @@ function sumReceipt(
     return { kind: "derived", ...base, summary: `${base.summary} ${capital(aaveV4NoPriceLine(sum.unpriced))}.` };
   const r = aaveV4UsdReceipt({
     what: "",
+    words,
     rows: sumRows(sum, amountNote),
     face: "compact",
     via: base.via ?? "",
     byValue: sum.rows.length > 3,
     balanceBlock,
   });
-  if (!r || r.prov == null) return { kind: "derived", ...base };
+  if (!r || r.prov == null) return { kind: "derived", words, ...base };
   const tail = r.prov.summary.replace(/^: /, "");
   // The scope's words, then what the rows add.
   const summary = [base.summary, capital(tail)].join(" ");
   return {
     kind: "chain-derived",
     pclass: "oracle",
+    words,
     ...base,
     summary,
     formula: r.prov.formula,
@@ -159,6 +168,7 @@ export function storedValueProv(
       ? "What suppliers have added (Aave's added assets)"
       : "What borrowers owe, drawn and premium, with interest";
   return sumReceipt(
+    side === "supplied" ? V4_MARKET_NOTES.suppliedAll : V4_MARKET_NOTES.borrowedAll,
     {
       source: { block: c.block ?? undefined },
       summary: `${scope} ${side}. ${words}, from the hub's line for each spoke and asset${atStored(c)}, each asset's amount valued at its on-chain price, then added up.`,
@@ -185,6 +195,7 @@ export function pricedAmountProv(
   const body = rest.join(". ");
   const r = aaveV4UsdReceipt({
     what: "",
+    words: amount.words ?? V4_POSITION_NOTES.worth,
     rows: [
       {
         symbol,
@@ -209,6 +220,14 @@ export function pricedAmountProv(
     ...(inputs ? { inputs } : {}),
   };
 }
+
+const STORED_NOTES = {
+  supplied: V4_MARKET_NOTES.supplied,
+  borrowed: V4_MARKET_NOTES.borrowed,
+  liquidity: V4_MARKET_NOTES.liquidity,
+  "add cap": V4_MARKET_NOTES.capSupply,
+  "draw cap": V4_MARKET_NOTES.capBorrow,
+};
 
 /** One stored token amount of a hub asset or a credit line. */
 export function storedAmountProv(
@@ -239,6 +258,7 @@ export function storedAmountProv(
   };
   return {
     kind: what === "liquidity" ? "chain-derived" : "chain",
+    words: STORED_NOTES[what],
     pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${scope}, ${label[what]}. ${words[what][0].toUpperCase()}${words[what].slice(1)}${atStored(c)}.${what === "liquidity" ? ` ${ESTIMATE}` : ""}`,
@@ -250,9 +270,22 @@ export function storedAmountProv(
 const ESTIMATE = "An estimate from stored totals; each spoke's reserve page reads the exact figure at the head.";
 
 /** A stored ratio: utilization, or credit used. */
-export function storedRatioProv(what: "utilization" | "credit used", scope: string, c: StoredCoords): Provenance {
+export function storedRatioProv(
+  what: "utilization" | "credit used",
+  scope: string,
+  c: StoredCoords,
+  of: { borrowed: number | null; most: number | null; symbol: string },
+): Provenance {
+  const row = (label: string, v: number | null, note: string): ProvInput => ({
+    label,
+    value: v == null ? "not read" : `${amountText(v)} ${of.symbol}`,
+    kind: "chain",
+    pclass: "indexed",
+    note,
+  });
   return {
     kind: "chain-derived",
+    words: what === "utilization" ? V4_MARKET_NOTES.utilizationStored : V4_MARKET_NOTES.creditUsed,
     pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary:
@@ -260,7 +293,21 @@ export function storedRatioProv(what: "utilization" | "credit used", scope: stri
         ? `${scope}, utilization. Borrowed ÷ supplied over the hub's spokes${atStored(c)}.`
         : `${scope}, credit used. What the spoke owes the hub ÷ the borrow cap the hub set for it (the hub's draw cap)${atStored(c)}.`,
     via: `${storedLane(c)} · ${what === "utilization" ? "Σ getSpokeTotalOwed ÷ Σ getSpokeAddedAssets" : "getSpokeTotalOwed ÷ getSpokeConfig.drawCap"}`,
-    formula: what === "utilization" ? "borrowed ÷ supplied" : "owed ÷ draw cap",
+    ...(what === "utilization"
+      ? {
+          formula: "borrowed ÷ supplied",
+          inputs: [
+            row("borrowed", of.borrowed, "getSpokeTotalOwed, over the hub's spokes"),
+            row("supplied", of.most, "getSpokeAddedAssets, over the hub's spokes"),
+          ],
+        }
+      : {
+          formula: "owed ÷ draw cap",
+          inputs: [
+            row("owed", of.borrowed, "getSpokeTotalOwed"),
+            row("draw cap", of.most, "getSpokeConfig.drawCap, whole tokens"),
+          ],
+        }),
   };
 }
 
@@ -275,6 +322,7 @@ export function storedRateProv(
   if (what === "borrow APY")
     return {
       kind: "chain-derived",
+      words: V4_MARKET_NOTES.borrowRate,
       pclass: "indexed",
       summary: `${scope}, borrow APY. The drawn rate the hub set for the asset when it last accrued interest, the same for every spoke drawing it, ${COMPOUNDED}. Borrowers pay it plus a premium set by their collateral's risk.`,
       via: `${storedLane(c)} · hub UpdateAsset log · drawnRate ÷ 10^27, compounded`,
@@ -293,12 +341,14 @@ export function storedRateProv(
   if (what === "liquidity fee")
     return {
       kind: "chain",
+      words: V4_MARKET_NOTES.fee,
       pclass: "indexed",
       summary: `${scope}, liquidity fee. The share of borrowers' interest the hub keeps; suppliers get the rest.`,
       via: `${storedLane(c)} · hub getAssetConfig(assetId).liquidityFee, in basis points`,
     };
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.supplyRateStored,
     pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${scope}, supply APY. The drawn rate × borrowed ÷ supplied × (1 − liquidity fee), ${COMPOUNDED}. Borrowed carries the premium, so the rate includes what borrowers pay above the drawn rate. ${ESTIMATE}`,
@@ -330,6 +380,7 @@ export function storedTermProv(
   if (what === "collateral factor")
     return {
       kind: "chain",
+      words: V4_MARKET_NOTES.factor,
       pclass: block != null ? "state" : "indexed",
       source: { block: block ?? c.block ?? undefined },
       summary: `${scope}, collateral factor. The share of the asset's value the spoke counts toward a borrow, at the reserve's current config key${block != null ? `, read at block ${n(block)}` : ""}. A position keeps the factor it last took.`,
@@ -337,6 +388,7 @@ export function storedTermProv(
     };
   return {
     kind: "chain",
+    words: V4_MARKET_NOTES.line,
     pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${scope}, line status. Whether the hub lets the spoke add and draw (active) or has halted the line${atStored(c)}.`,
@@ -425,6 +477,7 @@ export function v4ConfigChangeProv(
             : "";
   return {
     kind: "chain",
+    words: r.kind === "liquidation-config" ? V4_MARKET_NOTES.configAll : V4_MARKET_NOTES.config,
     pclass: "emitted",
     source: { block: r.block, txHash: r.txHash },
     summary: `${c.words}. The ${name}'s ${c.event} event at block ${n(r.block)}, log ${r.logIndex} of transaction ${r.txHash}.${scope}`,
@@ -477,6 +530,14 @@ export function headValueProv(
   const priced = f.price != null;
   return {
     kind: "chain-derived",
+    words:
+      side === "spoke"
+        ? what === "supplied"
+          ? V4_MARKET_NOTES.supplied
+          : V4_MARKET_NOTES.borrowed
+        : what === "supplied"
+          ? V4_MARKET_NOTES.suppliedHub
+          : V4_MARKET_NOTES.borrowedHub,
     pclass: priced ? "oracle" : "state",
     source: { block: f.block },
     summary: `${o.symbol} ${what} ${scope}. The tokens ${words}, read from the hub${atHead(f)}${priced ? ", valued at the spoke oracle's price at the same block" : ""}.`,
@@ -511,6 +572,7 @@ function headRows(
   if (tokens == null) return {};
   const r = aaveV4UsdReceipt({
     what: "",
+    words: V4_POSITION_NOTES.worth,
     rows: [
       {
         symbol,
@@ -536,6 +598,7 @@ export function spokeValueProv(
 ): Provenance {
   const call = what === "supplied" ? "getSpokeAddedAssets" : "getSpokeTotalOwed";
   return sumReceipt(
+    what === "supplied" ? V4_MARKET_NOTES.suppliedAll : V4_MARKET_NOTES.borrowedAll,
     {
       source: { block },
       summary: `${spoke} ${what}. Each of its ${count} reserves' ${what === "supplied" ? "added assets" : "owed, drawn and premium,"} on the hub it draws from, read near block ${n(block)} and valued at its on-chain price, then added up.`,
@@ -553,6 +616,7 @@ export function availableProv(f: V4ReserveFigures, o: { symbol: string; spoke: s
   const priced = f.price != null;
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.available,
     pclass: priced ? "oracle" : "state",
     source: { block: f.block },
     summary: `${o.symbol} available to ${o.spoke}. The hub's liquidity, capped by the borrow cap (the hub's draw cap) less what the spoke owes${atHead(f)}${priced ? ", valued at the spoke oracle's price at the same block" : ""}.`,
@@ -586,16 +650,30 @@ export function availableProv(f: V4ReserveFigures, o: { symbol: string; spoke: s
   };
 }
 
+/** A token amount of the head read, as a receipt's row. */
+const headAmountRow = (label: string, v: number | null, symbol: string, note: string): ProvInput => ({
+  label,
+  value: v == null ? "not read" : `${amountText(v)} ${symbol}`,
+  kind: "chain",
+  pclass: "state",
+  note,
+});
+
 /** The hub's utilization. */
 export function utilizationProv(f: V4ReserveFigures, o: { symbol: string; hub: string }): Provenance {
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.utilization,
     pclass: "state",
     source: { block: f.block },
     summary: `${o.symbol} utilization on the ${o.hub} hub. Drawn ÷ (drawn + liquidity), the usage its rate strategy reads${atHead(f)}.`,
     contract: hubContract(f, o.hub),
     via: `${HEAD} · hub getAssetOwed drawn ÷ (drawn + getAssetLiquidity)`,
     formula: "drawn ÷ (drawn + liquidity)",
+    inputs: [
+      headAmountRow("drawn", f.hubDrawn, o.symbol, "hub getAssetOwed, the drawn part"),
+      headAmountRow("liquidity", f.liquidity, o.symbol, "hub getAssetLiquidity"),
+    ],
   };
 }
 
@@ -604,6 +682,7 @@ export function utilizationProv(f: V4ReserveFigures, o: { symbol: string; hub: s
 export function drawnRateProv(f: V4ReserveFigures, o: { symbol: string; hub: string }): Provenance {
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.borrowRate,
     pclass: "state",
     source: { block: f.block },
     summary: `${o.symbol} borrow APY on the ${o.hub} hub. The hub's drawn rate${atHead(f)}, ${COMPOUNDED}. Each borrower pays it plus a premium set by the collateral risk of what it posts.`,
@@ -630,6 +709,7 @@ export function supplyRateProv(f: V4ReserveFigures, o: { symbol: string; hub: st
   const pct = (x: number | null) => (x == null ? "unknown" : `${(x * 100).toFixed(2)}%`);
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.supplyRate,
     pclass: "state",
     source: { block: f.block },
     summary: `${o.symbol} supply APY on the ${o.hub} hub. The drawn rate × utilization × (1 + premium ÷ drawn) × (1 − liquidity fee)${atHead(f)}, a rate a year, ${COMPOUNDED}. Suppliers earn the premium borrowers pay as well as the drawn rate, less the hub's fee.`,
@@ -673,23 +753,32 @@ export function supplyRateProv(f: V4ReserveFigures, o: { symbol: string; hub: st
 export function creditUsedProv(f: V4ReserveFigures, o: { symbol: string; spoke: string; hub: string }): Provenance {
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.creditUsed,
     pclass: "state",
     source: { block: f.block },
     summary: `${o.symbol} credit used by ${o.spoke} on the ${o.hub} hub. What the spoke owes ÷ the borrow cap the hub set for it (the hub's draw cap)${atHead(f)}.`,
     contract: hubContract(f, o.hub),
     via: `${HEAD} · hub getSpokeTotalOwed ÷ getSpokeConfig.drawCap`,
     formula: "owed ÷ draw cap",
+    inputs: [
+      headAmountRow("owed", f.spokeBorrowed, o.symbol, "hub getSpokeTotalOwed"),
+      headAmountRow("draw cap", f.drawCap, o.symbol, "hub getSpokeConfig(assetId, spoke).drawCap, whole tokens"),
+    ],
   };
 }
 
-/** One spoke or hub parameter from the head read. */
+/** A setting's words: "paused" is also a row that says whether it is. */
+const headParamNote = (f: V4ReserveFigures, param: string) =>
+  param === "paused" && !f.paused ? V4_MARKET_NOTES.pausedWhether : V4_PARAM_NOTES[param];
+
+/** One spoke or hub parameter from the head read. `what` is the symbol, then the setting. */
 export function headParamProv(
   f: V4ReserveFigures,
   side: "spoke" | "hub" | "oracle",
   what: string,
   call: string,
   meaning: string,
-  o: { spoke: string; hub: string },
+  o: { symbol: string; spoke: string; hub: string },
 ): Provenance {
   const contract =
     side === "hub"
@@ -699,6 +788,7 @@ export function headParamProv(
         : spokeContract(f, o.spoke);
   return {
     kind: "chain",
+    words: headParamNote(f, what.slice(o.symbol.length + 1)),
     pclass: side === "oracle" ? "oracle" : "state",
     source: { block: f.block },
     summary: `${what} (${side === "hub" ? `the ${o.hub} hub` : `the ${o.spoke} spoke`}). ${meaning[0].toUpperCase()}${meaning.slice(1)}, read${atHead(f)}.`,
@@ -734,6 +824,7 @@ export function curveProv(f: V4ReserveFigures, o: { symbol: string; hub: string 
     : [];
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.curve,
     pclass: "state",
     source: { block: f.block },
     summary: `${o.symbol} rate curve on the ${o.hub} hub. The drawn rate the hub's interest rate strategy sets at each utilization, from its getInterestRateData${atHead(f)}, drawn as APY: each point ${COMPOUNDED}. The supply line multiplies the rate by utilization, by 1 + premium ÷ drawn and by 1 − the liquidity fee before compounding.`,
@@ -748,6 +839,7 @@ export function curveProv(f: V4ReserveFigures, o: { symbol: string; hub: string 
 export function liquidationConfigProv(f: V4ReserveFigures, spoke: string): Provenance {
   return {
     kind: "chain",
+    words: V4_MARKET_NOTES.liquidation,
     pclass: "state",
     source: { block: f.block },
     summary: `${spoke}'s liquidation settings. The target health factor a liquidation restores, the max-bonus threshold (the health factor at which the bonus reaches its maximum), and the share of the maximum bonus paid from the start, read${atHead(f)}.`,
@@ -765,6 +857,7 @@ export function historyRateProv(
 ): Provenance {
   return {
     kind: "chain-derived",
+    words: V4_MARKET_NOTES.rateThen,
     pclass: "indexed",
     source: { block: p.update.block },
     summary: `${symbol} borrow APY on the ${hub} hub, ${p.date}. The drawn rate of the hub's last UpdateAsset at or before block ${n(p.closeBlock)}, the day's close (UTC), ${COMPOUNDED}.`,
@@ -787,6 +880,7 @@ export function holderAmountProv(
 ): Provenance {
   return {
     kind: "chain",
+    words: side === "supplied" ? V4_MARKET_NOTES.holderSupplied : V4_MARKET_NOTES.holderOwed,
     pclass: "indexed",
     source: { block: readBlock },
     summary: `${symbol} ${side} by ${wallet.slice(0, 6)}…${wallet.slice(-4)}. The amount on this spoke reserve, as the spoke answered at block ${n(readBlock)}${side === "borrowed" ? ", drawn debt plus premium" : ""}.`,

@@ -13,11 +13,13 @@
 // health factor weighs the collateral by as the liquidation threshold. A
 // collateral toggle moves no balance and keeps its cell.
 
+import { AAVE_ACCOUNT_NOTES, AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import { V4_EVENT_NOTES } from "@/lib/aave-v4/receipt-notes";
 import { allDigits } from "@/lib/shared/leg-rows";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import {
   SHEET_PENDING,
   SHEET_WORDS,
@@ -234,7 +236,7 @@ const pricedOf = (sym: string, amount: number, p: Price | undefined, block: numb
 /** Dollars over a list of holdings, each at its price as shown: an asset with
  *  no price above dust is named and leaves the sum with no figure (RULE: Rails
  *  never invents a price, lib/aave-v4/unpriced.ts). */
-function sumOf(ctx: AaveV4Context, items: Holding[], what: string, block: number | undefined) {
+function sumOf(ctx: AaveV4Context, items: Holding[], what: string, block: number | undefined, words?: ReceiptNote) {
   const legs: PricedAmount[] = [];
   const missing: string[] = [];
   for (const item of items) {
@@ -248,17 +250,28 @@ function sumOf(ctx: AaveV4Context, items: Holding[], what: string, block: number
       legs.push(pricedOf(sym, n, undefined, block));
     }
   }
-  const cell = amountsUsd(what, legs, { amountNote: "the balance in the spoke's snapshot", via: VIA });
+  const cell = amountsUsd(what, legs, { amountNote: "the balance in the spoke's snapshot", via: VIA, words });
   return { cell, usd: cell.usd, missing };
 }
 
 /** A price as the sub-rows print it. */
 const priceNote = (p: Price | undefined) => (p ? priceText(p.usd) : undefined);
 
-const sinceProv = (what: string): Provenance => ({
+const sinceProv = (what: string, after: string, previous: string): Provenance => ({
   kind: "derived",
+  words: AAVE_EVENT_NOTES.changeSince,
   summary: `${what} since the previous event. The figure once this event had run, less the figure once the previous event on this spoke had run.`,
-  formula: "after − after the previous event",
+  formula: "after − previous after",
+  inputs: [
+    { label: "after", value: after, kind: "chain-derived", pclass: "oracle", note: "once this event had run" },
+    {
+      label: "previous after",
+      value: previous,
+      kind: "chain-derived",
+      pclass: "oracle",
+      note: "once the previous event on this spoke had run",
+    },
+  ],
 });
 
 /** Whether an event's snapshot states a side. */
@@ -312,6 +325,10 @@ function sheetSide({
   const moves = movesOn(ctx, leg);
   const moved = moves[0] ?? null;
   const chain = ctx.balanceBasis === "chain";
+  const totalWords =
+    leg === "supply"
+      ? { last: V4_EVENT_NOTES.suppliedLast, before: V4_EVENT_NOTES.suppliedBefore }
+      : { last: V4_EVENT_NOTES.owedLast, before: V4_EVENT_NOTES.owedBefore };
 
   // The reserve each move stands at in the snapshot after the event, by token and hub.
   const moveAt = new Map<number, Moved>();
@@ -393,7 +410,7 @@ function sheetSide({
           text: `${n < 0 ? "−" : ""}${fmtV4Amount(abs)}`,
           symbol: moved.symbol,
           address: moved.src === ctx ? address : undefined,
-          info: stated ? stated.info : deltaProv({ ...coord, asset: `${sym}${at}` }, moved),
+          info: stated ? stated.info : deltaProv({ ...coord, asset: `${sym}${at}` }, leg, moved),
           value: `${n < 0 ? "−" : "+"}${abs}`,
         },
         usd: cellOf(
@@ -402,6 +419,7 @@ function sheetSide({
               ? "the amount the event moved"
               : "the balance after the event less the balance before it",
             via: VIA,
+            words: V4_EVENT_NOTES.movedUsd,
           }),
         ),
         tip: stated ? TIPS.eventStated(`${sym}${at}`, side) : TIPS.event(`${sym}${at}`, side),
@@ -424,7 +442,7 @@ function sheetSide({
           key: "last",
           label: SHEET_WORDS.last,
           usd: statesSide(prev, leg)
-            ? cellOf(sumOf(prev, prevItems, lastWhat, prevBlock).cell)
+            ? cellOf(sumOf(prev, prevItems, lastWhat, prevBlock, totalWords.last).cell)
             : notRead(lastWhat, prev, leg, prevBlock),
           tip: TIPS.last(side),
         },
@@ -446,13 +464,28 @@ function sheetSide({
         beforeRow = {
           key: "before",
           label: SHEET_WORDS.before,
-          usd: cellOf(sumOf(ctx, beforeItems, `The ${side} just before this event, in USD`, coord.blockNumber).cell),
+          usd: cellOf(
+            sumOf(ctx, beforeItems, `The ${side} just before this event, in USD`, coord.blockNumber, totalWords.before)
+              .cell,
+          ),
           tip: TIPS.before(side),
         };
     }
   } else if (prev && (prevItems.length > 0 || heldBefore)) {
-    const last = sumOf(prev, prevItems, `The ${side} once the previous event on this spoke had run, in USD`, prevBlock);
-    const beforeSum = sumOf(ctx, beforeItems, `The ${side} just before this event, in USD`, coord.blockNumber);
+    const last = sumOf(
+      prev,
+      prevItems,
+      `The ${side} once the previous event on this spoke had run, in USD`,
+      prevBlock,
+      totalWords.last,
+    );
+    const beforeSum = sumOf(
+      ctx,
+      beforeItems,
+      `The ${side} just before this event, in USD`,
+      coord.blockNumber,
+      totalWords.before,
+    );
     carry.push({
       key: "last",
       label: SHEET_WORDS.last,
@@ -516,6 +549,7 @@ function sheetSide({
           amountsUsd(`Interest on ${name} since the previous event, in USD`, [leg1], {
             amountNote: "the balance before this event less the balance once the previous one had run",
             via: VIA,
+            words: V4_EVENT_NOTES.interestUsd,
           }),
         ),
         tip: TIPS.interestAsset(name, side),
@@ -526,6 +560,7 @@ function sheetSide({
         ? amountsUsd(`Interest on the ${side} since the previous event, in USD`, legs, {
             amountNote: "the balance before this event less the balance once the previous one had run",
             via: VIA,
+            words: V4_EVENT_NOTES.interestUsdAll,
           })
         : null;
     if (interestCell)
@@ -578,6 +613,7 @@ function sheetSide({
               "Balance after this event",
               detail,
               leg,
+              "after",
               leg === "supply"
                 ? {
                     value: raw?.supplyAfter,
@@ -592,6 +628,7 @@ function sheetSide({
               "Balance after this event",
               { ...detail, raw: isMoved ? raw?.[leg === "supply" ? "supplyAfter" : "debtAfter"] : undefined },
               leg,
+              "after",
             ),
       value: h.amount,
     };
@@ -610,6 +647,7 @@ function sheetSide({
         amountsUsd(`The ${name} after this event, in USD`, [pricedOf(sym, Number(h.amount), p, coord.blockNumber)], {
           amountNote: "the balance in the spoke's snapshot",
           via: VIA,
+          words: V4_EVENT_NOTES.heldUsd,
         }),
       ),
       tip: TIPS.asset(name, side),
@@ -668,7 +706,13 @@ function sheetSide({
  *  total line draws it. */
 function totalAfter(ctx: AaveV4Context, side: FlowSide, block: number | undefined) {
   const leg = side === "collateral" ? "supply" : "debt";
-  const sum = sumOf(ctx, holdingsOf(ctx, leg), `The ${side} after this event, in USD`, block);
+  const sum = sumOf(
+    ctx,
+    holdingsOf(ctx, leg),
+    `The ${side} after this event, in USD`,
+    block,
+    leg === "supply" ? V4_EVENT_NOTES.suppliedAfter : V4_EVENT_NOTES.owedAfter,
+  );
   const stated: SheetSide["total"] = !statesSide(ctx, leg)
     ? { none: ctx.otherPosition ? NO_FIGURE : WORDS.unread }
     : sum.missing.length === 0
@@ -706,7 +750,7 @@ function ltvOf(ctx: AaveV4Context): number | null {
 }
 
 /** The balances and prices `ltvOf` adds up, a token's price stated once. */
-function ltvInputs(ctx: AaveV4Context): ProvInput[] {
+export function ltvInputs(ctx: AaveV4Context): ProvInput[] {
   const rows: ProvInput[] = [];
   if (holdingsOf(ctx, "debt").length === 0)
     rows.push({ label: "debt", value: "$0", kind: "chain-derived", pclass: "state", note: "none is owed" });
@@ -815,6 +859,7 @@ export function aaveV4Sheet({
                   text: fallText(drop / 100),
                   info: {
                     kind: "chain-derived",
+                    words: AAVE_ACCOUNT_NOTES.canFall,
                     summary:
                       "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
                     formula: "1 − 1 ÷ health factor",
@@ -853,6 +898,7 @@ export function aaveV4Sheet({
                 value: `${ltv.toFixed(2)}%`,
                 info: {
                   kind: "derived",
+                  words: V4_EVENT_NOTES.ltv,
                   summary:
                     "Loan to value after this event. The debt's dollar value divided by the supplied assets' dollar value, each from the spoke's snapshot at the prices at this block.",
                   via: "debt USD ÷ supplied USD",
@@ -865,7 +911,7 @@ export function aaveV4Sheet({
           ltv != null && ltvPrev != null
             ? {
                 text: changeText(ltv - ltvPrev, (x) => `${x.toFixed(2)} pts`),
-                info: sinceProv("LTV change, in percentage points"),
+                info: sinceProv("LTV change, in percentage points", `${allDigits(ltv)}%`, `${allDigits(ltvPrev)}%`),
               }
             : null,
       },
@@ -881,6 +927,7 @@ export function aaveV4Sheet({
                 room.how === "debt"
                   ? {
                       kind: "derived",
+                      words: V4_EVENT_NOTES.room,
                       summary:
                         "Remaining borrowing power. What the position can borrow before its health factor reaches 1: the debt in dollars times the health factor less one, the health factor from the spoke at the end of this event's block.",
                       formula: "max(0, debt × (health factor − 1))",
@@ -896,6 +943,7 @@ export function aaveV4Sheet({
                     }
                   : {
                       kind: "derived",
+                      words: V4_EVENT_NOTES.room,
                       summary:
                         "Remaining borrowing power. With no debt, the collateral in dollars times the collateral factor the spoke weighs it by, from getUserAccountData at the end of this event's block.",
                       formula: "collateral × collateral factor",
@@ -936,6 +984,7 @@ export function aaveV4Sheet({
                 info: {
                   kind: "chain",
                   pclass: "state",
+                  words: V4_EVENT_NOTES.factor,
                   summary: `Collateral factor. The collateral factor the spoke weighs this position's collateral by, each asset's weighted by its value: getUserAccountData's avgCollateralFactor at the end of block ${read.block.toLocaleString("en-US")}.`,
                   via: `GET /api/chain/aave-v4/health-factor · spoke getUserAccountData @ block ${read.block} · avgCollateralFactor`,
                 },

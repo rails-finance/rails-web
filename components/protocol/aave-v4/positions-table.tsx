@@ -4,6 +4,7 @@
 // or not it backs the borrowing. A side with a reserve that has no recent
 // stored price states no dollars.
 
+import { V4_TABLE_NOTES } from "@/lib/aave-v4/receipt-notes";
 import type { AaveV4SpokePositionRow, AaveV4SpokeReserveSummary } from "@/lib/api/fetch-aave-v4-spoke-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { holdsNothingOnChain, scaleChainBalance } from "@/lib/api/fetch-aave-v4-spoke-position";
@@ -64,12 +65,20 @@ export const AAVE_V4_POSITIONS_TABLE: PositionsTableParts<AaveV4SpokePositionRow
   sides: [
     {
       label: "Supplied",
+      note: V4_TABLE_NOTES.supplied,
       word: "supplied",
       empty: "Nothing supplied",
       ...side("supplyBalanceRaw"),
       peak: NO_PEAK,
     },
-    { label: CARD_VOCAB.debt, word: "debt", empty: "No debt", ...side("debtBalanceRaw"), peak: NO_PEAK },
+    {
+      label: CARD_VOCAB.debt,
+      note: V4_TABLE_NOTES.debt,
+      word: "debt",
+      empty: "No debt",
+      ...side("debtBalanceRaw"),
+      peak: NO_PEAK,
+    },
   ],
   measure: NO_MEASURE,
   // Where the chain's balances are on the row they decide, since the index's

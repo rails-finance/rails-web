@@ -13,6 +13,7 @@
 // "by" chip and the "2 of 3" chip. The spine carries the amounts and a
 // liquidation's legs; the borrow rate is in the Figures sheet.
 
+import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
 import { formatExactFromString } from "@/lib/utils/format";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
@@ -107,6 +108,7 @@ export function amountProv(ctx: AaveV4Context, coord: AaveV4AmountCoord): { info
       AMOUNT_FIELD[ctx.eventType] ?? label,
       { ...coord, asset: ctx.reserveSymbol, raw: ctx.raw?.amount, origin: ctx.origin?.amount },
       AMOUNT_LOG[ctx.eventType],
+      ["borrow", "repay"].includes(ctx.eventType) ? AAVE_EVENT_NOTES.borrowedMoved : AAVE_EVENT_NOTES.suppliedMoved,
     ),
   };
 }
@@ -131,6 +133,7 @@ export function seizedProv(ctx: AaveV4Context, coord: AaveV4AmountCoord): Proven
       origin: ctx.origin?.liquidatedCollateralAmount,
     },
     "LiquidationCall",
+    AAVE_EVENT_NOTES.seized,
   );
 }
 
@@ -141,6 +144,7 @@ export function repaidProv(ctx: AaveV4Context, coord: AaveV4AmountCoord): Proven
     "debtAmountRestored",
     { ...coord, asset: ctx.reserveSymbol, raw: ctx.raw?.amount, origin: ctx.origin?.amount },
     "LiquidationCall",
+    AAVE_EVENT_NOTES.cleared,
   );
 }
 

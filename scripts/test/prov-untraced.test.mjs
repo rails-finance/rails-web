@@ -276,7 +276,7 @@ test("Aave V4's position receipts carry each leg's figures", async () => {
   assert.deepEqual(untraced(P.yearlyCostProv(spoke, 0.05)), []);
   assert.deepEqual(rows(P.yearlyCostProv(spoke, 0.05)), ["debt: 1,000 USDC", "borrow APY: 0.051271096334"]);
   for (const side of ["supply", "debt"]) {
-    const p = P.chainBalanceProv("Balance after this event", {}, side, { shares: "1234567", a: "3", b: "2" });
+    const p = P.chainBalanceProv("Balance after this event", {}, side, "after", { shares: "1234567", a: "3", b: "2" });
     assert.deepEqual(untraced(p), []);
     assert.equal(p.inputs[0].value, "1,234,567");
   }

@@ -140,6 +140,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/aave-v3/vaults/[vault]/[holder]",
   "/ethereum/aave-v3/vaults/[vault]/[holder]/event/[eventId]",
   "/ethereum/aave-v3/vaults/info",
+  "/ethereum/aave-v4",
   "/ethereum/aave-v4/assets/[token]",
   "/ethereum/aave-v4/cow-swaps",
   "/ethereum/aave-v4/hubs",

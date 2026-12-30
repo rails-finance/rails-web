@@ -85,7 +85,8 @@ export function peaksBullet(spoke: AaveSpokeCardInfo, open: boolean): ReactNode 
     <H>
       <Prov
         info={
-          (spoke.peakSupply && aaveV4PeakReceipt(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply)?.prov) || PEAK_COLL_PROV
+          (spoke.peakSupply && aaveV4PeakReceipt(AAVE_V4_PEAK_WHAT.supply, "supply", spoke.peakSupply)?.prov) ||
+          PEAK_COLL_PROV
         }
       >
         {usd(spoke.peakSupplyUsd)}
@@ -95,7 +96,9 @@ export function peaksBullet(spoke: AaveSpokeCardInfo, open: boolean): ReactNode 
   const peak_debt = (
     <H>
       <Prov
-        info={(spoke.peakDebt && aaveV4PeakReceipt(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt)?.prov) || PEAK_DEBT_PROV}
+        info={
+          (spoke.peakDebt && aaveV4PeakReceipt(AAVE_V4_PEAK_WHAT.debt, "debt", spoke.peakDebt)?.prov) || PEAK_DEBT_PROV
+        }
       >
         {usd(spoke.peakDebtUsd)}
       </Prov>

@@ -24,7 +24,9 @@
 // a log field and the only operation is a signed sum, which is the charter's
 // truth-preserving delta replay.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
+import { VAULT_EVENT_NOTES, VAULT_FLOW_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { formatUnitsExact } from "@/lib/utils/format";
 import {
   refetchWords,
   withheldBoundWords,
@@ -72,12 +74,22 @@ const KIND_CLAUSE: Record<VaultHolderEvent["kind"], string> = {
   cooldown: "no shares moved: this is a cooldown the address started, with no transfer in its transaction",
 };
 
+const SHARES_NOTES: Record<VaultHolderEvent["kind"], ReceiptNote> = {
+  deposit: VAULT_EVENT_NOTES.created,
+  withdrawal: VAULT_EVENT_NOTES.destroyed,
+  "transfer-in": VAULT_EVENT_NOTES.received,
+  "transfer-out": VAULT_EVENT_NOTES.sent,
+  "transfer-self": VAULT_EVENT_NOTES.toItself,
+  cooldown: VAULT_EVENT_NOTES.cooldownOnly,
+};
+
 // ── the gate ─────────────────────────────────────────────────────────────────
 
 /** The reconcile check itself — the receipt behind the two figures the page
  *  states whether or not it goes on to draw anything. */
 export const vaultTimelineGateProv = (c: VaultTimelineCoords, r: VaultHolderReconcile): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_EVENT_NOTES.check,
   pclass: "emitted",
   source: { block: c.blockNumber },
   verify: {
@@ -87,7 +99,23 @@ export const vaultTimelineGateProv = (c: VaultTimelineCoords, r: VaultHolderReco
   summary: `The history check — every transfer this address sent or received on this vault, replayed into a balance and compared with the vault's balance for it at block ${r.toBlock.toLocaleString("en-US")}. Over blocks ${r.fromBlock.toLocaleString("en-US")} to ${r.toBlock.toLocaleString("en-US")} the vault recorded ${r.logsOut} transfers from this address and ${r.logsIn} to it; their signed sum is ${r.replayed} and the vault's balance reads ${r.onChain}.${r.cutBalance != null ? ` The replay is in two halves: ${r.cutBalance} is the signed sum of every row kept at or below the stored cut, and the rest is this address's transfers from that cut to block ${r.toBlock.toLocaleString("en-US")}, read on this request. The check compares the sum of the two with the balance, so a kept half that had gone wrong fails here and does not reach the page.` : ""} ${r.reconciled ? "The two agree to the wei, which is why the rows below are drawn." : "The two do not agree, so no history is drawn: a node has been seen on this chain answering part of a question with a success status, and nothing in the answer tells that apart from an empty history."}${r.refetched ? ` ${refetchWords(r.refetchDiffered)}` : ""}`,
   contract: vaultContract(c),
   via: `${LANE} · Transfer logs, sent and received + balanceOf(holder) @ the pinned block`,
-  formula: "Σ (value where to == holder) − Σ (value where from == holder) == balanceOf(holder)",
+  rule: "Every transfer in, less every transfer out, equals the vault's balance",
+  inputs: [
+    {
+      label: "transfers added up",
+      value: r.replayed,
+      kind: "chain-derived",
+      pclass: "emitted",
+      note: "in the share token's smallest unit",
+    },
+    {
+      label: "the vault's balance",
+      value: r.onChain,
+      kind: "chain",
+      pclass: "state",
+      note: `balanceOf(holder) at block ${r.toBlock.toLocaleString("en-US")}`,
+    },
+  ],
 });
 
 /** The ceiling: the rows are withheld, and the receipt says on which basis
@@ -145,6 +173,7 @@ export const vaultTimelineBuildingProv = (
 /** The share delta — the `value` word of this row's own `Transfer` log. */
 export const vaultTimelineSharesProv = (c: VaultTimelineCoords, kind: VaultHolderEvent["kind"]): Provenance => ({
   kind: "chain",
+  words: SHARES_NOTES[kind],
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -159,29 +188,51 @@ export const vaultTimelineSharesProv = (c: VaultTimelineCoords, kind: VaultHolde
 /** The replayed running balance after this row. */
 export const vaultTimelineBalanceAfterProv = (c: VaultTimelineCoords): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_EVENT_NOTES.after,
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   summary: `Balance after — every share amount in this address's transfers up to and including this one, added with its sign, in share units. It is a replay, the same sum the history check compares with the vault's balance. Inside a block it is a running figure: where an address has two transfers in one block, only the later one equals the balance at the end of that block.`,
   contract: vaultContract(c),
   via: `${LANE} · replay of this address's Transfer logs`,
-  formula: "Σ (value where to == holder) − Σ (value where from == holder), up to this log",
+  rule: "Every transfer in, less every transfer out, up to this one",
 });
 
 /** The replayed running balance BEFORE this row — the same replay one log
  *  earlier, which on this shape is a subtraction rather than a second sum. */
-export const vaultTimelineBalanceBeforeProv = (c: VaultTimelineCoords): Provenance => ({
+export const vaultTimelineBalanceBeforeProv = (
+  c: VaultTimelineCoords,
+  e: Pick<VaultHolderEvent, "balanceAfter" | "sharesDelta" | "shareDecimals">,
+): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_EVENT_NOTES.before,
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   summary: `Balance before — the balance one transfer earlier. It is integer arithmetic on two figures this row carries, so it is exact; a cooldown row, which moves no shares, states the same figure on both sides.`,
   contract: vaultContract(c),
   via: `${LANE} · replay of this address's Transfer logs`,
-  formula: "balance after this transfer − this transfer's signed amount",
+  formula: "balance after − shares moved",
+  inputs: [
+    {
+      label: "balance after",
+      value: formatUnitsExact(e.balanceAfter, e.shareDecimals),
+      kind: "chain-derived",
+      pclass: "emitted",
+      note: "the replay up to and including this row",
+    },
+    {
+      label: "shares moved",
+      value: formatUnitsExact(e.sharesDelta, e.shareDecimals),
+      kind: "chain",
+      pclass: "emitted",
+      note: "this row's transfer, with its sign",
+    },
+  ],
 });
 
 /** The asset leg, as the ERC-4626 event stated it. */
 export const vaultTimelineAssetsProv = (c: VaultTimelineCoords, kind: "deposit" | "withdrawal"): Provenance => ({
   kind: "chain",
+  words: kind === "deposit" ? VAULT_EVENT_NOTES.deposited : VAULT_EVENT_NOTES.withdrawn,
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -196,6 +247,7 @@ export const vaultTimelineAssetsProv = (c: VaultTimelineCoords, kind: "deposit" 
 /** The share price at THIS row's block. */
 export const vaultTimelineSharePriceProv = (c: VaultTimelineCoords, shareDecimals: number): Provenance => ({
   kind: "chain",
+  words: VAULT_EVENT_NOTES.sharePrice,
   pclass: "state",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -210,6 +262,7 @@ export const vaultTimelineSharePriceProv = (c: VaultTimelineCoords, shareDecimal
 /** An Umbrella cooldown snapshot, as the log stated it. */
 export const vaultTimelineCooldownProv = (c: VaultTimelineCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_EVENT_NOTES.cooldown,
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -243,6 +296,7 @@ const noteValues = ({ kind, fields: f }: AaveVaultNote): string =>
 /** A vault-wide configuration change: a note, never a row. */
 export const vaultTimelineNoteProv = (c: VaultTimelineCoords, note: AaveVaultNote): Provenance => ({
   kind: "chain",
+  words: VAULT_EVENT_NOTES.terms,
   pclass: "emitted",
   source: { block: note.blockNumber, txHash: note.txHash },
   verify: {
@@ -261,6 +315,7 @@ export const vaultTimelineAccrualProv = (
   family: "sgho" | "stata" | "umbrella-stake",
 ): Provenance => ({
   kind: "chain",
+  words: family === "umbrella-stake" ? VAULT_EVENT_NOTES.noAccrualStake : VAULT_EVENT_NOTES.noAccrual,
   pclass: "state",
   source: { block: c.blockNumber },
   summary:
@@ -293,6 +348,15 @@ const FLOW_CLAUSE: Record<VaultFlowKind, (unit: string) => string> = {
 
 export type VaultFlowKind = "minted" | "burned" | "transferred-in" | "transferred-out" | "deposited" | "withdrawn";
 
+const FLOW_NOTES: Record<VaultFlowKind, ReceiptNote> = {
+  minted: VAULT_FLOW_NOTES.minted,
+  burned: VAULT_FLOW_NOTES.burned,
+  "transferred-in": VAULT_FLOW_NOTES.transferredIn,
+  "transferred-out": VAULT_FLOW_NOTES.transferredOut,
+  deposited: VAULT_FLOW_NOTES.deposited,
+  withdrawn: VAULT_FLOW_NOTES.withdrawn,
+};
+
 /** One bar or breakdown row on the lifetime-flows tower. */
 export const vaultFlowProv = (
   c: VaultTimelineCoords,
@@ -301,6 +365,7 @@ export const vaultFlowProv = (
   count: number,
 ): Provenance => ({
   kind: "chain-derived",
+  words: FLOW_NOTES[kind],
   pclass: "emitted",
   source: { block: c.blockNumber },
   verify: {
@@ -323,6 +388,7 @@ export const vaultFlowProv = (
 /** The claim now — the vault's own conversion of the balance it holds. */
 export const vaultClaimNowProv = (c: VaultTimelineCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_FLOW_NOTES.claim,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -337,6 +403,7 @@ export const vaultClaimNowProv = (c: VaultTimelineCoords): Provenance => ({
 /** The shares now — the same `balanceOf` the completeness check compared against. */
 export const vaultSharesNowProv = (c: VaultTimelineCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_FLOW_NOTES.sharesNow,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {

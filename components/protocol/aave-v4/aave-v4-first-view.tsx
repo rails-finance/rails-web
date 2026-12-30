@@ -264,8 +264,14 @@ export function AaveV4FirstView({
     peakUnpriced:
       headUnpriced(card, PEAKS) ||
       [
-        aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced, spoke.peakSupplyWithheld),
-        aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced, spoke.peakDebtWithheld),
+        aaveV4PeakState(
+          AAVE_V4_PEAK_WHAT.supply,
+          "supply",
+          spoke.peakSupply,
+          spoke.peakSupplyUnpriced,
+          spoke.peakSupplyWithheld,
+        ),
+        aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, "debt", spoke.peakDebt, spoke.peakDebtUnpriced, spoke.peakDebtWithheld),
       ].some((s) => s != null && s.prov == null),
     closedOn: ctokenClosedOn(r, W),
     closedFigures: ctokenClosedFigures(r, borrowedEver, W, AAVE_V4_LIFE_PROV),

@@ -65,7 +65,7 @@ import {
   factorUnreadProv,
   borrowRateProv,
   liqDropProv,
-  LIQ_PRICE_PROV,
+  liqPriceProv,
   liqRatioProv,
   PEAK_COLL_PROV,
   PEAK_DEBT_PROV,
@@ -120,13 +120,14 @@ function HeadlineUsd({ r }: { r: AaveV4UsdResult | null }) {
 function oneAssetHead(
   leg: { symbol: string; amount: number },
   what: string,
+  side: "supply" | "debt",
   chainBalances: boolean,
   asOf: AaveSpokeCardInfo["balancesAsOf"],
   r: AaveV4UsdResult | null,
 ): Pick<PositionCardHead, "value" | "usd"> {
   return {
     value: (
-      <Prov info={chainBalances ? chainTruthProv(what) : lastBalanceProv(what, asOf)}>
+      <Prov info={chainBalances ? chainTruthProv(what, side) : lastBalanceProv(what, side, asOf)}>
         <AssetAmount value={leg.amount} symbol={leg.symbol} />
       </Prov>
     ),
@@ -150,9 +151,10 @@ function peakHead(
   unpriced: string[] | undefined,
   withheld: AaveV4PeakWithheld | undefined,
   what: string,
+  side: "supply" | "debt",
   plain: Provenance,
 ): Pick<PositionCardHead, "value" | "labelTip"> {
-  const state = aaveV4PeakState(what, peak, unpriced, withheld);
+  const state = aaveV4PeakState(what, side, peak, unpriced, withheld);
   if (withheld) {
     const line = aaveV4PeakWithheldLine(withheld.state, withheld.symbols.map(aaveV4DisplaySymbol));
     const why = `${line[0].toUpperCase()}${line.slice(1)}, so this figure is not shown.`;
@@ -302,7 +304,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
         <span className="inline-flex items-center gap-1">
           <TokenChipIcon symbol={buf.single.symbol} size={14} filterable={false} />
           <TokenFigure symbol={a.symbol}>
-            <Prov info={liqRatioProv(coll, debt)}>
+            <Prov info={liqRatioProv(coll, debt, a.ratio, spoke.healthFactor)}>
               {a.liqRatio.toLocaleString("en-US", { maximumFractionDigits: 4 })}
             </Prov>
           </TokenFigure>
@@ -318,7 +320,11 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
       value: (
         <span className="inline-flex items-center gap-1">
           <TokenChipIcon symbol={buf.single.symbol} size={14} filterable={false} />
-          <Prov info={LIQ_PRICE_PROV}>{fmtLiqPrice(buf.single.liqPrice)}</Prov>
+          <Prov
+            info={liqPriceProv(aaveV4DisplaySymbol(buf.single.symbol), buf.single.currentPrice, spoke.healthFactor)}
+          >
+            {fmtLiqPrice(buf.single.liqPrice)}
+          </Prov>
         </span>
       ),
     };
@@ -440,6 +446,7 @@ export function useAaveV4SpokeCardSlots({
           spoke.peakSupplyUnpriced,
           spoke.peakSupplyWithheld,
           AAVE_V4_PEAK_WHAT.supply,
+          "supply",
           PEAK_COLL_PROV,
         ),
       },
@@ -454,6 +461,7 @@ export function useAaveV4SpokeCardSlots({
                 spoke.peakDebtUnpriced,
                 spoke.peakDebtWithheld,
                 AAVE_V4_PEAK_WHAT.debt,
+                "debt",
                 PEAK_DEBT_PROV,
               ),
             },
@@ -538,7 +546,7 @@ export function useAaveV4SpokeCardSlots({
           id: "supplied",
           label: "Supplied",
           ...(oneSupply
-            ? oneAssetHead(oneSupply, "Currently supplied", chainBalances, spoke.balancesAsOf, supplyR)
+            ? oneAssetHead(oneSupply, "Currently supplied", "supply", chainBalances, spoke.balancesAsOf, supplyR)
             : {
                 pending: isPending(supplyR),
                 assets: cluster(spoke.supplyingSymbols),
@@ -558,7 +566,7 @@ export function useAaveV4SpokeCardSlots({
           ...(spoke.collateralUnclear
             ? { value: null }
             : oneColl
-              ? oneAssetHead(oneColl, "Current collateral", chainBalances, spoke.balancesAsOf, collR)
+              ? oneAssetHead(oneColl, "Current collateral", "supply", chainBalances, spoke.balancesAsOf, collR)
               : {
                   pending: isPending(collR),
                   assets: cluster(spoke.supplyBreakdown.collateralSymbols),
@@ -569,7 +577,7 @@ export function useAaveV4SpokeCardSlots({
           id: "debt",
           label: CARD_VOCAB.debt,
           ...(oneDebt
-            ? oneAssetHead(oneDebt, "Current debt", chainBalances, spoke.balancesAsOf, debtR)
+            ? oneAssetHead(oneDebt, "Current debt", "debt", chainBalances, spoke.balancesAsOf, debtR)
             : {
                 pending: isPending(debtR),
                 assets: cluster(spoke.borrowingSymbols),
