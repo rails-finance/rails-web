@@ -405,7 +405,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : short("debt")
             ? NOT_READ
             : null,
-    ...(model.sinceUnread
+    ...(model.sinceUnread && (short("collateral") || short("debt"))
       ? { atLeast: { why: model.sinceUnread.why, deposited: short("collateral"), borrowed: short("debt") } }
       : {}),
     ...(added.collateral > 0 ? { depositedSince: formatFlowUsd(added.collateral, unitOf(model, "collateral")) } : {}),
@@ -413,7 +413,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     ...(model.secondHeld ? { secondHeld: true as const } : {}),
     txs: t.txs,
     unit: t.unit,
-    turnover: model.sinceUnread || collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
+    turnover: short("collateral") || collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
     ...(collLeft
       ? { turnoverWhy: TURNOVER_LEFT_OUT }
       : high.all

@@ -194,6 +194,9 @@ function tokenTimeline(
   const endDay = o.open ? Math.max(today, lastRow.day + 1) : lastRow.day + 1;
   const since = o.open && o.sinceGap ? gapRow(lastRow, today, o.sinceGap, o.symbol) : [];
   const unread = o.open && o.now == null ? (o.sinceGap ?? o.todayGap ?? null) : null;
+  // The lines that stop at the last event read: every one where the page lacks a newer event, else those the
+  // contract moves between events.
+  const short = o.buckets.filter((b) => unread === BEHIND_WHY || b.flow === "movement").map((b) => b.key);
   const held = o.open && !unread ? units(o.now ?? lastHeld) : 0;
   const pending = Object.entries(o.pending ?? {})
     .filter(([, v]) => o.open && v > ZERO)
@@ -214,6 +217,7 @@ function tokenTimeline(
           : [],
       ...(pending.length ? { pending } : {}),
     },
+    ...(unread && short.length > 0 ? { sinceUnread: { why: unread, keys: short } } : {}),
     todayPrices: { [A]: G },
     dailyPrices: { [A]: days },
     seriesCarry: true,
