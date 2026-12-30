@@ -345,18 +345,12 @@ try {
     );
     const why = paneBody(page, "explanation", e.id);
     await why.waitFor({ state: "attached", timeout: 30_000 }).catch(() => {});
-    // Copy for LLM is a row of the pane's ⋮; a copy row keeps the menu open and
-    // confirms in place.
-    const trigger = page.locator('[data-pane-slot="copies"] [data-event-menu] > button').first();
-    await trigger.waitFor({ timeout: 30_000 });
-    const copyBtn = page.locator('[data-event-menu] [data-menu-item="copy-for-llm"]').first();
+    // Copy for LLM stands at the left of the pane's foot and confirms in place.
+    const copyBtn = page.locator("[data-pane-foot] [data-copy-llm]").first();
+    await copyBtn.waitFor({ timeout: 30_000 });
     // A press before hydration is lost: pressed until the copy confirms.
-    const copied = page.locator('[data-menu-item="copy-for-llm"][data-copied]').first();
+    const copied = page.locator("[data-pane-foot] [data-copy-llm][data-copied]").first();
     for (let i = 0; i < 6 && !(await copied.count()); i++) {
-      if (!(await copyBtn.isVisible().catch(() => false))) {
-        await trigger.click();
-        await copyBtn.waitFor({ timeout: 5_000 }).catch(() => {});
-      }
       await copyBtn.click().catch(() => {});
       await copied.waitFor({ timeout: 5_000 }).catch(() => {});
     }
