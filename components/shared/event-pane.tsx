@@ -684,7 +684,7 @@ function useFiguresCard(pane: EventPane) {
           className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`}
           style={t === "figures" && before && riskChart ? { minHeight: height } : undefined}
           data-pane-none=""
-          role={t === "figures" && before ? "status" : undefined}
+          role={t === "figures" && before && !none.again ? "status" : undefined}
         >
           <WhyNone {...none} />
         </p>
