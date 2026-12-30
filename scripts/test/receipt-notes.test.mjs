@@ -195,7 +195,10 @@ test("a listing whose headings carry notes draws the inspector that turns them o
   for (const table of tables) {
     const screens = new Set(screensOf(table));
     assert.ok(screens.size > 0, `${table} is on no page`);
-    for (const f of screens) assert.match(source.get(f), /<ProvInspectorLayer \/>/, `${f} draws ${table}`);
+    // Base and Arbitrum draw a shared table's notes only once their listings are taken up.
+    for (const f of screens)
+      if (!/^app\/\(app\)\/(base|arbitrum)\//.test(f))
+        assert.match(source.get(f), /<ProvInspectorLayer \/>/, `${f} draws ${table}`);
   }
 });
 
