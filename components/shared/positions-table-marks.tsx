@@ -3,6 +3,7 @@
 
 import { Icon } from "@/components/icons/icon";
 import { LiquidatedBadge } from "@/components/shared/liquidated-badge";
+import { timesInWords } from "@/lib/shared/times-in-words";
 
 export const REDEMPTIONS = "Redemptions";
 export const count = (n: number) => n.toLocaleString("en-US");
@@ -13,10 +14,7 @@ export function Redemptions({ n }: { n: number | null | undefined }) {
   if (n == null) return "—";
   if (n === 0) return <span className="sr-only">None</span>;
   return (
-    <span
-      className="inline-flex items-center gap-1 text-caution-400"
-      title={`Redeemed against ${count(n)} time${n === 1 ? "" : "s"}`}
-    >
+    <span className="inline-flex items-center gap-1 text-caution-400" title={`Redeemed against ${timesInWords(n)}`}>
       <Icon name="triangle" size={12} />
       <span className="font-semibold">{count(n)}</span>
     </span>

@@ -14,6 +14,7 @@
 import { Icon } from "@/components/icons/icon";
 import { MountedAge } from "@/components/shared/mounted-age";
 import { RevealTip } from "@/components/shared/reveal-tip";
+import { timesInWords } from "@/lib/shared/times-in-words";
 import { LiquidatedBadge } from "@/components/shared/liquidated-badge";
 
 export interface PositionCardMetaProps {
@@ -139,7 +140,7 @@ export function PositionCardMeta({
       {showRedemption &&
         (() => {
           const n = redemptionCount as number;
-          const label = `Redeemed against ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`;
+          const label = `Redeemed against ${timesInWords(n)}`;
           return (
             <RevealTip tip={label} label={label} focusable className="text-caution-400 focus-ring rounded-sm">
               <Icon name="triangle" size={12} />

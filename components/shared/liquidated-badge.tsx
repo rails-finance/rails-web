@@ -11,10 +11,11 @@
 
 import { Icon } from "@/components/icons/icon";
 import { RevealTip } from "@/components/shared/reveal-tip";
+import { timesInWords } from "@/lib/shared/times-in-words";
 
 export function LiquidatedBadge({ count, rule }: { count?: number; rule?: string }) {
   const hasCount = typeof count === "number" && count > 0;
-  const base = hasCount ? `Liquidated ${count} time${count === 1 ? "" : "s"}` : "Liquidated at least once";
+  const base = hasCount ? `Liquidated ${timesInWords(count)}` : "Liquidated at least once";
   // `rule`: what the count counts, where the protocol's logs hold liquidations
   // that moved nothing (f(x)).
   const label = rule ? `${base}. ${rule}` : base;

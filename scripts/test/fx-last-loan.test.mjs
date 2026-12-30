@@ -30,7 +30,7 @@ test("liquidated, funded again and closed by its owner, a position ended closed"
   assert.deepEqual(s.lastLoan, { liquidations: 0, before: once });
   assert.equal(s.image, "Closed");
   // The count beside the outcome is the whole record's.
-  assert.match(s.card, /OutcomeClosed.*Liquidated 1 time/);
+  assert.match(s.card, /OutcomeClosed.*Liquidated once/);
   assert.match(
     s.says,
     /OutcomeClosed15 Jun 2025.*was closed on 15 Jun 2025, less than a day after its last loan was opened\./,

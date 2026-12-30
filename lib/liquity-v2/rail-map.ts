@@ -49,6 +49,7 @@ import type {
   RailWholeModel,
 } from "../shared/rail-map/types";
 import { mapExact, type MapReceipt } from "../shared/protocol-map/types";
+import { timesInWords } from "../shared/times-in-words.ts";
 import {
   railDecide,
   railGapLine,
@@ -1498,12 +1499,12 @@ const HIT_LANES: Record<string, { tone: RailLaneHit["tone"]; lanes: string[]; wo
   redeemed_against: {
     tone: "caution",
     lanes: ["lowest-rate", "from-redemptions"],
-    words: (n) => `Redeemed against ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`,
+    words: (n) => `Redeemed against ${timesInWords(n)}`,
   },
   liquidated: {
     tone: "critical",
     lanes: ["liquidations"],
-    words: (n) => `Liquidated ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`,
+    words: (n) => `Liquidated ${timesInWords(n)}`,
   },
 };
 
