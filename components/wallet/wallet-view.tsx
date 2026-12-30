@@ -328,11 +328,12 @@ function Trades({ address, cow }: { address: string; cow: Promise<CowRead> }) {
       <h2 id="wallet-trades" className={`${H2} mb-3`}>
         Trades
       </h2>
-      {/* One row on the house table's chrome (D1, D4, D5, D6). */}
+      {/* One row on the house table's chrome (D1, D4, D5, D6), its lead plain:
+          the tint marks a position, and trades are not one. */}
       <DataTable label="Trades" stacked rowHeight="one" tableClassName="text-sm">
         <DataTableBody>
           <DataTableRow href={cowHref(address)} data-wallet-trades-row="cow">
-            <DataTableLeadCell protocol="cow" protocolName={COW_TERMS.name} chain={COW_CHAIN} />
+            <DataTableLeadCell plain protocol="cow" protocolName={COW_TERMS.name} chain={COW_CHAIN} />
             <DataTableCell rowHeader className="whitespace-nowrap">
               <span className="flex items-center gap-2">
                 <DataTableLeadMark protocol="cow" chain={COW_CHAIN} />
