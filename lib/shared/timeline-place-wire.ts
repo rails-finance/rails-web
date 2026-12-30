@@ -145,7 +145,9 @@ export async function folderRefusal(response: Response): Promise<ProxyAnswer<nev
   const why = body?.code ? body : body?.details?.[0];
   // Asked to wait: no statement about the folder.
   const wait = retryAfterOf(response);
-  if (wait) return proxyFail(response.status, { error: "Busy" }, wait);
+  if (wait || response.status === 429) return proxyFail(response.status, { error: "Busy" }, wait);
+  // Nor is a fault of the server's.
+  if (response.status >= 500 && !why?.code) return proxyFail(response.status, { error: "Not read" });
   return proxyFail(response.status, {
     error: "Not found",
     code: why?.code ?? "UNKNOWN_FOLDER",

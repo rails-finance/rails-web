@@ -127,6 +127,9 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   asked: [] as Asked[],
   /** Every other read the page made. */
   refused: [] as string[],
+  /** The first place whose events are not here, or what is `within` it. */
+  part: (within = "") =>
+    document.querySelector(["failed", "waiting", "later"].map((s) => `[data-group-page="${s}"]${within}`).join()),
   /** Set, the next page read fails. */
   fail: false,
   id: (k: number) => member(k).id,
@@ -162,6 +165,93 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       await new Promise((r) => setTimeout(r, 50));
     }
     return asked;
+  },
+  /** Two groups asked for at once, the first slow: the reads made and why
+   *  each is out once both have said so, once the first has ended, and once the
+   *  second has been out as long. */
+  async slowTurn() {
+    const asked: string[] = [];
+    const answers: (() => void)[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const folders = ["a", "b"].map((id) => ({ ...folderOf([member(1), member(2)]), responseId: id as never }));
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = async ({ folder }: { folder?: string }) => {
+      asked.push(folder!);
+      await new Promise<void>((go) => answers.push(go));
+      return { events: [], folder: folders[0] } as never;
+    };
+    flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip: "t", children: h(Row) } as never)));
+    for (const f of folders) api!.open(f);
+    const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const why = (id: string) => api!.stateOf(id as never)?.wait?.why ?? null;
+    await rest(700);
+    const slow = { asked: [...asked], a: why("a"), b: why("b") };
+    answers.shift()!();
+    await rest(200);
+    const begun = { asked: [...asked], b: why("b") };
+    await rest(600);
+    return { slow, begun, then: why("b") };
+  },
+  /** Reads out as the history changes, and as the page is left: those stopped. */
+  async stops() {
+    const stopped: string[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const group = { ...folderOf([member(1), member(2)]), responseId: "a" as never };
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = ({ folder, event, signal }: { folder?: string; event?: string; signal?: AbortSignal }) =>
+      new Promise<never>(() => signal?.addEventListener("abort", () => stopped.push(folder ?? event!)));
+    const draw = (tip: string | null) =>
+      flushSync(() => root.render(tip && h(FolderMembersProvider, { readMembers, tip, children: h(Row) } as never)));
+    const rest = () => new Promise((r) => setTimeout(r, 50));
+    draw("one");
+    api!.open(group);
+    await rest();
+    draw("two");
+    await rest();
+    const changed = [...stopped];
+    void api!.resolveEventKey("e");
+    await rest();
+    draw("three");
+    await rest();
+    const linked = [...stopped];
+    draw(null);
+    await rest();
+    return { changed, linked, left: stopped };
+  },
+  /** A link's event asked for as the history changes: the folder it is given, and
+   *  what is held of the one the old history had. `wait`, the server has asked
+   *  for one when it changes. */
+  async linkMoves(wait: boolean) {
+    const answers: ((id: string) => void)[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    const readMembers = ({ asking }: { asking?: { onWait?: (until: number) => void } }) =>
+      new Promise((go) => {
+        if (wait) asking?.onWait?.(Date.now() + 60_000);
+        answers.push((id) =>
+          go({ events: [], folder: { ...folderOf([member(1), member(2)]), responseId: id as never } }),
+        );
+      });
+    const draw = (tip: string) =>
+      flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip, children: h(Row) } as never)));
+    const rest = () => new Promise((r) => setTimeout(r, 50));
+    draw("one");
+    let got: string | null | undefined;
+    void api!.resolveEventKey("e").then((id) => (got = id));
+    await rest();
+    draw("two");
+    answers[0]("old");
+    await rest();
+    const early = got ?? null;
+    answers[1]?.("new");
+    await rest();
+    if (wait) await api!.resolveEventKey("e");
+    const said = { got: got ?? null, unread: api!.eventUnread("e"), old: api!.stateOf("old" as never)?.status ?? null };
+    root.render(null);
+    return { asked: answers.length, early, ...said };
   },
   /** Three groups asked for at once, the second left before its turn and asked
    *  for again: the order they were read in, and the most read at one time. */
@@ -218,7 +308,15 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   mount(count: number, paged: boolean, query = "", foot = false, loose = false, odd = false) {
     const t = (
       window as unknown as {
-        t: { asked: Asked[]; refused: string[]; fail: boolean; hang: boolean; held: (() => void)[] };
+        t: {
+          asked: Asked[];
+          refused: string[];
+          fail: boolean;
+          hang: boolean;
+          held: (() => void)[];
+          /** Set, a group's read is answered 429 with this wait, in seconds. */
+          busy?: number;
+        };
       }
     ).t;
     atFoot = foot ? count : 0;
@@ -255,6 +353,8 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       const ask = { folder: q.get("folder"), event: q.get("event"), cursor: q.get("cursor"), newer: q.has("newer") };
       t.asked.push(ask);
       if (t.hang) await new Promise<void>((go) => t.held.push(go));
+      if (t.busy != null)
+        return new Response('{"error":"Busy"}', { status: 429, headers: { "Retry-After": String(t.busy) } });
       if (t.fail) {
         t.fail = false;
         return new Response("{}", { status: 500 });

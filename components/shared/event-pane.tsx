@@ -30,6 +30,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { WaitLine } from "@/components/shared/ask-again";
 import { TryAgain } from "@/components/shared/try-again";
 import {
   FLOWS_PARTS,
@@ -594,8 +595,20 @@ export function PaneSplit({
 const BEFORE_LIST = {
   earlier: "This date is earlier than the events in the list.",
   reading: "Loading this date's events…",
-  failed: "This date's events did not load.",
+  failed: "This date's events are not loaded.",
 };
+
+/** Why a tab stands empty, and what reads its part again. */
+export function WhyNone({ why, again, wait }: PaneWhy) {
+  if (!again) return why;
+  return wait ? (
+    <WaitLine wait={wait} ask={again}>
+      {why}
+    </WaitLine>
+  ) : (
+    <TryAgain ask={again}>{why}</TryAgain>
+  );
+}
 
 /** The tabs the position has parts for. */
 function usePaneTabs(map: ReactNode, activity: PaneActivity | undefined) {
@@ -647,7 +660,7 @@ function useFiguresCard(pane: EventPane) {
     return (
       none && (
         <p className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`} data-pane-none="">
-          {none.again ? <TryAgain ask={none.again}>{none.why}</TryAgain> : none.why}
+          <WhyNone {...none} />
         </p>
       )
     );

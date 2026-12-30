@@ -88,7 +88,8 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
         list: list != null,
         drawn: Number(list?.dataset.groupMembersDrawn ?? 0),
         of: Number(list?.dataset.groupMembers ?? 0),
-        reading: parts.some((p) => p.dataset.groupPage === "reading"),
+        reading: parts.some((p) => ["reading", "waiting"].includes(p.dataset.groupPage)),
+        later: parts.some((p) => p.dataset.groupPage === "later"),
         failed: parts.some((p) => p.dataset.groupPage === "failed"),
         // A group that is no row of its own reads its events near the window.
         first: parts.some((p) => p.dataset.groupPage === "idle" && p.dataset.groupPageLeft == null),
@@ -112,6 +113,7 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
   }
   if (!held.list) await no("draws no list of members");
   if (held.reading || held.first) await no("is still reading its members");
+  if (held.later) await no("did not load its members, the server having asked for a wait");
   if (held.failed) await no("did not load its members");
   if (held.left > 0 && !enough) await no(`has ${held.left} members not read`);
   const whole = ({ drawn, of }) => drawn >= of;

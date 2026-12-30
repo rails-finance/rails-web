@@ -21,6 +21,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { pausedChainOfPath } from "@/lib/shared/chain-pause";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
 import { explorerName, isLaunchedChain, protocolForPathname } from "@/lib/shared/protocols";
 import { RAILS_X_AT, RAILS_X_URL } from "@/lib/shared/social";
@@ -35,8 +36,11 @@ function coverageChain(pathname: string | null): ChainId | undefined {
 }
 
 /** What this route's strip is about, or undefined when the route is launched
- *  and there is no strip to draw. */
+ *  and there is no strip to draw. A paused chain's page says it is paused, and
+ *  has none: the server knows it by another path than the browser's
+ *  (lib/shared/chain-pause.ts), and both must draw the same. */
 export function unlaunchedSubject(pathname: string | null): { subject: string } | undefined {
+  if (pathname && pausedChainOfPath(pathname)) return undefined;
   const entry = protocolForPathname(pathname);
   // A closed explorer off the lists is finished; its line says it closed.
   if (entry) return entry.unlaunched && !entry.lifecycle ? { subject: explorerName(entry) } : undefined;

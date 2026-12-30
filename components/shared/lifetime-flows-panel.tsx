@@ -34,6 +34,8 @@ import {
   LifetimeFlowsSkeleton,
   LifetimeFlowsWaiting,
 } from "@/components/shared/lifetime-flows-skeleton";
+import { WaitLine } from "@/components/shared/ask-again";
+import type { ReadWait } from "@/lib/shared/read-wait";
 import { TryAgain } from "@/components/shared/try-again";
 import { useLifeCount } from "@/lib/shared/life-count-store";
 import { useSkeletonSizes } from "@/hooks/useSkeletonSizes";
@@ -74,6 +76,8 @@ export interface StandingAsk {
   read: "idle" | "reading" | "failed" | "done";
   /** Starts the read: on the first opening, and on "Try again". */
   ask: () => void;
+  /** Why it is "failed", where its answer is still to come. */
+  wait?: ReadWait;
 }
 
 export interface LifetimeFlowsPanelProps {
@@ -84,6 +88,8 @@ export interface LifetimeFlowsPanelProps {
   read: FlowsRead;
   /** Reads it again where it failed; the Chart tab offers it. */
   again?: () => void;
+  /** Why it is "failed", where its answer is still to come. */
+  wait?: ReadWait;
   /** What a failed read did not get, where it is not the history: "the
    *  collateral's prices were". */
   unread?: string;
@@ -139,10 +145,14 @@ export interface LifetimeFlowsPanelProps {
 }
 
 /** What the opened Explanation says until its read is in. */
-export function StandingWait({ read, ask }: StandingAsk) {
+export function StandingWait({ read, ask, wait }: StandingAsk) {
   return (
     <div className="text-rb-500" data-standing-read={read}>
-      {read === "failed" ? (
+      {read === "failed" && wait ? (
+        <WaitLine wait={wait} ask={ask}>
+          The position’s summary is not read yet.
+        </WaitLine>
+      ) : read === "failed" ? (
         <TryAgain ask={ask}>The position’s summary did not load.</TryAgain>
       ) : (
         <span role="status">Reading the position’s summary…</span>
@@ -240,6 +250,7 @@ export function LifetimeFlowsPanel({
   scrubber,
   read,
   again,
+  wait,
   unread: unreadWhat,
   noReload = false,
   undrawn,
@@ -316,8 +327,8 @@ export function LifetimeFlowsPanel({
         : LIFE_PARTS[life];
   const retry = read === "failed" ? again : undefined;
   const parts = useMemo<PaneParts>(
-    () => (fault ? faultParts(fault) : retry ? withRetry(stands, retry, unreadWhat) : stands),
-    [fault, stands, retry, unreadWhat],
+    () => (fault ? faultParts(fault) : retry ? withRetry(stands, retry, unreadWhat, wait) : stands),
+    [fault, stands, retry, unreadWhat, wait],
   );
   useLayoutEffect(() => {
     pane?.set({ parts });

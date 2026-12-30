@@ -5,7 +5,8 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { rankRows, type PlaceAnswer, type PlaceAsk, type PlaceRow } from "@/lib/shared/timeline-place";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { fromTimelineWire, type WireTimeline } from "@/lib/shared/timeline-wire";
-import { fetchPatiently } from "@/lib/api/fetch-patiently";
+import { fetchPatiently, laterOf, TRIES } from "@/lib/api/fetch-patiently";
+import type { ReadTerms } from "@/lib/shared/waited-read";
 import { settleFetchMark } from "@/lib/perf/settle-marks";
 
 /** The answer as it travels: the events flat, and what puts them back among
@@ -93,7 +94,6 @@ const CHANGED = "HISTORY_CHANGED";
  *  filter, so asking again cannot answer. */
 export const HISTORY_TOO_LONG = "HISTORY_TOO_LONG";
 export class HistoryTooLong extends Error {}
-const WAIT_MS = 15_000;
 
 /** The answer as it travels, or null where the history does not hold the event
  *  asked for. */
@@ -101,29 +101,30 @@ async function readPlaceWire(
   path: string,
   params: Record<string, string>,
   ask: PlaceAsk,
-  signal?: AbortSignal,
+  { signal, asking }: Partial<ReadTerms> = {},
   again = true,
 ): Promise<TimelinePlaceResult | null> {
+  let left = asking?.tries ?? TRIES;
   const qs = new URLSearchParams(params);
   for (const [k, v] of Object.entries(ask)) qs.set(k, String(v));
   const done = settleFetchMark("timeline-place");
   try {
-    const res = await fetchPatiently(() => {
-      const late = AbortSignal.timeout(WAIT_MS);
-      return fetch(`${path}?${qs.toString()}`, {
-        cache: "no-store",
-        signal: signal ? AbortSignal.any([signal, late]) : late,
-      });
-    }, signal);
+    const res = await fetchPatiently(() => fetch(`${path}?${qs.toString()}`, { cache: "no-store", signal }), signal, {
+      ...asking,
+      onAsk: () => (left--, asking?.onAsk?.()),
+    });
     if (res.ok) {
       const got = (await res.json()) as WireTimeline<TimelinePlaceResult>;
       done(true);
       return fromTimelineWire<TimelinePlaceResult>(got);
     }
+    const later = laterOf(res);
+    if (later) throw later;
     const { code } = ((await res.json().catch(() => null)) ?? {}) as { code?: string };
     done(false);
     if (code === "UNKNOWN_EVENT") return null;
-    if (code === CHANGED && again) return readPlaceWire(path, params, ask, signal, false);
+    if (code === CHANGED && again && left > 0)
+      return await readPlaceWire(path, params, ask, { signal, asking: { ...asking, tries: left } }, false);
     if (code === HISTORY_TOO_LONG) throw new HistoryTooLong("fetchTimelinePlace: the history is too long");
     throw new Error(`fetchTimelinePlace failed: ${res.status} ${code ?? res.statusText}`);
   } catch (err) {
@@ -140,10 +141,10 @@ export async function fetchTimelinePlace(
   params: Record<string, string>,
   ask: PlaceAsk,
   filter: PlaceFilter | null = null,
-  signal?: AbortSignal,
+  terms?: Partial<ReadTerms>,
 ): Promise<PlaceAnswer<BaseActivityEvent> | null> {
   const asked = filter ? { ...params, ...filterParams(filter), days: "1" } : params;
-  const got = await readPlaceWire(path, asked, ask, signal);
+  const got = await readPlaceWire(path, asked, ask, terms);
   return got && placeAnswerOf(got);
 }
 
@@ -153,12 +154,15 @@ export async function fetchPlaceCounts(
   path: string,
   params: Record<string, string>,
   dates: [number, number] | null,
+  terms?: Partial<ReadTerms>,
 ): Promise<PlaceCount[] | null> {
   const filter = { hideActions: [], hideAssets: [], dates };
   const ask = { ordinal: 1, older: 0, newer: 0 };
-  const got = await readPlaceWire(path, { ...params, ...filterParams(filter), counts: "1" }, ask).catch((err) => {
-    if (err instanceof HistoryTooLong) return null;
-    throw err;
-  });
+  const got = await readPlaceWire(path, { ...params, ...filterParams(filter), counts: "1" }, ask, terms).catch(
+    (err) => {
+      if (err instanceof HistoryTooLong) return null;
+      throw err;
+    },
+  );
   return got?.counts ?? null;
 }
