@@ -116,6 +116,11 @@ export const formatTinyNonZero = (value: number): string => {
   return numberText(value, { maximumSignificantDigits: 3 });
 };
 
+/** `text`, or the digits of a non-zero amount under 0.01, which fewer places
+ *  would print as 0 or as one digit. */
+export const orTiny = (value: number, text: string): string =>
+  value !== 0 && Math.abs(value) < 0.01 ? formatTinyNonZero(value) : text;
+
 /** Whether a formatted amount is a floor ("<0.000001", "<0.01") standing in
  *  for a figure too small to state, so its exact value needs a tooltip. */
 export const isFloorText = (text: string): boolean => /^[+\-\u2212]?\s*</.test(text.trim());

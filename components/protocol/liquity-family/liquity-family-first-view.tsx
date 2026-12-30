@@ -56,7 +56,7 @@ import {
   troveRedemptionDebtProvFor,
   troveRedemptionsProvFor,
 } from "@/lib/liquity/economics-provenance";
-import { formatExact, numberText } from "@/lib/utils/format";
+import { formatExact, numberText, orTiny } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 
 // check:prov reads this.
@@ -252,7 +252,7 @@ const endOf = (life: FamilyLife) => life.liquidated?.event ?? life.emptied ?? li
 
 const coordsOf = (e: LiquityFlowEvent) => ({ txHash: e.tx, blockNumber: e.block });
 
-const amount = (v: number) => numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 });
+const amount = (v: number) => orTiny(v, numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 }));
 
 /** A closed Trove's four lifetime figures: its last
  *  rate (Liquity V1: none, so its redemptions lead), its redemptions or

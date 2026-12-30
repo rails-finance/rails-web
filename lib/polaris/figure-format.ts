@@ -1,15 +1,12 @@
 // pETH at four decimals on the Polaris row head, spine flank, T2 sheet and card
 // headline: a pETH is worth thousands of USDp, so the house three decimals
-// leave several USDp of collateral unstated. A magnitude too small for four
-// decimals keeps formatNumber's non-zero rule.
+// leave several USDp of collateral unstated. Under 0.01 it has
+// formatNumber's three significant digits.
 
 import { fmtSpine } from "@/lib/shared/spine-format";
-import { formatNumber, numberText } from "@/lib/utils/format";
+import { numberText, orTiny } from "@/lib/utils/format";
 
-export const formatPeth = (value: number): string => {
-  const s = numberText(value, { maximumFractionDigits: 4 });
-  return value !== 0 && parseFloat(s.replace(/,/g, "")) === 0 ? formatNumber(value) : s;
-};
+export const formatPeth = (value: number): string => orTiny(value, numberText(value, { maximumFractionDigits: 4 }));
 
 /** The spine's words for an amount under four decimals: its digits would push
  *  the row's words off their column, and the row's sheet states them. */

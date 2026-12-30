@@ -499,7 +499,11 @@ export function useMakerSheet(
         change:
           roomAfter != null && roomBefore != null
             ? {
-                text: changeText(roomAfter - roomBefore, (a) => `${fmtDai(a)} ${debtSym}`),
+                // Two floats' difference is no change under a millionth.
+                text: changeText(
+                  Math.abs(roomAfter - roomBefore) < 1e-6 ? 0 : roomAfter - roomBefore,
+                  (a) => `${fmtDai(a)} ${debtSym}`,
+                ),
                 info: eventChangeProv(
                   `${debtSym} the collateral allows, change over this event`,
                   `${fmtDai(roomAfter)} ${debtSym}`,

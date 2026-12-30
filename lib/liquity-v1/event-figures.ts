@@ -3,7 +3,7 @@
 // four agree to the figure.
 //
 // Display: a before and an after are formatted from the captured decimal
-// strings at fixed places (ETH 4, LUSD 2), so the before on one card equals the
+// strings at fixed places (ETH 4, LUSD 2; three significant digits under 0.01), so the before on one card equals the
 // after on the card below it. The float `after − change` the shared grid used
 // to draw (90,650.00000000001) never reaches a V1 card.
 //
@@ -18,7 +18,15 @@
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
 import { LIQUIDATION_LEFT_WORDS, LIQUIDATION_SURPLUS_WORD } from "@/lib/shared/trove-liquidation";
-import { decimalDiv, decimalSub, exactAbs, formatExact, formatUnitsExact, numberText } from "@/lib/utils/format";
+import {
+  decimalDiv,
+  decimalSub,
+  exactAbs,
+  formatExact,
+  formatUnitsExact,
+  numberText,
+  orTiny,
+} from "@/lib/utils/format";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
 export const LIQUITY_V1_RESERVE = 200;
@@ -39,8 +47,9 @@ const num = (s?: string | null): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-export const fmtEth = (n: number): string => numberText(n, { minimumFractionDigits: 0, maximumFractionDigits: 4 });
-export const fmtLusd = (n: number): string => numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const fmtEth = (n: number): string => orTiny(n, numberText(n, { maximumFractionDigits: 4 }));
+export const fmtLusd = (n: number): string =>
+  orTiny(n, numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 export const fmtUsd = (n: number): string =>
   `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const fmtUsdSigned = (n: number): string => `${n >= 0 ? "+" : "−"}${fmtUsd(Math.abs(n))}`;

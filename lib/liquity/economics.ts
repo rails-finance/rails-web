@@ -248,7 +248,7 @@ export function calculateEconomicsFromEvents(
       lastActivityAt: latest.timestamp,
       latestState: ctx.stateAfter,
       status:
-        ctx.stateAfter.debt === 0 && ctx.stateAfter.coll === 0
+        exactDebtAfter(ctx) === 0 && exactCollAfter(ctx) === 0
           ? "closed"
           : ctx.operation === "liquidate"
             ? "liquidated"

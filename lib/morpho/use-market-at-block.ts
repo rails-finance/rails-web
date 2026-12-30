@@ -7,7 +7,7 @@ import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-pos
 import { blockTimeText } from "@/lib/morpho/oracle-age";
 import { fmtMorphoAmount } from "@/lib/morpho/figure-format";
 import { morphoLiqPrice } from "@/lib/morpho/flows-health";
-import { numberText } from "@/lib/utils/format";
+import { numberText, orTiny } from "@/lib/utils/format";
 
 export { fmtMorphoAmount };
 
@@ -25,7 +25,7 @@ export function fmtMorphoPart(n: number | string, total: number | string): strin
   const t = Math.abs(Number(total));
   const v = Number(n);
   if (Number.isFinite(t) && t >= 1 && Number.isFinite(v))
-    return numberText(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return orTiny(v, numberText(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   return fmtMorphoAmount(n);
 }
 

@@ -25,7 +25,12 @@ import {
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
-import { exactDebtChange } from "@/lib/liquity/utils/interest-calculator";
+import {
+  exactCollRedist,
+  exactDebtAfter,
+  exactDebtChange,
+  exactDebtRedist,
+} from "@/lib/liquity/utils/interest-calculator";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
 import { L1_WORDS, L2_WORDS, troveWords } from "@/lib/liquity/event-templates";
 import { LinkedAddress } from "@/components/shared/linked-address";
@@ -79,7 +84,6 @@ const tmContractOf = (addr?: string) => ({ name: "TroveManager", address: addr }
 
 // The grid's formats live in lib/liquity/figure-format.ts, shared with the T3
 // explanation so an echoed figure reads the same in both.
-const toLocaleStringHelper = fmtDebt;
 const formatColl = fmtColl;
 const formatUsd = fmtUsdWhole;
 
@@ -187,8 +191,8 @@ export function useLiquityCells({
       : [];
   const opCollChange = troveOperation ? Math.abs(troveOperation.collChangeFromOperation) : 0;
   const opDebtChange = troveOperation ? Math.abs(troveOperation.debtChangeFromOperation) : 0;
-  const redistributed = Math.max(0, troveOperation?.debtIncreaseFromRedist ?? 0);
-  const waitingColl = isLiquidation ? Math.max(0, troveOperation?.collIncreaseFromRedist ?? 0) : 0;
+  const redistributed = Math.max(0, exactDebtRedist(ctx));
+  const waitingColl = isLiquidation ? Math.max(0, exactCollRedist(ctx)) : 0;
   const isCloseRecon = isClose && !!troveOperation && stateBefore.debt === 0 && stateBefore.coll === 0;
 
   // The collateral's delta toggle's `after − before` figure usually IS the
@@ -374,13 +378,13 @@ export function useLiquityCells({
           inputs: [
             {
               label: "debt after",
-              value: `${toLocaleStringHelper(l2.debt.after)} ${debtSym}`,
+              value: `${fmtDebt(l2.debt.after)} ${debtSym}`,
               kind: "chain",
               note: "this event",
             },
             {
               label: "operation",
-              value: `${toLocaleStringHelper(opDebtChange)} ${debtSym}`,
+              value: `${fmtDebt(opDebtChange)} ${debtSym}`,
               kind: "chain",
               note: "operation Δ",
             },
@@ -394,7 +398,7 @@ export function useLiquityCells({
               ? [
                   {
                     label: "redistributed debt",
-                    value: `${toLocaleStringHelper(redistributed)} ${debtSym}`,
+                    value: `${fmtDebt(redistributed)} ${debtSym}`,
                     kind: "chain" as const,
                     note: "TroveOperation · _debtIncreaseFromRedist",
                   },
@@ -476,12 +480,12 @@ export function useLiquityCells({
     inputs: [
       {
         label: "collateral",
-        value: `${toLocaleStringHelper(stateAfter.coll)} ${collSym}`,
+        value: `${fmtColl(stateAfter.coll)} ${collSym}`,
         kind: "chain",
         note: "after",
       },
       ...priceInput,
-      { label: "debt", value: `${toLocaleStringHelper(stateAfter.debt)} ${debtSym}`, kind: "chain", note: "after" },
+      { label: "debt", value: `${fmtDebt(exactDebtAfter(ctx))} ${debtSym}`, kind: "chain", note: "after" },
     ],
   };
   const crBeforeProv: Provenance = {
@@ -491,9 +495,9 @@ export function useLiquityCells({
       "LTV before this event. The debt before this event divided by the collateral's dollar value, both at Liquity's price for this event's block, so the change from before to after is the event's alone.",
     formula: "debt ÷ (collateral × price) × 100",
     inputs: [
-      { label: "collateral", value: `${toLocaleStringHelper(beforeColl)} ${collSym}`, kind: "chain", note: "before" },
+      { label: "collateral", value: `${fmtColl(beforeColl)} ${collSym}`, kind: "chain", note: "before" },
       ...priceInput,
-      { label: "debt", value: `${toLocaleStringHelper(beforeDebt)} ${debtSym}`, kind: "chain", note: "before" },
+      { label: "debt", value: `${fmtDebt(beforeDebt)} ${debtSym}`, kind: "chain", note: "before" },
     ],
   };
   // The terms the accrual and the event's move are each the rest of.
@@ -623,7 +627,7 @@ export function useLiquityCells({
       inputs: [
         {
           label: "debt",
-          value: `${toLocaleStringHelper(stateAfter.debt)} ${debtSym}`,
+          value: `${fmtDebt(exactDebtAfter(ctx))} ${debtSym}`,
           kind: "chain",
           note: "after",
         },
@@ -664,7 +668,7 @@ export function useLiquityCells({
                     content: (
                       <>
                         {yearlyWords[0]}
-                        <Prov info={yearlyProv("interest", rateAfter)}>{toLocaleStringHelper(yearlyCost)}</Prov>
+                        <Prov info={yearlyProv("interest", rateAfter)}>{fmtDebt(yearlyCost)}</Prov>
                         {yearlyWords[1]}
                         {batched && !batchFee ? L2_WORDS.excl_fee : null}
                       </>
@@ -685,7 +689,7 @@ export function useLiquityCells({
                           <>{fmtRateNum(batchFee.fee)}%</>
                         )}
                         {feeWords[1]}
-                        <Prov info={yearlyProv("fee", batchFee.fee)}>{toLocaleStringHelper(yearlyFee)}</Prov>
+                        <Prov info={yearlyProv("fee", batchFee.fee)}>{fmtDebt(yearlyFee)}</Prov>
                         {feeWords[2]}
                       </>
                     ),
@@ -767,7 +771,7 @@ export function useLiquityCells({
   // event in the ledger, named under the figures; where the accrual is the
   // whole move, "+8,580.12 interest = 667,073.79".
   const { after: debtAfter, upfrontFee, accrued, accrualMove, accrualShown } = l2.debt;
-  const debtChanged = toLocaleStringHelper(beforeDebt) !== toLocaleStringHelper(debtAfter);
+  const debtChanged = fmtDebt(beforeDebt) !== fmtDebt(debtAfter);
   const debtShowBefore = isClose ? debtChanged : beforeDebt !== 0 && debtChanged;
   const noun = accrualNoun(accrual);
   const moveWords = wordsAround(L2_WORDS.accrual_move, ["accrued_total"], { accrual_noun: noun });
@@ -790,12 +794,10 @@ export function useLiquityCells({
         </>
       ) : undefined,
       before:
-        !accrualMove && debtShowBefore
-          ? fig(toLocaleStringHelper(beforeDebt), debtBeforeProv, undefined, beforeDebt)
-          : undefined,
+        !accrualMove && debtShowBefore ? fig(fmtDebt(beforeDebt), debtBeforeProv, undefined, beforeDebt) : undefined,
       ...(isClose
         ? { closed: L2_WORDS.closed }
-        : { after: fig(toLocaleStringHelper(debtAfter), debtAfterProv, undefined, debtAfter) }),
+        : { after: fig(fmtDebt(debtAfter), debtAfterProv, undefined, debtAfter) }),
       icon: debtSym,
     },
     usd: debtUsdOn
@@ -819,7 +821,7 @@ export function useLiquityCells({
                     <span>
                       {feeWords[0]}
                       <P info={feeP?.info} value={feeP?.value}>
-                        {toLocaleStringHelper(upfrontFee)}
+                        {fmtDebt(upfrontFee)}
                       </P>
                       {feeWords[1]}
                     </span>
@@ -846,7 +848,7 @@ export function useLiquityCells({
   const beforeDisp = mode === "ltv" ? 10000 / beforeCollRatio : beforeCollRatio;
   const afterDisp = mode === "ltv" ? 10000 / afterCollRatio : afterCollRatio;
   const ratioDelta = afterDisp - beforeDisp;
-  const ratioCanToggle = !isClose && stateAfter.debt !== 0 && isFinite(afterDisp);
+  const ratioCanToggle = !isClose && exactDebtAfter(ctx) !== 0 && isFinite(afterDisp);
   const ratioDeltaProv: Provenance = {
     kind: "derived",
     words: V2_EVENT_NOTES.changeAtPrice,
@@ -872,7 +874,7 @@ export function useLiquityCells({
           : undefined,
       ...(isClose
         ? { closed: L2_WORDS.closed }
-        : stateAfter.debt === 0
+        : exactDebtAfter(ctx) === 0
           ? { none: "—" }
           : {
               after: fig(formatRatio(afterCollRatio, mode, 2), crAfterProv),
@@ -907,7 +909,7 @@ export function useLiquityCells({
     // The sheet's event row states the operation's move alone, beside its
     // Redistribution row: where the touch applied one, its receipt is the log's
     // _collChangeFromOperation; elsewhere the two agree and it is the head's.
-    const sheetCollCp = collCpOf(ctx, coords, { actOnly: (op?.collIncreaseFromRedist ?? 0) !== 0 });
+    const sheetCollCp = collCpOf(ctx, coords, { actOnly: exactCollRedist(ctx) !== 0 });
     const sheetDebtCp = debtChangeProv(ctx, coords);
     const debtMoveProv: Provenance = {
       kind: "derived",
@@ -951,7 +953,7 @@ export function useLiquityCells({
       summary: `Debt (${debtSym}) immediately before this event. The debt the Trove's previous event recorded plus the ${accrualNoun(accrual)} accrued since.`,
       formula: "debt at the previous event + accrual",
       inputs: [
-        { label: "debt at the previous event", value: `${toLocaleStringHelper(beforeDebt)} ${debtSym}`, kind: "chain" },
+        { label: "debt at the previous event", value: `${fmtDebt(beforeDebt)} ${debtSym}`, kind: "chain" },
         {
           label: "accrual",
           value: `${fmtAccrued(accrual.total)} ${debtSym}`,
@@ -991,7 +993,7 @@ export function useLiquityCells({
     // Collateral: what the previous event left at its price, the price's move
     // since, the balance before this event at this block's price, the event's
     // move (and any redistribution it applied), the balance after.
-    const redistColl = op?.collIncreaseFromRedist ?? 0;
+    const redistColl = exactCollRedist(ctx);
     const opColl = collAfter - beforeColl - redistColl;
     // The sheet's dollars add up to the cent (lib/liquity/sheet-usd.ts).
     const sheetUsdOf = collSheetUsd({
@@ -1201,7 +1203,7 @@ export function useLiquityCells({
     // upfront fee and any redistributed debt, the debt after, all at $1 face.
     const accrualTotal = accrual.total;
     const debtBeforeEvent = beforeDebt + accrualTotal;
-    const redistDebt = op?.debtIncreaseFromRedist ?? 0;
+    const redistDebt = exactDebtRedist(ctx);
     const opDebt = debtAfter - debtBeforeEvent - upfrontFee - redistDebt;
     // The dollars of the event's rows, the accrual and the debt before at the $1 face, each under a receipt in dollars
     // (the forks' sheet does the same).
@@ -1233,7 +1235,7 @@ export function useLiquityCells({
       kind: "derived",
     });
     const debtRows: SheetRow[] = [];
-    const debtFig = (n: number) => signed(n, toLocaleStringHelper(Math.abs(n)));
+    const debtFig = (n: number) => signed(n, fmtDebt(Math.abs(n)));
     if (Math.abs(opDebt) >= DUST_DEBT)
       debtRows.push({
         key: "event",
@@ -1254,7 +1256,7 @@ export function useLiquityCells({
       debtRows.push({
         key: "upfront-fee",
         label: L2_WORDS.sheet_upfront_fee,
-        amount: { text: toLocaleStringHelper(upfrontFee), symbol: debtSym, info: feeP?.info, value: feeP?.value },
+        amount: { text: fmtDebt(upfrontFee), symbol: debtSym, info: feeP?.info, value: feeP?.value },
         usd: {
           ...faceParts(upfrontFee),
           info: faceUsdOf(`Upfront Borrowing Fee (${debtSym}) added to the debt by this event`, upfrontFee, {
@@ -1282,7 +1284,7 @@ export function useLiquityCells({
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: toLocaleStringHelper(beforeDebt), symbol: debtSym, info: debtBeforeProv },
+        amount: { text: fmtDebt(beforeDebt), symbol: debtSym, info: debtBeforeProv },
         usd: { ...faceParts(beforeDebt), info: debtFaceProv(debtSym, beforeDebt, "before", boldLine) },
         tip: TIP.debtLast,
       });
@@ -1328,7 +1330,7 @@ export function useLiquityCells({
           ? {
               key: "before",
               label: SHEET_WORDS.before,
-              amount: { text: toLocaleStringHelper(debtBeforeEvent), symbol: debtSym, info: debtBeforeEventProv },
+              amount: { text: fmtDebt(debtBeforeEvent), symbol: debtSym, info: debtBeforeEventProv },
               usd: { ...faceParts(debtBeforeEvent), info: debtBeforeEventUsdProv },
               tip: TIP.debtBefore,
             }
@@ -1339,7 +1341,7 @@ export function useLiquityCells({
         cents: faceParts(debtAfter).cents,
         info: debtFaceProv(debtSym, debtAfter, "after", boldLine),
       },
-      totalAmount: { text: toLocaleStringHelper(debtAfter), symbol: debtSym, info: debtAfterProv },
+      totalAmount: { text: fmtDebt(debtAfter), symbol: debtSym, info: debtAfterProv },
       totalTip: TIP.debtTotal,
       untouched: debtUntouched,
     };
@@ -1351,7 +1353,7 @@ export function useLiquityCells({
     const prevAfter = prevCtx?.stateAfter;
     const prevCr = prevAfter && prevAfter.collateralRatio > 0 && prevAfter.debt > 0 ? prevAfter.collateralRatio : null;
     const disp = (cr: number) => 10000 / cr;
-    const open = !isClose && stateAfter.debt > 0;
+    const open = !isClose && exactDebtAfter(ctx) > 0;
     const pts = (a: number) => `${a.toFixed(2)} pts`;
     const sinceProv = (what: string, after: string, before: string): Provenance => ({
       kind: "derived",
@@ -1373,7 +1375,7 @@ export function useLiquityCells({
       summary: `The ${collSym} price at which this Trove's LTV reaches the branch's Max LTV${safety.mcr > 0 ? `, ${fmtLtv(100 / safety.mcr, 2)}` : ""}. The debt divided by the collateral times the Max LTV, after this event.`,
       formula: LTV_LIQUIDATION_PRICE_FORMULA,
       inputs: [
-        { label: "debt", value: `${toLocaleStringHelper(stateAfter.debt)} ${debtSym}`, kind: "chain", note: "after" },
+        { label: "debt", value: `${fmtDebt(exactDebtAfter(ctx))} ${debtSym}`, kind: "chain", note: "after" },
         { label: "collateral", value: `${formatColl(collAfter)} ${collSym}`, kind: "chain", note: "after" },
         maxLtvInput(collSym),
         mcrInput(collSym),
@@ -1385,7 +1387,7 @@ export function useLiquityCells({
         label: L2_WORDS.ltv,
         value: isClose
           ? { none: L2_WORDS.closed }
-          : stateAfter.debt === 0
+          : exactDebtAfter(ctx) === 0
             ? { none: "—" }
             : { text: formatRatio(afterCollRatio, mode, 2), info: crAfterProv },
         tone: open ? crColor(afterCollRatio, ctx.collateralType) : undefined,

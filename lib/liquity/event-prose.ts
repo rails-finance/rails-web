@@ -31,7 +31,14 @@ import { fmtColl, fmtDebt, fmtRateChange, fmtRateNum, fmtUsdWhole } from "@/lib/
 import { ledgerFigure } from "@/lib/shared/coll-figure";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import { liquityBeforeAmounts, liquityEventSafety, liquityWaitingAtLiquidation } from "@/lib/liquity/event-safety";
-import { exactCollAfter, exactCollBefore, exactDebtAfter } from "@/lib/liquity/utils/interest-calculator";
+import {
+  exactCollAfter,
+  exactCollBefore,
+  exactCollRedist,
+  exactDebtAfter,
+  exactDebtBefore,
+  exactDebtRedist,
+} from "@/lib/liquity/utils/interest-calculator";
 import { isLiquityEvent } from "@/lib/shared/types/activity";
 import { LQ } from "@/lib/shared/liquity-flows";
 import {
@@ -349,7 +356,7 @@ export function liquityT1Caption(words: LiquityT1Words): string {
       : "delegate" in c
         ? `${c.lead} ${c.delegate}`
         : "surplus" in c
-          ? `${c.surplus.toFixed(4)} ${c.symbol} ${c.word}`
+          ? `${fmtColl(c.surplus)} ${c.symbol} ${c.word}`
           : `${c.lead} ${c.address.slice(0, 6)}…${c.address.slice(-4)}`,
   );
   return [words.kind, ...parts].filter(Boolean).join(` ${L1_WORDS.t1_sep} `);
@@ -407,7 +414,7 @@ function pick(ctx: LiquityContext): { id: string; variant: string } {
     }
     case "liquidate": {
       if (!ctx.liquidation) return { id: "liquity2.liquidation", variant: "no_detail" };
-      const gain = ctx.stateAfter.debt > 0 && op && op.collIncreaseFromRedist > 0;
+      const gain = exactDebtAfter(ctx) > 0 && op && op.collIncreaseFromRedist > 0;
       return { id: "liquity2.liquidation", variant: gain ? "redistribution_gain" : "destructive" };
     }
     case "applyPendingDebt":
@@ -510,14 +517,14 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
     if (safety.priceChange != null) v.price_change = safety.priceChange;
   }
   if (stateAfter) {
-    v.debt_after = stateAfter.debt;
+    v.debt_after = exactDebtAfter(ctx);
     const collAfter = exactCollAfter(ctx);
     v.coll_after = collAfter;
     v.rate_after = stateAfter.annualInterestRate;
     if (price > 0) v.coll_after_usd = collAfter * price;
   }
   if (stateBefore) {
-    v.debt_before = stateBefore.debt;
+    v.debt_before = exactDebtBefore(ctx);
     v.rate_before = stateBefore.annualInterestRate;
   }
   if (ctx.batchManager) {
@@ -667,7 +674,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
         else sp.say("redeem.why_owner", rate);
       }
       // On a shut-down branch borrowing is gone, so the next step is closing only.
-      if (zombie && stateAfter.debt === 0) {
+      if (zombie && exactDebtAfter(ctx) === 0) {
         sp.say("redeem.zombie_zero");
         sp.say(urgentPath ? "redeem.zombie_zero_close" : "redeem.zombie_zero_next");
       } else if (zombie) {
@@ -764,8 +771,8 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
         break;
       }
       if (variant === "redistribution_gain") {
-        const collGained = op!.collIncreaseFromRedist;
-        const debtInherited = op!.debtIncreaseFromRedist;
+        const collGained = exactCollRedist(ctx);
+        const debtInherited = exactDebtRedist(ctx);
         const usd = collGained * price;
         const net = usd - debtInherited;
         v.redist_coll = collGained;
@@ -820,14 +827,14 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
           claimable: L1_WORDS.claimable,
           claimed: L1_WORDS.claimed,
         });
-        v.surplus_l1 = `${liq.collSurplus.toFixed(4)} ${collSym} ${word}${claimedAt != null ? ` ${formatDate(claimedAt)}` : ""}`;
+        v.surplus_l1 = `${fmtColl(liq.collSurplus)} ${collSym} ${word}${claimedAt != null ? ` ${formatDate(claimedAt)}` : ""}`;
       }
       break;
     }
     // ── The rest ──
     case "liquity2.apply_pending_debt": {
-      const redistDebt = op?.debtIncreaseFromRedist ?? 0;
-      const collGain = op?.collIncreaseFromRedist ?? 0;
+      const redistDebt = exactDebtRedist(ctx);
+      const collGain = exactCollRedist(ctx);
       v.redist_debt = redistDebt;
       if (collGain > 0) {
         v.redist_coll = collGain;
@@ -848,7 +855,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
       else if (tr.transferType === "burn") sp.say("transfer.burn");
       else {
         sp.say("transfer.move");
-        if (stateAfter.debt > 0 || stateAfter.coll > 0)
+        if (exactDebtAfter(ctx) > 0 || stateAfter.coll > 0)
           sp.say("transfer.state", { debt_after: "bold", coll_after: "bold" });
       }
       break;
@@ -990,7 +997,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
       cleared,
       lost,
       showPl: cleared > 0.01,
-      claimable: ctx.isZombieTrove && stateAfter.debt === 0 && collAfter > 0 ? collAfter : null,
+      claimable: ctx.isZombieTrove && exactDebtAfter(ctx) === 0 && collAfter > 0 ? collAfter : null,
       today: null,
       todayFigures: null,
     };
@@ -1012,7 +1019,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
   }
 
   const fig: LiquityL2 = {
-    showGrid: beforeDebt > 0 || stateAfter.debt > 0 || isClose,
+    showGrid: beforeDebt > 0 || exactDebtAfter(ctx) > 0 || isClose,
     rateOnly,
     isClose,
     isRedemption,
@@ -1100,7 +1107,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
     const crHasChange = fig.cr.before !== 0 && fig.cr.before !== fig.cr.after;
     const ltvAfter = isClose
       ? L2_WORDS.closed
-      : stateAfter.debt === 0 || !(fig.cr.after > 0)
+      : exactDebtAfter(ctx) === 0 || !(fig.cr.after > 0)
         ? "—"
         : `${(10000 / fig.cr.after).toFixed(2)}%`;
     lines.push(
@@ -1127,8 +1134,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
   if (fig.redeemer) lines.push(`${L2_WORDS.redeemed_by} ${short(fig.redeemer)}`);
   if (price > 0) {
     if (redemption && (redemption.claimable != null || redemption.showPl)) {
-      if (redemption.claimable != null)
-        lines.push(`${redemption.claimable.toFixed(4)} ${collSym} ${L2_WORDS.claimable}`);
+      if (redemption.claimable != null) lines.push(`${fmtColl(redemption.claimable)} ${collSym} ${L2_WORDS.claimable}`);
       if (redemption.showPl) {
         const pl = (n: number) => `${n >= 0 ? "+" : "−"}${fmtUsdWhole(Math.abs(n))}`;
         lines.push(`${L2_WORDS.pl} ${pl(redemption.plHistoric)}`);

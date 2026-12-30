@@ -70,6 +70,19 @@ export function exactDebtChange(ctx: LiquityContext): number {
   return op ? rawAt(op.raw?.debtChangeFromOperation, 18, op.debtChangeFromOperation) : 0;
 }
 
+/** The debt an operation took in from other Troves' liquidations
+ *  (TroveOperation `_debtIncreaseFromRedist`), at the log's precision. */
+export function exactDebtRedist(ctx: LiquityContext): number {
+  const op = ctx.troveOperation;
+  return op ? rawAt(op.raw?.debtIncreaseFromRedist, 18, op.debtIncreaseFromRedist || 0) : 0;
+}
+
+/** The collateral it took in with it (`_collIncreaseFromRedist`), at the log's precision. */
+export function exactCollRedist(ctx: LiquityContext): number {
+  const op = ctx.troveOperation;
+  return op ? rawAt(op.raw?.collIncreaseFromRedist, 18, op.collIncreaseFromRedist || 0) : 0;
+}
+
 /** The operation's upfront fee (TroveOperation `_debtIncreaseFromUpfrontFee`),
  *  at the log's precision. */
 export function exactUpfrontFee(ctx: LiquityContext): number {

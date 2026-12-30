@@ -16,9 +16,11 @@ import {
   exactCollAfter,
   exactCollBefore,
   exactCollChange,
+  exactCollRedist,
   exactDebtAfter,
   exactDebtBefore,
   exactDebtChange,
+  exactDebtRedist,
 } from "@/lib/liquity/utils/interest-calculator";
 
 /** How much of the trove's runway (the fraction the price could fall
@@ -92,7 +94,7 @@ export function liquityBeforeAmounts(ctx: LiquityContext): { coll: number; debt:
  *  sheet states them on a row of their own (ui-jobs 1348). */
 export function liquityWaitingAtLiquidation(ctx: LiquityContext): { coll: number; debt: number } {
   const op = ctx.operation === "liquidate" && ctx.liquidation ? ctx.troveOperation : undefined;
-  return { coll: Math.max(0, op?.collIncreaseFromRedist ?? 0), debt: Math.max(0, op?.debtIncreaseFromRedist ?? 0) };
+  return { coll: Math.max(0, exactCollRedist(ctx)), debt: Math.max(0, exactDebtRedist(ctx)) };
 }
 
 export function liquityEventSafety(ctx: LiquityContext, previousEvent?: BaseActivityEvent): LiquityEventSafety {

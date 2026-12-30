@@ -1,0 +1,39 @@
+// A Liquity V2 debt, or one taken in from another Trove's liquidation, under
+// 0.01 BOLD prints its digits, never 0 (ui-jobs 1371). Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { fmtMorphoAmount } from "../../lib/morpho/figure-format.ts";
+import { fmtAccrued, fmtColl, fmtDebt, fmtKept } from "../../lib/liquity/figure-format.ts";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+test("a sheet states the debt left and the debt taken in at three significant digits", () => {
+  const { debt, collateral } = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+        "--tsconfig",
+        "tsconfig.json",
+        "scripts/test/liquity-small-debt.render.mjs",
+      ],
+      { cwd: REPO, encoding: "utf8" },
+    ),
+  );
+  assert.equal(debt.total, "0.0003");
+  assert.equal(debt.rows.redistribution, "0.0072");
+  assert.equal(collateral.rows.redistribution, "0.0004");
+});
+
+test("the cards' formats print 0 for zero alone", () => {
+  for (const f of [fmtDebt, fmtColl, fmtAccrued, fmtKept, fmtMorphoAmount]) {
+    assert.equal(f(0.0051234), "0.00512");
+    assert.equal(f(0.0000004), "<0.000001");
+  }
+  assert.equal(fmtDebt(0), "0");
+  assert.equal(fmtDebt(12.345), "12.35");
+  assert.equal(fmtDebt(1234.5), "1,235");
+});
