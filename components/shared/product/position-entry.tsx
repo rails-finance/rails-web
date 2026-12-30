@@ -64,7 +64,7 @@ export function Account({ wallet, href }: { wallet: string; href: string }) {
     <span className="inline-flex min-w-0 items-center gap-2">
       <Facehash address={wallet} size={20} />
       <DataTableRowLink href={href} className="min-w-0 truncate font-mono text-[13px]" title={wallet}>
-        {ens ?? `${wallet.slice(0, 6)}…${wallet.slice(-4)}`}
+        {ens ?? <span className="whitespace-nowrap">{`${wallet.slice(0, 6)}…${wallet.slice(-4)}`}</span>}
       </DataTableRowLink>
     </span>
   );
@@ -120,7 +120,7 @@ export function HoldersTable({
                 <DataTableCell className="w-10 tabular-nums text-rb-500" data-prov-exempt="">
                   {x.rank}
                 </DataTableCell>
-                <DataTableCell rowHeader className="max-w-0 sm:max-w-none">
+                <DataTableCell rowHeader className="w-full max-w-0 sm:w-auto sm:max-w-none">
                   <Account wallet={x.wallet} href={x.href} />
                 </DataTableCell>
                 <DataTableCell align="right" className="whitespace-nowrap tabular-nums">

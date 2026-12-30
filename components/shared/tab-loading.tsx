@@ -220,7 +220,15 @@ const Branches = () => (
   <>
     <Text className="-mt-4 h-[17px]" />
     <Heading width={63} className="mt-6" />
-    <Cards grid="sm:grid-cols-2 lg:grid-cols-3" heights={Array.from({ length: 5 }, () => "h-[261px] lg:h-[245px]")} />
+    <Cards
+      grid="sm:grid-cols-2 lg:grid-cols-3"
+      // A card's figures wrap where its column is narrow, so its height falls twice as the page widens.
+      heights={Array.from(
+        { length: 5 },
+        () =>
+          "h-[284px] min-[26.25rem]:h-[250px] sm:h-[300px] min-[51.25rem]:h-[250px] lg:h-[300px] min-[73.75rem]:h-[250px]",
+      )}
+    />
     <Heading width={82} className="mt-9" />
     <Text className="mt-3 h-[169px] max-w-3xl sm:h-[85px]" />
     <Text className="mt-2 h-[169px] max-w-3xl sm:h-[106px] lg:h-[85px]" />

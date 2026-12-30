@@ -410,7 +410,9 @@ function FallbackTokenIcon({
       // shrinking the icon a few px there keeps the row inside the viewport
       // instead of running past it. Aspect ratio holds (the width/height
       // attributes above set it), so the mark stays round, just smaller.
-      className={`block shrink sm:shrink-0 rounded-full ${clickClass}`}
+      // The square holds while a mark that failed still stands: its symbol
+      // would wrap to two lines and make the row taller until the glyph comes.
+      className={`block aspect-square min-h-0 shrink sm:shrink-0 rounded-full ${clickClass}`}
       onError={advance}
       {...(clickProps as React.HTMLAttributes<HTMLImageElement>)}
     />

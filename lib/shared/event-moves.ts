@@ -11,7 +11,7 @@ import type { AssetFlow, BaseActivityEvent } from "@/lib/shared/types/event-shap
 import { isAaveV3Event, isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import { unreadToken } from "@/lib/shared/decimals-unread";
 import { convertedTakenOf } from "@/lib/llamalend/event-figures";
-import { shiftDecimal } from "@/lib/utils/format";
+import { formatUnitsExact, shiftDecimal } from "@/lib/utils/format";
 
 /** What a liquidation or a redemption did with an amount, after its symbol. */
 export const TAKEN_WORDS = {
@@ -25,7 +25,7 @@ export const TAKEN_WORDS = {
 
 export interface EventMove {
   symbol: string;
-  /** Unsigned: the flow's number, or the digits the event's row states. */
+  /** Unsigned: every digit of the flow's integer, or those the event's row states. */
   amount: number | string;
   /** The token's decimals did not load, so there is no amount to state. */
   unread: boolean;
@@ -110,9 +110,10 @@ function takenBy(e: BaseActivityEvent): { words: Taken; debt: string | null | un
 /** The families whose liquidation lists the debt before the collateral. */
 const DEBT_FIRST = new Set(["compound-v2", "moonwell"]);
 
+/** The amount from the flow's integer, every digit kept. */
 const ofFlow = (f: AssetFlow): EventMove => ({
   symbol: f.tokenSymbol,
-  amount: f.amountFormatted,
+  amount: /^-?\d+$/.test(f.amount) ? formatUnitsExact(f.amount, f.tokenDecimals) : f.amountFormatted,
   unread: f.decimalsUnread === true,
   ...(f.valueUsd != null ? { valueUsd: f.valueUsd } : {}),
 });
