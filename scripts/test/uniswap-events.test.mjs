@@ -279,10 +279,45 @@ test("a burned position's receipts cite the block before its burn (ui-jobs 1230)
   assert.match(range.via, /blocks 26,084,199 and 26,100,000/);
   assert.match(cardProv("burned", burned).summary, /zero address for token id 900005.*block 26,084,200/);
   assert.ok(lineProv("burned", burned));
+  const v3 = c("burned-v3");
+  assert.match(
+    cardProv("range", v3).summary,
+    /positions\(900006\) at block 25,761,599, the one before its NFT was burned/,
+  );
+  assert.match(cardProv("burned", v3).summary, /zero address for token id 900006.*block 25,761,600/);
   const open = c("hook");
   assert.doesNotMatch(JSON.stringify(cardProv("range", open)), /burned|blocks/);
   assert.equal(cardProv("range", open).inputs[0].label, "tickLower, tickUpper");
   assert.equal(lineProv("burned", open), null);
-  for (const x of [burned, open])
+  for (const x of [burned, v3, open])
     for (const key of ["days", "price"]) assert.doesNotMatch(lineProv(key, x).summary, / {2}/, key);
+});
+
+test("a burned position's tokens are nothing from its burn, with no read of it at the head (ui-jobs 1321)", async () => {
+  const { lineProv, readContracts } = await import("../../lib/uniswap/provenance.ts");
+  const c = (r) => ({ p: poolPosition(r), r });
+  const cases = [
+    ["burned-v3", 25761600, /burns an NFT only once its position has no liquidity and no tokens owed/],
+    ["burned", 26084200, /burn takes out all of the position's liquidity and pays its fees/],
+  ];
+  for (const [name, burn, why] of cases) {
+    const r = load(name);
+    const head = r.head.block.toLocaleString("en-US");
+    // It held tokens thirty days before the head, so the table draws both dates.
+    const held = c({ ...r, past: { ...r.now, positionLiquidity: "1000000000000" } });
+    for (const row of ["token:0", "token:1"]) {
+      const info = lineProv(row, held);
+      assert.match(info.summary, why);
+      assert.ok(info.summary.includes(`burned at block ${burn.toLocaleString("en-US")}`), info.summary);
+      assert.ok(!JSON.stringify([info.summary, info.via, info.inputs]).includes(head), `${name} ${row} at the head`);
+      assert.equal(info.source.block, r.then.block);
+    }
+    assert.ok(readContracts(held)[0].reads.includes(`(id) at block ${(burn - 1).toLocaleString("en-US")}`), name);
+  }
+  // An open position's tokens are still read at the head.
+  for (const name of ["sample", "hook"]) {
+    const x = c(load(name));
+    assert.ok(lineProv("token:0", x).summary.includes(`at block ${x.r.head.block.toLocaleString("en-US")}`), name);
+    assert.doesNotMatch(readContracts(x)[0].reads, /at block/);
+  }
 });

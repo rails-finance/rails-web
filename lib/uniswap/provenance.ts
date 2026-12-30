@@ -51,6 +51,12 @@ const positionCall = (c: UniReceiptContext) =>
 /** After the ticks' label on a burned position: they were read at the block before its burn, as the call answers
  *  zero from then on. */
 const ticksAt = (c: UniReceiptContext) => (c.r.burned ? ` · block ${n(c.r.burned.block - 1)}` : "");
+/** Why a burned position holds nothing: known from the burn, so no block after it was read for the position.
+ *  V3's contract refuses a burn while anything is left; V4's burn pays out what is. */
+const emptiedBy = (c: UniReceiptContext) =>
+  c.p.version === "v3"
+    ? "the NonfungiblePositionManager burns an NFT only once its position has no liquidity and no tokens owed"
+    : "the PositionManager's burn takes out all of the position's liquidity and pays its fees with it";
 const slot0 = (c: UniReceiptContext) => (c.p.version === "v3" ? "slot0()" : `getSlot0(${c.p.pool.slice(0, 10)}…)`);
 const insideCall = (c: UniReceiptContext) =>
   c.p.version === "v3"
@@ -302,6 +308,21 @@ function holdsProv(c: UniReceiptContext): Provenance {
   const now = cardProv("holds", c);
   const past = r.past;
   if (!past || past.positionLiquidity === null || !p.holdsThen) return now;
+  if (r.burned)
+    return {
+      ...now,
+      words: UNI_POSITION_NOTES.holdsBurned,
+      source: { block: r.then.block },
+      summary: `Tokens — the two amounts the position's liquidity ${past.positionLiquidity} held between ticks ${r.tickLower} and ${r.tickUpper} at the pool's square-root price at ${at(r.then)}, and 0 of each since its NFT was burned at ${at(r.burned)}: ${emptiedBy(c)}.`,
+      via: `${via(c, `block ${n(r.then.block)}`)}; the burn from ${historyVia(c)}`,
+      inputs: [
+        chain(`${positionCall(c)} · liquidity · ${at(r.then)}`, past.positionLiquidity),
+        chain(`tickLower, tickUpper${ticksAt(c)}`, `${r.tickLower}, ${r.tickUpper}`),
+        chain(`sqrtPriceX96 · ${at(r.then)}`, past.sqrtPriceX96),
+        derived(`${p.base.symbol} then`, fig(p.holdsThen.base)),
+        derived(`${p.quote.symbol} then`, fig(p.holdsThen.quote)),
+      ],
+    };
   return {
     ...now,
     words: UNI_POSITION_NOTES.holdsBoth,
@@ -789,9 +810,11 @@ export function uniTotalProv(
 /** What the section's read stamp lists as read. */
 export function readContracts(c: UniReceiptContext) {
   const k = contracts(c);
+  // A burned position's range was read at the block before its burn; the head has nothing under its number.
+  const before = c.r.burned ? ` at block ${n(c.r.burned.block - 1)}` : "";
   return c.p.version === "v3"
     ? [
-        { name: "NonfungiblePositionManager", address: k.v3Npm, reads: "positions(id), ownerOf(id)" },
+        { name: "NonfungiblePositionManager", address: k.v3Npm, reads: `positions(id)${before}, ownerOf(id)` },
         {
           name: `${dep(c).protocolName} V3 pool ${c.p.base.symbol}/${c.p.quote.symbol}`,
           address: c.p.pool,
@@ -811,7 +834,7 @@ export function readContracts(c: UniReceiptContext) {
         {
           name: "PositionManager",
           address: k.v4PositionManager,
-          reads: "getPoolAndPositionInfo(id), getPositionLiquidity(id), ownerOf(id)",
+          reads: `getPoolAndPositionInfo(id)${before}, getPositionLiquidity(id), ownerOf(id)`,
         },
         {
           name: "StateView",

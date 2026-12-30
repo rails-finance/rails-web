@@ -150,7 +150,7 @@ export interface UniPositionRead {
    *  `positionLiquidity` is null. */
   past: (UniPoolRead & { positionLiquidity: string | null }) | null;
   opened: BlockRef | null;
-  /** Present where the NFT has been burned (Ethereum's V4, ui-jobs 1230): the block that burned it. `liquidity` is
+  /** Present where the NFT has been burned (on Ethereum, ui-jobs 1230 and 1321): the block that burned it. `liquidity` is
    *  then "0", `owner` the wallet that held it last, and the ticks and the pool's key are read at the block before. */
   burned?: BlockRef;
   /** Up to 30 reads from `opened` on: the head first, then the multiples of the chain's blocks a day below it. */

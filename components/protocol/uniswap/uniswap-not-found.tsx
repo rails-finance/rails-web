@@ -1,9 +1,9 @@
 "use client";
 
 // The 404 body for an Ethereum Uniswap position whose NFT does not exist now.
-// The read answers alike for a burned NFT and one never minted, so the words
-// cover both (ui-jobs 1230). An address whose id is no number names no position
-// and gets the general 404's words.
+// The read answers alike for one never minted and one whose burn it does not
+// hold, so the words cover both (ui-jobs 1230). An address whose id is no
+// number names no position and gets the general 404's words.
 import { useParams } from "next/navigation";
 import { PageNotFound } from "@/components/site/page-not-found";
 import { RouteNotFound } from "@/components/shared/route-not-found";
