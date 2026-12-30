@@ -19,7 +19,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { EventSheetView, SHEET_NO_USD, type EventSheet } from "@/components/shared/event-sheet";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { formatDuration } from "@/lib/date";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
@@ -34,7 +34,10 @@ const sinceLabel = (sinceOpen: boolean) => (sinceOpen ? "Since its open" : "Sinc
 const sinceWords = (sinceOpen: boolean) => (sinceOpen ? "since its open" : "since the last event");
 
 const fmt = (raw: bigint) => formatNumber(units(raw < ZERO ? -raw : raw));
-const usd = (n: number) => `$${formatNumber(Math.abs(n))}`;
+const usd = (n: number) => {
+  const v = Math.abs(n);
+  return v < 0.01 ? formatUsdValue(v) : `$${formatNumber(v)}`;
+};
 const signedUsd = (n: number) => `${n < 0 ? "−" : "+"}${usd(n)}`;
 
 type Fig = { text: string; symbol: string; address: string; info: Provenance; value: string };

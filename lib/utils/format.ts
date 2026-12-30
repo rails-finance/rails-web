@@ -91,15 +91,10 @@ export const formatUsdValue = (value: number): string => {
   });
 };
 
-export const formatNumber = (value: number): string => {
-  const s = toLocaleStringHelper(value);
-  // Strict chain-state: a non-zero magnitude must never collapse to "0". The
-  // default 3-dp rounding renders anything below ~5e-4 as "0" — a false zero for
-  // a balance the chain says is non-zero. Divert ONLY that case (the normal
-  // render parses back to 0 while the value isn't) to its real magnitude.
-  if (value !== 0 && Number.isFinite(value) && parseFloat(s) === 0) return formatTinyNonZero(value);
-  return s;
-};
+/** A token amount: three decimals, and three significant digits below 0.01, so
+ *  0.00512 cbBTC reads 0.00512 and a non-zero amount never reads "0". */
+export const formatNumber = (value: number): string =>
+  value !== 0 && Math.abs(value) < 0.01 ? formatTinyNonZero(value) : toLocaleStringHelper(value);
 
 /** The smallest magnitude a display amount states in digits. */
 export const TINY_AMOUNT_FLOOR = 1e-6;

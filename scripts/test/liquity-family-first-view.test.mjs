@@ -217,7 +217,7 @@ test("a fork Trove's notice says what the reader is warned of, and is off with n
   assert.equal(got.noticeClaimed.text, "");
   has(
     "noticeRedist",
-    "0.002 tBTC of collateral and 140.5 USDaf of debt from other Troves’ liquidations have reached this Trove",
+    "0.0021 tBTC of collateral and 140.5 USDaf of debt from other Troves’ liquidations have reached this Trove",
   );
   has("noticeRedist", "the contract records them at the Trove’s next change");
 });
