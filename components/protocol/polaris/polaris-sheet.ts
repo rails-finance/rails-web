@@ -53,7 +53,7 @@ import { formatPeth } from "@/lib/polaris/figure-format";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 import { polarisSheetUsd, shownPricesOf } from "@/lib/polaris/sheet-usd";
 import { centsParts } from "@/lib/shared/sheet-usd-rows";
-import { NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 
 const W = POLARIS_WORDS;
 
@@ -141,7 +141,7 @@ export function polarisSheet(
   const pethUsd = prices?.coll ?? null;
   /** An amount in dollars at a block's shown price: the shown product, its
    *  receipt the row (the sign carried on the text). */
-  const rowUsd = (what: string, token: "coll" | "debt", n: number, at: "this" | "prev" = "this"): SheetRow["usd"] => {
+  const usdOf = (what: string, token: "coll" | "debt", n: number, at: "this" | "prev" = "this"): SheetRow["usd"] => {
     const pr = at === "this" ? prices : prevPrices;
     const block = at === "this" ? coords.blockNumber : prevBlock;
     const r = polarisSheetUsd(pr, what, token, n, block, stable);
@@ -160,6 +160,13 @@ export function polarisSheet(
         contract: { name: `Polaris ${stable} price feed`, address: d.contracts.markets[ctx.market].priceFeed },
       }
     : null;
+  /** Which price a missing dollar figure waits on; none of an event's prices
+   *  where its feed was not read. */
+  const unreadWords = (token: "coll" | "debt", at: ("this" | "prev")[]): string => {
+    const events = at.map((x) => (x === "this" ? "at this event" : "at the previous event"));
+    const none = at.every((x) => (x === "this" ? prices : prevPrices) == null);
+    return `the ${none ? "prices" : `${token === "coll" ? PETH.symbol : stable} price`} ${events.join(" and ")} ${none ? "were" : "was"} not read`;
+  };
   /** The change the prices made to a balance held between the two events. */
   const marketRow = (
     token: "coll" | "debt",
@@ -181,7 +188,7 @@ export function polarisSheet(
           info: {
             kind: "derived",
             words: POLARIS_TOUCH_NOTES.marketMoveUnread,
-            summary: `Market move on the ${what} since the last event. No dollar figure: ${noPriceWords([token === "coll" ? "pETH" : stable])}.`,
+            summary: `Market move on the ${what} since the last event. No dollar figure: ${unreadWords(token, [...(now == null ? (["this"] as const) : []), ...(then == null ? (["prev"] as const) : [])])}.`,
           },
         },
         tip,
@@ -225,7 +232,13 @@ export function polarisSheet(
       }
     : null;
 
-  const usdOf = (what: string, token: "coll" | "debt", n: number): SheetRow["usd"] => rowUsd(what, token, n);
+  /** The same on a row: "—" with the reason where the price was not read, so a
+   *  group's sum is blocked (ui-jobs 1368). */
+  const rowUsd = (what: string, token: "coll" | "debt", n: number, at: "this" | "prev" = "this"): SheetRow["usd"] =>
+    usdOf(what, token, n, at) ?? {
+      text: NO_FIGURE,
+      info: { kind: "derived", summary: `${what}. No dollar figure: ${unreadWords(token, [at])}.` },
+    };
 
   // The event's word on each side.
   const collWord = isLiq
@@ -271,7 +284,7 @@ export function polarisSheet(
         // The field's decimal string, as the grid and the explanation key it.
         value: chainTruthDeltaValue(Math.abs(num(v)), true, v),
       },
-      usd: usdOf(label, token, n),
+      usd: rowUsd(label, token, n),
       tip,
     };
   };
@@ -345,7 +358,7 @@ export function polarisSheet(
         address: d.contracts.tokens.peth,
         info: beforeProv(d, "coll", coords, ctx.raw?.collBefore),
       },
-      usd: prevPethUsd != null ? rowUsd(SHEET_WORDS.last, "coll", collBefore, "prev") : undefined,
+      usd: rowUsd(SHEET_WORDS.last, "coll", collBefore, "prev"),
       tip: W.tip_coll_last,
     });
   const collMarket = collBefore > 0 ? marketRow("coll", collBefore, W.tip_coll_market) : null;
@@ -365,7 +378,7 @@ export function polarisSheet(
               address: d.contracts.tokens.peth,
               info: beforeProv(d, "coll", coords, ctx.raw?.collBefore),
             },
-            usd: usdOf(SHEET_WORDS.before, "coll", collBefore),
+            usd: rowUsd(SHEET_WORDS.before, "coll", collBefore),
             tip: W.tip_coll_before,
           }
         : undefined,
@@ -381,7 +394,7 @@ export function polarisSheet(
             value: "0",
             symbol: PETH.symbol,
           }
-        : (rowUsd("The collateral after this event", "coll", collAfter) ?? { none: W.sheet_no_price }),
+        : (usdOf("The collateral after this event", "coll", collAfter) ?? { none: W.sheet_no_price }),
     totalAmount: {
       text: formatPeth(collAfter),
       symbol: PETH.symbol,
@@ -450,15 +463,13 @@ export function polarisSheet(
       },
       // A USDp is $1 in the feed at any block; a GOLDp at the previous event's XAU/USD.
       usd:
-        prevPrices?.debt != null
-          ? rowUsd(SHEET_WORDS.last, "debt", debtBefore, "prev")
-          : ctx.market === "usdp"
-            ? rowUsd(SHEET_WORDS.last, "debt", debtBefore)
-            : undefined,
+        prevPrices?.debt == null && ctx.market === "usdp"
+          ? rowUsd(SHEET_WORDS.last, "debt", debtBefore)
+          : rowUsd(SHEET_WORDS.last, "debt", debtBefore, "prev"),
       tip: W.tip_debt_last,
     });
     if (interest > 0) {
-      const interestUsd = usdOf(SHEET_WORDS.interest, "debt", interest);
+      const interestUsd = rowUsd(SHEET_WORDS.interest, "debt", interest);
       debtCarry.push({
         key: "interest",
         label: SHEET_WORDS.interest,
@@ -515,7 +526,7 @@ export function polarisSheet(
             value: "0",
             symbol: stable,
           }
-        : (rowUsd("The debt after this event", "debt", debtAfter) ?? { none: W.sheet_no_price }),
+        : (usdOf("The debt after this event", "debt", debtAfter) ?? { none: W.sheet_no_price }),
     totalAmount: {
       text: formatNumber(debtAfter),
       symbol: stable,

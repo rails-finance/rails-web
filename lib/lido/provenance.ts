@@ -10,7 +10,14 @@
 
 import { numberText } from "../utils/format.ts";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import { LIDO_REQUEST_NOTES, LIDO_STAKE_NOTES as STAKE, LIDO_TOTAL_NOTES, LIDO_TRANSFER_NOTES } from "./receipt-notes";
+import {
+  LIDO_REQUEST_NOTES,
+  LIDO_STAKE_NOTES as STAKE,
+  LIDO_TOTAL_NOTES,
+  LIDO_TRANSFER_NOTES,
+  groupWorthNote,
+  othersWorthLeavesOutNote,
+} from "./receipt-notes";
 import type { LidoRequestRow, LidoStake, LidoTotals } from "@/lib/lido/stake";
 import type { BlockRef, LidoProtocolRead, LidoStakeRead } from "@/lib/lido/types";
 import { ethIsLoggedAmount, type LidoHistoryRead, type LidoHistoryRow } from "./history";
@@ -481,11 +488,49 @@ export function transferProv(
   }
 }
 
-/** What a transaction's other transfers of one kind moved, summed. */
+/** "—" for the worth in ETH of transfers no oracle report rates. */
+export function worthUnratedProv(
+  rows: readonly LidoHistoryRow[],
+  read: Pick<LidoHistoryRead, "checkpoint">,
+  own: boolean,
+): Provenance {
+  const [first] = rows;
+  const which = own ? "this transfer" : "the transaction's other transfers of this kind";
+  return {
+    kind: "chain-derived",
+    words: own ? LIDO_TRANSFER_NOTES.worthUnrated : LIDO_TRANSFER_NOTES.othersWorthUnrated,
+    pclass: "emitted",
+    source: { block: first.block, txHash: first.txHash },
+    contract: { name: "Lido wstETH", address: WSTETH },
+    via: indexVia(read.checkpoint.block),
+    summary: `Worth in ETH. Not given: the index holds no oracle report at or before block ${n(first.block)} that rates ${which}.`,
+  };
+}
+
+/** What a group's wstETH transfers were worth in ETH, where no oracle report
+ *  rates `unrated` of them, or `all`: then "—". */
+export const groupWorthProv = (
+  unrated: number,
+  all: boolean,
+  read: Pick<LidoHistoryRead, "checkpoint">,
+): Provenance => ({
+  kind: "chain-derived",
+  words: groupWorthNote(unrated, all),
+  pclass: "emitted",
+  contract: { name: "Lido wstETH", address: WSTETH },
+  via: indexVia(read.checkpoint.block),
+  summary: all
+    ? "Worth in ETH across this group. Not given: the index holds no oracle report that rates these transfers."
+    : `Worth in ETH across this group. The total over the transfers an oracle report rates; ${unrated === 1 ? "one more is" : `${n(unrated)} more are`} left out.`,
+});
+
+/** What a transaction's other transfers of one kind moved, summed; `unrated`,
+ *  how many the worth leaves out for want of an oracle report. */
 export function othersProv(
   key: "amount" | "eth",
   rows: readonly LidoHistoryRow[],
   read: Pick<LidoHistoryRead, "checkpoint">,
+  unrated = 0,
 ): Provenance {
   const [first] = rows;
   const symbol = first.token === "steth" ? "stETH" : "wstETH";
@@ -506,7 +551,12 @@ export function othersProv(
         ];
   return {
     kind: "chain-derived",
-    words: key === "amount" ? LIDO_TRANSFER_NOTES.others : LIDO_TRANSFER_NOTES.othersWorth,
+    words:
+      key === "amount"
+        ? LIDO_TRANSFER_NOTES.others
+        : unrated > 0
+          ? othersWorthLeavesOutNote(unrated)
+          : LIDO_TRANSFER_NOTES.othersWorth,
     pclass: "emitted",
     source: { block: first.block, txHash: first.txHash },
     contract:
@@ -515,7 +565,7 @@ export function othersProv(
     summary:
       key === "amount"
         ? `The transaction's other transfers. The ${symbol} moved by ${by} at block ${n(first.block)}, as the Transfer logs state it.`
-        : `The transaction's other transfers in ETH. The shares of ${by}, valued at the last oracle report at or before block ${n(first.block)}.`,
+        : `The transaction's other transfers in ETH. The shares of ${by}, valued at the last oracle report at or before block ${n(first.block)}.${unrated > 0 ? ` No report rates ${unrated === 1 ? "one more transfer" : `${n(unrated)} more transfers`}, left out of the sum.` : ""}`,
     inputs,
   };
 }

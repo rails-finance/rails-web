@@ -29,6 +29,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 
 const { notationApplies } = await import("../../lib/shared/prov-notation.ts");
+const { figureHead } = await import("../../lib/shared/figure-text.ts");
 
 /** `<family>:<label>` → why the label's values are one prov stating different figures. Empty: a label whose
  *  entries state different values (PWN's deadline before, after and change; a transition's before and after; a
@@ -212,10 +213,6 @@ const REPEATS = {
   ],
   polaris: [["pETH the holder moved in this event", LONG]],
   "polaris-priced": [["pETH the holder moved in this event", LONG]],
-  "polaris-liquidation": [
-    ["pETH the holder moved in this event", LONG],
-    ["USDp the holder borrowed or repaid", LONG2],
-  ],
   llamalend: [
     ["The WETH collateral this event moved", LONG],
     ["The crvUSD debt this event moved", LONG2],
@@ -403,7 +400,9 @@ const NO_REPEATS = {
   "fluid-liquidation-title|page": "as aave-v4-title",
   "compound-v3": "the head is words: each figure has one site",
   dolomite: "the head is words: each figure has one site",
-  "polaris-liquidation-priced": "priced, the sentence states no amount: the legs register once each, in their rows",
+  "polaris-liquidation":
+    "the sentence states neither leg: each amount registers once, in its row, whose dollar cell is a dash with the reason",
+  "polaris-liquidation-priced": "the sentence states neither leg: each amount registers once, in its row",
   "lido-lend-": "a step's figures each have one site",
   "alchemix-": "a log line's figures each have one site",
   "pendle|page": "the page's title is the sentence: the legs register once",
@@ -527,14 +526,18 @@ test("a sheet dollar figure that keys on its face is flagged; its cents or exact
   assert.deepEqual(wholeDollarKeys([e("0", "$0"), e("$2,201", "$2,201", null), e("2201", "2,201")]), []);
 });
 
-/** What is wrong with a receipt's head as printed: a word run into the figure, or the token run into it or said twice. */
-export function jammedHead({ display = "", symbol }) {
-  const head = symbol && !display.endsWith(` ${symbol}`) ? `${display} ${symbol}` : display;
+/** What is wrong with a receipt's head as printed: a word run into the figure, the token run into it or said twice,
+ *  after a dollar figure, or after another token. */
+export function jammedHead({ display = "", symbol }, head = figureHead(display, symbol)) {
   const out = [];
   if (/(^|\s)[A-Za-z]{3,}[+\u2212-]?\$?\d+[\d,.]*[KMBT]?(?![\w-])/.test(display))
     out.push(`a word runs into the figure: "${head}"`);
   if (symbol && display.length > symbol.length && display.endsWith(symbol) && !display.endsWith(` ${symbol}`))
     out.push(`the token runs into the figure: "${head}"`);
+  const before = symbol && head.endsWith(` ${symbol}`) ? head.slice(0, -symbol.length - 1) : "";
+  if (/\d[\d,.]*[KMBT]? [A-Za-z][\w.+-]*$/.test(before) && !before.endsWith(` ${symbol}`))
+    out.push(`a second token, or its icon's letter, follows the figure: "${head}"`);
+  if (/\$[\d.,]+[KMBT]?$/.test(before)) out.push(`the token follows a dollar figure: "${head}"`);
   if (symbol && head.split(/\s+/).filter((w) => w === symbol).length > 1)
     out.push(`the token is said twice: "${head}"`);
   return out;
@@ -544,6 +547,11 @@ test("a head with a word or a token run into the figure is flagged, and a plain 
   assert.equal(jammedHead({ display: "worth1KETH", symbol: "ETH" }).length > 0, true);
   assert.equal(jammedHead({ display: "Seized0.0123", symbol: "WETH" }).length, 1);
   assert.equal(jammedHead({ display: "5 cETH cETH", symbol: "cETH" }).length, 1);
+  assert.equal(jammedHead({ display: "0.2 W", symbol: "WETH" }).length, 1);
+  assert.equal(jammedHead({ display: "500 USDC", symbol: "WETH" }).length, 1);
+  assert.deepEqual(jammedHead({ display: "$2,001", symbol: "BOLD" }), []);
+  assert.equal(jammedHead({ display: "$2,001", symbol: "BOLD" }, "$2,001 BOLD").length, 1);
+  assert.equal(jammedHead({ display: "1K ETH", symbol: "ETH" }, "1K ETH ETH").length, 1);
   assert.deepEqual(jammedHead({ display: "1K", symbol: "ETH" }), []);
   assert.deepEqual(jammedHead({ display: "1K ETH", symbol: "ETH" }), []);
   assert.deepEqual(jammedHead({ display: "\u2212$1,234.50" }), []);

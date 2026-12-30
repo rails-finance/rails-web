@@ -21,8 +21,9 @@ import {
   type LidoHistoryRow,
   type LidoTransferKind,
 } from "@/lib/lido/history";
-import { othersProv, transferProv } from "@/lib/lido/provenance";
+import { groupWorthProv, othersProv, transferProv, worthUnratedProv } from "@/lib/lido/provenance";
 import { NATIVE } from "@/lib/shared/asset-roster";
+import { LIDO_TRANSFER_NOTES } from "@/lib/lido/receipt-notes";
 import type { RowStake, StakeAt } from "@/lib/lido/stake-after";
 import { rewardsProv, rowRateProv, sharesAtProv, stakeAtProv } from "@/lib/lido/stake-provenance";
 import { STETH, WSTETH } from "@/lib/lido/types";
@@ -71,22 +72,38 @@ function movedRows(
       tip: own ? SHEET.tips.moved : SHEET.tips.others,
     },
   ];
-  if (row.token === "wsteth" && rows.every((r) => r.eth != null)) {
-    const eth = sum(rows.map((r) => r.eth!));
+  // The worth of those an oracle report rates, saying how many are left out;
+  // "—" with the reason where it rates none, which a group's sum leaves out and says so.
+  const rated = rows.filter((r) => r.eth != null);
+  if (row.token === "wsteth" && rated.length > 0) {
+    const eth = sum(rated.map((r) => r.eth!));
+    const unrated = rows.length - rated.length;
     out.push({
       ...outsideSum,
       key: `worth-${id}`,
-      label: SHEET.worth,
+      label: unrated > 0 ? SHEET.leavesOut(SHEET.worth, unrated) : SHEET.worth,
       move: { word: `${word}, in ETH`, amount: signed(row, eth), own },
       amount: {
         text: `${signOf(row)}${amountOf(eth)}`,
         ...ETH,
-        info: own ? transferProv("eth", row, read) : othersProv("eth", rows, read),
+        info: own ? transferProv("eth", row, read) : othersProv("eth", rated, read, unrated),
         value: weiExact(eth),
       },
       tip: own ? SHEET.tips.worth : SHEET.tips.othersWorth,
     });
-  }
+  } else if (row.token === "wsteth")
+    out.push({
+      ...outsideSum,
+      leftOut: {
+        label: SHEET.leavesOut,
+        info: (n, all) => groupWorthProv(n, all, read),
+      },
+      key: `worth-${id}`,
+      label: SHEET.worth,
+      move: { word: `${word}, in ETH`, amount: 0, own },
+      amount: { text: "—", ...ETH, info: worthUnratedProv(rows, read, own) },
+      tip: (own ? LIDO_TRANSFER_NOTES.worthUnrated : LIDO_TRANSFER_NOTES.othersWorthUnrated).says,
+    });
   return out;
 }
 

@@ -1104,6 +1104,8 @@ export function aaveGroupLanes(lanes: AaveRowLane[], label: string): GroupLane[]
         l.before != null ? { value: l.before, prov: fromRowField(l.beforeProv, field("before"), l.before) } : undefined,
       after: l.after != null ? { value: l.after, prov: fromRowField(l.afterProv, field("after"), l.after) } : undefined,
       price,
+      // A row carries every price the walk has read; one it has not reached is unread.
+      ...(price == null ? { noPrice: "unread" as const } : {}),
       priceBlock: l.block ?? null,
       priceNote: rowPriceNote(l.symbol, l.priceField, l.block),
       fmt: fmtPositionAmount,

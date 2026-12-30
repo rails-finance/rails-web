@@ -21,6 +21,39 @@ const side = (sheet) => {
 };
 const out = [];
 let selfGroup;
+let unrated;
+let ownUnrated;
+const HELD = { stethShares: "0", wstethBalance: "0", totalEth: "0" };
+/** The first sheet of a transaction whose other wstETH transfers are `eths`, a row's worth each. */
+const withOthers = (history, stake, eths) => {
+  const own = history.rows.find((r) => r.token === "steth" && r.direction === "in" && r.shares != null);
+  const others = eths.map((eth, i) => ({
+    ...own,
+    token: "wsteth",
+    logIndex: own.logIndex + 1 + i,
+    amount: "1000000000000000000",
+    shares: "1000000000000000000",
+    eth,
+  }));
+  const rows = [own, ...others];
+  const at = {
+    shares: 10n ** 18n,
+    eth: 10n ** 18n,
+    from: { ...HELD, block: own.block },
+  };
+  const sheet = lidoSheet({ row: own, kind: "received", stake: { before: at, after: at, tx: rows }, read: history });
+  return sheet.sides[0].rows
+    .filter((r) => r.key.startsWith("others-"))
+    .map((r) => ({
+      label: r.label,
+      text: r.amount.text,
+      tip: r.tip,
+      says: r.amount.info.words.says,
+      summary: r.amount.info.summary,
+      inputs: r.amount.info.inputs?.length ?? 0,
+      parts: r.parts.length,
+    }));
+};
 for (const name of ["sample", "position"]) {
   const { history, stake } = JSON.parse(
     readFileSync(new URL(`../fixtures/lido-history/${name}.json`, import.meta.url), "utf8"),
@@ -31,6 +64,44 @@ for (const name of ["sample", "position"]) {
     history.rows.map((_, i) => i),
     (i) => history.rows[i].txHash,
   );
+  const sent = history.rows.findIndex((r) => r.token === "wsteth" && r.eth == null);
+  if (sent >= 0) {
+    const row = history.rows[sent];
+    const after = { shares: 1n, eth: 1n, from: { ...HELD, block: row.block } };
+    const sheetOf = (r) => lidoSheet({ row: r, kind: "sent", stake: { before: null, after, tx: [r] }, read: history });
+    const sheet = sheetOf(row);
+    const groupRows = (g) =>
+      g.sides[0].rows.map((r) => ({
+        label: r.label,
+        text: r.amount.text,
+        symbol: r.amount.symbol,
+        says: r.amount.info.words.says,
+      }));
+    const group = mergeGroupSheet(
+      [1, 2].map((n) => ({ id: String(n), number: n, sheet })),
+      "Group",
+    );
+    ownUnrated = {
+      rows: sheet.sides[0].rows.map((r) => ({ text: r.amount.text, tip: r.tip, says: r.amount.info.words.says })),
+      group: group && groupRows(group),
+      // One more, which a report rates.
+      withRated: groupRows(
+        mergeGroupSheet(
+          [sheet, sheet, sheetOf({ ...row, logIndex: row.logIndex + 1, eth: "1200000000000000000" })].map((s, i) => ({
+            id: String(i),
+            number: i + 1,
+            sheet: s,
+          })),
+          "Group",
+        ),
+      ),
+    };
+  }
+  unrated ??= {
+    one: withOthers(history, stake, ["1200000000000000000", null, "1100000000000000000"]),
+    none: withOthers(history, stake, ["1200000000000000000", "1100000000000000000"]),
+    all: withOthers(history, stake, [null, null]),
+  };
   // A transfer to self grouped with the one sent after it.
   const self = history.rows.findIndex((r) => r.direction === "self");
   if (self > 0) {
@@ -64,4 +135,4 @@ for (const name of ["sample", "position"]) {
     });
   }
 }
-process.stdout.write(JSON.stringify({ txs: out, selfGroup }));
+process.stdout.write(JSON.stringify({ txs: out, selfGroup, unrated, ownUnrated }));
