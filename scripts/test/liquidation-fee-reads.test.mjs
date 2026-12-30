@@ -70,10 +70,12 @@ const CASES = ["aave-v3", "spark"].flatMap((family) =>
 const { asked, out } = JSON.parse(
   execFileSync(
     process.execPath,
-    [path.join(REPO, "node_modules/tsx/dist/cli.mjs"), "scripts/test/liquidation-fee-reads.render.mjs"],
+    ["--import", "tsx", "--no-warnings", "scripts/test/liquidation-fee-reads.render.mjs"],
     {
       cwd: REPO,
       encoding: "utf8",
+      // It takes about a second. Past a minute it fails with ETIMEDOUT.
+      timeout: 60_000,
       input: JSON.stringify({
         cases: CASES.map(([, c]) => c),
         metas: Object.values(FAMILIES).flatMap((f) => Object.entries(f.tokens)),

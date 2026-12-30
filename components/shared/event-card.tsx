@@ -27,10 +27,9 @@ import { EventExplanation } from "@/components/shared/event-explanation";
 import { InSentence } from "@/components/shared/in-sentence";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
 import { EventCardMenu } from "@/components/shared/event-card-menu";
-import { ToolsMenu } from "@/components/shared/tools-menu";
 import {
+  EventCopyButton,
   EventMarkdownContext,
-  EventMarkdownRows,
   EventPageAside,
   EventPageContext,
   EventPageControls,
@@ -790,6 +789,11 @@ function EventCardView(props: EventCardProps) {
           },
         }
       : null);
+  // The event has a Markdown page, which the menu at the pane's foot opens.
+  const hasMarkdown = typeof familyCopy === "function";
+  useEffect(() => {
+    if (selected) pane?.set({ markdown: hasMarkdown });
+  }, [selected, pane, hasMarkdown]);
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   // A pane shut keeps the body it was showing until the row changes.
   const [bodyKept, setBodyKept] = useState(false);
@@ -1458,13 +1462,9 @@ function EventCardView(props: EventCardProps) {
     copies &&
     paneSlots?.copies &&
     createPortal(
-      <ToolsMenu variant="event" label="Event menu" heading="Event" up>
-        {(close) => (
-          <EventMarkdownContext.Provider value={copies}>
-            <EventMarkdownRows close={close} />
-          </EventMarkdownContext.Provider>
-        )}
-      </ToolsMenu>,
+      <EventMarkdownContext.Provider value={copies}>
+        <EventCopyButton />
+      </EventMarkdownContext.Provider>,
       paneSlots.copies,
     );
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (

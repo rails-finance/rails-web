@@ -307,9 +307,9 @@ async function copyEventLink(page) {
   return `${BASE}${await page.locator(COPY_LINK).first().getAttribute("href")}`;
 }
 
-// The event's address where the timeline has a pane: on the share button at the
-// pane's foot, for the event selected.
-const PANE_LINK = "[data-pane-foot] [data-event-share]";
+// The event's address where the timeline has a pane: on the pane's foot, whose
+// menu shares it, for the event selected.
+const PANE_LINK = "[data-pane-foot][data-event-share]";
 
 /** Check 1 on a page with a pane: the first lone event selected, then the
  *  foot's link once it names that event. */
@@ -435,7 +435,7 @@ async function verifyLandingPage(label, url, expectedId, positionPath, width) {
     .getAttribute("data-event-share", { timeout: 10000 })
     .catch(() => null);
   check(
-    `${tag}: the share button holds the event's address`,
+    `${tag}: the pane's foot holds the event's address`,
     shared?.includes(`/event/${encodeURIComponent(expectedId)}`) === true,
     shared,
   );
@@ -2317,7 +2317,7 @@ async function verifyLiquityMarkdown(subject) {
 
   const TRIGGER = "[data-pane-foot] [data-event-menu] > button";
   const ITEMS = "[data-event-menu] [data-menu-item]";
-  const COPY_LLM = '[data-menu-item="copy-for-llm"]';
+  const COPY_LLM = "[data-pane-foot] [data-copy-llm]";
   const VIEW_MD = '[data-menu-item="view-markdown"]';
   const TX_ID = /^(0x[0-9a-f]{64})/i.exec(decodedId)?.[1]?.toLowerCase() ?? null;
   {
@@ -2335,8 +2335,9 @@ async function verifyLiquityMarkdown(subject) {
     }
     const items = await page.$$eval(ITEMS, (els) => els.map((e) => e.getAttribute("data-menu-item")));
     check(
-      `${name} pane: the foot's menu holds View as Markdown and Copy for LLM`,
-      JSON.stringify(items) === JSON.stringify(["view-markdown", "copy-for-llm"]),
+      `${name} pane: the foot's menu holds its copies, the explorer, the event's link and View as Markdown`,
+      JSON.stringify(items) ===
+        JSON.stringify(["copy-hash", "copy-block", "view-explorer", "share-event", "view-markdown"]),
       JSON.stringify(items),
     );
     const row = page.locator(VIEW_MD).first();
@@ -2362,7 +2363,7 @@ async function verifyLiquityMarkdown(subject) {
     await ctx.close();
   }
   {
-    // The timeline: the event's hash is always at the pane's foot, and
+    // The timeline: the pane's foot has the event's hash, and
     // Display has no switch for it.
     const at = new URL(link);
     at.pathname = positionPath;
@@ -2372,7 +2373,7 @@ async function verifyLiquityMarkdown(subject) {
     await page.waitForTimeout(1500);
     check(`${name} timeline: no page error`, errors.length === 0, errors.join("; "));
 
-    const footHash = page.locator("[data-pane-foot] [data-event-tx-hash]");
+    const footHash = page.locator("[data-pane-foot][data-event-tx-hash]");
     const footTx = (await footHash.count()) === 1 ? await footHash.first().getAttribute("data-event-tx-hash") : null;
     check(
       `${name} timeline: the pane's foot carries the event's hash`,
