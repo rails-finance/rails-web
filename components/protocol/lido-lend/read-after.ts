@@ -26,6 +26,7 @@ import { NO_TOTAL } from "@/lib/shared/after-totals";
 import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import { isLidoLendEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatUnitsExact } from "@/lib/utils/format";
+import { LIDO_LEND_EVENT_NOTES } from "@/lib/lido-lend/receipt-notes";
 import { lidoLendSheet } from "./lido-lend-sheet";
 
 // One market is deployed; its tokens price every row.
@@ -84,6 +85,7 @@ export function lidoLendAfter(
         prov: {
           kind: "chain-derived",
           pclass: "oracle",
+          words: LIDO_LEND_EVENT_NOTES.heldWorth,
           summary: `Collateral in ${M.loan.symbol} after this event. The ${M.collateral.symbol} held times the market oracle's price at the end of block ${block}, the price the event's Figures take.`,
           formula: "collateral × price",
           inputs: [

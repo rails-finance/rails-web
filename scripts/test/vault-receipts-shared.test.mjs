@@ -145,6 +145,7 @@ const others = () => {
     outRaw: "1000000",
     legs: [leg("deposit", "in", "stated"), leg("transfer-out", "out", "read")],
     legsOmitted: 3,
+    nearSides: [],
     unpriced: [{ kind: "transfer-in", dir: "in", block: 23_000_000 }],
   };
   return [
@@ -161,7 +162,7 @@ const others = () => {
         { label: "Aave on Ethereum", block: 21_000_000, at: null },
       ]),
     ],
-    ["holding share", D.holdingFractionProv(hc)],
+    ["holding share", D.holdingFractionProv(hc, { shares: "1", totalSupply: "4" })],
     ["holding claim", D.holdingClaimProv(hc)],
     ["first seen", D.holdingFirstSeenProv(hc, 23_000_000)],
     ["earned", D.holdingEarnedProv(hc, earned)],

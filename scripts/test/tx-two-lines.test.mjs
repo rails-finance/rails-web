@@ -143,15 +143,15 @@ test("a row that comes only from the rest of a transaction takes its move's word
 });
 
 test("a group's interest counts a transaction once, and its receipt counts transactions", () => {
-  assert.deepEqual(got.interest, [["$5.00", "Σ over 2 transactions"]]);
+  assert.deepEqual(got.interest, [["$5.00", "2 transactions added up; opening the group shows each one's amount"]]);
 });
 
 test("a family whose sheets name no transaction keeps its group card", () => {
   const over = (what) => ({
     kind: "chain-derived",
     words: { says: "This figure for each of these events, added up." },
-    summary: `${what} across this group. The total over its 3 events. Opening the group shows each event with its receipt.`,
-    formula: "Σ over 3 events",
+    summary: `${what} across this group. The total over its 3 events.`,
+    rule: "3 events added up; opening the group shows each one's amount",
   });
   const interest = "Interest across these events";
   assert.deepEqual(got.without, {

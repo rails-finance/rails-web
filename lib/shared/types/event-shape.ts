@@ -229,6 +229,8 @@ export interface LiquidationDetail {
   collRedistributed: number;
   collSurplus: number;
   price: number;
+  /** "transaction": the figures are the totals of several Troves. */
+  scope?: "trove" | "transaction";
 }
 
 export interface RedemptionDetail {
@@ -295,6 +297,9 @@ export interface LiquityContext {
 
   /** Set on liquidation events. */
   liquidation?: LiquidationDetail;
+  /** In place of `liquidation`, the surplus of all the Troves one transaction
+   *  liquidated (lib/liquity/own-liquidation.ts). */
+  batchSurplus?: number;
   /** Set on redemption events. */
   redemption?: RedemptionDetail;
   /** Set on transfer events. */

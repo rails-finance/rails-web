@@ -41,7 +41,9 @@ import {
   escrowBeforeProv,
   eventRateProv,
   claimAfterProv,
+  claimMovedProv,
   claimBeforeProv,
+  claimHeldProv,
   interestSincePrevProv,
   flankedLegProv,
   queueWaitProv,
@@ -106,7 +108,7 @@ export function useMapleCells({
   notes: ReactNode;
   held: MapleHeld | null;
 } {
-  const coords: MapleCoords = { txHash, blockNumber, pool: ctx.pool, account: wallet };
+  const coords: MapleCoords = { txHash, blockNumber, pool: ctx.pool, account: wallet, row: ctx };
   const stats: ChainTruthStat[] = [];
   let held: MapleHeld | null = null;
   let claimTransition: ChainTruthTransition | undefined;
@@ -117,7 +119,7 @@ export function useMapleCells({
     const transition = reconstructTransition({
       after: ctx.valueAfter,
       change,
-      changeProv: claimAfterProv(ctx.assetSymbol, ctx.poolSymbol, ctx.rateSource, coords, ctx.raw?.valueAfter),
+      changeProv: claimMovedProv(ctx.assetSymbol, ctx.poolSymbol, coords),
       beforeProv: claimBeforeProv(ctx.assetSymbol, ctx.poolSymbol, ctx.rateSource, coords),
     });
     claimTransition = full(transition);
@@ -134,13 +136,7 @@ export function useMapleCells({
         since: prevAt != null ? dayStamp(prevAt) : "the pool's previous row",
         claimProv,
         interestProv,
-        heldProv: {
-          kind: "derived",
-          summary:
-            "The claim before the interest since the pool's previous row. The claim after this event less the interest the pool's rate built on it since that row.",
-          via: "claim after − interest since the previous row",
-          formula: "claim after − interest since previous row",
-        },
+        heldProv: claimHeldProv(coords),
       };
     stats.push({
       // The wallet's own claim: a − on a fill is the claim shrinking as the

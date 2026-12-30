@@ -151,6 +151,10 @@ export function accrueTo(
   };
 }
 
+/** "2024-06-15 10:21 UTC" — a deadline's exact moment, for its tip and receipt. */
+export const utcMinute = (v: string | number): string =>
+  `${new Date(Number(v) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
 /** "44 days 19 h" — a run of minutes as the rows state it. */
 export function minutesText(minutes: number): string {
   const d = Math.floor(minutes / 1440);

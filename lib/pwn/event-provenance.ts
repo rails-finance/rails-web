@@ -21,7 +21,7 @@
 // Replays the captured pwn_* events.
 
 import type { Provenance } from "@/components/shared/provenance";
-import type { PwnAccrual } from "./economics";
+import { minutesText, type PwnAccrual, utcMinute } from "./economics";
 import { simpleLoanFor, PWN_BUNDLER } from "./asset-catalog";
 import { formatExact, formatExactDecimal } from "@/lib/utils/format";
 import { PWN_BOOK_NOTES, PWN_EVENT_NOTES, PWN_LOAN_NOTES } from "./receipt-notes";
@@ -359,8 +359,19 @@ export const bookCreditCountProv = (sym: string): Provenance => ({
   rule: "one for each loan in this token",
 });
 
+const durationText = (s: number): string =>
+  s % 3600 === 0 ? minutesText(s / 60) : `${s.toLocaleString("en-US")} seconds`;
+
+/** What a loan's deadline is worked from, where its terms give a length. */
+export interface DueOf {
+  /** Unix seconds the loan was made. */
+  createdAt?: number | null;
+  /** The terms' length in seconds, as the log states it. */
+  duration?: string | number | null;
+}
+
 /** An open loan's deadline — the terms' expiration, or creation + duration. */
-export const bookDueProv = (kind: "expiration" | "duration" | null): Provenance =>
+export const bookDueProv = (kind: "expiration" | "duration" | null, of: DueOf = {}): Provenance =>
   kind === "duration"
     ? {
         kind: "chain-derived",
@@ -368,7 +379,21 @@ export const bookDueProv = (kind: "expiration" | "duration" | null): Provenance 
         summary:
           "Due — the moment this loan lapses: its creation time plus the duration fixed in its on-chain terms. Past it an unpaid loan is claimable by the lender as defaulted.",
         via: `${PWN_VIA} · LOANCreated · created + terms.duration`,
-        rule: "the time the loan was made, plus the length in its terms",
+        formula: "created + duration",
+        inputs: [
+          {
+            label: "created",
+            value: of.createdAt != null ? utcMinute(of.createdAt) : "—",
+            kind: "chain",
+            note: of.createdAt != null ? "the block the loan was made in" : "the page does not hold the time",
+          },
+          {
+            label: "duration",
+            value: of.duration != null ? durationText(Number(of.duration)) : "—",
+            kind: "chain",
+            note: of.duration != null ? "in the loan's terms" : "the page does not hold the terms",
+          },
+        ],
       }
     : {
         kind: "chain",

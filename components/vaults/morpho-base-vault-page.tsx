@@ -245,6 +245,13 @@ export function MorphoBaseVaultPage({
       : {}),
   };
 
+  const allocatedProv = vaultAllocatedProv(coords, legs);
+  const gapProv = vaultGapProv(coords, data.gapLost, {
+    totalAssets: data.totalAssets.raw,
+    allocated: data.allocated.raw,
+    lostAssets: data.lostAssets?.raw ?? null,
+  });
+
   const stats: PositionPanelRow[] = [
     {
       id: "shares-issued",
@@ -265,7 +272,7 @@ export function MorphoBaseVaultPage({
       tip: "The vault's supply in each Morpho Blue market, summed as Morpho Blue last settled them. Total assets adds the interest since, so either figure can be the larger.",
       sub: withheldSub,
       value: withheld ? (
-        withheldValue("allocated", vaultAllocatedProv(coords))
+        withheldValue("allocated", allocatedProv)
       ) : (
         <span data-figure="allocated">
           <InAssetFigure
@@ -273,7 +280,7 @@ export function MorphoBaseVaultPage({
             full={<StatAmount amount={data.allocated} decimals={ad} symbol={unit} />}
             exact={statText(data.allocated, assetText(data.allocated, ad))}
             asset={assetMark}
-            prov={vaultAllocatedProv(coords)}
+            prov={allocatedProv}
           />
         </span>
       ),
@@ -284,7 +291,7 @@ export function MorphoBaseVaultPage({
       tip: "Total assets minus the allocated sum, and minus any lost assets the vault has stored: interest the vault counts that the markets have not settled yet.",
       sub: withheldSub,
       value: withheld ? (
-        withheldValue("gap", vaultGapProv(coords, data.gapLost))
+        withheldValue("gap", gapProv)
       ) : (
         <span data-figure="gap">
           <InAssetFigure
@@ -292,7 +299,7 @@ export function MorphoBaseVaultPage({
             full={<StatAmount amount={data.gap} decimals={ad} symbol={unit} />}
             exact={statText(data.gap, assetText(data.gap, ad))}
             asset={assetMark}
-            prov={vaultGapProv(coords, data.gapLost)}
+            prov={gapProv}
           />
         </span>
       ),
@@ -481,9 +488,9 @@ export function MorphoBaseVaultPage({
         </>
       ),
       amount: leg.assets,
-      amountProv: noted(vaultLegAssetsProv(legCoords)),
+      amountProv: noted(vaultLegAssetsProv(legCoords, leg)),
       share: leg.shareOfAllocated,
-      shareProv: vaultLegShareProv(legCoords),
+      shareProv: vaultLegShareProv(legCoords, { assets: leg.assets.raw, allocated: data.allocated.raw }),
       hooks: { "data-leg": leg.id },
     };
   });

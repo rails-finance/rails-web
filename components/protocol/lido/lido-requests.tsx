@@ -39,7 +39,6 @@ const TONE = {
 
 /** One request's row (U9.1): its id, stETH at request and date, and its state with the request's receipt. */
 function RequestRow({ q, r }: { q: LidoRequestRow; r: LidoStakeRead }) {
-  const info = requestProv(q, r);
   const claim = REQUESTS.claim(q);
   const tip = REQUESTS.tip(q);
   return (
@@ -52,10 +51,10 @@ function RequestRow({ q, r }: { q: LidoRequestRow; r: LidoStakeRead }) {
     >
       <span className="text-xs font-semibold tabular-nums text-rb-500 sm:pt-0.5">#{q.id}</span>
       <p className="min-w-0 text-[13px] leading-snug text-foreground">
-        <Prov info={info}>{REQUESTS.row(q)}</Prov>
+        <Prov info={requestProv(q, r, "asked")}>{REQUESTS.row(q)}</Prov>
       </p>
       <p className={`text-[13px] leading-snug ${TONE[q.state]}`}>
-        <Prov info={info}>
+        <Prov info={requestProv(q, r, "state")}>
           <TitleTip title={tip}>
             <TipLabel text={claim ?? REQUESTS.state[q.state]} tip={tip} />
           </TitleTip>

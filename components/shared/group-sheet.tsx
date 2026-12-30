@@ -127,8 +127,8 @@ function sumProv(what: string, over: string, approx = false): Provenance {
   return {
     kind: "chain-derived",
     words: SHELL_NOTES.groupSum,
-    summary: `${what} across this group. The total over its ${over}. Opening the group shows each event with its receipt.${approx ? ` ${DIFFERENCE_NOTE}` : ""}`,
-    formula: `Σ over ${over}`,
+    summary: `${what} across this group. The total over its ${over}.${approx ? ` ${DIFFERENCE_NOTE}` : ""}`,
+    rule: `${over} added up; opening the group shows each one's amount`,
   };
 }
 
@@ -813,7 +813,7 @@ function sumPl(pls: ProfitOrLoss[]): ProfitOrLoss | undefined {
       kind: "derived",
       words: SHELL_NOTES.groupProfit,
       summary: `Profit or loss across ${pls.length} events. The total of their figures, each at the price at its block.`,
-      formula: "Σ profit or loss",
+      rule: "each event's profit or loss, added up",
       inputs: pls.map((p, i) => ({
         label: p.info.source?.block != null ? `event at block ${p.info.source.block}` : `event ${i + 1}`,
         value: `${p.usd < 0 ? "−" : ""}$${p.value.replace(/^[-−]/, "")}`,

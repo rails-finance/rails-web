@@ -82,6 +82,9 @@ export const CARD_WORDS = {
     "stETH in this wallet's withdrawal requests that Lido has not finalized yet. It left the stake when each request was made.",
   claimable: "Ready to claim",
   claimableTip: "ETH in finalized requests, which the wallet claims with a transaction.",
+  claimableNone: "Not read",
+  /** Under a total that leaves requests out. */
+  claimableLeavesOut: (unread: number) => `leaves out ${unread} ${unread === 1 ? "request" : "requests"} not read`,
   sharesSub: (shares: number) => `${num(shares)} shares`,
   wstethEth: "wstETH in ETH",
   wstethEthTip: "What the wstETH is worth in ETH at the share rate.",
@@ -208,7 +211,11 @@ export const REQUESTS = {
   summary: (s: LidoStake) =>
     [
       s.waitingSteth > 0 ? `${num(s.waitingSteth)} stETH not finalized` : null,
-      s.claimableEth > 0 ? `${num(s.claimableEth)} ETH claimable` : null,
+      s.claimableEth == null
+        ? "claimable ETH not read"
+        : s.claimableEth > 0
+          ? `${num(s.claimableEth)} ETH claimable${s.claimableUnread > 0 ? `, ${CARD_WORDS.claimableLeavesOut(s.claimableUnread)}` : ""}`
+          : null,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -244,7 +251,9 @@ export const REQUESTS = {
       ? `${num(q.claimable)} ETH to claim`
       : q.state === "claimed" && q.claimedEth != null
         ? `${num(q.claimedEth)} ETH claimed`
-        : null,
+        : q.state === "claimable"
+          ? "ETH to claim not read"
+          : null,
   /** The requests the wallet owned and no longer holds, read from the index. */
   formerTitle: "No longer in this wallet",
   all: (n: number) => `Show all ${n.toLocaleString("en-US")}`,
@@ -295,15 +304,23 @@ export function cardExplainer(s: LidoStake): ExplainGroupWords[] {
 function queued(s: LidoStake): string[] {
   const other = s.now.shares > 0 ? "Another " : "";
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const least = s.claimableUnread > 0 ? "at least " : "";
+  if (s.claimableEth == null)
+    return [
+      ...(s.waitingSteth > 0
+        ? [cap(`${other}${num(s.waitingSteth)} stETH waits in Lido's withdrawal queue, below.`)]
+        : []),
+      "Rails could not read the ETH its finalized requests pay.",
+    ];
   if (s.waitingSteth > 0 && s.claimableEth > 0)
     return [
       cap(
-        `${other}${num(s.waitingSteth)} stETH waits in Lido's withdrawal queue, and ${num(s.claimableEth)} ETH there is claimable, below.`,
+        `${other}${num(s.waitingSteth)} stETH waits in Lido's withdrawal queue, and ${least}${num(s.claimableEth)} ETH there is claimable, below.`,
       ),
     ];
   if (s.waitingSteth > 0) return [cap(`${other}${num(s.waitingSteth)} stETH waits in Lido's withdrawal queue, below.`)];
   if (s.claimableEth > 0)
-    return [cap(`${other}${num(s.claimableEth)} ETH sits in Lido's withdrawal queue, claimable, below.`)];
+    return [cap(`${other}${least}${num(s.claimableEth)} ETH sits in Lido's withdrawal queue, claimable, below.`)];
   return [];
 }
 
@@ -370,9 +387,9 @@ export function requestsExplainer(s: LidoStake): ExplainGroupWords[] {
           : []),
         "A request pays at most the stETH locked when it was made: rewards while it waits in the queue are not paid.",
         ...(waiting.length > 0 ? ["Lido's docs state no fixed wait for finalizing."] : []),
-        ...(s.claimableEth > 0
+        ...(s.claimableEth != null && s.claimableEth > 0
           ? [
-              `The ${num(s.claimableEth)} claimable ETH stays in the queue until the owner claims it with a transaction.`,
+              `The ${s.claimableUnread > 0 ? "" : `${num(s.claimableEth)} `}claimable ETH stays in the queue until the owner claims it with a transaction.`,
             ]
           : ["Once finalized, the ETH stays in the queue until the owner claims it with a transaction."]),
         ...(s.requests.length > 0 && s.formerRequests.length > 0
@@ -500,6 +517,7 @@ export const FIRST_VIEW = {
   claimable: " {claimable} ETH is ready to claim.",
   waitingShort: " At least {waiting} stETH more waits in Lido's withdrawal queue.",
   claimableShort: " At least {claimable} ETH is ready to claim.",
+  claimableUnread: " Rails could not read the ETH its finalized requests pay.",
 };
 
 /** A transfer's Figures (components/protocol/lido/lido-sheet.tsx). */

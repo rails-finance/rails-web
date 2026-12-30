@@ -163,7 +163,7 @@ function buildMorphoLiqForensics(
         priceUsd: price,
         priceProv:
           priceBlock != null
-            ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock)
+            ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock, used.gives)
             : atBlockOraclePriceProv(collSym, loanSym, coords, priceIn),
         note: priceBlock != null ? `market oracle at ${atBlockText(priceBlock, used.time)}` : "market oracle",
       },
@@ -255,7 +255,7 @@ export function useMorphoCells(
                 reconstructTransition({
                   after: ctx.debtAfter,
                   change: ctx.debtChange,
-                  changeProv: debtChangeProv(ctx.loanSymbol, coords),
+                  changeProv: debtChangeProv(ctx.loanSymbol, coords, ctx),
                   beforeProv: debtBeforeProv(ctx.loanSymbol, coords, ctx),
                 }),
                 ctx.debtBefore,
@@ -289,7 +289,10 @@ export function useMorphoCells(
                   after: ctx.borrowedAfter,
                   change: ctx.assetsDelta,
                   changeProv: assetsDeltaProv(ctx.loanSymbol, "loan", coords, ctx.eventType),
-                  beforeProv: borrowedBeforeProv(ctx.loanSymbol, coords),
+                  beforeProv: borrowedBeforeProv(ctx.loanSymbol, coords, {
+                    after: ctx.borrowedAfter,
+                    change: ctx.assetsDelta,
+                  }),
                 })
               : undefined,
         },
@@ -396,6 +399,8 @@ export function useMorphoOpened(
       priceBlock: move.priceBlock,
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
+      gives: move.gives,
+      noDebt: (side === "before" ? move.hfBefore : move.hfAfter) == null,
     });
     const hfText = (hf: number | null) => (hf == null ? "no debt" : healthFactorText(hf));
     const ltvText = (l: number | null) =>
@@ -436,7 +441,7 @@ export function useMorphoOpened(
           hfText(move.hfAfter),
           <>
             at the market oracle at {atBlockText(move.priceBlock, move.priceBlockTime)}
-            {move.liquidationPrice ? ": the price the liquidation ran at" : ""}
+            {move.gives === "seized" ? ": the price the liquidation ran at" : ""}
           </>,
         ),
         pair(
@@ -484,8 +489,8 @@ export function useMorphoOpened(
           unit: { format: (n) => `${fmtMorphoPrice(n)} ${loanSym}` },
           named: { note: `market oracle at ${atBlockText(move.priceBlock, move.priceBlockTime)}` },
           info: move.liquidationPrice
-            ? liqPriceUsedProv(collSym, loanSym, coords, move.priceExact ?? move.price, move.priceBlock)
-            : atBlockOraclePriceProv(collSym, loanSym, coords, move.priceExact ?? move.price),
+            ? liqPriceUsedProv(collSym, loanSym, coords, move.priceExact ?? move.price, move.priceBlock, move.gives)
+            : atBlockOraclePriceProv(collSym, loanSym, coords, move.priceExact ?? move.price, move.priceBlock),
           value: move.priceExact ?? String(move.price),
         }
       : null;

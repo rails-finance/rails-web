@@ -6,7 +6,7 @@ import {
   claimSentences,
   type CollSurplusClaimEvent,
 } from "@/components/protocol/liquity-family/coll-surplus-claim-words";
-import { drawOf } from "@/lib/liquity-v1/event-figures";
+import { drawOf, liquidationSplit } from "@/lib/liquity-v1/event-figures";
 import { liquityV1EventPrice } from "@/lib/liquity-v1/event-price";
 import { liquityV1EventProse, liquityV1ExplanationRuns } from "@/lib/liquity-v1/event-prose";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
@@ -28,10 +28,13 @@ export interface LiquityV1Held {
   ownerOutcome: LiquityV1OwnerOutcome | null;
   /** The surplus the life's last event left, where it was read. */
   surplus: (Pick<LiquityV1Surplus, "surplusRaw" | "claimed"> & { tx: string }) | null;
+  /** What the CollSurplusPool credited in wei for the life's last event, "0" where it credited nothing; null
+   *  where it was not read. */
+  credit?: { tx: string; raw: string } | null;
 }
 
 export const tellLiquityV1Event =
-  ({ readOf, focus, ownerOutcome, surplus }: LiquityV1Held): TellEvent =>
+  ({ readOf, focus, ownerOutcome, surplus, credit }: LiquityV1Held): TellEvent =>
   (e, notes) => {
     if (isCollSurplusClaimEvent(e)) {
       const said = claimSentences(e as CollSurplusClaimEvent).map((s) => sentenceWords(s, notes));
@@ -42,8 +45,10 @@ export const tellLiquityV1Event =
     const read = readOf(e.txHash, e.wallet);
     const price = liquityV1EventPrice(ctx, read);
     const liquidated = ctx.eventType === "liquidation";
+    const creditRaw = credit?.tx.toLowerCase() === e.txHash.toLowerCase() ? credit.raw : null;
+    const liquidation = { split: liquidationSplit(ctx, creditRaw, read ?? ctx.eventRead), pending: false };
     const prose = liquityV1EventProse({
-      ...{ ctx, read, price, ownerOutcome: liquidated ? ownerOutcome : null },
+      ...{ ctx, read, price, ownerOutcome: liquidated ? ownerOutcome : null, liquidation },
       collDecimals: focus?.model ? liquityEventDecimals(focus.model, focus.events, e.id, "collateral") : null,
     });
     const credited = surplus?.tx.toLowerCase() === e.txHash.toLowerCase() ? surplus : null;

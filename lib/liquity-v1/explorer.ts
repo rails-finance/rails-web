@@ -14,9 +14,10 @@ import {
   LIQUITY_V1_ADDRESSES,
 } from "@/lib/liquity-v1/asset-catalog";
 import {
-  LIQUIDATION_COLL_VERB,
   LIQUIDATION_DEBT_VERB,
+  LIQUIDATION_SURPLUS_WORD,
   LIQUITY_V1_RESERVE,
+  liquidationSplit,
   redemptionSplit,
 } from "@/lib/liquity-v1/event-figures";
 
@@ -31,7 +32,8 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** The event's title: T1's word and the amounts its head states (an open's and
  *  adjust's verbs on each axis, a redemption's cleared LUSD and reduced ETH, a
  *  liquidation's seized and cleared, a close's repaid debt). Also read on the
- *  server. `surplusRaw`, the card's CollSurplusPool read, sets a full
+ *  server. `surplusRaw`, the card's CollSurplusPool read, divides a
+ *  liquidation's ETH and sets a full
  *  redemption's ETH taken as the card's head states it; without it the figure
  *  is the LUSD redeemed over the price at the block. */
 export function liquityV1EventTitle(event: BaseActivityEvent, surplusRaw?: string | null): EventTitle {
@@ -46,6 +48,7 @@ export function liquityV1EventTitle(event: BaseActivityEvent, surplusRaw?: strin
   const coll = Number(ctx.collDelta) || 0;
   const debt = Number(ctx.debtDelta) || 0;
   const split = redemptionSplit(ctx, surplusRaw);
+  const liq = liquidationSplit(ctx, surplusRaw);
 
   const collAmount: EventTitleAmount | null =
     coll === 0
@@ -53,19 +56,28 @@ export function liquityV1EventTitle(event: BaseActivityEvent, surplusRaw?: strin
       : split?.full
         ? { value: split.ethToRedeemer, symbol: COLLATERAL_SYMBOL, address: COLLATERAL_ADDRESS, label: "Reduced" }
         : {
-            value: coll,
+            value: liq ? -liq.taken : coll,
             symbol: COLLATERAL_SYMBOL,
             address: COLLATERAL_ADDRESS,
             label: isRedemption
               ? "Reduced"
-              : isLiq
-                ? LIQUIDATION_COLL_VERB
+              : liq
+                ? liq.label
                 : perAxis
                   ? coll > 0
                     ? COLL_VERB.add
                     : COLL_VERB.withdraw
                   : undefined,
           };
+  const surplusAmount: EventTitleAmount | null =
+    liq?.state === "split"
+      ? {
+          value: -liq.surplus,
+          symbol: COLLATERAL_SYMBOL,
+          address: COLLATERAL_ADDRESS,
+          label: LIQUIDATION_SURPLUS_WORD,
+        }
+      : null;
   let debtAmount: EventTitleAmount | null = null;
   if (debt !== 0 && isClose)
     debtAmount = {
@@ -98,7 +110,7 @@ export function liquityV1EventTitle(event: BaseActivityEvent, surplusRaw?: strin
   const title = makeEventTitle(
     event,
     isOpen ? "Open" : event.actionLabel,
-    isRedemption ? [debtAmount, collAmount] : [collAmount, debtAmount],
+    isRedemption ? [debtAmount, collAmount] : [collAmount, surplusAmount, debtAmount],
   );
   return isAdjust && title.amounts.length > 0 ? { ...title, kind: "" } : title;
 }

@@ -9,12 +9,19 @@
 
 import { Fragment, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import {
+  Prov,
+  ProvReceiptsScope,
+  useReceiptRegistry,
+  type Provenance,
+  type ReceiptNote,
+} from "@/components/shared/provenance";
 import { lidoLendMarket, WETH_WSTETH_MARKET, type LidoLendMarket } from "@/lib/lido-lend/deployment";
 import { lidoLendMatured, type HeadAmount, type LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { LIDO_DUST_SHARES } from "@/lib/lido-lend/live-view";
 import { headFigureProv, splitNowProv } from "@/lib/lido-lend/provenance";
 import type { LidoLendPositionSummary } from "@/lib/lido-lend/rows";
+import { LIDO_LEND_POSITION_NOTES as N, lidoLendPartNow } from "@/lib/lido-lend/receipt-notes";
 import { LIDO_MATURED_LINE, lidoLendUnlockWords } from "@/lib/lido-lend/words";
 import { MORPHO_TERMS } from "@/lib/morpho/terms";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -37,8 +44,8 @@ function risks(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undefine
   const pos = live?.position;
   const out: Sentence[] = [];
   if (live && pos) {
-    const read = (what: string, body: string, raw?: string) =>
-      headFigureProv(what, m, live.market.blockNumber, { account: p.account, source: "controller", body, raw });
+    const read = (what: string, words: ReceiptNote, body: string, raw?: string) =>
+      headFigureProv(what, m, live.market.blockNumber, { account: p.account, source: "controller", words, body, raw });
     if (pos.healthy === false)
       out.push({
         id: "past-lltv",
@@ -56,6 +63,7 @@ function risks(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undefine
               symbol={m.loan.symbol}
               info={read(
                 "Debt open to settlement from the queue",
+                N.queued,
                 "Read from the market's controller. How much of the debt a lender's settlement can cancel while the position is the root of the settlement queue.",
                 root.raw,
               )}
@@ -75,6 +83,7 @@ function risks(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undefine
             <Prov
               info={read(
                 "The settlement LTV",
+                N.settlementLtv,
                 "Read from the market's controller. The LTV the borrower set, above which a lender can settle against the position out of the queue's order.",
               )}
             >
@@ -86,6 +95,7 @@ function risks(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undefine
               symbol={m.loan.symbol}
               info={read(
                 "Debt open to settlement above the settlement LTV",
+                N.outOfTurn,
                 "Read from the market's controller. How much of the debt a lender's settlement can cancel while the LTV is above the settlement LTV the borrower set.",
                 own.raw,
               )}
@@ -114,19 +124,26 @@ function inactive(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undef
   const split = pos?.split ?? served;
   if (!split) return [];
   const C = m.collateral.symbol;
+  const matured = pos ? lidoLendMatured(pos, served?.state) : null;
   const info = (what: "Activating" | "Dust", raw: string) =>
     live && pos?.split
       ? headFigureProv(`${what} collateral`, m, live.market.blockNumber, {
           account: p.account,
           source: "controller",
+          words: lidoLendPartNow(what, what === "Activating" && matured != null),
           body:
             what === "Dust"
               ? "Read from the market's controller. Collateral held without a timer, from supplies under the amount that starts activation."
               : "Read from the market's controller. Collateral inside its activation timer.",
           raw,
         })
-      : splitNowProv(what, m, { marketId: m.id, account: p.account, blockNumber: p.totalsBlock ?? undefined }, raw);
-  const matured = pos ? lidoLendMatured(pos, served?.state) : null;
+      : splitNowProv(
+          what,
+          m,
+          { marketId: m.id, account: p.account, blockNumber: p.totalsBlock ?? undefined },
+          raw,
+          what === "Activating" && matured != null,
+        );
   const out: Sentence[] = [];
   if (split.activating.n > 0) {
     const lot = <Figure a={split.activating} symbol={C} info={info("Activating", split.activating.raw)} />;
@@ -212,6 +229,7 @@ export function LidoLendPositionNotice({
                   info={headFigureProv("Guardian strikes", m, live.market.blockNumber, {
                     account: p.account,
                     source: "controller",
+                    words: N.strikes,
                     body: "Read from the market's controller. The guardian flags that stand against the account.",
                   })}
                 >

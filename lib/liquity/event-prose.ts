@@ -30,8 +30,8 @@ import { short, num } from "@/lib/shared/event-prose/roundings";
 import { fmtColl, fmtDebt, fmtRateChange, fmtRateNum, fmtUsdWhole } from "@/lib/liquity/figure-format";
 import { ledgerFigure } from "@/lib/shared/coll-figure";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
-import { liquityBeforeAmounts, liquityEventSafety } from "@/lib/liquity/event-safety";
-import { exactCollAfter, exactDebtAfter } from "@/lib/liquity/utils/interest-calculator";
+import { liquityBeforeAmounts, liquityEventSafety, liquityWaitingAtLiquidation } from "@/lib/liquity/event-safety";
+import { exactCollAfter, exactCollBefore, exactDebtAfter } from "@/lib/liquity/utils/interest-calculator";
 import { isLiquityEvent } from "@/lib/shared/types/activity";
 import { LQ } from "@/lib/shared/liquity-flows";
 import {
@@ -943,7 +943,12 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
   // The cells' befores are the balances the previous event recorded, as the
   // ledgers' closing lines state them (the replay's, where the page has it).
   const ledgerColl = input.ledger?.sides?.collateral;
-  const collBefore = ledgerColl ? Math.max(0, ledgerColl.held - ledgerColl.amount) : beforeColl;
+  const waiting = liquityWaitingAtLiquidation(ctx);
+  const collBefore = ledgerColl
+    ? Math.max(0, ledgerColl.held - ledgerColl.amount)
+    : waiting.coll > 0 && stateBefore.coll > 0
+      ? exactCollBefore(ctx)
+      : Math.max(0, beforeColl - waiting.coll);
   const beforePrice = isLiquidation && liquidation ? liquidation.price : price;
   const beforeUsd = beforePrice > 0 ? shownUsd(collBefore, beforePrice) : 0;
   let afterCr = stateAfter.collateralRatio;
@@ -958,7 +963,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
     ? Math.max(0, ledgerDebt.held - ledgerDebt.amount)
     : prevCtx?.stateAfter
       ? exactDebtAfter(prevCtx)
-      : beforeDebt;
+      : Math.max(0, beforeDebt - waiting.debt);
 
   const batchFee = batchFeeAfter(ctx, input.ledger);
   const rateAfter = stateAfter.annualInterestRate;

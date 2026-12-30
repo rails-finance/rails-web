@@ -60,9 +60,9 @@ export function pendleExplanation(
   const dec = assetDecimals(p.tokens);
   const f = p.flows;
   const { entry } = p.apy;
-  const fig = (raw: string, decimals: number | null, what: string, symbol: string) => (
+  const fig = (raw: string, decimals: number | null, what: string, symbol: string, inAsset = false) => (
     <>
-      <Prov info={flowProv(what, f.events)} value={exact(raw, decimals) ?? raw}>
+      <Prov info={flowProv(what, f.events, inAsset)} value={exact(raw, decimals) ?? raw}>
         <span className="font-semibold tabular-nums text-foreground">{amountText(raw, decimals)}</span>
       </Prov>{" "}
       {symbol}
@@ -78,10 +78,10 @@ export function pendleExplanation(
       {f.events === 0 && <ExplainBullet>No router event names this wallet in this market.</ExplainBullet>}
       {f.asset && (
         <ExplainBullet data-pendle-flows-asset="">
-          Over its lifetime, this position paid in {fig(f.asset.out, dec, `Paid in, in ${asset}`, asset)} through
+          Over its lifetime, this position paid in {fig(f.asset.out, dec, `Paid in, in ${asset}`, asset, true)} through
           Pendle&rsquo;s routers and took out{" "}
-          {f.asset.in === "0" ? "nothing" : fig(f.asset.in, dec, `Taken out, in ${asset}`, asset)}, each event at the
-          rate in its block.
+          {f.asset.in === "0" ? "nothing" : fig(f.asset.in, dec, `Taken out, in ${asset}`, asset, true)}, each event at
+          the rate in its block.
         </ExplainBullet>
       )}
       {moved.length > 0 && (

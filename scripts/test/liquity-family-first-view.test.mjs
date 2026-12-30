@@ -267,6 +267,14 @@ test("an ended Liquity V1 Trove says what its owner kept or claimed", () => {
   lacks("v1Redeemed", "left over");
 });
 
+test("a liquidated Liquity V1 Trove: what was taken, or that the owner's part was not read", () => {
+  has("v1Capped", "4.00 ETH over the debt's value was left for the owner to claim. 10.00 ETH");
+  has("v1Capped", "seized 10.00 ETH of collateral, leaving 4.00 ETH for the owner to claim.");
+  has("v1Kept", "Not shown: how much the liquidation set aside for the owner was not read. —");
+  has("v1Kept", "14.00 ETH of collateral left it, and how much was set aside for the owner was not read.");
+  lacks("v1Kept", "seized 14.00 ETH");
+});
+
 test("a redistribution of one side names that side alone", () => {
   has("noticeDebtAlone", "512.25 LUSD of debt from other Troves’ liquidations has reached this Trove.");
   lacks("noticeDebtAlone", "of collateral");

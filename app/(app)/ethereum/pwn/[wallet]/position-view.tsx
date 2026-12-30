@@ -588,6 +588,8 @@ export default function PwnLoanView({
                 deadline={deadline}
                 extended={view.extendedDueAt != null && view.extendedDueAt !== loanDueAt(view)}
                 dueKind={view.dueKind}
+                createdAt={view.createdAt}
+                duration={view.dueValue}
                 loanId={view.loanId}
                 version={view.version}
                 now={readAt}

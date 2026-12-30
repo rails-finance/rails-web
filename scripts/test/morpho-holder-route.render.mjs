@@ -148,6 +148,13 @@ const out = {
   named: await drawn(NAME, held),
   marketsRead: under(event),
   marketsUnread: under({ ...event, extra: { ...event.extra, allocation: null } }),
+  marketShort: under({
+    ...event,
+    extra: {
+      ...event.extra,
+      allocation: event.extra.allocation.map((l, i) => (i === 0 ? { ...l, attributed: null } : l)),
+    },
+  }),
   health: await health(),
   healthUnread: await health({ liquidity: null }),
   fixture: {

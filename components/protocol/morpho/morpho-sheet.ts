@@ -16,6 +16,8 @@
 // side, Supplied, and no panels. A position that both lends and borrows keeps
 // the cells.
 
+import { MORPHO_EVENT_NOTES, MORPHO_MARKET_NOTES } from "@/lib/morpho/receipt-notes";
+import { formatExact } from "@/lib/utils/format";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
@@ -86,12 +88,22 @@ const headExact = (s: string) => chainTruthDeltaValue(Number(s) || 0, false, s);
 const pctText = (f: number) => `${(f * 100).toFixed(1)}%`;
 const pts = (a: number) => `${a.toFixed(2)} pts`;
 
-/** A figure's move across the event: after less before, both at one price. */
-const acrossProv = (what: string, formula: string, price: MorphoHealthMove): Provenance => ({
+const pctExact = (f: number) => `${formatExact(f * 100)}%`;
+
+/** A figure's move across the event: after less before, both at one price.
+ *  `sides`: the two as the formula names them, each with its value. */
+const acrossProv = (
+  what: string,
+  formula: string,
+  price: MorphoHealthMove,
+  sides: [label: string, value: string][],
+): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.moveAtOnePrice,
   pclass: "oracle",
   summary: `${what} across this event. The figure after it less the figure before it, the position's collateral and debt either side of the event both valued at the market oracle's price at the end of block ${price.priceBlock}, so the move is the event's alone.`,
   formula,
+  inputs: sides.map(([label, value]) => ({ label, value, kind: "chain-derived" })),
 });
 
 /** How far the collateral price can fall before the LTV reaches the LLTV. */
@@ -103,6 +115,7 @@ const fallProv = (
   hf: number,
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.canFall,
   pclass: "oracle",
   summary: `Collateral can fall. How far the market oracle's ${collSym} price can fall, the ${loanSym} debt held, before the position's LTV reaches the market's LLTV; one less one over the health factor after this event, with the collateral valued at the oracle's price at the end of block ${m.priceBlock}.`,
   formula: "1 − 1 ÷ health factor; health factor = collateral × price × LLTV ÷ debt",
@@ -126,6 +139,7 @@ const fallProv = (
 /** What the position can still borrow: collateral × price × LLTV − debt. */
 const borrowableProv = (collSym: string, loanSym: string, m: MorphoHealthMove): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.borrowable,
   pclass: "oracle",
   summary: `The ${loanSym} the position could still borrow after this event. Its ${collSym} collateral valued at the market oracle's price at the end of block ${m.priceBlock}, times the market's LLTV, less its debt. A Morpho Blue market has one LLTV, which caps borrowing as well as setting liquidation.`,
   formula: "collateral × price × LLTV − debt",
@@ -145,6 +159,7 @@ const borrowableProv = (collSym: string, loanSym: string, m: MorphoHealthMove): 
 /** The market's LLTV, read with its params at the event's block. */
 const lltvAtBlockProv = (coords: MorphoCoords, lltv: number): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.lltv,
   pclass: "state",
   summary:
     "LLTV. The lltv field of the market's immutable params (Morpho.idToMarketParams), fixed when the market was created. Debt above LLTV × the collateral's value is liquidatable; there is no separate borrow threshold.",
@@ -238,7 +253,11 @@ export function morphoSheet({
               text: fmtMorphoAmount(collBefore),
               symbol: collSym,
               address: collAddr,
-              info: collateralBeforeProv(collSym, coords, { after: ctx.collateralAfter, change: ctx.assetsDelta }),
+              info: collateralBeforeProv(collSym, coords, {
+                after: ctx.collateralAfter,
+                // On a borrow or a repay the event's amount is the loan asset's.
+                change: collMoved ? ctx.assetsDelta : "0",
+              }),
               value: collBefore,
             },
             tip: fillText(MORPHO_WORDS.tip_coll_before, { symbol: collSym }),
@@ -286,6 +305,7 @@ export function morphoSheet({
       priceBlock: move.priceBlock,
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
+      gives: move.gives,
     });
     // LTV after, and its move in points where both sides carry debt.
     const ltvFig = (l: number | null): SwapFigure | { none: string } =>
@@ -305,7 +325,10 @@ export function morphoSheet({
         move.ltvAfter != null && move.ltvBefore != null
           ? {
               text: changeText((move.ltvAfter - move.ltvBefore) * 100, pts),
-              info: acrossProv("The LTV's move", "LTV after − LTV before", move),
+              info: acrossProv("The LTV's move", "LTV after − LTV before", move, [
+                ["LTV after", pctExact(move.ltvAfter)],
+                ["LTV before", pctExact(move.ltvBefore)],
+              ]),
             }
           : null,
     });
@@ -330,7 +353,10 @@ export function morphoSheet({
         fAfter != null && fBefore != null && fAfter > 0 && fBefore > 0
           ? {
               text: changeText((fAfter - fBefore) * 100, pts),
-              info: acrossProv("How far the collateral can fall, its move", "fall after − fall before", move),
+              info: acrossProv("How far the collateral can fall, its move", "fall after − fall before", move, [
+                ["fall after", pctExact(fAfter)],
+                ["fall before", pctExact(fBefore)],
+              ]),
             }
           : null,
     });
@@ -350,7 +376,15 @@ export function morphoSheet({
         move.collBefore > 0 || move.debtBefore > 0
           ? {
               text: changeText(roomAfter - roomBefore, (a) => `${fmtMorphoAmount(a)} ${loanSym}`),
-              info: acrossProv("What the position can still borrow, its move", "still borrowable after − before", move),
+              info: acrossProv(
+                "What the position can still borrow, its move",
+                "still borrowable after − still borrowable before",
+                move,
+                [
+                  ["still borrowable after", `${formatExact(roomAfter)} ${loanSym}`],
+                  ["still borrowable before", `${formatExact(roomBefore)} ${loanSym}`],
+                ],
+              ),
             }
           : null,
     });
@@ -412,8 +446,8 @@ export function morphoSheet({
           ? {
               text: `${fmtMorphoPrice(price)} ${loanSym}`,
               info: move?.liquidationPrice
-                ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock)
-                : atBlockOraclePriceProv(collSym, loanSym, coords, priceIn),
+                ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock, move.gives)
+                : atBlockOraclePriceProv(collSym, loanSym, coords, priceIn, priceBlock),
               value: String(priceIn),
             }
           : missing,
@@ -447,7 +481,7 @@ function owedSide(
       rows.push({
         key: "event",
         label: ctx.eventType === "liquidation" ? MORPHO_WORDS.sheet_cleared : label,
-        amount: amount(signed(num(change)), debtChangeProv(sym, coords), exact(change)),
+        amount: amount(signed(num(change)), debtChangeProv(sym, coords, ctx), exact(change)),
         tip: ctx.eventType === "liquidation" ? MORPHO_WORDS.tip_debt_cleared : MORPHO_WORDS.tip_debt_event,
       });
     else if (ctx.eventType === "liquidation" && ctx.loanRepaid != null)
@@ -526,7 +560,7 @@ function borrowedSide(
               text: fmtMorphoAmount(before),
               symbol: sym,
               address: addr,
-              info: borrowedBeforeProv(sym, coords),
+              info: borrowedBeforeProv(sym, coords, { after, change: stated ? ctx.assetsDelta : "0" }),
               value: before,
             },
             tip: fillText(MORPHO_WORDS.tip_borrowed_before, { symbol: sym }),
@@ -685,7 +719,7 @@ export function morphoGroupLanes(
       address: soleFlowAddress(flows, loanSym),
       label,
       change: debtChange,
-      changeProv: debtChangeProv(loanSym, coords),
+      changeProv: debtChangeProv(loanSym, coords, ctx),
       before: { value: ctx.debtBefore, prov: debtBeforeProv(loanSym, coords, ctx) },
       after: { value: ctx.debtAfter, prov: debtAfterProv(loanSym, coords, ctx.debtWorking) },
       fmt: fmtMorphoAmount,

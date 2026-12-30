@@ -44,7 +44,8 @@ export function RedemptionReachHead({
   const windowProv = {
     ...activity.prov({ day: to, amount: redeemed, count: calls }, windowWord),
     summary: `${activity.unit} redeemed on the ${collSymbol} branch. From ${windowWord} (UTC), across every Trove on the branch, the sum of the _actualBoldAmount in the TroveManager's Redemption logs, before the redemption fee. The count is the number of logs.`,
-    formula: "Σ _actualBoldAmount ÷ 10¹⁸ over the 30 days' Redemption logs",
+    formula: undefined,
+    rule: "_actualBoldAmount in the 30 days' Redemption logs, added up, ÷ 10¹⁸.",
   };
   const high = reachOver(reach, to, WINDOW);
   const { debtInFront, queueDebtTotal } = queue ?? {};

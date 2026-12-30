@@ -523,7 +523,13 @@ function dueFigure(v: PwnPositionView): ReactNode {
   const { due, extended } = deadlinesOf(v);
   return due != null ? (
     <RevealTip tip={dueDateTitle(due)}>
-      <Prov info={extended ? extendedDeadlineProv({ loanId: v.loanId, version: v.version }) : bookDueProv(v.dueKind)}>
+      <Prov
+        info={
+          extended
+            ? extendedDeadlineProv({ loanId: v.loanId, version: v.version })
+            : bookDueProv(v.dueKind, { createdAt: v.createdAt, duration: v.dueValue })
+        }
+      >
         <span className="tabular-nums">{dueDateText(due)}</span>
       </Prov>
     </RevealTip>

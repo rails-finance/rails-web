@@ -222,7 +222,7 @@ const cards = (sheets) => sheets.map((sheet, i) => ({ id: `e${i}`, timestamp: T0
 const groupOf = (sheets, label) => mergeGroupSheet(cards(sheets), label);
 const side = (sheet, i) => ({
   ...text(sheet.sides[i]),
-  carry: sheet.sides[i].rows.filter((r) => r.key === "group-interest").map((r) => [r.usd?.text, r.usd?.info.formula]),
+  carry: sheet.sides[i].rows.filter((r) => r.key === "group-interest").map((r) => [r.usd?.text, r.usd?.info.rule]),
   members: (sheet.sides[i].assets ?? []).map((r) => `${r.label} ${r.amount.text}`),
 });
 

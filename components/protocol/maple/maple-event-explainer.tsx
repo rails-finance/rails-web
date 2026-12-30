@@ -53,7 +53,7 @@ export function mapleLearnMoreContent(ctx: MapleContext): LearnMoreContent {
 }
 
 export function MapleEventExplainer({ ctx, txHash, blockNumber, wallet, skipLead }: MapleEventExplainerProps) {
-  const coords: MapleCoords = { txHash, blockNumber, pool: ctx.pool, account: wallet };
+  const coords: MapleCoords = { txHash, blockNumber, pool: ctx.pool, account: wallet, row: ctx };
   const clauses = eventClauses(mapleEventSlots(ctx, coords));
   const items = composeBullets(skipLead ? splitLead(clauses).rest : clauses);
 

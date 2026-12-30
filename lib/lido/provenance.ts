@@ -10,6 +10,7 @@
 
 import { numberText } from "../utils/format.ts";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import { LIDO_REQUEST_NOTES, LIDO_STAKE_NOTES as STAKE, LIDO_TOTAL_NOTES, LIDO_TRANSFER_NOTES } from "./receipt-notes";
 import type { LidoRequestRow, LidoStake, LidoTotals } from "@/lib/lido/stake";
 import type { BlockRef, LidoProtocolRead, LidoStakeRead } from "@/lib/lido/types";
 import { ethIsLoggedAmount, type LidoHistoryRead, type LidoHistoryRow } from "./history";
@@ -38,29 +39,46 @@ const logged = (label: string, value: string): ProvInput => ({ label, value, kin
 const indexVia = (through: number) => `rails-server · Rails's index of Ethereum (Sieve), through block ${n(through)}`;
 const thenAt = (r: { then: BlockRef }) => `${at(r.then)}, ${GRID}`;
 
-/** The stake card's figures. */
-export function cardProv(key: "stake" | "steth" | "wsteth" | "rate", c: LidoReceiptContext): Provenance {
+/** The stake card's figures. "Shares" and "Eth" are the line under a figure. */
+export type LidoCardKey = "stake" | "stakeShares" | "steth" | "stethShares" | "wsteth" | "wstethEth" | "rate";
+
+export function cardProv(key: LidoCardKey, c: LidoReceiptContext): Provenance {
   const { s, r } = c;
   const source = { block: r.head.block };
+  const held = [
+    chain(`stETH.sharesOf(${r.wallet})`, r.now.stethShares),
+    { ...chain(`wstETH.balanceOf(${r.wallet})`, r.now.wstethBalance), contract: wstethC(r) },
+  ];
   switch (key) {
     case "stake":
       return {
         kind: "chain-derived",
+        words: STAKE.stake,
         pclass: "state",
         source,
         summary: `Stake now — the wallet's stETH shares and its wstETH, one share each, valued in ETH by stETH at ${at(r.head)}: ${fig(s.now.eth)} ETH.`,
         contract: stethC(r),
         via: headVia(r),
         formula: "getPooledEthByShares(stETH.sharesOf + wstETH.balanceOf)",
-        inputs: [
-          chain(`stETH.sharesOf(${r.wallet})`, r.now.stethShares),
-          { ...chain(`wstETH.balanceOf(${r.wallet})`, r.now.wstethBalance), contract: wstethC(r) },
-          chain("getPooledEthByShares(total shares)", r.now.totalEth),
-        ],
+        inputs: [...held, chain("getPooledEthByShares(total shares)", r.now.totalEth)],
+      };
+    case "stakeShares":
+      return {
+        kind: "chain-derived",
+        words: STAKE.stakeShares,
+        pclass: "state",
+        source,
+        summary: `Shares now — the wallet's stETH shares and its wstETH, one share each, at ${at(r.head)}.`,
+        contract: stethC(r),
+        via: headVia(r),
+        formula: "stETH.sharesOf + wstETH.balanceOf",
+        inputs: held,
       };
     case "steth":
+    case "stethShares":
       return {
         kind: "chain",
+        words: STAKE[key],
         pclass: "state",
         source,
         summary: `stETH — the wallet's stETH balance and shares at ${at(r.head)}. The balance is the ETH its shares are worth.`,
@@ -73,10 +91,22 @@ export function cardProv(key: "stake" | "steth" | "wsteth" | "rate", c: LidoRece
       };
     case "wsteth":
       return {
-        kind: "chain-derived",
+        kind: "chain",
+        words: STAKE.wsteth,
         pclass: "state",
         source,
-        summary: `wstETH — the wallet's wstETH at ${at(r.head)}, one stETH share each, valued in ETH by stETH at the same block.`,
+        summary: `wstETH — the wallet's wstETH balance at ${at(r.head)}. One wstETH is one stETH share.`,
+        contract: wstethC(r),
+        via: headVia(r),
+        inputs: [chain(`balanceOf(${r.wallet})`, r.now.wstethBalance)],
+      };
+    case "wstethEth":
+      return {
+        kind: "chain-derived",
+        words: STAKE.wstethEth,
+        pclass: "state",
+        source,
+        summary: `wstETH in ETH — the wallet's wstETH at ${at(r.head)}, one stETH share each, valued in ETH by stETH at the same block.`,
         contract: wstethC(r),
         via: headVia(r),
         formula: "stETH.getPooledEthByShares(balanceOf)",
@@ -86,35 +116,47 @@ export function cardProv(key: "stake" | "steth" | "wsteth" | "rate", c: LidoRece
         ],
       };
     case "rate":
-      return rateProv(r, s.rateGrowth);
+      return rateProv(r);
   }
 }
 
-function rateProv(r: LidoStakeRead | LidoProtocolRead, g: number): Provenance {
+function rateProv(r: LidoStakeRead | LidoProtocolRead): Provenance {
   return {
-    kind: "derived",
+    kind: "chain",
+    words: STAKE.rate,
     pclass: "state",
     source: { block: r.head.block },
-    summary: `Share rate — the ETH per stETH share at ${at(r.head)}, and its change since ${thenAt(r)}.`,
+    summary: `Share rate — the ETH per stETH share at ${at(r.head)}, and at ${thenAt(r)}.`,
     contract: stethC(r),
     via: bothVia(r),
-    formula: "getPooledEthByShares(1e18) · head ÷ getPooledEthByShares(1e18) · then − 1",
     inputs: [
       chain("getPooledEthByShares(1e18) · head", r.now.rate),
       chain("getPooledEthByShares(1e18) · then", r.past.rate),
-      derived("change", `${fig(g * 100)}%`),
     ],
   };
 }
 
+function rateChangeProv(r: LidoStakeRead | LidoProtocolRead, g: number): Provenance {
+  return {
+    ...rateProv(r),
+    kind: "derived",
+    words: STAKE.rateChange,
+    summary: `Rate change — the ETH per stETH share at ${at(r.head)} over the rate at ${thenAt(r)}, less one.`,
+    formula: "getPooledEthByShares(1e18) · head ÷ getPooledEthByShares(1e18) · then − 1",
+    inputs: [...(rateProv(r).inputs ?? []), derived("change", `${fig(g * 100)}%`)],
+  };
+}
+
 /** A readout line. */
-export function lineProv(key: "shares" | "rate" | "earned", c: LidoReceiptContext): Provenance {
+export function lineProv(key: "shares" | "rate" | "rateChange" | "earned", c: LidoReceiptContext): Provenance {
   const { s, r } = c;
   const source = { block: r.head.block };
-  if (key === "rate") return rateProv(r, s.rateGrowth);
+  if (key === "rate") return { ...rateProv(r), words: STAKE.rateBoth };
+  if (key === "rateChange") return rateChangeProv(r, s.rateGrowth);
   if (key === "shares")
     return {
       kind: "derived",
+      words: STAKE.shares,
       pclass: "state",
       source,
       summary: `Shares — the wallet's stETH shares plus its wstETH at ${at(r.head)} and at ${thenAt(r)}.`,
@@ -131,6 +173,7 @@ export function lineProv(key: "shares" | "rate" | "earned", c: LidoReceiptContex
     };
   return {
     kind: "derived",
+    words: STAKE.earnedMonth,
     pclass: "state",
     source,
     summary: `Earned — the shares the wallet held at ${thenAt(r)} and still holds, times the share rate at ${at(r.head)} less the rate then.`,
@@ -146,8 +189,15 @@ export function lineProv(key: "shares" | "rate" | "earned", c: LidoReceiptContex
   };
 }
 
-/** A withdrawal request's row. */
-export function requestProv(q: LidoRequestRow, r: LidoStakeRead): Provenance {
+/** What each of a request row's two figures is. */
+const requestWords = (q: LidoRequestRow, part: "asked" | "state") =>
+  LIDO_REQUEST_NOTES[
+    part === "asked" ? "asked" : q.state === "claimed" && q.claimedEth == null ? "claimedUnstated" : q.state
+  ];
+
+/** A withdrawal request's row: what it asked for, or where it stands. */
+export function requestProv(q: LidoRequestRow, r: LidoStakeRead, part: "asked" | "state"): Provenance {
+  const words = requestWords(q, part);
   const raw = r.requests.rows.find((x) => x.id === q.id)!;
   const claim = q.state === "claimable";
   const headReads = [
@@ -158,6 +208,7 @@ export function requestProv(q: LidoRequestRow, r: LidoStakeRead): Provenance {
     const through = raw.indexCheckpoint ?? r.requests.indexCheckpoint ?? r.head.block;
     return {
       kind: "chain",
+      words,
       pclass: "emitted",
       source: { block: through },
       summary: `Withdrawal request ${q.id} — its stETH and shares when it was made, its time, its holder, and whether it was finalized and claimed, as the withdrawal queue's logs record them. Whether this wallet holds it is read from the queue at ${at(r.head)}.${claim ? " Its claimable ETH is read there with the checkpoint hint the queue gives for it." : ""}`,
@@ -181,6 +232,7 @@ export function requestProv(q: LidoRequestRow, r: LidoStakeRead): Provenance {
   }
   return {
     kind: "chain",
+    words,
     pclass: "state",
     source: { block: r.head.block },
     summary: `Withdrawal request ${q.id} — its stETH and shares when it was made, its time, and whether the queue has finalized it and it was claimed, at ${at(r.head)}.${claim ? " Its claimable ETH is read with the checkpoint hint the queue gives for it." : ""}`,
@@ -197,22 +249,56 @@ export function requestProv(q: LidoRequestRow, r: LidoStakeRead): Provenance {
   };
 }
 
+/** The requests a queue sum lists by number; the others stand in one row. */
+const QUEUE_ROWS = 12;
+
 /** The stETH waiting, or the ETH ready to claim, over the held requests. */
 export function queueProv(key: "waiting" | "claimable", rows: LidoRequestRow[], r: LidoStakeRead): Provenance {
   const waiting = key === "waiting";
+  // Null where the read of what a request pays failed; the total leaves it out.
+  const paid = (q: LidoRequestRow) => (waiting ? q.steth : q.claimable);
+  const rest = rows.slice(QUEUE_ROWS);
+  const restUnread = rest.filter((q) => paid(q) == null).length;
+  const unread = rows.filter((q) => paid(q) == null).length;
   return {
     kind: "chain-derived",
+    words:
+      STAKE[
+        unread > 0 && unread === rows.length
+          ? "claimableNotRead"
+          : r.requests.truncated
+            ? (`${key}Short` as const)
+            : unread > 0
+              ? "claimableUnread"
+              : key
+      ],
     pclass: "state",
     source: { block: r.head.block },
     summary: waiting
       ? `Waiting to withdraw. The stETH locked in this wallet's ${n(rows.length)} requests the queue has not finalized at ${at(r.head)}.`
-      : `Ready to claim. The ETH the queue pays for this wallet's ${n(rows.length)} finalized requests at ${at(r.head)}.`,
+      : `Ready to claim. The ETH the queue pays for this wallet's ${n(rows.length)} finalized requests at ${at(r.head)}.${unread > 0 ? ` What ${n(unread)} of them would pay was not read, so the total leaves it out.` : ""}`,
     contract: queueC(r),
     via: headVia(r),
-    formula: waiting
-      ? "Σ amountOfStETH over the requests not finalized"
-      : "Σ getClaimableEther over the finalized requests",
-    inputs: rows.slice(0, 12).map((q) => chain(`request ${q.id}`, fig(waiting ? q.steth : (q.claimable ?? 0)))),
+    rule: waiting
+      ? "amountOfStETH of each request not finalized, added up."
+      : "getClaimableEther of each finalized request, added up.",
+    inputs: [
+      ...rows.slice(0, QUEUE_ROWS).map((q) => {
+        const v = paid(q);
+        return chain(`request ${q.id}`, v == null ? "not read" : fig(v));
+      }),
+      ...(rest.length > 0
+        ? [
+            {
+              ...derived(
+                `${n(rest.length)} more requests`,
+                restUnread === rest.length ? "not read" : fig(rest.reduce((sum, q) => sum + (paid(q) ?? 0), 0)),
+              ),
+              ...(restUnread > 0 && restUnread < rest.length ? { note: `${n(restUnread)} of them not read` } : {}),
+            },
+          ]
+        : []),
+    ],
   };
 }
 
@@ -270,6 +356,8 @@ export function readContracts(r: LidoStakeRead) {
 /** The front door's totals. */
 export function totalsProv(
   key: "pooled" | "shares" | "rate" | "queue",
+  /** The cell's figure, or the line under it. */
+  part: "value" | "sub",
   r: LidoProtocolRead,
   t: LidoTotals,
 ): Provenance {
@@ -278,6 +366,7 @@ export function totalsProv(
     case "pooled":
       return {
         kind: "chain",
+        words: LIDO_TOTAL_NOTES.pooled,
         pclass: "state",
         source,
         summary: `Ether staked — all the ether stETH accounts for at ${at(r.head)}: ${fig(t.pooledEth)} ETH.`,
@@ -288,6 +377,7 @@ export function totalsProv(
     case "shares":
       return {
         kind: "chain",
+        words: LIDO_TOTAL_NOTES.shares,
         pclass: "state",
         source,
         summary: `Shares — all stETH shares outstanding at ${at(r.head)}: ${fig(t.shares)}.`,
@@ -296,16 +386,17 @@ export function totalsProv(
         inputs: [chain("getTotalShares()", r.now.totalShares)],
       };
     case "rate":
-      return rateProv(r, t.rateGrowth);
+      return part === "sub" ? rateChangeProv(r, t.rateGrowth) : rateProv(r);
     case "queue":
       return {
         kind: "chain",
+        words: part === "sub" ? LIDO_TOTAL_NOTES.queueCount : LIDO_TOTAL_NOTES.queue,
         pclass: "state",
         source,
         summary: `Waiting to withdraw — the stETH in requests the withdrawal queue has not finalized at ${at(r.head)}, and their count.`,
         contract: queueC(r),
         via: headVia(r),
-        formula: "requests waiting = getLastRequestId − getLastFinalizedRequestId",
+        ...(part === "sub" ? { formula: "getLastRequestId − getLastFinalizedRequestId" } : {}),
         inputs: [
           chain("unfinalizedStETH()", r.now.unfinalizedStETH),
           chain("getLastRequestId()", r.now.lastRequestId),
@@ -336,6 +427,7 @@ export function transferProv(
       return {
         ...base,
         kind: "chain",
+        words: LIDO_TRANSFER_NOTES.amount,
         pclass: "emitted",
         summary: `Amount — the ${symbol} this transfer moved, as its Transfer log states it, at block ${n(row.block)}.`,
         inputs: [transfer],
@@ -344,6 +436,7 @@ export function transferProv(
       return {
         ...base,
         kind: "chain",
+        words: LIDO_TRANSFER_NOTES.counterparty,
         pclass: "emitted",
         summary: `Other side — the address on the other side of this ${symbol} transfer, from its Transfer log at block ${n(row.block)}.`,
         inputs: [logged("Transfer · from or to", row.counterparty)],
@@ -352,6 +445,7 @@ export function transferProv(
       return {
         ...base,
         kind: "chain",
+        words: row.token === "steth" ? LIDO_TRANSFER_NOTES.sharesSteth : LIDO_TRANSFER_NOTES.sharesWsteth,
         pclass: "emitted",
         summary:
           row.token === "steth"
@@ -365,6 +459,7 @@ export function transferProv(
         return {
           ...base,
           kind: "chain",
+          words: LIDO_TRANSFER_NOTES.worthLogged,
           pclass: "emitted",
           summary: `Worth in ETH — the stETH this transfer moved, as its Transfer log states it at block ${n(row.block)}, valued one-for-one in ETH: stETH logged no shares then.`,
           inputs: [transfer],
@@ -372,6 +467,7 @@ export function transferProv(
       return {
         ...base,
         kind: "chain-derived",
+        words: LIDO_TRANSFER_NOTES.worth,
         pclass: "emitted",
         summary: `Worth in ETH — this transfer's shares at the last oracle report at or before block ${n(row.block)}.`,
         formula: "shares × postTotalPooledEther ÷ postTotalShares, rounded down",

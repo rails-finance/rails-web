@@ -53,7 +53,9 @@ test("every family's tip makes the count's sentence, with no figure in it", asyn
   const tips = readdirSync(path.join(REPO, "lib"), { recursive: true })
     .filter((f) => f.endsWith("first-view-words.ts"))
     .flatMap(
-      (f) => readFileSync(path.join(REPO, "lib", f), "utf8").match(/openFor\w*Tip:\s*(?:\(\w+\) =>\s*)?["`]([^"`]+)["`]/g) ?? [],
+      (f) =>
+        readFileSync(path.join(REPO, "lib", f), "utf8").match(/openFor\w*Tip:\s*(?:\(\w+\) =>\s*)?["`]([^"`]+)["`]/g) ??
+        [],
     )
     .map((m) => m.match(/["`]([^"`]+)["`]$/)[1])
     // PWN's counts to now, in a row of its own.

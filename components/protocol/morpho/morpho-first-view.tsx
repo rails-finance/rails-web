@@ -7,6 +7,7 @@
 // has the live market read's overview (`MorphoSupplyFirstView`);
 // lib/morpho/overview-state.ts says which is drawn.
 
+import { MORPHO_POSITION_NOTES } from "@/lib/morpho/receipt-notes";
 import { morphoLltvProv } from "@/lib/morpho/markets-provenance";
 import type { ComponentProps, ReactNode } from "react";
 import { ExternalLink, Hash } from "lucide-react";
@@ -166,6 +167,7 @@ const roomWithNoDebt = (chain: MorphoChainPositionResponse): ReactNode => (
           marketLabel: marketLabel(chain.loanSymbol, chain.collateralSymbol, chain.lltv === 0),
         },
         serverReadOf(chain),
+        MORPHO_POSITION_NOTES.roomNoDebt,
       ),
       chain.maxBorrow,
       morphoPositionDigits(chain).maxBorrow,

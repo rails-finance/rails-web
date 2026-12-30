@@ -11,6 +11,7 @@
 import { priceFallText } from "@/lib/shared/price-fall";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { forkLiquidationSplit } from "@/lib/shared/trove-liquidation";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
 import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
 import { isCollSurplusClaimEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -366,8 +367,14 @@ function timelineTable(
     };
     // A liquidation names both sides, and what of the collateral stayed the owner's.
     const struck = page != null && d.eventType === "liquidate";
-    const left = struck ? Number(d.liquidation?.collSurplus) || 0 : 0;
-    const taken = !struck ? "" : left > 0 ? ` left the Trove, ${amt(left)} of it the owner's to claim` : " taken";
+    const liq = struck ? forkLiquidationSplit(d as LiquityForkEventContextLike) : null;
+    const taken = !struck
+      ? ""
+      : liq?.state === "split"
+        ? ` left the Trove, ${amt(liq.surplus)} of it the owner's to claim`
+        : liq?.state === "whole"
+          ? " taken"
+          : " left the Trove, how much of it the owner can claim was not read";
     out.push(
       `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${sign(d.collDelta)} ${d.collateralSymbol}${taken} | ${sign(d.debtDelta)}${struck ? " cleared" : ""} | ${amt(Number(d.debtAfter) || 0)} |${txTail(e)}`,
     );

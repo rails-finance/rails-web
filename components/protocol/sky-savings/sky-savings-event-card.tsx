@@ -271,7 +271,7 @@ export function SkySavingsEventCard({
       ? {
           before: formatCompact(units(t.sharesBefore)),
           beforeExact: exact(t.sharesBefore),
-          beforeProv: eventSharesBeforeProv(coords, t.sharesBefore.toString()),
+          beforeProv: eventSharesBeforeProv(coords, t.sharesBefore.toString(), c),
           change: signedCompact(t.sharesDelta),
           changeExact: signedExact(t.sharesDelta),
           changeProv: sharesProv,
@@ -326,7 +326,7 @@ export function SkySavingsEventCard({
       content: (
         <>
           Interest earned since the first event:{" "}
-          <Prov info={eventEarnedProv(coords, "after", c.earnedAfter)} value={earnedExact} symbol={USDS.symbol}>
+          <Prov info={eventEarnedProv(coords, c)} value={earnedExact} symbol={USDS.symbol}>
             <ExactTip
               always
               // A first deposit's one wei of rounding reads 0.000 here; T3

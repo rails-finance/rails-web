@@ -471,7 +471,10 @@ function plainSlots(p: VaultHoldingPlainCardProps): PositionCardSlots {
       <span data-figure="holder-fraction">under 0.0001% of the vault</span>
     ) : fraction != null ? (
       <span data-figure="holder-fraction">
-        <Prov info={holdingFractionProv(c)}>{pctPlain(fraction)}</Prov> of the vault
+        <Prov info={holdingFractionProv(c, { shares: p.shares.raw, totalSupply: p.totalSupply?.raw ?? "not read" })}>
+          {pctPlain(fraction)}
+        </Prov>{" "}
+        of the vault
       </span>
     ) : undefined,
   };

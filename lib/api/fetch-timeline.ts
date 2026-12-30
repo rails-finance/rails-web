@@ -10,6 +10,7 @@
 // into the universal event-card components without an adapter.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { ownLiquidations } from "@/lib/liquity/own-liquidation";
 import { settleFetchMark } from "@/lib/perf/settle-marks";
 
 export interface FetchTroveTimelineResult {
@@ -50,5 +51,5 @@ export async function fetchTroveTimeline(params: FetchTroveTimelineParams): Prom
   }
   const json = (await res.json()) as FetchTroveTimelineResult;
   done(true);
-  return json;
+  return { ...json, events: ownLiquidations(json.events ?? []) };
 }

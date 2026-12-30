@@ -85,6 +85,7 @@ import {
   morphoRateCeilingProv,
   morphoSupplyRateProv,
   morphoUtilizationProv,
+  sized,
   type MorphoMarketCoords,
 } from "@/lib/morpho/markets-provenance";
 import type {
@@ -362,7 +363,7 @@ function MarketRow({
         </DataTableCell>
         <DataTableCell label={MORPHO_TERMS.utilization} align="right" className={NUM}>
           {m.utilization != null ? (
-            <Prov {...readReceipt(morphoUtilizationProv(c), m.utilization, undefined, { percent: true })}>
+            <Prov {...readReceipt(morphoUtilizationProv(c, sized(m)), m.utilization, undefined, { percent: true })}>
               {pctText(m.utilization)}
             </Prov>
           ) : (
@@ -502,7 +503,9 @@ function PairRow({ p, r, open, onToggle }: { p: Pair; r: Read; open: boolean; on
             </DataTableCell>
             <DataTableCell label={MORPHO_TERMS.utilization} align="right" className={NUM}>
               {top.utilization != null ? (
-                <Prov {...readReceipt(morphoUtilizationProv(c), top.utilization, undefined, { percent: true })}>
+                <Prov
+                  {...readReceipt(morphoUtilizationProv(c, sized(top)), top.utilization, undefined, { percent: true })}
+                >
                   {pctText(top.utilization)}
                 </Prov>
               ) : (
@@ -779,7 +782,7 @@ function Group({
                   {" "}
                   ·{" "}
                   <span className="text-foreground">
-                    <Prov {...readReceipt(morphoGroupUtilizationProv(c, over), util, undefined, { percent: true })}>
+                    <Prov {...readReceipt(morphoGroupUtilizationProv(c, v, over), util, undefined, { percent: true })}>
                       {pctText(util, 0)}
                     </Prov>
                   </span>{" "}
@@ -1331,7 +1334,11 @@ function LoanTokenBody({ g, block, fromLogs, chainId }: LoanTokenProps) {
         tip: "Borrowed ÷ supplied across these markets",
         value:
           util != null ? (
-            <Prov {...readReceipt(morphoGroupUtilizationProv(c), util, undefined, { percent: true })}>
+            <Prov
+              {...readReceipt(morphoGroupUtilizationProv(c, g.amountsTrusted ? g : null), util, undefined, {
+                percent: true,
+              })}
+            >
               {pctText(util)}
             </Prov>
           ) : (

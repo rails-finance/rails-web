@@ -40,7 +40,7 @@ import {
   rowRepay,
   type PwnCoords,
 } from "@/lib/pwn/event-provenance";
-import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib/pwn/economics";
+import { aprText, fixedInterestRate, interestRateText, minutesText, utcMinute } from "@/lib/pwn/economics";
 import { decimalSub, formatExactDecimal, formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
@@ -118,10 +118,6 @@ export interface PwnSheetArgs {
 
 const fmt = (n: number): string => formatNumber(n);
 const EPS = 1e-9;
-
-/** "2024-06-15 10:21 UTC", the receipt's exact deadline. */
-const utcMinute = (v: string | number): string =>
-  `${new Date(Number(v) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetArgs): EventSheet | undefined {
   const kind = ctx.eventType;
@@ -340,7 +336,12 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       const end = ctx.finalDeadline ?? struck;
       if (end != null) {
         const moved = struck != null && ctx.finalDeadline != null && ctx.finalDeadline !== struck;
-        due = dueFig(end, moved ? extendedDeadlineProv(coords) : bookDueProv(ctx.dueKind ?? null));
+        due = dueFig(
+          end,
+          moved
+            ? extendedDeadlineProv(coords)
+            : bookDueProv(ctx.dueKind ?? null, { createdAt: timestamp, duration: ctx.dueValue }),
+        );
       }
     } else if ((kind === "paid_back" || kind === "claimed") && creation) {
       // A repayment or a claim ends the loan, so every extension came before
@@ -350,7 +351,12 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       const end = c.finalDeadline ?? cStruck;
       if (end != null) {
         const moved = cStruck != null && c.finalDeadline != null && c.finalDeadline !== cStruck;
-        due = dueFig(end, moved ? extendedDeadlineProv(coords) : bookDueProv(c.dueKind ?? null));
+        due = dueFig(
+          end,
+          moved
+            ? extendedDeadlineProv(coords)
+            : bookDueProv(c.dueKind ?? null, { createdAt: creation.timestamp, duration: c.dueValue }),
+        );
       }
     }
     const stateText = kind === "paid_back" ? WORDS.repaidState : seized ? WORDS.defaulted : WORDS.running;
@@ -436,7 +442,10 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       {
         key: "deadline-struck",
         label: WORDS.struck,
-        value: kind === "created" && struck != null ? dueFig(struck, bookDueProv(ctx.dueKind ?? null)) : unread,
+        value:
+          kind === "created" && struck != null
+            ? dueFig(struck, bookDueProv(ctx.dueKind ?? null, { createdAt: timestamp, duration: ctx.dueValue }))
+            : unread,
         tip: TIPS.struck,
       },
       {

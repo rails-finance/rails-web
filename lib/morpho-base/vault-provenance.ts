@@ -40,6 +40,9 @@
 //     case-study vault, measured). So either figure can be the larger, and no
 //     receipt here asserts an order between them.
 
+import { MORPHO_MARKET_NOTES } from "@/lib/morpho/receipt-notes";
+import { VAULT_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { VAULT_BOOK_NOTES, VAULT_GAP_NOTES } from "@/lib/vaults/receipt-notes";
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance } from "@/components/shared/provenance";
 import { MORPHO_BASE_BLUE } from "@/lib/morpho-base/asset-catalog";
@@ -103,6 +106,7 @@ const legName = (c: MorphoVaultCoords) => (c.collateralSymbol ? `${c.collateralS
  *  ahead of the stored market totals the allocation table sums. */
 const vaultTotalAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_BOOK_NOTES.totalAssets,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalAssets()", c),
@@ -120,6 +124,7 @@ const vaultTotalAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
  *  attribution on the page. */
 const vaultTotalSupplyProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.supply,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalSupply()", c),
@@ -131,6 +136,7 @@ const vaultTotalSupplyProv_ = (c: MorphoVaultCoords): Provenance => ({
 /** `convertToAssets(10^decimals)` — one whole share, priced by the vault itself. */
 const vaultSharePriceProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.sharePrice,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("convertToAssets(10^decimals)", c),
@@ -143,6 +149,7 @@ const vaultSharePriceProv_ = (c: MorphoVaultCoords): Provenance => ({
  *  for a V1.0 vault: that family reverts on the call, and a revert is not a zero. */
 const vaultLostAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_BOOK_NOTES.lost,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("lostAssets()", c),
@@ -155,6 +162,7 @@ const vaultLostAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
  *  (ui-jobs 543). Recomputable from the two reads; the raw values are inputs. */
 const vaultHeldAssetsProv_ = (c: MorphoVaultCoords, r: { totalAssets: string; lostAssets: string }): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_BOOK_NOTES.held,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -181,8 +189,12 @@ const vaultHeldAssetsProv_ = (c: MorphoVaultCoords, r: { totalAssets: string; lo
 
 /** One leg's assets — Blue's own share→asset conversion on the market's STORED
  *  totals, for the vault's own supply position. */
-const vaultLegAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
+const vaultLegAssetsProv_ = (
+  c: MorphoVaultCoords,
+  leg: { supplyShares: string; marketTotalSupplyAssets: string; marketTotalSupplyShares: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_BOOK_NOTES.supplied,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `The vault's supplied ${asset(c)} in ${legName(c)} — its supply shares in the market, converted at the market's stored totals${atBlock(c)}. Stored state: Morpho Blue accrues interest only when a market is touched, so the market holds what it last settled, and nothing here projects it forward.`,
@@ -192,6 +204,7 @@ const vaultLegAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
   inputs: [
     {
       label: "supplyShares",
+      value: leg.supplyShares,
       kind: "chain",
       pclass: "state",
       note: "Morpho.position(id, vault).supplyShares — the vault's supply position in this market",
@@ -199,6 +212,7 @@ const vaultLegAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
     },
     {
       label: "totalSupplyAssets",
+      value: leg.marketTotalSupplyAssets,
       kind: "chain",
       pclass: "state",
       note: "Morpho.market(id).totalSupplyAssets — stored, at the market's lastUpdate",
@@ -206,6 +220,7 @@ const vaultLegAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
     },
     {
       label: "totalSupplyShares",
+      value: leg.marketTotalSupplyShares,
       kind: "chain",
       pclass: "state",
       note: "Morpho.market(id).totalSupplyShares — stored, at the market's lastUpdate",
@@ -216,20 +231,32 @@ const vaultLegAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
 
 /** A leg's share of the allocated total — a ratio of two figures in the same
  *  token, so the decimals cancel and no price is needed. */
-const vaultLegShareProv_ = (c: MorphoVaultCoords): Provenance => ({
+const vaultLegShareProv_ = (c: MorphoVaultCoords, r: { assets: string; allocated: string }): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_BOOK_NOTES.shareOfSupplied,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `How much of the vault's allocated ${asset(c)} sits in ${legName(c)} — this leg's stored assets over the sum of all of them${atBlock(c)}.`,
   contract: blueContract(),
   via: `${lane(c)} · one leg ÷ Σ legs @ the pinned block`,
-  formula: "leg assets ÷ Σ leg assets",
+  formula: "leg assets ÷ allocated",
+  inputs: [
+    { label: "leg assets", value: r.assets, kind: "chain-derived", pclass: "state", note: "this market's, raw" },
+    {
+      label: "allocated",
+      value: r.allocated,
+      kind: "chain-derived",
+      pclass: "state",
+      note: "Σ over every market, raw",
+    },
+  ],
 });
 
 /** The market's one rung. Immutable, and self-verifying: the id IS the hash of
  *  the params. */
 const vaultLegLltvProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_MARKET_NOTES.lltv,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -243,28 +270,24 @@ const vaultLegLltvProv_ = (c: MorphoVaultCoords): Provenance => ({
 
 /** Σ over the withdraw queue of each leg's stored assets — the vault's position
  *  in Blue as Blue itself last settled it. */
-const vaultAllocatedProv_ = (c: MorphoVaultCoords): Provenance => ({
+const vaultAllocatedProv_ = (
+  c: MorphoVaultCoords,
+  legs: readonly { id: string; collateralSymbol: string | null; isIdle: boolean; assets: { raw: string } }[],
+): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_BOOK_NOTES.allocated,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Allocated in Morpho Blue — the sum, over every market in the vault's withdraw queue, of the ${asset(c)} its supply shares convert to at that market's stored totals${atBlock(c)}. It differs from total assets: this side is Morpho Blue's last settled state, and the vault's figure extrapolates past it.`,
   contract: blueContract(),
   via: `${lane(c)} · Σ over MetaMorpho.withdrawQueue of Morpho.position/market @ the pinned block`,
-  formula: "Σ (supplyShares × totalSupplyAssets ÷ totalSupplyShares)",
-  inputs: [
-    {
-      label: "withdrawQueue(i)",
-      kind: "chain",
-      pclass: "state",
-      note: "MetaMorpho.withdrawQueue — the vault's list of the markets it allocates to",
-    },
-    {
-      label: "leg assets",
-      kind: "chain-derived",
-      pclass: "state",
-      note: "each leg's stored assets, one row of the allocation table",
-    },
-  ],
+  rule: "the vault's stored assets in each market of its withdraw queue, added up",
+  inputs: legs.map((l) => ({
+    label: `${l.isIdle ? "idle market" : (l.collateralSymbol ?? "market")} ${l.id.slice(0, 10)}…`,
+    value: l.assets.raw,
+    kind: "chain-derived",
+    pclass: "state",
+  })),
 });
 
 /** Unaccrued interest: totalAssets − Σ legs, less the stored lostAssets where a
@@ -280,11 +303,16 @@ const GAP_LOST_SENTENCE: Record<VaultGapLost, string> = {
   "no-ledger": "",
 };
 
-const vaultGapProv_ = (c: MorphoVaultCoords, lost: VaultGapLost): Provenance => {
+const vaultGapProv_ = (
+  c: MorphoVaultCoords,
+  lost: VaultGapLost,
+  r: { totalAssets: string; allocated: string; lostAssets: string | null },
+): Provenance => {
   const sub = lost === "subtracted";
   const block = c.blockNumber != null ? ` at block ${c.blockNumber}` : "";
   return {
     kind: "chain-derived",
+    words: VAULT_GAP_NOTES[lost],
     pclass: "state",
     source: { block: c.blockNumber },
     verify: {
@@ -302,12 +330,14 @@ const vaultGapProv_ = (c: MorphoVaultCoords, lost: VaultGapLost): Provenance => 
     inputs: [
       {
         label: "totalAssets",
+        value: r.totalAssets,
         kind: "chain",
         pclass: "state",
         note: "MetaMorpho.totalAssets(), extrapolated to the block",
       },
       {
         label: "Σ leg assets",
+        value: r.allocated,
         kind: "chain-derived",
         pclass: "state",
         note: "the allocation table's total, stored state",
@@ -316,6 +346,7 @@ const vaultGapProv_ = (c: MorphoVaultCoords, lost: VaultGapLost): Provenance => 
         ? [
             {
               label: "lostAssets",
+              value: r.lostAssets ?? undefined,
               kind: "chain" as const,
               pclass: "state" as const,
               note: "MetaMorpho.lostAssets(), as the vault last stored it",
@@ -349,6 +380,7 @@ const vaultDirectoryCensusProv_ = (
   census: { catalogSize: number; censusBlock: number },
 ): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_BOOK_NOTES.catalogued,
   pclass: "emitted",
   source: { block: census.censusBlock },
   verify: {
@@ -357,7 +389,7 @@ const vaultDirectoryCensusProv_ = (
   },
   summary: `Vaults catalogued — ${census.catalogSize.toLocaleString("en-US")}: every vault the two MetaMorpho factories on ${chainWord(c)} (v1.0 and v1.1) had deployed at ${chainWord(c)} block ${census.censusBlock.toLocaleString("en-US")}, each one a creation event on its factory. The roster is a floor: a vault deployed without a factory emits no creation event and is absent, a vault created after the census block is absent until the census runs again, and the Vault V2 family is not catalogued. The directory lists these vaults.`,
   via: `${lane(c)} · CreateMetaMorpho on both factories, censused to block ${census.censusBlock}`,
-  formula: "count of CreateMetaMorpho events on the v1.0 and v1.1 factories up to the census block",
+  rule: "count of CreateMetaMorpho events on the v1.0 and v1.1 factories up to the census block",
 });
 
 /** `name()` — the vault's own current name, read live because it is MUTABLE:
@@ -365,6 +397,7 @@ const vaultDirectoryCensusProv_ = (
  *  name at the census than their creation log carries. */
 const vaultDirectoryNameProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.name,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("name()", c),
@@ -378,6 +411,7 @@ const vaultDirectoryNameProv_ = (c: MorphoVaultCoords): Provenance => ({
  *  it across assets. */
 const vaultDirectoryTotalAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_BOOK_NOTES.totalAssets,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalAssets()", c),
@@ -393,6 +427,7 @@ const vaultDirectoryTotalAssetsProv_ = (c: MorphoVaultCoords): Provenance => ({
  *  assumption `totalSupply` above already relies on. */
 const vaultDirectorySharePriceProv_ = (c: MorphoVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.sharePrice,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("convertToAssets(10^18)", c),
@@ -406,11 +441,12 @@ const vaultDirectorySharePriceProv_ = (c: MorphoVaultCoords): Provenance => ({
  *  answer is counted separately and never here. */
 const vaultDirectoryEmptyCountProv_ = (c: MorphoVaultCoords, n: number, catalogSize: number): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_NOTES.empty,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `${n.toLocaleString("en-US")} of the ${catalogSize.toLocaleString("en-US")} catalogued vaults hold nothing${atBlock(c)} — each answered zero for its total assets. A vault whose call did not answer is stated as unread and is not in this count.`,
   via: `${lane(c)} · count of catalogued vaults with totalAssets() = 0 @ the pinned block`,
-  formula: "count of catalogued vaults where totalAssets() = 0",
+  rule: "count of catalogued vaults where totalAssets() = 0",
 });
 
 // ── the position census ──────────────────────────────────────────────────────

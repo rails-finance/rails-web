@@ -35,7 +35,7 @@ import {
   rowRepay,
   type PwnCoords,
 } from "@/lib/pwn/event-provenance";
-import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib/pwn/economics";
+import { aprText, fixedInterestRate, interestRateText, minutesText, utcMinute } from "@/lib/pwn/economics";
 import { decimalSub, exactAbs, formatExactDecimal, formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
@@ -61,10 +61,6 @@ export interface PwnCellsProps {
 const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Number(human)));
 /** The receipt's key for an amount: the row's decimal string. */
 const exact = (human?: string): string => (human == null ? "—" : exactAbs(human));
-
-/** "2024-06-15 10:21 UTC" — the deadline's exact moment, for its tip and receipt. */
-const utcMinute = (v: string): string =>
-  `${new Date(Number(v) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 type CollateralState = "locked" | "returned" | "claimed" | "closed";
 
@@ -273,7 +269,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
         value: utcMinute(String(struck)),
         display: formatDate(struck),
         symbol: "",
-        prov: ctx.dueKind === "duration" ? bookDueProv("duration") : bookDueProv("expiration"),
+        prov: bookDueProv(ctx.dueKind ?? null, { createdAt: timestamp, duration: ctx.dueValue }),
         sub:
           ctx.finalDeadline != null && ctx.finalDeadline !== struck
             ? `later extended to ${formatDate(ctx.finalDeadline)}${

@@ -54,7 +54,9 @@ export function lidoSheet({
   if (previous?.after?.eth != null && before?.eth != null && previous.after.eth > BigInt(0)) {
     const last = previous.after.eth;
     const grew = before.eth - last;
-    carry.push(inEth("last", SHEET_WORDS.last, last, at("after", previous.after, previous.row), SHEET.tips.last));
+    carry.push(
+      inEth("last", SHEET_WORDS.last, last, stakeAtProv("last", previous.after, previous.row), SHEET.tips.last),
+    );
     carry.push({
       key: "interest",
       label: SHEET.rewards,

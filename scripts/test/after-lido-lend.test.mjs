@@ -88,3 +88,11 @@ test("a debt that was not read is not No debt, in the Figures' total or their ri
     ]);
   }
 });
+
+test("every figure of an event's sheet says in words what it is (ui-jobs 1242)", () => {
+  assert.ok(got.receipts.length > 40, `${got.receipts.length} receipts`);
+  assert.deepEqual(
+    got.receipts.filter((r) => !r.says).map((r) => r.at),
+    [],
+  );
+});

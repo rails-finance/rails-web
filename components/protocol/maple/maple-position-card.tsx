@@ -41,6 +41,7 @@ import {
   positionEscrowProv,
   poolExitRateProv,
   peakSharesProv,
+  type ClaimParts,
   peakDepositedProv,
   requestCountProv,
 } from "@/lib/maple/event-provenance";
@@ -75,11 +76,17 @@ export interface MaplePositionView {
 
 /** The receipt of a claim line's figure: the current redeemable value (exit rate,
  *  interest included). */
-const claimProv = (p: MaplePoolAmount, v: MaplePositionView) =>
+const claimProv = (p: MaplePoolAmount, v: MaplePositionView, state: MaplePoolState) =>
   stampHeadRead(
-    positionCurrentValueProv(p.assetSymbol, p.symbol, undefined, poolReadBy(v, p.pool)),
+    positionCurrentValueProv(p.assetSymbol, p.symbol, undefined, poolReadBy(v, p.pool), claimParts(p, state)),
     poolReadBy(v, p.pool),
   );
+
+const claimParts = (p: MaplePoolAmount, state: MaplePoolState): ClaimParts => ({
+  sharesRaw: p.sharesRaw,
+  escrowedRaw: p.escrowedSharesRaw,
+  state,
+});
 
 /** rails-server's read of a pool's state, when it answered every read. */
 const poolReadBy = (v: MaplePositionView, pool: string) => {
@@ -136,10 +143,10 @@ function ClaimLines({ v }: { v: MaplePositionView }) {
     <div className="flex flex-col gap-1">
       {live.map((p) => (
         <div key={p.pool}>
-          {p.currentValue == null ? (
+          {p.currentValue == null || v.poolState?.[p.pool] == null ? (
             NOT_READ
           ) : (
-            <Prov info={claimProv(p, v)}>
+            <Prov info={claimProv(p, v, v.poolState[p.pool])}>
               {/* The tip states the claim in its own token; the shares behind
                   it are a panel row. */}
               <CardAmount value={p.currentValue} symbol={p.assetSymbol} address={p.assetAddress} />
@@ -162,7 +169,7 @@ function QueueLines({ v }: { v: MaplePositionView }) {
         const value = st != null ? mapleExitAssets(p.escrowedSharesRaw, st) : null;
         return (
           <div key={p.pool}>
-            <Prov info={positionEscrowProv(p.symbol)}>
+            <Prov info={positionEscrowProv(p.symbol, st != null && value != null ? claimParts(p, st) : undefined)}>
               <CardAmount
                 value={value ?? p.escrowedShares}
                 symbol={value != null ? p.assetSymbol : p.symbol}

@@ -92,6 +92,7 @@ test("the Lifetime flows receipts trace their operands", () => {
     troveRateChangesProv: [times],
     troveDelegateJoinsProv: [times],
     troveCollSeizedProv: [{ taken: { digits: "3" }, surplus: { digits: "1" } }],
+    troveCollLeftProv: [{ taken: { digits: "3" } }],
     troveRedemptionsProvFor: ["BOLD", times.length, times],
     troveRedemptionCountProv: [times.length, times],
     troveRedemptionDebtProvFor: ["BOLD", times.length, times],

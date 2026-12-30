@@ -12,6 +12,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { shortAddress } from "@/lib/maple/asset-catalog";
 import { LOAD_GROUP_WAY, waitedGroups, type MapleHoldingWait, type MaplePoolHolding } from "@/lib/maple/row-times";
+import { MAPLE_POSITION_NOTES } from "@/lib/maple/receipt-notes";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 
@@ -56,6 +57,7 @@ function yieldWindow(h: MaplePoolHolding | undefined, st: MaplePoolState) {
 /** The rate at each end of the holding, which the rise is worked out from. */
 const riseProv = (legs: { from: number; to: number; today: boolean }[], asset: string, block: number): Provenance => ({
   kind: "derived",
+  words: legs.length > 1 ? MAPLE_POSITION_NOTES.rateRiseSeveral : MAPLE_POSITION_NOTES.rateRise,
   via: "from the pool's rate at each end of the holding",
   summary: `Rise in the pool's rate. How much the pool's rate, the ${asset} one share is worth, rose while the wallet held shares.${
     legs.length > 1 ? " Each time it held them is one rise, and the rises are multiplied." : ""

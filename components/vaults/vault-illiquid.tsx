@@ -6,6 +6,7 @@
 // when Morpho Blue last settled it. The test and the words are
 // lib/vaults/illiquid.ts.
 
+import { VAULT_BOOK_NOTES } from "@/lib/vaults/receipt-notes";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { illiquidPct, marketName, ratePct, type IlliquidMarket, type VaultIlliquid } from "@/lib/vaults/illiquid";
@@ -25,6 +26,7 @@ const marketProv = (
   kind: "derived",
   pclass: "state",
   source: { block: il.block },
+  words: what === "utilisation" ? VAULT_BOOK_NOTES.marketUsed : VAULT_BOOK_NOTES.marketRate,
   summary:
     what === "utilisation"
       ? `Borrowed — the ${marketName(m)} market's totalBorrowAssets over its totalSupplyAssets, with interest accrued to block ${n(il.block)}.`

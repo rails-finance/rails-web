@@ -20,6 +20,8 @@ import {
   collDeltaProv,
   debtDeltaProv,
   closeRepaidProv,
+  liqSurplusProv,
+  liqTakenProv,
   receivedProv,
   redemptionLegProv,
   redemptionLegVals,
@@ -32,11 +34,13 @@ import {
   LIQUITY_V1_ADDRESSES,
 } from "@/lib/liquity-v1/asset-catalog";
 import {
-  LIQUIDATION_COLL_VERB,
+  LIQUIDATION_SURPLUS_WORD,
   LIQUIDATION_DEBT_VERB,
   LIQUITY_V1_RESERVE,
   drawOf,
   lessReserveExact,
+  liquidationSplit,
+  type LiquityV1LiquidationSplit,
   type LiquityV1DrawRead,
   redemptionSplit,
   surplusValue,
@@ -51,12 +55,13 @@ import { formatDate } from "@/lib/date";
 /** Each side's signed change with its receipt, a redemption's legs debt
  *  first: the title's amounts, and the spine's warning legs. `surplusRaw`, the
  *  CollSurplusPool's credit once its read lands, sets a full redemption's ETH
- *  taken (`redemptionSplit`). */
+ *  taken (`redemptionSplit`); `liq` divides a liquidation's ETH. */
 function liquityV1Deltas(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
   read?: LiquityV1DrawRead | null,
   surplusRaw?: string | null,
+  liq: LiquityV1LiquidationSplit | null = liquidationSplit(ctx),
 ): ChainTruthDelta[] {
   const deltas: ChainTruthDelta[] = [];
 
@@ -74,9 +79,10 @@ function liquityV1Deltas(
   const perAxis = isOpen || isAdjust;
 
   // A liquidation names what happened to each side: the ETH was seized, the
-  // debt cleared. A full redemption splits the collateral: the redeemer's
+  // debt cleared, with a surplus set aside for the owner on a leg of its own.
+  // A full redemption splits the collateral: the redeemer's
   // ETH is "Reduced", the rest moved to the CollSurplusPool for the owner.
-  // The surplus is not a leg: the spine draws what the redeemer ordered, ETH
+  // A redemption's surplus is not a leg: the spine draws what the redeemer ordered, ETH
   // for LUSD, and the surplus the order left behind is the head's clause, the
   // sheet's Surplus row and the Explanation's (Miles, 20 Oct 2026).
   const isLiq = ctx.eventType === "liquidation";
@@ -92,6 +98,24 @@ function liquityV1Deltas(
       label: "Reduced",
       tone: "caution",
     });
+  } else if (liq) {
+    const leg = { symbol: COLLATERAL_SYMBOL, address: COLLATERAL_ADDRESS, tone: "caution" as const };
+    if (liq.taken > 0)
+      deltas.push({
+        ...leg,
+        value: -liq.taken,
+        raw: liq.takenExact,
+        prov: liqTakenProv(coords, ctx, liq),
+        label: liq.label,
+      });
+    if (liq.state === "split")
+      deltas.push({
+        ...leg,
+        value: -liq.surplus,
+        raw: liq.surplusExact,
+        prov: liqSurplusProv(coords, liq.from),
+        label: LIQUIDATION_SURPLUS_WORD,
+      });
   } else if (coll !== 0)
     deltas.push({
       value: coll,
@@ -106,11 +130,9 @@ function liquityV1Deltas(
       }),
       ...(isRedemption
         ? { label: "Reduced", tone: "caution" as const }
-        : isLiq
-          ? { label: LIQUIDATION_COLL_VERB, tone: "caution" as const }
-          : perAxis
-            ? { label: coll > 0 ? COLL_VERB.add : COLL_VERB.withdraw, axisVerb: true }
-            : {}),
+        : perAxis
+          ? { label: coll > 0 ? COLL_VERB.add : COLL_VERB.withdraw, axisVerb: true }
+          : {}),
     });
 
   const debt = Number(ctx.debtDelta) || 0;
@@ -165,14 +187,16 @@ function liquityV1Deltas(
 }
 
 /** A redemption's or a liquidation's legs on the warning spine: the
- *  collateral below the debt. A full redemption's surplus is no leg. */
+ *  collateral below the debt. A full redemption's surplus is no leg; a
+ *  liquidation's is. */
 export function liquityV1Legs(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
   surplusRaw?: string | null,
+  liq?: LiquityV1LiquidationSplit | null,
 ): SpineWarningLeg[] {
   const rank = (d: ChainTruthDelta) => (d.symbol === DEBT_SYMBOL ? 1 : 0);
-  return liquityV1Deltas(ctx, coords, null, surplusRaw)
+  return liquityV1Deltas(ctx, coords, null, surplusRaw, liq ?? undefined)
     .sort((a, b) => rank(a) - rank(b))
     .map((d) => ({
       label: d.label,
@@ -222,7 +246,7 @@ export function liquityV1HeadSpec(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
   mode: "row" | "title" = "row",
-  opts: LiquityV1T1Options & { read?: LiquityV1DrawRead | null } = {},
+  opts: LiquityV1T1Options & { read?: LiquityV1DrawRead | null; liq?: LiquityV1LiquidationSplit | null } = {},
 ): ChainTruthRowSpec {
   const isOpen = ctx.eventType === "openTrove";
   const isRedemption = ctx.eventType === "redemption";
@@ -242,7 +266,7 @@ export function liquityV1HeadSpec(
       deltas: [],
     };
   }
-  const deltas = liquityV1Deltas(ctx, coords, opts.read, opts.surplusRaw);
+  const deltas = liquityV1Deltas(ctx, coords, opts.read, opts.surplusRaw, opts.liq ?? undefined);
   const isAdjust = ctx.eventType === "adjustTrove";
   return {
     sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },

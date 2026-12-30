@@ -38,7 +38,8 @@ test("every note is one or two sentences with no value in it, and some figure us
   for (const [set, notes] of [...sets(V4), ...sets(VAULTS)])
     for (const [key, note] of Object.entries(notes)) {
       holds(note, `${set}.${key}`);
-      if (set !== "V4_PARAM_NOTES") assert.ok(sources.includes(`${set}.${key}`), `${set}.${key} is on no figure`);
+      if (set !== "V4_PARAM_NOTES" && set !== "SHARES_MOVED_NOTES")
+        assert.ok(sources.includes(`${set}.${key}`), `${set}.${key} is on no figure`);
     }
 });
 

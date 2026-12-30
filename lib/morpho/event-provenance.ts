@@ -9,6 +9,15 @@
 //
 // Values replay the captured morpho_* events.
 
+import { sinceOpened } from "@/lib/shared/event-notes";
+import {
+  MORPHO_EVENT_NOTES,
+  MORPHO_MARKET_NOTES,
+  MORPHO_POSITION_NOTES,
+  morphoHealthNote,
+  morphoOwedNote,
+  morphoPrincipalNote,
+} from "./receipt-notes";
 import { decimalSub, DIFFERENCE_NOTE, formatExact, formatExactDecimal, groupDigits } from "@/lib/utils/format";
 import type { MorphoContext } from "@/lib/shared/types/event-shape";
 import type { CaptureSource } from "@/lib/shared/capture-source";
@@ -17,6 +26,7 @@ import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { formatDate } from "@/lib/date";
 import { MORPHO_APY_FORMULA, morphoApy, morphoRatePerSecondRaw } from "./terms";
+import type { MorphoPriceGives } from "./use-market-at-block";
 import type { MorphoIndexRead, MorphoSupplyHeld } from "@/lib/sources/api/morpho-positions";
 
 const MORPHO = { name: "Morpho Blue", address: MORPHO_ADDRESSES.MORPHO_BLUE };
@@ -121,6 +131,14 @@ export const assetsDeltaProv = (
   const log = eventType ? MORPHO_LOG[eventType] : undefined;
   return {
     kind: "chain",
+    // Lenders' rows are on Base, whose notes are not written yet.
+    words: isLiq
+      ? MORPHO_EVENT_NOTES.seized
+      : side === "collateral"
+        ? MORPHO_EVENT_NOTES.heldMoved
+        : eventType === "borrow" || eventType === "repay"
+          ? MORPHO_EVENT_NOTES.owedMoved
+          : undefined,
     pclass: "emitted",
     verify: txVerify(coords),
     summary: isLiq
@@ -141,6 +159,7 @@ export const externalActorProv = (
   coords: MorphoCoords,
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.thirdParty,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `This ${args.eventType.replace(/_/g, " ")} was executed by a third party. The position owner neither signed the transaction nor made the Morpho call. The transaction sender and the event's caller param (msg.sender, authorized for the position) are both chain facts${atBlock(coords)}; each is compared against the owner. Bundler-routed flows keep the owner as signer and contract-owned positions keep the owner as caller.`,
@@ -166,6 +185,7 @@ export const externalActorProv = (
 /** Collateral the position holds AFTER this event = Σ collateral deltas. */
 export const collateralAfterProv = (sym: string, coords: MorphoCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_EVENT_NOTES.heldAfter,
   pclass: "state",
   verify: stateVerify(coords),
   summary: `Collateral (${sym}) the position held after this event — the position's running collateral, replayed from its on-chain events (deposits add, withdrawals and liquidation seizures subtract) in log order up to this block${atBlock(coords)}. Collateral doesn't accrue, so the replay is exact.`,
@@ -177,6 +197,7 @@ export const collateralAfterProv = (sym: string, coords: MorphoCoords): Provenan
 /** Net borrowed PRINCIPAL after = Σ (borrow − repay) assets. */
 export const borrowedAfterProv = (sym: string, coords: MorphoCoords): Provenance => ({
   kind: "chain",
+  words: morphoPrincipalNote("after"),
   pclass: "indexed",
   summary: `Net borrowed principal (${sym}) after this event — the position's running loan-asset principal, replayed from its on-chain events (draws add; repayments and the debt a liquidation clears — bad debt included — subtract) in log order up to this block${atBlock(coords)}. Principal only: interest accrued since each draw is excluded.`,
   contract: blueOf(coords),
@@ -212,6 +233,7 @@ export const debtAfterProv = (
   working: MorphoContext["debtWorking"],
 ): Provenance => ({
   kind: "chain-derived",
+  words: morphoOwedNote("after"),
   pclass: "indexed",
   verify: stateVerify(coords),
   summary: `${sym} the position owed after this event${atBlock(coords)}. Its borrow shares after the event priced at the market's totalBorrowAssets ÷ totalBorrowShares there, rounded up as Morpho rounds a debt. Equals Morpho.position(id, user).borrowShares converted at Morpho.market(id) read at the block; the interest accrued up to the block is in it.${working || coords.source === "sweep" || (coords.chainId ?? 1) !== 1 ? "" : " The page does not hold the market's totals at this event."}`,
@@ -248,6 +270,7 @@ const previousDebtRow = (row: MorphoDebtRow, sym: string, coords: MorphoCoords):
 /** Debt owed BEFORE this event, on the same basis. */
 export const debtBeforeProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: morphoOwedNote("before"),
   pclass: "indexed",
   summary: `${sym} the position owed just before this event. It includes the interest accrued since the previous row.`,
   contract: blueOf(coords),
@@ -263,6 +286,7 @@ export const debtBeforeProv = (sym: string, coords: MorphoCoords, row: MorphoDeb
  *  interest between. */
 export const debtLastProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.owedLast,
   pclass: "indexed",
   ...(coords.previous
     ? {
@@ -284,19 +308,22 @@ export const debtLastProv = (sym: string, coords: MorphoCoords, row: MorphoDebtR
 });
 
 /** The debt this event added or cleared = debt after − debt before. */
-export const debtChangeProv = (sym: string, coords: MorphoCoords): Provenance => ({
+export const debtChangeProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.owedChange,
   pclass: "indexed",
   verify: txVerify(coords),
   summary: `${sym} of debt this event added or cleared${atBlock(coords)}. The debt after less the debt before, both at the market's totals. It matches the event's assets to within the one-unit rounding of the share conversion.`,
   contract: blueOf(coords),
   via: "debt after − debt before",
-  inputs: eventInputs(coords),
+  formula: "debt after − debt before",
+  inputs: eventInputs(coords, [owedRow("debt after", row.debtAfter, sym), owedRow("debt before", row.debtBefore, sym)]),
 });
 
 /** Interest accrued between the previous row and this one. */
 export const interestSincePreviousProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.chargedSince,
   pclass: "indexed",
   summary: `${sym} of interest the debt accrued since the position's previous event, up to this one${atBlock(coords)}. The debt just before this event less the debt just after the previous one. The shares did not move between them, so this is the shares × the rise in the market's totalBorrowAssets ÷ totalBorrowShares.`,
   contract: blueOf(coords),
@@ -400,6 +427,7 @@ export const collateralBeforeProv = (
   row: { after?: string; change: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.heldBefore,
   pclass: "state",
   summary: `Collateral (${sym}) the position held before this event — the after-balance minus the amount this event moved (after − change), reconstructed in the browser from the replayed after and the logged delta. Collateral doesn't accrue, so this is exact.`,
   contract: blueOf(coords),
@@ -429,22 +457,40 @@ export const collateralBeforeProv = (
  *  after. The pclass stays `indexed` — the inspector still narrates that it is a
  *  Rails replay, no single-slot third-party proof — but on-chain provenance, not
  *  step count, is what admits it to the chain-state view. */
-export const borrowedBeforeProv = (sym: string, coords: MorphoCoords): Provenance => ({
+export const borrowedBeforeProv = (
+  sym: string,
+  coords: MorphoCoords,
+  row: { after?: string; change: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: morphoPrincipalNote("before"),
   pclass: "indexed",
   summary: `Net borrowed principal (${sym}) before this event — the after-balance minus the amount this event moved (after − change), reconstructed in the browser from the replayed after and the logged delta. Principal only, same basis as the after (interest since each draw is a derived layer).`,
   contract: blueOf(coords),
   via: "borrowed after − this event's amount",
   formula: "after − change",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain", pclass: "indexed", note: `replayed borrowed ${sym} principal after this event` },
-    { label: "change", kind: "chain", pclass: "emitted", note: "the amount this event moved (signed)" },
+    {
+      label: "after",
+      value: row.after,
+      kind: "chain",
+      pclass: "indexed",
+      note: `replayed borrowed ${sym} principal after this event`,
+    },
+    {
+      label: "change",
+      value: row.change,
+      kind: "chain",
+      pclass: "emitted",
+      note: "the amount this event moved (signed)",
+    },
   ]),
 });
 
 /** Position-card collateral. */
 export const positionCollateralProv = (sym: string, atBlockNum?: number, coords?: MorphoCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_POSITION_NOTES.collateral,
   pclass: "state",
   verify: stateVerify({ blockNumber: atBlockNum }),
   summary: `Collateral (${sym}) the position holds — replayed from the position's collateral deposits and withdrawals (and liquidation seizures)${atBlockNum ? ` at block ${atBlockNum}` : ""}. Exact (collateral doesn't accrue).`,
@@ -455,6 +501,7 @@ export const positionCollateralProv = (sym: string, atBlockNum?: number, coords?
 /** Position-card borrowed principal. */
 export const positionBorrowedProv = (sym: string, atBlockNum?: number, coords?: MorphoCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_POSITION_NOTES.borrowed,
   pclass: "indexed",
   summary: `Net borrowed principal (${sym}) — replayed from the position's draws and repayments (and the debt a liquidation cleared)${atBlockNum ? ` at block ${atBlockNum}` : ""}. Principal only; current debt with interest is a derived layer.`,
   contract: blueOf(coords),
@@ -472,6 +519,7 @@ const peakSpan = (openedAt?: number) => (openedAt == null ? "open → close" : "
  *  (it doesn't accrue), so the recorded maximum IS the true lifetime peak. */
 export const morphoPeakCollateralProv = (sym: string, coords?: MorphoCoords, openedAt?: number): Provenance => ({
   kind: "chain",
+  words: openedAt == null ? MORPHO_POSITION_NOTES.peakCollateral : sinceOpened(MORPHO_POSITION_NOTES.peakCollateral),
   pclass: "indexed",
   summary: `The highest ${sym} collateral this position ${peakReach(openedAt)} — the maximum of the running balance after each captured event (deposits, withdrawals, liquidation seizures). Exact: collateral only moves when an event touches it, so the recorded maximum is the true peak.`,
   contract: blueOf(coords),
@@ -484,6 +532,7 @@ export const morphoPeakCollateralProv = (sym: string, coords?: MorphoCoords, ope
  *  that moment sat above this figure by the interest accrued to then. */
 export const morphoPeakBorrowedProv = (sym: string, coords?: MorphoCoords): Provenance => ({
   kind: "chain",
+  words: MORPHO_POSITION_NOTES.peakBorrowed,
   pclass: "indexed",
   summary: `The highest net borrowed principal (${sym}) this position ever recorded — the maximum of the running principal after each captured event (draws, repayments, debt a liquidation cleared). Principal only: interest accrues in the market index between events, so the debt owed at that moment sat above this figure by the interest accrued to then.`,
   contract: blueOf(coords),
@@ -495,6 +544,7 @@ export const morphoPeakBorrowedProv = (sym: string, coords?: MorphoCoords): Prov
  *  interest accrued to then is included (the figure the events show). */
 export const morphoPeakOwedProv = (sym: string, coords?: MorphoCoords, openedAt?: number): Provenance => ({
   kind: "chain-derived",
+  words: openedAt == null ? MORPHO_POSITION_NOTES.peakOwed : sinceOpened(MORPHO_POSITION_NOTES.peakOwed),
   pclass: "indexed",
   summary: `The highest ${sym} debt this position owed at any of its events${openedAt == null ? "" : ` since it last opened on ${formatDate(openedAt)}`} — the maximum of the debt after each captured event, each one the borrow shares at the market's totals at that event, so the interest accrued to then is included. Between events the debt kept growing with interest until the next one.`,
   contract: blueOf(coords),
@@ -526,6 +576,7 @@ export const morphoCurrentDebtProv = (
       : `market slot at block ${index.block}`;
   return {
     kind: "chain",
+    words: index && !index.atHead ? MORPHO_POSITION_NOTES.owedToRead : MORPHO_POSITION_NOTES.owed,
     pclass: "state",
     summary:
       `Current debt (${sym}) with accrued interest — the position's borrow shares converted to assets through Morpho's share index (toAssetsUp), reading ${totalsAt}. Both operands are chain reads, with no forward projection; the accrued-interest portion is this minus the Σ(borrow − repay) principal.` +
@@ -561,6 +612,7 @@ export const morphoSupplyHeldProv = (
   const slotNote = `market slot${index ? ` at block ${index.block}` : ""}${index?.atHead ? ", accrued to that block (this visit's head read)" : ""}`;
   return {
     kind: "chain-derived",
+    words: index && !index.atHead ? MORPHO_POSITION_NOTES.suppliedToRead : MORPHO_POSITION_NOTES.supplied,
     pclass: "state",
     summary:
       `Supplied (${sym}), interest included. The position's supply shares converted to assets at the market's supply totals${at}, rounded down as Morpho rounds a lender's claim.` +
@@ -612,27 +664,39 @@ export const morphoSupplyHeldProv = (
 export type MorphoPrice = string | number;
 const priceNote = (price: MorphoPrice): string => (typeof price === "string" ? "" : ` ${DIFFERENCE_NOTE}`);
 
-/** The market's own oracle at the event's block (loan per 1 collateral). */
+/** The market's own oracle at the event's block (loan per 1 collateral).
+ *  `before`: the earlier block the price was read at the end of, where it is
+ *  the price going into the event. */
 export const atBlockOraclePriceProv = (
   collSym: string,
   loanSym: string,
   coords: MorphoCoords,
   price: MorphoPrice,
+  before?: number,
 ): Provenance => ({
   kind: "chain",
+  words: before != null ? MORPHO_EVENT_NOTES.priceBefore : MORPHO_EVENT_NOTES.priceAt,
   pclass: "oracle",
   verify: {
     kind: "recompute",
     text:
-      coords.blockNumber != null
-        ? `To check: ask any archive node for the market oracle's price() at block ${coords.blockNumber} (the oracle address is in the market's immutable params).`
+      (before ?? coords.blockNumber) != null
+        ? `To check: ask any archive node for the market oracle's price() at block ${before ?? coords.blockNumber} (the oracle address is in the market's immutable params).`
         : "To check: ask any archive node for the market oracle's price().",
   },
-  summary: `${collSym} priced in ${loanSym} at this event's block — the market's oracle (IOracle.price(), fixed in the market's immutable params at creation), ${coords.source === "sweep" ? "asked for its answer at that block" : "read at the block and captured into the index"}. Morpho's LLTV test and liquidation-incentive math acted on this figure. No USD figure is stated.${priceNote(price)}`,
+  summary:
+    before != null
+      ? `${collSym} priced in ${loanSym} at the end of block ${before}, before this event ran, by the market's oracle (IOracle.price(), fixed in the market's immutable params at creation). No USD figure is stated.${priceNote(price)}`
+      : `${collSym} priced in ${loanSym} at this event's block — the market's oracle (IOracle.price(), fixed in the market's immutable params at creation), ${coords.source === "sweep" ? "asked for its answer at that block" : "read at the block and captured into the index"}. Morpho's LLTV test and liquidation-incentive math acted on this figure. No USD figure is stated.${priceNote(price)}`,
   contract: blueOf(coords),
-  via: "market oracle · price() eth_call at the event's block · 1e36-scaled, decimals-adjusted",
+  via: `market oracle · price() eth_call at ${before != null ? `block ${before}` : "the event's block"} · 1e36-scaled, decimals-adjusted`,
   inputs: [
-    { label: `${collSym} price`, value: `${price} ${loanSym}`, kind: "chain", note: "oracle price(), at block" },
+    {
+      label: `${collSym} price`,
+      value: `${price} ${loanSym}`,
+      kind: "chain",
+      note: before != null ? `oracle price(), end of block ${before}` : "oracle price(), at block",
+    },
     ...eventInputs(coords),
   ],
 });
@@ -645,6 +709,7 @@ export const liqSeizedValueProv = (
   vals: { amount: string; price: MorphoPrice },
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.seizedWorth,
   pclass: "oracle",
   formula: "seized × price at block",
   verify: txVerify(coords),
@@ -661,6 +726,7 @@ export const liqSeizedValueProv = (
 /** The cleared-loan leg — repaidAssets (+ any bad debt), already loan units. */
 export const liqClearedValueProv = (loanSym: string, coords: MorphoCoords, vals: { amount: string }): Provenance => ({
   kind: "chain",
+  words: MORPHO_EVENT_NOTES.cleared,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${loanSym} debt this liquidation cleared — the Liquidate log's repaid assets plus any bad debt the market socialized in the same event, as emitted. No price is applied to this leg.`,
@@ -679,6 +745,7 @@ export const liqPremiumProv = (
   vals: { seized: string; cleared: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.premium,
   pclass: "oracle",
   formula: "seized ÷ cleared − 1",
   verify: txVerify(coords),
@@ -699,6 +766,15 @@ const oracleReadVerify = (block: number): ProvVerify => ({
   text: `To check: ask any archive node for the market oracle's price() at block ${block} (the oracle address is in the market's immutable params).`,
 });
 
+/** Said of a liquidation's price that does not give the seized amount. Nothing
+ *  where that could not be worked out. */
+const priceMissText = (gives: Exclude<MorphoPriceGives, "seized"> | undefined): string =>
+  gives == null
+    ? ""
+    : ` With the debt cleared and the market's Liquidation Incentive Factor, it does not give the seized amount${
+        gives === "written-off" ? ", because part of that debt was written off as bad debt" : ""
+      }.`;
+
 /** The health factor or LTV either side of an event: the row's collateral and
  *  debt, both valued at the market oracle at the end of the block before. */
 export const morphoHealthAtEventProv = (
@@ -714,17 +790,25 @@ export const morphoHealthAtEventProv = (
     priceBlock: number;
     lltv: number;
     liquidation?: boolean;
+    gives?: MorphoPriceGives;
+    /** This side of the event owed nothing, so there is no ratio to work out. */
+    noDebt?: boolean;
   },
 ): Provenance => ({
   kind: "chain-derived",
+  words: morphoHealthNote(metric, side, !!vals.noDebt),
   pclass: "oracle",
   verify: oracleReadVerify(vals.priceBlock),
   summary: vals.liquidation
-    ? `The position's ${metric} ${side} this liquidation. Its ${collSym} collateral and ${loanSym} debt ${side} it, as this row states them, with the collateral valued at the oracle price the liquidation ran at — the read, at the end of block ${vals.priceBlock}, that reproduces seized = repaid × Liquidation Incentive Factor ÷ price. Both sides use that one price, so the move is the liquidation's alone.${priceNote(vals.price)}`
+    ? `The position's ${metric} ${side} this liquidation. Its ${collSym} collateral and ${loanSym} debt ${side} it, as this row states them, with the collateral valued at ${vals.gives === "seized" ? `the oracle price the liquidation ran at — the read, at the end of block ${vals.priceBlock}, that reproduces seized = repaid × Liquidation Incentive Factor ÷ price.` : `the market's oracle at the end of block ${vals.priceBlock}.${priceMissText(vals.gives)}`} Both sides use that one price, so the move is the liquidation's alone.${priceNote(vals.price)}`
     : `The position's ${metric} ${side} this event. Its ${collSym} collateral and ${loanSym} debt ${side} the event, as this row states them, with the collateral valued at the market's oracle at the end of block ${vals.priceBlock}. Both sides use that one price, so the move is the event's alone.${priceNote(vals.price)}`,
   contract: blueOf(coords),
   via: `market oracle price() at block ${vals.priceBlock} · row collateral and debt`,
-  formula: metric === "health factor" ? "collateral × price × LLTV ÷ debt" : "debt ÷ (collateral × price)",
+  formula: vals.noDebt
+    ? undefined
+    : metric === "health factor"
+      ? "collateral × price × LLTV ÷ debt"
+      : "debt ÷ (collateral × price)",
   inputs: [
     { label: "collateral", value: `${vals.collateral} ${collSym}`, kind: "chain", note: `row, ${side} the event` },
     { label: "debt", value: `${vals.debt} ${loanSym}`, kind: "chain", note: `row, ${side} the event` },
@@ -758,6 +842,7 @@ const apyInputs = (yearly: number, note: string) => [
 /** The market's Borrow APY at the end of the event's block. */
 export const morphoBorrowRateAtBlockProv = (coords: MorphoCoords, block: number, apr: number): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_EVENT_NOTES.borrowRate,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -773,6 +858,7 @@ export const morphoBorrowRateAtBlockProv = (coords: MorphoCoords, block: number,
 /** The market's liquidation incentive factor, from its LLTV. */
 export const morphoLifProv = (coords: MorphoCoords, lltv: number, lif: number): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_MARKET_NOTES.incentive,
   pclass: "state",
   verify: txVerify(coords),
   summary: `Liquidation Incentive Factor — the collateral value a liquidator may seize per unit of debt repaid, fixed by the market's LLTV. The whole bonus, the factor less 1, goes to the liquidator.`,
@@ -786,23 +872,32 @@ export const morphoLifProv = (coords: MorphoCoords, lltv: number, lif: number): 
   ],
 });
 
-/** The oracle price a liquidation ran on: of the reads at the end of the block
- *  before and of its own block, the one that reproduces seized = repaid ×
- *  incentive ÷ price. */
+/** The oracle price a liquidation is valued at: of the reads at the end of the
+ *  block before and of its own block, the one that reproduces seized = repaid ×
+ *  incentive ÷ price, or the one recorded for the block where neither does. */
 export const liqPriceUsedProv = (
   collSym: string,
   loanSym: string,
   coords: MorphoCoords,
   price: MorphoPrice,
   block: number,
+  gives: MorphoPriceGives | undefined,
 ): Provenance => ({
   kind: "chain",
+  words: MORPHO_EVENT_NOTES.priceUsed,
   pclass: "oracle",
   verify: oracleReadVerify(block),
-  summary:
+  summary: `${collSym} priced in ${loanSym} by the market's oracle at the end of block ${block}, ${
     coords.blockNumber != null && block !== coords.blockNumber
-      ? `${collSym} priced in ${loanSym} by the market's oracle at the end of block ${block}, the block before the liquidation. The oracle updated later in block ${coords.blockNumber}, after the liquidation had run; this earlier price is the one that reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.${priceNote(price)}`
-      : `${collSym} priced in ${loanSym} by the market's oracle at the end of block ${block}, the liquidation's block. It reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.${priceNote(price)}`,
+      ? "the block before the liquidation"
+      : "the liquidation's block"
+  }.${
+    gives !== "seized"
+      ? priceMissText(gives)
+      : coords.blockNumber != null && block !== coords.blockNumber
+        ? ` The oracle updated later in block ${coords.blockNumber}, after the liquidation had run; this earlier price is the one that reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.`
+        : " It reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor."
+  }${priceNote(price)}`,
   contract: blueOf(coords),
   via: `market oracle · price() eth_call at block ${block} · 1e36-scaled, decimals-adjusted`,
   inputs: [
@@ -814,6 +909,7 @@ export const liqPriceUsedProv = (
 /** The market's Borrow APY now, from the live chain read. */
 export const morphoBorrowRateNowProv = (apr: number): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_POSITION_NOTES.borrowRate,
   pclass: "state",
   summary: `Borrow APY now. The market's interest rate model's per-second rate for the market's current state (borrowRateView, the rate Morpho Blue charges over the time since the market's last update), compounded over a year as Morpho's docs state it. It moves with the market's utilization; the yearly cost beside it is the debt now times this APY, which holds only while the rate does.`,
   contract: MORPHO,
@@ -850,15 +946,22 @@ export const morphoBorrowRateAndCostProv = (
 
 /** Costs per year — the debt the card states now times the Borrow APY beside
  *  it. A projection: it holds only while the rate does. */
-export const morphoYearlyCostProv = (sym: string, apr: number): Provenance => ({
+export const morphoYearlyCostProv = (sym: string, apr: number, debt: number): Provenance => ({
   kind: "chain-derived",
+  words: MORPHO_POSITION_NOTES.yearlyCost,
   pclass: "state",
   summary: `Costs per year (${sym}) — the debt now times the market's Borrow APY now: what a year of interest comes to while the rate holds.`,
   contract: MORPHO,
   via: `debt now × Borrow APY (${MORPHO_APY_FORMULA}, borrowRateView at head)`,
   formula: "debt now × Borrow APY",
   inputs: [
-    { label: "debt now", kind: "chain", pclass: "state", note: "the debt figure on this card" },
+    {
+      label: "debt now",
+      value: `${formatExact(debt)} ${sym}`,
+      kind: "chain",
+      pclass: "state",
+      note: "the debt figure on this card",
+    },
     ...apyInputs(apr, "at head"),
   ],
 });

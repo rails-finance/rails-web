@@ -75,11 +75,18 @@ const metaExtra = (event: VaultHolderEvent): MetaMorphoEventExtra | null =>
 export const legLabel = (leg: VaultAllocationLeg): string =>
   leg.isIdle ? "Idle market" : (leg.collateralSymbol ?? (leg.marketId ? shortId(leg.marketId) : "Market not loaded"));
 
+/** A leg's share of the claim. A market that was not read can only add to what
+ *  the claim is divided by, so the share is then a ceiling, as a "<" already is. */
+const shareText = (f: number, unread: number): string => {
+  const text = pctText(f);
+  return unread > 0 && !text.startsWith("<") ? `at most ${text}` : text;
+};
+
 const legTitle = (
   leg: VaultAllocationLeg,
   assetSymbol: string,
   assetDecimals: number,
-  share: number,
+  share: string,
   withheld?: string,
 ): string =>
   `${legLabel(leg)} ${leg.marketId ? shortId(leg.marketId) : ""} · ${
@@ -89,7 +96,7 @@ const legTitle = (
           { raw: leg.attributed ?? "0", value: Number(leg.attributed ?? 0) / Math.pow(10, assetDecimals) },
           assetDecimals,
         )} ${assetSymbol} · `
-  }${pctText(share)} of this address's claim at this block · queue position ${leg.queueIndex + 1}`;
+  }${share} of this address's claim at this block · queue position ${leg.queueIndex + 1}`;
 
 const attributedOf = (leg: VaultAllocationLeg): bigint | null =>
   leg.attributed == null ? null : BigInt(leg.attributed);
@@ -172,7 +179,7 @@ export function VaultAllocationBand({ event, coords, assetSymbol, first, withhel
     key: leg.marketId || `queue-${leg.queueIndex}`,
     f: share(leg),
     rampIndex: leg.queueIndex,
-    title: legTitle(leg, assetSymbol, ad, share(leg), withheld),
+    title: legTitle(leg, assetSymbol, ad, shareText(share(leg), plan.unread.length), withheld),
     // The raw figure this segment's width came from, stamped where a check can
     // read it: a width off a formatted caption is blind to a wei-level break.
     data: {
@@ -205,8 +212,8 @@ export function VaultAllocationBand({ event, coords, assetSymbol, first, withhel
         "data-alloc-collected-ids": plan.collected.map((l) => l.marketId || `queue-${l.queueIndex}`).join(","),
       },
       title: withheld
-        ? `${n(plan.collected.length)} more markets · ${pctText(f)} of this address's claim at this block`
-        : `${n(plan.collected.length)} more markets · ${assetText({ raw: sum.toString(), value: Number(sum) / Math.pow(10, ad) }, ad)} ${assetSymbol} · ${pctText(f)} of this address's claim at this block`,
+        ? `${n(plan.collected.length)} more markets · ${shareText(f, plan.unread.length)} of this address's claim at this block`
+        : `${n(plan.collected.length)} more markets · ${assetText({ raw: sum.toString(), value: Number(sum) / Math.pow(10, ad) }, ad)} ${assetSymbol} · ${shareText(f, plan.unread.length)} of this address's claim at this block`,
       wrap: (bar: ReactNode) => (
         <Prov
           info={withScaleNote(
@@ -231,9 +238,11 @@ export function VaultAllocationBand({ event, coords, assetSymbol, first, withhel
         segments={segments}
         ariaLabel={`What this address's claim sat in at block ${n(event.blockNumber)}`}
         emptyLabel={
-          empty
-            ? `Empty: this address held no shares at block ${n(event.blockNumber)}, so nothing is attributed to any market. The vault's allocation at that block is in the panel below.`
-            : undefined
+          empty && plan.unread.length > 0
+            ? `Empty: none of the markets read at block ${n(event.blockNumber)} held any of this address's claim.`
+            : empty
+              ? `Empty: this address held no shares at block ${n(event.blockNumber)}, so nothing is attributed to any market. The vault's allocation at that block is in the panel below.`
+              : undefined
         }
       />
       {!empty && (
@@ -287,6 +296,13 @@ function summaryLine(plan: BandPlan, assetSymbol: string): string {
   const named = bySize.slice(0, 2).map(legLabel);
   const rest = bySize.length - named.length;
   if (named.length === 0) return `This address's ${assetSymbol} claim at this block sat in no market.`;
+  if (plan.unread.length > 0) {
+    if (bySize.length === 1)
+      return `Of the markets read at this block, only ${named[0]} held any of this address's claim.`;
+    const more =
+      rest > 0 ? ` ${rest === 1 ? "One more market read" : `${n(rest)} more markets read`} held some of it too.` : "";
+    return `Largest of the markets read at this block: ${named.join(", then ")}.${more}`;
+  }
   if (named.length === 1 && rest === 0)
     return `All of this address's ${assetSymbol} claim sat in ${named[0]} at this block.`;
   const head =
@@ -323,6 +339,7 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
   // The receipt keeps its raw read and says the decimals disagree (ui-jobs 664).
   const note = withheld ?? null;
   const total = legs.reduce((s, l) => s + (attributedOf(l) ?? ZERO), ZERO);
+  const unread = legs.filter((l) => l.attributed == null).length;
   const raw = (v: string) => ({ raw: v, value: Number(v) / Math.pow(10, ad) });
 
   const earlierExtra = earlier ? metaExtra(earlier) : null;
@@ -408,7 +425,15 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
                     ) : f == null ? (
                       "none"
                     ) : (
-                      <Prov info={morphoVaultAllocationLegShareProv(coords, leg)}>{pctText(f)}</Prov>
+                      <Prov
+                        info={morphoVaultAllocationLegShareProv(coords, {
+                          attributed: String(attributed),
+                          total: String(total),
+                          unread,
+                        })}
+                      >
+                        {shareText(f, unread)}
+                      </Prov>
                     )}
                   </td>
                 </tr>

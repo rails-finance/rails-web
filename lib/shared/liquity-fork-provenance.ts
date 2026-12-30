@@ -734,7 +734,7 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
   ): Provenance => ({
     kind: "chain-derived",
     pclass: "emitted",
-    formula: "debt at $1 redemption face value",
+    rule: "Each unit of the cleared debt counts as $1, its redemption face value.",
     verify: txVerify(coords),
     words: vals.fromOperation ? EVENT.liquidatedDebt : EVENT.liquidatedDebtLogged,
     summary: vals.fromOperation

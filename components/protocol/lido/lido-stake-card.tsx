@@ -34,7 +34,7 @@ export function lidoStakeHeads(c: LidoReceiptContext): PositionCardHead[] {
       value: <Prov info={cardProv("stake", c)}>{`${num(s.now.eth)} ETH`}</Prov>,
       sub: (
         <span data-figure="shares">
-          <Prov info={cardProv("stake", c)}>{CARD_WORDS.sharesSub(s.now.shares)}</Prov>
+          <Prov info={cardProv("stakeShares", c)}>{CARD_WORDS.sharesSub(s.now.shares)}</Prov>
         </span>
       ),
     },
@@ -45,7 +45,7 @@ export function lidoStakeHeads(c: LidoReceiptContext): PositionCardHead[] {
       value: <Prov info={cardProv("steth", c)}>{`${num(s.now.stethEth)} stETH`}</Prov>,
       sub: (
         <span data-figure="steth-shares">
-          <Prov info={cardProv("steth", c)}>{CARD_WORDS.sharesSub(s.now.stethShares)}</Prov>
+          <Prov info={cardProv("stethShares", c)}>{CARD_WORDS.sharesSub(s.now.stethShares)}</Prov>
         </span>
       ),
     },
@@ -56,7 +56,7 @@ export function lidoStakeHeads(c: LidoReceiptContext): PositionCardHead[] {
       value: <Prov info={cardProv("wsteth", c)}>{`${num(s.now.wsteth)} wstETH`}</Prov>,
       sub: (
         <span data-figure="wsteth-eth">
-          <Prov info={cardProv("wsteth", c)}>{CARD_WORDS.wstethSub(s.now.wstethEth)}</Prov>
+          <Prov info={cardProv("wstethEth", c)}>{CARD_WORDS.wstethSub(s.now.wstethEth)}</Prov>
         </span>
       ),
     },
@@ -147,7 +147,7 @@ export function lidoStakeSlots(
                 tip: CARD_WORDS.wstethEthTip,
                 value: (
                   <span data-figure="wsteth-eth">
-                    <Prov info={cardProv("wsteth", c)}>{`${num(s.now.wstethEth)} ETH`}</Prov>
+                    <Prov info={cardProv("wstethEth", c)}>{`${num(s.now.wstethEth)} ETH`}</Prov>
                   </span>
                 ),
               },
@@ -175,7 +175,11 @@ export function lidoStakeSlots(
                 id: "claimable",
                 label: CARD_WORDS.claimable,
                 tip: CARD_WORDS.claimableTip,
-                value: <Prov info={queueProv("claimable", ready, r)}>{`${num(s.claimableEth)} ETH`}</Prov>,
+                value: (
+                  <Prov info={queueProv("claimable", ready, r)}>
+                    {s.claimableEth == null ? CARD_WORDS.claimableNone : `${num(s.claimableEth)} ETH`}
+                  </Prov>
+                ),
               },
             ]
           : []),

@@ -27,6 +27,8 @@
 // a log field and the only operation is a signed sum, which is the charter's
 // truth-preserving delta replay.
 
+import { SHARES_MOVED_NOTES, VAULT_EVENT_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { ALLOCATION_NOTES, HOLDER_EVENT_NOTES } from "@/lib/vaults/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   refetchWords,
@@ -80,6 +82,7 @@ const KIND_CLAUSE: Record<VaultHolderEvent["kind"], string> = {
  *  states whether or not it goes on to draw anything. */
 export const morphoVaultTimelineGateProv = (c: VaultTimelineCoords, r: VaultHolderReconcile): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_EVENT_NOTES.check,
   pclass: "emitted",
   source: { block: c.blockNumber },
   verify: {
@@ -89,7 +92,11 @@ export const morphoVaultTimelineGateProv = (c: VaultTimelineCoords, r: VaultHold
   summary: `The history check — every transfer this address sent or received on this vault, replayed into a balance and compared with the vault's balance for it at block ${r.toBlock.toLocaleString("en-US")}. Over blocks ${r.fromBlock.toLocaleString("en-US")} to ${r.toBlock.toLocaleString("en-US")} the vault recorded ${r.logsOut} transfers from this address and ${r.logsIn} to it; their signed sum is ${r.replayed} and the vault's balance reads ${r.onChain}.${r.cutBalance != null ? ` The replay is in two halves: ${r.cutBalance} is the signed sum of every row kept at or below the stored cut, and the rest is this address's transfers from that cut to block ${r.toBlock.toLocaleString("en-US")}, read on this request. The check compares the sum of the two with the balance, so a kept half that had gone wrong fails here and does not reach the page.` : ""} ${r.reconciled ? "The two agree to the wei, which is why the rows below are drawn." : "The two do not agree, so no history is drawn: a node has been seen on this chain answering part of a question with a success status, and nothing in the answer tells that apart from an empty history."}${r.refetched ? ` ${refetchWords(r.refetchDiffered)}` : ""}`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · Transfer logs, sent and received + balanceOf(holder) @ the pinned block`,
-  formula: "Σ (value where to == holder) − Σ (value where from == holder) == balanceOf(holder)",
+  rule: "every transfer in added, every transfer out taken away, and the sum compared with the vault's balance",
+  inputs: [
+    { label: "replayed", value: r.replayed, kind: "chain-derived", pclass: "emitted" },
+    { label: "balanceOf(holder)", value: r.onChain, kind: "chain", pclass: "state" },
+  ],
 });
 
 /** The ceiling: the rows are withheld, and the receipt says on which basis
@@ -104,6 +111,7 @@ export const morphoVaultTimelineHorizonProv = (
   basis: VaultWithheldBasis,
 ): Provenance => ({
   kind: "chain-derived",
+  words: HOLDER_EVENT_NOTES.withheldRows,
   pclass: "emitted",
   source: { block: c.blockNumber },
   summary: `Rows withheld — this address has ${withheldCountWords(basis, count)} transfers on this vault${withheldBoundWords(basis, count, ceiling)} No rows are drawn: the history check sums every row, so a page of them could not be reconciled. ${withheldReasonWords(basis, "the vault's creation block")}`,
@@ -117,6 +125,7 @@ export const morphoVaultTimelineBuildingProv = (
   building: { keptRows: number; keptCut: number; totalRows: number },
 ): Provenance => ({
   kind: "chain-derived",
+  words: HOLDER_EVENT_NOTES.building,
   pclass: "emitted",
   source: { block: building.keptCut },
   verify: {
@@ -133,6 +142,7 @@ export const morphoVaultTimelineBuildingProv = (
 /** The share delta — the `value` word of this row's own `Transfer` log. */
 export const morphoVaultTimelineSharesProv = (c: VaultTimelineCoords, kind: VaultHolderEvent["kind"]): Provenance => ({
   kind: "chain",
+  words: SHARES_MOVED_NOTES[kind],
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -147,17 +157,19 @@ export const morphoVaultTimelineSharesProv = (c: VaultTimelineCoords, kind: Vaul
 /** The replayed running balance after this row. */
 export const morphoVaultTimelineBalanceAfterProv = (c: VaultTimelineCoords): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_EVENT_NOTES.after,
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   summary: `Balance after — every share amount in this address's transfers up to and including this one, added with its sign, in share units. It is a replay, the same sum the history check compares with the vault's balance. Inside a block it is a running figure: where an address has two transfers in one block, only the later one equals the balance at the end of that block.`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · replay of this address's Transfer logs`,
-  formula: "Σ (value where to == holder) − Σ (value where from == holder), up to this log",
+  rule: "every transfer in added and every transfer out taken away, up to this one",
 });
 
 /** The asset leg, as the ERC-4626 event stated it. */
 export const morphoVaultTimelineAssetsProv = (c: VaultTimelineCoords, kind: "deposit" | "withdrawal"): Provenance => ({
   kind: "chain",
+  words: kind === "deposit" ? VAULT_EVENT_NOTES.deposited : VAULT_EVENT_NOTES.withdrawn,
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -172,6 +184,7 @@ export const morphoVaultTimelineAssetsProv = (c: VaultTimelineCoords, kind: "dep
 /** The share price at THIS row's block. */
 export const morphoVaultTimelineSharePriceProv = (c: VaultTimelineCoords, shareDecimals: number): Provenance => ({
   kind: "chain",
+  words: VAULT_EVENT_NOTES.sharePrice,
   pclass: "state",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -185,8 +198,12 @@ export const morphoVaultTimelineSharePriceProv = (c: VaultTimelineCoords, shareD
 
 /** The share of the vault this address held after the row — its balance over
  *  the supply that existed alongside it at that block. */
-export const morphoVaultTimelineShareOfVaultProv = (c: VaultTimelineCoords): Provenance => ({
+export const morphoVaultTimelineShareOfVaultProv = (
+  c: VaultTimelineCoords,
+  r: { balanceAfter: string; totalSupply: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: HOLDER_EVENT_NOTES.shareOfVault,
   pclass: "state",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {
@@ -196,7 +213,11 @@ export const morphoVaultTimelineShareOfVaultProv = (c: VaultTimelineCoords): Pro
   summary: `Share of the vault after this event — the balance after this event over the shares issued${atBlock(c)}. It moves for reasons that have nothing to do with this address: every other holder's deposits and withdrawals, and the performance-fee shares the vault mints to its fee recipient inside nearly every one of them. The balance is a running figure inside the block and the supply is the block's end, so on a block where this address has two transfers the earlier row's pair spans that block.`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · totalSupply() @ this row's block`,
-  formula: "balance after this log ÷ totalSupply() at this block",
+  formula: "balance after ÷ totalSupply()",
+  inputs: [
+    { label: "balance after", value: r.balanceAfter, kind: "chain-derived", pclass: "emitted" },
+    { label: "totalSupply()", value: r.totalSupply, kind: "chain", pclass: "state" },
+  ],
 });
 
 /** The exponent every row's share price is asked with, and where the 18 comes
@@ -209,6 +230,7 @@ export const morphoVaultTimelineExponentProv = (
   decimalsOffset: number | null,
 ): Provenance => ({
   kind: "chain",
+  words: HOLDER_EVENT_NOTES.decimals,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -243,6 +265,7 @@ const EVENT: Record<MorphoVaultNote["kind"], string> = {
 /** A vault-wide configuration change: a note, never a row. */
 export const morphoVaultTimelineNoteProv = (c: VaultTimelineCoords, note: MorphoVaultNote): Provenance => ({
   kind: "chain",
+  words: VAULT_EVENT_NOTES.terms,
   pclass: "emitted",
   source: { block: note.blockNumber, txHash: note.txHash },
   verify: {
@@ -258,6 +281,7 @@ export const morphoVaultTimelineNoteProv = (c: VaultTimelineCoords, note: Morpho
  *  so, so the absence is traceable rather than merely asserted. */
 export const morphoVaultTimelineAccrualProv = (c: VaultTimelineCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_EVENT_NOTES.noAccrual,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Why accrual is not a row — a MetaMorpho vault emits an interest-accrual event on nearly every call that changes its state, and the performance-fee shares are minted in the same event. A row for each would be tens of thousands of rows that are not this address's history, so this page draws none of them. It reads none of the reallocation and queue events either: what the vault's assets sat in at a row's block is read from Morpho Blue at that block. The band on each row is that read, at that row's block alone; nothing is read or drawn between two of them.`,
@@ -272,6 +296,7 @@ export const morphoVaultTimelineAccrualProv = (c: VaultTimelineCoords): Provenan
  *  a series, and it is a row of photographs. */
 export const morphoVaultAllocationGrainProv = (c: VaultTimelineCoords): Provenance => ({
   kind: "chain",
+  words: ALLOCATION_NOTES.bands,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -283,6 +308,15 @@ export const morphoVaultAllocationGrainProv = (c: VaultTimelineCoords): Provenan
   via: `${laneOf(c)} · withdrawQueue + Blue position/market @ each row's block`,
 });
 
+const NOT_READ = "not read";
+
+/** What the vault's supply in one market is worked out from; "not read" where a call did not answer. */
+const suppliedInputs = (leg: VaultAllocationLeg): NonNullable<Provenance["inputs"]> => [
+  { label: "supplyShares", value: leg.supplyShares ?? NOT_READ, kind: "chain", pclass: "state" },
+  { label: "totalSupplyAssets", value: leg.marketTotalSupplyAssets ?? NOT_READ, kind: "chain", pclass: "state" },
+  { label: "totalSupplyShares", value: leg.marketTotalSupplyShares ?? NOT_READ, kind: "chain", pclass: "state" },
+];
+
 /** One segment: this address's proportional slice of one market at one block.
  *  The five operands are named because the identity is re-runnable only with
  *  all five, and every one of them is a call at THIS row's block. */
@@ -292,6 +326,7 @@ export const morphoVaultAllocationLegProv = (
   operands: { holderShares: string | null; totalSupply: string | null },
 ): Provenance => ({
   kind: "chain-derived",
+  words: ALLOCATION_NOTES.part,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -301,7 +336,12 @@ export const morphoVaultAllocationLegProv = (
   summary: `This address's attributed slice of ${leg.isIdle ? "the vault's idle market" : `the ${leg.collateralSymbol ?? "market"} market`}${atBlock(c)}, in ${asset(c)}. Five reads at this block: the vault's supply in the market is its supply shares ${leg.supplyShares ?? "unread"} × the market's total supply assets ${leg.marketTotalSupplyAssets ?? "unread"} ÷ its total supply shares ${leg.marketTotalSupplyShares ?? "unread"}, giving ${leg.vaultSupplied ?? "an unread figure"}. This address's slice is that × its shares ${operands.holderShares ?? "unread"} ÷ the shares issued ${operands.totalSupply ?? "unread"}, each division rounded down. The attribution is proportional: nothing on chain records whose asset went into which market, so this is this address's share of the vault applied to what the vault supplied there. Two addresses holding equal shares hold equal slices, whatever either deposited or when. The denominator is the shares issued at this block, a different number on every row.`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · position(id, vault) + market(id) + balanceOf + totalSupply @ this row's block`,
-  formula: "attributed = balanceOf(holder) × (supplyShares × totalSupplyAssets ÷ totalSupplyShares) ÷ totalSupply()",
+  formula: "balanceOf(holder) × (supplyShares × totalSupplyAssets ÷ totalSupplyShares) ÷ totalSupply()",
+  inputs: [
+    { label: "balanceOf(holder)", value: operands.holderShares ?? NOT_READ, kind: "chain", pclass: "state" },
+    ...suppliedInputs(leg),
+    { label: "totalSupply()", value: operands.totalSupply ?? NOT_READ, kind: "chain", pclass: "state" },
+  ],
 });
 
 /** The collected tail — one segment standing for several, and the sum it is. */
@@ -311,18 +351,26 @@ export const morphoVaultAllocationCollectedProv = (
   legs: VaultAllocationLeg[],
 ): Provenance => ({
   kind: "chain-derived",
+  words: ALLOCATION_NOTES.collected,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `${count.toLocaleString("en-US")} markets drawn as one segment${atBlock(c)} — the smallest of this address's slices at this block, added together in the loan asset's raw units. A band the width of this panel cannot draw them legibly apart, so they are collected; the collection is always the smallest, and the panel below this row lists every one of them with its figure. The markets collected here are ${legs.map((l) => (l.isIdle ? "the idle market" : (l.collateralSymbol ?? l.marketId.slice(0, 10)))).join(", ")}.`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · Σ of the collected legs, each read @ this row's block`,
-  formula: "Σ attributed over the collected legs",
+  rule: "this address's slice in each market collected here, added up",
+  inputs: legs.map((l) => ({
+    label: l.isIdle ? "idle market" : `${l.collateralSymbol ?? "market"} ${l.marketId.slice(0, 10)}`,
+    value: l.attributed ?? NOT_READ,
+    kind: "chain-derived",
+    pclass: "state",
+  })),
 });
 
 /** The vault's own supply in one market at a row's block — the figure the
  *  attributed one is a share of, and a reading in its own right. */
 export const morphoVaultAllocationSuppliedProv = (c: VaultTimelineCoords, leg: VaultAllocationLeg): Provenance => ({
   kind: "chain-derived",
+  words: ALLOCATION_NOTES.supplied,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -333,18 +381,34 @@ export const morphoVaultAllocationSuppliedProv = (c: VaultTimelineCoords, leg: V
   contract: vaultContract(c),
   via: `${laneOf(c)} · position(id, vault) + market(id) @ this row's block`,
   formula: "supplyShares × totalSupplyAssets ÷ totalSupplyShares",
+  inputs: suppliedInputs(leg),
 });
 
 /** One leg's share of what this address's whole claim sat in at a block — the
  *  segment's own width, said as a number. */
-export const morphoVaultAllocationLegShareProv = (c: VaultTimelineCoords, leg: VaultAllocationLeg): Provenance => ({
+export const morphoVaultAllocationLegShareProv = (
+  c: VaultTimelineCoords,
+  /** `unread`: markets whose amount was not read, which the total leaves out. */
+  r: { attributed: string; total: string; unread?: number },
+): Provenance => ({
   kind: "chain-derived",
+  words: r.unread ? ALLOCATION_NOTES.partShareUnread : ALLOCATION_NOTES.partShare,
   pclass: "state",
   source: { block: c.blockNumber },
-  summary: `This market's share of what this address's claim sat in${atBlock(c)} — the attributed figure beside it over the sum of every attributed figure at this same block. It is the width of this market's segment on the band above: a proportion within one block's reading, not comparable across rows, because the sum differs on every row. The markets in the queue that held nothing are in that sum as the zeros they are.`,
+  summary: `This market's share of what this address's claim sat in${atBlock(c)} — the attributed figure beside it over the sum of every attributed figure at this same block. It is the width of this market's segment on the band above: a proportion within one block's reading, not comparable across rows, because the sum differs on every row. The markets in the queue that held nothing are in that sum as the zeros they are.${r.unread ? " A market that was not read is not in it, and could only add to it, so the share is this much at most." : ""}`,
   contract: vaultContract(c),
   via: `${laneOf(c)} · Σ of this block's attributed legs`,
-  formula: "attributed at this leg ÷ Σ attributed over this block's legs",
+  formula: "attributed ÷ claim across its markets",
+  inputs: [
+    { label: "attributed", value: r.attributed, kind: "chain-derived", pclass: "state", note: "this market's slice" },
+    {
+      label: "claim across its markets",
+      value: r.total,
+      kind: "chain-derived",
+      pclass: "state",
+      note: `Σ of this block's slices${r.unread ? `; ${r.unread} ${r.unread === 1 ? "market was" : "markets were"} not read and ${r.unread === 1 ? "is" : "are"} left out` : ""}`,
+    },
+  ],
 });
 
 /** WHERE THE ROWS CAME FROM — the store, plus a swept head, or a whole-life
@@ -352,6 +416,7 @@ export const morphoVaultAllocationLegShareProv = (c: VaultTimelineCoords, leg: V
  *  it carries this. */
 export const morphoVaultTimelineStoredRowsProv = (c: VaultTimelineCoords, h: VaultHistorySource): Provenance => ({
   kind: "chain",
+  words: h.source === "stored+head" ? HOLDER_EVENT_NOTES.storedRows : HOLDER_EVENT_NOTES.readRows,
   pclass: "emitted",
   source: { block: c.blockNumber },
   verify: {

@@ -48,6 +48,8 @@ export interface VaultSums {
   legsOmitted: number;
   /** The legs left out, in block order: no share price within 7 days. */
   unpriced: Pick<VaultEarnedLeg, "kind" | "dir" | "block">[];
+  /** The sides with a leg at a "near" price, the omitted legs counted. */
+  nearSides: VaultEarnedLeg["dir"][];
 }
 
 /** Earned, or the reason there is no figure and the block that did not answer. */
@@ -106,6 +108,7 @@ export function vaultEarned(events: VaultHolderEvent[], o: EarnedOptions): Vault
   let into = BigInt(0);
   let out = BigInt(0);
   const unpriced: VaultSums["unpriced"] = [];
+  const nearSides = new Set<VaultEarnedLeg["dir"]>();
   for (const e of rows) {
     const dir = DIR[e.kind];
     if (!dir) continue;
@@ -126,6 +129,7 @@ export function vaultEarned(events: VaultHolderEvent[], o: EarnedOptions): Vault
       }
       raw = ((shares < BigInt(0) ? -shares : shares) * (near ? near.raw : BigInt(e.sharePriceAtBlock!))) / unit;
     }
+    if (near) nearSides.add(dir);
     if (dir === "in") into += raw;
     else out += raw;
     legs.push({
@@ -144,6 +148,7 @@ export function vaultEarned(events: VaultHolderEvent[], o: EarnedOptions): Vault
     legs: legs.slice(0, EARNED_RECEIPT_LEGS),
     legsOmitted: Math.max(0, legs.length - EARNED_RECEIPT_LEGS),
     unpriced,
+    nearSides: [...nearSides],
   };
   if (o.claimRaw == null) return { status: "unread", block: o.blockNumber, ...sums };
   return {

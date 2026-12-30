@@ -27,6 +27,7 @@ export const EVENT_NOUNS = {
   liquity: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "Liquity" },
   aaveFamily: { position: "position", held: "asset", owed: "debt", pricedBy: "the Pool's oracle" },
   comet: { position: "account", held: "collateral", owed: "debt", pricedBy: "the market's price feed" },
+  morpho: { position: "position", held: "collateral", owed: "debt", pricedBy: "the market's oracle" },
   liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
   llamalend: { position: "position", held: "collateral", owed: "debt", pricedBy: "the market's oracle" },
   dolomite: { position: "account", held: "asset", owed: "debt", pricedBy: "Dolomite's oracle" },
@@ -54,6 +55,11 @@ export const eventSentences = ({ position, held, owed, pricedBy }: EventNouns) =
     "The figure after this event, less the figure before it, both at the price at this event's block.",
   ),
 });
+
+/** What more a position could borrow, where the figure stops at zero. */
+export const BORROWABLE_NOTE = says(
+  "How much more the position could borrow after this event. It is zero where the debt is at the limit or past it.",
+);
 
 /** The sentences in a family's nouns. */
 export const eventNotes = (family: keyof typeof EVENT_NOUNS) => eventSentences(EVENT_NOUNS[family]);
@@ -145,6 +151,8 @@ export const ROW_PRICE_NOTES = {
 /** A figure beside or across a position's events that no protocol's nouns
  *  enter: an amount at the page's latest price, and what the prices did. */
 export const PRICE_NOTES = {
+  atRead: says("The price of the collateral, as Rails last read it."),
+  atEnd: says("The price of the collateral in the block of the event that ended the position."),
   atLatest: says("What the amount at this event is worth at the latest price."),
   allAtLatest: says("What the amounts at this event are worth, each at its latest price, added up."),
   changeAtLatest: says("The figure after this event, less the figure before it, both at the latest prices."),

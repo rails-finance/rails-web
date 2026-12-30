@@ -22,7 +22,16 @@ export interface FamilyLife {
   redeemed: { count: number; debtCleared: number | null };
   /** Null where the Trove was not liquidated; `debtCleared` null where the
    *  liquidation carries no operation row. */
-  liquidated: { event: LiquityFlowEvent; debtCleared: number | null; collSeized: number; surplus: number } | null;
+  liquidated: {
+    event: LiquityFlowEvent;
+    debtCleared: number | null;
+    /** What the liquidation took, and what it left the owner; both null where
+     *  the second was not read (Liquity V1). */
+    collSeized: number | null;
+    surplus: number | null;
+    /** All that left the Trove. */
+    collLeft: number;
+  } | null;
   /** The interest and management fees the debt built between the life's
    *  events; null where an event's debt moved with no operation row to split
    *  the act from the interest. */
@@ -51,6 +60,10 @@ export interface FamilyLife {
 const DUST = 1e-9;
 const empty = (e: { collAfter: number; debtAfter: number }) => e.collAfter <= DUST && e.debtAfter <= DUST;
 const leg = (r: LiquityReplayed, bucket: string) => r.legs.find((l) => l.bucket === bucket)?.amount ?? 0;
+
+/** A sum with one more term; null once a term was not read. */
+const added = (sum: number | null | undefined, term: number): number | null =>
+  sum === null ? null : (sum ?? 0) + term;
 
 export interface FamilyLifeOptions {
   /** Draws whose borrowing fee was not read (Liquity V1's flow events). */
@@ -126,8 +139,9 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
         event: e,
         debtCleared:
           cleared != null && (was == null || was.debtCleared != null) ? (was?.debtCleared ?? 0) + cleared : null,
-        collSeized: (was?.collSeized ?? 0) + leg(r, LQ.collLiquidated),
-        surplus: (was?.surplus ?? 0) + leg(r, LQ.surplus),
+        collSeized: e.surplusUnread ? null : added(was?.collSeized, leg(r, LQ.collLiquidated)),
+        surplus: e.surplusUnread ? null : added(was?.surplus, leg(r, LQ.surplus)),
+        collLeft: (was?.collLeft ?? 0) + leg(r, LQ.collLiquidated) + leg(r, LQ.surplus),
       };
     }
     prevColl = e.exact?.collAfter;
