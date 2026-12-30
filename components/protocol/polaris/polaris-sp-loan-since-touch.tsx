@@ -287,8 +287,8 @@ export function PolarisDepositSinceTouchRow({
       {
         side: "debt",
         id: "peth-gains",
-        name: "pETH paid in",
-        tip: `The pETH liquidations paid in to the deposit: what was stashed at its last ${act}, and what they have paid since.`,
+        name: "Pending pETH",
+        tip: `The pETH waiting to be claimed: what was stashed at the last ${act}, and what liquidations have paid since.`,
         icons: [PETH.symbol],
         carry: [],
         rows: [
