@@ -61,11 +61,9 @@ export interface FlowsLwLink {
   chart: IChartApi;
   grid: Grid;
   /** The linked chart's hover at a cell's time, drawn as this chart's
-   *  crosshair (no horizontal line), and the moment under the pointer there,
+   *  crosshair (no horizontal line), and the pointer's px on the plot there,
    *  for its date; null clears it. */
-  hover: (time: number | null, at?: HoverTag["at"]) => void;
-  /** The moment under the pointer over this chart. */
-  at: () => number | null;
+  hover: (time: number | null, x?: number) => void;
   /** The linked chart's wheel and Safari's pinch, moving this chart's window. */
   wheel: (e: WheelEvent) => void;
   gesture: (e: Event) => void;
@@ -88,22 +86,40 @@ export const dayAt = (c: IChartApi, g: Grid, px: number) => Math.floor((momentAt
  *  than the one under the pointer, the day a press there chooses; the date is
  *  read from the pointer's place (ui-jobs 1362). */
 export interface HoverTag {
-  /** The moment under the pointer, on whichever of the linked charts it is. */
-  at: (() => number | null) | null;
+  /** This chart, and the pointer's px on its plot or, at the same px, on a
+   *  linked chart's. */
+  at: { chart: IChartApi; x: number } | null;
   /** The first and last days drawn, absolute UTC. */
   from: number;
   to: number;
+  /** A cell under a day is dated with its hour. */
+  hours?: boolean;
+  /** The date last given, and its cell. */
+  said?: { time: number; words: string };
 }
-/** That date, for the cell at `time`; `hours` adds the cell's start where a
- *  cell is under a day. */
-export function hoverDate(g: Grid | null, time: number, tag: HoverTag, hours = false): string {
+function dateAt(g: Grid | null, time: number, { at, from, to, hours }: HoverTag): string {
   const step = g?.step ?? DAY_S;
-  const read = tag.at?.() ?? (step >= DAY_S ? time + step - 1 : time);
-  const ts = Math.max(tag.from * DAY_S, Math.min(read, (tag.to + 1) * DAY_S - 1));
+  const read = (g && at && momentAt(at.chart, g, at.x)) ?? (step >= DAY_S ? time + step - 1 : time);
+  const ts = Math.max(from * DAY_S, Math.min(read, (to + 1) * DAY_S - 1));
   const stamp = `${shortDate(ts)} ${shortDateYear(ts)}`;
   if (!hours || step >= DAY_S) return stamp;
   const d = new Date(Math.floor(ts / step) * step * 1000);
   return `${stamp} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+/** That date, for the cell at `time`. */
+export function hoverDate(g: Grid | null, time: number, tag: HoverTag): string {
+  const words = dateAt(g, time, tag);
+  tag.said = { time, words };
+  return words;
+}
+/** The pointer is at the plot's px `x`, on the cell at `time`. The library keeps
+ *  a cell's date while the crosshair stays on it, so where the day under the
+ *  pointer is another, a series is asked to draw again. */
+export function moveTag(chart: IChartApi, g: Grid | null, time: number | null, tag: HoverTag, x: number | null): void {
+  tag.at = x == null ? null : { chart, x };
+  const { said } = tag;
+  if (time == null || said?.time !== time || dateAt(g, time, tag) === said.words) return;
+  chart.panes()[0]?.getSeries()[0]?.applyOptions({});
 }
 
 /** Half the widest day's label on the time axis. */

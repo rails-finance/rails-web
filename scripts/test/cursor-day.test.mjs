@@ -248,6 +248,31 @@ for (const [name, browser] of BROWSERS) {
   });
 }
 
+test(
+  "a chart is asked to draw again only where the day changes within a point",
+  { skip: BROWSERS.some(([, b]) => b) ? false : "no browser started" },
+  async () => {
+    const { ctx, page } = await openPage(chromium ?? webkit, { html, js: madeUp, viewport: WIDE });
+    // Two px a day, and a point from 12 px to 20.
+    const got = await page.evaluate(() => window.t.moves([12, 13, 13, 14, 15, 16, 18, 19, 20, 21, 21]));
+    const day = (n) => stampOf(20_001 + n);
+    assert.deepEqual(got, [
+      [day(6), 0],
+      [day(6), 0],
+      [day(6), 0],
+      [day(7), 1],
+      [day(7), 0],
+      [day(8), 1],
+      [day(9), 1],
+      [day(9), 0],
+      [day(10), 0],
+      [day(10), 0],
+      [day(10), 0],
+    ]);
+    await ctx.close();
+  },
+);
+
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/compound-v2-position-page");
 const { wallet } = JSON.parse(readFileSync(path.join(DIR, "sample.json"), "utf8"));
 const read = await readCompoundV2PageFixture(path.join(DIR, "long.json"), wallet);

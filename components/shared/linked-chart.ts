@@ -11,7 +11,7 @@
 
 import type { IChartApi, ISeriesApi, MouseEventParams, SeriesType, Time, UTCTimestamp } from "lightweight-charts";
 import { lwTickLabel, type useLwLib } from "@/components/shared/lw-chart-kit";
-import { hoverDate, momentAt, type FlowsLwLink, type HoverTag } from "@/components/shared/lifetime-flows-lw-axis";
+import { hoverDate, moveTag, type FlowsLwLink, type HoverTag } from "@/components/shared/lifetime-flows-lw-axis";
 import { cellTime, type Grid } from "@/lib/shared/asset-chart-grid";
 
 type Lib = NonNullable<ReturnType<typeof useLwLib>>;
@@ -52,11 +52,9 @@ export function sendPointer(
 ): () => void {
   const onHover = (p: MouseEventParams<Time>) => {
     if (!p.sourceEvent) return;
-    if (p.point) {
-      const { x } = p.point;
-      tag.current.at = () => (grid.current ? momentAt(c, grid.current, x) : null);
-    }
-    link.current?.hover(p.time == null ? null : (p.time as number), tag.current.at);
+    const time = p.time == null ? null : (p.time as number);
+    if (p.point) moveTag(c, grid.current, time, tag.current, p.point.x);
+    link.current?.hover(time, p.point?.x);
   };
   c.subscribeCrosshairMove(onHover);
   const onLeave = () => link.current?.hover(null);
@@ -137,8 +135,8 @@ export function followLink(
       hover.current = true;
       c.applyOptions({ crosshair: { horzLine: { visible: false, labelVisible: false } } });
     }
-    tag.current.at = link.at;
     c.setCrosshairPosition(0, p.time, series);
+    moveTag(c, link.grid, p.time as number, tag.current, p.point?.x ?? null);
   };
   sync();
   link.chart.timeScale().subscribeVisibleLogicalRangeChange(sync);

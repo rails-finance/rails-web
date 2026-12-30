@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import { EventPaneRoot, PaneSplit, useEventPane, type EventPane } from "@/components/shared/event-pane";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
 import { CombinedFlows } from "@/components/shared/lifetime-flows-combined";
+import * as axis from "@/components/shared/lifetime-flows-lw-axis";
 import type { RowAnchor } from "@/components/shared/pane-scroll";
 import { usePaneSelect } from "@/components/shared/pane-select";
 import { createFlowFocusStore, type FocusEvent } from "@/lib/shared/flow-focus";
@@ -134,6 +135,32 @@ function List({ events }: { events: number[] }) {
       createRoot(document.getElementById("root")!).render(h(FlowFocusContext.Provider, { value: focus }, page)),
     );
     return { first: FIRST, today };
+  },
+  /** Each px the pointer is moved to on a chart of four-day points 8 px wide:
+   *  the date then drawn, and whether a series was asked to draw again. The
+   *  chart keeps a point's date, as the library does, until it is asked. */
+  moves(places: number[]) {
+    const [start, step] = [FIRST * DAY, 4 * DAY];
+    const g = { start, step, count: 100, t1: start + 400 * DAY };
+    const tag: axis.HoverTag = { at: null, from: FIRST, to: FIRST + 399 };
+    let [cell, words, asked] = [-1, "", 0];
+    const again = () => {
+      asked++;
+      cell = -1;
+    };
+    const chart = {
+      timeScale: () => ({ logicalToCoordinate: (l: number) => (l + 1) * 8 }),
+      panes: () => [{ getSeries: () => [{ applyOptions: again }] }],
+    } as unknown as Parameters<typeof axis.moveTag>[0];
+    return places.map((x) => {
+      const near = Math.round(x / 8) - 1;
+      const time = start + near * step;
+      const before = asked;
+      axis.moveTag(chart, g, time, tag, x);
+      if (near !== cell) words = axis.hoverDate(g, time, tag);
+      cell = near;
+      return [words, asked - before];
+    });
   },
   tab: (tab: "chart" | "activity") => pane.set({ tab }),
 };

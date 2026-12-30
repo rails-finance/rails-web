@@ -68,7 +68,7 @@ import {
   axisDayX,
   dayAt,
   hoverDate,
-  momentAt,
+  moveTag,
   type FlowsLwApi,
   type FlowsLwAxis,
   type FlowsLwDots,
@@ -684,7 +684,7 @@ export function LifetimeFlowsLw({
   const input = useRef<{ wheel: (e: WheelEvent) => void; gesture: (e: Event) => void } | null>(null);
   /** A linked chart's hover drew the crosshair here, its horizontal line hidden. */
   const linkHover = useRef(false);
-  const tag = useRef<HoverTag>({ at: null, from: startDay, to: today });
+  const tag = useRef<HoverTag>({ at: null, from: startDay, to: today, hours: true });
   tag.current.from = startDay;
   tag.current.to = today;
   const plotW = useCallback(
@@ -1003,7 +1003,7 @@ export function LifetimeFlowsLw({
       },
       localization: {
         locale: "en-GB",
-        timeFormatter: (t: Time) => hoverDate(gridRef.current, t as number, tag.current, true),
+        timeFormatter: (t: Time) => hoverDate(gridRef.current, t as number, tag.current),
       },
       // A drag is the cursor's (the panel's slider); the wheel is the page's
       // and `onWheel` takes the zoom and the sideways pan; a pinch zooms.
@@ -1250,10 +1250,8 @@ export function LifetimeFlowsLw({
     c.timeScale().subscribeSizeChange(onSize);
     const onHover = (p: MouseEventParams<Time>) => {
       // A redraw re-sends the place with no source event: the pointer's stands.
-      if (p.sourceEvent && p.point) {
-        const { x } = p.point;
-        tag.current.at = () => (gridRef.current ? momentAt(c, gridRef.current, x) : null);
-      }
+      if (p.sourceEvent && p.point)
+        moveTag(c, gridRef.current, (p.time as number | undefined) ?? null, tag.current, p.point.x);
       hoverRef.current(p);
     };
     c.subscribeCrosshairMove(onHover);
@@ -1539,16 +1537,15 @@ export function LifetimeFlowsLw({
     onLinkRef.current?.({
       chart: c,
       grid,
-      at: () => tag.current.at?.() ?? null,
-      hover: (time, at) => {
+      hover: (time, x) => {
         const anchor = Object.values(series.current)[0];
         if (time == null || !anchor) return c.clearCrosshairPosition();
-        tag.current.at = at ?? null;
         if (!linkHover.current) {
           linkHover.current = true;
           c.applyOptions({ crosshair: { horzLine: { visible: false, labelVisible: false } } });
         }
         c.setCrosshairPosition(0, time as UTCTimestamp, anchor);
+        moveTag(c, grid, time, tag.current, x ?? null);
       },
       wheel: (e) => input.current?.wheel(e),
       gesture: (e) => input.current?.gesture(e),
