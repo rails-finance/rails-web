@@ -170,6 +170,7 @@ export function useWalletTrail({
   partial,
   failed = false,
   nothing,
+  holds = false,
   onAskAgain,
 }: {
   wallet: string;
@@ -187,6 +188,8 @@ export function useWalletTrail({
   failed?: boolean;
   /** What the panel says of a wallet that holds nothing it lists, in place of its words. */
   nothing?: string;
+  /** The wallet has a position, counted here or not: the handed ones leave testnets out. */
+  holds?: boolean;
   /** Reads the handed positions again. */
   onAskAgain?: () => void;
 }) {
@@ -291,6 +294,7 @@ export function useWalletTrail({
     /** The reads the listed positions are without, by what they read. */
     partial: partial ?? read?.counts?.partial ?? NO_PARTIAL,
     nothing,
+    holds,
     menu,
     crumb,
     map,

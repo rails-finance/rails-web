@@ -237,53 +237,84 @@ function EventPageRows({ c, close }: { c: EventPageContract; close: () => void }
   );
 }
 
-/** View as Markdown and Copy for LLM, where the family's card builds the text.
- *  Copy for LLM copies the event's Markdown route (the page's URL with `.md`),
- *  so a copy taken before the page's replay lands is the whole text; where the
- *  read fails it copies the page's build. A `copyOnly` build is copied as it is. */
-export function EventMarkdownRows({ close }: { close: () => void }) {
+/** The event's Copy for LLM, where the family's card builds the text; null
+ *  where none does. It copies the event's Markdown route (the page's URL with
+ *  `.md`), so a copy taken before the page's replay lands is the whole text;
+ *  where the read fails it copies the page's build. A `copyOnly` build is copied
+ *  as it is. `markdown` is the route, null where the build has none. */
+function useEventCopy() {
   const shareHref = useEventShareHref();
   const made = useContext(EventMarkdownContext);
   const [copied, copy, pending] = useMenuCopied();
   if (!made || !shareHref) return null;
-  const copyOnly = typeof made === "object";
   const href = eventMarkdownHref(shareHref);
-  const read = () =>
+  const read = (build: () => string) =>
     fetch(href, { cache: "no-store", signal: AbortSignal.timeout(COPY_WAIT_SECONDS * 1000) })
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status}`))))
-      .catch(() => (made as () => string)());
+      .catch(build);
+  return {
+    markdown: typeof made === "object" ? null : href,
+    copied: copied === "llm",
+    says: copied === "llm" ? W.copied : pending ? (pending.state === "copying" ? W.copying : W.not_copied) : null,
+    press: () => {
+      if (pending?.state !== "copying") copy("llm", typeof made === "object" ? made.copyOnly() : read(made));
+    },
+  };
+}
+
+/** Copy for LLM at the left of the pane's foot (Z3.2), which answers in place. */
+export function EventCopyButton() {
+  const c = useEventCopy();
+  if (!c) return null;
   return (
     <>
-      {!copyOnly && (
-        <ToolsMenuItem
-          item="view-markdown"
-          icon={<FileText size={16} />}
-          title={W.view_markdown}
-          subtitle={W.view_markdown_hint}
-          href={href}
-          external
-          onClick={close}
-        />
-      )}
+      <button
+        type="button"
+        onClick={c.press}
+        title={W.copy_llm_hint}
+        className="focus-ring relative cursor-pointer whitespace-nowrap rounded-sm text-rb-500 transition-colors after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:text-foreground"
+        data-copy-llm=""
+        data-copied={c.copied ? "" : undefined}
+      >
+        <span>{c.says ?? W.copy_llm}</span>
+      </button>
+      <span className="sr-only" role="status">
+        {c.says}
+      </span>
+    </>
+  );
+}
+
+/** View as Markdown and Copy for LLM, in the event page's ⋮. */
+export function EventMarkdownRows({ close }: { close: () => void }) {
+  const c = useEventCopy();
+  if (!c) return null;
+  return (
+    <>
+      {c.markdown && <ViewMarkdownRow href={c.markdown} close={close} />}
       <ToolsMenuItem
         item="copy-for-llm"
-        icon={copied === "llm" ? <Check size={16} /> : <Copy size={16} />}
+        icon={c.copied ? <Check size={16} /> : <Copy size={16} />}
         title={W.copy_llm}
-        subtitle={
-          copied === "llm"
-            ? W.copied
-            : pending
-              ? pending.state === "copying"
-                ? W.copying
-                : W.not_copied
-              : W.copy_llm_hint
-        }
-        copied={copied === "llm"}
-        onClick={() => {
-          if (pending?.state !== "copying") copy("llm", copyOnly ? made.copyOnly() : read());
-        }}
+        subtitle={c.says ?? W.copy_llm_hint}
+        copied={c.copied}
+        onClick={c.press}
       />
     </>
+  );
+}
+
+export function ViewMarkdownRow({ href, close }: { href: string; close: () => void }) {
+  return (
+    <ToolsMenuItem
+      item="view-markdown"
+      icon={<FileText size={16} />}
+      title={W.view_markdown}
+      subtitle={W.view_markdown_hint}
+      href={href}
+      external
+      onClick={close}
+    />
   );
 }
 

@@ -329,7 +329,11 @@ words:
   tip_lltv: |-
     Liquidation Loan-To-Value, fixed when the market was created: the most the position can borrow, and the LTV past which it can be liquidated.
   tip_oracle: |-
-    The market oracle's {symbol} price in the loan asset going into this event (on a liquidation, the price it ran at): the price the Risk and Limits figures are valued at.
+    The market oracle's {symbol} price in the loan asset going into this event: the price the Risk and Limits figures are valued at.
+  tip_oracle_ran: |-
+    The market oracle's {symbol} price in the loan asset that this liquidation ran at: the price the Risk and Limits figures are valued at.
+  tip_oracle_unknown: |-
+    The market oracle's {symbol} price in the loan asset that the Risk and Limits figures are valued at. The price this liquidation ran at is not known.
 
 # ── The position card's explanation (zone Z1): an unheaded lead, then bullets
 # under Holdings, Risk, Rate and History when two of them hold two or more

@@ -310,17 +310,17 @@ test("the samples' lifetime flows are the figures they were", () => {
     const flows = morphoFlowEvents(timeline.events, 1, new Map(prices ?? []));
     const drawn = [true, false].map((nearOnly) => morphoFlowTimeline(flows, { ...o, nearOnly }));
     // The events' counts and dates (`plain`) are the receipts', and a line's
-    // `flow` says whether the bars count it, and `lastFrom` names what the last
-    // point rests on: no figure in any.
+    // `flow` says whether the bars count it, `lastFrom` names what the last
+    // point rests on, and `words` are the notes' sentences: no figure in any.
     const figures = JSON.stringify(drawn, (key, value) =>
-      ["plain", "flow", "lastFrom"].includes(key) ? undefined : value,
+      ["plain", "flow", "lastFrom", "words"].includes(key) ? undefined : value,
     );
     return createHash("sha256").update(figures).digest("hex").slice(0, 12);
   };
   assert.deepEqual(Object.fromEntries(["sample", "closed", "repaid", "supply"].map((n) => [n, digest(n)])), {
-    sample: "906f64d4a1f3",
-    closed: "a70bcc3c89df",
-    repaid: "8b81126f3601",
+    sample: "bf9c036cd232",
+    closed: "30d8a1d93fb5",
+    repaid: "d6aa59a23f89",
     supply: "95cb9b4f84ce",
   });
 });

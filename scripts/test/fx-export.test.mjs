@@ -33,7 +33,7 @@ async function opened(name) {
   /** The clipboard after a press, and what the press asked for. */
   const press = async (open, row) => {
     const before = await page.evaluate(() => window.probe.asked.length);
-    await open.click();
+    await open?.click();
     await row.first().click();
     await page.waitForFunction(() => window.probe.copied.length > 0);
     return page.evaluate((n) => [window.probe.copied.pop(), window.probe.asked.slice(n)], before);
@@ -44,8 +44,7 @@ async function opened(name) {
     saved,
     position: () =>
       press(page.getByRole("button", { name: /share/i }).first(), page.getByText("Copy as Markdown for LLMs")),
-    event: () =>
-      press(page.locator("[data-event-menu] button").last(), page.locator('[data-menu-item="copy-for-llm"]')),
+    event: () => press(null, page.locator("[data-pane-foot] [data-copy-llm]")),
   };
 }
 

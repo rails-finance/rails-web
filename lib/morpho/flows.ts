@@ -938,8 +938,8 @@ export function morphoFlowWords(
   return {
     held: "Still supplied",
     throughput: closes
-      ? `each at the market oracle's price at its day's close (${closes.unstored > 0 ? "today's, and one on a day with no stored price," : "today's"} at the block of the day's last event, a liquidation at the price it ran on)`
-      : "each at the market oracle's price at the block of its day's last event (a liquidation at the price it ran on)",
+      ? `each at the market oracle's price at its day's close (${closes.unstored > 0 ? "today's, and one on a day with no stored price," : "today's"} at the block of the day's last event, a liquidation at the price it ran on, where that is known)`
+      : "each at the market oracle's price at the block of its day's last event (a liquidation at the price it ran on, where that is known)",
     throughputFormula: "Σ amount × price",
     restBySide: {
       collateral: collRest,

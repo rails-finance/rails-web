@@ -202,11 +202,12 @@ async function openEvent(proto, page, { num, id }) {
     ));
   check(`${proto}: the pane draws the figures of event #${num}`, there, id ?? "no such event in the answer");
   if (!there) return null;
-  const said = await page
-    .locator("[data-pane-foot] [data-place-count]")
-    .first()
-    .innerText({ timeout: 5000 })
-    .catch(() => "");
+  const said =
+    (await page
+      .locator("[data-pane-foot]")
+      .first()
+      .getAttribute("data-event-count", { timeout: 5000 })
+      .catch(() => null)) ?? "";
   check(
     `${proto}: the pane numbers it #${num}`,
     said.replace(/,/g, "").startsWith(`${num} of `),

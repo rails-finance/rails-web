@@ -33,6 +33,7 @@ function WalletName({
   partial,
   failed,
   nothing,
+  holds,
   ...menu
 }: {
   address: string;
@@ -40,6 +41,7 @@ function WalletName({
   partial?: string[];
   failed?: boolean;
   nothing?: string;
+  holds?: boolean;
   ensName: string | null;
   searchedName: string | null;
   searchedTag: Promise<string | null> | null;
@@ -54,6 +56,7 @@ function WalletName({
     partial,
     failed,
     nothing,
+    holds,
     onAskAgain: router.refresh,
   });
   return <WalletMenu wallet={address} heading extraRows={positionsRows(t)} {...menu} />;
@@ -68,6 +71,7 @@ export function WalletHeader({
   partial,
   failed,
   nothing,
+  holds,
   lines,
   end,
   narrowed = false,
@@ -89,6 +93,8 @@ export function WalletHeader({
   failed?: boolean;
   /** What the panel says where the wallet holds nothing, in place of its words. */
   nothing?: string;
+  /** The wallet has a position, on a testnet or not. */
+  holds?: boolean;
   /** The view is narrowed to one protocol: the facehash and the address
    *  menu's Wallet dashboard open the whole view. */
   narrowed?: boolean;
@@ -114,6 +120,7 @@ export function WalletHeader({
               partial={partial}
               failed={failed}
               nothing={nothing}
+              holds={holds}
               ensName={ensName}
               searchedName={searchedName}
               searchedTag={searchedTag}
@@ -146,6 +153,8 @@ export function WalletProtocolHeader({
   positions,
   partial,
   failed,
+  nothing,
+  holds,
   protocol,
   counted,
   path,
@@ -163,6 +172,10 @@ export function WalletProtocolHeader({
   partial?: string[];
   /** Their read failed. */
   failed?: boolean;
+  /** What the panel says where it lists no position, in place of its words. */
+  nothing?: string;
+  /** The wallet has a position, on a testnet or not. */
+  holds?: boolean;
   protocol: { name: string; icon: string | null; mark?: ReactNode };
   /** The protocol's own positions; null where their read failed. */
   counted: Pick<WalletCountsPosition, "status" | "noLifecycle">[] | null;
@@ -183,6 +196,8 @@ export function WalletProtocolHeader({
     positions,
     partial,
     failed,
+    nothing,
+    holds,
     onAskAgain: router.refresh,
   });
   // The panel reads its other rows as it opens. They are read once the page has

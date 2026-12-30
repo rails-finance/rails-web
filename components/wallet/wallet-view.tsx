@@ -706,6 +706,8 @@ export function WalletView({
   const finds = !chosen && !read.error && all.length === 0 && cow != null && pendle != null && liquidity != null;
   const partial = read.trailPartial ?? missing;
   const trailFailed = read.error != null || read.trail == null;
+  // Its testnet positions included, which the trail leaves out.
+  const holds = read.held.length > 0 || read.positions.length > 0;
   const failedAlone = (
     <Suspense fallback={<FailedReads unread={partial} notRead={notRead} />}>
       <FailedReadsAlone address={address} cow={cow} pendle={pendle} unread={partial} notRead={notRead} />
@@ -796,6 +798,8 @@ export function WalletView({
               positions={trail}
               partial={read.trailPartial}
               failed={trailFailed}
+              nothing={hiddenLine ?? undefined}
+              holds={holds}
               protocol={headed(chosen, vault, ours[0])}
               counted={read.error ? null : ours.length > 0 ? ours : positions}
               path={here}
@@ -813,6 +817,7 @@ export function WalletView({
               partial={partial}
               failed={trailFailed}
               nothing={hiddenLine ?? undefined}
+              holds={holds}
               lines={scoped.on && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
               end={stamp}
             />

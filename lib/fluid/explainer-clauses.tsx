@@ -835,7 +835,7 @@ function valuedSentence(
         price: price.debtPerCol,
       })}
       value={inDebt(seizedValue)}
-      symbol={colSym}
+      symbol={debtSym}
     >
       {inDebt(seizedValue)}
     </Fig>

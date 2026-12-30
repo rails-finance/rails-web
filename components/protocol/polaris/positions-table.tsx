@@ -21,7 +21,7 @@ const held = (token: { symbol: string; address: string }, amount: number): HeldA
   amount > 0 ? [{ symbol: token.symbol, address: token.address, amount }] : [];
 
 const priceTitle = (p: PolarisPositionSummary) =>
-  `At the Polaris oracle's price at block ${p.priceBlock?.toLocaleString("en-US")}, as last stored.`;
+  `At the Polaris oracle's price at block ${p.priceBlock?.toLocaleString("en-US")}, as Rails last read it.`;
 
 // pETH is priced through ETH/USD on both markets, GOLDp through XAU/USD. USDp
 // is $1 whichever price ETH/USD answers.

@@ -12,5 +12,4 @@ export const PENDING = {
   "lib/balancer/provenance.ts": { n: 4, why: "No new work goes into Balancer but its closing notice." },
   "lib/fluid-base/provenance.ts": { n: 1, why: BASE },
   "lib/morpho/rail-map.ts": { n: 1, why: MAP },
-  "lib/wallet/deposit-claim.ts": { n: 2, why: "The wallet page's receipts are written in a pass of their own." },
 };

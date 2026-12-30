@@ -140,10 +140,10 @@ export const risk = (label: string): NonNullable<Parts["risk"]> => ({
   },
 });
 
-/** "At <price>, read for this page.", or "as last stored" on a row the head
+/** "At <price>, read for this page.", or "as Rails last read it" on a row the head
  *  read did not reach. */
 export const priceTitle = (price: string) => (p: WalletPosition) =>
-  `At ${price}, ${p.headRead === "read" ? "read for this page" : "as last stored"}.`;
+  `At ${price}, ${p.headRead === "read" ? "read for this page" : "as Rails last read it"}.`;
 
 /** A side's dollars as the wallet read gives them, which the totals above the
  *  table add up. */

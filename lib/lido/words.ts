@@ -528,6 +528,7 @@ export const SHEET = {
   sharesHeld: "Shares held after",
   rate: "Share rate",
   moved: (kind: string, symbol: string) => `${symbol} ${kind}`,
+  others: (moved: string, n: number) => `${moved} in ${n} other transfer${n === 1 ? "" : "s"}`,
   worth: "Worth in ETH",
   tips: {
     last: "The ETH the stake was worth after the wallet's last event, at the share rate then.",
@@ -536,6 +537,8 @@ export const SHEET = {
     before: "The ETH the stake was worth just before this transaction, at its share rate.",
     moved: "What this transfer moved, from the token's Transfer log.",
     worth: "The transfer's shares in ETH, at the last oracle report by its block.",
+    others: "What the transaction's other transfers moved, from the token's Transfer logs.",
+    othersWorth: "Those transfers' shares in ETH, at the last oracle report by their block.",
     total: "The wallet's stETH and wstETH after this transaction, in ETH at its share rate.",
     sharesHeld: "The stETH shares and wstETH the wallet held after this transaction. One wstETH is one share.",
     rate: "The ETH one stETH share was worth at the last oracle report by this block.",

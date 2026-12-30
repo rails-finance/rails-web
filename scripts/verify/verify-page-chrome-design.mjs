@@ -49,7 +49,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 /** The event the pane shows, by its event page's address, and the row chosen. */
 const shown = () =>
   page.evaluate(() => ({
-    pane: document.querySelector("[data-pane-foot] [data-event-share]")?.getAttribute("data-event-share") ?? null,
+    pane: document.querySelector("[data-pane-foot][data-event-share]")?.getAttribute("data-event-share") ?? null,
     row: document.querySelector("[data-pane-at]")?.closest("[data-event-id]")?.getAttribute("data-event-id") ?? null,
   }));
 /** The page's scroll at rest. */
@@ -153,7 +153,7 @@ check("S the list beside the pane is free by default", (await list()) === "free"
 // The page opens on the row for today, which is no event: choose the newest.
 await page.locator("[data-event-id] [data-pane-card] [data-pane-title]").first().click();
 await page
-  .waitForFunction(() => document.querySelector("[data-pane-foot] [data-event-share]"), null, { timeout: 30_000 })
+  .waitForFunction(() => document.querySelector("[data-pane-foot][data-event-share]"), null, { timeout: 30_000 })
   .catch(() => {});
 const s0 = await shown();
 const y0 = await still();

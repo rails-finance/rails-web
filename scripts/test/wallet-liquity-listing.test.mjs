@@ -227,7 +227,7 @@ test("receipts name each row's source: a deposit at $1 face is state, not oracle
   );
 });
 
-const { depositClaim } = await import("../../lib/wallet/deposit-claim.ts");
+const { depositClaim, headDepositLeg, headStakeLeg } = await import("../../lib/wallet/deposit-claim.ts");
 const v1math = await import("../../lib/liquity-v1/sp-math.ts");
 const v2math = await import("../../lib/liquity-v2/sp-math.ts");
 
@@ -406,4 +406,33 @@ test("an LQTY stake: no dust floor, its receipt label drops the stake: prefix, i
   const leg = s.band.legs.find((l) => l.id === "stake");
   assert.equal(leg.figure.amount, 100001);
   assert.match(leg.prov.summary, /stakes\(staker\) read at block 26,463,047/);
+});
+
+test("several Stability Pool deposits: a row each under its pool's name, the total last", () => {
+  const leg = { id: "deposit", label: "Stability Pool deposits", value: "" };
+  const opts = { symbol: "BOLD", getter: "getCompoundedBoldDeposit", protocol: "Liquity V2" };
+  const two = [
+    { amount: 1200.5, block: 100, pool: "WETH Stability Pool" },
+    { amount: 300.25, block: 100, pool: "rETH Stability Pool" },
+  ];
+  const many = headDepositLeg(leg, two, opts);
+  assert.deepEqual(
+    many.prov.inputs.map((i) => [i.label, i.value]),
+    [
+      ["WETH Stability Pool", "1,200.5 BOLD"],
+      ["rETH Stability Pool", "300.25 BOLD"],
+      ["total", "1,500.75 BOLD"],
+    ],
+  );
+  assert.ok(many.prov.words.working);
+  const one = headDepositLeg(leg, two.slice(0, 1), opts);
+  assert.equal(one.prov.inputs, undefined);
+  assert.match(one.prov.words.says, /open deposit now/);
+});
+
+test("an LQTY stake read as it is has words and no working", () => {
+  const { prov } = headStakeLeg({ id: "stake", label: "LQTY stake", value: "" }, [{ amount: 5, block: 100 }]);
+  assert.equal(prov.formula, undefined);
+  assert.equal(prov.words.working, undefined);
+  assert.ok(prov.words.says);
 });

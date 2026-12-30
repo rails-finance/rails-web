@@ -16,7 +16,7 @@ export const MAKER_VAULT_NOTES = note({
   collateral: { says: "The collateral in the vault now." },
   collateralLogged: { says: "The collateral in the vault after its last event." },
   collateralUsd: { says: "What the collateral is worth at the price MakerDAO uses for it now." },
-  collateralUsdStored: { says: "What the collateral is worth at MakerDAO's price for it, as last stored." },
+  collateralUsdStored: { says: "What the collateral is worth at MakerDAO's price for it, as Rails last read it." },
   collateralUsdCapped: {
     says: "What the collateral is worth at the most MakerDAO's governance lets it count for. The price MakerDAO reads for it is higher.",
   },
@@ -273,7 +273,7 @@ export const MAKER_STUSDS_NOTES = note({
 /** The headings of the vault table. */
 export const MAKER_TABLE_NOTES = note({
   collateral: {
-    says: "The collateral in the vault after its last event, and what it is worth at MakerDAO's price for it, as last stored. For a vault that has ended, the most it held.",
+    says: "The collateral in the vault after its last event, and what it is worth at MakerDAO's price for it, as Rails last read it. For a vault that has ended, the most it held.",
     working: "collateral × price",
   },
   debt: {

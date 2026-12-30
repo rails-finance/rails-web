@@ -3,7 +3,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { namesElsewhere, pendleRow, walletElsewhere } from "../../lib/wallet/elsewhere.ts";
+import { namesElsewhere, onlyTrades, pendleRow, walletElsewhere } from "../../lib/wallet/elsewhere.ts";
 
 const A = "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a";
 const src = (o) => ({
@@ -109,4 +109,21 @@ test("a link names one of the panel's explorers, or a protocol the page draws", 
     assert.equal(namesElsewhere(slug), true, slug);
   for (const slug of ["aave-v3", "compound-v3", "bogus", "", null, undefined])
     assert.equal(namesElsewhere(slug), false, String(slug));
+});
+
+test("trades are all a wallet has only where every read answered whole and found no position (ui-jobs 1358)", () => {
+  const cow = { entry: { summary: { trades: 3 } }, failed: false };
+  const of = (sources, trades = cow) => walletElsewhere(A, { ms: 1, positions: [], sources }, trades, []);
+  const no = { open: 0, failed: false };
+  assert.equal(onlyTrades(of([src(), balancer()]), no), true);
+  assert.equal(onlyTrades(of([src()], none), no), false, "nothing found");
+  assert.equal(onlyTrades(of([src({ held: 1, failed: 1 })]), no), false, "a liquidity position");
+  assert.equal(onlyTrades(of([src()]), { open: 1, failed: false }), false, "a Pendle position");
+  assert.equal(onlyTrades(of([src(), balancer({ state: "failed" })]), no), false, "a read that failed");
+  assert.equal(onlyTrades(of([src(), balancer({ foundThrough: 5 })]), no), false, "an answer cut short");
+  assert.equal(onlyTrades(of([src()]), { open: 0, failed: true }), false, "Pendle's read failed");
+  for (const out of [undefined, null]) {
+    assert.equal(onlyTrades(out, no), false);
+    assert.equal(onlyTrades(of([src()]), out), false);
+  }
 });
