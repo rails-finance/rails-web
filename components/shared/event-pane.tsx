@@ -684,7 +684,6 @@ function useFiguresCard(pane: EventPane) {
           className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`}
           style={t === "figures" && before && riskChart ? { minHeight: height } : undefined}
           data-pane-none=""
-          role={t === "figures" && before && !none.again ? "status" : undefined}
         >
           <WhyNone {...none} />
         </p>
@@ -697,7 +696,8 @@ function useFiguresCard(pane: EventPane) {
       {!before && why("figures")}
       <Slot name="risk" pane={pane} hidden={figureTab !== "risk"} />
       {riskChart && figureTab === "risk" && riskAsked && why("chart")}
-      {before && why("figures")}
+      {/* It stands empty until then: what comes into it is read out. */}
+      <div role="status">{before && why("figures")}</div>
       <Slot
         name="figures"
         pane={pane}

@@ -216,7 +216,10 @@ for (const [name, browser] of [
     { skip: browser ? false : "the browser did not start" },
     async () => {
       const { page, hand, done } = await open(browser, { viewport: WIDE });
-      await page.evaluate(() => (window.holds = true));
+      await page.evaluate(() => {
+        window.holds = true;
+        window.told = [...document.querySelectorAll('[data-event-pane] [role="status"]')];
+      });
       await hand.down(0.8);
       for (const x of [0.7, 0.5, 0.4]) await hand.to(x);
       const dragged = await at(page);
@@ -226,6 +229,9 @@ for (const [name, browser] of [
       const slow = await at(page);
       assert.notEqual(slow.top, null, "the chart is in view");
       assert.deepEqual([slow.day, slow.line, slow.figures], [dragged.day, [LOADING], ""]);
+      // A screen reader reads what comes into a status that stood before it.
+      const told = () => page.evaluate(() => window.told.map((el) => el.isConnected && el.textContent.trim()));
+      assert.ok((await told()).includes(LOADING));
       await page.evaluate(() => {
         window.fails = true;
         window.held.forEach((go) => go());
@@ -237,6 +243,7 @@ for (const [name, browser] of [
       const failed = await at(page);
       assert.notEqual(failed.top, null, "the chart is in view");
       assert.deepEqual([failed.day, failed.line, failed.figures], [dragged.day, [FAILED], ""]);
+      assert.ok((await told()).includes(FAILED));
       assert.deepEqual(failed.price, slow.price);
       await done();
     },
@@ -352,7 +359,7 @@ for (const [name, browser] of [
   ["Chromium", chromium],
   ["WebKit", webkit],
 ])
-  for (const width of [1024, 1280])
+  for (const width of [768, 1024, 1280])
     test(
       `${name} at ${width}: the date line says the chart's day between events, and nothing on an event's`,
       { skip: browser ? false : "the browser did not start" },
@@ -375,7 +382,9 @@ for (const [name, browser] of [
         await page.waitForTimeout(700);
         const between = await at(page);
         assert.deepEqual([between.note, between.cut], [[shows(between)], false]);
-        assert.notDeepEqual(between.word, [stampOf(between.day)], "the date is the event's");
+        const chosen = read.life.findLast((e) => dayOf(e) <= between.day);
+        assert.equal(between.row, chosen.id);
+        assert.deepEqual(between.word, [stampOf(dayOf(chosen))], "the date is the event's");
         await page.locator('[data-flow-step="back"]:visible').first().click();
         await page.waitForTimeout(1200);
         const event = await at(page);
