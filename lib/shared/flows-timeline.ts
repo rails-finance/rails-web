@@ -314,6 +314,10 @@ export interface FlowLive {
    *  and batch fee, from getLatestTroveData). With no price, `usd` is null and
    *  its bucket draws no figure there. */
   pending?: { bucket: string; symbol: string; usd: number | null }[];
+  /** Where `pending` comes from, for its receipt's row: the block it was read
+   *  at, or how it is worked out in words; and the price it is valued at
+   *  where that is not today's. */
+  pendingFrom?: { block?: number | null; how?: string; price?: string };
   /** The held assets whose last price is over 7 days old today: with no price of
    *  today's, they have none. */
   old?: string[];
@@ -959,6 +963,13 @@ export interface FlowModel {
   };
 }
 
+/** What a line adds to its events' sum today, in the line's figure: the amount
+ *  (`priced`: worked out at a price) and where it comes from, or why the page did
+ *  not read it. */
+export type SinceEvents =
+  | { usd: number | null; priced: boolean; from?: FlowTimeline["live"]["pendingFrom"] }
+  | { why: string };
+
 export interface FlowSegment {
   key: string;
   label: string;
@@ -1009,6 +1020,9 @@ export interface FlowSegment {
   /** On a line whose legs carry no parts: how many events it adds, and the
    *  first and last of them (not enumerable). */
   adds?: (symbol?: string) => LineSpan;
+  /** On today's line that adds what came after the last event, or could not
+   *  read it: that part, for the receipt (not enumerable). */
+  since?: (symbol?: string) => SinceEvents | undefined;
   /** On the held segment of a side in a token's units: its assets, each at its
    *  value in the unit (not enumerable). */
   unitRows?: FlowAssetHeld[];
@@ -2302,6 +2316,21 @@ function withOperands(
     if ((x.fill === "in" || x.fill === "out") && !x.key.endsWith("-opening"))
       Object.defineProperty(x, "adds", {
         value: (symbol?: string) => lineSpan(m, i, x.key, symbol),
+        enumerable: false,
+        configurable: true,
+      });
+    const pending = isLive ? m.live.pending?.filter((p) => p.bucket === x.key) : undefined;
+    if (pending?.length || x.atLeast)
+      Object.defineProperty(x, "since", {
+        value: (symbol?: string): SinceEvents | undefined => {
+          if (x.atLeast) return { why: whySentence(x.atLeast) };
+          const of = (pending ?? []).filter((p) => symbol == null || p.symbol === symbol);
+          if (of.length === 0) return undefined;
+          const usd = of.some((p) => p.usd == null) ? null : of.reduce((a, p) => a + (p.usd ?? 0), 0);
+          const unit = unitOf(m, side);
+          const priced = unit ? of.some((p) => p.symbol !== unit.symbol) : side === "collateral";
+          return { usd, priced, from: m.live.pendingFrom };
+        },
         enumerable: false,
         configurable: true,
       });

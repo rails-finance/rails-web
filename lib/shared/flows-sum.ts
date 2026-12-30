@@ -173,9 +173,14 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
     sign: (i === 0 && l.dollars > 0 ? "" : l.dollars < 0 ? "−" : "+") as SumSign,
     amount: lineText(l.seg, wholeUsd(l.dollars, unit)),
   }));
-  // A line with nothing recorded, whose part since the last event was not read.
-  for (const l of raw)
-    if (l.kind === "in" && l.seg.atLeast && l.dollars === 0) lines.push({ ...l, sign: "", amount: NOT_READ });
+  // A line with nothing recorded, whose part since the last event was not read: before the balancing item.
+  const unread = raw.filter((l) => l.kind === "in" && l.seg.atLeast && l.dollars === 0);
+  const restAt = lines.findIndex((l) => l.kind === "rest");
+  lines.splice(
+    restAt < 0 ? lines.length : restAt,
+    0,
+    ...unread.map((l) => ({ ...l, sign: "" as const, amount: NOT_READ })),
+  );
   const total = lineText(held, wholeUsd(totalDollars || st.now, unit));
   return { lines, total: { dollars: totalDollars, amount: total, seg: held } };
 }

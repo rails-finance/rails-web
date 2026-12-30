@@ -69,6 +69,8 @@ export interface TokenFlowsInput {
   now: bigint | null;
   /** What the contract has done since the last event, by bucket. */
   pending?: Record<string, bigint>;
+  /** The block `pending` was read at. */
+  readAt?: number;
   /** Why the days since the last event are not known; null where they are. */
   sinceGap: string | null;
   /** Why today alone is not known, where the days before it are. */
@@ -215,7 +217,7 @@ function tokenTimeline(
         : held > DUST
           ? [{ side: "collateral", symbol: o.symbol, amount: held, usd: held * G }]
           : [],
-      ...(pending.length ? { pending } : {}),
+      ...(pending.length ? { pending, pendingFrom: { block: o.readAt } } : {}),
     },
     ...(unread && short.length > 0 ? { sinceUnread: { why: unread, keys: short } } : {}),
     todayPrices: { [A]: G },

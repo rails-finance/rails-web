@@ -431,7 +431,10 @@ export function pwnFlowTimeline(rp: PwnFlowReplay | null, o: PwnFlowOptions): Fl
       debtUsd: nowDebt * G.debt,
       assets,
       ...(rp.pendingInterest > DUST
-        ? { pending: [{ bucket: PWN.interest, symbol: ds, usd: rp.pendingInterest * G.debt }] }
+        ? {
+            pending: [{ bucket: PWN.interest, symbol: ds, usd: rp.pendingInterest * G.debt }],
+            pendingFrom: { how: "worked out from the loan's terms" },
+          }
         : {}),
     },
     todayPrices: { [COLL]: G.collateral, [DEBT]: G.debt * growth(rp, last.debtRaw, o.now) },

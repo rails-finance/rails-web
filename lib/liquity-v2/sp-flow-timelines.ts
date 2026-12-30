@@ -393,7 +393,7 @@ function depositTimeline(
       collateralUsd: unread ? 0 : heldA * G.collateral,
       debtUsd: unread ? 0 : heldB * G.debt,
       assets,
-      ...(pending.length ? { pending } : {}),
+      ...(pending.length ? { pending, pendingFrom: { block: n?.block } } : {}),
     },
     ...(sinceUnread ? { sinceUnread } : {}),
     todayPrices: { [A]: G.collateral, [B]: G.debt },

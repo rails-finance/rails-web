@@ -397,7 +397,8 @@ export interface PolarisReplay {
 export interface PolarisLive {
   /** pETH in the market's stablecoin now. */
   price: number | null;
-  /** The live read's block time (unix seconds). */
+  /** The live read's block, and its time (unix seconds). */
+  block?: number;
   ts: number;
   open: boolean;
   entireColl: number;
@@ -415,6 +416,7 @@ export function polarisFlowLive(chain: PolarisChainResponse | null): PolarisLive
   if (!chain || chain.chainStale) return null;
   return {
     price: chain.price?.pethInDebt != null && chain.price.pethInDebt > 0 ? chain.price.pethInDebt : null,
+    block: chain.blockNumber,
     ts: chain.blockTimestamp,
     open: chain.isOpen,
     entireColl: chain.entireColl,
@@ -763,6 +765,10 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
         : {}),
       ...(pending.length
         ? {
+            pendingFrom: {
+              block: live?.block,
+              ...(nearNow ? { price: `the feed's price of ${formatDate(nearNow.day * DAY_S)}` } : {}),
+            },
             pending: pending.map((p) =>
               PL_COLL_KEYS.has(p.bucket)
                 ? { bucket: p.bucket, symbol: PETH_SYMBOL, usd: pricedNow != null ? p.amount * priceNow : null }

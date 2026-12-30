@@ -109,6 +109,8 @@ export function depositLifetime(row: {
 export const depositGap = (l: DepositLifetime): bigint => l.deposited - l.withdrawn - l.burned + l.kept - l.recorded;
 
 export interface DepositNow {
+  /** The block it was read at. */
+  block?: number;
   /** deposits(id): the deposit the last touch recorded. */
   recorded: bigint;
   /** getCompoundedStableTokenDeposit. */
@@ -126,26 +128,15 @@ export interface DepositNow {
 /** The pending figures from the chain read, or null where the chain has seen
  *  a touch the index has not (its recorded deposit differs), so the two
  *  would not add up. */
-export function depositNow(
-  l: DepositLifetime,
-  chain: { compoundedRaw: string; recordedRaw: string; stableGainRaw: string; bcGainRaw: string; stashedRaw: string },
-): DepositNow | null {
+export function depositNow(l: DepositLifetime, chain: Parameters<typeof depositNowFromChain>[0]): DepositNow | null {
   if (big(chain.recordedRaw) !== l.recorded || big(chain.stashedRaw) !== l.stashed) return null;
-  const now = big(chain.compoundedRaw);
-  const bc = big(chain.bcGainRaw);
-  return {
-    recorded: l.recorded,
-    now,
-    pendingLoss: max0(l.recorded - now),
-    pendingPeth: bc + l.stashed,
-    bcSinceTouch: bc,
-    pendingStable: big(chain.stableGainRaw),
-  };
+  return depositNowFromChain(chain);
 }
 
 /** The same figures from the chain read alone: the card's headlines, which
  *  stand whether or not the index has served the deposit's last touch. */
 export function depositNowFromChain(chain: {
+  blockNumber?: number;
   compoundedRaw: string;
   recordedRaw: string;
   stableGainRaw: string;
@@ -155,6 +146,7 @@ export function depositNowFromChain(chain: {
   const [recorded, now] = [big(chain.recordedRaw), big(chain.compoundedRaw)];
   const bc = big(chain.bcGainRaw);
   return {
+    ...(chain.blockNumber ? { block: chain.blockNumber } : {}),
     recorded,
     now,
     pendingLoss: max0(recorded - now),

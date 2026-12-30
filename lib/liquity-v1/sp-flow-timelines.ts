@@ -59,6 +59,7 @@ const input = ({ open, now, behind, nowSec }: Opts): TokenFlowsInput => ({
   nowSec,
   now: now?.now ?? null,
   pending: now ? { [D.burned]: now.pendingLoss } : {},
+  readAt: now?.block,
   sinceGap: !now ? (behind ? BEHIND_WHY : DEPOSIT_WHY.unread) : now.pendingLoss > ZERO ? DEPOSIT_WHY.since : null,
 });
 

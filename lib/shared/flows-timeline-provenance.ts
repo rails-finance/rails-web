@@ -13,9 +13,10 @@ import {
   type FlowSide,
   type FlowUnit,
   type MarketMove,
+  type SinceEvents,
 } from "@/lib/shared/flows-timeline";
 import { priceText } from "@/lib/shared/shown-usd";
-import { type LineSpan, sumRows } from "@/lib/shared/sum-receipt";
+import { type LineSpan, SINCE_LAST, sumRows } from "@/lib/shared/sum-receipt";
 import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { pricedApart } from "@/lib/shared/market-balances";
@@ -242,14 +243,27 @@ export function legsProv(
   const what = `${label} ${when}`;
   const out = leftOutWords(leftOutOf(legs));
   const left = out ? ` ${out}.` : "";
+  const dollars = legs.filter((l) => l.usd != null || !l.leftOut);
+  if (dollars.length > 0 && dollars.every((l) => l.stated && !l.sumOf))
+    return lazyProv(
+      {
+        kind: "chain-derived",
+        pclass: "oracle",
+        summary: `${what}. ${dollars.length > 1 ? "The dollar values the events state, added up" : "The dollar value its event states"}.${left} ${FACE}`,
+        via: `the position's events · the value each states${dollars.length > 1 ? " · summed" : ""}`,
+        formula: dollars.length > 1 ? "Σ value" : "value",
+      },
+      key,
+      () => legRows(legs, what),
+    );
   if (legs.some((l) => l.sumOf))
     return lazyProv(
       {
         kind: "chain-derived",
         pclass: "oracle",
-        summary: `${what}. It adds up each asset's totals. A total names how many events are in it, each counted at its amount times the price at its block.${left} ${FACE}`,
+        summary: `${what}. It adds up the dollar value of each asset's totals. A total names how many events are in it, each counted at its amount times the price at its block.${left} ${FACE}`,
         via: "the position's events · each at its price at its block · added up by the server",
-        formula: "Σ totals",
+        formula: "Σ value",
       },
       key,
       () => legRows(legs, what),
@@ -293,12 +307,38 @@ const operand = (label: string, value: string | null | undefined, note?: string)
 
 const tokenText = (v: number, symbol: string): string => `${v < 0 ? "−" : ""}${amountText(Math.abs(v))} ${symbol}`;
 
-/** A running total whose rows are its count and dates, read when it opens. */
-const summedProv = (base: Omit<Provenance, "inputs" | "key">, key: string, span?: () => LineSpan): Provenance =>
+/** A line's figure as its receipt states it: in the side's token, or in dollars. */
+const lineFigure = (v: number, unit?: FlowUnit): string =>
+  unit ? tokenText(v / 10 ** (unit.scale ?? 0), unit.symbol) : formatUsdValue(v);
+
+/** Today's part that no event records, after what the events add up to (`total`:
+ *  the figure, null where it is not at hand). */
+function sinceRows(since: SinceEvents | undefined, total: number | null, unit?: FlowUnit): ProvInput[] {
+  if (!since) return [];
+  if ("why" in since) return [{ label: SINCE_LAST, value: "—", kind: "derived", note: since.why }];
+  const { usd, from, priced } = since;
+  const where =
+    from?.how ??
+    (from?.block ? `read at block ${from.block.toLocaleString("en-US")}` : "read at a block this page does not name");
+  if (usd == null) return [operand(SINCE_LAST, null)];
+  return [
+    ...(total != null && Math.abs(total - usd) > 1e-9 ? [operand("their sum", lineFigure(total - usd, unit))] : []),
+    operand(SINCE_LAST, lineFigure(usd, unit), `${where}${priced ? `, at ${from?.price ?? "the price now"}` : ""}`),
+  ];
+}
+
+/** A running total whose rows are its count and dates, read when it opens, and
+ *  today what came after the last event. */
+const summedProv = (
+  base: Omit<Provenance, "inputs" | "key">,
+  key: string,
+  span?: () => LineSpan,
+  since?: () => ProvInput[],
+): Provenance =>
   lazyProv(base, key, () => {
     const { out, ...rest } = span?.() ?? { events: null };
     const leftOut = out ? leftOutWords(out) : "";
-    return sumRows({ ...rest, ...(leftOut ? { leftOut } : {}) });
+    return [...sumRows({ ...rest, ...(leftOut ? { leftOut } : {}) }), ...(since?.() ?? [])];
   });
 
 /** Market move in cents: what is held or owed to the cent less the lines
@@ -571,6 +611,7 @@ function segmentProv(
     },
     `${s.key}:${when}:${s.value}`,
     s.adds && (() => s.adds!()),
+    () => sinceRows(s.since?.(), s.value, unit),
   );
 }
 
@@ -734,6 +775,8 @@ export function flowAssetProv(
     },
     `${s.key}:${symbol}:${when}:${s.value}`,
     s.adds && (() => s.adds!(symbol)),
+    // The line's figure is the token's where every event in it moved that token.
+    () => sinceRows(s.since?.(symbol), s.adds?.().events === s.adds?.(symbol).events ? s.value : null, unit),
   );
 }
 

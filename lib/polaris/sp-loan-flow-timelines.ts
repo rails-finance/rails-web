@@ -274,7 +274,7 @@ function depositTimeline(
       collateralUsd: heldA * G.collateral,
       debtUsd: heldB * G.debt,
       assets,
-      ...(pending.length ? { pending } : {}),
+      ...(pending.length ? { pending, pendingFrom: { block: n?.block } } : {}),
     },
     ...(unread ? { sinceUnread: { why: DEPOSIT_UNREAD_WHY, keys: [D.burned, D.yieldIn, D.pethIn] } } : {}),
     todayPrices: { [A]: G.collateral, [B]: G.debt },
@@ -420,6 +420,7 @@ function loanBuckets(): FlowBucket[] {
 
 /** The chain's read of a loan, as the page passes it. */
 export interface LoanChainNow {
+  blockNumber?: number;
   collRaw: string;
   sharesRaw: string;
   debtRaw: string;
@@ -561,7 +562,10 @@ export function loanFlows(
       debtUsd: heldB * G,
       assets,
       ...(accrued > ZERO
-        ? { pending: [{ bucket: L.fees, symbol: POLARIS_WETH.symbol, usd: units(accrued) * G }] }
+        ? {
+            pending: [{ bucket: L.fees, symbol: POLARIS_WETH.symbol, usd: units(accrued) * G }],
+            pendingFrom: { block: o.chain?.blockNumber },
+          }
         : {}),
     },
     todayPrices: { [A]: floorNow * G, [B]: G },

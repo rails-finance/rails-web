@@ -192,6 +192,7 @@ export default function LlamalendPositionView({
             coll: chain.hasLoan ? chain.collateral : 0,
             debt: chain.hasLoan ? chain.debt : 0,
             converted: chain.hasLoan ? chain.converted : 0,
+            block: chain.blockNumber,
           }
         : null,
     [chain],

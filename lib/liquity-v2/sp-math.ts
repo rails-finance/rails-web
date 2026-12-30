@@ -103,6 +103,8 @@ export const stashGap = (l: DepositLifetime): bigint => l.collGain - l.collClaim
 
 /** The pool's getters at head, as raw integer strings. */
 export interface DepositChainFigures {
+  /** The block of the read. */
+  blockNumber?: number;
   /** getCompoundedBoldDeposit(depositor). */
   compoundedRaw: string;
   /** deposits(depositor): the deposit recorded at the last touch. */
@@ -116,6 +118,8 @@ export interface DepositChainFigures {
 }
 
 export interface DepositNow {
+  /** The block it was read at. */
+  block?: number;
   /** deposits(depositor): the deposit the last touch recorded. */
   recorded: bigint;
   /** getCompoundedBoldDeposit. */
@@ -138,6 +142,7 @@ export function depositNowFromChain(chain: DepositChainFigures): DepositNow {
   const [recorded, now] = [big(chain.recordedRaw), big(chain.compoundedRaw)];
   const coll = big(chain.collGainRaw);
   return {
+    ...(chain.blockNumber ? { block: chain.blockNumber } : {}),
     recorded,
     now,
     pendingLoss: max0(recorded - now),

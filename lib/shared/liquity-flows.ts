@@ -834,7 +834,15 @@ export function liquityFlowTimeline(events: LiquityFlowEvent[], o: LiquityFlowOp
             },
           ]
         : [],
-      ...(pending.length ? { pending } : {}),
+      ...(pending.length
+        ? {
+            pending,
+            pendingFrom: {
+              block: o.live?.block,
+              ...(livePrice == null ? { price: "the price at its last event" } : {}),
+            },
+          }
+        : {}),
     },
     ...estimatedNow(open, [last.collAfter, o.live?.coll], [last.debtAfter, o.live?.debt]),
     todayPrices: { [coll]: pricedNow, [debt]: 1 },
