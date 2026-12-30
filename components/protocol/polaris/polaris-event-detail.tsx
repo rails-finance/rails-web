@@ -299,7 +299,12 @@ export function polarisEventBody(
           priceInDebt: ctx.priceAtBlock ? `${formatExact(ctx.priceAtBlock.pethInDebt)} ${stable}` : "—",
           newDebt: ctx.newDebt != null ? `${formatExact(num(ctx.newDebt))} ${stable}` : "—",
           mcrPct: POLARIS_LIQ_CONSTANTS.mcr.label,
-          unread: ctx.newDebt != null && num(ctx.newDebt) <= 0 ? "debt" : "price",
+          unread:
+            ctx.newDebt != null && num(ctx.newDebt) <= 0
+              ? "debt"
+              : ctx.newColl == null || ctx.newDebt == null
+                ? "figures"
+                : "price",
         }),
         changed: false,
       });

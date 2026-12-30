@@ -421,6 +421,7 @@ export const POLARIS_TOUCH_NOTES = note({
 /** A position's figures before and after an event: every protocol's words, and the ratio in Polaris's. */
 export const POLARIS_EVENT_NOTES = note({
   ...eventNotes("polaris"),
+  price: { says: `The price the market's price feed put on pETH at this event's block. ${TEST_PRICE}` },
   opened: { says: "The position held nothing and owed nothing before this event opened it." },
   ratio: {
     says: "What the collateral was worth once this event was done, as a share of the debt, at the price at its block.",
@@ -432,6 +433,9 @@ export const POLARIS_EVENT_NOTES = note({
   },
   noDebt: { says: "There is no ratio here, because the position owed nothing once this event was done." },
   noPrice: { says: "There is no ratio here, because the price at this event's block was not read." },
+  noFigures: {
+    says: "There is no ratio here, because the position's collateral or debt after this event was not read.",
+  },
 });
 
 /** What the market's rate did between a position's two events. */
