@@ -156,18 +156,6 @@ export const PRICE_NOTES = {
   ),
 };
 
-/** An event's gas, or that of a run of transactions drawn as one row. */
-export const GAS_NOTES = {
-  one: says("What the gas for this event's transaction cost."),
-  run: { ...says("What the gas for these transactions cost."), working: "the gas of each transaction, added up" },
-};
-
-/** How long a position that has ended was open. */
-export const OPEN_SPAN_NOTE: ReceiptNote = {
-  says: "The time from the event that opened the position to the event that emptied it.",
-  working: "date emptied − date opened",
-};
-
 /** A row of the vaults that supply a market. */
 export const VAULT_SUPPLY_NOTES = {
   amount: says("What this vault has supplied here, on behalf of everyone who deposited in it."),

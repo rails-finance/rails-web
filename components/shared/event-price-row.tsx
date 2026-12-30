@@ -22,7 +22,6 @@ import { usePreferences } from "@/lib/shared/preferences-context";
 import { GAS_UNITS, type GasUnit } from "@/lib/shared/preferences";
 import type { GasCost } from "@/lib/shared/types/event-shape";
 import { priceText } from "@/lib/shared/shown-usd";
-import { GAS_NOTES } from "@/lib/shared/event-notes";
 import { numberText } from "@/lib/utils/format";
 
 /** The gas the owner paid for the event's transaction (or a run of them). */
@@ -51,7 +50,6 @@ export function gasReceipt(gas: EventGas, chainId?: ChainId): Provenance {
   const info: Provenance = {
     kind: "chain-derived",
     pclass: "emitted",
-    words: run ? GAS_NOTES.run : GAS_NOTES.one,
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction. The gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",

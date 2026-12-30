@@ -31,7 +31,6 @@ import {
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
 import { pricedAtText } from "@/lib/shared/against-holding";
-import { OPEN_SPAN_NOTE } from "@/lib/shared/event-notes";
 import type { LiquidationWords } from "@/lib/shared/liquidation-words";
 
 /** A figure the overview states: the card's head or panel row by its id,
@@ -168,7 +167,6 @@ export const LAST_OPENING = "it was last opened";
 export function openSpan({ from, to }: { from: number; to: number }, tip: string): ReactNode {
   const info: Provenance = {
     kind: "derived",
-    words: OPEN_SPAN_NOTE,
     via: "from the dates of two of the position's events",
     summary: `How long it was open. ${tip} ${SPAN_NOTE}`,
     formula: "emptied − opened",
