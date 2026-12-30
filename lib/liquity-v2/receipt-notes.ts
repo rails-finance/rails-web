@@ -79,7 +79,7 @@ export const depositNotes = (S: string, c: string, branch = "branch") => {
       says: `The yield since the deposit's last event, less the ${S} liquidations used. The ${c} paid is not counted.`,
     },
     sinceNetUsd: {
-      says: `The ${c} liquidations have paid since the last event at its price now, with the yield since, less the ${S} they used. Each ${S} is counted at one dollar.`,
+      says: `The ${c} that liquidations have paid since the last event, at its price now, with the yield since, less the ${S} they used. Each ${S} is counted at one dollar.`,
     },
     collSinceUsd: { says: `What the ${c} paid since the last event is worth, at the price the ${branch} uses now.` },
     beforeNext: {

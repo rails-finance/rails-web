@@ -10,6 +10,7 @@ import { serverReadVia } from "@/lib/aave-v3/position-provenance";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { SPARK_ADDRESSES } from "@/lib/spark/asset-catalog";
 import { APY_FORMULA } from "@/lib/aave-family/apy";
+import { ACCOUNT_WORDS, AAVE_POSITION_NOTES as POSITION } from "@/lib/aave-family/receipt-notes";
 
 const POOL_CONTRACT: Provenance["contract"] = { name: "SparkLend Pool", address: SPARK_ADDRESSES.POOL };
 
@@ -38,6 +39,7 @@ export function accountDataProv(
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: ACCOUNT_WORDS[field],
     summary: `${what} — read from SparkLend's Pool.getUserAccountData for this wallet, at the latest block. The protocol's own oracle-priced account state, not an event-replay approximation.`,
     contract: POOL_CONTRACT,
     via,
@@ -57,6 +59,7 @@ export function borrowApyProv(symbol: string | undefined, apr: number | null | u
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: POSITION.borrowApy,
     summary: `Borrow APY${symbol ? ` on ${symbol}` : ""}. The reserve's variable borrow rate, read from SparkLend's Pool.getReserveData at the latest block as a rate a year (ray-scaled, 10^27 = 100%), compounded every second over a 365-day year.`,
     contract: POOL_CONTRACT,
     via: `GET /api/chain/spark/position · getReserveData @ head · currentVariableBorrowRate ÷ 10^27, compounded`,
@@ -80,6 +83,7 @@ export function avgBorrowApyProv(legs: readonly WeightedLeg[]): Provenance {
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: POSITION.averageRate,
     summary:
       "Average borrow APY across the borrowed reserves. Each reserve's currentVariableBorrowRate from Pool.getReserveData at the latest block, compounded every second over a 365-day year, then weighted by its oracle-valued debt (chain debt balance × IAaveOracle price).",
     contract: POOL_CONTRACT,

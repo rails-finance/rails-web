@@ -4,13 +4,14 @@
 // seized and cleared. An account that emptied can fill again; the life is
 // the last.
 
+import { COMET_POSITION_NOTES } from "@/lib/compound/receipt-notes";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { formatUnits } from "viem";
 import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import { digitsSum } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { CV3, holds, toUnits, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import { lastLife } from "@/lib/shared/last-life";
@@ -126,27 +127,32 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
 // The overview's lifetime figures' receipts, each over the times of the rows
 // it adds up.
 const replayProv =
-  (summary: string, formula: string) =>
+  (words: ReceiptNote, summary: string, formula: string) =>
   (at: readonly number[]): Provenance => ({
     kind: "derived",
+    words,
     via: "added up across the account's Lifetime flows replay",
     summary,
     formula,
     inputs: sumRowsOf(at),
   });
 export const paidProv = replayProv(
+  COMET_POSITION_NOTES.lifePaid,
   "Interest paid. What the borrow balance grew by between the account's rows beyond what they moved: each row's interest, the previous principal at the row's borrow index less the previous balance.",
   "Σ interest on the borrow balance between rows",
 );
 export const earnedProv = replayProv(
+  COMET_POSITION_NOTES.lifeEarned,
   "Interest earned. What the supplied balance grew by between the account's rows beyond what they moved: each row's interest, the previous principal at the row's supply index less the previous balance.",
   "Σ interest on the supplied balance between rows",
 );
 export const seizedProv = replayProv(
+  COMET_POSITION_NOTES.lifeSeized,
   "Collateral seized. The collateral the account's absorptions (AbsorbCollateral) took, added up per asset.",
   "Σ AbsorbCollateral amounts",
 );
 export const clearedProv = replayProv(
+  COMET_POSITION_NOTES.lifeCleared,
   "Debt cleared. The borrow balance the account's absorptions (AbsorbDebt) cleared, added up.",
   "Σ AbsorbDebt base moves up to zero",
 );

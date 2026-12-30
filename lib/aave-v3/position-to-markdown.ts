@@ -171,7 +171,7 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
           (swept
             ? `PEAK principal (the largest running balance replayed from the wallet's own Pool events, ` +
               (stored
-                ? `read from rails-server's store of the Pool's logs from its first block; interest accrued between events is not included). `
+                ? `read from the Pool's logs from its first block, indexed by Rails's server; interest accrued between events is not included). `
                 : `swept live from the Pool's logs from its first block; interest accrued between events is not included). `)
             : `PEAK balance (largest running scaled claim over every captured flow, aToken transfers ` +
               `included, valued at the index of the moment it stood — interest to then included). `) +

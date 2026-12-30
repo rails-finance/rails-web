@@ -169,6 +169,6 @@ test("Aave V4: the stored stamp is indexed on Ethereum and Base, from the refres
   for (const chainId of [1, 8453]) {
     const p = M.storedStampProv({ chainId, block: 1 }, "x", null);
     assert.equal(p.pclass, "indexed", String(chainId));
-    assert.match(p.summary, /store of the hub contracts/);
+    assert.match(p.summary, /comes from the hub contracts, read/);
   }
 });

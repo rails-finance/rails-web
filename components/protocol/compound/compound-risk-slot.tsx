@@ -15,6 +15,7 @@
 // Every figure is in base-token terms, unit-safe in every market (the WETH
 // market quotes in ETH). The verdict in words is the Explanation's.
 
+import { COMET_POSITION_NOTES } from "@/lib/compound/receipt-notes";
 import { priceFallText } from "@/lib/shared/price-fall";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { compoundPositionDigits } from "@/lib/compound/position-digits";
@@ -108,6 +109,7 @@ export function compoundRiskSlots(
           <Prov
             {...figureReceipt(
               capacityProv(
+                COMET_POSITION_NOTES.room,
                 "Available to borrow",
                 chain.borrowCapacity < chain.debtValue
                   ? "max(0, (Σ collateral × price × borrow factor − debt value) ÷ base price)"
@@ -145,6 +147,7 @@ export function compoundRiskSlots(
             <Prov
               {...figureReceipt(
                 capacityProv(
+                  COMET_POSITION_NOTES.point,
                   "Liquidation point",
                   "Σ collateral × price × Liquidation CF ÷ base price",
                   [...collateralTerms(chain, "Liquidation CF"), quoteTerm(chain, "base price")],
@@ -170,6 +173,7 @@ export function compoundRiskSlots(
         <>
           <Prov
             info={capacityProv(
+              COMET_POSITION_NOTES.pointReached,
               "Borrow balance share of the liquidation point",
               "debt value ÷ liquidation capacity",
               [quoteTerm(chain, "debt value"), quoteTerm(chain, "liquidation capacity")],
@@ -194,6 +198,7 @@ export function compoundRiskSlots(
       value: (
         <Prov
           info={capacityProv(
+            COMET_POSITION_NOTES.drop,
             "Drop to the liquidation point",
             "1 − debt value ÷ liquidation capacity",
             [quoteTerm(chain, "debt value"), quoteTerm(chain, "liquidation capacity")],
@@ -211,6 +216,7 @@ export function compoundRiskSlots(
       value: (
         <Prov
           info={capacityProv(
+            COMET_POSITION_NOTES.capacityUsed,
             "Share of the borrowing capacity used",
             "debt value ÷ borrow capacity",
             [quoteTerm(chain, "debt value"), quoteTerm(chain, "borrow capacity")],

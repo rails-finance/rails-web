@@ -5,6 +5,7 @@
 // The driver owns the toolbar, pagination, debounced search and the fetch
 // lifecycle; this file is just the Spark-specific config.
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { sparkCountLine } from "@/lib/spark/listing-visibility";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 import { fetchSparkPage, countSpark } from "@/lib/spark/list-fetch";
@@ -27,31 +28,34 @@ export interface SparkListingProps {
 
 export function SparkListing({ initialItems, initialTotal, initialKey, initialSearch }: SparkListingProps) {
   return (
-    <ChainTruthListingPage<SparkPositionSummary, SparkListFilters>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="SparkLend Positions"
-      noun="positions"
-      countLine={sparkCountLine}
-      basePath="/ethereum/spark"
-      defaults={SPARK_LIST_DEFAULTS}
-      sortOptions={SPARK_SORT_OPTIONS}
-      searchPlaceholder="Wallet address or ENS"
-      table={SPARK_POSITIONS_TABLE}
-      hrefFor={(p) => `/ethereum/spark/${p.wallet}`}
-      keyFor={(p) => p.wallet}
-      strategy={serverStrategy<SparkPositionSummary, SparkListFilters>({
-        dimensions: sparkListDimensions(),
-        itemsPerPage: SPARK_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) => fetchSparkPage(filters, page),
-        countDraft: countSpark,
-      })}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<SparkPositionSummary, SparkListFilters>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="SparkLend Positions"
+        noun="positions"
+        countLine={sparkCountLine}
+        basePath="/ethereum/spark"
+        defaults={SPARK_LIST_DEFAULTS}
+        sortOptions={SPARK_SORT_OPTIONS}
+        searchPlaceholder="Wallet address or ENS"
+        table={SPARK_POSITIONS_TABLE}
+        hrefFor={(p) => `/ethereum/spark/${p.wallet}`}
+        keyFor={(p) => p.wallet}
+        strategy={serverStrategy<SparkPositionSummary, SparkListFilters>({
+          dimensions: sparkListDimensions(),
+          itemsPerPage: SPARK_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) => fetchSparkPage(filters, page),
+          countDraft: countSpark,
+        })}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

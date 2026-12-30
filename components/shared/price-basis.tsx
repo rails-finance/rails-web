@@ -35,6 +35,7 @@ import {
   type PriceBasis,
 } from "@/lib/shared/price-basis-words";
 import { CTRL_GHOST } from "@/lib/shared/ui-grammar";
+import { PRICE_NOTES } from "@/lib/shared/event-notes";
 
 export { todayChipTitle, type Flippable, type PriceBasis };
 
@@ -145,6 +146,7 @@ export function todayUsdProv(
 ): Provenance {
   return {
     kind: "chain-derived",
+    words: legs.length > 1 ? PRICE_NOTES.allAtLatest : PRICE_NOTES.atLatest,
     summary: `${what} ${TODAY_PRICE_WORDS}. The amount at the event times ${symbol}'s oracle price at the latest block, which the page's Prices chip states.`,
     formula: `${legs.length > 1 ? "Σ " : ""}amount × price`,
     inputs: legs.flatMap((l) => [

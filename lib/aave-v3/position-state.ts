@@ -376,13 +376,23 @@ export function hfMoveParts(
   return { from: values[0], to: values[(1 << n) - 1], parts };
 }
 
+/** What a liquidation's figures divide, in dollars at the prices inside the
+ *  call: the collateral, the part of it each threshold counts, and the debt. */
+export interface CallSums {
+  collateralUsd: number;
+  backingUsd: number;
+  debtUsd: number;
+}
+
 /** The balances before the transaction valued at block N's oracle prices — the
  *  prices a liquidation in block N ran at — on one basis: the health factor
  *  (Σ collateral × price × threshold ÷ Σ debt × price) and the loan-to-value
  *  (Σ debt ÷ Σ collateral the Pool counts: switched on, threshold above 0).
  *  The account's own before figures are the end of block N−1, at N−1's prices.
  *  Null where a reserve is unpriced or unnamed. */
-export function beforeAtBlockPrices(state: AaveV3PositionState): { hf: number | null; ltv: number | null } | null {
+export function beforeAtBlockPrices(
+  state: AaveV3PositionState,
+): ({ hf: number | null; ltv: number | null } & CallSums) | null {
   const cat = state.emode && state.emode.before > 0 ? state.emode.categories[String(state.emode.before)] : undefined;
   let weighted = 0;
   let coll = 0;
@@ -399,7 +409,13 @@ export function beforeAtBlockPrices(state: AaveV3PositionState): { hf: number | 
     }
     debt += owed * p;
   }
-  return { hf: debt > 0 ? weighted / debt : null, ltv: coll > 0 ? debt / coll : null };
+  return {
+    hf: debt > 0 ? weighted / debt : null,
+    ltv: coll > 0 ? debt / coll : null,
+    collateralUsd: coll,
+    backingUsd: weighted,
+    debtUsd: debt,
+  };
 }
 
 /** The blocks where the owner has more than one transaction. A card in one
@@ -426,7 +442,7 @@ export function blocksSharedByTransactions(
  *  (`beforeAtBlockPrices`), with the account's figures at the end of block
  *  N−1 beneath. `priceMove`: the collateral's price at each basis, where the
  *  account held one collateral and the price moved. */
-export interface LiquidationBasis {
+export interface LiquidationBasis extends CallSums {
   hf: number | null;
   ltv: number | null;
   endHf: number | null;
@@ -444,6 +460,9 @@ export function liquidationBasis(state: AaveV3PositionState): LiquidationBasis |
     ltv: at.ltv,
     endHf: b.healthFactor == null ? null : wadToNumber(b.healthFactor),
     endLtv: collateralUsd > 0 ? baseToUsd(b.totalDebtBase) / collateralUsd : null,
+    collateralUsd: at.collateralUsd,
+    backingUsd: at.backingUsd,
+    debtUsd: at.debtUsd,
   };
   const held = state.reserves.filter(
     (r) => r.collateral?.before && r.decimals != null && Number(humanOf(r.supply.before, r.decimals)) > 0,

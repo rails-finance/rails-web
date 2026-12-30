@@ -22,6 +22,13 @@
 // per-market cToken (passed in as `coords.ctoken`) — each market is its own
 // contract.
 
+import { allDigits } from "@/lib/shared/leg-rows";
+import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import {
+  COMPTROLLER_EVENT_NOTES,
+  COMPTROLLER_POSITION_NOTES,
+  marketBalanceNote,
+} from "@/lib/comptroller/receipt-notes";
 import { changeRows, weightedRates, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -131,6 +138,8 @@ export const assetsDeltaProv = (
   const o = AMOUNT_ORIGIN[eventType];
   return {
     kind: "chain",
+    words:
+      eventType === "mint" || eventType === "redeem" ? AAVE_EVENT_NOTES.suppliedMoved : AAVE_EVENT_NOTES.borrowedMoved,
     pclass: "emitted",
     verify: txVerify(coords),
     summary: `The ${sym} this operation moved — the amount the event itself carries, exactly as the cToken emitted it${atBlock(coords)}, scaled by the underlying's decimals. Decoded from the log, never recomputed.`,
@@ -148,6 +157,7 @@ export const cTokensDeltaProv = (
   raw?: string | null,
 ): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.tokensMoved,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${cSym} this operation ${eventType === "mint" ? "created" : "burned"} — the cToken amount the event itself carries, exactly as the cToken emitted it${atBlock(coords)}, scaled by the cToken's 8 decimals. The cToken is the position's receipt token; its balance × the exchange rate is the underlying claim.`,
@@ -164,6 +174,7 @@ export const transferAmountProv = (
   raw?: string | null,
 ): Provenance => ({
   kind: "chain",
+  words: direction === "in" ? COMPTROLLER_EVENT_NOTES.tokensReceived : COMPTROLLER_EVENT_NOTES.tokensSent,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${cSym} this transfer moved ${direction === "in" ? "into" : "out of"} the position — the amount the ERC-20 Transfer event itself carries, exactly as the cToken emitted it${atBlock(coords)}, scaled by the cToken's 8 decimals. cTokens are freely transferable: moving them moves the underlying claim, with no mint/redeem event.`,
@@ -183,6 +194,7 @@ export const accountBorrowsProv = (
   fromLiquidation?: boolean,
 ): Provenance => ({
   kind: "chain",
+  words: marketBalanceNote("debt", "after"),
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Total ${sym} debt the position owed AFTER this event — the \`accountBorrows\` field the cToken emitted verbatim${atBlock(coords)}. Interest accrued up to this moment is INCLUDED (Compound V2 accrues per block and settles interest before every borrow/repay), so this is the contract's own reckoning of the debt.${
@@ -205,6 +217,7 @@ export const debtBeforeProv = (
   const repayLike = eventType !== "borrow";
   return {
     kind: "chain-derived",
+    words: marketBalanceNote("debt", "before"),
     pclass: "emitted",
     verify: txVerify(coords),
     summary: `Total ${sym} debt the position owed BEFORE this event — the log's own \`accountBorrows\` (after) ${repayLike ? "plus" : "minus"} its own \`${repayLike ? "repayAmount" : "borrowAmount"}\`: two emitted fields of the same log, one subtraction. The gap between this figure and the PREVIOUS event's after-value is interest that accrued between the two events (per-block accrual) — real, not a replay artifact.`,
@@ -221,6 +234,7 @@ export const debtBeforeProv = (
 /** Debt repaid by the liquidator (LiquidateBorrow `repayAmount`). */
 export const liqDebtRepaidProv = (sym: string, coords: CompoundV2Coords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: AAVE_EVENT_NOTES.cleared,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Debt (${sym}) the liquidator repaid in this liquidation — exactly as the borrowed market's cToken emitted it${atBlock(coords)}, scaled by the underlying's decimals. Capped by the close factor (50% of one borrowed market per liquidation), which is why liquidations here are PARTIAL and the account usually lives on. The debt movement itself is the same-transaction RepayBorrow log the liquidation emitted — merged into this one row.`,
@@ -240,6 +254,7 @@ export const seizeTokensProv = (
   share?: boolean,
 ): Provenance => ({
   kind: "chain",
+  words: share === true ? COMPTROLLER_EVENT_NOTES.tokensSeizedShared : COMPTROLLER_EVENT_NOTES.tokensSeized,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Collateral seized in this liquidation — ${cSym} (the collateral market's receipt token) taken from the borrower, exactly as the borrowed market's cToken emitted it${atBlock(coords)}, scaled by the cToken's 8 decimals. ${share === false ? "This market's cToken takes no protocol share, so the whole figure is one Transfer to the liquidator in the same transaction, and it appears on the collateral market's balance lane as a seizure." : "This figure is the SUM of the seizure's two legs: the liquidator's share and the protocol's own cut (protocolSeizeShare), which is burned. Each leg is its own Transfer in the same transaction, so both also appear on the collateral market's balance lane — as seizures, not as transfers the borrower made."}`,
@@ -247,6 +262,12 @@ export const seizeTokensProv = (
   via: `${COMPOUND_V2_VIA} · LiquidateBorrow log · ${fieldSeg("seizeTokens", raw)}`,
   inputs: eventInputs(coords),
 });
+
+const SEIZE_LEG_NOTES = {
+  seize_out: COMPTROLLER_EVENT_NOTES.seizedByLiquidator,
+  seize_in: COMPTROLLER_EVENT_NOTES.seizedAsLiquidator,
+  seize_burn: COMPTROLLER_EVENT_NOTES.seizedByProtocol,
+};
 
 /** One NAMED seizure leg (seize_out / seize_in / seize_burn) — a Transfer log
  *  the index attributed to a same-tx LiquidateBorrow, bounded between the
@@ -260,6 +281,7 @@ export const seizeLegProv = (
   share?: boolean,
 ): Provenance => ({
   kind: "chain-derived",
+  words: SEIZE_LEG_NOTES[leg],
   pclass: "emitted",
   verify: txVerify(coords),
   summary:
@@ -316,6 +338,7 @@ export function movedDeltaProv(
  *  whichever oracle comptroller.oracle() had registered at the event block. */
 export const liqAtBlockPriceProv = (sym: string, numeraire: "ETH" | "USD", coords: CompoundV2Coords): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.price,
   pclass: "oracle",
   verify: {
     kind: "recompute",
@@ -336,6 +359,7 @@ export const liqAtBlockPriceProv = (sym: string, numeraire: "ETH" | "USD", coord
  *  the oracle's ETH years. */
 export const priceAtBlockProv = (sym: string, coords: CompoundV2Coords): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.price,
   pclass: "oracle",
   verify: {
     kind: "recompute",
@@ -391,6 +415,7 @@ export const liqSeizedValueProv = (
   vals: { amount: number; price: number; cSymbol: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.seizedWorth,
   pclass: "oracle",
   verify: txVerify(coords),
   summary: `What the seized ${collSym} collateral was worth in ${numeraire} at the liquidation's block — the emitted seizeTokens (8-dp cTokens) converted to underlying by the collateral cToken's \`exchangeRateStored\` read at the block, then valued at that market's oracle \`getUnderlyingPrice\` at the same block, ${numeraire === "ETH" ? "to six decimals" : "to the cent"} from the rows as shown. Every leg is a chain read from the block the liquidation fired; today's price never enters.`,
@@ -408,6 +433,7 @@ export const liqClearedValueProv = (
   vals: { amount: number; price: number; cSymbol: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.clearedWorth,
   pclass: "oracle",
   verify: txVerify(coords),
   summary: `What the cleared ${debtSym} debt was worth in ${numeraire} at the liquidation's block — the \`repayAmount\` the liquidator covered (the LiquidateBorrow log's own field), valued at the debt market's oracle \`getUnderlyingPrice\` read at the same block, ${numeraire === "ETH" ? "to six decimals" : "to the cent"} from the rows as shown. Capped by the close factor (≤50% of one borrowed market per liquidation), so this is the covered slice.`,
@@ -423,6 +449,7 @@ export const liqPremiumProv = (
   vals: { seized: string; cleared: string; numeraire: "ETH" | "USD" },
 ): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.premium,
   pclass: "oracle",
   summary: `The premium the seizure realized — the seized collateral value (${vals.seized}) over the cleared debt value (${vals.cleared}), minus one. Both legs are valued in ${vals.numeraire} at the SAME block, so the ratio is numeraire-invariant: it lands on the liquidation incentive the Comptroller enforced at that block (shown beneath it) whether the era priced in ETH or USD. This is the whole self-audit — a well-sized seizure reproduces the incentive exactly; one small enough for the settled legs to quantize visibly does not.`,
   contract: compoundV2OracleContract(),
@@ -451,6 +478,7 @@ export const liqPremiumProv = (
  *  at-block, never assumed). */
 export const liqIncentiveRefProv = (coords: CompoundV2Coords): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.incentive,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -470,6 +498,7 @@ export const liqIncentiveRefProv = (coords: CompoundV2Coords): Provenance => ({
 /** Exact cToken balance AFTER this event — the full-Transfer replay. */
 export const cTokensAfterProv = (cSym: string, coords: CompoundV2Coords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.tokensAfter,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -487,6 +516,7 @@ export const cTokensAfterProv = (cSym: string, coords: CompoundV2Coords, raw?: s
 /** cToken balance BEFORE this event = after − this event's own cToken delta. */
 export const cTokensBeforeProv = (cSym: string, coords: CompoundV2Coords): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.tokensBefore,
   pclass: "state",
   verify: stateVerify("balanceOf", coords.blockNumber != null ? coords.blockNumber - 1 : null),
   summary: `${cSym} the position held BEFORE this event — the after-balance minus this event's own cToken amount (after − change), reconstructed in the browser from the replayed after and the logged delta. Same slot-exact basis as the after: it equals \`balanceOf\` just before this event.`,
@@ -499,15 +529,35 @@ export const cTokensBeforeProv = (cSym: string, coords: CompoundV2Coords): Prove
   ]),
 });
 
+/** The two numbers a supply is the product of, as the contracts keep them:
+ *  their product ÷ 10^18 is the supply in the asset's smallest unit. */
+const supplyRows = (at: "before" | "after", cSym: string, tokens?: string, rate?: string): ProvInput[] => [
+  {
+    label: `cTokens ${at}`,
+    ...(tokens ? { value: tokens } : {}),
+    kind: "chain",
+    pclass: "state",
+    note: `replayed ${cSym} balance ${at} this event, in the token's smallest unit${tokens ? "" : ": not on this row"}`,
+  },
+  {
+    label: "rate",
+    ...(rate ? { value: rate } : {}),
+    kind: "chain",
+    pclass: "state",
+    note: `exchangeRateStored at this block${rate ? "" : ": not on this row"}`,
+  },
+];
+
 /** Supply balance AFTER this event = cTokens after × exchangeRateStored at
  *  the block. */
 export const supplyAfterProv = (
   sym: string,
   cSym: string,
   coords: CompoundV2Coords,
-  raw?: { supplyAfter?: string; exchangeRate?: string },
+  raw?: { supplyAfter?: string; exchangeRate?: string; cTokensAfter?: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: marketBalanceNote("supply", "after"),
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -520,21 +570,24 @@ export const supplyAfterProv = (
   contract: ctokenContract(coords),
   via: `${COMPOUND_V2_VIA} · ${cSym} balance × exchangeRateStored${raw?.exchangeRate ? ` (${raw.exchangeRate})` : ""}${raw?.supplyAfter ? ` = ${raw.supplyAfter}` : ""}`,
   formula: "cTokens after × rate ÷ 10^18",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, supplyRows("after", cSym, raw?.cTokensAfter, raw?.exchangeRate)),
 });
 
 /** Supply balance BEFORE this event = cTokens before × the same block's rate. */
-export const supplyBeforeProv = (sym: string, cSym: string, coords: CompoundV2Coords): Provenance => ({
+export const supplyBeforeProv = (
+  sym: string,
+  cSym: string,
+  coords: CompoundV2Coords,
+  raw?: { exchangeRate?: string; cTokensBefore?: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: marketBalanceNote("supply", "before"),
   pclass: "state",
   summary: `${sym} the position held just BEFORE this event — its ${cSym} balance before the event times this block's exchangeRateStored. It includes the interest earned since the previous row.`,
   contract: ctokenContract(coords),
   via: `${cSym} balance before × exchangeRateStored at this block`,
   formula: "cTokens before × rate ÷ 10^18",
-  inputs: eventInputs(coords, [
-    { label: "cTokens before", kind: "chain", pclass: "state", note: `replayed ${cSym} balance before this event` },
-    { label: "rate", kind: "chain", pclass: "state", note: "exchangeRateStored at this block" },
-  ]),
+  inputs: eventInputs(coords, supplyRows("before", cSym, raw?.cTokensBefore, raw?.exchangeRate)),
 });
 
 /** The change this event made to the supply balance, at one rate. */
@@ -545,6 +598,7 @@ export const supplyChangeProv = (
   of: { after: string; before: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.suppliedMoved,
   pclass: "state",
   verify: txVerify(coords),
   summary: `The ${sym} supply change this event made — the balance after less the balance before, both at this block's exchange rate: the ${cSym} moved, valued in ${sym}. On a Mint or Redeem it matches the emitted amount up to the cToken's rounding.`,
@@ -558,6 +612,7 @@ export const supplyChangeProv = (
  *  this one. */
 export const supplyInterestSincePreviousProv = (sym: string, cSym: string, coords: CompoundV2Coords): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.earnedSinceMoved,
   pclass: "state",
   summary: `${sym} interest this supply earned since the position's previous supply event on this market, up to this one${atBlock(coords)} — the balance just before this event less the balance just after the previous one. The ${cSym} balance did not move between them, so this is that balance × (the exchange rate at this block − the rate at the previous row's block).`,
   contract: ctokenContract(coords),
@@ -577,6 +632,7 @@ export const externalActorProv = (
   coords: CompoundV2Coords,
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.thirdParty,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `This ${args.eventType.replace(/_/g, " ")} was executed by a third party. The position owner neither signed the transaction nor was the event's own party (${args.eventType === "repay" ? "the RepayBorrow payer — who provided the funds; on the cETH market this is often the Maximillion helper fronting a native-ETH repay" : "the event's emitted actor"}). Both facts are chain values${atBlock(coords)}; each is compared against the owner.`,
@@ -603,8 +659,9 @@ export const externalActorProv = (
 
 /** Position-card CURRENT supply value — cTokens × exchangeRateStored: the
  *  underlying claim including accrued interest, a slot-read product. */
-export const positionSupplyCurrentProv = (sym: string, cSym: string, ctoken?: string): Provenance => ({
+export const positionSupplyCurrentProv = (sym: string, cSym: string, ctoken?: string, tokens?: number): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.supplied,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -615,14 +672,26 @@ export const positionSupplyCurrentProv = (sym: string, cSym: string, ctoken?: st
   via: "cToken balance × exchangeRateStored (eth_call at head)",
   formula: "cTokens × exchange rate",
   inputs: [
-    { label: "cTokens", kind: "chain", pclass: "state", note: "exact Transfer replay (= balanceOf)" },
-    { label: "exchange rate", kind: "chain", pclass: "state", note: "cToken exchangeRateStored at head" },
+    {
+      label: "cTokens",
+      ...(tokens != null ? { value: allDigits(tokens) } : {}),
+      kind: "chain",
+      pclass: "state",
+      note: "exact Transfer replay (= balanceOf)",
+    },
+    {
+      label: "exchange rate",
+      kind: "chain",
+      pclass: "state",
+      note: "cToken exchangeRateStored at head; the page keeps the product alone",
+    },
   ],
 });
 
 /** Position-card supply PRINCIPAL — the indexed lane (no slot holds it). */
 export const positionSupplyPrincipalProv = (sym: string, ctoken?: string): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.suppliedPrincipal,
   pclass: "indexed",
   summary: `${sym} supply PRINCIPAL — Σ(mint − redeem) of the position's own captured events, complete from the market's deploy block. No on-chain slot holds deposited principal (the chain stores cTokens); this is the index's replay, clamped at zero. Interest earned since deposit is NOT in this figure — the current-value reading (cTokens × exchange rate) carries it. A position received by transfer or seizure can show zero principal while holding real cTokens: the cToken lane is the exact one.`,
   contract: cTokenOf(undefined, ctoken),
@@ -632,6 +701,7 @@ export const positionSupplyPrincipalProv = (sym: string, ctoken?: string): Prove
 /** Position-card debt — the last event's emitted accountBorrows. */
 export const positionDebtProv = (sym: string, atBlockNum?: number, ctoken?: string): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_POSITION_NOTES.owedLast,
   pclass: "emitted",
   summary: `${sym} debt the position owed at its LAST borrow/repay/liquidation event${atBlockNum ? ` (as of block ${atBlockNum})` : ""} — the \`accountBorrows\` field that event emitted verbatim, interest accrued to that moment included (per-block accrual). A liquidation counts: its merged repay leg re-states the debt, so an account liquidated since its last voluntary repay is NOT stale here. Interest accrued SINCE that event is not in this figure — the live \`borrowBalanceStored\` read carries it when the detail page's chain lane lands.`,
   contract: cTokenOf(undefined, ctoken),
@@ -641,6 +711,7 @@ export const positionDebtProv = (sym: string, atBlockNum?: number, ctoken?: stri
 /** Closed-card peak supply — the highest supply balance at a row. */
 export const peakSupplyProv = (sym: string, ctoken?: string): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.peakSupplied,
   pclass: "state",
   summary: `The highest ${sym} supply this wallet held at any of its events — the maximum over its supply rows of the cToken balance after the event × the market's exchangeRateStored at that block, interest included. Between events the balance kept earning, so the true high can sit a little above the highest row.`,
   contract: cTokenOf(undefined, ctoken),
@@ -650,6 +721,7 @@ export const peakSupplyProv = (sym: string, ctoken?: string): Provenance => ({
 /** Closed-card peak debt — the highest emitted accountBorrows. */
 export const peakDebtProv = (sym: string, ctoken?: string): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_POSITION_NOTES.peakOwed,
   pclass: "emitted",
   summary: `The highest ${sym} debt this wallet ever recorded — the maximum of the emitted \`accountBorrows\` (the contract's own debt-after, carried verbatim on every borrow, repay and liquidation event) across its whole history. Interest is included to each event's own moment; debt accrues between events unrecorded, so the true peak between two events can sit slightly above the largest emitted figure.`,
   contract: cTokenOf(undefined, ctoken),
@@ -664,6 +736,7 @@ export const fixedPriceLineProv = (
   m?: { cSymbol: string; price?: number | null; read?: CompoundV2PriceRead | null },
 ): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_POSITION_NOTES.fixedPrice,
   pclass: "oracle",
   verify: {
     kind: "recompute",
@@ -700,6 +773,7 @@ export const compoundV2PriceProv = (
     ? fixedPriceLineProv(sym, m)
     : {
         kind: "chain",
+        words: COMPTROLLER_POSITION_NOTES.price,
         pclass: "oracle",
         verify: { kind: "recompute", text: "Re-run the oracle's getUnderlyingPrice eth_call for this market" },
         summary: `${sym} price in USD — the Comptroller oracle's getUnderlyingPrice for the ${sym} market, the price the Comptroller's liquidity math reads.`,
@@ -755,6 +829,7 @@ export const borrowRateProv = (
       : "";
   return {
     kind: "chain-derived",
+    words: COMPTROLLER_POSITION_NOTES.borrowRate,
     pclass: "state",
     verify: {
       kind: "recompute",
@@ -780,6 +855,7 @@ export const borrowRateProv = (
 /** Debt-USD-weighted average borrow APY across several borrowed markets. */
 export const avgBorrowRateProv = (legs: readonly WeightedLeg[]): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.averageRate,
   pclass: "state",
   summary: `Debt-weighted average of the markets' current borrow APYs — averaged across the markets this position borrows: each market's borrowRatePerBlock as an APY by Compound's docs' formula (${COMPOUND_V2_APY_FORMULA}), weighted by that debt's USD value at Compound's oracle price. All legs are chain reads at head.`,
   via: "Σ (APY × debt USD) ÷ Σ debt USD, per borrowed market",

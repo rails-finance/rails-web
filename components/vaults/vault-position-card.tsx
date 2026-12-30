@@ -117,6 +117,13 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
   const chainId = chainOf(row);
   const { shareDecimals } = row;
   const shareSymbol = row.symbol ?? shortAddress(row.vault);
+  /** A count of shares as a receipt's row prints it. */
+  const sharesExact = (raw: string | undefined) =>
+    raw == null
+      ? "not read"
+      : shareDecimals == null
+        ? `${raw} raw units`
+        : `${formatUnitsExact(raw, shareDecimals)} ${shareSymbol}`;
   const fraction = lane === "census" ? censusFraction(row) : vaultPositionFraction(row);
   const dust = lane === "census" ? fraction != null && fraction > 0 && fraction < 0.000001 : vaultPositionIsDust(row);
 
@@ -227,7 +234,7 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
         <span data-prov-exempt="">—</span>
       ) : priced ? (
         <Figure tip={`${usdText(row.value.usdE8!)} at census block ${n(pricedBlock)}, via the chain's Aave V3 oracle`}>
-          <Prov info={aaveVaultValueUsdProv(coords, row.value, shareDecimals)}>
+          <Prov info={aaveVaultValueUsdProv(coords, row.value, shareDecimals, sharesExact(row.census.balance))}>
             <span className="font-bold text-green-400">{formatUsdValue(usd)}</span>
           </Prov>
         </Figure>
@@ -269,7 +276,16 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
         {dust ? (
           <Unread what="less than 0.0001%" />
         ) : fraction != null ? (
-          <Prov info={lane === "census" ? aaveVaultCensusFractionProv(coords) : aaveVaultHolderFractionProv(coords)}>
+          <Prov
+            info={
+              lane === "census"
+                ? aaveVaultCensusFractionProv(coords, sharesExact(row.census.balance))
+                : aaveVaultHolderFractionProv(coords, {
+                    held: sharesExact(row.live?.shares.raw),
+                    all: sharesExact(row.live?.totalSupply?.raw),
+                  })
+            }
+          >
             {pctText(fraction)}
           </Prov>
         ) : lane ? (

@@ -5,7 +5,8 @@
 // price leaves the figure undrawn and is named instead: there are no partial
 // totals. Pure, so scripts/test/aave-v4-usd-receipt.test.mjs asserts it.
 
-import type { Provenance } from "@/components/shared/provenance";
+import { V4_POSITION_NOTES } from "@/lib/aave-v4/receipt-notes";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { type AmountDigits, productDigits, WHOLE_FACE_NOTE } from "@/lib/shared/token-dollars";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -54,6 +55,7 @@ export type AaveV4UsdResult =
  *  figure and the assets to name. Null with nothing held. */
 export function aaveV4UsdReceipt(o: {
   what: string;
+  words: ReceiptNote;
   rows: readonly AaveV4UsdRow[];
   face: AaveV4Face;
   via: string;
@@ -108,13 +110,14 @@ export function aaveV4UsdReceipt(o: {
     byValue: o.byValue,
     blocksPerRow: blocks.length > 1,
   });
-  return { prov, usd, missing: [] };
+  return { prov: { ...prov, words: o.words }, usd, missing: [] };
 }
 
 /** A peak's receipt: the amounts held at it, each at its reserve's last
  *  event's oracle price, both blocks named (ui-jobs 743). */
 export function aaveV4PeakReceipt(
   what: string,
+  side: "supply" | "debt",
   peak: {
     block: number;
     legs: readonly { symbol: string; amount: number; price: number; priceBlock: number }[];
@@ -122,7 +125,14 @@ export function aaveV4PeakReceipt(
     before?: true;
   },
 ): AaveV4UsdResult | null {
-  const r = peakReceipt(what, peak);
+  const words = peak.skipped
+    ? side === "supply"
+      ? V4_POSITION_NOTES.peakCollateralPart
+      : V4_POSITION_NOTES.peakDebtPart
+    : side === "supply"
+      ? V4_POSITION_NOTES.peakCollateral
+      : V4_POSITION_NOTES.peakDebt;
+  const r = peakReceipt(what, words, peak);
   // An instant the walk skipped for an unpriced holding leaves the figure a
   // lower bound, said first.
   if (!peak.skipped || !r?.prov) return r;
@@ -132,6 +142,7 @@ export function aaveV4PeakReceipt(
 
 function peakReceipt(
   what: string,
+  words: ReceiptNote,
   peak: {
     block: number;
     legs: readonly { symbol: string; amount: number; price: number; priceBlock: number }[];
@@ -140,6 +151,7 @@ function peakReceipt(
 ): AaveV4UsdResult | null {
   return aaveV4UsdReceipt({
     what,
+    words,
     rows: peak.legs.map((l) => ({
       symbol: l.symbol,
       amount: l.amount,
@@ -160,11 +172,12 @@ function peakReceipt(
  *  held anything (ui-jobs 743). */
 export function aaveV4PeakState(
   what: string,
-  peak: Parameters<typeof aaveV4PeakReceipt>[1] | undefined,
+  side: "supply" | "debt",
+  peak: Parameters<typeof aaveV4PeakReceipt>[2] | undefined,
   unpriced: readonly string[] | undefined,
   withheld?: { state: "unsettled" | "partial"; symbols: readonly string[] },
 ): AaveV4UsdResult | null {
   if (withheld) return { prov: null, usd: null, missing: [...withheld.symbols], state: withheld.state };
-  if (peak) return aaveV4PeakReceipt(what, peak);
+  if (peak) return aaveV4PeakReceipt(what, side, peak);
   return unpriced && unpriced.length > 0 ? { prov: null, usd: null, missing: [...unpriced] } : null;
 }

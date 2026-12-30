@@ -33,7 +33,9 @@
 // it on the face.
 
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
+import { VAULT_HOLDER_NOTES, VAULT_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { formatUnitsExact } from "@/lib/utils/format";
 import type { VaultPositionValue } from "@/lib/aave-vaults/vault-position";
 import {
   AAVE_ADDRESS_BOOK_COMMIT,
@@ -97,6 +99,25 @@ const recompute = (call: string, c: AaveVaultCoords): Provenance["verify"] => ({
       : `To check: ask any ${chainWord(c)} node for the vault's ${call}.`,
 });
 
+const ASSETS_NOTES: Record<AaveVaultFamily, ReceiptNote> = {
+  sgho: VAULT_NOTES.assetsSgho,
+  stata: VAULT_NOTES.assetsStata,
+  "umbrella-stake": VAULT_NOTES.assetsStake,
+};
+
+/** A ratio's two counts of shares, in the share token's units. */
+export interface ShareCounts {
+  held: string;
+  all: string;
+}
+const shareRow = (label: string, value: string, note: string): ProvInput => ({
+  label,
+  value,
+  kind: "chain",
+  pclass: "state",
+  note,
+});
+
 const asset = (c: AaveVaultCoords) => c.assetSymbol ?? "the vault's asset";
 
 /** How a row earns its place, in one clause — quoted inside the receipts that
@@ -116,6 +137,7 @@ const aaveVaultCatalogueProv_ = (
   counts: { catalogSize: number; stataCount: number; stakeCount: number },
 ): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_NOTES.listed,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -148,6 +170,7 @@ const aaveVaultFamilyCountProv_ = (
   const call = stata ? "StataTokenFactory.getStataTokens()" : "Umbrella.getStkTokens()";
   return {
     kind: "chain",
+    words: VAULT_NOTES.listedKind,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: {
@@ -167,6 +190,7 @@ const aaveVaultFamilyCountProv_ = (
 /** `name()` — read live rather than kept in a catalogue. */
 const aaveVaultNameProv_ = (c: AaveVaultCoords, attestation: AaveVaultAttestation): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.name,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("name()", c),
@@ -187,6 +211,7 @@ const aaveVaultTotalAssetsProv_ = (c: AaveVaultCoords, family: AaveVaultFamily):
         : `A stake token's total assets are a counter stored in the contract, incremented on deposit and decremented on withdrawal. Umbrella decrements it when it slashes, which is the only thing that moves this token's share price.`;
   return {
     kind: "chain",
+    words: ASSETS_NOTES[family],
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("totalAssets()", c),
@@ -199,6 +224,7 @@ const aaveVaultTotalAssetsProv_ = (c: AaveVaultCoords, family: AaveVaultFamily):
 /** `totalSupply()` — every share in existence, in the SHARE token's decimals. */
 const aaveVaultTotalSupplyProv_ = (c: AaveVaultCoords, shareDecimals: number): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.supply,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalSupply()", c),
@@ -212,6 +238,7 @@ const aaveVaultTotalSupplyProv_ = (c: AaveVaultCoords, shareDecimals: number): P
  *  share price and a number 1e12 too large. */
 const aaveVaultSharePriceProv_ = (c: AaveVaultCoords, shareDecimals: number): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.sharePrice,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(`convertToAssets(10^${shareDecimals})`, c),
@@ -228,6 +255,7 @@ const aaveVaultSharePriceProv_ = (c: AaveVaultCoords, shareDecimals: number): Pr
  *  nobody as its setter or the supply cap's, so no sentence here does. */
 const aaveVaultTargetRateProv_ = (c: AaveVaultCoords, bps: number): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.targetRate,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("targetRate()", c),
@@ -239,6 +267,7 @@ const aaveVaultTargetRateProv_ = (c: AaveVaultCoords, bps: number): Provenance =
 /** sGHO `supplyCap()` — the ceiling on what the vault will accept, in GHO. */
 const aaveVaultSupplyCapProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.cap,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("supplyCap()", c),
@@ -250,6 +279,7 @@ const aaveVaultSupplyCapProv_ = (c: AaveVaultCoords): Provenance => ({
 /** stata `aToken()` — the one aToken this wrapper wraps. */
 const aaveVaultATokenProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.aToken,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("aToken()", c),
@@ -262,6 +292,7 @@ const aaveVaultATokenProv_ = (c: AaveVaultCoords): Provenance => ({
  *  has to wait, and then has, before redeeming. */
 const aaveVaultCooldownProv_ = (c: AaveVaultCoords, cooldown: number, window: number): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.cooldown,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("getCooldown() and getUnstakeWindow()", c),
@@ -274,6 +305,7 @@ const aaveVaultCooldownProv_ = (c: AaveVaultCoords, cooldown: number, window: nu
  *  the reserve this stake token covers. A reading about the RESERVE. */
 const aaveVaultSlashableProv_ = (c: AaveVaultCoords, reserveSymbol: string, slashable: boolean): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.slashable,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(`Umbrella.isReserveSlashable(${reserveSymbol})`, c),
@@ -287,6 +319,7 @@ const aaveVaultSlashableProv_ = (c: AaveVaultCoords, reserveSymbol: string, slas
  *  cooldown's. */
 const aaveVaultReserveHopProv_ = (c: AaveVaultCoords, reserveSymbol: string): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_NOTES.covers,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Reserve covered — ${reserveSymbol}, reached through the asset this stake token holds${atBlock(c)} and, where that asset is a static aToken, through the asset that wrapper holds. Three of the four stake tokens hold a wrapped aToken, so a holder is three hops from the reserve; stkGHO holds GHO directly.`,
@@ -297,6 +330,7 @@ const aaveVaultReserveHopProv_ = (c: AaveVaultCoords, reserveSymbol: string): Pr
 /** The address-book pill: Aave publishes this vault's address. */
 const aaveVaultBookProv_ = (c: AaveVaultCoords, attestation: AaveVaultAttestation): Provenance => ({
   kind: "offchain",
+  words: VAULT_NOTES.book,
   pclass: "offchain",
   summary: `In Aave's address book — ${attestationClause(attestation)}.`,
   contract: vaultContract(c),
@@ -306,11 +340,12 @@ const aaveVaultBookProv_ = (c: AaveVaultCoords, attestation: AaveVaultAttestatio
 /** How many vaults hold nothing at the block. A READING, not an omission. */
 const aaveVaultEmptyCountProv_ = (c: AaveVaultCoords, n: number, catalogSize: number): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_NOTES.empty,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `${n} of the ${catalogSize} vaults hold nothing${atBlock(c)} — each answered zero for its total assets, a reading about the vault. A vault whose read did not answer is stated as unread, separately, and is not in this count. Each of them still answers a share price, and it is not one to one.`,
   via: `${LANE} · count of vaults with totalAssets() = 0 @ the pinned block`,
-  formula: "count of listed vaults where totalAssets() = 0",
+  rule: "The listed vaults whose total assets read zero, counted",
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,6 +366,7 @@ const reserveOf = (c: AaveVaultCoords) => c.reserveSymbol ?? "the reserve";
  *  to. */
 const aaveSghoAssetHeldProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.held,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(`${asset(c)}.balanceOf(the vault)`, c),
@@ -342,6 +378,7 @@ const aaveSghoAssetHeldProv_ = (c: AaveVaultCoords): Provenance => ({
 /** `maxDeposit()` — what is left of the cap, answered by the vault. */
 const aaveSghoCapacityProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.capacity,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("maxDeposit()", c),
@@ -353,6 +390,7 @@ const aaveSghoCapacityProv_ = (c: AaveVaultCoords): Provenance => ({
 /** `lastUpdate()` — a STORED timestamp, and the distinction matters. */
 const aaveSghoLastUpdateProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.lastUpdate,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("lastUpdate()", c),
@@ -366,6 +404,7 @@ const aaveSghoLastUpdateProv_ = (c: AaveVaultCoords): Provenance => ({
 /** `aToken.balanceOf(wrapper)` — the supply position the wrapper holds. */
 const aaveStataATokenBalanceProv_ = (c: AaveVaultCoords, aToken: string | null): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.aTokenHeld,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("aToken.balanceOf(the wrapper)", c),
@@ -382,15 +421,25 @@ const aaveStataATokenBalanceProv_ = (c: AaveVaultCoords, aToken: string | null):
  *  score, and it is not a total — the stake token's own supply is a claim on this
  *  one position, so the two layers hold the same assets and adding them counts
  *  them twice. */
-const aaveVaultBackedByProv_ = (c: AaveVaultCoords, stakeSymbol: string, stake: string): Provenance => ({
+const aaveVaultBackedByProv_ = (
+  c: AaveVaultCoords,
+  stakeSymbol: string,
+  stake: string,
+  of: ShareCounts,
+): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_NOTES.backedBy,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `${stakeSymbol}'s share of this vault — that token's holding of this vault's shares over all shares issued${atBlock(c)}. It appears here because the stake token's asset is this vault at that block, so these shares are its backing: the stake token's supply is a claim on this one holding.`,
   contract: vaultContract(c),
-  inputs: [{ label: "stake token", value: stake, kind: "chain", note: "the address the roster returned" }],
+  inputs: [
+    shareRow("shares held", of.held, "balanceOf(the stake token)"),
+    shareRow("all shares", of.all, "totalSupply()"),
+    { label: "stake token", value: stake, kind: "chain", note: "the address the roster returned" },
+  ],
   via: `${LANE} · balanceOf(the stake token) ÷ totalSupply() @ the pinned block`,
-  formula: "balanceOf(stake token) ÷ totalSupply()",
+  formula: "shares held ÷ all shares",
 });
 
 // ── Umbrella stake tokens ────────────────────────────────────────────────────
@@ -398,6 +447,7 @@ const aaveVaultBackedByProv_ = (c: AaveVaultCoords, stakeSymbol: string, stake: 
 /** `getMaxSlashableAssets()` — the contract's own figure, in native units. */
 const aaveUmbrellaMaxSlashableProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.maxSlashable,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("getMaxSlashableAssets()", c),
@@ -409,6 +459,7 @@ const aaveUmbrellaMaxSlashableProv_ = (c: AaveVaultCoords): Provenance => ({
 /** `asset.balanceOf(stakeToken)` beside the stored counter. */
 const aaveUmbrellaCustodyProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.custody,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(`${asset(c)}.balanceOf(the stake token)`, c),
@@ -420,6 +471,7 @@ const aaveUmbrellaCustodyProv_ = (c: AaveVaultCoords): Provenance => ({
 /** `owner()` on a stake token — the only address that can slash it. */
 const aaveUmbrellaOwnerProv_ = (c: AaveVaultCoords, owner: string): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.slasher,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("owner()", c),
@@ -431,6 +483,7 @@ const aaveUmbrellaOwnerProv_ = (c: AaveVaultCoords, owner: string): Provenance =
 /** One whole wrapper share in reserve units — the middle leg of the hop. */
 const aaveUmbrellaWrapperPriceProv_ = (c: AaveVaultCoords, wrapperSymbol: string, decimals: number): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.wrapperPrice,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(`${wrapperSymbol}.convertToAssets(10^${decimals})`, c),
@@ -445,6 +498,7 @@ const aaveUmbrellaWrapperPriceProv_ = (c: AaveVaultCoords, wrapperSymbol: string
  *  hangs off. */
 const aaveVaultHolderSharesProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_HOLDER_NOTES.shares,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("balanceOf(the holder)", c),
@@ -454,19 +508,22 @@ const aaveVaultHolderSharesProv_ = (c: AaveVaultCoords): Provenance => ({
 });
 
 /** The holder's fraction of supply — two slot reads, both named. */
-const aaveVaultHolderFractionProv_ = (c: AaveVaultCoords): Provenance => ({
+const aaveVaultHolderFractionProv_ = (c: AaveVaultCoords, of: ShareCounts): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_HOLDER_NOTES.fraction,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Share of the vault — this address's shares over all shares issued${atBlock(c)}, both read at that block. A ratio of two integers in the same units.`,
   contract: vaultContract(c),
   via: `${LANE} · balanceOf(holder) ÷ totalSupply() @ the pinned block`,
-  formula: "balanceOf(holder) ÷ totalSupply()",
+  formula: "shares held ÷ all shares",
+  inputs: [shareRow("shares held", of.held, "balanceOf(holder)"), shareRow("all shares", of.all, "totalSupply()")],
 });
 
 /** `getStakerCooldown(holder)` — the struct the contract holds. */
 const aaveVaultCooldownStateProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_HOLDER_NOTES.cooldown,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("getStakerCooldown(the holder)", c),
@@ -484,6 +541,7 @@ const aaveAttestedNameProv_ = (c: AaveVaultCoords, a: AttestedAddress): Provenan
   // commit, with no on-chain anchor of its own. Rung 2 IS a chain read — the
   // registry answered at the block beside it — and takes the chain's class.
   kind: a.via === "book" ? "offchain" : "chain",
+  words: VAULT_HOLDER_NOTES.addressName,
   pclass: a.via === "book" ? "offchain" : "state",
   source: { block: a.via === "book" ? undefined : c.blockNumber },
   verify:
@@ -517,11 +575,12 @@ const aaveAttestedNameProv_ = (c: AaveVaultCoords, a: AttestedAddress): Provenan
 /** The cross-link: this address is itself in the catalogue. */
 const aaveVaultCatalogueMemberProv_ = (c: AaveVaultCoords, what: string): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_NOTES.member,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `${what} is in this catalogue — its address came back from the static aToken factory's or Umbrella's list${atBlock(c)}. Membership is a chain fact: the test is whether a list Aave publishes returned the address, and the same read that decided which vaults this section lists decided this.`,
   via: `${LANE} · getStataTokens() + getStkTokens() @ the pinned block`,
-  formula: "address ∈ getStataTokens() ∪ getStkTokens() ∪ { GhoEthereum.SGHO }",
+  rule: "The address is in one of the lists Aave publishes",
 });
 
 /** The venue's own pages, cited under the lookup. NOT a chain read and not a
@@ -540,6 +599,7 @@ const aaveVaultCatalogueMemberProv_ = (c: AaveVaultCoords, what: string): Proven
  */
 export const aaveFirstPartySourcesProv = (count: number, fetchedOn: string): Provenance => ({
   kind: "offchain",
+  words: VAULT_NOTES.pages,
   pclass: "offchain",
   summary: `Aave's pages — ${count.toLocaleString("en-US")} pages the venue publishes about the three families this directory lists, each fetched and found on ${fetchedOn}; the aave.com/docs ones serve the same page as raw markdown on request. They are cited and not read: no figure on this site comes from them, and the claim made here is that Aave publishes them. No row in this section names an app: a holder here is the holder's wallet address.`,
   verify: {
@@ -612,6 +672,7 @@ const CENSUS_BALANCE_WHY: Record<CensusBalanceWhy, string> = {
  *  the census's figure at its block. */
 const aaveVaultCensusBalanceProv_ = (c: AaveVaultCoords, why: CensusBalanceWhy = "unread"): Provenance => ({
   kind: "chain",
+  words: why === "wallet" ? VAULT_HOLDER_NOTES.sharesCensus : VAULT_HOLDER_NOTES.sharesUnread,
   pclass: "state",
   source: { block: c.censusBlock },
   verify: recompute("balanceOf(the holder)", { ...c, blockNumber: c.censusBlock }),
@@ -625,6 +686,7 @@ const aaveVaultCensusBalanceProv_ = (c: AaveVaultCoords, why: CensusBalanceWhy =
  *  the vault, which the census wrote and the row keeps. */
 const aaveVaultStoredBalanceProv_ = (c: AaveVaultCoords, lastTransfer: number): Provenance => ({
   kind: "chain",
+  words: VAULT_HOLDER_NOTES.sharesStored,
   pclass: "state",
   source: { block: lastTransfer },
   verify: recompute("balanceOf(the holder)", { ...c, blockNumber: lastTransfer }),
@@ -635,14 +697,19 @@ const aaveVaultStoredBalanceProv_ = (c: AaveVaultCoords, lastTransfer: number): 
 
 /** The holder's share of the vault at the census block, as the census
  *  stored it (parts per million), for the wallet page. */
-const aaveVaultCensusFractionProv_ = (c: AaveVaultCoords): Provenance => ({
+const aaveVaultCensusFractionProv_ = (c: AaveVaultCoords, held: string): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_HOLDER_NOTES.fractionCensus,
   pclass: "state",
   source: { block: c.censusBlock },
   summary: `Share of the vault at the census block — this address's shares over all shares issued${atCensus(c)}, both read by the census and the ratio kept in parts per million.`,
   contract: vaultContract(c),
   via: `${censusLane(c)} · balanceOf(holder) ÷ totalSupply() @ the census block`,
-  formula: "balanceOf(holder) ÷ totalSupply()",
+  formula: "shares held ÷ all shares",
+  inputs: [
+    shareRow("shares held", held, "balanceOf(holder) at the census block"),
+    shareRow("all shares", "not kept", "the census keeps the ratio, and this page does not hold the total it read"),
+  ],
 });
 
 /* The transfer COUNT has no receipt builder here any more. It is stated on the
@@ -655,6 +722,7 @@ const aaveVaultCensusFractionProv_ = (c: AaveVaultCoords): Provenance => ({
 /** The first and last blocks this address appears in the vault's stream. */
 const aaveVaultPositionSeenProv_ = (c: AaveVaultCoords, which: "first" | "last", block: number): Provenance => ({
   kind: "chain-derived",
+  words: which === "first" ? VAULT_HOLDER_NOTES.firstSeen : VAULT_HOLDER_NOTES.lastSeen,
   pclass: "emitted",
   source: { block },
   verify: {
@@ -670,6 +738,7 @@ const aaveVaultPositionSeenProv_ = (c: AaveVaultCoords, which: "first" | "last",
  *  `aaveVaultHolderShapeProv`, made at the census block and kept. */
 const aaveVaultPositionShapeProv_ = (c: AaveVaultCoords, kind: string, codeSize: number | null): Provenance => ({
   kind: "chain",
+  words: VAULT_HOLDER_NOTES.kind,
   pclass: "state",
   source: { block: c.censusBlock },
   verify: {
@@ -685,12 +754,13 @@ const aaveVaultPositionShapeProv_ = (c: AaveVaultCoords, kind: string, codeSize:
  *  stated rather than resolved. */
 const aaveVaultPositionDivergenceProv_ = (c: AaveVaultCoords): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_HOLDER_NOTES.disagree,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Two readings, two blocks — the census read this address's balance${atCensus(c)} and this page read it again${atBlock(c)}, and the two disagree about whether anything is held. Each is true at its block; neither is stated alone, because showing one would let a reading at one block stand as a claim about another. What happened between them is in the address's timeline on the vault's page.`,
   contract: vaultContract(c),
   via: `${LANE} · balanceOf(holder) @ the pinned block, beside ${censusLane(c)}`,
-  formula: "balanceOf(holder) at the page's block, compared with balanceOf(holder) at the census block",
+  rule: "The balance at the page's block, compared with the balance at the census block",
 });
 
 // ── the one priced figure: value in USD at the census block (mig 206) ────────
@@ -716,9 +786,19 @@ const usdOf = (e8: string): string => {
   return `${e8.startsWith("-") ? "-" : ""}${Number(whole).toLocaleString("en-US")}.${frac}`;
 };
 
+/** A one-share or one-token conversion as a row prints it: raw where its decimals were not kept. */
+const unitText = (raw: string | null, decimals: number | null, unit: string): string =>
+  raw == null ? "not kept" : decimals == null ? `${raw} raw units` : `${formatUnitsExact(raw, decimals)} ${unit}`;
+
 /** The position's value in USD at the census block — the balance through the
  *  vault's own conversion and the named oracle, every input at one block. */
-const aaveVaultValueUsdProv_ = (c: AaveVaultCoords, v: VaultPositionValue, shareDecimals: number): Provenance => {
+const aaveVaultValueUsdProv_ = (
+  c: AaveVaultCoords,
+  v: VaultPositionValue,
+  shareDecimals: number,
+  /** The balance the census priced, in the share token's units. */
+  held: string,
+): Provenance => {
   const block = v.pricedBlock ?? c.censusBlock;
   const assetSym = v.assetSymbol ?? "the vault's asset";
   const hop =
@@ -727,6 +807,7 @@ const aaveVaultValueUsdProv_ = (c: AaveVaultCoords, v: VaultPositionValue, share
       : "";
   return {
     kind: "chain-derived",
+    words: v.underlyingUnitAssets != null ? VAULT_HOLDER_NOTES.worthThrough : VAULT_HOLDER_NOTES.worth,
     pclass: "oracle",
     source: { block },
     verify: {
@@ -736,7 +817,34 @@ const aaveVaultValueUsdProv_ = (c: AaveVaultCoords, v: VaultPositionValue, share
     summary: `Value in USD at the census block — this address's balance at block ${block ?? "the census block"}, converted through the vault's share price at that block (one whole share = ${v.shareUnitAssets ?? "?"} raw units of ${assetSym}), and priced by Aave V3's oracle on ${chainWord(c)}, which gave ${v.oraclePriceE8 != null ? usdOf(v.oraclePriceE8) : "?"} USD for ${v.pricedAsset ?? "the asset"} at the same block.${hop} The daily census computed it once with integer arithmetic and truncated it, and this page does not read it again, so it is what the holding was worth at that block and says nothing about now. The oracle is Aave's, the feed Aave liquidates against on this chain, and is not this vault's protocol's: it is named because which oracle is a choice, and the figure is only as true as that feed.`,
     contract: oracleContract(c, v),
     via: `${censusLane(c)} · balanceOf(holder) × convertToAssets(1 share) × IAaveOracle.getAssetPrice(asset) @ the census block`,
-    formula: `balanceOf(holder) ÷ 10^${shareDecimals} × convertToAssets(10^${shareDecimals}) ÷ 10^${v.assetDecimals ?? "assetDecimals"}${v.underlyingUnitAssets != null ? ` × ${v.underlyingUnitAssets} ÷ 10^${v.underlyingDecimals ?? "underlyingDecimals"}` : ""} × getAssetPrice(${v.pricedAsset ?? "asset"}) ÷ 1e8`,
+    formula:
+      v.underlyingUnitAssets != null
+        ? "shares held × share price × wrapper price × asset price"
+        : "shares held × share price × asset price",
+    inputs: [
+      shareRow("shares held", held, "balanceOf(holder) at the census block"),
+      shareRow(
+        "share price",
+        unitText(v.shareUnitAssets, v.assetDecimals, assetSym),
+        "convertToAssets(one whole share)",
+      ),
+      ...(v.underlyingUnitAssets != null
+        ? [
+            shareRow(
+              "wrapper price",
+              unitText(v.underlyingUnitAssets, v.underlyingDecimals, "of the asset beneath"),
+              `one whole ${assetSym}, converted through the wrapper`,
+            ),
+          ]
+        : []),
+      {
+        label: "asset price",
+        value: v.oraclePriceE8 != null ? `$${usdOf(v.oraclePriceE8)}` : "not kept",
+        kind: "chain",
+        pclass: "oracle",
+        note: `getAssetPrice(${v.pricedAsset ?? "the asset"})`,
+      },
+    ],
   };
 };
 

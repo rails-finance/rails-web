@@ -97,7 +97,7 @@ function supplyStat(ctx: CompoundV2Context, cSym: string, coords: CompoundV2Coor
     transition = {
       before: formatCompact(beforeN),
       beforeExact: formatExact(beforeN),
-      beforeProv: supplyBeforeProv(ctx.marketSymbol, cSym, coords),
+      beforeProv: supplyBeforeProv(ctx.marketSymbol, cSym, coords, ctx.raw),
       change: `${sign}${formatCompact(Math.abs(changeN))}`,
       changeExact: `${sign}${formatExact(Math.abs(changeN))}`,
       changeProv: supplyChangeProv(ctx.marketSymbol, cSym, coords, {

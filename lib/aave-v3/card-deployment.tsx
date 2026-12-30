@@ -37,6 +37,7 @@ import {
 import { aaveV3UsdReceipt, aaveV3LiqPriceReceipt, type AaveV3UsdRows } from "./usd-receipt";
 import { aaveV3IndexBalanceNote } from "./price-notes";
 import { allDigits } from "@/lib/shared/leg-rows";
+import { AAVE_POSITION_NOTES as POSITION } from "@/lib/aave-family/receipt-notes";
 
 export interface AaveV3CardDeployment {
   /** The session the wallet pill filters and bookmarks under. */
@@ -109,6 +110,7 @@ function usdReceipts(o: {
     usd: (what, side, rows, market) =>
       aaveV3UsdReceipt({
         what: `${what} in USD`,
+        words: side === "supply" ? POSITION.suppliedUsd : POSITION.owedUsd,
         rows,
         oracle: o.oracleOf(market),
         amountNote: (sym) => o.amountNote(side, sym, rows.balanceBlock),
@@ -118,6 +120,7 @@ function usdReceipts(o: {
     interestCaption: (side, rows, market) =>
       aaveV3UsdReceipt({
         what: INTEREST_WHAT[side],
+        words: side === "supply" ? POSITION.interestEarned : POSITION.interestCharged,
         rows,
         oracle: o.oracleOf(market),
         amountNote: INTEREST_NOTE[side],
@@ -173,6 +176,7 @@ const at = (block?: number): string => (block != null ? ` at block ${block.toLoc
 const liqDropProv = (hf: number, pool: { name: string; address: string }): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: POSITION.liquidationDrop,
   summary:
     "Drop to liquidation — how far the dollar value of all the collateral can fall, the debt standing still, before the health factor reaches 1 and the position can be liquidated.",
   contract: pool,

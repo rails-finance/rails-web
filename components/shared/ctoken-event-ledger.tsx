@@ -16,6 +16,8 @@
 // `CTokenLedgerContext`. Until the flows model lands the cells stand as
 // placeholder rows.
 
+import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import { balanceNote, sideWorthNote } from "@/lib/shared/event-notes";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { lazyProv, sideBalancesProv } from "@/lib/shared/flows-timeline-provenance";
 import { changeRows } from "@/lib/shared/leg-rows";
@@ -99,8 +101,9 @@ function heldProv(
   return lazyProv(
     {
       kind: "chain-derived",
+      words: sideWorthNote(side === "collateral" ? "supply" : "debt", before ? "before" : "after", "transaction"),
       summary: `${side === "collateral" ? "Collateral" : "Debt"} ${before ? "before" : "after"} ${at}. What the account ${what} ${before ? "just before the transaction ran" : "once the transaction had run"}, in USD: each market's ${words ? words.held[side] : side === "collateral" ? `supply (${receipt}s × the exchange rate)` : "debt (accountBorrows)"} as its rows recorded it, a market the transaction left alone grown by its interest since its last event, each at ${brand}'s oracle price of its latest priced event.`,
-      formula: balances.length > 1 ? "Σ amount × price" : "amount × price",
+      rule: balances.length > 1 ? "each amount × its price, added up" : "the amount × its price",
     },
     `${side}:${at}:${before}:${balances.map((b) => (before ? b.before : b.amount)).join()}`,
     () => sideBalancesProv("", at, balances, before ? "before" : "after").inputs ?? [],
@@ -133,6 +136,12 @@ function tokenProv(
 ): Provenance {
   return {
     kind: "chain-derived",
+    words: balanceNote(
+      side === "collateral" ? "supply" : "debt",
+      before ? "before" : "after",
+      "transaction",
+      "account",
+    ),
     summary: `${symbol} ${side === "collateral" ? "supplied" : "owed"} ${before ? "before" : "after"} ${at}. ${before ? "Just before the transaction ran" : "Once the transaction had run"}: the market's ${words ? words.token[side] : side === "collateral" ? `supply (the ${receipt} balance × the exchange rate at the block)` : "debt (the emitted accountBorrows, and that less the act before it)"} as the row states it.`,
   };
 }
@@ -303,6 +312,7 @@ function sideFigures(
               text: `${a.amount >= a.before ? "+" : "−"}${fmt(Math.abs(a.amount - a.before))}`,
               info: {
                 kind: "chain-derived",
+                words: AAVE_EVENT_NOTES.acrossTransaction,
                 summary: `${a.symbol} ${side === "collateral" ? "supply" : "debt"} change at ${at}. The balance after the transaction less the balance before it.`,
                 formula: "after − before",
                 inputs: changeRows({ after: String(a.amount), before: String(a.before) }, a.symbol),

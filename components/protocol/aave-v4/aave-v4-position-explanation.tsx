@@ -38,7 +38,7 @@ import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidatio
 import {
   healthFactorProv,
   liqRatioProv,
-  LIQ_PRICE_PROV,
+  liqPriceProv,
   liqDropProv,
   COLL_USD_PROV,
   SUPPLY_USD_PROV,
@@ -189,7 +189,14 @@ function openBullets(
           drop,
           liq_ratio: (
             <H>
-              <Prov info={liqRatioProv(aaveV4DisplaySymbol(single.symbol), debtSym)}>
+              <Prov
+                info={liqRatioProv(
+                  aaveV4DisplaySymbol(single.symbol),
+                  debtSym,
+                  single.against.ratio,
+                  spoke.healthFactor,
+                )}
+              >
                 {single.against.liqRatio.toLocaleString("en-US", { maximumFractionDigits: 4 })} {debtSym}
               </Prov>
             </H>
@@ -205,7 +212,9 @@ function openBullets(
           drop,
           liq_price: (
             <H>
-              <Prov info={LIQ_PRICE_PROV}>{fmtLiqPrice(single.liqPrice)}</Prov>
+              <Prov info={liqPriceProv(aaveV4DisplaySymbol(single.symbol), single.currentPrice, spoke.healthFactor)}>
+                {fmtLiqPrice(single.liqPrice)}
+              </Prov>
             </H>
           ),
         }),

@@ -9,6 +9,7 @@ import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { AAVE_V3_MARKETS } from "@/lib/aave-v3/asset-catalog";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { serverReadVia } from "@/lib/shared/server-head-read";
+import { ACCOUNT_WORDS, AAVE_POSITION_NOTES as POSITION } from "@/lib/aave-family/receipt-notes";
 
 /** A state read's proof: the reader makes the same call against any node. No third-party
  *  deep link (explorers only read current head). */
@@ -73,6 +74,7 @@ export function accountDataProv(
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: ACCOUNT_WORDS[field],
     summary: `${what} — the figure the Pool gives for this wallet when it is asked for the position's state at the latest block. The Pool values every reserve at the price its oracle reports and weighs each one by that value, which is the arithmetic it liquidates by.${scale ? ` ${scale}` : ""}`,
     contract: poolContractFor(pool),
     via,
@@ -92,6 +94,7 @@ export function reserveDataProv(what: string, field: string, asset: string | und
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: field === "currentVariableBorrowRate" ? POSITION.borrowRate : undefined,
     summary: `${what}${asset ? ` for ${asset}` : ""} — the figure the Pool gives for this whole reserve at the latest block. It belongs to the reserve and to every account in it: how much of the reserve has been borrowed sets it, and no account picks it.${RAY_FIELDS.has(field) ? ` ${RAY_SENTENCE}` : ""}`,
     contract: poolContractFor(pool),
     via: `GET ${laneRoute(pool)} · getReserveData @ head · ${field}`,
@@ -108,6 +111,7 @@ export function avgBorrowRateProv(pool: V3PoolLane, legs: readonly WeightedLeg[]
     kind: "chain-derived",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: POSITION.averageRate,
     summary:
       "Average variable borrow rate across the borrowed reserves — each reserve's rate at the latest block, weighted by what this position's debt in that reserve is worth at the price the Pool's oracle reports. One figure for a debt side spread over several reserves. " +
       RAY_SENTENCE,
@@ -128,6 +132,7 @@ export function userEmodeProv(label: string, pool: V3PoolLane): Provenance {
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
+    words: POSITION.efficiencyMode,
     summary: `E-Mode ${label} — the E-Mode category this wallet has chosen, as the Pool gives it at the latest block. A reserve in the category is borrowed against at the category's loan-to-value and liquidation threshold, in place of the ones set on the reserve.`,
     contract: poolContractFor(pool),
     via: `GET ${laneRoute(pool)} · Pool.getUserEMode @ head · category label`,

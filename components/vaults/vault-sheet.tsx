@@ -264,7 +264,7 @@ export function vaultSheet({
       label: SHEET_WORDS.before,
       amount: shares(
         sharesText(beforeBal),
-        prov.balanceBefore ? prov.balanceBefore(coords) : prov.balanceAfter(coords),
+        prov.balanceBefore ? prov.balanceBefore(coords, event) : prov.balanceAfter(coords),
         beforeBal.toString(),
       ),
       tip: TIPS.beforeShares,

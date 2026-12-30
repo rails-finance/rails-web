@@ -304,7 +304,7 @@ export function CompoundFirstView({
     [flows, served],
   );
   const v = last ? { ...served, peak: last.peak } : served;
-  const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
+  const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null, peaksFrom: last?.from });
   const life = useMemo(() => compoundLifeOf(flows), [flows]);
   const reading = flows.read === "reading" && life == null;
   const unread = life == null && (flows.read === "failed" || flows.read === "withheld");

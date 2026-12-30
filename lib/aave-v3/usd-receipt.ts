@@ -5,11 +5,12 @@
 // decimals were not read, draws no figure: a partial total is never asserted.
 // Pure, so scripts/test/aave-v3-usd-receipt.test.mjs asserts the arithmetic.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { readRowsNote, type ReserveRead } from "@/lib/aave-family/reserve-read";
 import { holderUsdReceipt, shownPrice, priceText } from "@/lib/shared/holder-usd-receipt";
 import { aaveV3PriceNote, aaveV3BlocksNote, AAVE_V3_FACE_NOTE, type AaveV3Face } from "./price-notes";
 import { numberText } from "@/lib/utils/format";
+import { AAVE_POSITION_NOTES as POSITION } from "@/lib/aave-family/receipt-notes";
 
 export interface AaveV3UsdReserve {
   symbol: string;
@@ -48,6 +49,8 @@ export function aaveV3UsdReceipt(o: {
   oracle: { name: string; address?: string };
   /** Where each amount comes from, in a phrase. */
   amountNote: (symbol: string) => string;
+  /** The figure in words (lib/aave-family/receipt-notes.ts). */
+  words?: ReceiptNote;
   /** One more sentence for the summary, before the blocks and the face. */
   note?: string;
   via: string;
@@ -85,7 +88,7 @@ export function aaveV3UsdReceipt(o: {
     via: live.some((x) => x.read) ? "balance × IAaveOracle getAssetPrice" : o.via,
     caveat: caveat || undefined,
   });
-  return { prov: { ...prov, contract: o.oracle }, usd };
+  return { prov: { ...prov, ...(o.words ? { words: o.words } : {}), contract: o.oracle }, usd };
 }
 
 /** The figure alone: the sum of the shown products, or null. */
@@ -115,6 +118,7 @@ export function aaveV3LiqPriceReceipt(o: {
     prov: {
       kind: "chain-derived",
       pclass: "state",
+      words: POSITION.liquidationPrice,
       summary: `Liquidation price for the ${o.symbol} collateral — the ${o.symbol} price at which this position becomes liquidatable: the oracle's price divided by the health factor, as the rows show them. ${o.symbol} carries at least 99.5% of the priced collateral, so it anchors the read, and the figure holds while the debt's dollar value stands still.`,
       contract: o.oracle,
       via: "IAaveOracle getAssetPrice ÷ Pool getUserAccountData health factor",

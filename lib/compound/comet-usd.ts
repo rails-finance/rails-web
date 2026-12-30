@@ -6,6 +6,7 @@
 // figure the sum of its products; a side holding an unpriced asset draws no
 // figure and names it. Pure, so scripts/test/compound-v3-usd.test.mjs asserts it.
 
+import { COMET_POSITION_NOTES } from "@/lib/compound/receipt-notes";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import type { Provenance } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
@@ -87,6 +88,7 @@ const blockText = (b: number) => `block ${b.toLocaleString("en-US")}`;
  *  replay of the account's events, which names no block. */
 export function compoundSideUsd(o: {
   what: string;
+  side: "supply" | "debt";
   view: CometUsdView;
   legs: readonly { symbol: string; address: string; amount: number; decimalsUnread?: boolean }[];
   balance: { source: "chain"; block: number | null } | { source: "replay" };
@@ -131,11 +133,15 @@ export function compoundSideUsd(o: {
       : bb != null && pb != null && bb !== pb
         ? `The balances stand at ${blockText(bb)} and the prices at ${blockText(pb)}.`
         : undefined;
-  return holderUsdReceipt({
+  const { prov, usd } = holderUsdReceipt({
     what: o.what,
     legs,
     block: pb,
     via: `each asset × ${o.view.marketLabel}'s getPrice, as shown, summed`,
     caveat,
   });
+  return {
+    usd,
+    prov: { ...prov, words: o.side === "supply" ? COMET_POSITION_NOTES.suppliedUsd : COMET_POSITION_NOTES.owedUsd },
+  };
 }

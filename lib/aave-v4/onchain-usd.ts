@@ -6,6 +6,7 @@
 // balance read and the oracle read stand at different blocks, the receipt
 // names both.
 
+import { V4_POSITION_NOTES } from "@/lib/aave-v4/receipt-notes";
 import { scaleChainBalance, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import type { OracleRead } from "@/lib/aave-v4/use-oracle-prices";
 import { aaveV4UsdReceipt, type AaveV4UsdResult, type AaveV4UsdRow } from "@/lib/aave-v4/usd-receipt";
@@ -68,6 +69,7 @@ export function computeOnchainUsd(
       return rows.length > 0 ? { prov: null, usd: null, missing: rows.map((r) => r.symbol), state: "failed" } : null;
     return aaveV4UsdReceipt({
       what: WHAT[s],
+      words: s === "collateral" ? V4_POSITION_NOTES.collateralWorth : V4_POSITION_NOTES.worth,
       rows,
       face: faceOf(s, rows.length),
       via: "spoke-position chain read × the oracle map (/api/oracle/aave-v4)",

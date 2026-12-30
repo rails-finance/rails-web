@@ -139,6 +139,7 @@ export function compoundEchoFor(
         info: absorbKeptProv(coords, {
           seizedUsd: formatUsdValue(seizedUsd),
           creditedUsd: formatUsdValue(creditedUsd),
+          short: seizedUsd < creditedUsd,
         }),
         value: formatUsdValue(Math.abs(seizedUsd - creditedUsd)),
       };

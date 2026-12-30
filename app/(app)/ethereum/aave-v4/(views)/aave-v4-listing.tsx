@@ -19,6 +19,7 @@
 // inline asset-universe/prune effects are all gone — the shared driver + the two
 // seams replace them.
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AAVE_V4_POSITIONS_TABLE } from "@/components/protocol/aave-v4/positions-table";
 import { useWalletContext } from "@/components/nav/wallet-context";
@@ -109,38 +110,41 @@ export function AaveV4Listing({
   );
 
   return (
-    <ChainTruthListingPage<AaveV4SpokePositionRow, AaveV4ListFilters, AaveV4AssetUniverseEntry[]>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="Aave V4 Positions"
-      noun="positions"
-      countLine={aaveV4CountLine}
-      basePath="/ethereum/aave-v4"
-      defaults={AAVE_V4_LIST_DEFAULTS}
-      sortOptions={AAVE_V4_SORT_OPTIONS}
-      searchPlaceholder="Wallet address or ENS"
-      table={AAVE_V4_POSITIONS_TABLE}
-      hrefFor={(row) =>
-        `/ethereum/aave-v4/spoke/${slugifySpoke(row.spokeName) ?? encodeURIComponent(row.spokeName)}/${row.wallet}`
-      }
-      keyFor={(row) => `${row.wallet}:${row.spoke}`}
-      strategy={serverStrategy<AaveV4SpokePositionRow, AaveV4ListFilters, AaveV4AssetUniverseEntry[]>({
-        dimensions: (filters, universe) => aaveV4ListDimensions(filters, universe),
-        useExternalState: useAaveV4AssetUniverse,
-        reconcile: reconcileAaveV4Assets,
-        itemsPerPage: POSITIONS_TABLE_ROWS,
-        fetchPage: (filters, page) => fetchAaveV4Page(filters, page),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: countAaveV4,
-      })}
-      onFilters={onFilters}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialNote={initialNote}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<AaveV4SpokePositionRow, AaveV4ListFilters, AaveV4AssetUniverseEntry[]>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="Aave V4 Positions"
+        noun="positions"
+        countLine={aaveV4CountLine}
+        basePath="/ethereum/aave-v4"
+        defaults={AAVE_V4_LIST_DEFAULTS}
+        sortOptions={AAVE_V4_SORT_OPTIONS}
+        searchPlaceholder="Wallet address or ENS"
+        table={AAVE_V4_POSITIONS_TABLE}
+        hrefFor={(row) =>
+          `/ethereum/aave-v4/spoke/${slugifySpoke(row.spokeName) ?? encodeURIComponent(row.spokeName)}/${row.wallet}`
+        }
+        keyFor={(row) => `${row.wallet}:${row.spoke}`}
+        strategy={serverStrategy<AaveV4SpokePositionRow, AaveV4ListFilters, AaveV4AssetUniverseEntry[]>({
+          dimensions: (filters, universe) => aaveV4ListDimensions(filters, universe),
+          useExternalState: useAaveV4AssetUniverse,
+          reconcile: reconcileAaveV4Assets,
+          itemsPerPage: POSITIONS_TABLE_ROWS,
+          fetchPage: (filters, page) => fetchAaveV4Page(filters, page),
+          // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
+          countDraft: countAaveV4,
+        })}
+        onFilters={onFilters}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialNote={initialNote}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

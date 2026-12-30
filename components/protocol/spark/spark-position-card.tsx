@@ -34,7 +34,7 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
 import { TokenAmountNotLoaded, loadedMarks } from "@/components/shared/not-loaded";
-import { peakSince } from "@/lib/aave-family/last-life";
+import { peakSince } from "@/lib/shared/peak-since";
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset, splitSupplied } from "@/lib/shared/main-asset";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";

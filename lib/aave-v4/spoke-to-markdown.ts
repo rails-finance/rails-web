@@ -200,10 +200,10 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
     r == null ? "none" : r.prov == null ? aaveV4NoFigureLine(r) : usd(r.usd);
   if (!drawn) {
     lines.push(
-      `- **Peak supply:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, card.peakSupply, card.peakSupplyUnpriced, card.peakSupplyWithheld))}`,
+      `- **Peak supply:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, "supply", card.peakSupply, card.peakSupplyUnpriced, card.peakSupplyWithheld))}`,
     );
     lines.push(
-      `- **Peak debt:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld))}`,
+      `- **Peak debt:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, "debt", card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld))}`,
     );
   }
   const opened = args.events[0]?.timestamp;

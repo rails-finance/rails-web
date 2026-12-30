@@ -173,7 +173,7 @@ function supplyStat(ctx: MoonwellContext, mSym: string, coords: MoonwellCoords):
     transition = {
       before: formatCompact(beforeN),
       beforeExact: formatExactFromString(ctx.supplyBefore, beforeN),
-      beforeProv: supplyBeforeProv(ctx.marketSymbol, mSym, coords),
+      beforeProv: supplyBeforeProv(ctx.marketSymbol, mSym, coords, ctx.raw),
       change: `${sign}${formatCompact(Math.abs(changeN))}`,
       changeExact: `${sign}${changeStr != null ? formatExactFromString(changeStr.replace(/^-/, ""), Math.abs(changeN)) : formatExact(Math.abs(changeN))}`,
       changeProv: supplyChangeProv(ctx.marketSymbol, mSym, coords, {
@@ -186,7 +186,7 @@ function supplyStat(ctx: MoonwellContext, mSym: string, coords: MoonwellCoords):
     label: "Supplied",
     value: fmt(ctx.supplyAfter),
     symbol: ctx.marketSymbol,
-    prov: supplyAfterProv(ctx.marketSymbol, mSym, coords, ctx.raw?.supplyAfter),
+    prov: supplyAfterProv(ctx.marketSymbol, mSym, coords, ctx.raw),
     transition,
     ...(ctx.interestSincePrevious
       ? {

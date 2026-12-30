@@ -155,7 +155,7 @@ export const COMPOUND_SWEPT_VOCABULARY: CompoundTowerVocabulary = cometLogVocabu
 /** The Arbitrum lane: the logs from rails-server's per-wallet store, the
  *  lifetime figures waiting for its confirmation against the chain. */
 export const COMPOUND_ARBITRUM_VOCABULARY: CompoundTowerVocabulary = cometLogVocabulary({
-  via: "rails-server store of the Comets' logs (Etherscan's log index, checked against the chain)",
+  via: "the Comets' logs, indexed by Rails's server (Etherscan's log index, checked against the chain)",
   whole: "the store's history is confirmed against the chain from the first Comet's creation block",
   wholeAnd: "the store's history is confirmed against the chain",
 });

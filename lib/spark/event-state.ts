@@ -11,6 +11,7 @@ import {
   baseToUsd,
   findReserve,
   liquidationBasis,
+  type CallSums,
   stateEmptyAfter,
   wadToNumber,
   type AaveV3PositionState,
@@ -65,6 +66,8 @@ export interface SparkEventState {
    *  oracle prices of block N, which the call ran at (seized = repaid × bonus ÷
    *  price reproduces at these prices), beside the end-of-N−1 figure. */
   liqHfAtCall?: number | null;
+  /** What that factor divides, in dollars. */
+  liqSums?: CallSums;
   /** A liquidation: the loan-to-value on the same basis as `liqHfAtCall` —
    *  the debt before the call over the collateral before it, both at block N's
    *  prices — so the two before figures are read at one price. */
@@ -154,6 +157,8 @@ export function sparkEventState(
     const basis = liquidationBasis(here);
     out.liqHfAtCall = basis?.hf ?? null;
     out.liqLtvAtCall = basis?.ltv ?? null;
+    if (basis)
+      out.liqSums = { collateralUsd: basis.collateralUsd, backingUsd: basis.backingUsd, debtUsd: basis.debtUsd };
     if (basis?.priceMove) out.liqPriceMove = basis.priceMove;
   }
   return out;

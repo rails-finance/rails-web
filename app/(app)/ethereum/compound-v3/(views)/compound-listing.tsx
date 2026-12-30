@@ -4,6 +4,7 @@
 // server-driven strategy and hands them to the shared ChainTruthListingPage driver
 // with the SSR first-paint data from page.tsx.
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { compoundCountLine } from "@/lib/compound/listing-visibility";
 import { useCallback, useRef } from "react";
 import type { CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
@@ -46,32 +47,35 @@ export function CompoundListing({ initialItems, initialTotal, initialKey, initia
   );
 
   return (
-    <ChainTruthListingPage<CompoundPositionSummary, CompoundListFilters>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="Compound V3 Accounts"
-      noun="accounts"
-      countLine={compoundCountLine}
-      basePath="/ethereum/compound-v3"
-      defaults={COMPOUND_LIST_DEFAULTS}
-      sortOptions={COMPOUND_SORT_OPTIONS}
-      searchPlaceholder="Wallet address or ENS"
-      table={COMPOUND_POSITIONS_TABLE}
-      hrefFor={(p) => `/ethereum/compound-v3/${p.market}/${p.account}`}
-      keyFor={(p) => `${p.market}:${p.account}`}
-      strategy={serverStrategy<CompoundPositionSummary, CompoundListFilters>({
-        dimensions: compoundListDimensions(),
-        itemsPerPage: POSITIONS_TABLE_ROWS,
-        fetchPage: (filters, page) => fetchCompoundPage(filters, page),
-        countDraft: countCompound,
-      })}
-      onFilters={onFilters}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<CompoundPositionSummary, CompoundListFilters>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="Compound V3 Accounts"
+        noun="accounts"
+        countLine={compoundCountLine}
+        basePath="/ethereum/compound-v3"
+        defaults={COMPOUND_LIST_DEFAULTS}
+        sortOptions={COMPOUND_SORT_OPTIONS}
+        searchPlaceholder="Wallet address or ENS"
+        table={COMPOUND_POSITIONS_TABLE}
+        hrefFor={(p) => `/ethereum/compound-v3/${p.market}/${p.account}`}
+        keyFor={(p) => `${p.market}:${p.account}`}
+        strategy={serverStrategy<CompoundPositionSummary, CompoundListFilters>({
+          dimensions: compoundListDimensions(),
+          itemsPerPage: POSITIONS_TABLE_ROWS,
+          fetchPage: (filters, page) => fetchCompoundPage(filters, page),
+          countDraft: countCompound,
+        })}
+        onFilters={onFilters}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

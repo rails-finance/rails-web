@@ -23,7 +23,8 @@
 // (see `withFlagNote` below).
 
 import { isDustUsd } from "@/components/shared/dust-reserves";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
+import { allDigits } from "@/lib/shared/leg-rows";
 import type { AtBlockPricePill } from "@/components/shared/liquidation-forensics";
 import { formatUsdValue } from "@/lib/utils/format";
 import { v3Brand, v3Protocol } from "@/lib/aave-v3/protocol-name";
@@ -50,7 +51,9 @@ import {
   type AaveV3PositionState,
   type AaveV3PositionStateLeg,
   type AaveV3PositionStateReserve,
+  type CallSums,
 } from "@/lib/aave-v3/position-state";
+import { AAVE_ACCOUNT_NOTES } from "@/lib/aave-family/receipt-notes";
 
 type Side = "supply" | "debt";
 type When = "before" | "after";
@@ -209,6 +212,14 @@ export function statePricePills(
   });
 }
 
+const callRow = (label: string, usd: number | undefined, note: string): ProvInput => ({
+  label,
+  ...(usd != null ? { value: `$${allDigits(usd)}` } : {}),
+  kind: "chain-derived",
+  pclass: "oracle",
+  note,
+});
+
 /** The at-call health factor's receipt: the balances before the liquidation
  *  valued at the oracle prices of its block. `brand` names the oracle
  *  (SparkLend passes its own). */
@@ -216,15 +227,30 @@ export function hfAtCallProv(
   coords: V3Coords,
   hf: number,
   endOfPrevious: number | null,
+  sums: CallSums | undefined,
   brand: string = v3Brand(v3Protocol(coords.pool)),
 ): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
+    words: AAVE_ACCOUNT_NOTES.healthAtCall,
     summary: `Health factor at the moment of the liquidation. The position's balances before the call, valued at the ${brand} oracle's prices in the liquidation's block, each collateral counted up to its liquidation threshold, divided by the debt. The liquidation ran at these prices.${endOfPrevious != null ? ` At the end of the block before, at that block's prices, the factor was ${hfLabelV3(endOfPrevious)}.` : ""}`,
     contract: coords.pool ? { name: coords.pool.name, address: coords.pool.address } : undefined,
     via: `Σ collateral before × price at block ${coords.blockNumber ?? "N"} × threshold ÷ Σ debt before × price = ${hf.toFixed(6)}`,
     formula: "collateral × threshold ÷ debt",
+    inputs: [
+      callRow("collateral", sums?.collateralUsd, "each collateral balance before the call × its price"),
+      {
+        label: "threshold",
+        ...(sums && sums.collateralUsd > 0
+          ? { value: `${allDigits((sums.backingUsd / sums.collateralUsd) * 100)}%` }
+          : {}),
+        kind: "chain-derived",
+        pclass: "state",
+        note: "each asset's liquidation threshold, averaged by what its balance was worth",
+      },
+      callRow("debt", sums?.debtUsd, "each debt before the call × its price"),
+    ],
   };
 }
 
@@ -233,15 +259,21 @@ export function ltvAtCallProv(
   coords: V3Coords,
   ltv: number,
   endOfPrevious: number | null,
+  sums: CallSums | undefined,
   brand: string = v3Brand(v3Protocol(coords.pool)),
 ): Provenance {
   return {
     kind: "chain-derived",
     pclass: "oracle",
+    words: AAVE_ACCOUNT_NOTES.ltvAtCall,
     summary: `Loan-to-value at the moment of the liquidation. The position's debt before the call divided by its collateral before the call, both valued at the ${brand} oracle's prices in the liquidation's block.${endOfPrevious != null ? ` At the end of the block before, at that block's prices, it was ${(endOfPrevious * 100).toFixed(2)}%.` : ""}`,
     contract: coords.pool ? { name: coords.pool.name, address: coords.pool.address } : undefined,
     via: `Σ debt before × price at block ${coords.blockNumber ?? "N"} ÷ Σ collateral before × price = ${(ltv * 100).toFixed(2)}%`,
     formula: "debt ÷ collateral",
+    inputs: [
+      callRow("debt", sums?.debtUsd, "each debt before the call × its price"),
+      callRow("collateral", sums?.collateralUsd, "each collateral balance before the call × its price"),
+    ],
   };
 }
 
