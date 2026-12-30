@@ -30,7 +30,7 @@ async function open(on, { width, pane, notice = false }) {
  *  is the thing pressed. */
 const met = (page) =>
   page.evaluate(() => {
-    const line = document.querySelector("[data-timeline-wait]");
+    const line = document.querySelector("[data-wait-room]");
     const box = line.getBoundingClientRect();
     const others = [
       ...document.querySelectorAll("button, a, input, #notice, [data-event-id], [data-spine-list]"),
@@ -78,7 +78,7 @@ for (const pane of [true, false])
             await page.evaluate(
               ([w, px]) => {
                 window.t.wait(w);
-                document.querySelector("[data-timeline-wait]").style.width = px ? `${px}px` : "";
+                document.querySelector("[data-wait-room]").style.width = px ? `${px}px` : "";
               },
               [wait, wide],
             );
@@ -88,7 +88,7 @@ for (const pane of [true, false])
             if (!wide) assert.equal(await cardTop(page), moved, `${wait.why}: the rows stand`);
           }
           await page.evaluate((w) => {
-            document.querySelector("[data-timeline-wait]").style.width = "";
+            document.querySelector("[data-wait-room]").style.width = "";
             window.t.wait(w);
           }, SLOW);
           await page.locator("[data-timeline-wait] button").click();
@@ -98,7 +98,7 @@ for (const pane of [true, false])
           assert.equal(await cardTop(page), moved);
           assert.equal(await page.locator("[data-timeline-wait] button").count(), 0);
           await page.evaluate(() => window.t.filter("borrow"));
-          assert.equal(await page.locator("[data-timeline-wait]").count(), 0);
+          assert.equal(await page.locator("[data-wait-room]").count(), 0);
           await ctx.close();
         }
       },
@@ -218,11 +218,137 @@ for (const [name, on] of [
     const was = await listTop(page);
     await page.evaluate(() => window.t.filter("supply"));
     await page.waitForTimeout(400);
-    assert.equal(await page.locator("[data-timeline-wait]").count(), 0);
+    assert.equal(await page.locator("[data-wait-room]").count(), 0);
     assert.ok(Math.abs((await listTop(page)) - was) <= 1, `${was} to ${await listTop(page)}`);
     // The first filter again, with nothing waited for.
     await page.evaluate(() => window.t.filter("supply"));
     await page.waitForTimeout(100);
-    assert.equal(await page.locator("[data-timeline-wait]").count(), 0);
+    assert.equal(await page.locator("[data-wait-room]").count(), 0);
     await ctx.close();
   });
+
+for (const width of [390, 1280])
+  for (const eventPage of [false, true])
+    test(
+      `an event's own page keeps the wait's room once the event lands at ${width}${eventPage ? ", in page mode" : ""}`,
+      { skip: !browser },
+      async () => {
+        const { page, ctx } = await openPage(browser, { html, js, viewport: { width, height: 900 } });
+        await page.evaluate((mode) => window.t.mountPinned(mode), eventPage);
+        await page.waitForTimeout(300);
+        assert.equal(await page.locator("[data-wait-room]").count(), 0);
+        await page.evaluate((w) => window.t.eventWait(w), SLOW);
+        const under = () =>
+          page.evaluate(() => {
+            const room = document.querySelector("[data-wait-room]");
+            return [
+              room.nextElementSibling.getBoundingClientRect().top,
+              room.nextElementSibling.getBoundingClientRect().top - room.getBoundingClientRect().bottom,
+            ];
+          });
+        const [top, gap] = await under();
+        assert.equal(gap, 12);
+        assert.equal(await page.locator("[data-timeline-wait]").count(), 1);
+        await page.evaluate(() => {
+          window.t.eventWait(null);
+          window.t.landPinned();
+        });
+        await page.waitForSelector('[data-event-id="e20"]');
+        assert.equal(await page.locator("[data-timeline-wait]").count(), 0);
+        assert.equal((await under())[0], top);
+        assert.ok(Math.abs((await cardTop(page, "e20")) - top) < 1);
+        await ctx.close();
+      },
+    );
+
+test("typing, and a wheel over a scroller of its own, are no scroll of the page", { skip: !browser }, async () => {
+  const { page, ctx } = await open(browser, { width: 390, pane: false });
+  await page.evaluate(() => {
+    const own = Object.assign(document.createElement("div"), { id: "own", innerHTML: "<p style='height:2000px'>x" });
+    own.style.cssText = "height:100px;overflow-y:auto;overscroll-behavior:contain";
+    document.body.prepend(own, Object.assign(document.createElement("input"), { id: "typed" }));
+  });
+  await page.locator("#typed").focus();
+  await page.keyboard.type("a b");
+  await page.evaluate(() => window.scrollTo(0, 40));
+  await page.waitForTimeout(200);
+  let was = await listTop(page);
+  await page.evaluate((w) => window.t.wait(w), SLOW);
+  assert.ok((await listTop(page)) > was + 10, "after typing the rows make room");
+  await page.evaluate(() => {
+    window.t.wait(null);
+    window.t.filter("supply");
+  });
+  await page.locator("#own").hover();
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.scrollTo(0, 60));
+  await page.waitForTimeout(200);
+  was = await listTop(page);
+  await page.evaluate((w) => window.t.wait(w), SLOW);
+  assert.ok((await listTop(page)) > was + 10, "after the wheel the rows make room");
+  // The page scrolling by itself soon after the same wheel.
+  await page.evaluate(() => {
+    window.t.wait(null);
+    window.t.filter("borrow");
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator("#own").hover();
+  const held = await page.evaluate(() => document.querySelector("#own").scrollTop);
+  await page.mouse.wheel(0, 100);
+  await page.waitForFunction((top) => document.querySelector("#own").scrollTop > top, held);
+  await page.evaluate(() => window.scrollTo(0, 80));
+  await page.waitForTimeout(100);
+  was = await listTop(page);
+  await page.evaluate((w) => window.t.wait(w), SLOW);
+  assert.ok((await listTop(page)) > was + 10, "a wheel inside the scroller reaches for no page scroll");
+  // The keyboard's own scroll.
+  await page.evaluate(() => {
+    window.t.wait(null);
+    window.t.filter("supply");
+    document.querySelector("button").focus({ preventScroll: true });
+  });
+  await page.keyboard.press("PageDown");
+  await page.waitForTimeout(500);
+  was = await listTop(page);
+  await page.evaluate((w) => window.t.wait(w), SLOW);
+  assert.ok(Math.abs((await listTop(page)) - was) <= 1, "after PageDown they stand");
+  await ctx.close();
+});
+
+test("a page opened part-way down its rows keeps them as the first wait begins", { skip: !browser }, async () => {
+  const { page, ctx } = await openPage(browser, { html, js, viewport: { width: 390, height: 900 } });
+  await page.evaluate(() => window.t.mount(false, false));
+  await page.waitForSelector("[data-event-id]");
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await page.waitForTimeout(300);
+  const was = await listTop(page);
+  assert.ok(was < 0);
+  await page.evaluate((id) => window.t.land(id), `0x${"ab".repeat(32)}`);
+  await page.waitForTimeout(100);
+  const landed = await listTop(page);
+  await page.evaluate((w) => window.t.eventWait(w), SLOW);
+  assert.ok(Math.abs((await listTop(page)) - landed) <= 1);
+  await ctx.close();
+});
+
+test("a filter that comes back before any press leaves the page as it opened", { skip: !browser }, async () => {
+  for (const press of [false, true]) {
+    const { page, ctx } = await openPage(browser, { html, js, viewport: { width: 390, height: 900 } });
+    await page.evaluate(() => window.t.mount(false, false));
+    await page.waitForSelector("[data-event-id]");
+    // The browser's own hold on what is in view, off: WebKit has none.
+    await page.addStyleTag({ content: "* { overflow-anchor: none; }" });
+    if (press) await page.keyboard.press("Shift");
+    await page.evaluate(() => window.t.filter("borrow"));
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await page.waitForTimeout(300);
+    const was = await listTop(page);
+    assert.ok(was < 0);
+    await page.evaluate((w) => window.t.wait(w), SLOW);
+    const moved = (await listTop(page)) - was;
+    if (press) assert.ok(moved > 10, "a filter the reader chose makes room");
+    else assert.ok(Math.abs(moved) <= 1, `the rows stand, moved ${moved}`);
+    await ctx.close();
+  }
+});

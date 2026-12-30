@@ -167,7 +167,7 @@ import { folderEnds, GROUP_SHEET_MOST } from "@/lib/shared/group-ends";
 import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
-import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
+import { countsPassing, filteredEventCount } from "@/lib/shared/timeline-folder-filter";
 import { allDaysWords, matchDays, sameDays, wholeGroup } from "@/lib/shared/match-days";
 import { FilterPillChip, PILL_NEUTRAL, PILL_SET_TONE } from "@/components/shared/filter-bar/filter-pill";
 import {
@@ -1384,6 +1384,8 @@ function ChainTruthTimelineBody({
   // The rows drawn change as the page scrolls, which the timeline is not drawn
   // again for: the count is written to its root.
   const rootRef = useRef<HTMLDivElement>(null);
+  /** The list's rows, under the lines that say what is still being read. */
+  const listRows = useRef<HTMLDivElement>(null);
   const markDrawn = useCallback(
     (n: number) => rootRef.current?.setAttribute("data-timeline-rows-drawn", String(n)),
     [],
@@ -1512,13 +1514,9 @@ function ChainTruthTimelineBody({
   const countDraft = useCallback(
     (view: TimelineAxesView) => {
       if (countsOver) {
-        const { hiddenActions, hiddenAssets } = view;
         return countsOver(tl.dateRange).then((table) => {
           if (!table) throw new Error("no counts of the whole history");
-          const count = table
-            .filter((c) => !hiddenActions.has(c.action) && c.assets.some((a) => !hiddenAssets.has(a)))
-            .reduce((n, c) => n + (tl.dateRange ? c.inSpan : c.count), 0);
-          return { count, floor: false };
+          return { count: countsPassing(table, view, tl.dateRange != null), floor: false };
         });
       }
       const d = tl.draftView(view);
@@ -3307,14 +3305,29 @@ function ChainTruthTimelineBody({
   // — a pinned page has nothing in common with it: no toolbar (nothing to
   // filter), no runs (the spec is bypassed), no window.
   if (pinnedId) {
+    // Over the card as over its skeleton: the room stands once the event lands.
     const pinnedWaits = (
       <ListWait
         wait={pinWait && stillOut(pinWait) ? pinWait : null}
         ask={() => placed?.pressEvent(pinnedId)}
         asked={pinnedId}
+        event
+        notice={
+          pinnedEvent || pinnedPending ? null : pinFailed || pinnedRead === "failed" ? (
+            <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
+          ) : (
+            <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
+          )
+        }
       >
         This event is not read yet.
       </ListWait>
+    );
+    const pinnedAt = (card: ReactNode) => (
+      <div className="space-y-3">
+        {pinnedWaits}
+        {card ?? (pinnedPending && <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />)}
+      </div>
     );
     // Force the card open on its very first mount by writing card-open-store
     // during RENDER, before it — not in an effect: effects fire bottom-up
@@ -3326,17 +3339,7 @@ function ChainTruthTimelineBody({
     if (pinnedEvent && persistKeyPrefix) setCardOpen(`${persistKeyPrefix}:${pinnedEvent.id}`, true);
     const viewInTimelineHref = `${positionPath}?at=${encodeURIComponent(pinnedId)}${subjectQuery ? `&${subjectQuery}` : ""}`;
     if (eventPage) {
-      if (!pinnedEvent)
-        return pinnedPending ? (
-          <>
-            {pinnedWaits}
-            <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
-          </>
-        ) : pinFailed || pinnedRead === "failed" ? (
-          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
-        ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
-        );
+      if (!pinnedEvent) return pinnedAt(null);
       // The event page: the card in page mode beside the shared column, its
       // neighbours the served rows numbered either side of it.
       const chrono = [...tl.sortedEvents].sort((a, b) => tl.eventNumberOf(a) - tl.eventNumberOf(b));
@@ -3363,7 +3366,7 @@ function ChainTruthTimelineBody({
           />
         ),
       };
-      return (
+      return pinnedAt(
         <EventDateContext.Provider
           value={`${shortDate(pinnedEvent.timestamp)} ${shortDateYear(pinnedEvent.timestamp)}`}
         >
@@ -3376,7 +3379,7 @@ function ChainTruthTimelineBody({
               </div>
             </EventPageContext.Provider>
           </EventShareProvider>
-        </EventDateContext.Provider>
+        </EventDateContext.Provider>,
       );
     }
     return (
@@ -3387,27 +3390,20 @@ function ChainTruthTimelineBody({
             View in timeline
           </a>
         </div>
-        {pinnedEvent ? (
-          <EventDateContext.Provider
-            value={`${shortDate(pinnedEvent.timestamp)} ${shortDateYear(pinnedEvent.timestamp)}`}
-          >
-            <EventShareProvider href={shareHrefFor(pinnedEvent.id)}>
-              <div id={`event-${pinnedEvent.id}`} data-event-id={pinnedEvent.id} className="rounded-xl">
-                <UnreadTokensProvider tokens={pinnedEvent.decimalsUnread}>
-                  {renderCard(pinnedEvent, { eventNumber: pinnedNumber, isLast: true })}
-                </UnreadTokensProvider>
-              </div>
-            </EventShareProvider>
-          </EventDateContext.Provider>
-        ) : pinnedPending ? (
-          <>
-            {pinnedWaits}
-            <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
-          </>
-        ) : pinFailed || pinnedRead === "failed" ? (
-          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
-        ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
+        {pinnedAt(
+          pinnedEvent ? (
+            <EventDateContext.Provider
+              value={`${shortDate(pinnedEvent.timestamp)} ${shortDateYear(pinnedEvent.timestamp)}`}
+            >
+              <EventShareProvider href={shareHrefFor(pinnedEvent.id)}>
+                <div id={`event-${pinnedEvent.id}`} data-event-id={pinnedEvent.id} className="rounded-xl">
+                  <UnreadTokensProvider tokens={pinnedEvent.decimalsUnread}>
+                    {renderCard(pinnedEvent, { eventNumber: pinnedNumber, isLast: true })}
+                  </UnreadTokensProvider>
+                </div>
+              </EventShareProvider>
+            </EventDateContext.Provider>
+          ) : null,
         )}
       </div>
     );
@@ -3605,6 +3601,7 @@ function ChainTruthTimelineBody({
               wait={eventWaits ? landingWait! : null}
               ask={() => landingWantedId && placed?.pressEvent(landingWantedId)}
               asked={tl.filterKey}
+              rows={listRows}
               event
               notice={
                 landingNotFoundId && !retryHistory ? (
@@ -3629,6 +3626,7 @@ function ChainTruthTimelineBody({
               wait={tl.reach === "reading" ? (placed?.filterWait ?? null) : null}
               ask={() => placed?.retryFilter()}
               asked={tl.filterKey}
+              rows={listRows}
             >
               The filtered events are not read yet.
             </ListWait>
@@ -3639,7 +3637,7 @@ function ChainTruthTimelineBody({
             ) : rows.length > 0 ? (
               <>
                 {segmentNotice && <div className="pb-2">{segmentNotice}</div>}
-                <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`} data-spine-list="">
+                <div ref={listRows} className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`} data-spine-list="">
                   <SpineLine />
                   {/* The top is the NEWEST end, so the only omission that can stand
                 here is the TIP's — drawn when the newest events the page holds

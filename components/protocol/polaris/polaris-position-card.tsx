@@ -664,7 +664,7 @@ export function polarisCardSlots(
           v.icr != null ? (
             <span data-figure="collateral-ratio">
               {index ? (
-                <Prov info={listingIcrProv(d, v.market)} value={`≈ ${pct(v.icr)}`}>
+                <Prov info={listingIcrProv(d, v.market, v)} value={`≈ ${pct(v.icr)}`}>
                   <span className={belowMin ? "text-red-500" : undefined}>
                     {"≈"}&nbsp;{formatPolarisRatio(v.icr, 1, floorMcr ?? undefined)}
                   </span>
@@ -675,6 +675,7 @@ export function polarisCardSlots(
                     d,
                     v.market,
                     v.pethInDebt != null ? { pethInDebt: v.pethInDebt, block: v.blockNumber } : null,
+                    { coll: v.coll, debt: v.debt },
                   )}
                   value={pct(v.icr)}
                 >
@@ -719,7 +720,12 @@ export function polarisCardSlots(
         labelTip: "The yearly rate the market charges on debt, set by the market and read at this block.",
         value:
           v.interestRate != null ? (
-            <Prov info={liveRateProv(d, "combined", v.market, index)}>
+            <Prov
+              info={liveRateProv(d, "combined", v.market, index, {
+                primary: v.primaryRate,
+                secondary: v.secondaryRate,
+              })}
+            >
               <span>{(v.interestRate * 100).toFixed(2)}%</span>
             </Prov>
           ) : null,
@@ -809,7 +815,11 @@ export function polarisCardSlots(
       tip: "A year of interest at today's rate on the debt recorded at the last event, the base the contract accrues on; the rate moves.",
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
-          <Prov info={polarisAnnualCostProv(v.market)} value={String(annualCost)} symbol={stable}>
+          <Prov
+            info={polarisAnnualCostProv(v.market, { debt: v.recordedDebt as number, rate: v.interestRate as number })}
+            value={String(annualCost)}
+            symbol={stable}
+          >
             <span>
               ~<CardSumAmount value={annualCost} />
             </span>

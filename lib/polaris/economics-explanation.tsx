@@ -9,6 +9,7 @@ import { polarisPsmOutcomeAtFeed, type PolarisLifetime } from "./economics";
 import { AmountText } from "@/components/shared/amount-text";
 import { sentenceWords } from "@/lib/shared/sentence-words";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { POLARIS_CDP_NOTES } from "./receipt-notes";
 
 const DUST = 1e-9;
 
@@ -76,7 +77,8 @@ export function polarisPsmOutcome(lifetime: PolarisLifetime, stable: string, pet
     kind: "derived",
     summary:
       "This position's equity change from peg stability module (PSM) shares — valued at the feed at the end of the block each share settled onto this position at its own event, never the price the PSM's own mints or redemptions used (the share accrued between events at a different price, and the settling block's own feed is what this position's equity is judged against). Each row's share is the net of every mint and redemption since the previous event; its effect is the pETH it added or took × that feed, minus the debt it added or cleared.",
-    formula: "Σ (mintRedeemCollGain × priceAtBlock − mintRedeemDebtGain)",
+    words: POLARIS_CDP_NOTES.psmOutcome,
+    formula: "rows whose net share took pETH + rows whose net share added pETH",
     inputs: [
       {
         label: "rows whose net share took pETH",
@@ -140,24 +142,45 @@ export function polarisPsmOutcomeAtFeedProv(
   return {
     kind: "chain-derived",
     summary: `The same PSM legs at the latest block's feed price — the net pETH peg stability module (PSM) shares moved over the position's life, priced at the pETH/${stable} feed, minus the net debt they moved.`,
-    formula: "(collFromPsm − collToPsm) × pethInDebt − (debtFromPsm − debtToPsm)",
+    words: POLARIS_CDP_NOTES.psmOutcomeNow,
+    formula: "net pETH from PSM × latest block's feed price − net debt from PSM",
     inputs: [
-      { label: "pETH from PSM mints", value: formatExact(lifetime.collFromPsm), kind: "derived", note: "collFromPsm" },
-      { label: "pETH to PSM redemptions", value: formatExact(lifetime.collToPsm), kind: "derived", note: "collToPsm" },
+      {
+        label: "pETH from PSM mints",
+        value: formatExact(lifetime.collFromPsm),
+        kind: "derived",
+        note: "added at its events",
+      },
+      {
+        label: "pETH to PSM redemptions",
+        value: formatExact(lifetime.collToPsm),
+        kind: "derived",
+        note: "taken at its events",
+      },
       {
         label: `${stable} from PSM mints`,
         value: formatExact(lifetime.debtFromPsm),
         kind: "derived",
-        note: "debtFromPsm",
+        note: "debt added at its events",
       },
       {
         label: `${stable} cleared by PSM redemptions`,
         value: formatExact(lifetime.debtToPsm),
         kind: "derived",
-        note: "debtToPsm",
+        note: "debt cleared at its events",
       },
-      { label: "net pETH from PSM", value: formatExact(at.netColl), kind: "derived", note: "collFromPsm − collToPsm" },
-      { label: "net debt from PSM", value: formatExact(at.netDebt), kind: "derived", note: "debtFromPsm − debtToPsm" },
+      {
+        label: "net pETH from PSM",
+        value: formatExact(at.netColl),
+        kind: "derived",
+        note: "pETH from PSM mints − pETH to PSM redemptions",
+      },
+      {
+        label: "net debt from PSM",
+        value: formatExact(at.netDebt),
+        kind: "derived",
+        note: `${stable} from PSM mints − ${stable} cleared by PSM redemptions`,
+      },
       {
         label: "latest block's feed price",
         value: formatExact(pethInDebt),

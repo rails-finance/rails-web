@@ -6,13 +6,8 @@
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { shownComposedPrice, shownPrice } from "@/lib/shared/shown-usd";
-import {
-  POLARIS_TEST_DOLLAR,
-  POLARIS_USDP_FACE,
-  polarisFeedPriceNote,
-  polarisPethUsdNote,
-  polarisXauNote,
-} from "./price-notes";
+import { POLARIS_USDP_FACE, polarisFeedPriceNote, polarisPethUsdNote, polarisXauNote } from "./price-notes";
+import { POLARIS_TOUCH_NOTES } from "./receipt-notes";
 
 export type PolarisSheetPrices = NonNullable<ReturnType<typeof shownPricesOf>>;
 
@@ -78,7 +73,7 @@ export function polarisSheetUsd(
 ): { usd: number; prov: ReturnType<typeof holderUsdReceipt>["prov"] } | null {
   const leg = prices ? (token === "coll" ? prices.collLeg(block) : prices.debtLeg(block)) : null;
   if (!leg || n === 0) return null;
-  return holderUsdReceipt({
+  const receipt = holderUsdReceipt({
     what: `${what} in US dollars`,
     legs: [
       {
@@ -89,6 +84,12 @@ export function polarisSheetUsd(
     ],
     block: block ?? null,
     via: "polaris_oracle_at_block",
-    caveat: POLARIS_TEST_DOLLAR,
   });
+  const words =
+    token === "coll"
+      ? POLARIS_TOUCH_NOTES.collateralAtPrice
+      : leg.face
+        ? POLARIS_TOUCH_NOTES.debtAtPrice
+        : POLARIS_TOUCH_NOTES.debtAtPriceGold;
+  return { usd: receipt.usd, prov: { ...receipt.prov, words } };
 }

@@ -1360,8 +1360,8 @@ export function spLiquidationsSentence(note: SpLiquidationsNote): string {
 /** How often Polaris's market re-set its primary rate, each time at a swap. */
 const primaryRateSets = (sets: string, when: "since" | "in between") =>
   sets === "1"
-    ? `; the market re-set the primary rate once ${when}, at a swap in its peg defence.`
-    : `; the market re-set the primary rate ${sets} times ${when}, once per swap in its peg defence.`;
+    ? `; the market re-set the primary rate once ${when}, at a peg defence swap.`
+    : `; the market re-set the primary rate ${sets} times ${when}, once per peg defence swap.`;
 
 /** The note as one plain sentence — the markdown export's paragraph, and the
  *  wording the row renders figure by figure. */

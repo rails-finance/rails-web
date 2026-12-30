@@ -140,7 +140,7 @@ function SvpethRewardsLine({
     <div className="text-xs text-rb-500" data-peth-svpeth-rewards="">
       {SVPETH_REWARDS_WORDS.before}{" "}
       <span className="tabular-nums text-foreground">
-        <Prov info={pethSvpethRewardsProv(deployment, headBlock)}>
+        <Prov info={pethSvpethRewardsProv(deployment, headBlock, svpeth)}>
           <RawFigure raw={owed} symbol={PETH.symbol} />
         </Prov>{" "}
         {PETH.symbol}
@@ -283,7 +283,7 @@ export function PolarisPethPlaces({
                       raw={p.cdp.total}
                       symbol={PETH.symbol}
                       address={deployment.contracts.tokens.peth}
-                      info={pethCdpTotalProv(storedAsOf === true)}
+                      info={pethCdpTotalProv(storedAsOf === true, p.cdp.items)}
                     />
                   ) : (
                     unread("Not read")
@@ -332,7 +332,7 @@ export function PolarisPethPlaces({
                       raw={p.sp.total}
                       symbol={PETH.symbol}
                       address={deployment.contracts.tokens.peth}
-                      info={pethSpTotalProv(storedAsOf === true)}
+                      info={pethSpTotalProv(storedAsOf === true, p.sp.items)}
                     />
                   ) : (
                     unread("Not read")
@@ -381,7 +381,7 @@ export function PolarisPethPlaces({
                       raw={p.loans.total}
                       symbol={FPETH.symbol}
                       address={deployment.contracts.tokens.fpeth}
-                      info={pethLoanTotalProv(storedAsOf === true)}
+                      info={pethLoanTotalProv(storedAsOf === true, p.loans.items)}
                     />
                   ) : (
                     unread("Not read")
@@ -423,7 +423,10 @@ export function PolarisPethPlaces({
                           raw={p.fpeth.atFloor}
                           symbol={NATIVE_ETH.symbol}
                           address={NATIVE_ETH.address}
-                          info={pethValuedProv(deployment, "fpethFloor", headBlock)}
+                          info={pethValuedProv(deployment, "fpethFloor", headBlock, {
+                            held: p.fpeth.raw,
+                            floor: p.fpeth.floor,
+                          })}
                         />
                       )}
                     </span>
@@ -442,7 +445,7 @@ export function PolarisPethPlaces({
                       raw={lpTotal}
                       symbol={PETH.symbol}
                       address={deployment.contracts.tokens.peth}
-                      info={pethLpTotalProv(headBlock)}
+                      info={pethLpTotalProv(headBlock, p.lp)}
                     />
                   ) : (
                     headUnread
@@ -459,7 +462,7 @@ export function PolarisPethPlaces({
                         raw={x.share}
                         symbol={PETH.symbol}
                         address={deployment.contracts.tokens.peth}
-                        info={pethLpProv(deployment, x.venue as PolarisVenueKey, headBlock)}
+                        info={pethLpProv(deployment, x.venue as PolarisVenueKey, headBlock, x)}
                       />
                     ) : (
                       headUnread

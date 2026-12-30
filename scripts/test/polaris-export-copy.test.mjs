@@ -62,7 +62,7 @@ test("the rate's sentence and the kinds of event name peg defence, never PSM", o
   for (const said of rates)
     assert.match(
       said,
-      /rate (once (since|in between), at a|[\d,]+ times (since|in between), once per) swap in its peg defence\.$/,
+      /rate (once (since|in between), at a|[\d,]+ times (since|in between), once per) peg defence swap\.$/,
     );
   assert.doesNotMatch(md, /\b1 times\b/);
   const share = { eventType: "adjust", collChange: "1", debtChange: "1", mintRedeemCollGain: "1" };

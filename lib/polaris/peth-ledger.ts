@@ -269,8 +269,17 @@ export interface PethPlaces {
     items: { market: "usdp" | "goldp"; id: string; raw: bigint; block: string; tx: string }[];
   } | null;
   loans: { total: bigint; items: { id: string; raw: bigint; block: string }[] } | null;
-  fpeth: { raw: bigint; atFloor: bigint | null } | null;
-  lp: { venue: string; address: string; share: bigint | null; lp: bigint | null }[];
+  /** `floor`: the curve's floor price at the same block. */
+  fpeth: { raw: bigint; atFloor: bigint | null; floor: bigint | null } | null;
+  lp: {
+    venue: string;
+    address: string;
+    share: bigint | null;
+    lp: bigint | null;
+    /** The pool's LP tokens in all, and the pETH in it; null where not read. */
+    supply: bigint | null;
+    pool: bigint | null;
+  }[];
   vpeth: bigint | null;
   /** svpETH shares, the vpETH they convert to, the vault's supply and the
    *  Fee router's claimable for the vault (`svpethRewardsOwed` reads the last
@@ -317,12 +326,15 @@ export function pethPlaces(d: PolarisPethResponse): PethPlaces {
           items: loans.map((l) => ({ id: l.loan_id, raw: big(l.fpeth_raw), block: l.opened_block })),
         }
       : null,
-    fpeth: fp == null ? null : { raw: fp, atFloor: orNull(r.wallet_fpeth.at_floor_raw) },
+    fpeth:
+      fp == null ? null : { raw: fp, atFloor: orNull(r.wallet_fpeth.at_floor_raw), floor: orNull(d.prices.floor_raw) },
     lp: r.lp.map((x) => ({
       venue: x.venue,
       address: x.address,
       share: orNull(x.peth_share_raw),
       lp: orNull(x.lp_balance_raw),
+      supply: orNull(x.lp_supply_raw),
+      pool: orNull(x.pool_peth_raw),
     })),
     vpeth: orNull(r.wallet_vpeth.raw),
     svpeth:

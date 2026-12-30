@@ -16,6 +16,7 @@
 // One builder per figure family, each returning the same Provenance shape
 // whichever face of the sentence it backs.
 
+import { POLARIS_STRETCH_NOTES } from "./receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import type { MarketNotePoint, PsmGapNote, RateSetLog, RateStepNote } from "@/lib/shared/market-note";
 import { ledgerFieldProv, psmShareNetProv } from "@/lib/polaris/event-provenance";
@@ -114,12 +115,20 @@ export const rateStepProv = (note: RateStepNote, part: "rate" | "delta" | "elaps
   return {
     kind: "chain",
     pclass: "emitted",
+    words:
+      part === "delta"
+        ? note.live
+          ? POLARIS_STRETCH_NOTES.moveNow
+          : POLARIS_STRETCH_NOTES.move
+        : note.live
+          ? POLARIS_STRETCH_NOTES.ratesNow
+          : POLARIS_STRETCH_NOTES.rates,
     summary,
     ...contractOf(note),
     via: note.live
       ? "the position's own last PrimaryRateSet as-of figure · cdpManager.getInterestRate() at read time"
       : "PrimaryRateSet · newPrimaryRate ÷ 1e18, as-of each event's block",
-    ...(part === "delta" ? { formula: "(rate after − rate before) × 100" } : {}),
+    ...(part === "delta" ? { formula: "rate later − rate earlier" } : {}),
     verify: {
       kind: "recompute",
       text: note.live
@@ -166,6 +175,7 @@ const memberStretches = (note: RateStepNote): string =>
 const stepsProv = (note: RateStepNote): Provenance => ({
   kind: "derived",
   pclass: "indexed",
+  words: POLARIS_STRETCH_NOTES.steps,
   summary:
     `How many of this position's own stretches this note states as one. Each of them moved the ${note.marketSymbol} ` +
     `market's primary rate at least a percentage point the same way, one after another, so they are one run: the ` +
@@ -174,7 +184,6 @@ const stepsProv = (note: RateStepNote): Provenance => ({
     `note; a move too small to be stated at all never breaks one. The steps themselves are listed below.`,
   ...contractOf(note),
   via: "consecutive same-direction stretches between this position's own events",
-  formula: "one note per run of stretches whose move shares a sign",
   verify: {
     kind: "recompute",
     text:
@@ -213,6 +222,7 @@ const setsProv = (note: RateStepNote): Provenance => {
   return {
     kind: "derived",
     pclass: "indexed",
+    words: POLARIS_STRETCH_NOTES.resets,
     summary:
       `How many times the ${note.marketSymbol} market reset its primary rate between the position's two events — the ` +
       `difference of each observed PrimaryRateSet's own ordinal (the count of the market's PrimaryRateSet rows at ` +
@@ -220,7 +230,7 @@ const setsProv = (note: RateStepNote): Provenance => {
       `the count is stated.`,
     ...contractOf(note),
     via: "ordinal(PrimaryRateSet at the later event) − ordinal(PrimaryRateSet at the earlier event)",
-    formula: "to.ordinal − from.ordinal",
+    formula: "ordinal after − ordinal before",
     verify: {
       kind: "recompute",
       text:
@@ -256,6 +266,7 @@ const setsProv = (note: RateStepNote): Provenance => {
 const elapsedProv = (note: RateStepNote): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
+  words: note.live ? POLARIS_STRETCH_NOTES.elapsedNow : POLARIS_STRETCH_NOTES.elapsed,
   summary: note.live
     ? `The time since the earlier event — the chain head's own timestamp at read time less the block header of ` +
       `this position's last event. It grows on every reload.`
@@ -266,7 +277,7 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   via: note.live
     ? "this position's own block header · the chain head's timestamp at read time"
     : "block headers · timestamp at each event",
-  formula: "timestamp after − timestamp before",
+  formula: "later time − earlier time",
   verify: {
     kind: "recompute",
     text: note.live
@@ -275,11 +286,18 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   },
   inputs: [
     {
-      label: "timestamps",
-      value: `${note.from.timestamp} → ${note.to.timestamp}`,
+      label: "later time",
+      value: String(note.to.timestamp),
       kind: "chain",
       pclass: "emitted",
-      note: `Unix seconds of blocks ${note.from.block} and ${note.to.block}`,
+      note: `Unix seconds, block ${note.to.block}`,
+    },
+    {
+      label: "earlier time",
+      value: String(note.from.timestamp),
+      kind: "chain",
+      pclass: "emitted",
+      note: `Unix seconds, block ${note.from.block}`,
     },
   ],
 });
@@ -312,10 +330,18 @@ export const rateStepInterestProv = (note: RateStepNote, part: "debt" | "before"
   return {
     kind: derived ? "chain-derived" : "chain",
     pclass: derived ? "indexed" : "emitted",
+    words:
+      part === "debt"
+        ? POLARIS_STRETCH_NOTES.debt
+        : part === "before"
+          ? POLARIS_STRETCH_NOTES.yearBefore
+          : note.live
+            ? POLARIS_STRETCH_NOTES.yearNow
+            : POLARIS_STRETCH_NOTES.yearAfter,
     summary,
     ...contractOf(note),
     ...(derived
-      ? { via: "this position's own recorded debt × the rate at this end", formula: "debt at A × rate" }
+      ? { via: "this position's own recorded debt × the rate at this end", formula: "debt × rate" }
       : { via: "CDPUpdated · _newDebt" }),
     verify: {
       kind: "recompute",
@@ -326,7 +352,7 @@ export const rateStepInterestProv = (note: RateStepNote, part: "debt" | "before"
     },
     inputs: [
       {
-        label: "debt at A",
+        label: "debt",
         value: interest ? String(interest.debt) : undefined,
         kind: "chain",
         pclass: "emitted",

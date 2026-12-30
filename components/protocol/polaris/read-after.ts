@@ -6,6 +6,7 @@
 // at that price, the debt as recorded. A CDP owes its market's stablecoin
 // alone, and each row holds its whole debt.
 
+import { POLARIS_TOUCH_NOTES } from "@/lib/polaris/receipt-notes";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import type { ReadAfter } from "@/components/shared/chart-after";
@@ -38,6 +39,7 @@ export function polarisAfter(d: PolarisDeployment, event: BaseActivityEvent, sca
         prov: price
           ? {
               kind: "derived",
+              words: POLARIS_TOUCH_NOTES.collateralWorth,
               summary: `Collateral after this event, in ${ctx.stableSymbol}. The pETH the event left, at the market's price at its block.`,
               formula: "pETH × price",
               inputs: [

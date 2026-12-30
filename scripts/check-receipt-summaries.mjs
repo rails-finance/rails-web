@@ -87,11 +87,6 @@ const VERIFY_KIND = /\bkind:\s*"(?:recompute|etherscan|rollup|none)"/;
 // anything fails the check, so a rewritten sentence takes its entry with it.
 const C_KEEP = [
   {
-    file: "lib/polaris/live-provenance.ts",
-    phrase: "A testnet price: a test figure, not the market.",
-    why: "Polaris runs on Sepolia; without this, a reader could take a testnet price for a real one and act on it. Covers both the ETH and the Gold/XAU branches, which share this exact sentence.",
-  },
-  {
     file: "lib/liquity-v1/event-provenance.ts",
     phrase: "Emitted whole, not a reconstructed sum.",
     why: "Distinguishes the TroveManager's own emitted absolute from a client-side replay; a reader who assumed the latter could doubt a figure that is in fact exact.",

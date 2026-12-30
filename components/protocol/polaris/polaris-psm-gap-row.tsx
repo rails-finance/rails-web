@@ -10,6 +10,7 @@
 // their net, each on the touch's own receipt, the count of trades, and the
 // pro-rata sentence with the market's read-more.
 
+import { POLARIS_STRETCH_NOTES } from "@/lib/polaris/receipt-notes";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { CountChip } from "@/components/shared/count-chip";
@@ -98,20 +99,23 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
   const tradesProv: Provenance | null = note.ordinals
     ? {
         kind: "derived",
+        words: POLARIS_STRETCH_NOTES.trades,
         summary: `${tradesLabel}. The market's PrimaryRateSet count at the closing event less the count at the earlier event; the primary rate is re-set at every swap at the peg stability module (PSM).`,
-        formula: "PrimaryRateSet count at the closing event − count at the earlier event",
+        formula: "count at the later event − count at the earlier event",
         inputs: [
           {
-            label: `PrimaryRateSet count at block ${note.from.block.toLocaleString("en-US")}`,
+            label: "count at the earlier event",
             value: String(note.ordinals[0]),
             kind: "chain",
             pclass: "indexed",
+            note: `PrimaryRateSet logs to block ${note.from.block.toLocaleString("en-US")}`,
           },
           {
-            label: `PrimaryRateSet count at block ${note.to.block.toLocaleString("en-US")}`,
+            label: "count at the later event",
             value: String(note.ordinals[1]),
             kind: "chain",
             pclass: "indexed",
+            note: `PrimaryRateSet logs to block ${note.to.block.toLocaleString("en-US")}`,
           },
         ],
       }

@@ -6,8 +6,7 @@
 
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 
-/** The row's name for the settled PSM share, on its face and in the Types
- *  filter. */
+/** The Types filter's name for the settled PSM share. */
 export const PSM_SHARE_LABEL = "Peg defence";
 
 const num = (s?: string): number => {

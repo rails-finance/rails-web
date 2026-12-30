@@ -97,6 +97,7 @@ function transitionOf(
   what: "coll" | "debt",
   coords: PolarisCoords,
   rawBefore?: string,
+  opens?: boolean,
 ): ChainTruthTransition | undefined {
   const afterN = after != null ? Number(after) : null;
   const beforeN = before != null ? Number(before) : null;
@@ -107,10 +108,10 @@ function transitionOf(
   return {
     before: formatNumber(beforeN),
     beforeExact: formatExact(beforeN),
-    beforeProv: beforeProv(d, what, coords, rawBefore),
+    beforeProv: beforeProv(d, what, coords, rawBefore, opens),
     change: `${sign}${formatNumber(Math.abs(changeN))}`,
     changeExact: `${sign}${formatExact(Math.abs(changeN))}`,
-    changeProv: netChangeProv(d, what, coords),
+    changeProv: netChangeProv(d, what, coords, { after: formatExact(afterN), before: formatExact(beforeN) }),
   };
 }
 
@@ -139,7 +140,7 @@ function crTransitionOf(
     }),
     change: `${sign}${Math.abs(change).toFixed(1)} pts`,
     changeExact: `${sign}${Math.abs(change).toFixed(2)} pts`,
-    changeProv: crChangeAtEventProv(d, coords),
+    changeProv: crChangeAtEventProv(d, coords, { after: crPct2(cr.pct), before: crPct2(cr.beforePct) }),
   };
 }
 
@@ -235,7 +236,15 @@ export function polarisEventBody(
       symbol: PETH.symbol,
       address: d.contracts.tokens.peth,
       prov: ledgerFieldProv(d, "newColl", coords, ctx.raw?.newColl),
-      transition: transitionOf(d, ctx.newColl, ctx.collBefore, "coll", coords, ctx.raw?.collBefore),
+      transition: transitionOf(
+        d,
+        ctx.newColl,
+        ctx.collBefore,
+        "coll",
+        coords,
+        ctx.raw?.collBefore,
+        ctx.eventType === "open",
+      ),
       changed: ctx.newColl !== ctx.collBefore,
       ...(ledgers ? { ledger: "collateral" as const } : {}),
     });
@@ -249,7 +258,15 @@ export function polarisEventBody(
       symbol: stable,
       address: stableAddr,
       prov: ledgerFieldProv(d, "newDebt", coords, ctx.raw?.newDebt),
-      transition: transitionOf(d, ctx.newDebt, ctx.debtBefore, "debt", coords, ctx.raw?.debtBefore),
+      transition: transitionOf(
+        d,
+        ctx.newDebt,
+        ctx.debtBefore,
+        "debt",
+        coords,
+        ctx.raw?.debtBefore,
+        ctx.eventType === "open",
+      ),
       changed: ctx.newDebt !== ctx.debtBefore,
       ...(ledgers ? { ledger: "debt" as const } : {}),
     });
@@ -282,6 +299,12 @@ export function polarisEventBody(
           priceInDebt: ctx.priceAtBlock ? `${formatExact(ctx.priceAtBlock.pethInDebt)} ${stable}` : "—",
           newDebt: ctx.newDebt != null ? `${formatExact(num(ctx.newDebt))} ${stable}` : "—",
           mcrPct: POLARIS_LIQ_CONSTANTS.mcr.label,
+          unread:
+            ctx.newDebt != null && num(ctx.newDebt) <= 0
+              ? "debt"
+              : ctx.newColl == null || ctx.newDebt == null
+                ? "figures"
+                : "price",
         }),
         changed: false,
       });
