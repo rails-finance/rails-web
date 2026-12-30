@@ -74,6 +74,8 @@ const { asked, out } = JSON.parse(
     {
       cwd: REPO,
       encoding: "utf8",
+      // It takes about a second. Past a minute it fails with ETIMEDOUT.
+      timeout: 60_000,
       input: JSON.stringify({
         cases: CASES.map(([, c]) => c),
         metas: Object.values(FAMILIES).flatMap((f) => Object.entries(f.tokens)),

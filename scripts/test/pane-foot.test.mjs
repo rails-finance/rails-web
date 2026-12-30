@@ -100,7 +100,19 @@ for (const width of [390, 320])
     for (let i = 0; i < 3; i++) {
       const [box, wide, room, tops] = await foot(page).evaluate((el) => [
         el.getBoundingClientRect().height,
-        el.scrollWidth - el.clientWidth,
+        // The menu's button and its press area stand past the foot's end, in the
+        // sheet's side room: what counts is that no box round it scrolls sideways.
+        (() => {
+          let most = document.scrollingElement.scrollWidth - innerWidth;
+          for (let up = el.parentElement; up; up = up.parentElement)
+            if (/auto|scroll|hidden|clip/.test(getComputedStyle(up).overflowX))
+              most = Math.max(most, up.scrollWidth - up.clientWidth);
+          for (const b of el.querySelectorAll("button")) {
+            const at = b.getBoundingClientRect();
+            most = Math.max(most, Math.ceil(at.right - innerWidth), Math.ceil(-at.left));
+          }
+          return most;
+        })(),
         el.querySelector("[data-foot-value]").getBoundingClientRect().left -
           el.querySelector("[data-copy-llm]").getBoundingClientRect().right,
         [...el.querySelectorAll("button")].map((b) => {
