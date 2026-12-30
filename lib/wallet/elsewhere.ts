@@ -1,6 +1,6 @@
 // What a wallet holds outside the protocols the wallet page draws, for the
-// heading's panel (H13.7): liquidity positions and CoW trades, a row each that
-// opens that explorer's page for the wallet; what of them could not be read; and
+// heading's panel (H13.7): liquidity positions, CoW trades and Pendle positions, a
+// row each that opens that explorer's page for the wallet; what of them could not be read; and
 // the explorers no wallet read covers, by name. And, for a wallet with no protocol
 // to draw, what the page says the reads found. Client-safe: types and pure
 // functions (scripts/test/wallet-elsewhere.test.mjs).
@@ -23,6 +23,8 @@ export interface WalletElsewhere {
   rows: ElsewhereRow[];
   /** What did not answer ("Balancer V3 on Ethereum", "CoW Protocol trades on Ethereum"). */
   unread: string[];
+  /** What answered in part and held nothing in that part ("Balancer V3 on Ethereum"). */
+  cut?: string[];
   /** The explorers no read covers, each linked at the wallet. */
   notRead: { id: string; name: string; href: string }[];
 }
@@ -30,7 +32,42 @@ export interface WalletElsewhere {
 /** The trades read by name, where it failed. */
 export const COW_TRADES_READ = "CoW Protocol trades on Ethereum";
 
+/** What a wallet's Pendle read says here (lib/sources/api/pendle.ts, `readPendleHeld`). */
+export interface PendleHeld {
+  /** The markets the wallet's Pendle page draws as open. */
+  open: number;
+  /** The answer was cut short, so there may be more. */
+  more?: true;
+  failed: boolean;
+}
+
+/** The wallet page reads Pendle where it found no position in the protocols it
+ *  lists: its line says what else the wallet holds. For any other wallet the
+ *  heading's panel reads it, as it opens. */
+export const pageReadsPendle = (read: { protocol?: string; error?: string; positions: unknown[] }): boolean =>
+  !read.protocol && !read.error && read.positions.length === 0;
+
+/** The Pendle read by name, where it failed. */
+export const PENDLE_READ = "Pendle on Ethereum";
+
 const count = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
+
+/** Pendle's row, where the wallet holds a position; a separate read, so a slow
+ *  one holds back no other row. */
+export const pendleRow = (address: string, held: PendleHeld): ElsewhereRow | null =>
+  held.failed || held.open === 0
+    ? null
+    : {
+        id: "pendle",
+        name: "Pendle",
+        href: `/ethereum/pendle/${address.toLowerCase()}`,
+        words: held.more ? "open positions" : count(held.open, "open position"),
+        open: true,
+      };
+
+/** An answer that may have missed a position: more than one read takes, or the newest
+ *  transfers not read. */
+const cutShort = (s: LiquiditySourceRead) => s.truncated || s.foundThrough != null;
 
 export function walletElsewhere(
   address: string,
@@ -40,6 +77,7 @@ export function walletElsewhere(
 ): WalletElsewhere {
   const rows: ElsewhereRow[] = [];
   const unread: string[] = [];
+  const cut: string[] = [];
   for (const s of liquidity?.sources ?? []) {
     if (s.state !== "ok") {
       unread.push(s.what);
@@ -73,6 +111,7 @@ export function walletElsewhere(
         open: true,
       });
     if (s.v4Unread) unread.push(`Uniswap V4 on ${s.chainName}`);
+    if (s.held === 0 && cutShort(s)) cut.push(s.what);
   }
   if (cow.entry)
     rows.push({
@@ -83,7 +122,7 @@ export function walletElsewhere(
       open: false,
     });
   if (cow.failed) unread.push(COW_TRADES_READ);
-  return { rows, unread, notRead };
+  return { rows, unread, ...(cut.length > 0 ? { cut } : {}), notRead };
 }
 
 /** "Aerodrome on Base", or "2 Uniswap V3 and V4 positions on Ethereum" for rows in an answer. */
@@ -97,14 +136,18 @@ export const failedLiquidity = (sources: LiquiditySourceRead[]): string[] =>
     .filter((s) => s.state === "failed" || s.state === "refused" || (s.state === "ok" && s.failed > 0))
     .map(unreadWhat);
 
-/** What a wallet with no protocol to draw holds, from its other reads: the line's
- *  kind where every read answered, else null with the ones that failed. */
+/** What the other reads can find, in the line's order. */
+export type Found = "liquidity" | "pendle" | "trades";
+
+/** What a wallet with no protocol to draw holds, from its other reads: what was found
+ *  where every read answered, none of it an empty list, else null with the ones that failed. */
 export function walletFound(
   liquidity: WalletLiquidity,
   cow: { entry: CowWalletEntry | null; failed: boolean },
+  pendle: PendleHeld,
   /** The protocol reads that did not answer. */
   partial: string[],
-): { found: "liquidity" | "trades" | "both" | "nothing" | null; unread: string[] } {
+): { found: Found[] | null; unread: string[] } {
   const { sources } = liquidity;
   const unread = [
     ...new Set([
@@ -112,26 +155,40 @@ export function walletFound(
       ...failedLiquidity(sources),
       ...sources.filter((s) => s.state === "ok" && s.v4Unread).map((s) => `Uniswap V4 on ${s.chainName}`),
       ...(cow.failed ? [COW_TRADES_READ] : []),
+      ...(pendle.failed ? [PENDLE_READ] : []),
     ]),
   ];
   if (unread.length > 0 || sources.some((s) => s.state === "ceiling")) return { found: null, unread };
-  const trades = cow.entry != null;
-  if (liquidity.positions.length > 0 || sources.some((s) => s.held > 0))
-    return { found: trades ? "both" : "liquidity", unread };
+  const holds = liquidity.positions.length > 0 || sources.some((s) => s.held > 0);
   // An answer cut short may have missed one: the section says so, and no line
   // says there are none.
-  if (sources.some((s) => s.truncated || s.foundThrough != null)) return { found: null, unread };
-  return { found: trades ? "trades" : "nothing", unread };
+  if (!holds && sources.some(cutShort)) return { found: null, unread };
+  return {
+    found: [
+      ...(holds ? (["liquidity"] as const) : []),
+      ...(pendle.open > 0 ? (["pendle"] as const) : []),
+      ...(cow.entry != null ? (["trades"] as const) : []),
+    ],
+    unread,
+  };
 }
 
 /** The line, but for a wallet with nothing, whose sentence links the coverage. */
-export const FOUND_LINE = {
-  liquidity: "Rails found liquidity positions for this wallet and no others.",
-  trades: "Rails found CoW Protocol trades for this wallet and no positions.",
-  both: "Rails found liquidity positions and CoW Protocol trades for this wallet, and no other positions.",
-} as const;
+export function foundLine(found: readonly Found[]): string {
+  const names = [
+    ...(found.includes("liquidity") ? ["liquidity"] : []),
+    ...(found.includes("pendle") ? ["Pendle"] : []),
+  ].join(" and ");
+  if (!names) return "Rails found CoW Protocol trades for this wallet and no positions.";
+  return found.includes("trades")
+    ? `Rails found ${names} positions and CoW Protocol trades for this wallet, and no other positions.`
+    : `Rails found ${names} positions for this wallet and no others.`;
+}
+
+/** Pendle's part alone, where another read failed: no other line of the page names it. */
+export const PENDLE_FOUND = "Rails found Pendle positions for this wallet.";
 
 /** A `?protocol=` naming an explorer whose positions or trades this read holds
  *  and no wallet table does. */
 export const namesElsewhere = (slug: string | null | undefined): boolean =>
-  slug != null && /^(uniswap|balancer|cow)(-|$)/.test(slug);
+  slug != null && /^(uniswap|balancer|cow|pendle)(-|$)/.test(slug);

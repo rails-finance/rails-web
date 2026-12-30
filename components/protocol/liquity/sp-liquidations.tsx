@@ -402,16 +402,16 @@ export function LiquityV2DepositLiquidationsRow({ note }: { note: SpLiquidations
       spine={{ tokens, noteGlyph: "share" }}
       header={
         <span
-          className="inline-flex max-w-full shrink-0 items-center gap-1.5 text-sm text-rb-500 max-sm:min-w-0 max-sm:shrink max-sm:flex-wrap max-sm:gap-y-0 max-sm:text-xs"
+          className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 text-sm text-rb-500 max-sm:text-xs"
           data-head-kind=""
         >
-          <span className="min-w-0 truncate">{WORDS.head}</span>
+          <span>{WORDS.head}</span>
           {n > 0 && (
             <>
               <CountChip count={n} />
               {/* The net alone at rest, with its receipt; the opened table
                   holds the rest, its "In all" net an echo of this one. */}
-              <span className="sm:whitespace-nowrap">
+              <span>
                 <span className={`tabular-nums ${net < ZERO ? NEG : "text-foreground"}`} data-sp-liquidations-net="">
                   <Prov info={tot.net.prov} value={tot.net.value} symbol={S}>
                     {signedAmt(net)} {S}

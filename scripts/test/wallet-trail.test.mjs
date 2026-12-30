@@ -69,6 +69,7 @@ test("the Liquity V2 and Aave V3 headings, their wallet group, position heading 
       js,
       json: {
         [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY,
+        [`/api/chain/wallet/${TRAIL_WALLET}/pendle`]: { open: 0, failed: false },
         [`/api/chain/wallet/${TRAIL_WALLET}/elsewhere`]: {
           rows: [{ id: "cow", name: "CoW", href: `/ethereum/cow/${TRAIL_WALLET}`, words: "3 trades", open: false }],
           unread: [],
@@ -446,10 +447,12 @@ test("the address menu says it is reading, that nothing else is there, or that t
     const json = {
       [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY,
       [`/api/chain/wallet/${BARE_WALLET}/elsewhere`]: { rows: [], unread: [], notRead: [] },
+      [`/api/chain/wallet/${BARE_WALLET}/pendle`]: { open: 0, failed: false },
+      [`/api/chain/wallet/${TRAIL_WALLET}/pendle`]: { open: 2, failed: false },
       [`/api/chain/wallet/${TRAIL_WALLET}/elsewhere`]: {
         rows: [{ id: "cow", name: "CoW", href: `/ethereum/cow/${TRAIL_WALLET}`, words: "3 trades", open: false }],
         unread: ["Balancer V3 on Ethereum"],
-        notRead: [{ id: "pendle", name: "Pendle", href: `/ethereum/pendle/${TRAIL_WALLET}` }],
+        notRead: [{ id: "lido", name: "Lido", href: `/ethereum/lido/${TRAIL_WALLET}` }],
       },
     };
     const { page } = await openPage(browser, { html, js, json });
@@ -472,14 +475,16 @@ test("the address menu says it is reading, that nothing else is there, or that t
     // After the protocols: what no wallet table lists, what did not answer, and
     // the explorers no read covers. The dashboard row is gone, its places listed.
     const elsewhere = page.locator("[role=menu] [data-wallet-elsewhere-rows]");
-    await page.waitForSelector('[data-wallet-elsewhere-rows="1"]');
-    assert.equal(
-      await elsewhere.locator("[data-wallet-elsewhere-row]").getAttribute("href"),
-      `/ethereum/cow/${TRAIL_WALLET}`,
+    await page.waitForSelector('[data-wallet-elsewhere-rows="2"]');
+    assert.deepEqual(
+      await elsewhere
+        .locator("[data-wallet-elsewhere-row]")
+        .evaluateAll((rows) => rows.map((r) => r.getAttribute("href")).sort()),
+      [`/ethereum/cow/${TRAIL_WALLET}`, `/ethereum/pendle/${TRAIL_WALLET}`],
     );
     assert.match(
       await elsewhere.innerText(),
-      /Balancer V3 on Ethereum could not be read\.[\s\S]*Not read here: Pendle\./,
+      /Balancer V3 on Ethereum could not be read\.[\s\S]*Not read here: Lido\./,
     );
     assert.equal(await page.locator("[role=menu]").getByText("Wallet dashboard").count(), 0);
     await page.evaluate(() => window.probe.render("aave-bare"));

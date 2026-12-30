@@ -4574,6 +4574,12 @@ html[data-dock-at="in"]:not([data-page-waits]) [data-feedback-button] {
     top: calc(var(--card-pad) + var(--spine-cell-top) + 2px);
   }
 }
+/* Room for a rate or a four-decimal amount, so the words line up. Not from 768 to 899px: the pane beside the list leaves little width, and a longer flank would put titles on another line. */
+@media (min-width: 640px) and (max-width: 767.98px), (min-width: 900px) {
+  [data-pane-list] {
+    --spine-flank-r: 6.5rem;
+  }
+}
 @media (min-width: 1280px) {
   [data-pane-list] {
     --spine-flank-l: 7.25rem;

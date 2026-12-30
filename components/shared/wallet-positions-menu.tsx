@@ -168,6 +168,8 @@ export function useWalletTrail({
   trail,
   onAsk = false,
   partial,
+  failed = false,
+  nothing,
   onAskAgain,
 }: {
   wallet: string;
@@ -181,6 +183,10 @@ export function useWalletTrail({
   onAsk?: boolean;
   /** The reads the handed positions are without. */
   partial?: string[];
+  /** The handed positions are none because their read failed. */
+  failed?: boolean;
+  /** What the panel says of a wallet that holds nothing it lists, in place of its words. */
+  nothing?: string;
   /** Reads the handed positions again. */
   onAskAgain?: () => void;
 }) {
@@ -281,9 +287,10 @@ export function useWalletTrail({
     ask,
     askAgain: handed && onAskAgain ? onAskAgain : askAgain,
     /** No answer, or a part of one that lists nothing else. */
-    unread: !handed && read != null && (!read.counts || (menu == null && read.counts.partial != null)),
+    unread: handed ? failed : read != null && (!read.counts || (menu == null && read.counts.partial != null)),
     /** The reads the listed positions are without, by what they read. */
     partial: partial ?? read?.counts?.partial ?? NO_PARTIAL,
+    nothing,
     menu,
     crumb,
     map,

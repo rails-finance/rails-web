@@ -104,15 +104,17 @@ export async function reachRow(page, id, n, { reads = 12, timeout = 30_000 } = {
  *  in the answer says that `reads` is what stopped it. The whole list stays drawn. */
 export async function readBack(page, drawn, { reads: most = 12, timeout = 30_000, spent } = {}) {
   const before = spent?.();
-  const gap = page.locator("[data-timeline-gap]").last();
-  const at = async () =>
-    (await gap.count()) === 0
-      ? null
-      : gap.evaluate((g) => ({
-          lies: g.getAttribute("data-timeline-gap"),
-          status: g.getAttribute("data-timeline-gap-status"),
-          button: g.querySelector("[data-timeline-gap-read]") != null,
-        }));
+  // Looked at and pressed in one go: the page can take a gap away at any moment,
+  // and one that has gone counts as read.
+  const at = (press = false) =>
+    page.evaluate((press) => {
+      const gap = [...document.querySelectorAll("[data-timeline-gap]")].at(-1);
+      if (!gap) return null;
+      const button = gap.querySelector("[data-timeline-gap-read]");
+      const status = gap.getAttribute("data-timeline-gap-status");
+      if (press && status === "idle") button?.click();
+      return { lies: gap.getAttribute("data-timeline-gap"), status, button: button != null };
+    }, press);
   for (let turn = 0; ; turn++) {
     const reads = spent ? spent() - before : turn;
     if (await drawn()) return { found: true, reads, why: null };
@@ -128,7 +130,7 @@ export async function readBack(page, drawn, { reads: most = 12, timeout = 30_000
     if (!was.button && !STILL.includes(was.status)) return stop("the page reads no more of a history this long");
     if ((spent ? spent() - before : turn) >= most)
       return { ...stop(`events ${was.lies} are still to read`), spent: true };
-    if (was.status === "idle") await gap.locator("[data-timeline-gap-read]").evaluate((b) => b.click());
+    if (was.status === "idle") await at(true);
     const until = Date.now() + timeout;
     let now = was;
     while (Date.now() < until && now?.lies === was.lies && now.status !== "failed") {

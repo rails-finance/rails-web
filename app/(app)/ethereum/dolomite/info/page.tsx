@@ -137,7 +137,7 @@ const reads: InfoReads = {
       reads: "its symbol and decimals, so amounts and prices read in whole tokens.",
     },
   ],
-  how: "The markets page reads DolomiteMargin at most every ten minutes, and an account page reads it at each load. Account histories come from Rails's server store of Dolomite's events.",
+  how: "The markets page reads DolomiteMargin at most every ten minutes, and an account page reads it at each load. Account histories come from Dolomite's events, which Rails's server indexes.",
   notes: [
     <>
       Some accounts are judged on different terms from the markets table. DolomiteMargin names a{" "}

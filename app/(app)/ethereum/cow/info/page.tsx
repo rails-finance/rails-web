@@ -197,7 +197,7 @@ export default function InfoPage() {
             reads: "every Trade log, and for an opened trade the settlement's input: the signed orders and the prices",
           },
         ],
-        how: "The Trade logs come from Rails's server store, which follows Ethereum block by block, and the wallet page names the block it read. A trade's settlement is read when its card opens.",
+        how: "Rails's server indexes the Trade logs, following Ethereum block by block, and the wallet page names the block it read. A trade's settlement is read when its card opens.",
       }}
       glossary={glossary}
       views={views}

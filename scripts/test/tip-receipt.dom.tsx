@@ -11,7 +11,13 @@ import {
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { AssetPopover } from "@/components/shared/asset-popover";
 import { Tipped } from "@/components/shared/first-view/first-view";
-import { ProvReceiptsScope, ReceiptRegistry, provInspector, type Provenance } from "@/components/shared/provenance";
+import {
+  Prov,
+  ProvReceiptsScope,
+  ReceiptRegistry,
+  provInspector,
+  type Provenance,
+} from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 
 const limit: Provenance = {
@@ -47,7 +53,9 @@ flushSync(() =>
                   </Tipped>
                 </p>
                 <p data-row="token">
-                  <AssetPopover symbol="USDC">USDC</AssetPopover>
+                  <AssetPopover symbol="USDC" figure={<Prov info={limit}>85.5</Prov>}>
+                    USDC
+                  </AssetPopover>
                 </p>
                 <p data-row="elsewhere">Somewhere else on the page</p>
               </div>

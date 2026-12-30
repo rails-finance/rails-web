@@ -193,6 +193,28 @@ test("in a browser, a figure's receipt opens from a tip and the tip keeps it", a
       await ctx.close();
     });
 
+    await t.test("Escape closes a receipt opened from a token's popover, then the popover", async () => {
+      const { ctx, page } = await openPage(browser, { html, js });
+      const panel = page.locator("[data-asset-popover-panel]");
+      const stands = async () => ({
+        receipt: (await page.$(RECEIPT)) != null,
+        popover: (await panel.count()) > 0,
+        armed: await page.evaluate(() => window.probe.armed()),
+      });
+      await page.evaluate(() => window.probe.arm());
+      await page.click('[data-row="token"] [data-asset-popover]');
+      await panel.locator("[data-prov-pickable]").first().click();
+      await settle(page);
+      assert.deepEqual(await stands(), { receipt: true, popover: true, armed: true });
+      await page.keyboard.press("Escape");
+      await settle(page);
+      assert.deepEqual(await stands(), { receipt: false, popover: true, armed: true });
+      await page.keyboard.press("Escape");
+      await settle(page);
+      assert.deepEqual(await stands(), { receipt: false, popover: false, armed: true });
+      await ctx.close();
+    });
+
     await t.test("Escape closes a token's popover first, and then turns the inspector off", async () => {
       const { ctx, page } = await openPage(browser, { html, js });
       const panel = page.locator("[data-asset-popover-panel]");
