@@ -51,7 +51,7 @@ const HEADING = { v3: "Position #1,083,410", v4: "Position #50,110", balancer: "
 for (const [page, heading] of Object.entries(HEADING))
   test(`${page}: a refused read keeps the heading, says so and offers a new read`, () => {
     const { quick, slow, ceiling, burned, ...read } = got[page];
-    if (page === "v3") {
+    if (page !== "balancer") {
       assert.ok(burned.all.includes(heading), burned.all);
       assert.match(burned.all, /No position NFT has this number now, and Rails could not read whether it was burned\./);
       assert.ok(burned.again);

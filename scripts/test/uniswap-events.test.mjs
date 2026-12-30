@@ -292,3 +292,32 @@ test("a burned position's receipts cite the block before its burn (ui-jobs 1230)
   for (const x of [burned, v3, open])
     for (const key of ["days", "price"]) assert.doesNotMatch(lineProv(key, x).summary, / {2}/, key);
 });
+
+test("a burned position's tokens are nothing from its burn, with no read of it at the head (ui-jobs 1321)", async () => {
+  const { lineProv, readContracts } = await import("../../lib/uniswap/provenance.ts");
+  const c = (r) => ({ p: poolPosition(r), r });
+  const cases = [
+    ["burned-v3", 25761600, /burns an NFT only once its position has no liquidity and no tokens owed/],
+    ["burned", 26084200, /burn takes out all of the position's liquidity and pays its fees/],
+  ];
+  for (const [name, burn, why] of cases) {
+    const r = load(name);
+    const head = r.head.block.toLocaleString("en-US");
+    // It held tokens thirty days before the head, so the table draws both dates.
+    const held = c({ ...r, past: { ...r.now, positionLiquidity: "1000000000000" } });
+    for (const row of ["token:0", "token:1"]) {
+      const info = lineProv(row, held);
+      assert.match(info.summary, why);
+      assert.ok(info.summary.includes(`burned at block ${burn.toLocaleString("en-US")}`), info.summary);
+      assert.ok(!JSON.stringify([info.summary, info.via, info.inputs]).includes(head), `${name} ${row} at the head`);
+      assert.equal(info.source.block, r.then.block);
+    }
+    assert.ok(readContracts(held)[0].reads.includes(`(id) at block ${(burn - 1).toLocaleString("en-US")}`), name);
+  }
+  // An open position's tokens are still read at the head.
+  for (const name of ["sample", "hook"]) {
+    const x = c(load(name));
+    assert.ok(lineProv("token:0", x).summary.includes(`at block ${x.r.head.block.toLocaleString("en-US")}`), name);
+    assert.doesNotMatch(readContracts(x)[0].reads, /at block/);
+  }
+});

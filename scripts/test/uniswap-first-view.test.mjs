@@ -53,7 +53,8 @@ test("a closed position with an unpriced event totals its tokens and no value", 
 test("a burned position is closed on the day of its burn, and its wallet is the last holder (ui-jobs 1230)", () => {
   assert.match(got.burned, /Status.*Closed.*Burned 25 Dec 2026/);
   has("burned", "Its NFT was burned on 25 Dec 2026.");
-  lacks("burned", "Last event");
+  // Nothing is owed after a burn, so no fees stand to collect.
+  for (const word of ["Last event", "Uncollected"]) lacks("burned", word);
   assert.equal(got.burnedHeading.trim(), "Last held by");
   lacks("closed", "burned");
   assert.equal(got.closedHeading, null);
@@ -62,7 +63,7 @@ test("a burned position is closed on the day of its burn, and its wallet is the 
 test("a burned V3 position reads as a V4 one does (ui-jobs 1321)", () => {
   assert.match(got.burnedV3, /Status.*Closed.*Burned 10 Nov 2026/);
   has("burnedV3", "Its NFT was burned on 10 Nov 2026.");
-  for (const word of ["Last event", "Worth now", "In range"]) lacks("burnedV3", word);
+  for (const word of ["Last event", "Worth now", "In range", "Uncollected"]) lacks("burnedV3", word);
   // The sample is the closed one's history, so its totals are the closed one's.
   const totals = (s) => got[s].match(/Put in.*?USDC/)[0];
   assert.equal(totals("burnedV3"), totals("closed"));
