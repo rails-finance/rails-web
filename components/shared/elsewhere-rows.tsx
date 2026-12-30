@@ -4,7 +4,9 @@
 // no wallet table lists (lib/wallet/elsewhere.ts), a row each, and what could not be
 // read. Two reads, Pendle's apart from the rest: each draws under what stands as it
 // lands, so neither holds back or moves the other's rows. It asks as it draws, once
-// per address, and says so while it reads. The wallet page asks once it has drawn:
+// per address, and says so while it reads. A wallet page with no protocol to draw has
+// both answers from its own reads and hands them over (`keepElsewhere`, `keepPendle`).
+// The page of a protocol the wallet holds nothing in asks once it has drawn:
 // both (`askElsewhere`, `askPendle`) where the wallet has no protocol above them, and
 // the first alone where its link names one of their explorers.
 
@@ -51,6 +53,7 @@ const pendleReads = asker<PendleHeld>("pendle");
 export const askElsewhere = others.ask;
 export const askPendle = pendleReads.ask;
 export const keepPendle = pendleReads.keep;
+export const keepElsewhere = others.keep;
 
 const NONE: WalletElsewhere = { rows: [], unread: [], notRead: [] };
 const NO_PENDLE: PendleHeld = { open: 0, failed: false };
@@ -65,6 +68,7 @@ export function ElsewhereRows({
   missing,
   askMissing,
   alone = false,
+  nothing = "No other positions.",
 }: {
   address: string;
   close: () => void;
@@ -73,6 +77,8 @@ export function ElsewhereRows({
   /** Reads those again. */
   askMissing: () => void;
   alone?: boolean;
+  /** Those words, where the page has others for it. */
+  nothing?: string;
 }) {
   const fixture = usePageFixture();
   const sample = fixture ? (fixture.elsewhere ?? NONE) : undefined;
@@ -165,7 +171,7 @@ export function ElsewhereRows({
         </div>
       ) : alone && unread.length === 0 && rows.length === 0 ? (
         <div className={HEADING_PROTOCOL.menuLine} role="status">
-          No other positions.
+          {answer?.cut?.length ? `${and(answer.cut)} answered in part, so a position may be missing.` : nothing}
         </div>
       ) : null}
       {(answer?.notRead.length ?? 0) > 0 && (

@@ -23,6 +23,8 @@ export interface WalletElsewhere {
   rows: ElsewhereRow[];
   /** What did not answer ("Balancer V3 on Ethereum", "CoW Protocol trades on Ethereum"). */
   unread: string[];
+  /** What answered in part and held nothing in that part ("Balancer V3 on Ethereum"). */
+  cut?: string[];
   /** The explorers no read covers, each linked at the wallet. */
   notRead: { id: string; name: string; href: string }[];
 }
@@ -63,6 +65,10 @@ export const pendleRow = (address: string, held: PendleHeld): ElsewhereRow | nul
         open: true,
       };
 
+/** An answer that may have missed a position: more than one read takes, or the newest
+ *  transfers not read. */
+const cutShort = (s: LiquiditySourceRead) => s.truncated || s.foundThrough != null;
+
 export function walletElsewhere(
   address: string,
   liquidity: WalletLiquidity | null,
@@ -71,6 +77,7 @@ export function walletElsewhere(
 ): WalletElsewhere {
   const rows: ElsewhereRow[] = [];
   const unread: string[] = [];
+  const cut: string[] = [];
   for (const s of liquidity?.sources ?? []) {
     if (s.state !== "ok") {
       unread.push(s.what);
@@ -104,6 +111,7 @@ export function walletElsewhere(
         open: true,
       });
     if (s.v4Unread) unread.push(`Uniswap V4 on ${s.chainName}`);
+    if (s.held === 0 && cutShort(s)) cut.push(s.what);
   }
   if (cow.entry)
     rows.push({
@@ -114,7 +122,7 @@ export function walletElsewhere(
       open: false,
     });
   if (cow.failed) unread.push(COW_TRADES_READ);
-  return { rows, unread, notRead };
+  return { rows, unread, ...(cut.length > 0 ? { cut } : {}), notRead };
 }
 
 /** "Aerodrome on Base", or "2 Uniswap V3 and V4 positions on Ethereum" for rows in an answer. */
@@ -154,7 +162,7 @@ export function walletFound(
   const holds = liquidity.positions.length > 0 || sources.some((s) => s.held > 0);
   // An answer cut short may have missed one: the section says so, and no line
   // says there are none.
-  if (!holds && sources.some((s) => s.truncated || s.foundThrough != null)) return { found: null, unread };
+  if (!holds && sources.some(cutShort)) return { found: null, unread };
   return {
     found: [
       ...(holds ? (["liquidity"] as const) : []),

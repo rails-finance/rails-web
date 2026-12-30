@@ -62,7 +62,7 @@ import {
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
 import { TryAgain } from "@/components/shared/try-again";
-import { keepPendle } from "@/components/shared/elsewhere-rows";
+import { keepElsewhere, keepPendle } from "@/components/shared/elsewhere-rows";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import {
   COW_TRADES_READ,
@@ -70,6 +70,7 @@ import {
   PENDLE_READ,
   foundLine,
   namesElsewhere,
+  walletElsewhere,
   walletFound,
   type PendleHeld,
 } from "@/lib/wallet/elsewhere";
@@ -681,12 +682,19 @@ export function WalletView({
     });
     return () => window.clearTimeout(t);
   }, [slug, vault, kept]);
-  // The heading's panel on the pages this one leads to takes the answer in place of
-  // a second read; with no protocol to list, this page's panel has no rows.
+  // The heading's panel, here and on the pages this one leads to, takes this page's
+  // answers in place of a second read.
   const fixture = usePageFixture() != null;
   useEffect(() => {
     if (pendle && !fixture) keepPendle(address, pendle);
   }, [address, pendle, fixture]);
+  useEffect(() => {
+    if (cow && liquidity && !fixture)
+      keepElsewhere(
+        address,
+        Promise.all([liquidity, cow]).then(([l, c]) => walletElsewhere(address, l, c, notRead)),
+      );
+  }, [address, cow, liquidity, notRead, fixture]);
   // The trades are no position: drawn with neither Kind nor Status chosen.
   const trades = cow && !byKind && status == null && (
     <Suspense fallback={null}>
@@ -697,6 +705,7 @@ export function WalletView({
   // and names the ones that failed.
   const finds = !chosen && !read.error && all.length === 0 && cow != null && pendle != null && liquidity != null;
   const partial = read.trailPartial ?? missing;
+  const trailFailed = read.error != null || read.trail == null;
   const failedAlone = (
     <Suspense fallback={<FailedReads unread={partial} notRead={notRead} />}>
       <FailedReadsAlone address={address} cow={cow} pendle={pendle} unread={partial} notRead={notRead} />
@@ -786,6 +795,7 @@ export function WalletView({
               searchedTag={searchedCheck}
               positions={trail}
               partial={read.trailPartial}
+              failed={trailFailed}
               protocol={headed(chosen, vault, ours[0])}
               counted={read.error ? null : ours.length > 0 ? ours : positions}
               path={here}
@@ -800,6 +810,9 @@ export function WalletView({
               searchedName={searchedName}
               searchedTag={searchedCheck}
               positions={trail}
+              partial={partial}
+              failed={trailFailed}
+              nothing={hiddenLine ?? undefined}
               lines={scoped.on && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
               end={stamp}
             />

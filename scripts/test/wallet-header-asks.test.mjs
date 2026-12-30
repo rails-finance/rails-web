@@ -71,7 +71,7 @@ test("the wallet page asks for the panel's other rows once, and only when they a
       page.waitForSelector('[data-wallet-elsewhere-rows]:not([data-wallet-elsewhere-rows="reading"])');
     const pendleAsks = () => asked.filter((path) => path.endsWith("/pendle"));
 
-    await t.test("with positions listed, one Pendle read, said to be out until it answers", async () => {
+    await t.test("with positions listed, one Pendle read, shown as reading until it answers", async () => {
       let answer;
       await page.route(`**${pendleRoute("5")}`, async (r) => {
         await new Promise((go) => (answer = go));
