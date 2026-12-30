@@ -2,7 +2,24 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { figureHead, figureText } from "../../lib/shared/figure-text.ts";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const letters = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/figure-text.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8" },
+  ),
+);
 
 const text = (nodeValue) => ({ nodeType: 3, nodeValue, childNodes: [] });
 const el = (attrs, ...kids) => ({
@@ -32,11 +49,20 @@ test("the parts of one number stay together", () => {
 test("decoration is left out, and takes no space", () => {
   const icon = el({ "data-prov-hidden": "" }, "E");
   assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "  42 "), icon)), "42");
-  const letter = el({ role: "img" }, "W");
-  assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "0.2"), letter)), "0.2");
-  const pressable = el({ role: "button", "data-prov-hidden": "" }, "W");
-  assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "0.2"), pressable)), "0.2");
   assert.equal(figureText(el({}, el({ role: "img", "data-decimals-unread": "" }, "\u2014"))), "\u2014");
+});
+
+test("a token's letter is no part of the figure beside it, still or pressable", () => {
+  const drawn = (html) => {
+    const [, attrs, letter] = /^<span ([^>]*)>([^<]+)<\/span>$/.exec(html);
+    return el(Object.fromEntries([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]])), letter);
+  };
+  const { still, pressable } = letters;
+  assert.equal(drawn(still).getAttribute("role"), "img");
+  assert.equal(drawn(pressable).getAttribute("role"), "button");
+  assert.ok(drawn(pressable).hasAttribute("data-prov-hidden"));
+  for (const html of [still, pressable])
+    assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "0.2"), drawn(html))), "0.2");
 });
 
 test("a head names its figure's unit once", () => {
