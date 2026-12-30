@@ -1,5 +1,5 @@
 // LlamaLend events that share a block (ui-jobs 1357): each card's balances are
-// its own log's, and a side whose log states none is the block's and says so.
+// its log's, and a side whose log states none is the block's and says so.
 // Two saved blocks beside their logs, and made-up ones. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -15,12 +15,13 @@ const got = JSON.parse(
 const texts = (rows) => rows.map(([label, text]) => [label, text]);
 const side = (s) => texts([...s.carry, ...(s.before ? [s.before] : []), ...s.rows, s.after]);
 
-test("two saved blocks: each card states its own log's balances and amounts, to the last digit", () => {
+test("two saved blocks: each card states its log's balances and amounts, to the last digit", () => {
   /** A printed figure in the token's smallest unit. */
   const raw = (value, decimals) => {
     const [whole, part = ""] = value.replace(/[,+−-]/g, "").split(".");
     return BigInt(whole + part.padEnd(decimals, "0"));
   };
+  assert.equal(Object.keys(got.saved).length, 4);
   for (const { decimals, cards } of Object.values(got.saved)) {
     assert.equal(cards.length, 2);
     for (const { log, kind, ...card } of cards)
@@ -40,6 +41,8 @@ test("two saved blocks: each card states its own log's balances and amounts, to 
           moved ? [moved] : [],
           `${kind} ${name} change`,
         );
+        assert.equal(s.before[0], "Before this event");
+        assert.equal(s.after[0], moved ? "After this event" : "Not changed by this event");
         // Nothing sat between the two events: no interest and no sale.
         assert.ok(
           s.carry.every(([label]) => label === "Last event"),
@@ -60,7 +63,7 @@ test("collateral added earlier in the block is no sale by the AMM, and a repayme
   assert.deepEqual(side(repays.collateral), [
     ["Last event", "110"],
     ["Before this event", "110"],
-    ["After this event", "110"],
+    ["Not changed by this event", "110"],
   ]);
   assert.deepEqual(side(repays.debt), [
     ["Last event", "1,000"],
@@ -88,12 +91,48 @@ test("a side whose log states no balance is the block's, around a change named a
     ["Seized in liquidation · this event", "−10"],
     ["After this block", "70"],
   ]);
+  assert.match(one.note, / Collateral and Debt are the whole block’s too, because .* does not state them in full\.$/);
   // What each left is in no log, so no sentence states it.
   for (const c of [one, other]) assert.doesNotMatch(c.prose, /It took part of the loan/);
 });
 
+test("a side the block changed is never said to be unchanged, and says why it is the block's", () => {
+  const [seized, cleared] = got.apart;
+  assert.deepEqual(side(seized.debt).slice(-2), [
+    ["Before this block", "1,000"],
+    ["After this block", "600"],
+  ]);
+  assert.deepEqual(side(cleared.collateral), [
+    ["Before this block", "100"],
+    ["After this block", "80"],
+  ]);
+  assert.match(seized.note, /this event’s log does not state them in full/);
+});
+
+test("no card in a shared block gives a figure to the transaction, or a log's figure to the block's reads", () => {
+  const shared = [...Object.values(got.saved).flatMap((s) => s.cards), ...got.addsFirst, ...got.parts, ...got.apart];
+  assert.ok(shared.length >= 14);
+  // Read after the block, as the card's note says (ui-jobs 1357, limit 3).
+  const LIMITS = /^limits\..*\.(amm-holdings|bands)$/;
+  for (const c of shared) {
+    const of = (re) => c.said.filter(([at, t]) => re.test(t) && !LIMITS.test(at));
+    assert.deepEqual(of(/this transaction/i), []);
+    for (const name of ["collateral", "debt"]) {
+      if (c[name].before[0] !== "Before this event") continue;
+      const said = of(
+        /block − 1|user_state( read|\()|read at the block before this event|before this one|read from the Controller/,
+      );
+      assert.deepEqual(
+        said.filter(([at]) => at.startsWith(name)),
+        [],
+      );
+    }
+  }
+});
+
 test("an event alone in its block has the reads around it, as before", () => {
   const [adds] = got.alone;
+  assert.ok(adds.said.some(([, t]) => /^The debt after this transaction, in USD/.test(t)));
   assert.deepEqual(side(adds.collateral), [
     ["Last event", "100"],
     ["Sold by the AMM since last event", "−2"],

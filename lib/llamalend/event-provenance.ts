@@ -126,19 +126,23 @@ export const afterImageProv = (
   which: "collateral" | "debt",
   coords: LlamalendCoords,
   raw?: string | null,
+  /** The block holds another of the position's events, so its read is not this one's. */
+  shared = false,
 ): Provenance => ({
   kind: "chain",
   pclass: "state",
-  verify: {
-    kind: "recompute",
-    text:
-      coords.blockNumber != null
-        ? `Re-run the Controller's user_state eth_call at block ${coords.blockNumber} against an archive node — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly. The replay is a LAG over these absolutes, never a running sum: there is nothing to drift.`
-        : "Re-run the Controller's user_state eth_call — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly.",
-  },
+  verify: shared
+    ? txVerify(coords)
+    : {
+        kind: "recompute",
+        text:
+          coords.blockNumber != null
+            ? `Re-run the Controller's user_state eth_call at block ${coords.blockNumber} against an archive node — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly. The replay is a LAG over these absolutes, never a running sum: there is nothing to drift.`
+            : "Re-run the Controller's user_state eth_call — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly.",
+      },
   summary: `${sym} ${which} this position held AFTER this event — the same-tx UserState after-image, the Controller's own emitted ABSOLUTE${atBlock(coords)}. The position replay is last-write-wins over these absolutes (a lag). ⚠️ What this event does NOT carry: the converted/soft-liquidation amount — that is a state-only figure (user_state.stablecoin), read live on the position page.`,
   contract: controllerOf(coords),
-  via: `${LLAMALEND_VIA} · UserState after-image · ${fieldSeg(which, raw)} (= the user_state read at this block)`,
+  via: `${LLAMALEND_VIA} · UserState after-image · ${fieldSeg(which, raw)}${shared ? "" : " (= the user_state read at this block)"}`,
   inputs: eventInputs(coords),
 });
 
@@ -399,11 +403,11 @@ export const stateAtBlockProv = (
   inputs: eventInputs(coords),
 });
 
-/** A figure's change across the event: after − before, both at-block reads. */
-export const stateChangeProv = (figure: string, coords: LlamalendCoords): Provenance => ({
+/** A figure's change across the event, or its block where that is shared: after − before, both at-block reads. */
+export const stateChangeProv = (figure: string, coords: LlamalendCoords, shared = false): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `Change in ${figure} across this event — the read at this event's block less the read at the block before.`,
+  summary: `Change in ${figure} across this ${shared ? "block" : "event"} — the read at this event's block less the read at the block before.`,
   formula: "after − before",
   contract: controllerOf(coords),
   via: `${EVENT_STATE_VIA} · two reads (block − 1, block)`,

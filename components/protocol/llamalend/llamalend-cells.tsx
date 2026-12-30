@@ -281,7 +281,7 @@ export function useLlamalendOpened({
       symbol: cSym,
       prov:
         ctx.collateralAfter != null
-          ? afterImageProv(cSym, "collateral", coords, ctx.raw?.collateralAfter)
+          ? afterImageProv(cSym, "collateral", coords, ctx.raw?.collateralAfter, !!place)
           : stateAtBlockProv(
               `${cSym} collateral`,
               "Controller.user_state(user)[0]",
@@ -328,7 +328,7 @@ export function useLlamalendOpened({
       symbol: bSym,
       prov:
         ctx.debtAfter != null
-          ? afterImageProv(bSym, "debt", coords, ctx.raw?.debtAfter)
+          ? afterImageProv(bSym, "debt", coords, ctx.raw?.debtAfter, !!place)
           : stateAtBlockProv(`${bSym} debt`, "Controller.user_state(user)[2]", block, coords, state?.after.debtRaw),
       changed: t != null || (Boolean(ctx.debtDelta) && Number(ctx.debtDelta) !== 0),
       transition: t,

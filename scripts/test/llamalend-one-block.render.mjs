@@ -15,6 +15,22 @@ const { composeBullets, eventClauses, ProseExplainer } = await import("@/lib/sha
 const { buildLlamalendTimeline } = await import("@/lib/sources/api/llamalend-timeline");
 
 const figure = (label, amount) => [label, amount?.text ?? null, amount?.value ?? null];
+/** Every sentence a sheet holds, with where it stands: labels, tips, receipts. */
+function sentences(sheet) {
+  const out = [];
+  const seen = new Set();
+  const walk = (x, at) => {
+    if (typeof x === "string") out.push([at, x]);
+    else if (x && typeof x === "object" && !seen.has(x)) {
+      seen.add(x);
+      for (const [k, v] of Object.entries(React.isValidElement(x) ? x.props : x)) walk(v, `${at}.${x.key ?? k}`);
+      seen.delete(x);
+    }
+  };
+  for (const s of sheet.sides) walk(s, s.side);
+  for (const p of sheet.panels) walk({ rows: p.rows, breakdown: p.breakdown, caption: p.caption }, p.panel);
+  return out;
+}
 /** Each event of the block as its card prints it. */
 function cards(events, state) {
   const stated = llamalendPreviousStatedMap(events);
@@ -31,6 +47,7 @@ function cards(events, state) {
       return {
         kind: ctx.eventType,
         note: sheet.note ?? null,
+        said: sentences(sheet),
         prose: renderToStaticMarkup(React.createElement(ProseExplainer, { items }))
           .replace(/<\/li>/g, " ")
           .replace(/<[^>]+>/g, ""),
@@ -41,7 +58,10 @@ function cards(events, state) {
               carry: s.carry.map((r) => figure(r.label, r.amount)),
               before: s.before ? figure(s.before.label, s.before.amount) : null,
               rows: s.rows.map((r) => figure(r.label, r.amount)),
-              after: figure(s.after ?? "After this event", s.totalAmount),
+              after: figure(
+                s.rows.length > 0 ? (s.after ?? "After this event") : (s.untouched ?? "Not changed by this event"),
+                s.totalAmount,
+              ),
             },
           ]),
         ),
@@ -50,9 +70,10 @@ function cards(events, state) {
 }
 
 /** A saved block's events, from its rows as the page's timeline builds them. */
-function savedCards({ block, inferred, rows, state }) {
+function savedCards({ block, inferred, rows, state }, borrowedIsCrvusd) {
   const { controller, user } = state;
-  const market = { ...inferred, borrowedSymbol: "crvUSD", borrowedDecimals: 18, borrowedIsCrvusd: true };
+  const borrowedSymbol = borrowedIsCrvusd ? "crvUSD" : "WETH";
+  const market = { ...inferred, borrowedSymbol, borrowedDecimals: 18, borrowedIsCrvusd };
   const wire = rows.map((r) => ({
     ...{ ...r, block_number: String(block), block_timestamp: "1770000000", user, position_user: user },
     event_key: `${r.action}:${r.tx_hash}:${r.log_index}:${r.leg}`,
@@ -90,7 +111,12 @@ const saved = JSON.parse(readFileSync("scripts/fixtures/llamalend-one-block/case
 process.stdout.write(
   JSON.stringify({
     saved: Object.fromEntries(
-      saved.cases.map((c) => [c.name, { decimals: c.inferred.collateralDecimals, cards: savedCards(c) }]),
+      saved.cases.flatMap((c) =>
+        [true, false].map((crvUsd) => [
+          `${c.name}, ${crvUsd ? "crvUSD" : "another token"} borrowed`,
+          { decimals: c.inferred.collateralDecimals, cards: savedCards(c, crvUsd) },
+        ]),
+      ),
     ),
     // Collateral added, then a repay: the order that read as a sale by the AMM.
     addsFirst: cards(
@@ -105,6 +131,11 @@ process.stdout.write(
     parts: cards(
       [opened, row("one", BLOCK, "liquidation", [-20], [-300]), row("other", BLOCK, "liquidation", [-10], [-100])],
       between([100, 1000], [70, 600]),
+    ),
+    // One takes collateral alone, the other clears debt alone.
+    apart: cards(
+      [opened, row("one", BLOCK, "liquidation", [-20], [0]), row("other", BLOCK, "liquidation", [0], [-400])],
+      between([100, 1000], [80, 600]),
     ),
     // An event alone in its block, 2 WETH sold by the AMM before it.
     alone: cards(
