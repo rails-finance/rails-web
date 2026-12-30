@@ -264,8 +264,8 @@ export function getEventActionKey(e: BaseActivityEvent): string {
     return e.context.data.eventType ?? e.actionType ?? "unknown";
   }
   if (isPolarisEvent(e)) {
-    // An adjust is keyed by the legs its row names ("Deposit, Borrow, Net PSM
-    // share"), so the menu reads the rows' words; open, close, liquidate and
+    // An adjust is keyed by the legs its row names ("Deposit, Borrow, Peg
+    // defence"), so the menu reads the rows' words; open, close, liquidate and
     // transfer keep their event type.
     return polarisFilterKey(e.context.data);
   }

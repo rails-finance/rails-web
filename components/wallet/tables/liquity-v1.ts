@@ -4,6 +4,7 @@
 
 import { LIQUITY_V1_POSITIONS_TABLE } from "@/components/protocol/liquity-v1/positions-table";
 import { depositNowFromChain } from "@/lib/liquity-v1/sp-math";
+import { V1_TABLE_NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { stakeNowFromChain } from "@/lib/liquity-v1/staking-math";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { NATIVE } from "@/lib/shared/asset-roster";
@@ -34,7 +35,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
     parts: valued(
       overWallet(LIQUITY_V1_POSITIONS_TABLE, (p) => cardOf("liquity-v1")(p).row, {
         noun: "Trove",
-        risk: risk(ratioLabel("cdp")),
+        risk: { ...risk(ratioLabel("cdp")), note: V1_TABLE_NOTES.ratio },
       }),
       walletUsd("collateralUsd", "the ETH price in Liquity V1's price feed", NO_ETH_PRICE),
     ),
@@ -50,6 +51,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
       sides: [
         inside({
           label: "Deposit",
+          note: V1_TABLE_NOTES.deposit,
           word: "deposited",
           symbol: "LUSD",
           now: (p) => {
@@ -67,6 +69,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
         }),
         pending({
           label: "Pending ETH",
+          note: V1_TABLE_NOTES.depositEth,
           symbol: () => "ETH",
           address: NATIVE,
           now: (p) => {
@@ -80,6 +83,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
       ],
       measure: {
         label: "LQTY paid",
+        note: V1_TABLE_NOTES.lqtyPaid,
         of: (p) =>
           amountOf("LQTY", deposit(p).lqty_gain_raw, "Paid at this deposit's deposits, withdrawals and claims."),
       },
@@ -97,6 +101,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
         {
           ...inside({
             label: "Stake",
+            note: V1_TABLE_NOTES.stake,
             word: "staked",
             symbol: "LQTY",
             now: (p) => {
@@ -111,6 +116,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
         },
         pending({
           label: "Pending ETH",
+          note: V1_TABLE_NOTES.stakeEth,
           symbol: () => "ETH",
           address: NATIVE,
           now: (p) => {
@@ -124,6 +130,7 @@ export const LIQUITY_V1_WALLET_TABLES: readonly WalletTable[] = [
       ],
       measure: {
         label: "LUSD fees",
+        note: V1_TABLE_NOTES.lusdFees,
         of: (p) => {
           const now = stakeNow(p);
           if (now) return amountOf("LUSD", now.pendingLusd, `Borrowing fees owed to this stake. ${atBlock(now.block)}`);

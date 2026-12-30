@@ -61,10 +61,11 @@ const TESTNET = "A Sepolia testnet figure: a test dollar.";
 
 /** What each leg leaves out, in a sentence or two. */
 const LEG_TIP = {
-  collateral: "As of each open position's last event. The reward pETH and PSM shares built up since are left out.",
-  debt: "As of each open position's last event. The interest, stability gains and PSM shares built up since are left out.",
+  collateral:
+    "As of each open position's last event. The reward pETH and peg stability module (PSM) shares built up since are left out.",
+  debt: "As of each open position's last event. The interest, stability gains and peg stability module (PSM) shares built up since are left out.",
   debtValued:
-    "The open positions' debts as of each one's last event, USDp at one dollar and GOLDp at the gold price the protocol's feed states. The interest, stability gains and PSM shares built up since are left out.",
+    "The open positions' debts as of each one's last event, USDp at one dollar and GOLDp at the gold price the protocol's feed states. The interest, stability gains and peg stability module (PSM) shares built up since are left out.",
 } as const;
 
 const KIND_TIP = {

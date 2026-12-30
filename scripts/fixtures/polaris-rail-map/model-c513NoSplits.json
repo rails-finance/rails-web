@@ -1362,7 +1362,7 @@
   "psm-cdps:usdp": {
    "id": "psm-cdps",
    "touched": true,
-   "note": "A PSM mint adds the swapped pETH to every USDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
+   "note": "A mint at the peg stability module (PSM) adds the swapped pETH to every USDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
    "part": "This address’s USDp peg swaps on 3 transactions touched it.",
    "amounts": [],
    "faded": false
@@ -1410,7 +1410,7 @@
   "psm-cdps:goldp": {
    "id": "psm-cdps",
    "touched": true,
-   "note": "A PSM mint adds the swapped pETH to every GOLDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
+   "note": "A mint at the peg stability module (PSM) adds the swapped pETH to every GOLDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
    "part": "This address’s GOLDp peg swaps on 1 transaction touched it.",
    "amounts": [],
    "faded": false
@@ -1515,7 +1515,7 @@
   "psm:usdp": {
    "id": "psm",
    "name": "USDp PSM",
-   "blurb": "Swaps pETH for USDp and back. Each swap moves the market’s base rate."
+   "blurb": "The peg stability module (PSM) swaps pETH for USDp and back. Each swap moves the market’s base rate."
   },
   "cdps:usdp": {
    "id": "cdps",
@@ -1540,7 +1540,7 @@
   "psm:goldp": {
    "id": "psm",
    "name": "GOLDp PSM",
-   "blurb": "Swaps pETH for GOLDp and back. Each swap moves the market’s base rate."
+   "blurb": "The peg stability module (PSM) swaps pETH for GOLDp and back. Each swap moves the market’s base rate."
   },
   "cdps:goldp": {
    "id": "cdps",

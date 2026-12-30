@@ -65,7 +65,7 @@ import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
 
 /** The primary rate, glossed where a row first states it. */
 const PRIMARY_RATE_TIP =
-  "The primary rate is the part of the market's interest rate that moves with its stablecoin's peg: it rises when traders redeem through the PSM and falls when they mint. The market adds a secondary rate, which rises with its debt-to-reserve ratio, and a position pays both on its debt.";
+  "The primary rate is the part of the market's interest rate that moves with its stablecoin's peg: it rises when traders redeem through the peg stability module (PSM) and falls when they mint. The market adds a secondary rate, which rises with its debt-to-reserve ratio, and a position pays both on its debt.";
 
 /** The market's own unit — USDp to 2dp, GOLDp to 4dp (the finer precision an
  *  ounce of gold's own price needs). Stated once, beside the forensics that

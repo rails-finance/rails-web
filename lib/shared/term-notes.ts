@@ -48,7 +48,7 @@ export const TERM_NOTES = {
   "polaris-market-trades": {
     title: "The market's trades",
     text: [
-      "Anyone can mint the market's stablecoin with pETH, or redeem it for pETH, at its peg stability module. Every open position takes a share of each trade: a mint adds pETH and debt to it, and a redemption takes pETH and clears debt. The share is written into the position at its next event.",
+      "Anyone can mint the market's stablecoin with pETH, or redeem it for pETH, at its peg stability module (PSM). Every open position takes a share of each trade: a mint adds pETH and debt to it, and a redemption takes pETH and clears debt. The share is written into the position at its next event.",
     ],
   },
   "soft-liquidation": {

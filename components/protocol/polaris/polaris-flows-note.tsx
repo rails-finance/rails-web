@@ -100,7 +100,7 @@ export function polarisFlowsContent(stable: string): LearnMoreContent {
     intro: `The bars add up every change Polaris made to the position, and the line draws what it held and owed each day. A testnet has no market price, so the chart is in ${stable}, at the price the market's feed gives for pETH.`,
     stepsHeading: "How it's built:",
     steps: [
-      "Collateral = deposited + reward pETH + PSM shares added − withdrawn − PSM shares taken − liquidated, plus Market move.",
+      "Collateral = deposited + reward pETH + peg stability module (PSM) shares added − withdrawn − PSM shares taken − liquidated, plus Market move.",
       "Debt = borrowed + interest + PSM shares added + minted to the holder − repaid − stability gains − PSM shares cleared − liquidated; the mint brings a debt below zero back to zero.",
     ],
     detailsHeading: "Key concepts:",
@@ -112,7 +112,7 @@ export function polarisFlowsContent(stable: string): LearnMoreContent {
       { bold: "Reward pETH", text: "the position's share of the bonding curve's rewards." },
       {
         bold: "PSM shares",
-        text: "each mint and redemption at the market's peg stability module moves every position by its share. An event writes in the net since the last one, so its two sides can move opposite ways.",
+        text: "each mint and redemption at the market's peg stability module (PSM) moves every position by its share. An event writes in the net since the last one, so its two sides can move opposite ways.",
       },
       {
         bold: "Gas compensation escrow",

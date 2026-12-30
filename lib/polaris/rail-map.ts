@@ -1298,7 +1298,7 @@ function laneModels(
     };
     add(
       "psm-cdps",
-      `A PSM mint adds the swapped pETH to every ${sym} CDP and a redeem takes it back; the peg fee stays with the CDPs.`,
+      `A mint at the peg stability module (PSM) adds the swapped pETH to every ${sym} CDP and a redeem takes it back; the peg fee stays with the CDPs.`,
     );
     add("reward-peth", `The Fee router’s reward pETH comes in to every ${sym} CDP.`);
     add("base-interest", `Every ${sym} CDP pays its interest to the interest router.`);
@@ -1387,7 +1387,7 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
     s[`psm:${m.key}`] = {
       id: "psm",
       name: `${sym} PSM`,
-      blurb: `Swaps pETH for ${sym} and back. Each swap moves the market’s base rate.`,
+      blurb: `The peg stability module (PSM) swaps pETH for ${sym} and back. Each swap moves the market’s base rate.`,
     };
     s[`cdps:${m.key}`] = {
       id: "cdps",

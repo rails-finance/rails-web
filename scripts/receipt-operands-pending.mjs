@@ -37,6 +37,7 @@ export const PENDING = {
   "lib/aave-vaults/vault-provenance.ts": 7,
   "lib/aave-vaults/vault-timeline-provenance.ts": 3,
   "lib/aerodrome/provenance.ts": 3,
+  // No new work goes into Balancer but its closing notice, so its number stays.
   "lib/balancer/provenance.ts": 4,
   "lib/comptroller/markets-provenance.ts": 1,
   "lib/cow/aave-totals-provenance.ts": 1,
@@ -49,9 +50,6 @@ export const PENDING = {
   "lib/fx/system-provenance.ts": 9,
   "lib/lido/provenance.ts": 2,
   "lib/lido/stake-provenance.ts": 1,
-  "lib/liquity-v1/event-provenance.ts": 5,
-  "lib/liquity-v1/holder-strip.ts": 4,
-  "lib/liquity-v1/position-provenance.ts": 3,
   "lib/liquity-v2/holder-strip.ts": 2,
   "lib/liquity-v2/redemption-pace.ts": 1,
   "lib/llamalend/markets-provenance.ts": 6,
