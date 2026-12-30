@@ -251,7 +251,7 @@ const REPEATS = {
   ],
   "asymmetry-today": [["Debt (USDaf) this event moved, in US dollars", "$0.30"]],
   "asymmetry-liquidation": [
-    ["Collateral moved by this operation", LONG],
+    ["Collateral taken by the liquidation", "1"],
     ["Collateral surplus", "1233.567890123456789012"],
     ["Debt the Stability Pool absorbed", "1500.123456789012345678"],
     ["Debt redistributed", "500.676543210987654322"],
