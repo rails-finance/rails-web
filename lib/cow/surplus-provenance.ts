@@ -11,6 +11,7 @@ import { explorerUrl } from "@/lib/shared/chains";
 import { COW_TERMS } from "@/lib/cow/terms";
 import { COW_CHAIN_ID, GPV2_SETTLEMENT } from "@/lib/cow/trade";
 import { COW_FEE_LABEL, cowSurplusLabel, shiftRaw, type CowSwapFigures, type CowSwapView } from "@/lib/cow/surplus";
+import { COW_SURPLUS_NOTES } from "@/lib/cow/receipt-notes";
 
 const SETTLEMENT = {
   name: `${COW_TERMS.settlement} (${COW_TERMS.settlementContract})`,
@@ -94,6 +95,11 @@ export function cowSurplusProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCo
   return {
     kind: "derived",
     pclass: "input",
+    words: sell
+      ? COW_SURPLUS_NOTES.received
+      : c.route === "cow_adapter"
+        ? COW_SURPLUS_NOTES.returned
+        : COW_SURPLUS_NOTES.unspent,
     summary: sell
       ? `${label} — the ${sym} this sell order received above the least it would accept: the buy amount the order signed,${part} taken from what the order bought.`
       : c.route !== "cow_adapter"
@@ -149,6 +155,7 @@ export function cowLimitProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoor
   return {
     kind: "derived",
     pclass: "input",
+    words: sell ? COW_SURPLUS_NOTES.limitSell : COW_SURPLUS_NOTES.limitBuy,
     summary: sell
       ? `The sell order's limit — the least ${sym} it would accept for what it sold: the buy amount the order signed, scaled by the share of its signed sell amount this trade sold${part}.`
       : `The buy order's limit — the most ${sym} it would pay for what it bought: the sell amount the order signed${fee ? " with its signed fee" : ""}, scaled by the share of its signed buy amount this trade bought${part}.`,
@@ -185,6 +192,7 @@ function signedFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords): P
   return {
     kind: "derived",
     pclass: "input",
+    words: COW_SURPLUS_NOTES.signedFee,
     summary: `${COW_FEE_LABEL} — the fee this order signed, the Trade log's feeAmount${sell ? ", taken into the bought token at the clearing price" : ""}, in basis points (0.01%) of the amount at the clearing price. Before block 19,815,319 Rails reads no other fee in a trade's price, and this trade's price carried no per-trade entries: the settlement contract priced it on each token's first clearingPrices entry, [${u.sellIndex}, ${u.buyIndex}], the clearing price.`,
     formula: sell
       ? `signed fee = ⌊fee × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; signed fee ÷ ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋ × 10,000, cut to 3 decimals`
@@ -231,6 +239,7 @@ export function cowFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords
   return {
     kind: "derived",
     pclass: "input",
+    words: COW_SURPLUS_NOTES.fee,
     summary: `${COW_FEE_LABEL} — what this trade gave up against the settlement's clearing price, in ${sym}, and that in basis points (0.01%) of the amount at the clearing price. CoW charges fees in the price, in the surplus token, not as transfers. The settlement contract priced the trade on clearingPrices entries [${o.sellIndex}, ${o.buyIndex}]; each token's first entry, [${u.sellIndex}, ${u.buyIndex}], is the clearing price.${signed ? ` The figure includes the order's signed fee, the Trade log's feeAmount${sell ? ", taken into the bought token at the clearing price" : ""}.` : ""} The gap holds the network cost as well as protocol and partner fees; Rails does not split them.`,
     formula: sell
       ? `at the clearing price = ⌊${net} × clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}]⌋; (at the clearing price − bought${signedTerm}) ÷ at the clearing price × 10,000, cut to 3 decimals`
@@ -298,6 +307,7 @@ export function flashFeeProv(
   return {
     kind: "chain",
     pclass: "emitted",
+    words: COW_SURPLUS_NOTES.flashFee,
     summary: `The flash-loan fee — the premium ${lender}'s Pool charged on the flash loan of ${sym} the order's contract took for this swap, from the Pool's FlashLoan log in this transaction${
       token.decimals != null
         ? `: ${shiftRaw(loan.premium, token.decimals)} ${sym} on a loan of ${shiftRaw(loan.amount, token.decimals)}`

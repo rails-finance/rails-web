@@ -10,6 +10,7 @@ import { formatNumber, shiftDecimal, TINY_AMOUNT_FLOOR, numberText } from "@/lib
 import { cowRouteKind, type CowTrade } from "@/lib/cow/types";
 import { executedRatio, soldLessFee } from "@/lib/cow/price";
 import { COW_TERMS, cowTradeCaption } from "@/lib/cow/terms";
+import { COW_TRADE_NOTES } from "@/lib/cow/receipt-notes";
 
 export const COW_CHAIN_ID = 1 as const;
 export const GPV2_SETTLEMENT = "0x9008d19f58aabd9ed0d60971565aa8510560ab41";
@@ -107,12 +108,15 @@ const WORDS = {
   fee: (s: string) => `Fee — the trade's fee amount, paid in the sold token (${s}), as its Trade log recorded it.`,
 };
 
+const SIDE_NOTES = { sell: COW_TRADE_NOTES.sold, buy: COW_TRADE_NOTES.bought, fee: COW_TRADE_NOTES.fee };
+
 /** A Trade log field's receipt. */
 export function tradeAmountProv(t: CowTrade, side: keyof typeof FIELD, tok: CowTokenLabel): Provenance {
   const raw = side === "sell" ? t.sellAmount : side === "buy" ? t.buyAmount : t.feeAmount;
   return {
     kind: "chain",
     pclass: "emitted",
+    words: SIDE_NOTES[side],
     summary: WORDS[side](tokenText(tok)),
     contract: SETTLEMENT,
     via: `Trade log · ${FIELD[side]}: ${raw}${tok.decimals != null ? ` · ÷10^${tok.decimals}` : ""}`,
@@ -136,6 +140,7 @@ export function executedPriceProv(
   return {
     kind: "derived",
     pclass: "emitted",
+    words: COW_TRADE_NOTES.price,
     summary: `Executed price — what one ${tokenText(price.base)} cost in ${tokenText(price.quote)} in this trade: the ${perSell ? `amount bought divided by the ${soldSide}` : `${soldSide} divided by the amount bought`}, each scaled by its token's decimals.${fee ? ` ${COW_TERMS.name}'s docs state the execution price after deducting fees from the amount sold, and the Trade log's sold amount includes the fee.` : ""}`,
     formula: perSell ? `bought ÷ ${soldTerm}` : `${soldTerm} ÷ bought`,
     inputs: [
@@ -184,6 +189,7 @@ export function settlementBlockProv(t: CowTrade): Provenance {
   return {
     kind: "chain",
     pclass: "emitted",
+    words: COW_TRADE_NOTES.block,
     summary: "Block — the block holding the settlement transaction that carried this trade.",
     contract: SETTLEMENT,
     source: coords(t),
@@ -196,6 +202,7 @@ export function checkpointProv(asOf: { block: number }): Provenance {
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: COW_TRADE_NOTES.readTo,
     summary: `Block — every figure on this page is read at block ${asOf.block.toLocaleString("en-US")}, the newest block Rails had read when the page loaded.`,
     contract: SETTLEMENT,
     via: "Trade logs · read to this block",
@@ -227,11 +234,17 @@ export function settlementTag(t: CowTrade): string | null {
  *  or the tokens it sold or bought. The account card (C1) and the wallet
  *  view's CoW row (W7) draw it. `ethflow`: the count holds the wallet's ETH
  *  sells (the CoW pages' read, where the server read them). */
-export function walletCountProv(asOf: { block: number }, what: string, value: number, ethflow = false): Provenance {
+export function walletCountProv(
+  asOf: { block: number },
+  what: "Trades" | "Tokens traded",
+  value: number,
+  ethflow = false,
+): Provenance {
   const owners = `whose owner is this wallet or one of the one-order contracts Aave's adapter made for it`;
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: what === "Trades" ? COW_TRADE_NOTES.trades : COW_TRADE_NOTES.tokens,
     summary: ethflow
       ? `${what} — counted over every Trade log of ${COW_TERMS.settlement} ${owners}, and every Trade log filling an order this wallet placed through the ${COW_TERMS.ethFlow}, through block ${asOf.block.toLocaleString("en-US")}: ${value.toLocaleString("en-US")}.`
       : `${what} — counted over every Trade log of ${COW_TERMS.settlement} ${owners}, through block ${asOf.block.toLocaleString("en-US")}: ${value.toLocaleString("en-US")}.`,
@@ -248,6 +261,7 @@ export function walletTradeAtProv(which: "First" | "Last", block: number, ethflo
   return {
     kind: "chain",
     pclass: "emitted",
+    words: which === "First" ? COW_TRADE_NOTES.first : COW_TRADE_NOTES.last,
     summary: `${which} trade — the ${which === "First" ? "earliest" : "latest"} block holding a Trade log whose owner is this wallet or one of the one-order contracts Aave's adapter made for it${ethflow ? `, or that fills an order this wallet placed through the ${COW_TERMS.ethFlow}` : ""}, and that block's time.`,
     contract: SETTLEMENT,
     via: "Trade log · block",

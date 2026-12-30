@@ -5,15 +5,26 @@
 // and the log field it came from. None of them is a getCDP reading: the
 // Transmuter has no such read, and nothing here claims one.
 
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
 import type { AlchemixCoords } from "@/lib/alchemix/event-provenance";
 import type { TransmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
 import type { TransmuterVested } from "@/lib/alchemix/transmuter-vested";
+import { ALCHEMIX_TRANSMUTER_NOTES } from "@/lib/alchemix/receipt-notes";
 
 const TRANSMUTER_VIA = "captured Transmuter logs (alchemix_v3_transmuter_*)";
 
 const transmuterContract = (coords: AlchemixCoords) => ({ name: "Transmuter V3", address: coords.emitter });
+
+const FIELD_NOTES: Record<string, ReceiptNote> = {
+  amount_staked: ALCHEMIX_TRANSMUTER_NOTES.deposited,
+  amount_claimed: ALCHEMIX_TRANSMUTER_NOTES.paidOut,
+  amount_unclaimed: ALCHEMIX_TRANSMUTER_NOTES.returned,
+  amount_removed_from_cap: ALCHEMIX_TRANSMUTER_NOTES.removedFromCap,
+  claimer: ALCHEMIX_TRANSMUTER_NOTES.claimer,
+  to_addr: ALCHEMIX_TRANSMUTER_NOTES.nftTo,
+  from_addr: ALCHEMIX_TRANSMUTER_NOTES.nftFrom,
+};
 
 function txVerify(coords: AlchemixCoords): ProvVerify | undefined {
   if (!coords.txHash) return undefined;
@@ -48,6 +59,7 @@ export function transmuterEmittedProv(
   return {
     kind: "chain",
     pclass: "emitted",
+    words: FIELD_NOTES[field] ?? ALCHEMIX_TRANSMUTER_NOTES.other,
     summary: `${symbol} — the \`${field}\` field of the Transmuter's log`,
     contract: transmuterContract(coords),
     via: `${TRANSMUTER_VIA} · ${field}${raw ? `: ${raw}` : ""}`,
@@ -86,6 +98,7 @@ export function transmuterMaturityProv(
   const block: Provenance = {
     kind: "chain-derived",
     pclass: "indexed",
+    words: ALCHEMIX_TRANSMUTER_NOTES.matures,
     summary:
       "Maturity block — the start block plus the timeToTransmute in force when the deposit was made, counted in blocks",
     contract: transmuterContract(coords),
@@ -106,6 +119,7 @@ export function transmuterMaturityProv(
   const seconds = e.seconds;
   return {
     ...block,
+    words: ALCHEMIX_TRANSMUTER_NOTES.maturesOn,
     summary:
       "Estimated maturity date — the maturity block (the start block plus the timeToTransmute in force when the deposit was made) less the block the market is indexed to, at the chain's block time, counted from when this page was read",
     via: `${block.via} · (maturity block − indexed block) × seconds per block`,
@@ -145,6 +159,7 @@ export function transmuterConvertedProv(
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: ALCHEMIX_TRANSMUTER_NOTES.vestedAtClaim,
     summary: `${symbol} vested — the deposit less what the claim returned, both from the Transmuter's logs`,
     contract: transmuterContract(coords),
     via: `${TRANSMUTER_VIA} · amount_staked − amount_unclaimed`,
@@ -171,16 +186,19 @@ export function transmuterEarlyClaimProv(
   const unconvertedFormula = `${e.stakedRaw} × (${e.maturationBlock} − ${e.claimBlock}) ÷ (${e.maturationBlock} − ${e.startBlock}) = ${e.stakedRaw} × ${e.blocksEarly} ÷ ${term} = ${e.unconvertedRaw}`;
   const spec = {
     converted: {
+      words: ALCHEMIX_TRANSMUTER_NOTES.vestedAtClaim,
       summary: `${symbol} vested — the deposit less the part whose blocks had not yet passed at the claim`,
       via: "amount_staked − unvested",
       formula: `${unconvertedFormula}; ${e.stakedRaw} − ${e.unconvertedRaw} = ${e.convertedRaw}`,
     },
     unconverted: {
+      words: ALCHEMIX_TRANSMUTER_NOTES.unvestedAtClaim,
       summary: `${symbol} not yet vested — the deposit vests in equal parts every block from its start to maturity, so this is the share of its term still to run at the claim`,
       via: "amount_staked × blocks left ÷ term",
       formula: unconvertedFormula,
     },
     "exit-fee": {
+      words: ALCHEMIX_TRANSMUTER_NOTES.exitFee,
       summary: `${symbol} charged as the early exit fee — the unvested part less what the claim returned`,
       via: "unvested − amount_unclaimed",
       formula: `${unconvertedFormula}; ${e.unconvertedRaw} − ${e.returnedRaw} = ${e.exitFeeRaw} (${(e.exitFeeShare * 100).toFixed(4)}% of the unvested part)`,
@@ -189,6 +207,7 @@ export function transmuterEarlyClaimProv(
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: spec.words,
     summary: spec.summary,
     contract: transmuterContract(coords),
     via: `${TRANSMUTER_VIA} · ${spec.via}`,
@@ -218,6 +237,7 @@ export function transmuterVestedProv(
     kind: "chain-derived",
     pclass: "indexed",
     source: { block: v.block },
+    words: ALCHEMIX_TRANSMUTER_NOTES.vested,
     summary: `${symbol} vested — the deposit less the share of its term still to run at the block the market is indexed to`,
     contract: transmuterContract(coords),
     via: `${TRANSMUTER_VIA} · amount_staked − amount_staked × blocks left ÷ term`,

@@ -11,6 +11,7 @@ import { feePercent, protocolFeeNow } from "@/lib/alchemix/protocol-fee";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatUnitsExact } from "@/lib/utils/format";
 import type { AlchemixLiveState } from "@/types/api/alchemix";
+import { ALCHEMIX_POSITION_NOTES } from "@/lib/alchemix/receipt-notes";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -54,6 +55,7 @@ export function AlchemixTerms({
               ? receipted(shares, mytSymbol, {
                   kind: "derived",
                   via: "from the reading's earmarked debt and share price",
+                  words: ALCHEMIX_POSITION_NOTES.earmarkedCost,
                   summary: `Cost of the earmarked debt. The ${mytSymbol} it would take to clear it at the reading's share price, the redemption fee included.`,
                   formula: "earmarked debt ÷ share price × (1 + fee)",
                   inputs: [

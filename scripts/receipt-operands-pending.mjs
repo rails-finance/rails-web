@@ -2,7 +2,6 @@
 // names an operand with no row (scripts/check-receipt-operands.mjs). A number
 // only falls: ui-jobs 1320 takes them down a family at a time.
 export const PENDING = {
-  "components/protocol/alchemix/alchemix-flows-note.tsx": 1,
   "components/protocol/maple/maple-cells.tsx": 1,
   "components/protocol/maple/maple-sheet.tsx": 1,
   "components/protocol/maple/maple-since-last-event.tsx": 1,
@@ -18,7 +17,6 @@ export const PENDING = {
   "lib/aerodrome/provenance.ts": 3,
   // No new work goes into Balancer but its closing notice, so its number stays.
   "lib/balancer/provenance.ts": 4,
-  "lib/cow/aave-totals-provenance.ts": 1,
   "lib/fluid-base/provenance.ts": 1,
   "lib/lido/provenance.ts": 2,
   "lib/lido/stake-provenance.ts": 1,

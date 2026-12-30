@@ -11,10 +11,31 @@
 // caller passes from the token: never a fixed 18 for a yield token or an
 // underlying (USDC and USDT are 6, and so are the yvUSDC and yvUSDT shares).
 
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { ALCHEMIX_V2_NOTES } from "@/lib/alchemix/receipt-notes";
+import type { AlchemixV2Context } from "@/lib/shared/types/event-shape";
 
 const V2_VIA = "captured Alchemist V2 logs (alchemix_v2_*)";
+
+type V2Kind = AlchemixV2Context["eventType"];
+
+/** What the one amount of each event is. */
+const MOVED_NOTES: Record<V2Kind, ReceiptNote> = {
+  deposit: ALCHEMIX_V2_NOTES.deposited,
+  withdraw: ALCHEMIX_V2_NOTES.withdrawn,
+  mint: ALCHEMIX_V2_NOTES.minted,
+  burn: ALCHEMIX_V2_NOTES.burned,
+  repay: ALCHEMIX_V2_NOTES.repaid,
+  liquidate: ALCHEMIX_V2_NOTES.sold,
+};
+/** What the events of each kind that clear or add debt come to. */
+const SUM_NOTES = {
+  mint: ALCHEMIX_V2_NOTES.mintedInAll,
+  burn: ALCHEMIX_V2_NOTES.burnedInAll,
+  repay: ALCHEMIX_V2_NOTES.repaidInAll,
+  liquidate: ALCHEMIX_V2_NOTES.soldInAll,
+};
 
 export interface AlchemixV2Coords {
   chainId: ChainId;
@@ -22,6 +43,8 @@ export interface AlchemixV2Coords {
   account: string;
   /** The Alchemist: every V2 log's emitter. */
   emitter?: string;
+  /** The event's type, where the figure is one event's: the words pick by it. */
+  event?: V2Kind;
   txHash?: string;
   blockNumber?: number;
 }
@@ -58,6 +81,7 @@ export function v2FrozenDebtProv(
   return {
     kind: "chain",
     pclass: "state",
+    words: ALCHEMIX_V2_NOTES.owed,
     summary: `Final debt. accounts(${coords.account}).debt on the V2 Alchemist at block ${frozenAtBlock}, the migration's snapshot; a negative figure is credit the account never drew`,
     contract: alchemist(coords),
     via: `accounts(${coords.account}) at block ${frozenAtBlock}`,
@@ -83,6 +107,7 @@ export function v2SharesProv(
   return {
     kind: "chain",
     pclass: "state",
+    words: ALCHEMIX_V2_NOTES.shares,
     summary: `${yieldSymbol} shares in the snapshot. positions(${coords.account}, ${yieldToken}) on the V2 Alchemist at block ${frozenAtBlock}`,
     contract: alchemist(coords),
     via: `positions(account, ${yieldToken}).shares at block ${frozenAtBlock}`,
@@ -112,6 +137,7 @@ export function v2UnderlyingProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_V2_NOTES.worth,
     summary: `${symbol} behind the ${yieldSymbol} shares. The share count in the snapshot taken to the underlying at the Alchemist's rate that block`,
     contract: alchemist(coords),
     formula: `shares × getUnderlyingTokensPerShare ÷ 10^${yieldDecimals}`,
@@ -137,6 +163,7 @@ export function v2HeldSumProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_V2_NOTES.worthInAll,
     summary: `${symbol} behind the account's ${parts.map((x) => x.of).join(" and ")} shares. Each share count in the snapshot taken to the underlying at the Alchemist's rate that block, and added up`,
     contract: alchemist(coords),
     formula: parts.map((x) => `${x.exact} (${x.of})`).join(" + "),
@@ -162,6 +189,7 @@ export function v2EmittedProv(
   return {
     kind: "chain",
     pclass: "emitted",
+    words: field === "credit" || coords.event == null ? ALCHEMIX_V2_NOTES.cleared : MOVED_NOTES[coords.event],
     summary: `${symbol}. The \`${field}\` field of the V2 Alchemist's log`,
     contract: alchemist(coords),
     via: `${V2_VIA} · ${field}${raw ? `: ${raw}` : ""}`,
@@ -173,10 +201,17 @@ export function v2EmittedProv(
 }
 
 /** A lifetime total: the logs of one kind on this account, summed in one token. */
-export function v2SummedProv(label: string, symbol: string, count: number, coords: AlchemixV2Coords): Provenance {
+export function v2SummedProv(
+  of: keyof typeof SUM_NOTES,
+  label: string,
+  symbol: string,
+  count: number,
+  coords: AlchemixV2Coords,
+): Provenance {
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: SUM_NOTES[of],
     summary: `${label}. The ${count} ${count === 1 ? "log" : "logs"} of this kind on this V2 account, summed in ${symbol}`,
     contract: alchemist(coords),
     via: V2_VIA,

@@ -298,6 +298,7 @@ export function v2PositionSlots({
           exact: economics.debt.lifetimeInflowExact,
           usd: null,
           prov: v2SummedProv(
+            "mint",
             W.minted,
             p.syntheticSymbol,
             events.filter((e) => e.context.data.eventType === "mint").length,

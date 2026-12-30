@@ -65,6 +65,7 @@ function coordsOf(e: AlchemixV2Event): AlchemixV2Coords {
     chainId: d.chainId as ChainId,
     lineKey: d.lineKey,
     account: d.account,
+    event: d.eventType,
     emitter: d.emitter,
     txHash: e.txHash,
     blockNumber: e.blockNumber,
