@@ -31,6 +31,9 @@ import {
 } from "@/lib/shared/ctoken-flows";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { flowModelOf } from "@/lib/shared/flows-timeline";
+import { useOnLeave } from "@/hooks/useOnLeave";
+import { notYet, type ReadWait } from "@/lib/shared/read-wait";
+import { owes, stillOut, waitedRead, type ReadTerms, type WaitedRead } from "@/lib/shared/waited-read";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 
 type Flows = ReturnType<typeof useCompoundV2Flows>;
@@ -46,8 +49,11 @@ export interface CompoundV2Stretches {
   at: (id: string) => CardAccount | FlowsRead;
   /** Whether its read was made: until then `at` says "reading" too. */
   asked: (id: string) => boolean;
-  /** Reads it, if it is not in hand. */
-  read: (event: BaseActivityEvent) => void;
+  /** Why its read has "failed", where the answer is still to come. */
+  waitOf: (id: string) => ReadWait | undefined;
+  /** Reads it, if it is not in hand. `pressed`: by the reader, which asks anew
+   *  for one still out. */
+  read: (event: BaseActivityEvent, pressed?: boolean) => void;
 }
 
 const StretchesContext = createContext<CompoundV2Stretches | null>(null);
@@ -56,6 +62,13 @@ export const useCompoundV2StretchesHere = () => useContext(StretchesContext);
 
 /** How long a price read at an event's block may hold its figures. */
 const PRICE_MS = 8_000;
+
+/** A stretch's read with no answer in hand. */
+interface Unread {
+  is: "reading" | "failed";
+  wait?: ReadWait;
+  press?: () => void;
+}
 
 interface Stretch {
   state: CompoundV2State;
@@ -113,28 +126,32 @@ export function useCompoundV2Stretches({
   const [none, setNone] = useState(false);
   // Read anew when an answer lands: the cards ask again by event.
   const [landed, setLanded] = useState(0);
-  const got = useRef(new Map<string, Stretch | "reading" | "failed">());
+  const got = useRef(new Map<string, Stretch | Unread>());
+
+  const [gone] = useState(() => new AbortController());
+  useOnLeave(() => gone.abort());
 
   const { askDaily } = basis;
   const read = useCallback(
-    (event: BaseActivityEvent) => {
+    (event: BaseActivityEvent, pressed = false) => {
       const { id } = event;
       const was = got.current.get(id);
-      if (was && was !== "failed") return;
+      if (was && !("is" in was && was.is === "failed")) return;
+      if (stillOut(was?.wait)) return pressed ? was?.press?.() : undefined;
+      if (owes(was?.wait)) return;
       const n = held.byId.get(id);
       const round = n == null ? [event] : eventsRound(held.byNumber, n);
       const readsPrices = event.id === pricedEvent;
       askDaily(readsPrices ? compoundV2PriceDays(round) : undefined);
-      const mark = (events: readonly BaseActivityEvent[], to: Stretch | "reading" | "failed") => {
+      const mark = (events: readonly BaseActivityEvent[], to: Stretch | Unread) => {
         for (const e of events) {
           const had = got.current.get(e.id);
-          if (had == null || typeof had === "string") got.current.set(e.id, to);
+          if (had == null || "is" in had) got.current.set(e.id, to);
         }
         setLanded((k) => k + 1);
       };
-      mark(round, "reading");
-      const load = async (events: readonly BaseActivityEvent[]): Promise<Stretch | null> => {
-        const state = await fetchCompoundV2State(wallet, events[0].id, events[events.length - 1].id);
+      const load = async (events: readonly BaseActivityEvent[], terms: ReadTerms): Promise<Stretch | null> => {
+        const state = await fetchCompoundV2State(wallet, events[0].id, events[events.length - 1].id, terms);
         if (!state) return null;
         const rows = compoundV2StretchRows(events, state);
         if (!rows) throw new Error("the stretch holds other events than the page's");
@@ -148,18 +165,24 @@ export function useCompoundV2Stretches({
         );
         return { state, rows: compoundV2PricedRows(rows, new Set(pairs), got) };
       };
-      load(round)
+      const one: WaitedRead<Stretch | null> = waitedRead(
+        (terms) => load(round, terms),
+        (wait) =>
+          mark(round, wait ? { is: "failed", press: one.press, ...(notYet(wait) ? { wait } : {}) } : { is: "reading" }),
+        gone.signal,
+      );
+      mark(round, { is: "reading" });
+      one.done
         .then((stretch) => {
           if (stretch) return mark(round, stretch);
           setNone(true);
           ask();
         })
         .catch((err) => {
-          console.warn("The account at an event was not read:", err);
-          mark(round, "failed");
+          if (!gone.signal.aborted) console.warn("The account at an event was not read:", err);
         });
     },
-    [wallet, held, askDaily, ask, pricedEvent],
+    [wallet, held, askDaily, ask, pricedEvent, gone],
   );
 
   const { opts, settled, borrower } = basis;
@@ -192,10 +215,14 @@ export function useCompoundV2Stretches({
         ? {
             read,
             asked: (id) => got.current.has(id),
+            waitOf: (id) => {
+              const s = got.current.get(id);
+              return s && "is" in s ? s.wait : undefined;
+            },
             at: (id) => {
               const s = got.current.get(id);
               if (s == null) return "reading";
-              if (typeof s === "string") return s;
+              if ("is" in s) return s.is;
               return (settled ? built(s) : null) ?? "reading";
             },
           }

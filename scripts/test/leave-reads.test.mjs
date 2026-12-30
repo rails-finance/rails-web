@@ -44,6 +44,21 @@ for (const family of ["liquity-v1", "frankencoin", "llamalend"])
       },
     );
 
+test("one queue serves every family: from Liquity V1 to LlamaLend, the next page asks at once", opts, async () => {
+  const { page } = await openPage(browser, { html: shell(""), js });
+  const t = (f, ...a) => page.evaluate(([f, a]) => window.t[f](...a), [f, a]);
+  const sent = (n) => page.waitForFunction((n) => window.t.urls().length === n, n, { timeout: 5_000 });
+  await t("show", "liquity-v1", "a");
+  await sent(1);
+  await t("show", "llamalend", "b");
+  await sent(2);
+  const urls = await t("urls");
+  assert.match(urls[0], /liquity-v1.*a{40}/);
+  assert.match(urls[1], /llamalend.*b{40}/);
+  assert.equal(await t("ended"), 1);
+  await page.close();
+});
+
 test("new rows on the same reads keep the signal; a new name ends it", opts, async () => {
   const { page } = await openPage(browser, { html: shell(""), js });
   const t = async (f, ...a) => {

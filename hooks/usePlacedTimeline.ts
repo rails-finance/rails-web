@@ -21,6 +21,9 @@ import {
 } from "@/lib/api/fetch-timeline-place";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { GroupedTimelineFields, ServedTimelineRow } from "@/lib/shared/timeline-folder";
+import { useOnLeave } from "@/hooks/useOnLeave";
+import type { ReadWait } from "@/lib/shared/read-wait";
+import { inStep, owes, SLOW_MS, stillOut, waitedRead, type ReadTerms, type WaitedRead } from "@/lib/shared/waited-read";
 import { actionHidden } from "@/lib/shared/event-filter-helpers";
 import {
   amongRows,
@@ -35,6 +38,7 @@ import {
   withAnswer,
   type HeldRows,
   type Numbers,
+  type PlaceAnswer,
   type PlaceAsk,
   type PlaceGap,
   type PlaceRow,
@@ -72,6 +76,8 @@ export interface PlacedTimeline {
   days: ReadonlySet<number> | null;
   /** The filter whose read failed. */
   failedKey: string | null;
+  /** Why the filter last asked for has no answer yet, or got none. */
+  filterWait: ReadWait | null;
   /** The backend knows no filter, or refuses the history: the browser narrows
    *  the rows held. */
   unfiltered: boolean;
@@ -84,7 +90,7 @@ export interface PlacedTimeline {
   narrow: (filter: PlaceFilter | null, near: readonly number[], again?: boolean) => Promise<boolean>;
   /** Another filter is to be read soon: a read not yet answered is stopped. */
   awaitFilter: (filter: PlaceFilter | null) => void;
-  /** Asks again for the filter whose read failed. */
+  /** Asks again for the filter last asked for: the reader's press. */
   retryFilter: () => void;
   /** The whole history's events by type and assets; null where the backend has
    *  none. */
@@ -102,27 +108,68 @@ export interface PlacedTimeline {
   /** Newest first. */
   gaps: readonly PlaceGap[];
   statusOf: (gap: PlaceGap) => GapStatus;
+  /** Why a gap's rows are not here, where its status is "failed". */
+  waitOf: (gap: PlaceGap) => ReadWait | undefined;
   subscribe: (heard: () => void) => () => void;
-  /** Reads on into a gap from the row at one end of it. */
+  /** Reads on into a gap from the row at one end of it. This and the next end
+   *  false after as long as a step waits; the read goes on, and its rows land. */
   readOn: (gap: PlaceGap, from: "newer" | "older") => Promise<boolean>;
   /** Reads the rows round a UTC day's last event, which `gap` can hold. */
   readDay: (gap: PlaceGap, day: number) => Promise<boolean>;
-  /** Asks again for what a gap did not answer. */
+  /** Asks again for what a gap did not answer: the reader's press. */
   retry: (gap: PlaceGap) => Promise<boolean>;
   /** Reads the unfiltered rows round an event: the event, "group" where it is
    *  in one, null where the history has none such, or "failed". An added row
    *  whose own read failed is asked for again first. */
   readEvent: (id: string) => Promise<BaseActivityEvent | "group" | "failed" | null>;
+  /** Why that read has no answer yet, or got none, and the reader's press
+   *  while it is out. */
+  waitOfEvent: (id: string) => ReadWait | undefined;
+  pressEvent: (id: string) => void;
   /** Reads the few rows before one the page holds, by its number in the whole
    *  history: one read for all who ask, stopped when the last has left. */
-  readBefore: (number: number) => { done: Promise<boolean>; leave: () => void };
+  readBefore: (number: number) => BeforeRead;
   /** The event is one the page adds, which the backend does not know. */
   adds: (id: string) => boolean;
   /** Run just before the rows change, so the page can keep its place. */
   beforeRows: { current: (() => void) | null };
 }
 
+/** The read of the few rows before one. */
+export interface BeforeRead {
+  done: Promise<boolean>;
+  leave: () => void;
+  /** Why it has no answer yet, or got none; `hear` runs as that changes. */
+  wait: () => ReadWait | undefined;
+  hear: (heard: () => void) => () => void;
+  /** The reader's press while it is out. */
+  press: () => void;
+}
+
 export const filterKeyOf = (f: PlaceFilter | null): string | null => (f ? JSON.stringify(f) : null);
+
+/** What a gap's read is at. */
+interface GapRead {
+  status: GapStatus;
+  ask: PlaceAsk;
+  done: Promise<boolean>;
+  name: string;
+  /** The filter of the list it is for, and what stops it. */
+  key: string | null;
+  stop: AbortController;
+  /** The cards that wait for it too, whatever list is shown. */
+  others: number;
+  one?: WaitedRead<PlaceAnswer<BaseActivityEvent> | null>;
+  wait?: ReadWait;
+}
+interface Before {
+  stop: AbortController;
+  waiting: number;
+  done: Promise<boolean>;
+  one?: Pick<WaitedRead<unknown>, "press">;
+  wait?: ReadWait;
+  heard: Set<() => void>;
+}
 
 const keyOf = (g: PlaceGap) => `${g.lo}-${g.hi}`;
 const served = (r: PlaceRow<BaseActivityEvent>): ServedTimelineRow<BaseActivityEvent> =>
@@ -265,12 +312,20 @@ export function usePlacedTimeline({
     null,
   );
   const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [filterWait, setFilterWait] = useState<ReadWait | null>(null);
   const [unfiltered, setUnfiltered] = useState(false);
   const [tooLong, setTooLong] = useState(false);
   // What a read that lands compares itself with.
   const now = useRef({ base, view });
   useLayoutEffect(() => {
     now.current = { base, view };
+  });
+  // What a press on a filter's "Try again" meets.
+  const failedAt = useRef(failedKey);
+  const waitAt = useRef(filterWait);
+  useLayoutEffect(() => {
+    failedAt.current = failedKey;
+    waitAt.current = filterWait;
   });
   // The filter last asked for: an answer to an earlier one is dropped.
   const wanted = useRef<{ key: string | null; filter: PlaceFilter | null; near: readonly number[]; n: number }>({
@@ -279,16 +334,30 @@ export function usePlacedTimeline({
     near: [],
     n: 0,
   });
-  /** Stops that filter's read. */
+  /** Stops that filter's read, and that read where it is out. */
   const stop = useRef<AbortController | null>(null);
+  const filterRead = useRef<WaitedRead<unknown> | null>(null);
   // What each gap's read is at. A gap is named by its ends, so one that a read
   // narrowed is a new gap, and idle.
-  const reads = useRef(new Map<string, { status: GapStatus; ask: PlaceAsk }>());
+  const reads = useRef(new Map<string, GapRead>());
+  /** The last read of each list's gaps that ended on the server's wait: it holds
+   *  whichever list is shown. */
+  const owing = useRef(new Map<string, GapRead>());
   const heard = useRef(new Set<() => void>());
-  const out = useRef(new Map<string, Promise<boolean>>());
-  const befores = useRef(new Map<number, { stop: AbortController; waiting: number; done: Promise<boolean> }>());
+  const out = useRef(new Map<string, GapRead>());
+  const events = useRef(new Map<string, { one: WaitedRead<PlaceAnswer<BaseActivityEvent> | null>; wait?: ReadWait }>());
+  const befores = useRef(new Map<number, Before>());
+  /** The wait the server asked for at the end of such a read. */
+  const beforeWaits = useRef(new Map<number, ReadWait>());
   const counted = useRef(new Map<string, Promise<PlaceCount[] | null>>());
   const beforeRows = useRef<(() => void) | null>(null);
+  /** Stops the reads that no list or card owns. */
+  const [gone] = useState(() => new AbortController());
+  useOnLeave(() => {
+    gone.abort();
+    stop.current?.abort();
+    for (const r of [...out.current.values(), ...befores.current.values()]) r.stop.abort();
+  });
   const paramsKey = JSON.stringify(params);
   const added = useRef({ extra, waiting: [] as (() => void)[] });
   useEffect(() => {
@@ -296,14 +365,12 @@ export function usePlacedTimeline({
     if (extra?.read !== "reading") for (const go of added.current.waiting.splice(0)) go();
   }, [extra]);
 
-  const say = useCallback((key: string, status: GapStatus, ask: PlaceAsk) => {
-    if (status === "idle") reads.current.delete(key);
-    else reads.current.set(key, { status, ask });
+  const tell = useCallback(() => {
     for (const h of heard.current) h();
   }, []);
   const ask = useCallback(
-    (near: PlaceAsk, filter: PlaceFilter | null, signal?: AbortSignal) =>
-      reader.place(path, JSON.parse(paramsKey) as Record<string, string>, near, filter, signal),
+    (near: PlaceAsk, filter: PlaceFilter | null, terms: ReadTerms) =>
+      reader.place(path, JSON.parse(paramsKey) as Record<string, string>, near, filter, terms),
     [reader, path, paramsKey],
   );
   /** Puts an answer among the rows of the list it was read for. */
@@ -316,6 +383,9 @@ export function usePlacedTimeline({
   const swap = useCallback((next: typeof view) => {
     beforeRows.current?.();
     reads.current.clear();
+    for (const r of owing.current.values())
+      if (r.key === (next?.key ?? null) && owes(r.wait)) reads.current.set(r.name, r);
+    for (const r of out.current.values()) if (r.key !== (next?.key ?? null) && !r.others) r.stop.abort();
     setView(next);
   }, []);
   /** The backend refuses the history: a filter then narrows the rows held. */
@@ -327,37 +397,64 @@ export function usePlacedTimeline({
   const read = useCallback(
     (gap: string, near: PlaceAsk): Promise<boolean> => {
       const { key, filter } = now.current.view ?? { key: null, filter: null };
+      const name = `${key ?? ""} ${gap}`;
+      const before = out.current.get(name);
+      if (before && JSON.stringify(before.ask) === JSON.stringify(near)) return inStep(before.done);
+      if (!before && owes(reads.current.get(gap)?.wait)) return Promise.resolve(false);
+      const mine: GapRead = {
+        status: "reading",
+        ask: near,
+        done: Promise.resolve(false),
+        name: gap,
+        key,
+        stop: new AbortController(),
+        others: 0,
+      };
       const go = async () => {
-        say(gap, "reading", near);
+        if (mine.stop.signal.aborted) return false;
+        reads.current.set(gap, mine);
+        tell();
+        /** The gap's row, unless another list or read has it now. */
+        const say = (status: GapStatus, wait?: ReadWait) => {
+          mine.wait = wait;
+          mine.status = status;
+          if (wait?.ended && owes(wait)) owing.current.set(name, mine);
+          if (reads.current.get(gap) !== mine) return;
+          if (status === "idle") reads.current.delete(gap);
+          tell();
+        };
         try {
-          const got = await ask(near, filter);
+          mine.one = waitedRead(
+            (terms) => ask(near, filter, terms),
+            (wait) => say(wait ? "failed" : "reading", wait ?? undefined),
+            mine.stop.signal,
+          );
+          const got = await mine.one.done;
           const held = now.current.view?.held ?? now.current.base;
           // An answer that brings no row leaves the gap unread.
           const stuck = got != null && held != null && addsNothing(held, got);
           if (got) land(key, got);
-          say(gap, stuck ? "failed" : "idle", near);
+          say(stuck ? "failed" : "idle");
           return got != null && !stuck;
         } catch (err) {
-          console.warn("Timeline rows not read:", err);
-          say(gap, "failed", near);
+          if (!mine.stop.signal.aborted) console.warn("Timeline rows not read:", err);
           if (err instanceof HistoryTooLong) refused();
           return false;
         }
       };
       // One read of a gap at a time: another waits for it.
-      const name = `${key ?? ""} ${gap}`;
-      const before = out.current.get(name);
-      const mine = before ? before.then(go) : go();
+      mine.done = before ? before.done.then(go) : go();
       out.current.set(name, mine);
-      void mine.then(() => out.current.get(name) === mine && out.current.delete(name));
-      return mine;
+      void mine.done.then(() => out.current.get(name) === mine && out.current.delete(name));
+      return inStep(mine.done);
     },
-    [ask, land, say, refused],
+    [ask, land, tell, refused],
   );
 
   const awaitFilter = useCallback((filter: PlaceFilter | null) => {
     if (filterKeyOf(filter) === wanted.current.key) return;
     stop.current?.abort();
+    setFilterWait(null);
     // The list that stands is the one last asked for.
     const { view } = now.current;
     wanted.current = {
@@ -376,21 +473,40 @@ export function usePlacedTimeline({
       stop.current?.abort();
       const { signal } = (stop.current = new AbortController());
       setFailedKey(null);
+      setFilterWait(null);
       /** The rows round each moment not among the ones `from` has. */
       const round = async (from: HeldRows<BaseActivityEvent> | null) => {
         let held = from;
         for (const at of near) {
           const to = Math.min(at, held?.lastAt ?? at);
           if (held && gapAt(gapsIn(held), listTotal(held), to) == null) continue;
-          const got = await ask({ at, older: ROWS, newer: ROWS }, filter, signal);
+          const one = waitedRead(
+            (terms) => ask({ at, older: ROWS, newer: ROWS }, filter, terms),
+            (wait) => filter && wanted.current.n === n && setFilterWait(wait),
+            signal,
+          );
+          filterRead.current = one;
+          const got = await one.done;
+          if (wanted.current.n === n) setFilterWait(null);
           if (got) held = held ? withAnswer(held, got) : got;
         }
         return held;
       };
       if (!filter) {
         if (!now.current.view) return true;
-        const got = await round(now.current.base).catch(() => null);
+        const rows = round(now.current.base).catch(() => null);
+        // The rows held stand after as long as a step waits; the ones read for
+        // join them when they come.
+        let late: ReturnType<typeof setTimeout> | undefined;
+        const got = await Promise.race([
+          rows,
+          new Promise<null>((go) => {
+            late = setTimeout(() => go(null), SLOW_MS);
+          }),
+        ]);
+        clearTimeout(late);
         if (wanted.current.n !== n) return false;
+        if (!got) void rows.then((late) => late && land(null, late));
         if (got) setBase(got);
         swap(null);
         return true;
@@ -406,18 +522,21 @@ export function usePlacedTimeline({
       } catch (err) {
         if (wanted.current.n !== n) return false;
         console.warn("Filtered timeline rows not read:", err);
-        if (err instanceof HistoryTooLong) refused();
-        else setFailedKey(key);
+        if (err instanceof HistoryTooLong) {
+          setFilterWait(null);
+          refused();
+        } else setFailedKey(key);
       }
       return true;
     },
-    [ask, swap, refused],
+    [ask, land, swap, refused],
   );
 
   const tip = base?.tip ?? "";
   const actions = useMemo(
     () => ({
       statusOf: (g: PlaceGap) => reads.current.get(keyOf(g))?.status ?? "idle",
+      waitOf: (g: PlaceGap) => reads.current.get(keyOf(g))?.wait,
       subscribe: (h: () => void) => {
         heard.current.add(h);
         return () => void heard.current.delete(h);
@@ -433,7 +552,10 @@ export function usePlacedTimeline({
       readDay: (g: PlaceGap, day: number) => read(keyOf(g), { at: (day + 1) * DAY - 1, older: ROWS, newer: ROWS }),
       retry: (g: PlaceGap) => {
         const was = reads.current.get(keyOf(g));
-        return was ? read(keyOf(g), was.ask) : Promise.resolve(false);
+        if (!was) return Promise.resolve(false);
+        if (!stillOut(was.wait)) return read(keyOf(g), was.ask);
+        was.one?.press();
+        return inStep(was.done);
       },
       readEvent: async (id: string) => {
         try {
@@ -451,31 +573,104 @@ export function usePlacedTimeline({
             if (!row) return null;
           }
           const near = row ? { at: row.timestamp } : { event: id };
-          const got = await ask({ ...near, older: ROWS, newer: ROWS }, null);
+          const had = events.current.get(id);
+          if (had?.wait?.ended && owes(had.wait)) return "failed" as const;
+          const mine = {
+            one: waitedRead(
+              (terms) => ask({ ...near, older: ROWS, newer: ROWS }, null, terms),
+              (wait) => {
+                if (events.current.get(id) !== mine) return;
+                mine.wait = wait ?? undefined;
+                tell();
+              },
+              gone.signal,
+            ),
+          } as { one: WaitedRead<PlaceAnswer<BaseActivityEvent> | null>; wait?: ReadWait };
+          events.current.set(id, mine);
+          const got = await mine.one.done;
+          if (events.current.get(id) === mine) events.current.delete(id);
+          tell();
           if (!got) return null;
           land(null, got);
           if (row) return row;
           return got.rows.flatMap((r) => (r.kind === "event" && r.event.id === id ? [r.event] : []))[0] ?? "group";
         } catch (err) {
-          console.warn("Timeline rows not read:", err);
+          if (!gone.signal.aborted) console.warn("Timeline rows not read:", err);
           return "failed" as const;
         }
       },
+      waitOfEvent: (id: string) => events.current.get(id)?.wait,
+      pressEvent: (id: string) => events.current.get(id)?.one.press(),
       readBefore: (number: number) => {
         const had = befores.current.get(number);
-        const one = had ?? { stop: new AbortController(), waiting: 0, done: Promise.resolve(false) };
+        const owed = beforeWaits.current.get(number);
+        if (!had && owes(owed))
+          return {
+            done: Promise.resolve(false),
+            wait: () => owed,
+            hear: () => () => {},
+            press: () => {},
+            leave: () => {},
+          };
+        const one: Before = had ?? {
+          stop: new AbortController(),
+          waiting: 0,
+          done: Promise.resolve(false),
+          heard: new Set(),
+        };
         if (!had) {
           befores.current.set(number, one);
           const go = async () => {
             // A read of the gap under way holds these rows too.
             const gap = now.current.base && gapsIn(now.current.base).find((g) => g.hi === number - 1);
-            if (gap && (await out.current.get(` ${keyOf(gap)}`))) return true;
+            // The rows a page adds are counted in its gaps' names, and in no ask.
+            const holds = (r: GapRead) =>
+              r.key == null &&
+              (("ordinal" in r.ask && r.ask.ordinal === number && !!r.ask.older) ||
+                (gap != null && r.name === keyOf(gap)));
+            const over = [...out.current.values()].find(holds);
+            const read = over ?? [...owing.current.values()].find((r) => holds(r) && owes(r.wait));
+            const say = (wait: ReadWait | undefined) => {
+              one.wait = wait;
+              for (const h of one.heard) h();
+            };
+            if (over) {
+              over.others++;
+              const left = () => {
+                one.stop.signal.removeEventListener("abort", left);
+                over.others--;
+                // The list it is for is no longer the one shown.
+                if (!over.others && over.key !== (now.current.view?.key ?? null)) over.stop.abort();
+              };
+              one.stop.signal.addEventListener("abort", left);
+              const follow = () => one.wait !== over.wait && say(over.wait);
+              one.one = { press: () => over.one?.press() };
+              heard.current.add(follow);
+              follow();
+              const landed = await over.done;
+              heard.current.delete(follow);
+              if (!one.stop.signal.aborted) left();
+              if (landed) return true;
+            }
+            // The server's wait at the end of that read holds for this one.
+            say(owes(read?.wait) ? read?.wait : undefined);
+            if (one.wait) {
+              beforeWaits.current.set(number, one.wait);
+              return false;
+            }
             try {
               one.stop.signal.throwIfAborted();
-              const got = await ask({ ordinal: number, older: BEFORE_ROWS, newer: 0 }, null, one.stop.signal);
+              const mine = waitedRead(
+                (terms) => ask({ ordinal: number, older: BEFORE_ROWS, newer: 0 }, null, terms),
+                (wait) => say(wait ?? undefined),
+                one.stop.signal,
+              );
+              one.one = mine;
+              const got = await mine.done;
               if (got) land(null, got);
               return got != null;
             } catch (err) {
+              if (owes(one.wait)) beforeWaits.current.set(number, one.wait!);
               if (!one.stop.signal.aborted) console.warn("Timeline rows not read:", err);
               if (err instanceof HistoryTooLong) refused();
               return false;
@@ -486,6 +681,9 @@ export function usePlacedTimeline({
         one.waiting++;
         return {
           done: one.done,
+          wait: () => one.wait,
+          hear: (h: () => void) => (one.heard.add(h), () => void one.heard.delete(h)),
+          press: () => one.one?.press(),
           // The last to leave stops it, unless another asks in the same breath.
           leave: () => {
             one.waiting--;
@@ -501,21 +699,26 @@ export function usePlacedTimeline({
       narrow,
       awaitFilter,
       retryFilter: () => {
-        const { filter, near } = wanted.current;
-        void narrow(filter, near, true);
+        const { key, filter, near } = wanted.current;
+        if (failedAt.current !== key) return filterRead.current?.press();
+        if (!owes(waitAt.current)) void narrow(filter, near, true);
       },
       counts: (dates: [number, number] | null) => {
         const name = `${tip} ${dates?.join("-") ?? ""}`;
         const had = counted.current.get(name);
         if (had) return had;
-        const got = reader.counts(path, JSON.parse(paramsKey) as Record<string, string>, dates);
+        const got = waitedRead(
+          (terms) => reader.counts(path, JSON.parse(paramsKey) as Record<string, string>, dates, terms),
+          undefined,
+          gone.signal,
+        ).done;
         counted.current.set(name, got);
         got.catch(() => counted.current.delete(name));
         return got;
       },
       beforeRows,
     }),
-    [read, ask, land, narrow, awaitFilter, refused, reader, path, paramsKey, tip],
+    [read, ask, land, tell, narrow, awaitFilter, refused, reader, path, paramsKey, tip, gone],
   );
 
   return useMemo(() => {
@@ -545,6 +748,7 @@ export function usePlacedTimeline({
         filter: view?.filter ?? null,
         days: view && held.days ? new Set([...held.days, ...extras.map((e) => Math.floor(e.timestamp / DAY))]) : null,
         failedKey,
+        filterWait,
         unfiltered,
         tooLong,
         ranks: view
@@ -571,5 +775,5 @@ export function usePlacedTimeline({
       unread: gapsIn(base),
       known: view ? [...new Map([...looseOf(base.rows), ...loose].map((e) => [e.id, e])).values()] : loose,
     };
-  }, [base, view, failedKey, unfiltered, tooLong, actions, extra]);
+  }, [base, view, failedKey, filterWait, unfiltered, tooLong, actions, extra]);
 }

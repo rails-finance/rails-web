@@ -131,6 +131,7 @@ test("the page opens on one market's newest rows by place, and reads no other hi
     older: "60",
     newer: "0",
     market: "prime",
+    fees: "1",
     held: "1",
     lanes: "1",
     life: "1",

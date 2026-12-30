@@ -658,7 +658,12 @@ export function MorphoOverviewNote({
   if (!ended) {
     const last = ofLastLife(v, past);
     if ((last.count ?? 0) > 0 || last.v.everLiquidated)
-      said.push(["liquidated", positionNodes("liquidated_count", { seizures: timesText(last.count ?? null) })]);
+      said.push([
+        "liquidated",
+        positionNodes("liquidated_count", {
+          seizures: timesOnText(last.count ?? null, past.life?.seizedAt ?? null),
+        }),
+      ]);
     said.push(...earlierLines(past));
   }
   if (externalActivity && externalActivity.external > 0)

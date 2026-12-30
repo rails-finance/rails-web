@@ -33,6 +33,7 @@ import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import { decimalsUnreadField, unreadTokensOf } from "@/lib/shared/decimals-unread";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { formatUnitsExact } from "@/lib/utils/format";
 
 export interface SparkTimelineResult {
   wallet: string;
@@ -83,6 +84,9 @@ export interface MvRow {
    *  on an inflow, the recipient on an outflow. NULL on Pool actions; optional
    *  so the transform tolerates a backend that predates the column. */
   counterparty?: string | null;
+  /** Under `fees=1`, on a transfer to the treasury: whether it is a
+   *  liquidation's fee. Absent from a server older than ui-jobs 1326. */
+  liquidation_fee?: boolean;
   supply_before: string | null;
   supply_after: string | null;
   debt_before: string | null;
@@ -142,33 +146,22 @@ function hexFromBytea(v: Buffer | string): string {
   return `0x${v.toString("hex")}`;
 }
 
-/** Exact raw → decimal string for a token's decimals (trims trailing zeros). */
-function fmtUnits(raw: bigint, decimals: number): string {
-  const neg = raw < ZERO;
-  const a = neg ? -raw : raw;
-  if (decimals <= 0) return `${neg ? "-" : ""}${a.toString()}`;
-  const div = BigInt("1" + "0".repeat(decimals));
-  const whole = (a / div).toString();
-  const frac = (a % div).toString().padStart(decimals, "0").replace(/0+$/, "");
-  return `${neg ? "-" : ""}${whole}${frac ? `.${frac}` : ""}`;
-}
-
-/** Scale a raw NUMERIC string by a reserve's decimals → display string. */
+/** A raw NUMERIC string at a reserve's decimals, every digit kept. */
 function scaledStr(raw: string | null, meta: Erc20Meta | undefined): string | undefined {
   if (raw == null || meta == null) return undefined;
-  return String(scaleRaw(bigintOf(raw), meta.decimals));
+  return formatUnitsExact(raw, meta.decimals);
 }
 
 // Raw-integer passthrough for ctx.raw: the view's columns are pg NUMERIC(78,0) and
 // serialize as bare integer strings; null → undefined so the key drops out of
 // the JSON. Raws are the chain values — never rebuilt from the scaled floats.
-/** Interest since the previous move, scaled for display; undefined where it is
+/** Interest since the previous move, every digit kept; undefined where it is
  *  zero or a rounding unit below. */
 function interestOf(raw: string | null | undefined, m: Erc20Meta | undefined): string | undefined {
   if (raw == null || m == null) return undefined;
   const v = BigInt(String(raw).split(".")[0]);
   if (v >= BigInt(-1) && v <= ZERO) return undefined;
-  return fmtUnits(v, m.decimals);
+  return formatUnitsExact(String(v), m.decimals);
 }
 
 function rawVal(v: string | null): string | undefined {
@@ -364,8 +357,8 @@ export function sparkRowsToEvents(
         collateralAsset: collMeta?.address,
         side: "supply",
         // Both signed negative — the liquidation removes collateral and debt.
-        assetsDelta: fmtUnits(-seized, collMeta?.decimals ?? 18),
-        debtDelta: fmtUnits(-covered, debtMeta?.decimals ?? 18),
+        assetsDelta: formatUnitsExact(String(-seized), collMeta?.decimals ?? 18),
+        debtDelta: formatUnitsExact(String(-covered), debtMeta?.decimals ?? 18),
         debtToCover: scaledStr(r.amount, debtMeta),
         liquidatedCollateralAmount: scaledStr(r.liquidated_collateral_amount, collMeta),
         liquidator: r.liquidator?.toLowerCase() ?? undefined,
@@ -438,7 +431,7 @@ export function sparkRowsToEvents(
       reserveSymbol: rMeta?.symbol ?? "?",
       price: priceOf(r.price_usd, r.price_source),
       side: isSupplySide ? "supply" : "debt",
-      assetsDelta: fmtUnits(signed, rMeta?.decimals ?? 18),
+      assetsDelta: formatUnitsExact(String(signed), rMeta?.decimals ?? 18),
       ...(kind === "borrow"
         ? {
             interestRateMode: r.interest_rate_mode != null ? Number(r.interest_rate_mode) : undefined,
@@ -450,6 +443,7 @@ export function sparkRowsToEvents(
       // event, not a verdict about who acted (renders as the neutral to/from
       // chip, not the external-actor pink).
       ...(isTransfer && r.counterparty ? { counterparty: r.counterparty.toLowerCase() } : {}),
+      ...(r.liquidation_fee != null ? { liquidationFee: r.liquidation_fee } : {}),
       // The acting parties, when this event type carries them (supply/borrow/
       // repay — pool_caller is NULL otherwise): the tx signer + the Pool's
       // msg.sender. The card derives third-party marking from these.
@@ -572,7 +566,7 @@ function flowFor(m: Erc20Meta, raw: bigint, direction: "in" | "out"): AssetFlow 
     tokenSymbol: m.symbol,
     tokenDecimals: m.decimals,
     amount: mag.toString(),
-    amountFormatted: Number(fmtUnits(mag, m.decimals)),
+    amountFormatted: Number(formatUnitsExact(String(mag), m.decimals)),
     direction,
   };
 }

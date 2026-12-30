@@ -213,8 +213,9 @@ test("the notice says which supplies back nothing, and why", () => {
 
 test("the notice names each asset with no price once, a debt's as a supply's", () => {
   assert.deepEqual(said(NOTICE().oneUnpriced), ["entered", "earns", "no-price"]);
-  assert.match(NOTICE().oneUnpriced, /WETH has no price/);
-  assert.match(NOTICE().twoUnpriced, /WETH and USDC have no price/);
+  assert.match(NOTICE().oneUnpriced, /WETH has no oracle price/);
+  assert.deepEqual(said(NOTICE().priceElsewhere), ["entered", "earns", "price-unread"]);
+  assert.match(NOTICE().twoUnpriced, /WETH and USDC have no oracle price/);
 });
 
 test("an account in shortfall is warned with its size, and Learn more says who may repay and the pause Rails does not read", () => {

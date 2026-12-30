@@ -222,11 +222,10 @@ test("a server that fails leaves the totals unread, to be asked for again", asyn
   );
 });
 
-test("a server that does not answer in time leaves the totals unread too", async (t) => {
-  let given;
-  t.mock.method(AbortSignal, "timeout", (ms) => ((given = ms), AbortSignal.abort(new Error("timed out"))));
-  const silent = (_, { signal }) =>
-    new Promise((_, reject) => (signal.aborted ? reject(signal.reason) : signal.addEventListener("abort", reject)));
-  await assert.rejects(readOf(t, silent), /timed out/);
-  assert.equal(given, 20_000);
+test("a server that asks for a wait to the end leaves the totals still to come", async (t) => {
+  const later = () => new Response("{}", { status: 429, headers: { "Retry-After": "3600" } });
+  await assert.rejects(
+    readOf(t, async () => later()),
+    (err) => err.name === "ReadLater" && err.long,
+  );
 });

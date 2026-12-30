@@ -52,6 +52,9 @@ function List({ sync }: { sync: boolean }) {
           total: 20,
           tooLong: unread.tooLong,
           gaps: [{ lo: 18, hi: 20, from: null, to: null }],
+          statusOf: () => "idle",
+          waitOf: () => undefined,
+          subscribe: () => () => {},
           readOn: async (_: unknown, from: string) => {
             asked.push(from);
             await new Promise((r) => setTimeout(r, 20));

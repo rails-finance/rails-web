@@ -20,6 +20,7 @@ import {
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import type { ReadWait } from "@/lib/shared/read-wait";
 import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -241,14 +242,18 @@ export function ctokenOverviewSlots(
 
 /** A closed overview with the way to ask again for the life it was shown
  *  without; the slots as they are without one. */
-export function withAgain(slots: FirstViewSlots | null, again: (() => void) | undefined): FirstViewSlots | null {
+export function withAgain(
+  slots: FirstViewSlots | null,
+  again: (() => void) | undefined,
+  wait?: ReadWait,
+): FirstViewSlots | null {
   if (!slots?.outcome || !again) return slots;
   return {
     ...slots,
     note: (
       <div className="space-y-3 text-sm">
         {slots.note}
-        <StandingWait read="failed" ask={again} />
+        <StandingWait read="failed" ask={again} wait={wait} />
       </div>
     ),
   };

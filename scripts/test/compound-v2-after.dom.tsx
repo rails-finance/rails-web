@@ -35,6 +35,7 @@ function Page() {
   failAll = () => setFailed(true);
   const stretches: CompoundV2Stretches = {
     read,
+    waitOf: () => undefined,
     asked: (e) => pressed.includes(e),
     at: () => (failed ? "failed" : "reading"),
   };

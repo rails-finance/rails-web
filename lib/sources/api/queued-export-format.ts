@@ -121,7 +121,7 @@ export function parseCsvLine(line: string): string[] {
 // or boolean as JSON writes it, an object as its JSON, null as an empty cell.
 // Which is which is the route's row shape, the same for all five families.
 const NUMBER_COLUMNS = new Set(["tx_index", "log_index", "interest_rate_mode"]);
-const BOOLEAN_COLUMNS = new Set(["use_a_tokens"]);
+const BOOLEAN_COLUMNS = new Set(["use_a_tokens", "liquidation_fee"]);
 const JSON_COLUMNS = new Set(["swap"]);
 /** The box's own leading column, read from `block_timestamp`; not a field. */
 const DATE_COLUMN = "date_utc";
