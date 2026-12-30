@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { txs, selfGroup } = JSON.parse(
+const { txs, selfGroup, unrated } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -73,4 +73,16 @@ test("a transfer to self is on its sheet and in no group's sum", () => {
   assert.ok(moves.length > 0 && moves.every((m) => m === 0), JSON.stringify(moves));
   assert.equal(sent.direction, "out");
   assert.equal(movedOf(group.rows), -BigInt(sent.amount), JSON.stringify(group.rows));
+});
+
+test("the other transfers' worth counts those a report rates and says how many it leaves out", () => {
+  const [moved, worth] = unrated.one;
+  assert.match(moved.label, / in 3 other transfers$/);
+  assert.equal(worth.label, "Worth in ETH, leaves out 1 transfer");
+  assert.equal(worth.text, "+2.3");
+  assert.match(worth.says, /One that no report rates is left out\.$/);
+  assert.match(worth.summary, /The shares of 2 transfers, .* No report rates one more transfer/);
+  assert.deepEqual([worth.inputs, worth.parts], [2, 2]);
+  assert.deepEqual([unrated.none[1].label, unrated.none[1].text], ["Worth in ETH", "+2.3"]);
+  assert.equal(unrated.all.length, 1);
 });

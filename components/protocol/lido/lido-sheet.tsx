@@ -71,17 +71,20 @@ function movedRows(
       tip: own ? SHEET.tips.moved : SHEET.tips.others,
     },
   ];
-  if (row.token === "wsteth" && rows.every((r) => r.eth != null)) {
-    const eth = sum(rows.map((r) => r.eth!));
+  // The worth of those an oracle report rates, saying how many it leaves out.
+  const rated = rows.filter((r) => r.eth != null);
+  if (row.token === "wsteth" && rated.length > 0) {
+    const eth = sum(rated.map((r) => r.eth!));
+    const unrated = rows.length - rated.length;
     out.push({
       ...outsideSum,
       key: `worth-${id}`,
-      label: SHEET.worth,
+      label: unrated > 0 ? SHEET.worthLeavesOut(unrated) : SHEET.worth,
       move: { word: `${word}, in ETH`, amount: signed(row, eth), own },
       amount: {
         text: `${signOf(row)}${amountOf(eth)}`,
         ...ETH,
-        info: own ? transferProv("eth", row, read) : othersProv("eth", rows, read),
+        info: own ? transferProv("eth", row, read) : othersProv("eth", rated, read, unrated),
         value: weiExact(eth),
       },
       tip: own ? SHEET.tips.worth : SHEET.tips.othersWorth,

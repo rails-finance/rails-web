@@ -114,3 +114,8 @@ export const LIDO_TRANSFER_NOTES = note({
     working: "stake just before this one − stake after the one before",
   },
 });
+
+/** `othersWorth` where no oracle report rates `n` of them. */
+export const othersWorthLeavesOutNote = (n: number): ReceiptNote => ({
+  says: `${LIDO_TRANSFER_NOTES.othersWorth.says} ${n === 1 ? "One that no report rates is" : `${n} that no report rates are`} left out.`,
+});

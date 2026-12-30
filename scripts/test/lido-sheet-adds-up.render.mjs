@@ -21,6 +21,36 @@ const side = (sheet) => {
 };
 const out = [];
 let selfGroup;
+let unrated;
+/** The first sheet of a transaction whose other wstETH transfers are `eths`, a row's worth each. */
+const withOthers = (history, stake, eths) => {
+  const own = history.rows.find((r) => r.token === "steth" && r.direction === "in" && r.shares != null);
+  const others = eths.map((eth, i) => ({
+    ...own,
+    token: "wsteth",
+    logIndex: own.logIndex + 1 + i,
+    amount: "1000000000000000000",
+    shares: "1000000000000000000",
+    eth,
+  }));
+  const rows = [own, ...others];
+  const at = {
+    shares: 10n ** 18n,
+    eth: 10n ** 18n,
+    from: { stethShares: "0", wstethBalance: "0", totalEth: "0", block: own.block },
+  };
+  const sheet = lidoSheet({ row: own, kind: "received", stake: { before: at, after: at, tx: rows }, read: history });
+  return sheet.sides[0].rows
+    .filter((r) => r.key.startsWith("others-"))
+    .map((r) => ({
+      label: r.label,
+      text: r.amount.text,
+      says: r.amount.info.words.says,
+      summary: r.amount.info.summary,
+      inputs: r.amount.info.inputs.length,
+      parts: r.parts.length,
+    }));
+};
 for (const name of ["sample", "position"]) {
   const { history, stake } = JSON.parse(
     readFileSync(new URL(`../fixtures/lido-history/${name}.json`, import.meta.url), "utf8"),
@@ -31,6 +61,11 @@ for (const name of ["sample", "position"]) {
     history.rows.map((_, i) => i),
     (i) => history.rows[i].txHash,
   );
+  unrated ??= {
+    one: withOthers(history, stake, ["1200000000000000000", null, "1100000000000000000"]),
+    none: withOthers(history, stake, ["1200000000000000000", "1100000000000000000"]),
+    all: withOthers(history, stake, [null, null]),
+  };
   // A transfer to self grouped with the one sent after it.
   const self = history.rows.findIndex((r) => r.direction === "self");
   if (self > 0) {
@@ -64,4 +99,4 @@ for (const name of ["sample", "position"]) {
     });
   }
 }
-process.stdout.write(JSON.stringify({ txs: out, selfGroup }));
+process.stdout.write(JSON.stringify({ txs: out, selfGroup, unrated }));
