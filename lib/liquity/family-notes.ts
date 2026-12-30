@@ -55,9 +55,9 @@ export const FAMILY_NOTES = note({
   withdrawal: { says: "The day the protocol's admin moved all the collateral out of the contracts." },
   leastRatio: { says: "The lowest collateral ratio a Trove could have, from this day, before it could be liquidated." },
   redemptionsNet: {
-    says: "The debt redemptions cleared, less what the collateral they took was worth at the time of each.",
+    says: "The debt redemptions cleared, less what the collateral that left with it was worth at the time of each.",
   },
   redemptionsNetNow: {
-    says: "The debt redemptions cleared, less what the collateral they took is worth at the latest price.",
+    says: "The debt redemptions cleared, less what the collateral that left with it is worth at the latest price.",
   },
 });
