@@ -27,16 +27,26 @@ export const ALCHEMIX_EVENT_NOTES = {
   owedAfter,
   change,
   ...note({
+    read: { says: "The figure as the market's contract gave it, at the block it was read." },
     sinceLast: { says: "The figure after this event, less the figure after the event before this one." },
     heldUnchanged: { says: "The collateral in the position at its last reading. Nothing has changed it since." },
     owedUnchanged: { says: "The debt on the position at its last reading. Nothing has changed it since." },
-    earmarked: { says: "The part of the debt set aside for redemptions to clear, once this event was done." },
+    earmarked: {
+      says: "The part of the debt set aside for redemptions to clear, once this event was done.",
+      ofBlock: "The part of the debt set aside for redemptions to clear, at the end of this block.",
+    },
     earmarkedLast: {
       says: "The part of the debt set aside for redemptions to clear, after the event before this one.",
     },
-    worth: { says: "What the vault shares were worth once this event was done, at the share price then." },
+    worth: {
+      says: "What the vault shares were worth once this event was done, at the share price then.",
+      ofBlock: "What the vault shares were worth at the end of this block, at the share price then.",
+    },
     worthLast: { says: "What the vault shares were worth after the event before this one, at the share price then." },
-    ltv: { says: `The debt as a share of the collateral's worth, once this event was done. ${COUNTED}` },
+    ltv: {
+      says: `The debt as a share of the collateral's worth, once this event was done. ${COUNTED}`,
+      ofBlock: `The debt as a share of the collateral's worth, at the end of this block. ${COUNTED}`,
+    },
     ltvLast: { says: `The debt as a share of the collateral's worth, after the event before this one. ${COUNTED}` },
     canFall: {
       says: "How far the collateral's worth could fall, with the debt unchanged, before anyone may liquidate the position.",
@@ -93,7 +103,7 @@ export const ALCHEMIX_FIELD_NOTES = note({
   depositAmount: { says: "The vault shares the owner put into the position." },
   withdrawAmount: { says: "The vault shares taken out of the position." },
   mintAmount: { says: "What the position borrowed, minted new by the market." },
-  burnAmount: { says: "The debt paid off by burning the market's own token." },
+  burnAmount: { says: "The debt paid off by burning the market's token." },
   repayOffered: { says: "The vault shares offered to repay debt. No more is taken than the debt calls for." },
   repayTaken: { says: "The vault shares taken to repay the debt." },
   earmarkedPaid: { says: "The vault shares that paid off the part of the debt set aside for redemptions." },
@@ -169,7 +179,7 @@ export const ALCHEMIX_TRANSMUTER_NOTES = note({
     says: "What this event took off the total the Transmuter counts toward its cap on deposits. No token moved.",
   },
   matures: { says: "The block at which the whole deposit has vested, set when the deposit was made." },
-  maturesOn: { says: "The day the whole deposit should have vested, estimated from the blocks still to go." },
+  maturesOn: { says: "The day the whole deposit vests, estimated from the blocks still to go." },
   vested: { says: "The part of the deposit that has vested so far. It vests evenly, block by block." },
   vestedAtClaim: { says: "The part of the deposit that had vested at the claim." },
   unvestedAtClaim: { says: "The part of the deposit that had not vested at the claim." },

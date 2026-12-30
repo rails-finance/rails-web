@@ -479,7 +479,7 @@ shared_sentences:
     when: |-
       as delegated.add, and the transaction holds other supplies, withdrawals, borrows or repayments for the account
     text: |-
-      Another account sent this for the owner, which needs no approval; the transaction also {sibling_acts}.
+      Another account sent this for the owner, which needs no approval. The transaction also {sibling_acts}.
   sibling:
     when: |-
       the transaction holds other supplies, withdrawals, borrows or repayments for the account
