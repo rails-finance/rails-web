@@ -22,8 +22,9 @@
 // One v2 particular the vocabulary must carry: minting alone does NOT enter a
 // market — an un-entered supply backs nothing (verified live).
 
+import { COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { MOONWELL_ADDRESSES } from "./asset-catalog";
 import { ctokenCollateralFactorProv } from "@/lib/shared/ctoken-collateral-factor-provenance";
 
@@ -67,6 +68,7 @@ export function moonwellLiveDebtProv(
   return stampServerRead(
     {
       kind: "chain",
+      words: COMPTROLLER_POSITION_NOTES.owed,
       pclass: "state",
       verify: recompute("mToken", "borrowBalanceStored"),
       summary: `${sym} debt the position owes NOW — the mToken's \`borrowBalanceStored\` read at the latest block: the borrower's principal scaled by the market's borrow index, interest accrued to the market's last accrual included. This is the same figure the Comptroller's own liquidity math judges the account by.`,
@@ -79,10 +81,17 @@ export function moonwellLiveDebtProv(
 
 /** The Comptroller's OWN account verdict — getAccountLiquidity: USD liquidity
  *  still unborrowed, or the shortfall past the line (liquidatable NOW). */
-export function comptrollerVerdictProv(what: string, lane?: MoonwellLane, readBy?: ServerRead | null): Provenance {
+/** `short`: the figure is the shortfall. */
+export function comptrollerVerdictProv(
+  what: string,
+  short: boolean,
+  lane?: MoonwellLane,
+  readBy?: ServerRead | null,
+): Provenance {
   return stampServerRead(
     {
       kind: "chain",
+      words: short ? COMPTROLLER_POSITION_NOTES.shortfall : COMPTROLLER_POSITION_NOTES.room,
       pclass: "state",
       verify: recompute("Comptroller", "getAccountLiquidity"),
       summary: `${what} — the Comptroller's own account verdict (getAccountLiquidity), computed by the risk engine itself over its oracle prices and collateral factors at the latest block: the USD value still borrowable, or — the moment shortfall > 0 — the amount past the liquidation line. The protocol judging its own account. Only markets the account has ENTERED count: minting alone does not enter a market, so an un-entered supply backs nothing.`,
@@ -98,6 +107,7 @@ export function comptrollerVerdictProv(what: string, lane?: MoonwellLane, readBy
 export function moonwellPriceProv(sym: string, lane?: MoonwellLane): Provenance {
   return {
     kind: "chain",
+    words: COMPTROLLER_POSITION_NOTES.price,
     pclass: "oracle",
     verify: recompute("Comptroller oracle", "getUnderlyingPrice"),
     summary: `${sym} price in USD — the Comptroller oracle's getUnderlyingPrice for the ${sym} market, the price the Comptroller's liquidity and liquidation math reads.`,
@@ -127,6 +137,7 @@ export function moonwellCollateralFactorProv(sym: string, lane?: MoonwellLane, r
  *  Comptroller's own liquidity walk EXACTLY (its truncation order included),
  *  so chain-derived. */
 export function moonwellCapacityProv(
+  words: ReceiptNote,
   what: string,
   formula: string,
   inputs: ProvInput[],
@@ -136,6 +147,7 @@ export function moonwellCapacityProv(
   return stampServerRead(
     {
       kind: "chain-derived",
+      words,
       pclass: "state",
       verify: recompute("Comptroller", "getAccountLiquidity"),
       summary: `${what} — Σ supply × oracle price × collateral factor over the markets the account has ENTERED (an un-entered supply backs nothing), every input read at the same block. Reproduces the Comptroller's own liquidity walk exactly — verified against its getAccountLiquidity verdict, truncation order included (scripts/verify-moonwell-chain.mjs).`,

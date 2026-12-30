@@ -19,6 +19,9 @@
 // the account owes nothing or posts nothing. The borrow rate is the read the
 // rate note (or the absorb breakdown) makes at the block before the event.
 
+import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import { ROW_PRICE_NOTES, SIDE_WORTH_WHEN, sideWorthNote } from "@/lib/shared/event-notes";
+import { COMET_EVENT_NOTES, cometBaseNote } from "@/lib/compound/receipt-notes";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { amountRow } from "@/lib/shared/leg-rows";
 import { balanceRows } from "@/lib/shared/interest-rows";
@@ -115,11 +118,23 @@ const priceOf = (r: CompoundReplayed | null, t: string): number | null => {
 // ui-jobs 743).
 const VIA = "the position's replay of its rows (lib/compound/flows.ts) · each asset × the Comet's price at its block";
 
-/** What a figure became since the previous event. */
-const sinceProv = (what: string): Provenance => ({
+/** How far the market's borrow rate moved since the previous event. */
+const rateMoveProv = (now: number, then: number): Provenance => ({
   kind: "derived",
-  summary: `${what} since the previous event. The figure at this event less the figure at the previous one.`,
+  words: COMET_EVENT_NOTES.rateSince,
+  summary:
+    "The borrow rate's change since the previous event, in percentage points. The rate just before this event less the rate at the previous one.",
   formula: "now − at the previous event",
+  inputs: [
+    { label: "now", value: pct(now), kind: "chain", pclass: "state", note: "the borrow rate just before this event" },
+    {
+      label: "at the previous event",
+      value: pct(then),
+      kind: "chain",
+      pclass: "state",
+      note: "the borrow rate at the previous event's block",
+    },
+  ],
 });
 
 export interface CompoundSheetInput {
@@ -242,6 +257,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
      *  the replay's balance at that row. */
     const baseOwedProv = (when: "previous" | "before"): Provenance => ({
       kind: "chain-derived",
+      words: when === "previous" ? COMET_EVENT_NOTES.owedPrevious : cometBaseNote("borrow", "before", false),
       pclass: "indexed",
       summary:
         when === "previous"
@@ -303,6 +319,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                 ? move!.info
                 : {
                     kind: "chain-derived",
+                    words: COMET_EVENT_NOTES.change,
                     summary: `${h.symbol} ${side === "debt" ? "owed" : h.base ? "lent" : "posted"} change at this event. The balance once the event had run less the balance just before it, from the position's replay of its rows.`,
                     formula: "after − before",
                     inputs: [amountRow("after", h.after, h.symbol), amountRow("before", h.before, h.symbol)],
@@ -313,6 +330,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
             usd: cellOf(
               amountsUsd(`The ${h.symbol} this event moved, in USD`, [{ ...priced(h, "after"), amount: c }], {
                 amountNote: "the balance once the event had run less the balance just before it",
+                words: ROW_PRICE_NOTES.moved,
                 via: VIA,
               }),
             ),
@@ -324,6 +342,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
       const amounts = (key: "after" | "before" | "last") => hs.filter((h) => h[key] > DUST).map((h) => priced(h, key));
       const notes = (at: string) => ({
         amountNote: `the balance ${at}, from the position's replay of its rows`,
+        words: sideWorthNote(side === "collateral" ? "supply" : "debt", SIDE_WORTH_WHEN[at], "event"),
         via: VIA,
       });
       const { before: beforeCell, after: afterCell } = sideTotals(
@@ -361,6 +380,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                 [{ ...priced(b, "after"), amount: interest }],
                 {
                   amountNote: "the balance just before this event less the balance once the previous event had run",
+                  words: ROW_PRICE_NOTES.interest,
                   via: VIA,
                 },
               )
@@ -376,6 +396,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
               address: addressOf(base),
               info: {
                 kind: "chain-derived",
+                words: side === "collateral" ? AAVE_EVENT_NOTES.earnedSince : AAVE_EVENT_NOTES.chargedSince,
                 pclass: "state",
                 summary: `${side === "collateral" ? `Interest the lent ${baseSym} earned` : `Interest charged on the borrowed ${baseSym}`} since the account's previous event in this market. The balance just before this event less the balance once the previous event had run, as the rows state them. Comet accrues continuously and logs nothing for it. ${DIFFERENCE_NOTE}`,
                 formula: "before − previous after",
@@ -431,6 +452,9 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         address: addressOf(h.token),
         info: {
           kind: "chain-derived",
+          words: h.base
+            ? cometBaseNote(side === "debt" ? "borrow" : "lend", "after", false)
+            : COMET_EVENT_NOTES.collateralAfter,
           pclass: "indexed",
           summary: `${h.symbol} ${side === "debt" ? "owed" : h.base ? "lent" : "posted"} once this event had run. The balance the position's replay of its rows holds at this row.`,
           formula: side === "debt" ? owedOf("−base balance at this row", r.base) : "balance at this row",
@@ -521,6 +545,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
           value: pct(ratePair.now),
           info: {
             kind: "chain",
+            words: COMET_EVENT_NOTES.rateBefore,
             pclass: "state",
             summary: `The market's borrow rate a year just before this event. The Comet's getBorrowRate at its getUtilization, read at block ${ratePair.readBlock.toLocaleString("en-US")}, the block before.`,
             contract: cometContract(coords),
@@ -544,7 +569,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
           ratePair && ratePair.then != null
             ? {
                 text: changeText((ratePair.now - ratePair.then) * 100, (x) => `${x.toFixed(2)} pts`),
-                info: sinceProv("The borrow rate's change, in percentage points"),
+                info: rateMoveProv(ratePair.now, ratePair.then),
               }
             : null,
       },
@@ -570,6 +595,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                     value: factorPct(f.borrow),
                     info: {
                       kind: "chain" as const,
+                      words: COMET_EVENT_NOTES.borrowFactor,
                       pclass: "state" as const,
                       summary: `Borrow collateral factor. The share of ${h.symbol}'s value that counts toward the borrowing limit in this market, ${factorPct(f.borrow)}, read from the Comet's asset settings at block ${readBlock}, the block before the absorb.`,
                       contract: cometContract(coords),

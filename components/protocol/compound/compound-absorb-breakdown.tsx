@@ -327,6 +327,7 @@ export function CompoundAbsorbBreakdown({
             info={absorbKeptProv(coords, {
               seizedUsd: formatUsdValue(seizedUsd),
               creditedUsd: formatUsdValue(creditedUsd),
+              short: keptUsd < 0,
             })}
             value={formatUsdValue(Math.abs(keptUsd))}
           >

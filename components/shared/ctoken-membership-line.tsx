@@ -5,6 +5,7 @@
 // row's block) and at what factor. Supplying and entering a market are
 // separate steps, so a supply alone may back nothing.
 
+import { COMPTROLLER_EVENT_NOTES } from "@/lib/comptroller/receipt-notes";
 import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { Prov } from "@/components/shared/provenance";
@@ -38,6 +39,7 @@ export function CTokenMembershipLine(p: {
   if (!m) return null;
   const info = {
     kind: "chain" as const,
+    words: m.entered ? COMPTROLLER_EVENT_NOTES.entered : COMPTROLLER_EVENT_NOTES.notEntered,
     summary: `Collateral membership. ${p.brand}'s Comptroller listed the markets this account had entered (getAssetsIn) at block ${m.block.toLocaleString("en-US")}; the collateral factor is markets(${p.symbol}) at the same block.`,
     contract: p.comptroller,
     via: `getAssetsIn @ block ${m.block}`,

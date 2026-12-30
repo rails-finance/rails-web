@@ -26,8 +26,9 @@
 // market (an un-entered supply backs nothing), and a ZERO collateral factor
 // means the market is DISABLED as collateral, not parameterised at 0%.
 
+import { COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { COMPOUND_V2_ADDRESSES, COMPOUND_V2_MARKET_BY_KEY } from "./asset-catalog";
 import { ctokenCollateralFactorProv } from "@/lib/shared/ctoken-collateral-factor-provenance";
 
@@ -58,6 +59,7 @@ export function compoundV2LiveDebtProv(
   return stampServerRead(
     {
       kind: "chain",
+      words: COMPTROLLER_POSITION_NOTES.owed,
       pclass: "state",
       verify: recompute("cToken", "borrowBalanceStored"),
       summary: `${sym} debt the position owes NOW — the cToken's \`borrowBalanceStored\` read at the latest block: the borrower's principal scaled by the market's borrow index, interest accrued to the market's last accrual included. This is the same figure the Comptroller's own liquidity math judges the account by.`,
@@ -130,10 +132,12 @@ export const compoundV2UnreadProv = (what: string): Provenance => ({
 /** The Comptroller's OWN account verdict — getAccountLiquidity: the
  *  (error, liquidity, shortfall) tuple. The chain fact the risk surfaces
  *  lead with. */
-export function comptrollerVerdictProv(what: string, readBy?: ServerRead | null): Provenance {
+/** `past`: the debt is past the liquidation line. */
+export function comptrollerVerdictProv(what: string, past: boolean, readBy?: ServerRead | null): Provenance {
   return stampServerRead(
     {
       kind: "chain",
+      words: past ? COMPTROLLER_POSITION_NOTES.past : COMPTROLLER_POSITION_NOTES.room,
       pclass: "state",
       verify: recompute("Comptroller", "getAccountLiquidity"),
       summary: `${what} — the Comptroller's own account verdict (getAccountLiquidity), computed by the risk engine itself over its oracle prices and collateral factors at the latest block. The contract exposes a tuple, not a boolean: the USD value still borrowable (liquidity), or — the moment shortfall > 0 — the amount past the liquidation line. Only markets the account has ENTERED count: supplying alone does not enter a market, so an un-entered supply backs nothing.`,
@@ -166,6 +170,7 @@ export function compoundV2CollateralFactorProv(sym: string, market: string, read
  *  Comptroller's hypothetical-liquidity walk but is client arithmetic — a
  *  replica, with the verdict read beside it. */
 export function compoundV2CapacityProv(
+  words: ReceiptNote,
   what: string,
   formula: string,
   inputs: ProvInput[],
@@ -174,6 +179,7 @@ export function compoundV2CapacityProv(
   return stampServerRead(
     {
       kind: "chain-derived",
+      words,
       pclass: "state",
       verify: recompute("Comptroller", "getAccountLiquidity"),
       summary: `${what} — Σ supply × oracle price × collateral factor over the markets the account has ENTERED (an un-entered supply backs nothing; a zero collateral factor means the market is disabled as collateral and contributes nothing), every input read at the same block. This mirrors the Comptroller's own liquidity walk as client arithmetic — a REPLICA: the authoritative judgement is the getAccountLiquidity verdict read beside it.`,

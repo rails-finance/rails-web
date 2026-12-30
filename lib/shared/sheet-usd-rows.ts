@@ -7,6 +7,7 @@
 // partial sum. Used by the cToken family's sheets (Compound V2, Moonwell,
 // Dolomite), the Comet sheet and the Aave family's.
 
+import { balanceNote, leavesOutUnpriced } from "./event-notes";
 import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
@@ -58,6 +59,7 @@ export const grownNote = (side: FlowSide): string =>
 /** The receipt of a balance the event left alone. */
 export const grownProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
+  words: balanceNote(side === "collateral" ? "supply" : "debt", "after", "transaction", "account"),
   summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event, which left the market alone. The ${side === "collateral" ? "supply" : "debt"} at the market's last event, with the interest its index added by this block. The index is estimated between its readings either side of the block: the account's events in the market, and the latest read after the last of them.`,
 });
 
@@ -154,7 +156,7 @@ export function sideTotals(
   xs: { before: readonly PricedAmount[]; after: readonly PricedAmount[] },
   /** The symbols the event moved. */
   moved: readonly string[],
-  o: (at: string) => { amountNote: string; via: string; grownNote?: string },
+  o: (at: string) => { amountNote: string; via: string; grownNote?: string; words?: ReceiptNote },
 ): { before: UsdCell; after: UsdCell } {
   const cell = (at: "before" | "after", of: readonly PricedAmount[]) =>
     amountsUsd(`${side === "collateral" ? "Collateral" : "Debt"} ${TOTAL_AT[at]}, in USD`, of, o(TOTAL_AT[at]));
@@ -183,9 +185,10 @@ export function sideTotals(
     // The balance is a double: past 14 digits its last ones are noise.
     const long = left.some((l) => l.amount.replace(/\D/g, "").replace(/^0+/, "").length > 14);
     const note = `The total leaves out ${left.map((l) => `${l.amount} ${l.x.symbol}: ${whyNoPrice(l.x)}`).join("; and ")}.${long ? ` ${DIFFERENCE_NOTE}` : ""}`;
+    const partWords = c.info.words ? { words: leavesOutUnpriced(c.info.words) } : {};
     return {
       text: c.text,
-      info: { ...c.info, summary: `${c.info.summary} ${note}` },
+      info: { ...c.info, ...partWords, summary: `${c.info.summary} ${note}` },
       usd: null,
       partial: {
         words: withoutWords(out),

@@ -28,6 +28,7 @@
 // line names rails-server's live read, or its stored read and why. Without
 // `readBy` the web read the chain and "@ head" stays.
 
+import { COMET_MARKET_NOTES } from "@/lib/compound/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { formatUnitsExact } from "@/lib/utils/format";
@@ -79,6 +80,7 @@ const cvMarketBaseProvUnstamped = (side: "supplied" | "borrowed", coords: Compou
   const method = side === "supplied" ? "totalSupply" : "totalBorrow";
   return {
     kind: "chain",
+    words: side === "supplied" ? COMET_MARKET_NOTES.supplied : COMET_MARKET_NOTES.borrowed,
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: recompute(`Comet.${method}`, coords),
@@ -92,6 +94,7 @@ const cvMarketBaseProvUnstamped = (side: "supplied" | "borrowed", coords: Compou
  *  market's own oracle price for its base. */
 const cvMarketValueProvUnstamped = (side: "supplied" | "borrowed", coords: CompoundMarketCoords): Provenance => ({
   kind: "chain-derived",
+  words: side === "supplied" ? COMET_MARKET_NOTES.suppliedValue : COMET_MARKET_NOTES.borrowedValue,
   pclass: "oracle",
   source: { block: coords.blockNumber },
   summary: `${coords.baseSymbol ?? "Base"} ${side} valued in ${coords.quoteUnit ?? "the quote unit"} — the base ${side} multiplied by the market's OWN getPrice on its base feed${atBlock(coords)} (the price its liquidation engine uses, never a market API). The quote unit is the base asset's own unit, so an ETH market's value is ETH and is never summed with a dollar market's.`,
@@ -115,6 +118,7 @@ const cvMarketValueProvUnstamped = (side: "supplied" | "borrowed", coords: Compo
  *  base), the number the whole rate curve is written against. */
 const cvUtilizationProvUnstamped = (coords: CompoundMarketCoords): Provenance => ({
   kind: "chain",
+  words: COMET_MARKET_NOTES.utilization,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("Comet.getUtilization", coords),
@@ -127,6 +131,7 @@ const cvUtilizationProvUnstamped = (coords: CompoundMarketCoords): Provenance =>
  *  borrowKink), a governance-set slot on the same axis as the fill. */
 const cvKinkProvUnstamped = (which: "supply" | "borrow", coords: CompoundMarketCoords): Provenance => ({
   kind: "chain",
+  words: which === "supply" ? COMET_MARKET_NOTES.supplyKink : COMET_MARKET_NOTES.borrowKink,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute(`Comet.${which}Kink`, coords),
@@ -141,6 +146,7 @@ const cvRateProvUnstamped = (side: "supply" | "borrow", coords: CompoundMarketCo
   const method = side === "supply" ? "getSupplyRate" : "getBorrowRate";
   return {
     kind: "chain-derived",
+    words: side === "supply" ? COMET_MARKET_NOTES.supplyRate : COMET_MARKET_NOTES.borrowRate,
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: recompute(`Comet.${method}`, coords),
@@ -168,6 +174,7 @@ const cvReservesProvUnstamped = (kind: "line" | "target", coords: CompoundMarket
   const method = kind === "line" ? "getReserves" : "targetReserves";
   return {
     kind: "chain",
+    words: kind === "line" ? COMET_MARKET_NOTES.reserves : COMET_MARKET_NOTES.reservesTarget,
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: recompute(`Comet.${method}`, coords),
@@ -183,6 +190,7 @@ const cvReservesProvUnstamped = (kind: "line" | "target", coords: CompoundMarket
 /** The smallest borrow the market accepts — baseBorrowMin. */
 const cvBaseBorrowMinProvUnstamped = (coords: CompoundMarketCoords): Provenance => ({
   kind: "chain",
+  words: COMET_MARKET_NOTES.borrowMin,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("Comet.baseBorrowMin", coords),
@@ -195,6 +203,7 @@ const cvBaseBorrowMinProvUnstamped = (coords: CompoundMarketCoords): Provenance 
  *  collateral's pooled total × its own oracle price. */
 const cvCollateralBackingProvUnstamped = (coords: CompoundMarketCoords): Provenance => ({
   kind: "chain-derived",
+  words: COMET_MARKET_NOTES.backing,
   pclass: "oracle",
   source: { block: coords.blockNumber },
   summary: `Collateral backing — the market's collateral valued in ${coords.quoteUnit ?? "the quote unit"}${atBlock(coords)}: Σ over the market's own roster (numAssets / getAssetInfo) of each asset's pooled total (totalsCollateral) × its configured price feed's price. Every leg a live Comet read; the sum is ours.`,
@@ -213,6 +222,7 @@ const cvCollateralBackingProvUnstamped = (coords: CompoundMarketCoords): Provena
  *  asset's own units (pooled per asset, not per account). */
 const cvCollateralSuppliedProvUnstamped = (coords: CompoundMarketCoords): Provenance => ({
   kind: "chain",
+  words: COMET_MARKET_NOTES.collateral,
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("Comet.totalsCollateral", coords),
@@ -225,6 +235,7 @@ const cvCollateralSuppliedProvUnstamped = (coords: CompoundMarketCoords): Proven
  *  configured oracle price. */
 const cvCollateralValueProvUnstamped = (coords: CompoundMarketCoords): Provenance => ({
   kind: "chain-derived",
+  words: COMET_MARKET_NOTES.collateralValue,
   pclass: "oracle",
   source: { block: coords.blockNumber },
   summary: `${coords.collateralSymbol ?? "Collateral"} value — its pooled total valued in ${coords.quoteUnit ?? "the quote unit"}${atBlock(coords)}: totalsCollateral × the market's OWN getPrice on this asset's configured feed. The price its liquidation engine uses.`,
@@ -246,6 +257,7 @@ const cvCollateralIdentityProvUnstamped = (chainId: ChainId, coords: CompoundMar
   const explorer = chainMeta(chainId).explorerName;
   return {
     kind: "chain",
+    words: COMET_MARKET_NOTES.collateralAsset,
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: { kind: "etherscan", href: explorerUrl(chainId, "address", token), text: `${sym} token on ${explorer}` },
@@ -254,6 +266,12 @@ const cvCollateralIdentityProvUnstamped = (chainId: ChainId, coords: CompoundMar
     via: `${LANE} · Comet.getAssetInfo(i) · asset @ head`,
     inputs: [{ label: "token", value: token, kind: "chain", pclass: "state", note: "getAssetInfo(i).asset" }],
   };
+};
+
+const COLLATERAL_FACTOR_NOTES = {
+  borrow: COMET_MARKET_NOTES.borrowFactor,
+  liquidate: COMET_MARKET_NOTES.liquidateFactor,
+  liquidation: COMET_MARKET_NOTES.creditFactor,
 };
 
 /** A collateral asset's governance factor — borrowCollateralFactor /
@@ -276,6 +294,7 @@ const cvCollateralFactorProvUnstamped = (
         : "the share of the collateral's value paid out to a liquidated account";
   return {
     kind: "chain",
+    words: COLLATERAL_FACTOR_NOTES[which],
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: recompute("Comet.getAssetInfo", coords),

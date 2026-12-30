@@ -4,7 +4,7 @@
 // factor and a premium add. scripts/test/aave-v4-receipt-notes.test.mjs.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
-import { balanceNote } from "../aave-family/receipt-notes.ts";
+import { balanceNote, lifeNotes } from "../shared/event-notes.ts";
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
@@ -134,15 +134,7 @@ export const V4_POSITION_NOTES = note({
   interestCharged: {
     says: "The debt now, less what the position's events borrowed and repaid. What is left over is the interest.",
   },
-  lifePaid: {
-    says: "The interest charged between one event and the next since the position last started from nothing, each part at the price at the event that ended it.",
-  },
-  lifeEarned: {
-    says: "The interest earned between one event and the next since the position last started from nothing, each part at the price at the event that ended it.",
-  },
-  lifeSeized: {
-    says: "The collateral that liquidations took since the position last started from nothing, each at the price at that liquidation.",
-  },
+  ...lifeNotes("position"),
 });
 
 /** The figures of a spoke, a hub, and an asset on either. */

@@ -7,28 +7,11 @@
 // sentence has to hold for both. scripts/test/aave-receipt-notes.test.mjs.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
-import { eventNotes } from "../shared/event-notes.ts";
+import { balanceNote, eventNotes, peakNotes, principalNote } from "../shared/event-notes.ts";
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
-type Side = "supply" | "debt";
-type When = "before" | "after";
-
-/** A balance either side of an event, or of the whole transaction. */
-export const balanceNote = (side: Side, when: When, step: "event" | "transaction"): ReceiptNote => ({
-  says: `What the position ${side === "supply" ? "supplied" : "owed"} of this asset ${
-    when === "before" ? `just before this ${step}` : `once this ${step} was done`
-  }, with the interest ${side === "supply" ? "earned" : "charged"} up to then.`,
-});
-
-/** The same from the amounts the events moved, where no index is held. */
-export const principalNote = (side: Side, when: When): ReceiptNote => ({
-  says: `What the position ${
-    side === "supply"
-      ? "had put into this supply, less what had left it,"
-      : "had borrowed of this asset, less what had been cleared,"
-  } ${when === "before" ? "before this event" : "once this event was done"}. Interest is not in it.`,
-});
+export { balanceNote, principalNote };
 
 export const AAVE_EVENT_NOTES = {
   ...eventNotes("aaveFamily"),
@@ -157,6 +140,8 @@ export const AAVE_ACCOUNT_NOTES = note({
   },
 });
 
+const PEAKS = peakNotes("position");
+
 /** The figures of a position as it stands now, or as it ended. */
 export const AAVE_POSITION_NOTES = note({
   supplied: {
@@ -177,18 +162,8 @@ export const AAVE_POSITION_NOTES = note({
     says: "For each asset, the interest between one event and the next, added up since the debt last started from zero.",
     working: "interest since the debt started × price",
   },
-  peakSupplied: {
-    says: "The most of this asset the position supplied, taken after each of its events, with the interest up to then.",
-  },
-  peakOwed: {
-    says: "The most of this asset the position owed, taken after each of its events, with the interest up to then.",
-  },
-  peakSuppliedSince: {
-    says: "The most of this asset the position supplied since it was last opened, taken after each of its events, with the interest up to then.",
-  },
-  peakOwedSince: {
-    says: "The most of this asset the position owed since it was last opened, taken after each of its events, with the interest up to then.",
-  },
+  peakSupplied: PEAKS.supplied,
+  peakOwed: PEAKS.owed,
   health: {
     says: "How far the collateral covers the debt, with each asset counted only up to its liquidation threshold. Below one, the position can be liquidated.",
   },

@@ -10,6 +10,7 @@
 // change, the before reconstructed from the two). The absorb breakdown and the
 // rate note stand under them as notes.
 
+import { COMET_EVENT_NOTES } from "@/lib/compound/receipt-notes";
 import { useContext, type ReactNode } from "react";
 import { unreadBalanceText, useCompoundBalanceRead } from "./balance-read";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
@@ -208,7 +209,7 @@ export function useCompoundCells({
           after,
           change: owed ? negated(ctx.assetsDelta) : ctx.assetsDelta,
           changeProv: baseChangeProv,
-          beforeProv: baseBeforeProv(baseSym, coords, owed),
+          beforeProv: baseBeforeProv(baseSym, coords, owed ? "borrow" : "lend"),
         }),
         baseBefore === "0" && decimalSub(baseAfter, ctx.assetsDelta) !== "0",
         baseSym,
@@ -224,11 +225,12 @@ export function useCompoundCells({
       transition = {
         before: fmt(before),
         beforeExact: before,
-        beforeProv: baseBeforeProv(baseSym, coords, owed),
+        beforeProv: baseBeforeProv(baseSym, coords, owed ? "borrow" : "lend"),
         change: `${sign}${fmt(mag)}`,
         changeExact: `${sign}${mag}`,
         changeProv: {
           kind: "chain-derived",
+          words: COMET_EVENT_NOTES.change,
           summary: `${baseSym} ${owed ? "owed" : "lent"} change at ${at}. The ${owed ? "amount owed" : "balance lent"} after less the one before: the base crossed zero, so the move splits between the two cells.`,
           formula: "after − before",
           inputs: [amountRow("after", after, baseSym), amountRow("before", before, baseSym)],
@@ -240,7 +242,7 @@ export function useCompoundCells({
       label: SIDE_NAME[side],
       value: fmt(after),
       symbol: baseSym,
-      prov: baseAfterProv(baseSym, coords, owed),
+      prov: baseAfterProv(baseSym, coords, owed ? "borrow" : "lend"),
       changed: baseMoved && shown(baseBefore) !== after,
       transition,
       interestSincePrevious: holdsAfter ? interestSincePrevious(baseSym) : undefined,

@@ -3,6 +3,7 @@
 // its listing's parts and what its read adds (components/wallet/wallet-tables.ts
 // lists them).
 
+import type { ReceiptNote } from "@/components/shared/provenance";
 import type { HeldAsset, PositionsTableParts, PositionsTableStatus } from "@/components/shared/positions-table";
 import { atRisk, stateOf } from "@/components/wallet/wallet-position-card";
 import { formatDate } from "@/lib/date";
@@ -162,3 +163,16 @@ export const sumUsd = (held: HeldAsset[], prices: Record<string, number>): numbe
     const price = a.address == null ? undefined : prices[a.address.toLowerCase()];
     return sum == null || a.amount == null || price == null ? null : sum + a.amount * price;
   }, 0);
+
+/** The listing's parts with their headings' words said of the page's reads. */
+export const readNow = (
+  parts: WalletTable["parts"],
+  supplied: ReceiptNote,
+  debt: ReceiptNote,
+): WalletTable["parts"] => ({
+  ...parts,
+  sides: [
+    { ...parts.sides[0], note: supplied },
+    { ...parts.sides[1], note: debt },
+  ],
+});

@@ -23,6 +23,7 @@ export interface EventNouns {
 export const EVENT_NOUNS = {
   liquity: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "Liquity" },
   aaveFamily: { position: "position", held: "asset", owed: "debt", pricedBy: "the Pool's oracle" },
+  comet: { position: "account", held: "collateral", owed: "debt", pricedBy: "the market's price feed" },
   liquityFork: { position: "Trove", held: "collateral", owed: "debt", pricedBy: "the protocol's price feed" },
 } satisfies Record<string, EventNouns>;
 
@@ -48,6 +49,90 @@ export const eventSentences = ({ position, held, owed, pricedBy }: EventNouns) =
 
 /** The sentences in a family's nouns. */
 export const eventNotes = (family: keyof typeof EVENT_NOUNS) => eventSentences(EVENT_NOUNS[family]);
+
+type Side = "supply" | "debt";
+type When = "before" | "after";
+type Step = "event" | "transaction";
+
+const at = (when: When, step: Step) => (when === "before" ? `just before this ${step}` : `once this ${step} was done`);
+
+/** One asset's balance either side of an event, or of the whole transaction,
+ *  where interest builds on it. `position`: the family's noun. */
+export const balanceNote = (side: Side, when: When, step: Step, position = "position"): ReceiptNote =>
+  says(
+    `What the ${position} ${side === "supply" ? "supplied" : "owed"} of this asset ${at(when, step)}, with the interest ${side === "supply" ? "earned" : "charged"} up to then.`,
+  );
+
+/** The same from the amounts the events moved, where no index is held. */
+export const principalNote = (side: Side, when: When, position = "position"): ReceiptNote =>
+  says(
+    `What the ${position} ${
+      side === "supply"
+        ? "had put into this supply, less what had left it,"
+        : "had borrowed of this asset, less what had been cleared,"
+    } ${when === "before" ? "before this event" : "once this event was done"}. Interest is not in it.`,
+  );
+
+/** The most of one asset a position that has ended held or owed. */
+export const peakNotes = (position: string) => ({
+  supplied: says(
+    `The most of this asset the ${position} supplied, taken after each of its events, with the interest up to then.`,
+  ),
+  owed: says(
+    `The most of this asset the ${position} owed, taken after each of its events, with the interest up to then.`,
+  ),
+});
+
+/** A peak's words where it counts from the position's last opening. */
+export const sinceOpened = (note: ReceiptNote): ReceiptNote => ({
+  ...note,
+  says: note.says.replace(", taken after", " since it was last opened, taken after"),
+});
+
+/** What a position's last life added up to, in dollars. */
+export const lifeNotes = (position: string) => ({
+  lifePaid: says(
+    `The interest charged between one event and the next since the ${position} last started from nothing, each part at the price at the event that ended it.`,
+  ),
+  lifeEarned: says(
+    `The interest earned between one event and the next since the ${position} last started from nothing, each part at the price at the event that ended it.`,
+  ),
+  lifeSeized: says(
+    `The collateral that liquidations took since the ${position} last started from nothing, each at the price at that liquidation.`,
+  ),
+});
+
+/** What a whole side was worth around an event, where its assets' prices were
+ *  not all read at one block, so that each row names its own. */
+export const sideWorthNote = (side: Side, when: When | "last", step: Step): ReceiptNote =>
+  says(
+    `What the ${side === "supply" ? "supplies were" : "debt was"} worth ${
+      when === "last" ? `after the ${step} before this one` : at(when, step)
+    }, each ${side === "supply" ? "" : "asset "}at the price in its row.`,
+  );
+
+/** `sideWorthNote`'s moment by the words a sheet's totals name it with. */
+export const SIDE_WORTH_WHEN: Readonly<Record<string, When | "last">> = {
+  "before this event": "before",
+  "after this event": "after",
+  "at the last event": "last",
+};
+
+/** A total's words where it leaves assets out for want of a price. */
+export const leavesOutUnpriced = (note: ReceiptNote): ReceiptNote => ({
+  ...note,
+  says: `${note.says} An asset with no price is not in it.`,
+});
+
+/** An amount's dollars at such a price. */
+export const ROW_PRICE_NOTES = {
+  moved: says("What the amount that moved was worth, at the price in its row."),
+  held: says("What the balance was worth, at the price in its row."),
+  interest: says("What that interest was worth, at the price in its row."),
+  interestAll: says(
+    "What all the interest since the transaction before this one was worth, each asset at the price in its row.",
+  ),
+};
 
 /** A figure beside or across a position's events that no protocol's nouns
  *  enter: an amount at the page's latest price, and what the prices did. */

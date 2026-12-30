@@ -29,6 +29,13 @@
 // until followed. Absent coords mean Ethereum and the index, so every existing
 // receipt renders the string it rendered before the seam existed.
 
+import { allDigits } from "@/lib/shared/leg-rows";
+import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import {
+  COMPTROLLER_EVENT_NOTES,
+  COMPTROLLER_POSITION_NOTES,
+  marketBalanceNote,
+} from "@/lib/comptroller/receipt-notes";
 import { changeRows, pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import type { CaptureSource } from "@/lib/shared/capture-source";
@@ -133,6 +140,8 @@ export const assetsDeltaProv = (
   const o = AMOUNT_ORIGIN[eventType];
   return {
     kind: "chain",
+    words:
+      eventType === "mint" || eventType === "redeem" ? AAVE_EVENT_NOTES.suppliedMoved : AAVE_EVENT_NOTES.borrowedMoved,
     pclass: "emitted",
     verify: txVerify(coords),
     summary: `The ${sym} this operation moved — the amount the event itself carries, exactly as the mToken emitted it${atBlock(coords)}, scaled by the underlying's decimals. Decoded from the log, never recomputed.`,
@@ -150,6 +159,7 @@ export const mTokensDeltaProv = (
   raw?: string | null,
 ): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.tokensMoved,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${mSym} this operation ${eventType === "mint" ? "created" : "burned"} — the mToken amount the event itself carries, exactly as the mToken emitted it${atBlock(coords)}, scaled by the mToken's 8 decimals. The mToken is the position's receipt token; its balance × the exchange rate is the underlying claim.`,
@@ -166,6 +176,7 @@ export const transferAmountProv = (
   raw?: string | null,
 ): Provenance => ({
   kind: "chain",
+  words: direction === "in" ? COMPTROLLER_EVENT_NOTES.tokensReceived : COMPTROLLER_EVENT_NOTES.tokensSent,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${mSym} this transfer moved ${direction === "in" ? "into" : "out of"} the position — the amount the ERC-20 Transfer event itself carries, exactly as the mToken emitted it${atBlock(coords)}, scaled by the mToken's 8 decimals. mTokens are freely transferable: moving them moves the underlying claim, with no mint/redeem event.`,
@@ -177,6 +188,7 @@ export const transferAmountProv = (
 /** The emitted accountBorrows — the borrower's TOTAL debt after this event. */
 export const accountBorrowsProv = (sym: string, coords: MoonwellCoords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: marketBalanceNote("debt", "after"),
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Total ${sym} debt the position owed AFTER this event — the \`accountBorrows\` field the mToken emitted verbatim${atBlock(coords)}. Interest accrued up to this moment is INCLUDED (Moonwell accrues per timestamp and settles interest before every borrow/repay), so this is the contract's own reckoning of the debt.`,
@@ -189,6 +201,7 @@ export const accountBorrowsProv = (sym: string, coords: MoonwellCoords, raw?: st
  *  amount — two emitted fields of the SAME log, one subtraction. */
 export const debtBeforeProv = (sym: string, eventType: "borrow" | "repay", coords: MoonwellCoords): Provenance => ({
   kind: "chain-derived",
+  words: marketBalanceNote("debt", "before"),
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Total ${sym} debt the position owed BEFORE this event — the log's own \`accountBorrows\` (after) ${eventType === "borrow" ? "minus" : "plus"} its own \`${eventType === "borrow" ? "borrowAmount" : "repayAmount"}\`: two emitted fields of the same log, one subtraction. The gap between this figure and the PREVIOUS event's after-value is interest that accrued between the two events (per-timestamp accrual) — real, not a replay artifact.`,
@@ -204,6 +217,7 @@ export const debtBeforeProv = (sym: string, eventType: "borrow" | "repay", coord
 /** Debt repaid by the liquidator (LiquidateBorrow `repayAmount`). */
 export const liqDebtRepaidProv = (sym: string, coords: MoonwellCoords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: AAVE_EVENT_NOTES.cleared,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Debt (${sym}) the liquidator repaid in this liquidation — exactly as the borrowed market's mToken emitted it${atBlock(coords)}, scaled by the underlying's decimals. The debt movement itself lands in the paired RepayBorrow log (same transaction, payer = the liquidator).`,
@@ -215,6 +229,7 @@ export const liqDebtRepaidProv = (sym: string, coords: MoonwellCoords, raw?: str
 /** Collateral-market mTokens seized in a liquidation (`seizeTokens`). */
 export const seizeTokensProv = (mSym: string, coords: MoonwellCoords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.tokensSeized,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Collateral seized in this liquidation — ${mSym} (the collateral market's receipt token) taken from the borrower, as the borrowed market's mToken emitted it${atBlock(coords)}, scaled by the mToken's 8 decimals. Every Moonwell market's protocolSeizeShareMantissa read 3% on 14 Nov 2026 (Ethereum block 26,411,448, Base block 57,237,851): at that share the market keeps 3% of a seizure for its reserves and the liquidator receives the rest, 1.067× the repaid debt at the 1.10× incentive. The share at this event's block is not read. The seize moves as mToken Transfers in the same transaction, so it also appears on the collateral market's balance lane.`,
@@ -228,6 +243,7 @@ export const seizeTokensProv = (mSym: string, coords: MoonwellCoords, raw?: stri
 /** Exact mToken balance AFTER this event — the full-Transfer replay. */
 export const mTokensAfterProv = (mSym: string, coords: MoonwellCoords, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.tokensAfter,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -245,6 +261,7 @@ export const mTokensAfterProv = (mSym: string, coords: MoonwellCoords, raw?: str
 /** mToken balance BEFORE this event = after − this event's own mToken delta. */
 export const mTokensBeforeProv = (mSym: string, coords: MoonwellCoords): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.tokensBefore,
   pclass: "state",
   verify: stateVerify("balanceOf", coords.blockNumber != null ? coords.blockNumber - 1 : null),
   summary: `${mSym} the position held BEFORE this event — the after-balance minus this event's own mToken amount (after − change), reconstructed in the browser from the replayed after and the logged delta. Same slot-exact basis as the after: it equals \`balanceOf\` just before this event.`,
@@ -257,15 +274,35 @@ export const mTokensBeforeProv = (mSym: string, coords: MoonwellCoords): Provena
   ]),
 });
 
+/** The two numbers a supply is the product of, as the contracts keep them:
+ *  their product ÷ 10^18 is the supply in the asset's smallest unit. */
+const supplyRows = (at: "before" | "after", mSym: string, tokens?: string, rate?: string): ProvInput[] => [
+  {
+    label: `mTokens ${at}`,
+    ...(tokens ? { value: tokens } : {}),
+    kind: "chain",
+    pclass: "state",
+    note: `replayed ${mSym} balance ${at} this event, in the token's smallest unit${tokens ? "" : ": not on this row"}`,
+  },
+  {
+    label: "rate",
+    ...(rate ? { value: rate } : {}),
+    kind: "chain",
+    pclass: "state",
+    note: `exchangeRateStored at this block${rate ? "" : ": not on this row"}`,
+  },
+];
+
 /** Supply balance AFTER this event = mTokens after × exchangeRateStored at
  *  the block (the oracle-at-block read). */
 export const supplyAfterProv = (
   sym: string,
   mSym: string,
   coords: MoonwellCoords,
-  raw?: string | null,
+  raw?: { supplyAfter?: string; exchangeRateRaw?: string; mTokensAfter?: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: marketBalanceNote("supply", "after"),
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -276,23 +313,26 @@ export const supplyAfterProv = (
   },
   summary: `${sym} the position held AFTER this event${atBlock(coords)}, interest included — its exact ${mSym} balance times the market's exchangeRateStored read at the block, floored as the mToken floors it.`,
   contract: mtokenContract(coords),
-  via: `${captureVia(coords)} · ${mSym} balance × exchangeRateStored at the block${raw ? ` = ${raw}` : ""}`,
+  via: `${captureVia(coords)} · ${mSym} balance × exchangeRateStored at the block${raw?.supplyAfter ? ` = ${raw.supplyAfter}` : ""}`,
   formula: "mTokens after × rate ÷ 10^18",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, supplyRows("after", mSym, raw?.mTokensAfter, raw?.exchangeRateRaw)),
 });
 
 /** Supply balance BEFORE this event = mTokens before × the same block's rate. */
-export const supplyBeforeProv = (sym: string, mSym: string, coords: MoonwellCoords): Provenance => ({
+export const supplyBeforeProv = (
+  sym: string,
+  mSym: string,
+  coords: MoonwellCoords,
+  raw?: { exchangeRateRaw?: string; mTokensBefore?: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: marketBalanceNote("supply", "before"),
   pclass: "state",
   summary: `${sym} the position held just BEFORE this event — its ${mSym} balance before the event times this block's exchangeRateStored. It includes the interest earned since the previous row.`,
   contract: mtokenContract(coords),
   via: `${mSym} balance before × exchangeRateStored at this block`,
   formula: "mTokens before × rate ÷ 10^18",
-  inputs: eventInputs(coords, [
-    { label: "mTokens before", kind: "chain", pclass: "state", note: `replayed ${mSym} balance before this event` },
-    { label: "rate", kind: "chain", pclass: "state", note: "exchangeRateStored at this block" },
-  ]),
+  inputs: eventInputs(coords, supplyRows("before", mSym, raw?.mTokensBefore, raw?.exchangeRateRaw)),
 });
 
 /** The change this event made to the supply balance, at one rate. */
@@ -303,6 +343,7 @@ export const supplyChangeProv = (
   of: { after: string; before: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.suppliedMoved,
   pclass: "state",
   verify: txVerify(coords),
   summary: `The ${sym} supply change this event made — the balance after less the balance before, both at this block's exchange rate: the ${mSym} moved, valued in ${sym}. On a Mint or Redeem it matches the emitted amount up to the mToken's rounding.`,
@@ -316,6 +357,7 @@ export const supplyChangeProv = (
  *  this one. */
 export const supplyInterestSincePreviousProv = (sym: string, mSym: string, coords: MoonwellCoords): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.earnedSinceMoved,
   pclass: "state",
   summary: `${sym} interest this supply earned since the position's previous supply event on this market, up to this one${atBlock(coords)} — the balance just before this event less the balance just after the previous one. The ${mSym} balance did not move between them, so this is that balance × (the exchange rate at this block − the rate at the previous row's block).`,
   contract: mtokenContract(coords),
@@ -334,6 +376,7 @@ export const routerProxiedProv = (
   coords: MoonwellCoords,
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.router,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `This ${args.eventType} was routed through Moonwell's WETH Router (native ETH in/out). The ${args.eventType === "mint" ? "Mint log's minter" : "Redeem log's redeemer"} param names the router, and the position owner is the ${args.eventType === "mint" ? "recipient" : "sender"} of the same-transaction router-leg mToken Transfer. Both logs are chain facts in this one transaction — routing, not a third-party action: the owner initiated it.`,
@@ -360,6 +403,7 @@ export const externalActorProv = (
   coords: MoonwellCoords,
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.thirdParty,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `This ${args.eventType.replace(/_/g, " ")} was executed by a third party. The position owner neither signed the transaction nor was the event's own party (${args.eventType === "repay" ? "the RepayBorrow payer — who provided the funds" : "the event's emitted actor"}). Both facts are chain values${atBlock(coords)}; each is compared against the owner. Routed flows (the WETH Router) keep the owner as signer and contract-owned positions keep the owner as the event party — this event has the owner as neither.`,
@@ -386,8 +430,9 @@ export const externalActorProv = (
 
 /** Position-card CURRENT supply value — mTokens × exchangeRateStored: the
  *  underlying claim including accrued interest, a slot-read product. */
-export const positionSupplyCurrentProv = (sym: string, mSym: string): Provenance => ({
+export const positionSupplyCurrentProv = (sym: string, mSym: string, tokens?: number): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.supplied,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -398,14 +443,26 @@ export const positionSupplyCurrentProv = (sym: string, mSym: string): Provenance
   via: "mToken balance × exchangeRateStored (eth_call at head)",
   formula: "mTokens × exchange rate",
   inputs: [
-    { label: "mTokens", kind: "chain", pclass: "state", note: "exact Transfer replay (= balanceOf)" },
-    { label: "exchange rate", kind: "chain", pclass: "state", note: "mToken exchangeRateStored at head" },
+    {
+      label: "mTokens",
+      ...(tokens != null ? { value: allDigits(tokens) } : {}),
+      kind: "chain",
+      pclass: "state",
+      note: "exact Transfer replay (= balanceOf)",
+    },
+    {
+      label: "exchange rate",
+      kind: "chain",
+      pclass: "state",
+      note: "mToken exchangeRateStored at head; the page keeps the product alone",
+    },
   ],
 });
 
 /** Position-card supply PRINCIPAL — the indexed lane (no slot holds it). */
 export const positionSupplyPrincipalProv = (sym: string): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.suppliedPrincipal,
   pclass: "indexed",
   summary: `${sym} supply PRINCIPAL — Σ(mint − redeem) of the position's own captured events, complete from the market's deploy block. No on-chain slot holds deposited principal (the chain stores mTokens); this is the index's replay, clamped at zero. Interest earned since deposit is NOT in this figure — the current-value reading (mTokens × exchange rate) carries it.`,
   contract: { name: "mToken", address: "" },
@@ -415,6 +472,7 @@ export const positionSupplyPrincipalProv = (sym: string): Provenance => ({
 /** Position-card debt — the last event's emitted accountBorrows. */
 export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_POSITION_NOTES.owedLast,
   pclass: "emitted",
   summary: `${sym} debt the position owed at its LAST borrow/repay event${atBlockNum ? ` (as of block ${atBlockNum})` : ""} — the \`accountBorrows\` field that event emitted verbatim, interest accrued to that moment included (per-timestamp accrual). Interest accrued SINCE that event is not in this figure — a live \`borrowBalanceStored\` read would carry it (a later layer).`,
   contract: { name: "mToken", address: "" },
@@ -424,6 +482,7 @@ export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance =
 /** Closed-card peak supply — the highest supply balance at a row. */
 export const peakSupplyProv = (sym: string): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.peakSupplied,
   pclass: "state",
   summary: `The highest ${sym} supply this wallet held at any of its events — the maximum over its supply rows of the mToken balance after the event × the market's exchangeRateStored at that block, interest included. Between events the balance kept earning, so the true high can sit a little above the highest row.`,
   contract: { name: "mToken", address: "" },
@@ -433,6 +492,7 @@ export const peakSupplyProv = (sym: string): Provenance => ({
 /** Closed-card peak debt — the highest emitted accountBorrows. */
 export const peakDebtProv = (sym: string): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_POSITION_NOTES.peakOwed,
   pclass: "emitted",
   summary: `The highest ${sym} debt this wallet ever recorded — the maximum of the emitted \`accountBorrows\` (the contract's own debt-after, carried verbatim on every borrow and repay event) across its whole history. Interest is included to each event's own moment (per-timestamp accrual); debt accrues between events unrecorded, so the true peak between two events can sit slightly above the largest emitted figure.`,
   contract: { name: "mToken", address: "" },
@@ -446,8 +506,13 @@ const MOONWELL_ORACLE = { name: "Moonwell Chainlink Oracle", address: MOONWELL_A
  *  replayed token balance and Moonwell's own oracle price (getUnderlyingPrice,
  *  the SAME price the Comptroller reads for liquidity and liquidation math) —
  *  so the product is chain-derived, not an off-chain market feed. */
-export const moonwellUsdProvOnchain = (what: string, legs: readonly PricedLeg[]): Provenance => ({
+export const moonwellUsdProvOnchain = (
+  what: string,
+  legs: readonly PricedLeg[],
+  side: "supply" | "debt",
+): Provenance => ({
   kind: "chain-derived",
+  words: side === "supply" ? COMPTROLLER_POSITION_NOTES.suppliedUsd : COMPTROLLER_POSITION_NOTES.owedUsd,
   // Both legs on-chain; the oracle price is the furthest class, so it leads.
   pclass: "oracle",
   summary: `${what} valued in USD from Moonwell's own on-chain oracle — the replayed token balance multiplied by the same Chainlink-wrapper price the Comptroller reads for liquidity and liquidation math (\`getUnderlyingPrice\`).`,
@@ -460,6 +525,7 @@ export const moonwellUsdProvOnchain = (what: string, legs: readonly PricedLeg[])
  *  second (lib/comptroller/apy.ts). */
 export const borrowRateProv = (sym?: string): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.borrowRate,
   pclass: "state",
   verify: {
     kind: "recompute",
@@ -475,6 +541,7 @@ export const borrowRateProv = (sym?: string): Provenance => ({
 /** Debt-USD-weighted average borrow APY across several borrowed markets. */
 export const avgBorrowRateProv = (legs: readonly WeightedLeg[]): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_POSITION_NOTES.averageRate,
   pclass: "state",
   summary:
     "Debt-weighted average of the markets' current borrow APYs — averaged across the markets this position borrows: each market's borrowRatePerTimestamp compounded every second of a 365-day year, weighted by that debt's USD value at Moonwell's own oracle price. All legs are chain reads at head.",
@@ -510,6 +577,7 @@ export const atBlockPriceProv = (
   raw?: string | null,
 ): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.price,
   pclass: "oracle",
   verify: {
     kind: "recompute",
@@ -533,6 +601,7 @@ export const liqSeizedValueProv = (
   vals: { amount: string; price: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.seizedWorth,
   pclass: "oracle",
   verify: txVerify(coords),
   summary: `What the seized ${collSym} collateral was worth in USD at the liquidation's block — the emitted seizeTokens (8-dp mTokens) converted to underlying by the collateral mToken's \`exchangeRateStored\` read at the block, then valued at that market's oracle \`getUnderlyingPrice\` at the same block. Every leg is a chain read from the block the liquidation fired; today's price never enters.`,
@@ -565,6 +634,7 @@ export const liqClearedValueProv = (
   vals: { amount: string; price: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMPTROLLER_EVENT_NOTES.clearedWorth,
   pclass: "oracle",
   verify: txVerify(coords),
   summary: `What the cleared ${debtSym} debt was worth in USD at the liquidation's block — the \`repayAmount\` the liquidator covered (the LiquidateBorrow log's own field), valued at the debt market's oracle \`getUnderlyingPrice\` read at the same block. Capped by the close factor read at that block, so this is the covered slice, not the whole debt.`,
@@ -587,6 +657,7 @@ export const liqClearedValueProv = (
  *  the liquidation incentive read at the same block. */
 export const liqPremiumProv = (coords: MoonwellCoords, vals: { seized: string; cleared: string }): Provenance => ({
   kind: "chain-derived",
+  words: AAVE_EVENT_NOTES.premium,
   pclass: "oracle",
   summary: `The premium the seizure realized — the seized collateral value (${vals.seized}) over the cleared debt value (${vals.cleared}), minus one. Both legs are valued at the SAME block, so the ratio lands on the liquidation incentive the Comptroller enforced at that block (shown beneath it). A seizure priced off the block's closing oracle state reproduces the incentive exactly; one whose transaction also moved the oracle's source within that block lands a fraction of a percent off, and is shown as it stands.`,
   contract: mtokenContract(coords),
@@ -602,6 +673,7 @@ export const liqPremiumProv = (coords: MoonwellCoords, vals: { seized: string; c
  *  constant the premium above reproduces. */
 export const liqIncentiveRefProv = (coords: MoonwellCoords, comptroller?: string, raw?: string | null): Provenance => ({
   kind: "chain",
+  words: COMPTROLLER_EVENT_NOTES.incentive,
   pclass: "state",
   verify: {
     kind: "recompute",

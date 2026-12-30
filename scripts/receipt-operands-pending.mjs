@@ -3,7 +3,6 @@
 // only falls: ui-jobs 1320 takes them down a family at a time.
 export const PENDING = {
   "components/protocol/alchemix/alchemix-flows-note.tsx": 1,
-  "components/protocol/compound/compound-event-sheet.tsx": 1,
   "components/protocol/maple/maple-cells.tsx": 1,
   "components/protocol/maple/maple-sheet.tsx": 1,
   "components/protocol/maple/maple-since-last-event.tsx": 1,
@@ -13,7 +12,6 @@ export const PENDING = {
   "components/protocol/polaris/polaris-psm-gap-row.tsx": 1,
   "components/protocol/polaris/polaris-sheet.ts": 2,
   "components/shared/arbitrum-positions-listing.tsx": 3,
-  "components/shared/ctoken-event-ledger.tsx": 1,
   "components/shared/group-sheet.tsx": 2,
   "components/vaults/vault-read-after.ts": 1,
   "components/vaults/vault-sheet.tsx": 4,
@@ -23,7 +21,6 @@ export const PENDING = {
   "lib/aerodrome/provenance.ts": 3,
   // No new work goes into Balancer but its closing notice, so its number stays.
   "lib/balancer/provenance.ts": 4,
-  "lib/comptroller/markets-provenance.ts": 1,
   "lib/cow/aave-totals-provenance.ts": 1,
   "lib/dolomite/event-provenance.ts": 1,
   "lib/dolomite/life.ts": 3,
@@ -49,7 +46,6 @@ export const PENDING = {
   "lib/polaris/market-note-provenance.ts": 3,
   "lib/polaris/peth-provenance.ts": 7,
   "lib/pwn/event-provenance.ts": 7,
-  "lib/shared/ctoken-life.ts": 3,
   "lib/shared/flows-timeline-provenance.ts": 7,
   "lib/sky-savings/provenance.ts": 2,
   "lib/uniswap/provenance.ts": 8,

@@ -19,9 +19,11 @@
 // yourself" link points at (`chainId`). Each defaults to what every existing
 // call site meant, so the Ethereum receipts render byte-identical.
 
+import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import { COMET_EVENT_NOTES, COMET_POSITION_NOTES, cometBaseNote, cometSignedNote } from "@/lib/compound/receipt-notes";
 import { interestRows } from "@/lib/shared/interest-rows";
 import type { CaptureSource } from "@/lib/shared/capture-source";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 
@@ -146,6 +148,7 @@ export const externalActorProv = (
   coords: CompoundCoords,
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMET_EVENT_NOTES.thirdParty,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `This ${args.eventType.replace(/_/g, " ")} was executed by a third party. The account owner neither signed the transaction nor provided the funds. The transaction sender and the event's own from param (the funder) are both chain facts${atBlock(coords)}; each is compared against the account. Routed flows (bulkers) keep the owner as signer and contract-owned positions keep the owner as funder — this event has the owner as neither.`,
@@ -171,6 +174,7 @@ export const externalActorProv = (
 /** Signed BASE amount this event moved (the Supply/Withdraw `amount`). */
 export const baseDeltaProv = (sym: string, side: "supply" | "withdraw", coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: side === "supply" ? COMET_EVENT_NOTES.supplied : COMET_EVENT_NOTES.withdrawn,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${sym} base this operation moved — the amount the event itself carries, exactly as the Comet emitted it${atBlock(coords)}, scaled by the base asset's decimals. Base is signed: a supply lifts it toward lending, a withdraw drives it toward borrowing.`,
@@ -182,6 +186,7 @@ export const baseDeltaProv = (sym: string, side: "supply" | "withdraw", coords: 
 /** Signed COLLATERAL amount this event moved (SupplyCollateral/WithdrawCollateral `amount`). */
 export const collateralDeltaProv = (sym: string, side: "supply" | "withdraw", coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: COMET_EVENT_NOTES.heldMoved,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${sym} collateral this operation moved — the amount the event itself carries, exactly as the Comet emitted it${atBlock(coords)}, scaled by the token's decimals. Collateral is non-earning, so this is exact.`,
@@ -195,6 +200,7 @@ export const collateralDeltaProv = (sym: string, side: "supply" | "withdraw", co
  *  without leaving the market. */
 export const transferBaseProv = (sym: string, dir: "in" | "out", coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: dir === "in" ? COMET_EVENT_NOTES.received : COMET_EVENT_NOTES.sent,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${sym} base this transfer moved ${dir === "in" ? "into" : "out of"} the account — the amount the Comet's own ERC20 Transfer log carries${atBlock(coords)}, scaled by the base asset's decimals. A position move between two accounts: it changes the signed base balance without a supply or withdraw.`,
@@ -207,6 +213,7 @@ export const transferBaseProv = (sym: string, dir: "in" | "out", coords: Compoun
  *  (`TransferCollateral` log `amount`). */
 export const transferCollateralProv = (sym: string, dir: "in" | "out", coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: dir === "in" ? COMET_EVENT_NOTES.collateralReceived : COMET_EVENT_NOTES.collateralSent,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${sym} collateral this transfer moved ${dir === "in" ? "into" : "out of"} the account — the amount the Comet's own TransferCollateral log carries${atBlock(coords)}, scaled by the token's decimals. Collateral custody moved to another account; nothing was withdrawn to a wallet.`,
@@ -224,6 +231,7 @@ export const transferCounterpartyProv = (
   coords: CompoundCoords,
 ): Provenance => ({
   kind: "chain",
+  words: AAVE_EVENT_NOTES.transferParty,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${dir === "in" ? "sending" : "receiving"} account on the other side of this position transfer — the ${dir === "in" ? "from" : "to"} address the Comet's ${collateral ? "TransferCollateral" : "Transfer"} log carries${atBlock(coords)}. The counterparty of the move, not who signed the transaction.`,
@@ -235,6 +243,7 @@ export const transferCounterpartyProv = (
 /** Base cleared on an AbsorbDebt liquidation (`basePaidOut`). */
 export const absorbDebtProv = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: COMET_EVENT_NOTES.credited,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${sym} the protocol paid out to the borrower in this liquidation — the AbsorbDebt event's basePaidOut${atBlock(coords)}, scaled by the base asset's decimals. It clears the borrower's negative base.`,
@@ -246,6 +255,7 @@ export const absorbDebtProv = (sym: string, coords: CompoundCoords): Provenance 
 /** Collateral seized on an AbsorbCollateral liquidation (`collateralAbsorbed`). */
 export const absorbCollateralProv = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: COMET_EVENT_NOTES.seized,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The ${sym} collateral seized in this liquidation — the AbsorbCollateral event's collateralAbsorbed${atBlock(coords)}, scaled by the token's decimals.`,
@@ -304,6 +314,7 @@ export const absorbSeizedUsdProv = (
   legs: { symbol: string; amount: string; usdValue: string }[],
 ): Provenance => ({
   kind: legs.length > 1 ? "chain-derived" : "chain",
+  words: COMET_EVENT_NOTES.seizedUsd,
   pclass: "emitted",
   formula: legs.length > 1 ? "Σ usdValue" : undefined,
   verify: txVerify(coords),
@@ -331,6 +342,7 @@ export const absorbPriceProv = (
   vals: { amount: string; usdValue: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMET_EVENT_NOTES.liquidationPrice,
   pclass: "emitted",
   formula: "usdValue ÷ amount",
   verify: txVerify(coords),
@@ -348,6 +360,7 @@ export const absorbPriceProv = (
  *  stored yet). */
 export const cometPriceAtBlockProv = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: COMET_EVENT_NOTES.assetPrice,
   pclass: "oracle",
   verify: stateVerify("getPrice", coords.blockNumber),
   summary: `${sym} price in USD at this event's block — the Comet's \`getPrice\` on the asset's configured price feed${atBlock(coords)}, in the market's quote unit; an ETH-quoted market's figure is multiplied by Comet's WETH/USD at the same block.`,
@@ -361,6 +374,7 @@ export const cometPriceAtBlockProv = (sym: string, coords: CompoundCoords): Prov
  *  reads, as the page's read returned it. */
 export const cometPriceProv = (sym: string, coords?: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: COMET_POSITION_NOTES.price,
   pclass: "oracle",
   summary: `${sym} price in USD — the Comet's \`getPrice\` on the asset's configured price feed, the price its liquidation engine uses. An ETH-quoted market's figure is multiplied by Comet's WETH/USD.`,
   contract: cometContract(coords),
@@ -373,21 +387,25 @@ export const cometPriceProv = (sym: string, coords?: CompoundCoords): Provenance
  *  balance at the event's block, presentValue(principal, index) — the block's
  *  end state less the account's later moves in the same block. Base (the
  *  sweep): Σ signed base deltas up to this block. */
-export const baseAfterProv = (sym: string, coords: CompoundCoords, owed = false): Provenance =>
-  owed ? owedProv(baseAfterProv(sym, coords), sym) : baseAfterSigned(sym, coords);
+export const baseAfterProv = (sym: string, coords: CompoundCoords, side?: "lend" | "borrow"): Provenance => {
+  const p = baseAfterSigned(sym, coords);
+  const words = side && cometBaseNote(side, "after", coords.source === "sweep");
+  return side === "borrow" ? owedProv(p, sym, words!) : { ...p, ...(words ? { words } : {}) };
+};
 
 /** A borrowed base balance stated as the amount owed (positive), as the Debt
  *  cell and its ledger state it: the signed receipt, its sign turned. */
 const OWED_NOTE = (sym: string) =>
   `Stated as the ${sym} owed: the signed balance below with its sign turned, so a borrow raises it and a repayment lowers it. `;
-function owedProv(p: Provenance, sym: string): Provenance {
-  return { ...p, summary: `${OWED_NOTE(sym)}${p.summary}` };
+function owedProv(p: Provenance, sym: string, words: ReceiptNote): Provenance {
+  return { ...p, words, summary: `${OWED_NOTE(sym)}${p.summary}` };
 }
 
 const baseAfterSigned = (sym: string, coords: CompoundCoords): Provenance =>
   coords.source === "sweep"
     ? {
         kind: "chain",
+        words: cometSignedNote("after", true),
         pclass: "indexed",
         summary: `The SIGNED ${sym} base balance the position held AFTER this event — the position's running base, replayed from its own on-chain events (supplies add, withdrawals subtract, a liquidation's cleared debt adds back) in log order up to this block${atBlock(coords)}. > 0 is net lending, < 0 is net borrowing. This is the nominal PRINCIPAL flow — interest the position earns/owes since each move is not added (that is a derived layer).`,
         contract: cometContract(coords),
@@ -396,6 +414,7 @@ const baseAfterSigned = (sym: string, coords: CompoundCoords): Provenance =>
       }
     : {
         kind: "chain",
+        words: cometSignedNote("after", false),
         pclass: "state",
         verify: stateVerify("balanceOf − borrowBalanceOf", coords.blockNumber),
         summary: `The SIGNED ${sym} base balance the position held AFTER this event${atBlock(coords)}, interest included — what balanceOf minus borrowBalanceOf returns there. Comet stores a principal per account and two indexes per market; the balance is the principal at the supply index (≥ 0) or the borrow index (< 0), each read at this block. Where the account moved again later in the same block, those moves are taken back off the block's end balance. > 0 is net lending, < 0 is net borrowing.`,
@@ -415,6 +434,7 @@ export const baseInterestProv = (
   balance: Parameters<typeof interestRows>[0],
 ): Provenance => ({
   kind: "chain-derived",
+  words: side === "lend" ? AAVE_EVENT_NOTES.earnedSince : AAVE_EVENT_NOTES.chargedSince,
   pclass: "state",
   summary: `${side === "lend" ? "Interest the lent" : "Interest charged on the borrowed"} ${sym} since the account's previous event in this market — the previous event's principal at this block's ${side === "lend" ? "supply" : "borrow"} index, less the balance after the previous event${atBlock(coords)}. Comet accrues continuously and logs nothing for it, so it shows on the next event.`,
   contract: cometContract(coords),
@@ -426,6 +446,7 @@ export const baseInterestProv = (
 /** Collateral balance of one asset AFTER this event = Σ that asset's collateral deltas. */
 export const collateralAfterProv = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: COMET_EVENT_NOTES.collateralAfter,
   pclass: "state",
   verify: replayCheck("collateralBalanceOf", coords.blockNumber),
   summary: `The ${sym} collateral the position held AFTER this event — the position's running collateral in this asset, replayed from its own on-chain events (collateral supplies add, withdrawals and liquidations subtract) in log order up to this block${atBlock(coords)}. Collateral does not accrue in Comet, so the replay is exact.`,
@@ -441,10 +462,12 @@ export const collateralAfterProv = (sym: string, coords: CompoundCoords): Proven
  *  and the logged delta) — every leaf is on-chain, so chain-derived and it stays
  *  in the chain-state view. Same nominal-principal basis as the after (accrued
  *  interest is a separate layer). */
-export const baseBeforeProv = (sym: string, coords: CompoundCoords, owed = false): Provenance =>
-  owed
+export const baseBeforeProv = (sym: string, coords: CompoundCoords, side?: "lend" | "borrow"): Provenance => {
+  const p = baseBeforeSigned(sym, coords);
+  const words = side && cometBaseNote(side, "before", coords.source === "sweep");
+  return side === "borrow"
     ? {
-        ...owedProv(baseBeforeSigned(sym, coords), sym),
+        ...owedProv(p, sym, words!),
         inputs: eventInputs(coords, [
           { label: "after", kind: "chain", pclass: "indexed", note: `${sym} owed after this event` },
           {
@@ -455,10 +478,12 @@ export const baseBeforeProv = (sym: string, coords: CompoundCoords, owed = false
           },
         ]),
       }
-    : baseBeforeSigned(sym, coords);
+    : { ...p, ...(words ? { words } : {}) };
+};
 
 const baseBeforeSigned = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain-derived",
+  words: cometSignedNote("before", coords.source === "sweep"),
   pclass: "indexed",
   summary:
     coords.source === "sweep"
@@ -480,6 +505,7 @@ const baseBeforeSigned = (sym: string, coords: CompoundCoords): Provenance => ({
  *  so the reconstruction is exact. */
 export const collateralBeforeProv = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain-derived",
+  words: COMET_EVENT_NOTES.collateralBefore,
   pclass: "state",
   summary: `The ${sym} collateral the position held BEFORE this event — the after-balance minus this event's own collateral amount (after − change), reconstructed in the browser from the replayed after and the logged delta. Collateral doesn't accrue in Comet, so this is exact.`,
   contract: cometContract(coords),
@@ -496,6 +522,7 @@ export const collateralBeforeProv = (sym: string, coords: CompoundCoords): Prove
 /** Position-card SIGNED base balance for a market. */
 export const positionBaseProv = (sym: string, side: "lend" | "borrow", coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: side === "lend" ? COMET_POSITION_NOTES.lentLast : COMET_POSITION_NOTES.owedLast,
   pclass: "indexed",
   summary: `Base ${side === "lend" ? "lent" : "borrowed"} (${sym}) — the position's balance on chain at its last event, interest to then included (the last row of its timeline). ${side === "lend" ? "Positive base: it earns the supply rate." : "Negative base: it pays the borrow rate."}`,
   contract: cometContract(coords),
@@ -513,6 +540,7 @@ export const currentBaseProv = (
   block: number | null,
 ): Provenance => ({
   kind: "chain",
+  words: side === "lend" ? COMET_POSITION_NOTES.lent : COMET_POSITION_NOTES.owed,
   pclass: "state",
   verify: stateVerify(side === "lend" ? "balanceOf" : "borrowBalanceOf", block),
   summary: `Current ${sym} base with accrued interest — the ${side === "lend" ? "lent balance the position has earned to (supply rate applied)" : "debt the position owes (borrow rate applied)"}, read live from the Comet contract${block != null ? ` at block ${block}` : ""}. Unlike the event replay (principal only), this applies the live Comet index, so it is the true current amount. Maintained head-lagged by the chain refresher.`,
@@ -542,6 +570,7 @@ export const accruedBaseProv = (sym: string, side: "lend" | "borrow", coords: Co
 /** Position-card collateral balance for one asset. */
 export const positionCollateralProv = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain",
+  words: COMET_POSITION_NOTES.collateral,
   pclass: "state",
   verify: replayCheck("collateralBalanceOf", coords.blockNumber),
   summary: `The ${sym} collateral the position holds — replayed from the position's own collateral supplies and withdrawals (and liquidations) for this market. Non-earning, so exact.`,
@@ -552,11 +581,21 @@ export const positionCollateralProv = (sym: string, coords: CompoundCoords): Pro
 
 // ── closed-card peaks (highest recorded amounts) ─────────────────────────────
 
+const peakBaseNote = (side: "lend" | "borrow", swept: boolean): ReceiptNote =>
+  side === "lend"
+    ? swept
+      ? COMET_POSITION_NOTES.peakLentSwept
+      : COMET_POSITION_NOTES.peakLent
+    : swept
+      ? COMET_POSITION_NOTES.peakOwedSwept
+      : COMET_POSITION_NOTES.peakOwed;
+
 /** Highest recorded base peak on a closed/liquidated card — the deepest (borrow)
  *  or highest (lend) excursion of the SIGNED base lane replayed from the
  *  position's own logs. A max over the replayed series, so chain-derived. */
 export const peakBaseProv = (sym: string, side: "lend" | "borrow", coords: CompoundCoords): Provenance => ({
   kind: "chain-derived",
+  words: peakBaseNote(side, coords.source === "sweep"),
   pclass: "indexed",
   summary:
     side === "borrow"
@@ -570,6 +609,7 @@ export const peakBaseProv = (sym: string, side: "lend" | "borrow", coords: Compo
 /** Highest recorded collateral for one asset on a closed/liquidated card. */
 export const peakCollateralProv = (sym: string, coords: CompoundCoords): Provenance => ({
   kind: "chain-derived",
+  words: COMET_POSITION_NOTES.peakCollateral,
   pclass: "indexed",
   summary: `The most ${sym} collateral this position ever held — the highest point of that asset's replayed collateral lane across its SupplyCollateral/WithdrawCollateral/TransferCollateral/AbsorbCollateral logs. Collateral doesn't accrue in Comet, so the replay is exact.`,
   contract: cometContract(coords),
@@ -676,6 +716,7 @@ export const absorbDebtClearedProv = (
   vals: { paidOut: string; before: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMET_EVENT_NOTES.cleared,
   pclass: "emitted",
   formula: "min(basePaidOut, −balance before)",
   verify: txVerify(coords),
@@ -695,6 +736,7 @@ export const absorbCreditProv = (
   vals: { paidOut: string; cleared: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: COMET_EVENT_NOTES.leftOver,
   pclass: "emitted",
   formula: "basePaidOut − debt cleared",
   verify: txVerify(coords),
@@ -716,6 +758,7 @@ export const absorbCreditProv = (
 /** The total credited, in dollars: the AbsorbDebt event's usdValue. */
 export const absorbCreditedUsdProv = (sym: string, coords: CompoundCoords, vals: { paidOut: string }): Provenance => ({
   kind: "chain",
+  words: COMET_EVENT_NOTES.creditedUsd,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `What the protocol paid out for the seized collateral, in dollars. The AbsorbDebt event's usdValue${atBlock(coords)}, which is basePaidOut valued at the Comet's ${sym} price. Comet computes it as each seized asset's value times that asset's liquidation factor, added up.${quoteNote(coords)}`,
@@ -724,12 +767,14 @@ export const absorbCreditedUsdProv = (sym: string, coords: CompoundCoords, vals:
   inputs: eventInputs(coords, [{ label: "basePaidOut", value: vals.paidOut, kind: "chain", note: "AbsorbDebt" }]),
 });
 
-/** What the protocol kept: seized value − credited value, both emitted. */
+/** What the protocol kept: seized value − credited value, both emitted.
+ *  `short`: it credited more than it took, and its reserves paid the rest. */
 export const absorbKeptProv = (
   coords: CompoundCoords,
-  vals: { seizedUsd: string; creditedUsd: string },
+  vals: { seizedUsd: string; creditedUsd: string; short: boolean },
 ): Provenance => ({
   kind: "chain-derived",
+  words: vals.short ? COMET_EVENT_NOTES.reservesPaid : COMET_EVENT_NOTES.penalty,
   pclass: "emitted",
   formula: "seized − paid out",
   verify: txVerify(coords),
@@ -750,6 +795,7 @@ export const absorbFactorProv = (
   vals: { value: string; readBlock: number },
 ): Provenance => ({
   kind: "chain",
+  words: which === "liquidate factor" ? COMET_EVENT_NOTES.liquidateFactor : COMET_EVENT_NOTES.creditFactor,
   pclass: "state",
   verify: stateVerify("getAssetInfoByAddress", vals.readBlock),
   summary: `${sym}'s ${which} in this market, ${vals.value}, read from the Comet's asset settings at block ${vals.readBlock}, the block before the liquidation. ${which === "liquidate factor" ? "The share of the asset's value that counts toward the liquidation point." : "The share of the asset's value paid out to the account when it is liquidated."}`,
@@ -761,6 +807,7 @@ export const absorbFactorProv = (
 /** The liquidation line at the absorb: Σ seized value × liquidate factor. */
 export const absorbLineProv = (coords: CompoundCoords, vals: { terms: string; readBlock: number }): Provenance => ({
   kind: "chain-derived",
+  words: COMET_EVENT_NOTES.point,
   pclass: "state",
   formula: "Σ collateral value × liquidate factor",
   verify: txVerify(coords),
@@ -773,6 +820,7 @@ export const absorbLineProv = (coords: CompoundCoords, vals: { terms: string; re
 /** The debt in dollars at the absorb: debt cleared × the base oracle price. */
 export const absorbDebtUsdAtLineProv = (sym: string, coords: CompoundCoords, vals: { debt: string }): Provenance => ({
   kind: "chain-derived",
+  words: COMET_EVENT_NOTES.debtAtPoint,
   pclass: "emitted",
   formula: "debt × base price",
   verify: txVerify(coords),

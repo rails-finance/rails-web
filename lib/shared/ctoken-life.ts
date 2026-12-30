@@ -8,8 +8,9 @@
 //
 // Client-safe.
 
+import { COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
 import type { SumSpan } from "@/lib/shared/sum-receipt";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
 import { CT, type CTokenFlowReplay } from "@/lib/shared/ctoken-flows";
@@ -180,24 +181,28 @@ export type LifeProv = Record<"paid" | "earned" | "seized", Provenance>;
 
 /** The overview's lifetime figures' receipts, in the family's words. */
 export function ctokenLifeProv(brand: string): LifeProv {
-  const prov = (summary: string, formula: string): Provenance => ({
+  const prov = (words: ReceiptNote, summary: string, rule: string): Provenance => ({
     kind: "derived",
+    words,
     via: "added up across the account's Lifetime flows replay, from its last start from nothing",
     summary,
-    formula,
+    rule,
   });
   return {
     paid: prov(
+      COMPTROLLER_POSITION_NOTES.lifePaid,
       `Interest paid. Each debt's growth between the account's events beyond what they moved, in dollars at ${brand}'s oracle price at each event, over every market, since the account last started from nothing.`,
-      "Σ interest accrued × price at the event",
+      "interest accrued × the price at the event, added up",
     ),
     earned: prov(
+      COMPTROLLER_POSITION_NOTES.lifeEarned,
       `Interest earned. Each supply's growth between the account's events beyond what they moved, from its market's exchange rate, in dollars at ${brand}'s oracle price at each event, over every market, since the account last started from nothing.`,
-      "Σ interest earned × price at the event",
+      "interest earned × the price at the event, added up",
     ),
     seized: prov(
+      COMPTROLLER_POSITION_NOTES.lifeSeized,
       `Collateral seized. The supplies the account's liquidations took, in dollars at ${brand}'s oracle price at each liquidation, over every market, since the account last started from nothing.`,
-      "Σ seized × price at the liquidation",
+      "each supply seized × the price at the liquidation, added up",
     ),
   };
 }

@@ -15,6 +15,7 @@
 //
 // The verdict in words is the Explanation's.
 
+import { COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
 import { usdRow } from "@/lib/shared/leg-rows";
 import { enteredSupplyRows } from "@/lib/comptroller/entered-supply-rows";
 import { serverReadOf } from "@/lib/shared/server-head-read";
@@ -40,6 +41,7 @@ function CreditShareValue({ share, chain }: { share: number; chain: MoonwellChai
   return (
     <Prov
       info={moonwellCapacityProv(
+        COMPTROLLER_POSITION_NOTES.limitLeft,
         "Credit remaining",
         "(credit limit − debt value) ÷ credit limit",
         [
@@ -60,6 +62,7 @@ function LimitValue({ chain }: { chain: MoonwellChainResponse }) {
   return (
     <Prov
       info={moonwellCapacityProv(
+        COMPTROLLER_POSITION_NOTES.limit,
         "Credit limit",
         "Σ entered supply × price × collateral factor",
         enteredSupplyRows(chain.markets),
@@ -76,7 +79,7 @@ function RemainingValue({ chain }: { chain: MoonwellChainResponse }) {
   const lane = useLane();
   const short = chain.shortfallUsd > 0;
   return (
-    <Prov info={comptrollerVerdictProv("Credit remaining", lane, serverReadOf(chain))}>
+    <Prov info={comptrollerVerdictProv("Credit remaining", short, lane, serverReadOf(chain))}>
       {short ? `−${formatCompactUsd(chain.shortfallUsd)}` : formatCompactUsd(chain.liquidityUsd)}
     </Prov>
   );
