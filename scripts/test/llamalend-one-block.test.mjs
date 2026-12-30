@@ -11,6 +11,7 @@ const got = JSON.parse(
   execFileSync(process.execPath, ["--import", "tsx", "--no-warnings", "scripts/test/llamalend-one-block.render.mjs"], {
     cwd: fileURLToPath(new URL("../../", import.meta.url)),
     encoding: "utf8",
+    maxBuffer: 1 << 25,
   }),
 );
 const num = (s) => Number(s.replace("−", "-").replace(/,/g, ""));
@@ -166,7 +167,7 @@ test("an event alone in its block keeps its sentences", () => {
   ]);
 });
 
-test("two saved blocks: each card states its own log's balances and amounts, to the last digit", () => {
+test("two saved blocks: each card states its log's balances and amounts, to the last digit", () => {
   /** A printed figure in the token's smallest unit. */
   const raw = (value, decimals) => {
     const [whole, part = ""] = value.replace(/[,+−-]/g, "").split(".");
@@ -192,12 +193,42 @@ test("two saved blocks: each card states its own log's balances and amounts, to 
           moved ? [moved] : [],
           `${kind} ${side} change`,
         );
+        assert.equal(s.before[0], "Before this event");
+        assert.equal(s.after[0], moved ? "After this event" : "Not changed by this event");
         // Nothing sat between the block's two events: no interest and no sale.
         assert.ok(
           s.carry.every((label) => label === "Last event"),
           `${kind} ${side}: ${s.carry}`,
         );
       }
+});
+
+test("no card in a shared block gives a figure to the transaction, or a log's figure to the block's reads", () => {
+  const cards = [
+    ...Object.values(got.saved).flatMap((s) => s.cards),
+    ...["two", "opens", "again", "swapped", "parts", "mixed", "v2"].flatMap((c) => Object.values(got[c].events)),
+  ];
+  assert.ok(cards.length >= 20);
+  for (const c of cards) {
+    const of = (re, said = c.said) => said.filter(([, t]) => re.test(t));
+    assert.deepEqual(of(/(this|that) transaction/i), []);
+    assert.deepEqual(of(/(this|that) transaction/i, c.missed), []);
+    // A side that is the block's says why.
+    for (const name of ["collateral", "debt"])
+      if (c[name].end?.[0] === "After this block")
+        assert.equal(of(/because this event's log does not state/).filter(([at]) => at.startsWith(name)).length, 1);
+    // A side whose lines are the event's names no read of the block as their source.
+    const reads = of(/block − 1|user_state( read|\()|read at the block before this event|read from the Controller/);
+    for (const name of ["collateral", "debt"]) {
+      const labels = c[name].after ? [c[name].before[0]] : c[name].rows.map(([l]) => l);
+      if (!labels.includes("Before this event")) continue;
+      assert.deepEqual(
+        reads.filter(([at]) => at.startsWith(name) && !at.includes("converted")),
+        [],
+      );
+    }
+  }
+  assert.ok(got.one.events.adds.said.some(([, t]) => /^The debt after this transaction, in USD/.test(t)));
 });
 
 test("two saved blocks: the figures as printed", () => {

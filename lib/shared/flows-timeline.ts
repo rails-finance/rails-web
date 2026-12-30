@@ -79,6 +79,9 @@ export interface FlowBucket {
   /** An inflow's word in the Totals, where its label does not give it
    *  (lib/shared/came-in-words.ts). */
   totalWord?: string;
+  /** What an inflow is called beside the acts ("with stability fees"), where
+   *  its label does not read as that. */
+  totalWith?: string;
 }
 
 /** The outflow hatches: reverse diagonal (a withdrawal or repayment), cross

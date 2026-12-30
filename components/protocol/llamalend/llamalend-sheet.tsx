@@ -117,6 +117,7 @@ const TIPS = {
     `The ${c} the AMM sold from the position's bands between the previous event and this one: the collateral that row stated, less the collateral read at the block before this event.`,
   collBefore: (c: string) =>
     `The ${c} collateral just before this transaction, read from the Controller at the block before and valued at the AMM's oracle price there.`,
+  lastOwn: (sym: string) => `The ${sym} the previous row's UserState stated once that event had run.`,
   collBeforeOwn: (c: string) =>
     `The ${c} collateral just before this event: what its log states after it, less what it moved, valued at the AMM's oracle price at this block.`,
   collTotalOwn: (c: string) =>
@@ -124,7 +125,8 @@ const TIPS = {
   soldOwn: (c: string) =>
     `The ${c} the AMM sold from the position's bands between the previous event and this one: the collateral that row stated, less the collateral just before this event.`,
   blockChange: (s: string) =>
-    `The change in the ${s} over this event's block, which holds another of the position's events. The event's log states no balance, so the ${s} is read at the block before and at this block.`,
+    `The change in the ${s} over this event's block, which holds another of the position's events. The event's log does not state the ${s} in full, so it is read at the block before and at this block.`,
+  whyWhole: (s: string) => ` It is the whole block's because this event's log does not state the ${s} in full.`,
   debtBeforeOwn: (b: string) =>
     `The ${b} owed just before this event: what its log states after it, less what it borrowed or repaid.`,
   debtTotalOwn: (b: string) =>
@@ -200,6 +202,8 @@ export function llamalendRowSheet({
 }): EventSheet | undefined {
   const { collateralAfter, debtAfter, collateralSymbol: c, borrowedSymbol: b, n1, n2 } = ctx;
   const isLiq = ctx.eventType === "liquidation";
+  // Its logs are the event's, whatever else its block holds.
+  const said = (text: string) => (coords.sharedBlock ? text.replace("this transaction", "this event") : text);
   const crv = (words: ReceiptNote, what: string, amount: number) =>
     ctx.borrowedIsCrvusd
       ? cellOf(
@@ -239,7 +243,7 @@ export function llamalendRowSheet({
                   info: collateralDeltaProv(c, ctx.eventType, coords, ctx.raw?.collateralDelta),
                   value: coll.value,
                 },
-                tip: TIPS.collEvent(c),
+                tip: said(TIPS.collEvent(c)),
               },
             ]
           : [],
@@ -254,7 +258,7 @@ export function llamalendRowSheet({
                 info: afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter),
                 value: exactAbs(collateralAfter),
               },
-        totalTip: collateralAfter == null ? TIPS.rowUnread(c) : TIPS.rowColl(c),
+        totalTip: said(collateralAfter == null ? TIPS.rowUnread(c) : TIPS.rowColl(c)),
       },
       {
         side: "debt",
@@ -272,15 +276,15 @@ export function llamalendRowSheet({
                   info: debtDeltaProv(b, ctx.eventType, coords, ctx.raw?.debtDelta),
                   value: debt.value,
                 },
-                usd: crv(ROW_PRICE_NOTES.moved, `The ${b} this transaction moved`, debt.v),
-                tip: TIPS.debtEvent(b),
+                usd: crv(ROW_PRICE_NOTES.moved, said(`The ${b} this transaction moved`), debt.v),
+                tip: said(TIPS.debtEvent(b)),
               },
             ]
           : [],
         total:
           debtAfter == null
             ? { none: WORDS.noBalance }
-            : (crv(ROW_PRICE_NOTES.held, "The debt after this transaction", Number(debtAfter)) ?? SHEET_NO_USD),
+            : (crv(ROW_PRICE_NOTES.held, said("The debt after this transaction"), Number(debtAfter)) ?? SHEET_NO_USD),
         totalAmount:
           debtAfter == null
             ? undefined
@@ -291,7 +295,7 @@ export function llamalendRowSheet({
                 info: afterImageProv(b, "debt", coords, ctx.raw?.debtAfter),
                 value: exactAbs(debtAfter),
               },
-        totalTip: debtAfter == null ? TIPS.rowUnread(b) : TIPS.rowDebt(b),
+        totalTip: said(debtAfter == null ? TIPS.rowUnread(b) : TIPS.rowDebt(b)),
       },
     ],
     panels: bands
@@ -302,7 +306,7 @@ export function llamalendRowSheet({
               {
                 key: "bands",
                 label: WORDS.bands,
-                tip: TIPS.rowBands,
+                tip: said(TIPS.rowBands),
                 value: { text: `${n1} … ${n2}`, info: tickPairProv(coords, n1, n2), value: `${n1} … ${n2}` },
               },
             ],
@@ -362,6 +366,11 @@ export function llamalendSheet({
       ...(shared ? { ofBlock: { block: String(block), whole } } : {}),
       ...(whole ? { after: BLOCK_SHEET_WORDS.after, untouched: BLOCK_SHEET_WORDS.untouched } : {}),
     });
+    /** What a figure covers: the event where the block is shared, or the whole
+     *  block on a side whose log states no balance. */
+    const said = (text: string, whole = false) =>
+      shared ? text.replace("this transaction", whole ? "this block" : "this event") : text;
+    const lastRan = `once that ${shared ? "event" : "transaction"} had run`;
     const tipAt = (tip: string) => (shared ? tip.replace("after this transaction", "after this block") : tip);
     const collAfter = collOwn ? Number(collOwn.after) : f.collAfter;
     const collBefore = collOwn ? Number(collOwn.before) : f.collBefore;
@@ -403,6 +412,8 @@ export function llamalendSheet({
     // the collateral at the AMM's price_oracle at this block, crvUSD at its $1
     // face.
     const VIA = "the Controller and AMM reads around the event · the collateral × price_oracle, crvUSD at $1";
+    // A balance from the event's log and not the reads.
+    const OWN_VIA = "the event's UserState log and the AMM's reads · the collateral × price_oracle, crvUSD at $1";
     const oracleAt = (at: number | null) => `the market's AMM price_oracle (crvUSD per ${c}) at ${blockText(at)}`;
     const collAt = (amount: number): PricedAmount => ({
       symbol: c,
@@ -435,8 +446,19 @@ export function llamalendSheet({
       face: true,
       priceNote: `1 ${b} is counted as $1`,
     });
-    const usdOf = (words: ReceiptNote, what: string, xs: PricedAmount[]) =>
-      amountsUsd(`${what}, in USD`, xs, { amountNote: "as the Controller states it", via: VIA, words });
+    const usdOf = (words: ReceiptNote, what: string, xs: PricedAmount[], own?: "before" | "after" | false) =>
+      amountsUsd(`${what}, in USD`, xs, {
+        amountNote: !own
+          ? "as the Controller states it"
+          : own === "after"
+            ? "as this event's log states it"
+            : "this event's log: the balance after it, less what it moved",
+        via: own ? OWN_VIA : VIA,
+        words,
+      });
+
+    const movedIn = (what: string, whole: boolean) =>
+      whole ? `The ${what} moved in this block` : said(`The ${what} this transaction moved`);
 
     // ── Collateral ──
     const collRows: SheetRow[] = [];
@@ -475,9 +497,9 @@ export function llamalendSheet({
         ),
         usd:
           usdMarket && p != null
-            ? cellOf(usdOf(ROW_PRICE_NOTES.moved, `The ${c} this transaction moved`, [collAt(collMove)]))
+            ? cellOf(usdOf(ROW_PRICE_NOTES.moved, movedIn(c, collWhole), [collAt(collMove)]))
             : undefined,
-        tip: collWhole ? TIPS.blockChange(`${c} collateral`) : TIPS.collEvent(c),
+        tip: collWhole ? TIPS.blockChange(`${c} collateral`) : said(TIPS.collEvent(c)),
       });
     }
     // The borrowed token the AMM held, where the transaction moved it.
@@ -498,7 +520,7 @@ export function llamalendSheet({
           `${convMove < 0 ? "−" : "+"}${exactOf(Math.abs(convMove))}`,
         ),
         usd: usdMarket
-          ? cellOf(usdOf(ROW_PRICE_NOTES.moved, `The converted ${b} this transaction moved`, [crv(convMove)]))
+          ? cellOf(usdOf(ROW_PRICE_NOTES.moved, movedIn(`converted ${b}`, collWhole), [crv(convMove)]))
           : undefined,
         tip: TIPS.convEvent(b),
       });
@@ -518,10 +540,10 @@ export function llamalendSheet({
           kind: "chain",
           pclass: "state",
           words: LLAMALEND_EVENT_NOTES.heldLast,
-          summary: `${c} collateral at the last event. The previous row's UserState after-image on ${formatDayMonth(previousStated.timestamp)}, the position's absolute collateral once that transaction had run.`,
+          summary: `${c} collateral at the last event. The previous row's UserState after-image on ${formatDayMonth(previousStated.timestamp)}, the position's absolute collateral ${lastRan}.`,
           via: "the previous row's UserState after-image",
         }),
-        tip: TIPS.collLast(c),
+        tip: shared ? TIPS.lastOwn(`${c} collateral`) : TIPS.collLast(c),
       });
       if (sold != null)
         collCarry.push({
@@ -590,18 +612,24 @@ export function llamalendSheet({
               ? undefined
               : usdMarket
                 ? cellOf(
-                    usdOf(LLAMALEND_EVENT_NOTES.heldUsdWorth, "The collateral just before this transaction", [
-                      collBeforeAt(collBefore),
-                      crv(convHeld),
-                    ]),
+                    usdOf(
+                      LLAMALEND_EVENT_NOTES.heldUsdWorth,
+                      said("The collateral just before this transaction", collWhole),
+                      [collBeforeAt(collBefore), crv(convHeld)],
+                      collOwn != null && convHeld === 0 && "before",
+                    ),
                   )
                 : convHeld > 0
                   ? {
                       text: `${fmtPrice(collBeforeValue)} ${b}`,
-                      info: inBorrowedProv("The collateral just before this transaction", b, beforeParts),
+                      info: inBorrowedProv(
+                        said("The collateral just before this transaction", collWhole),
+                        b,
+                        beforeParts,
+                      ),
                     }
                   : undefined,
-          tip: collOwn ? TIPS.collBeforeOwn(c) : TIPS.collBefore(c),
+          tip: collOwn ? TIPS.collBeforeOwn(c) : said(TIPS.collBefore(c), collWhole),
         }
       : undefined;
 
@@ -623,14 +651,16 @@ export function llamalendSheet({
           ? { none: WORDS.noPrice }
           : usdMarket
             ? cellOf(
-                usdOf(LLAMALEND_EVENT_NOTES.heldUsdWorth, "The collateral after this transaction", [
-                  collAt(collAfter),
-                  crv(convAfter),
-                ]),
+                usdOf(
+                  LLAMALEND_EVENT_NOTES.heldUsdWorth,
+                  said("The collateral after this transaction", collWhole),
+                  [collAt(collAfter), crv(convAfter)],
+                  collOwn != null && "after",
+                ),
               )
             : {
                 text: `${fmtPrice(collValue)} ${b}`,
-                info: inBorrowedProv("The collateral after this transaction", b, afterParts),
+                info: inBorrowedProv(said("The collateral after this transaction", collWhole), b, afterParts),
               },
       // One asset where the AMM holds none of the borrowed token (decision 0042, point 9).
       totalAmount:
@@ -649,7 +679,9 @@ export function llamalendSheet({
                   ),
               exactAbs(collAfterExact, collAfter),
             ),
-      totalTip: collOwn ? TIPS.collTotalOwn(c) : tipAt(TIPS.collTotal(c, b)),
+      totalTip: collOwn
+        ? TIPS.collTotalOwn(c)
+        : `${tipAt(TIPS.collTotal(c, b))}${collWhole ? TIPS.whyWhole(`${c} collateral`) : ""}`,
     };
 
     // ── Debt ──
@@ -686,10 +718,8 @@ export function llamalendSheet({
             ? signedMove(debtMove, decimalSub(debtAfterExact, debtBeforeExact))
             : signedMove(debtMove, ctx.debtDelta),
         ),
-        usd: usdMarket
-          ? cellOf(usdOf(ROW_PRICE_NOTES.moved, `The ${b} this transaction moved`, [crv(debtMove)]))
-          : undefined,
-        tip: debtWhole ? TIPS.blockChange(`${b} debt`) : TIPS.debtEvent(b),
+        usd: usdMarket ? cellOf(usdOf(ROW_PRICE_NOTES.moved, movedIn(b, debtWhole), [crv(debtMove)])) : undefined,
+        tip: debtWhole ? TIPS.blockChange(`${b} debt`) : said(TIPS.debtEvent(b)),
       });
     const debtBeforeProv = debtOwn
       ? beforeOwnProv(b, "debt", coords, debtOwn, signedMove(debtMove, ctx.debtDelta))
@@ -716,7 +746,7 @@ export function llamalendSheet({
             kind: "chain",
             pclass: "state",
             words: LLAMALEND_EVENT_NOTES.owedLast,
-            summary: `${b} owed at the last event. The previous row's UserState after-image on ${formatDayMonth(lastDebt.timestamp)}, the position's debt once that transaction had run.`,
+            summary: `${b} owed at the last event. The previous row's UserState after-image on ${formatDayMonth(lastDebt.timestamp)}, the position's debt ${lastRan}.`,
             via: "the previous row's UserState after-image",
           },
           exactOf(lastDebt.amount),
@@ -724,7 +754,7 @@ export function llamalendSheet({
         usd: usdMarket
           ? cellOf(usdOf(ROW_PRICE_NOTES.held, "The debt at the last event", [crv(lastDebt.amount)]))
           : undefined,
-        tip: TIPS.debtLast(b),
+        tip: shared ? TIPS.lastOwn(`${b} debt`) : TIPS.debtLast(b),
       });
       if (interest > 1e-9 && (!shared || place!.first))
         debtCarry.push({
@@ -772,17 +802,33 @@ export function llamalendSheet({
             label: debtWhole ? BLOCK_SHEET_WORDS.before : SHEET_WORDS.before,
             amount: borAmt(formatNumber(debtBefore), debtBeforeProv, exactAbs(debtBeforeExact, debtBefore)),
             usd: usdMarket
-              ? cellOf(usdOf(ROW_PRICE_NOTES.held, "The debt just before this transaction", [crv(debtBefore)]))
+              ? cellOf(
+                  usdOf(
+                    ROW_PRICE_NOTES.held,
+                    said("The debt just before this transaction", debtWhole),
+                    [crv(debtBefore)],
+                    debtOwn != null && "before",
+                  ),
+                )
               : undefined,
-            tip: debtOwn ? TIPS.debtBeforeOwn(b) : TIPS.debtBefore(b),
+            tip: debtOwn ? TIPS.debtBeforeOwn(b) : said(TIPS.debtBefore(b), debtWhole),
           }
         : undefined,
       rows: debtRows,
       total: usdMarket
-        ? cellOf(usdOf(ROW_PRICE_NOTES.held, "The debt after this transaction", [crv(debtAfter)]))
+        ? cellOf(
+            usdOf(
+              ROW_PRICE_NOTES.held,
+              said("The debt after this transaction", debtWhole),
+              [crv(debtAfter)],
+              debtOwn != null && "after",
+            ),
+          )
         : SHEET_NO_USD,
       totalAmount: borAmt(formatNumber(debtAfter), debtAfterProv, exactAbs(debtAfterExact, debtAfter)),
-      totalTip: debtOwn ? TIPS.debtTotalOwn(b) : tipAt(TIPS.debtTotal(b)),
+      totalTip: debtOwn
+        ? TIPS.debtTotalOwn(b)
+        : `${tipAt(TIPS.debtTotal(b))}${debtWhole ? TIPS.whyWhole(`${b} debt`) : ""}`,
     };
 
     // ── Risk ──

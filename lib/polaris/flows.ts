@@ -142,6 +142,7 @@ const ALL_BUCKETS: FlowBucket[] = [
   {
     key: PF.psmCollIn,
     label: "Net PSM shares added",
+    totalWith: "net PSM shares",
     event: "",
     side: "collateral",
     dir: "in",
@@ -197,13 +198,22 @@ const ALL_BUCKETS: FlowBucket[] = [
   {
     key: PF.psmDebtIn,
     label: "Net PSM shares added",
+    totalWith: "net PSM shares",
     event: "",
     side: "debt",
     dir: "in",
     hatch: "checker",
     link: "polaris-psm-added",
   },
-  { key: PF.settled, label: "Minted to the holder", event: "", side: "debt", dir: "in", hatch: "grid" },
+  {
+    key: PF.settled,
+    label: "Minted to the holder",
+    event: "",
+    side: "debt",
+    dir: "in",
+    hatch: "grid",
+    totalWith: "stables minted to the holder",
+  },
   {
     key: PF.debtRedistIn,
     label: "Redistributed debt",

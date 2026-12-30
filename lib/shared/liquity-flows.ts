@@ -233,7 +233,15 @@ export function liquityFlowBuckets(surplusClaimed: boolean, family: LiquityFamil
       dir: "in",
       hatch: "grid",
     },
-    { key: LQ.reserve, label: "Liquidation reserve", event: "Open", side: "debt", dir: "in", hatch: "horizontal" },
+    {
+      key: LQ.reserve,
+      label: "Liquidation reserve",
+      event: "Open",
+      side: "debt",
+      dir: "in",
+      hatch: "horizontal",
+      totalWith: "the liquidation reserve",
+    },
     { key: LQ.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
     {
       key: LQ.reserveBurned,

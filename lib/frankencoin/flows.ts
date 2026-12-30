@@ -120,8 +120,17 @@ export function frankencoinFlowBuckets(): FlowBucket[] {
       link: "fc-forced",
     },
     // A mint's three parts, from its receipt: they add to the debt it added.
-    { key: FC.paidOut, label: "Paid out", event: "Mint", side: "debt", dir: "in" },
-    { key: FC.reserve, label: "Reserve share", event: "", flow: "movement", side: "debt", dir: "in", hatch: "checker" },
+    { key: FC.paidOut, label: "Paid out", event: "Mint", side: "debt", dir: "in", totalWord: "minted" },
+    {
+      key: FC.reserve,
+      label: "Reserve share",
+      event: "",
+      flow: "movement",
+      side: "debt",
+      dir: "in",
+      hatch: "checker",
+      totalWord: "minted",
+    },
     // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md);
     // Frankencoin charges it at the mint, for the term left.
     {
@@ -132,8 +141,17 @@ export function frankencoinFlowBuckets(): FlowBucket[] {
       side: "debt",
       dir: "in",
       hatch: "dashes",
+      totalWord: "minted",
     },
-    { key: FC.minted, label: "Minted, split not read", event: "Mint", side: "debt", dir: "in", hatch: "grid" },
+    {
+      key: FC.minted,
+      label: "Minted, split not read",
+      event: "Mint",
+      side: "debt",
+      dir: "in",
+      hatch: "grid",
+      totalWord: "minted",
+    },
     { key: FC.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
     {
       key: FC.reserveBack,

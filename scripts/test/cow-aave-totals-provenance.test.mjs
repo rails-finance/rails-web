@@ -144,6 +144,10 @@ test("a row's token amount says what it is worked from, and a gap below zero why
   const below = P.cowSwapTokenProv({ ...swap, trade: { ...swap.trade, feeGap: "-100" } }, "fees");
   assert.match(below.summary, /A gap below zero is no fee/);
   assert.equal(P.cowSwapTokenProv({ ...swap, trade: null }, "fees"), null);
+  // Its dollars open on the same sentence.
+  const usd = P.cowSwapUsdProv("aave-v3", { ...swap, trade: { ...swap.trade, feeGap: "-100" } }, "fees");
+  assert.equal(usd.words, below.words);
+  assert.notEqual(P.cowSwapUsdProv("aave-v3", swap, "fees").words, below.words);
 });
 
 test("a row's USD receipt: the amount in the token, the price at the block, the market's oracle", () => {

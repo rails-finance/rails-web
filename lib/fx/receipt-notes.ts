@@ -133,6 +133,8 @@ export const FX_EVENT_NOTES = note({
   ltvBefore: { says: "The debt as a share of what the collateral was worth just before this event." },
   ltvAfter: {
     says: "The debt as a share of what the collateral was worth once this event was done. The higher it is, the closer the position is to a rebalance.",
+    ofBlock:
+      "The debt as a share of what the collateral was worth at the end of this block. The higher it is, the closer the position is to a rebalance.",
   },
   rebalancePrice: {
     says: "The oracle's min price at which a keeper could rebalance the position, with the collateral and debt this event left.",

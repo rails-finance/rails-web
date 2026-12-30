@@ -144,4 +144,10 @@ test("the totals add what came since the last event, or say what was not read", 
     /^Deposited and earned at least 25K BOLD, paid 1\.71 WETH, .*\. The yield since the last event was not read\.$/,
   );
   assert.match(out.none, /^Deposited at least 20K BOLD, paid in not read, 1 transaction\. /);
+  // On Liquity V1 only what liquidations used is not known, so what came in is
+  // whole and is turned over; behind a newer event, neither can be stated.
+  assert.equal(out.v1.unread.atLeast, null);
+  assert.ok(out.v1.unread.turnover >= 2);
+  assert.equal(out.v1.behind.atLeast.deposited, true);
+  assert.equal(out.v1.behind.turnover, null);
 });

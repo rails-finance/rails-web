@@ -129,7 +129,7 @@ function sumProv(what: string, over: string, approx = false): Provenance {
     kind: "chain-derived",
     words: SHELL_NOTES.groupSum,
     summary: `${what} across this group. The total over its ${over}.${approx ? ` ${DIFFERENCE_NOTE}` : ""}`,
-    rule: `${over} added up; opening the group shows each one's amount`,
+    rule: `${over} added up; opening the group shows each event's amount`,
   };
 }
 

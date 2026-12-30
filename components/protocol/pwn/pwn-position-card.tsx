@@ -616,6 +616,8 @@ function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | nul
     text: string | null,
     words: ReceiptNote,
     [first, last]: readonly (readonly [label: string, at: number])[],
+    /** The deadline, where the figure states the time the loan was given. */
+    due?: number | null,
   ) => ({
     id: "time",
     label,
@@ -632,8 +634,12 @@ function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | nul
             words,
             summary: `${label}. ${tip}`,
             via: "from the dates of the loan's events and its terms",
-            formula: `${last[0]} − ${first[0]}`,
-            inputs: [first, last].map(([name, at]) => ({ label: name, value: dueDateTitle(at), kind: "chain" })),
+            formula: `${last[0]} − ${first[0]}${due != null ? `, of deadline − ${first[0]}` : ""}`,
+            inputs: [first, last, ...(due != null ? [["deadline", due] as const] : [])].map(([name, at]) => ({
+              label: name,
+              value: dueDateTitle(at),
+              ...(name === "today" ? { kind: "derived", note: "when the page was read" } : { kind: "chain" }),
+            })),
           }}
         >
           {text}
@@ -656,7 +662,7 @@ function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | nul
       ["repaid", closedAt],
     ] as const;
     return due != null
-      ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`, PWN_LOAN_NOTES.ran, ran)
+      ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`, PWN_LOAN_NOTES.ran, ran, due)
       : row(W.ran, W.unread.ranDue, days(closedAt - from), PWN_LOAN_NOTES.ranAlone, ran);
   }
   if (state === "defaulted") {

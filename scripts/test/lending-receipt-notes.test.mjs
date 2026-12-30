@@ -258,6 +258,9 @@ test("an Alchemix figure's words go by its event, its field and the block it was
   assert.equal(P.liveFigureProv("Deposit", "x", "1", 9, c).words, N.held);
   assert.equal(P.liveFigureProv("Earmarked debt", "x", "1", 9, c).words, N.earmarked);
   assert.equal(P.carriedReadingProv("Debt", "x", "1", 9, 10, c).words, E.owedUnchanged);
+  // A label with no words of its own is still a receipt.
+  assert.equal(P.liveFigureProv("Shares", "x", "1", 9, c).words, E.read);
+  assert.equal(read("Shares", 100), E.read);
   const v2 = (event, field) => V2.v2EmittedProv(field, "alETH", "1", 18, { account: "0x0", event }).words;
   assert.equal(v2("liquidate", "shares"), V.sold);
   assert.equal(v2("liquidate", "credit"), V.cleared);

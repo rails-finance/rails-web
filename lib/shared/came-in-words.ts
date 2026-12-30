@@ -5,7 +5,7 @@
 import type { FlowBucket, FlowModel, FlowSide } from "./flows-timeline";
 import { listWords } from "./flows-sum";
 
-type InLine = Pick<FlowBucket, "label" | "side" | "flow" | "builds" | "totalWord">;
+type InLine = Pick<FlowBucket, "label" | "side" | "flow" | "builds" | "totalWord" | "totalWith">;
 
 /** What a total holds: "Borrowed", `with` "interest". */
 export interface CameIn {
@@ -20,6 +20,7 @@ const ACT = /^(\w+ed|bought)( (in|as|by|from)\b.*)?$/;
  *  the acts ("Interest accrued" on a debt is `with` "interest"). */
 function wordOf(b: InLine): { act: string } | { with: string } {
   if (b.totalWord) return { act: b.totalWord };
+  if (b.totalWith) return { with: b.totalWith };
   // A token's name keeps its case.
   const label = b.label.replace(/\b[A-Z](?=[a-z])/g, (c) => c.toLowerCase());
   if (b.flow === "interest" || b.builds)

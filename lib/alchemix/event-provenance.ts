@@ -87,8 +87,6 @@ function coordInputs(coords: AlchemixCoords, extra: ProvInput[] = []): ProvInput
 
 // ── The event's own emitted amounts ─────────────────────────────────────────
 
-/** A quantity the log itself states — the deposit's shares, the mint's
- *  synthetic, the withdraw's shares. Nothing recomputes it. */
 /** What a field of each event is; `any` is one that says the same in every event. */
 const FIELDS: Record<string, Record<string, ReceiptNote>> = {
   deposit: { amount: ALCHEMIX_FIELD_NOTES.depositAmount },
@@ -149,10 +147,16 @@ const READ_NOTES: Record<string, { after: ReceiptNote; last: ReceiptNote; now: R
 };
 /** The axis a caller's label names: "Deposit" on a listing, "Earmarked debt" on the sheet. */
 const readNotes = (label: string) =>
-  READ_NOTES[label === "Deposit" ? "Collateral" : label.startsWith("Earmarked") ? "Earmarked" : label];
+  READ_NOTES[label === "Deposit" ? "Collateral" : label.startsWith("Earmarked") ? "Earmarked" : label] ?? {
+    after: ALCHEMIX_EVENT_NOTES.read,
+    last: ALCHEMIX_EVENT_NOTES.read,
+    now: ALCHEMIX_EVENT_NOTES.read,
+  };
 const beforeEvent = (atBlock: number, coords: AlchemixCoords) =>
   coords.blockNumber != null && atBlock < coords.blockNumber;
 
+/** A quantity the log itself states — the deposit's shares, the mint's
+ *  synthetic, the withdraw's shares. Nothing recomputes it. */
 export function emittedAmountProv(
   field: string,
   symbol: string,

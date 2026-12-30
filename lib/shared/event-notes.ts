@@ -36,7 +36,7 @@ export const EVENT_NOUNS = {
   polarisLoan: { position: "loan", held: "fpETH", owed: "debt", pricedBy: "the bonding curve" },
 } satisfies Record<string, EventNouns>;
 
-const says = (sentence: string): ReceiptNote => ({ says: sentence });
+const says = (sentence: string, ofBlock?: string): ReceiptNote => ({ says: sentence, ...(ofBlock ? { ofBlock } : {}) });
 
 /** The sentences in any nouns: for the test, which reads them in a made-up family's. */
 export const eventSentences = ({ position, held, owed, pricedBy }: EventNouns) => ({
@@ -44,8 +44,14 @@ export const eventSentences = ({ position, held, owed, pricedBy }: EventNouns) =
   owedMoved: says(`How much this event added to the ${position}'s ${owed}, or took off it.`),
   heldLast: says(`The ${held} in the ${position} after the event before this one.`),
   owedLast: says(`The ${owed} on the ${position} after the event before this one.`),
-  heldAfter: says(`The ${held} in the ${position} once this event was done.`),
-  owedAfter: says(`The ${owed} on the ${position} once this event was done.`),
+  heldAfter: says(
+    `The ${held} in the ${position} once this event was done.`,
+    `The ${held} in the ${position} at the end of this block.`,
+  ),
+  owedAfter: says(
+    `The ${owed} on the ${position} once this event was done.`,
+    `The ${owed} on the ${position} at the end of this block.`,
+  ),
   // These two are for a position that holds one asset. A family whose positions
   // hold several writes its own.
   price: says(`The price ${pricedBy} put on the ${held} at this event's block.`),
@@ -70,11 +76,18 @@ type Step = "event" | "transaction";
 
 const at = (when: When, step: Step) => (when === "before" ? `just before this ${step}` : `once this ${step} was done`);
 
+/** A sentence about the time after an event, with the one for the end of its block. */
+const either = (when: When, step: Step, sentence: (at: string) => string): ReceiptNote =>
+  says(sentence(at(when, step)), when === "after" ? sentence("at the end of this block") : undefined);
+
 /** One asset's balance either side of an event, or of the whole transaction,
  *  where interest builds on it. `position`: the family's noun. */
 export const balanceNote = (side: Side, when: When, step: Step, position = "position"): ReceiptNote =>
-  says(
-    `What the ${position} ${side === "supply" ? "supplied" : "owed"} of this asset ${at(when, step)}, with the interest ${side === "supply" ? "earned" : "charged"} up to then.`,
+  either(
+    when,
+    step,
+    (then) =>
+      `What the ${position} ${side === "supply" ? "supplied" : "owed"} of this asset ${then}, with the interest ${side === "supply" ? "earned" : "charged"} up to then.`,
   );
 
 /** The same from the amounts the events moved, where no index is held. */

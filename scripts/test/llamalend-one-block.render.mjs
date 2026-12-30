@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import * as React from "react";
 
 globalThis.React = React;
-const { llamalendSheet } = await import("@/components/protocol/llamalend/llamalend-sheet");
+const { llamalendRowSheet, llamalendSheet } = await import("@/components/protocol/llamalend/llamalend-sheet");
 const { llamalendBlockPlaces, llamalendEventFigures, llamalendPreviousStatedMap } = await import(
   "@/lib/llamalend/event-figures"
 );
@@ -55,6 +55,22 @@ const lines = (s) => ({
   receipts: [...s.carry, s.before, ...s.rows, { amount: s.totalAmount }].map((r) => r?.amount?.value ?? null),
   formulas: [...s.carry, s.before].map((r) => r?.amount?.info.formula ?? null),
 });
+/** Every sentence a sheet holds, with where it stands: labels, tips, receipts. */
+function said(sheet) {
+  const out = [];
+  const seen = new Set();
+  const walk = (x, at) => {
+    if (typeof x === "string") out.push([at, x]);
+    else if (x && typeof x === "object" && !seen.has(x)) {
+      seen.add(x);
+      for (const [k, v] of Object.entries(React.isValidElement(x) ? x.props : x)) walk(v, `${at}.${x.key ?? k}`);
+      seen.delete(x);
+    }
+  };
+  for (const s of sheet.sides) walk(s, s.side);
+  walk({ panels: sheet.panels, topline: sheet.topline }, "block");
+  return out;
+}
 /** Every event of the block as its card prints it, and the block's group. */
 function printed(events, before, after) {
   const state = { controller: "", user: "", before, after };
@@ -99,6 +115,7 @@ function printed(events, before, after) {
             .rows[0].value.text?.props.children.map?.((x) => x?.props?.children ?? x)
             .join(""),
           sentences,
+          said: said(sheet),
           copy: sheetMarkdown(sheet),
         },
       ]),
@@ -107,9 +124,10 @@ function printed(events, before, after) {
 }
 /** A saved block's cards, from its rows and its read: each side's balance before,
  *  the lines between and the balance after, as printed and in full. */
-function savedCards({ block, inferred, rows, state }) {
+function savedCards({ block, inferred, rows, state }, borrowedIsCrvusd) {
   const { controller, user } = state;
-  const market = { ...inferred, borrowedSymbol: "crvUSD", borrowedDecimals: 18, borrowedIsCrvusd: true };
+  const borrowedSymbol = borrowedIsCrvusd ? "crvUSD" : "WETH";
+  const market = { ...inferred, borrowedSymbol, borrowedDecimals: 18, borrowedIsCrvusd };
   // The timeline comes newest first.
   const wire = rows.toReversed().map((r) => ({
     ...{ ...r, block_number: String(block), block_timestamp: "1770000000", user, position_user: user },
@@ -130,6 +148,14 @@ function savedCards({ block, inferred, rows, state }) {
     return {
       log: rows[i],
       kind: ctx.eventType,
+      said: said(sheet),
+      // The card where the position's read missed.
+      missed: said(
+        llamalendRowSheet({
+          ctx,
+          coords: { txHash: e.txHash, blockNumber: block, controller, user, sharedBlock: true },
+        }),
+      ),
       ...Object.fromEntries(
         sheet.sides.map((s) => [
           s.side,
@@ -137,7 +163,10 @@ function savedCards({ block, inferred, rows, state }) {
             carry: s.carry.map((r) => r.label),
             before: figure(s.before),
             rows: s.rows.map(figure),
-            after: figure({ label: s.after ?? "After this event", amount: s.totalAmount }),
+            after: figure({
+              label: s.rows.length > 0 ? (s.after ?? "After this event") : (s.untouched ?? "Not changed by this event"),
+              amount: s.totalAmount,
+            }),
           },
         ]),
       ),
@@ -149,7 +178,12 @@ const took = (role, over) => ({ eventType: "liquidation", role, liquidator: `0x$
 process.stdout.write(
   JSON.stringify({
     saved: Object.fromEntries(
-      saved.cases.map((c) => [c.name, { decimals: c.inferred.collateralDecimals, cards: savedCards(c) }]),
+      saved.cases.flatMap((c) =>
+        [true, false].map((usd) => [
+          usd ? c.name : `${c.name}, another token borrowed`,
+          { decimals: c.inferred.collateralDecimals, cards: savedCards(c, usd) },
+        ]),
+      ),
     ),
     two: printed([opened, adds, repays], at(BLOCK - 1, 100, 1000), at(BLOCK, 105, 1300, 0, 0.5, 4)),
     // A loan opened and added to in one block.

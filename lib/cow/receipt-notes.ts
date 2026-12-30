@@ -18,7 +18,7 @@ export const COW_TRADE_NOTES = note({
   block: { says: "The block this trade was settled in." },
   readTo: { says: "The newest block the page had read when it loaded. Every figure on the page stands at that block." },
   aaveSwap: { says: "The Aave position swap this trade was part of." },
-  aaveAdapter: { says: "Aave's own contract placed this order for the wallet." },
+  aaveAdapter: { says: "Aave's contract placed this order for the wallet." },
   trades: { says: "Every trade of the wallet's orders. An order filled in parts counts once for each part." },
   tokens: { says: "How many different tokens the wallet has sold or bought in its trades." },
   first: { says: "The wallet's earliest trade." },

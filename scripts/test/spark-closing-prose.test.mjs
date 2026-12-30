@@ -39,6 +39,6 @@ test("an event says what else its transaction did, with who sent it where that w
   assert.equal(got.withdrawn[1], "The same transaction also repaid USDS.");
   assert.equal(
     got.byOther[1],
-    "Another account sent this for the owner, which needs no approval; the transaction also borrowed USDS.",
+    "Another account sent this for the owner, which needs no approval. The transaction also borrowed USDS.",
   );
 });

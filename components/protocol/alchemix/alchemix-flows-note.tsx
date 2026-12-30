@@ -64,7 +64,7 @@ const repaidProv = (f: AlchemixFlowFacts, sym: string, sh: string): Provenance =
   via: "from the position's Repay events",
   words: ALCHEMIX_POSITION_NOTES.repaidInShares,
   summary: `Repaid in vault shares. The ${sym} that repays cleared. The shares that paid for it came from the caller's wallet, so the deposit does not count them.`,
-  rule: "the debt each repay cleared, added up",
+  rule: "the debt each repayment cleared, added up",
   inputs: [
     { label: "repays", value: f.repays.toLocaleString("en-US"), kind: "chain" },
     {
