@@ -98,7 +98,7 @@ export interface InfoReads {
   /** The chain the addresses are on; the explorer's own where absent. */
   chainId?: ChainId;
   contracts: readonly [InfoReadContract, ...InfoReadContract[]];
-  /** One line on the read: live at each page load, or Rails's server store and how often. */
+  /** One line on the read: live at each page load, or Rails's index and how often. */
   how: ReactNode;
   /** Facts a researcher needs that the product pages no longer carry, a paragraph each. */
   notes?: readonly ReactNode[];

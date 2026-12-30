@@ -37,6 +37,8 @@ import { holderListingMetadata } from "@/lib/shared/page-metadata";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { lookUpEnsAddress, resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
 import { readCowWallet } from "@/lib/sources/api/cow";
+import { readPendleHeld } from "@/lib/sources/api/pendle";
+import { pageReadsPendle } from "@/lib/wallet/elsewhere";
 import { readWalletPageFixture, walletPageFixturePath } from "@/lib/wallet/wallet-page-fixture";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
@@ -117,6 +119,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
         value={{
           name: sp.get("fixture") ?? "",
           elsewhere: { ...fixture.elsewhere, notRead: walletUnreadExplorers(address) },
+          pendle: fixture.pendle,
         }}
       >
         <WalletView
@@ -126,6 +129,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
           cow={
             fixture.read.protocol ? null : Promise.resolve({ entry: fixture.cow, failed: fixture.cowFailed ?? false })
           }
+          pendle={pageReadsPendle(fixture.read) ? Promise.resolve(fixture.pendle ?? { open: 0, failed: false }) : null}
           liquidity={fixture.liquidity && Promise.resolve(fixture.liquidity)}
           notRead={fixture.read.protocol ? [] : walletUnreadExplorers(address)}
           back={back}
@@ -154,8 +158,10 @@ export default async function WalletPage({ params, searchParams }: Props) {
   });
   const [read, names] = await Promise.all([wallet, ens.names]);
   // A wallet with no protocol to draw: the page is its CoW trades (W7) and its
-  // liquidity (W9), which stream in under their own Suspense.
+  // liquidity (W9), and says where it holds Pendle positions. Each streams in.
+  // For any other wallet the panel reads Pendle, as it opens.
   const cow = read.protocol ? null : readCowWallet(address, ip);
+  const pendle = pageReadsPendle(read) ? readPendleHeld(address, ip) : null;
   const liquidity = read.protocol ? null : readWalletLiquidity(address, ip, pageStart);
   return (
     <WalletView
@@ -164,6 +170,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
       searchedName={ens.searched}
       read={read}
       cow={cow}
+      pendle={pendle}
       liquidity={liquidity}
       notRead={read.protocol ? [] : walletUnreadExplorers(address)}
       back={back}

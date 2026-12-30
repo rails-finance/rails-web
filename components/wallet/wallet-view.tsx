@@ -62,9 +62,20 @@ import {
 } from "@/components/shared/data-table/data-table";
 import { ReadStamp } from "@/components/wallet/read-stamp";
 import { TryAgain } from "@/components/shared/try-again";
-import { COW_TRADES_READ, FOUND_LINE, namesElsewhere, walletFound } from "@/lib/wallet/elsewhere";
+import { keepPendle } from "@/components/shared/elsewhere-rows";
+import { usePageFixture } from "@/components/shared/page-fixture";
+import {
+  COW_TRADES_READ,
+  PENDLE_FOUND,
+  PENDLE_READ,
+  foundLine,
+  namesElsewhere,
+  walletFound,
+  type PendleHeld,
+} from "@/lib/wallet/elsewhere";
 import { formatDate } from "@/lib/date";
 import { ARBITRUM_CHAIN_ID, CHAINS, chainMeta, isShownChain, type ChainId } from "@/lib/shared/chains";
+import { pendleWalletHref } from "@/lib/pendle/routes";
 import type { readCowWallet } from "@/lib/sources/api/cow";
 import { walletCountProv, walletTradeAtProv } from "@/lib/cow/trade";
 import type { WalletFamilyRead, WalletPosition, WalletRead } from "@/lib/wallet/types";
@@ -361,15 +372,49 @@ function FailedReads({ unread, notRead }: { unread: string[]; notRead: UnreadExp
   );
 }
 
-/** The same where the liquidity read failed or was not made: the trades read is
- *  named once it is known to have failed. */
+/** The line of what was found, its "Pendle" opening the wallet's page there: no
+ *  section of this page draws those positions. */
+function FoundWords({ line, address }: { line: string; address: string }) {
+  const [before, after] = line.split("Pendle");
+  if (after == null) return line;
+  return (
+    <>
+      {before}
+      <Link href={pendleWalletHref(address)} prefetch={false} className={`underline-offset-2 ${INLINE_LINK}`}>
+        Pendle
+      </Link>
+      {after}
+    </>
+  );
+}
+
+/** Pendle's positions where another read failed, or the line of hidden testnet
+ *  positions stands. */
+const PendleFound = ({ address }: { address: string }) => (
+  <p className="text-sm text-foreground/80" data-wallet-pendle-found="">
+    <FoundWords line={PENDLE_FOUND} address={address} />
+  </p>
+);
+
+/** The same where the liquidity read failed or was not made: the trades and Pendle
+ *  reads are named once they are known to have failed. */
 function FailedReadsAlone({
+  address,
   cow,
+  pendle,
   unread,
   notRead,
-}: { cow: Promise<CowRead> | null } & Parameters<typeof FailedReads>[0]) {
-  const failed = cow != null && use(cow).failed;
-  return <FailedReads unread={failed ? [...unread, COW_TRADES_READ] : unread} notRead={notRead} />;
+}: { address: string; cow: Promise<CowRead> | null; pendle: Promise<PendleHeld> | null } & Parameters<
+  typeof FailedReads
+>[0]) {
+  const trades = cow != null && use(cow).failed ? [COW_TRADES_READ] : [];
+  const held = pendle && use(pendle);
+  return (
+    <>
+      {held && held.open > 0 && <PendleFound address={address} />}
+      <FailedReads unread={[...unread, ...trades, ...(held?.failed ? [PENDLE_READ] : [])]} notRead={notRead} />
+    </>
+  );
 }
 
 /** What stands under the address of a wallet with no protocol to draw (W3): what
@@ -377,25 +422,30 @@ function FailedReadsAlone({
  *  listings that failed until the liquidity and the trades land, and where they
  *  never do. */
 function Found({
+  address,
   cow,
+  pendle,
   liquidity,
   partial,
   notRead,
   hidden,
 }: {
+  address: string;
   cow: Promise<CowRead>;
+  pendle: Promise<PendleHeld>;
   liquidity: Promise<WalletLiquidity>;
   partial: string[];
   notRead: UnreadExplorer[];
   /** A line says the wallet's testnet positions are hidden: none says it has no others. */
   hidden: boolean;
 }) {
-  const { found, unread } = walletFound(use(liquidity), use(cow), partial);
+  const held = use(pendle);
+  const { found, unread } = walletFound(use(liquidity), use(cow), held, partial);
   return (
     <>
       {found && !hidden && (
-        <p className="text-sm text-foreground/80" data-wallet-reads="" data-wallet-found={found}>
-          {found === "nothing" ? (
+        <p className="text-sm text-foreground/80" data-wallet-reads="" data-wallet-found={found.join(" ") || "nothing"}>
+          {found.length === 0 ? (
             <>
               Rails found no positions for this wallet on the{" "}
               <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
@@ -404,10 +454,11 @@ function Found({
               .
             </>
           ) : (
-            FOUND_LINE[found]
+            <FoundWords line={foundLine(found)} address={address} />
           )}
         </p>
       )}
+      {(!found || hidden) && held.open > 0 && <PendleFound address={address} />}
       <FailedReads unread={unread} notRead={notRead} />
     </>
   );
@@ -469,6 +520,7 @@ export function WalletView({
   searchedName: searchedCheck = null,
   read,
   cow,
+  pendle,
   liquidity,
   notRead,
   back,
@@ -487,6 +539,9 @@ export function WalletView({
   /** The wallet's CoW trades, unawaited (`readCowWallet`); W7. Null
    *  where one protocol is chosen, which is read alone. */
   cow: Promise<CowRead> | null;
+  /** The wallet's Pendle positions, unawaited (`readPendleHeld`). Null where the
+   *  page does not read them (`pageReadsPendle`): the panel does, as it opens. */
+  pendle: Promise<PendleHeld> | null;
   /** The wallet's liquidity positions, read at visit after the page's main read and
    *  unawaited (`readWalletLiquidity`); W9. Null where one protocol is chosen. */
   liquidity: Promise<WalletLiquidity> | null;
@@ -626,6 +681,12 @@ export function WalletView({
     });
     return () => window.clearTimeout(t);
   }, [slug, vault, kept]);
+  // The heading's panel on the pages this one leads to takes the answer in place of
+  // a second read; with no protocol to list, this page's panel has no rows.
+  const fixture = usePageFixture() != null;
+  useEffect(() => {
+    if (pendle && !fixture) keepPendle(address, pendle);
+  }, [address, pendle, fixture]);
   // The trades are no position: drawn with neither Kind nor Status chosen.
   const trades = cow && !byKind && status == null && (
     <Suspense fallback={null}>
@@ -634,11 +695,11 @@ export function WalletView({
   );
   // A wallet with no protocol to draw: the page says what its other reads found,
   // and names the ones that failed.
-  const finds = !chosen && !read.error && all.length === 0 && cow != null && liquidity != null;
+  const finds = !chosen && !read.error && all.length === 0 && cow != null && pendle != null && liquidity != null;
   const partial = read.trailPartial ?? missing;
   const failedAlone = (
     <Suspense fallback={<FailedReads unread={partial} notRead={notRead} />}>
-      <FailedReadsAlone cow={cow} unread={partial} notRead={notRead} />
+      <FailedReadsAlone address={address} cow={cow} pendle={pendle} unread={partial} notRead={notRead} />
     </Suspense>
   );
   // The liquidity positions (W9), below the protocol sections: drawn, like the trades, with
@@ -827,7 +888,9 @@ export function WalletView({
                         {finds ? (
                           <Suspense fallback={partial.length > 0 && <FailedReads unread={partial} notRead={notRead} />}>
                             <Found
+                              address={address}
                               cow={cow}
+                              pendle={pendle}
                               liquidity={liquidity}
                               partial={partial}
                               notRead={notRead}

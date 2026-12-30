@@ -1,0 +1,57 @@
+{
+  "_note": "The sample wallet with two made-up Pendle positions and nothing else.",
+  "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+  "ensName": null,
+  "read": {
+    "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+    "positions": [],
+    "families": [],
+    "total": 0,
+    "readAt": 1798401578,
+    "serverMs": 12,
+    "ms": 312,
+    "held": [],
+    "trail": []
+  },
+  "cow": null,
+  "liquidity": {
+    "positions": [],
+    "sources": [
+      {
+        "key": "uniswap:1",
+        "what": "Uniswap V3 and V4 on Ethereum",
+        "chainId": 1,
+        "name": "Uniswap V3 and V4",
+        "chainName": "Ethereum",
+        "href": "/ethereum/uniswap-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "state": "ok",
+        "truncated": false,
+        "held": 0,
+        "drawn": 0,
+        "failed": 0,
+        "headRows": 25,
+        "ms": 7
+      },
+      {
+        "key": "balancer:1",
+        "what": "Balancer V3 on Ethereum",
+        "chainId": 1,
+        "name": "Balancer V3",
+        "chainName": "Ethereum",
+        "href": "/ethereum/balancer-v3/0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
+        "state": "ok",
+        "truncated": false,
+        "held": 0,
+        "drawn": 0,
+        "failed": 0,
+        "headRows": 25,
+        "ms": 7
+      }
+    ],
+    "ms": 7
+  },
+  "pendle": {
+    "open": 2,
+    "failed": false
+  }
+}

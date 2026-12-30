@@ -21,7 +21,7 @@ import type { LiquityV2BranchCcrResponse } from "@/lib/liquity-v2/branch-ccr";
 import type { TroveQueueAnswer } from "@/hooks/useDebtInFront";
 import type { ReachAnswer } from "@/lib/liquity-v2/redemption-reach";
 import type { WalletCounts } from "@/lib/wallet/summary-counts";
-import type { WalletElsewhere } from "@/lib/wallet/elsewhere";
+import type { PendleHeld, WalletElsewhere } from "@/lib/wallet/elsewhere";
 
 export interface PageFixture {
   /** The fixture's name: its file's, or the made-up address's. */
@@ -52,6 +52,8 @@ export interface PageFixture {
   /** What the panel's read of liquidity and trades answers (ElsewhereRows).
    *  Unset, it lists none. */
   elsewhere?: WalletElsewhere;
+  /** What the panel's Pendle read answers. Unset, the wallet holds none. */
+  pendle?: PendleHeld;
 }
 
 const PageFixtureContext = createContext<PageFixture | null>(null);
