@@ -151,7 +151,7 @@ function rateChangeProv(r: LidoStakeRead | LidoProtocolRead, g: number): Provena
 export function lineProv(key: "shares" | "rate" | "rateChange" | "earned", c: LidoReceiptContext): Provenance {
   const { s, r } = c;
   const source = { block: r.head.block };
-  if (key === "rate") return rateProv(r);
+  if (key === "rate") return { ...rateProv(r), words: STAKE.rateBoth };
   if (key === "rateChange") return rateChangeProv(r, s.rateGrowth);
   if (key === "shares")
     return {
@@ -255,11 +255,14 @@ const QUEUE_ROWS = 12;
 /** The stETH waiting, or the ETH ready to claim, over the held requests. */
 export function queueProv(key: "waiting" | "claimable", rows: LidoRequestRow[], r: LidoStakeRead): Provenance {
   const waiting = key === "waiting";
-  const paid = (q: LidoRequestRow) => (waiting ? q.steth : (q.claimable ?? 0));
+  // Null where the read of what a request pays failed; the total leaves it out.
+  const paid = (q: LidoRequestRow) => (waiting ? q.steth : q.claimable);
   const rest = rows.slice(QUEUE_ROWS);
+  const restUnread = rest.filter((q) => paid(q) == null).length;
+  const unread = rows.some((q) => paid(q) == null);
   return {
     kind: "chain-derived",
-    words: STAKE[r.requests.truncated ? (`${key}Short` as const) : key],
+    words: STAKE[r.requests.truncated ? (`${key}Short` as const) : unread ? "claimableUnread" : key],
     pclass: "state",
     source: { block: r.head.block },
     summary: waiting
@@ -268,12 +271,23 @@ export function queueProv(key: "waiting" | "claimable", rows: LidoRequestRow[], 
     contract: queueC(r),
     via: headVia(r),
     rule: waiting
-      ? "The stETH each request not finalized locked, added up."
-      : "What each finalized request pays, added up.",
+      ? "amountOfStETH of each request not finalized, added up."
+      : "getClaimableEther of each finalized request, added up.",
     inputs: [
-      ...rows.slice(0, QUEUE_ROWS).map((q) => chain(`request ${q.id}`, fig(paid(q)))),
+      ...rows.slice(0, QUEUE_ROWS).map((q) => {
+        const v = paid(q);
+        return chain(`request ${q.id}`, v == null ? "not read" : fig(v));
+      }),
       ...(rest.length > 0
-        ? [derived(`${n(rest.length)} more requests`, fig(rest.reduce((sum, q) => sum + paid(q), 0)))]
+        ? [
+            {
+              ...derived(
+                `${n(rest.length)} more requests`,
+                restUnread === rest.length ? "not read" : fig(rest.reduce((sum, q) => sum + (paid(q) ?? 0), 0)),
+              ),
+              ...(restUnread > 0 && restUnread < rest.length ? { note: `${n(restUnread)} of them not read` } : {}),
+            },
+          ]
         : []),
     ],
   };

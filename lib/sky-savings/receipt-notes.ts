@@ -30,7 +30,7 @@ export const SKY_POSITION_NOTES = note({
   },
   vaultTotal: { says: "Every sUSDS there is, at the share price.", working: "all sUSDS × share price" },
   vaultTotalApart: {
-    says: "Every sUSDS there is, at the share price. The count is from Rails' last check, at another block than the price.",
+    says: "Every sUSDS there is, at the share price. The count is from Rails' last check, from a different block than the price.",
     working: "all sUSDS × share price",
   },
   vaultShare: { says: "How much of all sUSDS this address holds.", working: "sUSDS held ÷ all sUSDS" },
@@ -38,7 +38,7 @@ export const SKY_POSITION_NOTES = note({
     says: "How much of all sUSDS this address holds. The count of all sUSDS is from Rails' last check, at another block.",
     working: "sUSDS held ÷ all sUSDS",
   },
-  checked: { says: "The block where Rails last compared every holder's sUSDS with the contract's own count." },
+  checked: { says: "The block where Rails last compared every holder's sUSDS with the contract's count." },
   psmPrice: {
     says: "What one USDS buys in USDC from Sky's exchange module, the PSM, after its fee.",
     working: "one ÷ (one + the exit fee)",
@@ -61,7 +61,7 @@ export const SKY_EVENT_NOTES = note({
     says: "What the sUSDS moved was worth at the share price in this block.",
     working: "sUSDS moved × share price",
   },
-  heldAfter: { says: "The sUSDS this address held once this event was done, counted from every event before it." },
+  heldAfter: { says: "The sUSDS this address held once this event was done, counted from every event up to it." },
   heldBefore: {
     says: "The sUSDS this address held just before this event.",
     working: "held after − what this event moved",
@@ -75,12 +75,12 @@ export const SKY_EVENT_NOTES = note({
     working: "sUSDS held before × share price",
   },
   worthLast: {
-    says: "The sUSDS held after this address's last event, at the share price then.",
+    says: "The sUSDS held after the event before this one, at the share price then.",
     working: "sUSDS held then × share price then",
   },
   interestSince: {
-    says: "What the share price added since this address's last event. The sUSDS held did not change in between.",
-    working: "worth just before this event − worth after the last one",
+    says: "What the share price added since the event before this one. The sUSDS held did not change in between.",
+    working: "worth just before this event − worth after the one before",
   },
   earnedAfter: {
     says: "Worth after this event and everything taken out by then, less everything put in.",

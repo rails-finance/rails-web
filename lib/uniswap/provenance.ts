@@ -4,14 +4,14 @@
 // the blocks they were read at. The surface names no function or block
 // (decision 0059 point 1); this module is where they live.
 
-import { UNI_EVENT_NOTES, UNI_POSITION_NOTES } from "@/lib/uniswap/receipt-notes";
+import { UNI_EVENT_NOTES, UNI_POSITION_NOTES, uniTotalNote } from "@/lib/uniswap/receipt-notes";
 import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { uniDeployment, type UniDeployment } from "@/lib/uniswap/deployments";
 import type { PoolPosition } from "@/lib/uniswap/position";
 import { dayGridPhrase, type UniPositionRead, type UniToken } from "@/lib/uniswap/types";
 import type { UniEvent, uniTotals } from "@/lib/uniswap/position-events";
 import type { V4EventRow } from "@/lib/uniswap/v4-history";
-import { TERMS, V4_HISTORY, shown, type RowKey } from "@/lib/uniswap/words";
+import { TERMS, V4_HISTORY, hookRemoves, shown, type RowKey } from "@/lib/uniswap/words";
 import { numberText } from "@/lib/utils/format";
 
 /** The contracts a deployment's receipts name (lib/uniswap/deployments.ts). */
@@ -146,7 +146,7 @@ export function cardProv(
     case "uncollected":
       return {
         kind: "derived",
-        words: UNI_POSITION_NOTES.uncollected,
+        words: p.version === "v4" ? UNI_POSITION_NOTES.uncollectedV4 : UNI_POSITION_NOTES.uncollected,
         pclass: "state",
         source: head,
         summary: `${TERMS[p.protocol].uncollected} — the fees owed on record plus the liquidity times the growth of fees inside the range since the position last settled, at ${at(r.head)}, valued in ${Q} at the pool's price.`,
@@ -243,6 +243,7 @@ function withFeesProv(c: UniReceiptContext): Provenance | null {
   return {
     ...loss,
     words: UNI_POSITION_NOTES.lossWithFees,
+    summary: `With fees — what the position is worth now and its 30-day fees, against the tokens the same liquidity held at ${at(c.r.then)}, all valued at the pool's price at ${at(c.r.head)}.`,
     formula: "(worth now + fees) ÷ held then − 1",
     inputs: [...(loss.inputs ?? []), derived(`fees, 30 days, ${c.p.quote.symbol}`, fig(c.p.fees30d))],
   };
@@ -406,7 +407,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
         words: UNI_POSITION_NOTES.loss,
         pclass: "state",
         source: head,
-        summary: `Impermanent loss — how much less the position is worth now than the tokens the same liquidity held at ${at(r.then)}, valued at the pool's price at ${at(r.head)}, before and after its 30-day fees.`,
+        summary: `Impermanent loss — how much less the position is worth now than the tokens the same liquidity held at ${at(r.then)}, valued at the pool's price at ${at(r.head)}.`,
         contract: poolContract(c),
         via: via(c, `blocks ${n(r.then.block)} and ${n(r.head.block)}`),
         formula: "1 − worth now ÷ held then",
@@ -490,7 +491,13 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
     case "withdrawals:yours":
       return {
         kind: "derived",
-        words: p.hooks ? UNI_POSITION_NOTES.hook : p.staked ? UNI_POSITION_NOTES.staked : UNI_POSITION_NOTES.noHook,
+        words: p.hooks
+          ? hookRemoves(p)
+            ? UNI_POSITION_NOTES.hook
+            : UNI_POSITION_NOTES.hookOpen
+          : p.staked
+            ? UNI_POSITION_NOTES.staked
+            : UNI_POSITION_NOTES.noHook,
         pclass: "state",
         source: head,
         summary: p.hooks
@@ -692,10 +699,10 @@ export function uniEventProv(
   if (part === "after")
     return {
       kind: "derived",
-      words: UNI_EVENT_NOTES.after,
+      words: e.price?.at === "near" ? UNI_EVENT_NOTES.afterNear : UNI_EVENT_NOTES.after,
       pclass: "emitted",
       source,
-      summary: `After this event — the liquidity left once the position's events up to this one are added up, ${e.after.liquidity}, split between the two tokens at the event's price${e.after.worth == null ? "" : ` and valued in ${Q} at it`}.`,
+      summary: `After this event — the liquidity left once the position's events up to this one are added up, ${e.after.liquidity}, split between the two tokens at the event's price${e.price?.at === "near" ? `, the nearest the page read, at ${at(e.price)},` : ""}${e.after.worth == null ? "" : ` and valued in ${Q} at it`}.`,
       contract: positionContract(c),
       via: historyVia(c),
       formula: "Uniswap's amounts for liquidity L over [√Pa, √Pb] at √P; base amount × price + quote amount",
@@ -761,13 +768,16 @@ export function uniTotalProv(
   const [B, Q] = [c.p.base.symbol, c.p.quote.symbol];
   return {
     kind: "derived",
-    words: t.feesUnknown > 0 ? UNI_POSITION_NOTES.totalShort : UNI_POSITION_NOTES.total,
+    words: uniTotalNote({ priced: t.value != null, near: t.near, short: t.feesUnknown > 0, tail: c.r.tail != null }),
     pclass: "emitted",
     source: { block: c.r.tail ? c.r.tail.from - 1 : c.r.head.block },
-    summary: `${label} — the tokens the position's ${n(events)} events moved, ${B} valued in ${Q} at the pool's price at each event.${t.feesUnknown > 0 ? ` The fees of ${t.feesUnknown} of the events cannot be split from one reading at their block, so the total is short by them.` : ""}`,
+    summary: `${label} — the tokens the position's ${n(events)} events moved${c.r.tail ? `, through block ${n(c.r.tail.from - 1)}; the ones after it were not read` : ""}${t.value == null ? ". An event has no price, so the two tokens are not valued together" : `, ${B} valued in ${Q} at the pool's price at each event${t.near ? ", or the nearest one read" : ""}`}.${t.feesUnknown > 0 ? ` The fees of ${t.feesUnknown} of the events cannot be split from one reading at their block, so the total is short by them.` : ""}`,
     contract: positionContract(c),
     via: historyVia(c),
-    rule: "base amount × price at the event + quote amount, summed over the events",
+    rule:
+      t.value == null
+        ? "each token's amounts, summed over the events"
+        : "base amount × price at the event + quote amount, summed over the events",
     inputs: [
       derived(`${B} and ${Q}`, `${fig(t.amounts.base)}, ${fig(t.amounts.quote)}`),
       ...(t.value == null ? [] : [derived(label, `${fig(t.value)} ${Q}`)]),

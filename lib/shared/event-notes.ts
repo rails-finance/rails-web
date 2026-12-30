@@ -144,7 +144,7 @@ export const ROW_PRICE_NOTES = {
  *  enter: an amount at the page's latest price, and what the prices did. */
 export const PRICE_NOTES = {
   atRead: says("The price of the collateral, as Rails last read it."),
-  atEnd: says("The price in the block of the event that ended the position."),
+  atEnd: says("The price of the collateral in the block of the event that ended the position."),
   atLatest: says("What the amount at this event is worth at the latest price."),
   allAtLatest: says("What the amounts at this event are worth, each at its latest price, added up."),
   changeAtLatest: says("The figure after this event, less the figure before it, both at the latest prices."),

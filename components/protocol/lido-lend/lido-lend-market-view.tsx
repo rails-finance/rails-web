@@ -114,7 +114,15 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
           </p>
           <dl className="divide-y divide-rb-200 dark:divide-rb-800" data-lido-lend-controls="">
             <Row label="Supply cap">
-              <Prov info={controllerStateProv("The supply cap", m, k.block, N.cap, k.supplyCap.raw)}>
+              <Prov
+                info={controllerStateProv(
+                  "The supply cap",
+                  m,
+                  k.block,
+                  k.supplyCap.raw === "0" ? N.noCap : N.cap,
+                  k.supplyCap.raw,
+                )}
+              >
                 <span>{k.supplyCap.raw === "0" ? "None" : `${n(k.supplyCap.n)} ${L.symbol}`}</span>
               </Prov>{" "}
               <Prov info={changeCountProv("Supply cap changes", "SupplyCapSet", m, k.block, k.capped)}>

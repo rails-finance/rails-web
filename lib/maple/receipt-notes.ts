@@ -50,20 +50,26 @@ export const MAPLE_EVENT_NOTES = note({
     says: "What the wallet's shares were worth just before this event, at the pool's rate in the same block.",
     working: "(shares held + shares queued) × the pool's rate",
   },
+  claimMoved: {
+    says: "How much the transfer changed what the wallet's shares were worth, at the pool's rate in this block.",
+    working: "worth after this event − worth just before it",
+  },
   claimLast: {
-    says: "What the wallet's shares were worth after its last event in this pool.",
+    says: "What the wallet's shares were worth after the event before this one in this pool.",
     working: "worth just before this event − interest since",
   },
   claimHeld: {
-    says: "What the wallet's shares are worth after this event, without the interest since its last event in this pool.",
+    says: "What the wallet's shares are worth after this event, without the interest since the event before this one in this pool.",
     working: "worth after this event − interest since",
   },
   interestSince: {
-    says: "What the pool's rate added since the wallet's last event in this pool. A loss marked on the pool can make it negative.",
-    working: "worth just before this event − worth after the last one",
+    says: "What the pool's rate added since the event before this one in this pool. A loss marked on the pool can make it negative.",
+    working: "worth just before this event − worth after the one before",
   },
   wait: { says: "The time from the withdrawal request to this payment." },
-  actor: { says: "Someone else sent this transaction. The wallet did not sign it and is not the event's caller." },
+  actor: {
+    says: "The account that made this event for the wallet. The wallet neither signed the transaction nor called the pool.",
+  },
 });
 
 /** A wallet's position. */
@@ -83,7 +89,7 @@ export const MAPLE_POSITION_NOTES = note({
     working: "(shares held + shares queued) × the pool's rate then",
   },
   interestNow: {
-    says: "What the pool's rate has added since the wallet's last event in this pool.",
+    says: "What the pool's rate has added since the wallet's last event in this pool. A loss marked on the pool can make it negative.",
     working: "worth now − worth after the last event",
   },
   earned: {
@@ -115,7 +121,7 @@ export const MAPLE_POOL_NOTES = note({
   },
   queue: { says: "Every lender's shares waiting in the pool's withdrawal queue." },
   assets: {
-    says: "The pool's cash and everything it has lent out, as the pool adds it up. Marked losses are not taken off.",
+    says: "The pool's cash, its loans and what it has placed elsewhere, as the pool adds it up. Marked losses are not taken off.",
   },
   supply: { says: "Every share there is of this pool, those in the withdrawal queue included." },
   nav: {

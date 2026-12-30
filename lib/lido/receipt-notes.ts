@@ -19,13 +19,14 @@ export const LIDO_STAKE_NOTES = note({
   wsteth: { says: "The wallet's wstETH balance, as its contract answers." },
   wstethEth: { says: "The wallet's wstETH, in ETH at the share rate now.", working: "wstETH × share rate" },
   rate: { says: "What one share is worth in ETH, as Lido's contract answers." },
+  rateBoth: { says: "What one share was worth in ETH at each date, as Lido's contract answered." },
   rateChange: {
-    says: "How far the share rate moved between the page's two reads.",
+    says: "How far the share rate moved between the two dates.",
     working: "share rate now ÷ share rate then − one",
   },
-  shares: { says: "The wallet's stETH shares and its wstETH, added up at each of the page's two reads." },
+  shares: { says: "The wallet's stETH shares and its wstETH, added up at each of the two dates." },
   earnedMonth: {
-    says: "What the change in the share rate did to the shares held at both of the page's reads.",
+    says: "What the change in the share rate did to the shares held at both dates.",
     working: "shares × (share rate now − share rate then)",
   },
   earnedLife: {
@@ -41,6 +42,9 @@ export const LIDO_STAKE_NOTES = note({
     says: "The stETH locked in the wallet's newest requests that Lido has not finalized. It has more requests than this page reads.",
   },
   claimable: { says: "The ETH each of the wallet's finalized requests pays, added up." },
+  claimableUnread: {
+    says: "The ETH the wallet's finalized requests pay, added up. What at least one of them pays was not read, so it is left out.",
+  },
   claimableShort: {
     says: "The ETH the wallet's newest finalized requests pay. It has more requests than this page reads.",
   },
@@ -61,7 +65,7 @@ export const LIDO_REQUEST_NOTES = note({
 
 /** Lido's totals. */
 export const LIDO_TOTAL_NOTES = note({
-  pooled: { says: "All the ether Lido counts for stETH: what it has staked, and what it holds before staking it." },
+  pooled: { says: "All the ether Lido counts for stETH." },
   shares: { says: "Every stETH share there is, those inside wstETH included." },
   queue: { says: "The stETH locked in every request Lido has not finalized, as its withdrawal queue answers." },
   queueCount: {
@@ -77,7 +81,7 @@ export const LIDO_TRANSFER_NOTES = note({
   sharesSteth: { says: "The shares behind the stETH moved, as Lido's contract recorded them." },
   sharesWsteth: { says: "One wstETH is one share, so this is the wstETH moved." },
   worth: {
-    says: "The shares moved, in ETH at Lido's last oracle report before this transfer or in its block.",
+    says: "The shares moved, in ETH at Lido's last oracle report by its block.",
     working: "shares × share rate",
   },
   worthLogged: { says: "Lido recorded no shares for transfers this old, so each stETH is counted as one ETH." },
@@ -89,15 +93,19 @@ export const LIDO_TRANSFER_NOTES = note({
     says: "Everything the wallet held once this transaction was done, in ETH at Lido's last oracle report by its block.",
     working: "shares after × share rate",
   },
+  stakeLast: {
+    says: "Everything the wallet held after the transaction before this one, in ETH at Lido's last oracle report by its block.",
+    working: "shares then × share rate then",
+  },
   sharesAfter: {
-    says: "Counted from the wallet's shares when the page read them, and what moved between then and this transaction.",
+    says: "The shares the wallet held once this transaction was done. They are counted from the wallet's shares when the page read them, and what moved in between.",
   },
   rate: {
     says: "What one share was worth in ETH, from Lido's last oracle report by this block.",
     working: "all ether ÷ all shares",
   },
   rewards: {
-    says: "What the share rate did to the stake since the wallet's last transaction.",
-    working: "stake just before this one − stake after the last one",
+    says: "What the share rate did to the stake since the transaction before this one.",
+    working: "stake just before this one − stake after the one before",
   },
 });

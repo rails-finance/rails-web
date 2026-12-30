@@ -98,7 +98,7 @@ export const LIDO_LEND_POSITION_NOTES = {
     outOfTurn: {
       says: "The part of the debt a lender's settlement can cancel now that the LTV is past the one the borrower chose.",
     },
-    strikes: { says: "The flags the market's guardians have raised against this account and not cleared." },
+    strikes: { says: "How many flags the market's guardians have raised against this account and not cleared." },
     price: M.price,
     priceAtEnd: {
       says: "The price the market's oracle put on the collateral just before the event that ended the position, in the loan asset.",
@@ -136,7 +136,6 @@ export const LIDO_LEND_LIFE_NOTES = note({
 });
 
 export const LIDO_LEND_MARKET_NOTES = {
-  lltv: M.lltv,
   supplied: M.supplied,
   borrowed: M.borrowed,
   liquidity: M.liquidity,
@@ -148,6 +147,10 @@ export const LIDO_LEND_MARKET_NOTES = {
     bonus: {
       says: "How much more than the debt repaid a liquidator takes, by worth. It follows from the market's LLTV, so it never changes.",
     },
+    lltv: {
+      says: "The most a position can borrow, as a share of what its active collateral is worth. Past the same share of all its collateral, it can be liquidated.",
+    },
+    noCap: { says: "This market has no limit on what can be lent to it." },
     cap: { says: "The most that can be lent to this market. Interest can carry the total past it." },
     frozen: {
       says: "Whether new borrowing is stopped. A freeze also stops collateral from turning active, and from leaving a position in debt.",
@@ -156,7 +159,7 @@ export const LIDO_LEND_MARKET_NOTES = {
     settlement: {
       says: "Whether a lender can leave by cancelling a borrower's debt and taking collateral of the same worth. It was set when the market was created.",
     },
-    banned: { says: "The accounts the market's guardians have banned, which cannot borrow here." },
+    banned: { says: "How many accounts the market's guardians have banned. They cannot borrow here." },
     changes: { says: "How many times this setting has changed since the market was created." },
     changesNewest: { says: "How many times this setting changed among the newest changes Rails holds for the market." },
   }),

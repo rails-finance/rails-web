@@ -96,17 +96,19 @@ export function readStampProv({
       ? "rails-server's stored snapshot, because the latest read failed"
       : "rails-server's read of the chain"
     : "Rails's read of the chain at page load";
-  const inputs: ProvInput[] = contracts.map((c) => ({
-    label: c.name,
-    value: c.reads,
-    kind: "chain",
-    words: { says: "When the figures here were read from the chain. They stand as they were then." },
-    pclass: "state",
-    contract: { name: c.name, address: c.address },
-    verify: { kind: "etherscan", href: explorerUrl(chainId, "address", c.address), text: `${c.name} on ${explorer}` },
-  }));
+  const inputs: ProvInput[] = contracts.map(
+    (c): ProvInput => ({
+      label: c.name,
+      value: c.reads,
+      kind: "chain",
+      pclass: "state",
+      contract: { name: c.name, address: c.address },
+      verify: { kind: "etherscan", href: explorerUrl(chainId, "address", c.address), text: `${c.name} on ${explorer}` },
+    }),
+  );
   return {
     kind: "chain",
+    words: { says: "When the figures here were read from the chain." },
     pclass: "state",
     source: { block },
     summary: `${what} was read at block ${n(block)}${time}, through ${path}. The stamp shows the time of that read.`,

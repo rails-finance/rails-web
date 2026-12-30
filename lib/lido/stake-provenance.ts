@@ -24,17 +24,18 @@ const reportInputs = (row: LidoHistoryRow): ProvInput[] =>
       ]
     : [];
 
-/** The stake in ETH before or after a transaction. */
-export const stakeAtProv = (when: "before" | "after", at: StakeAt, row: LidoHistoryRow): Provenance => ({
+/** The stake in ETH before or after a transaction; "last", after `row` on the
+ *  sheet of the transaction that came next. */
+export const stakeAtProv = (when: "before" | "after" | "last", at: StakeAt, row: LidoHistoryRow): Provenance => ({
   kind: "chain-derived",
-  words: when === "before" ? T.stakeBefore : T.stakeAfter,
+  words: { before: T.stakeBefore, after: T.stakeAfter, last: T.stakeLast }[when],
   pclass: "indexed",
   source: { block: row.block, txHash: row.txHash },
   contract,
   via: VIA,
-  summary: `Stake ${when} this transaction. The wallet's shares, from their read at block ${n(at.from.block)} and its transfers, at Lido's last oracle report by block ${n(row.block)}.`,
+  summary: `Stake ${when === "last" ? "after the transaction before this one" : `${when} this transaction`}. The wallet's shares, from their read at block ${n(at.from.block)} and its transfers, at Lido's last oracle report by block ${n(row.block)}.`,
   formula: "shares × postTotalPooledEther ÷ postTotalShares, rounded down",
-  inputs: [input(`shares ${when}`, at.shares.toString()), ...reportInputs(row)],
+  inputs: [input(when === "last" ? "shares then" : `shares ${when}`, at.shares.toString()), ...reportInputs(row)],
 });
 
 /** The shares that came in less those that left, between the read and the row. */

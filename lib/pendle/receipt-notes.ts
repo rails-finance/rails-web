@@ -1,7 +1,7 @@
 // What a Pendle figure is and how it is worked out, in words (rails-ops
 // ui-jobs 1242): the note its receipt opens with (`Provenance.words`). A note
 // holds no value; the receipt under it lists them. "The asset" is the one the
-// market counts in, and the names are Pendle's own (./words.ts).
+// market counts in, and the names are Pendle's (./words.ts).
 
 import type { ReceiptNote } from "@/components/shared/provenance";
 
@@ -30,13 +30,13 @@ export const PENDLE_POSITION_NOTES = note({
     says: "SY's exchange rate reads zero. Everything in the market is priced in SY, so it all comes to nothing.",
   },
   fixedApy: {
-    says: "What each PT purchase earns in a year if held to maturity, averaged by how much PT it bought.",
+    says: "What each PT buy earns in a year if held to maturity, averaged by how much PT it bought.",
   },
   fixedApyShort: {
-    says: "What each PT purchase earns in a year if held to maturity, averaged by how much PT it bought. Purchases with no price are left out.",
+    says: "What each PT buy earns in a year if held to maturity, averaged by how much PT it bought. Buys with no price are left out.",
   },
   reward: { says: "Rewards that have built up and are not yet claimed, as Pendle's contract answers." },
-  lpSplit: { says: "The PT and the SY in the market's pool that this LP is a share of." },
+  lpSplit: { says: "This LP's share of the PT and the SY in the market's pool." },
   flow: {
     says: "What Pendle's routers recorded for this wallet in the market, added up. Tokens moved any other way are not counted.",
   },
@@ -71,11 +71,11 @@ export const PENDLE_MARKET_NOTES = note({
   impliedApy: { says: "The yearly yield that PT's price implied at the market's last trade." },
   maturity: { says: "The day the market ends, set when it was created." },
   price: {
-    says: "The market's rate for it in SY, turned into the asset.",
+    says: "The market's rate for the token in SY, turned into the asset.",
     working: "rate in SY × SY's exchange rate",
   },
   priceAverage: {
-    says: "The market's rate for it in SY, averaged over the last few minutes, turned into the asset.",
+    says: "The market's rate for the token in SY, averaged over the last few minutes, turned into the asset.",
     working: "average rate in SY × SY's exchange rate",
   },
   priceMaturedPt: { says: "The market has matured, so PT is priced at the most it redeems for." },

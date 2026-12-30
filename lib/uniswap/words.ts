@@ -189,6 +189,9 @@ const HOOK_ACTION: Record<HookFlag, string> = {
 export const hookActions = (perms: readonly HookFlag[]): string[] => [...new Set(perms.map((f) => HOOK_ACTION[f]))];
 
 const REMOVE = new Set<HookFlag>(["beforeRemoveLiquidity", "afterRemoveLiquidity", "afterRemoveLiquidityReturnsDelta"]);
+/** Whether the pool's hook runs on a withdrawal. */
+export const hookRemoves = (p: Pick<PoolPosition, "hookPermissions">): boolean =>
+  p.hookPermissions.some((f) => REMOVE.has(f));
 
 // ── Door 1: the page ───────────────────────────────────────────────────────
 
@@ -583,7 +586,7 @@ export function readoutTable(p: PoolPosition): PoolTable {
           },
         ]
       : [];
-  const removes = p.hookPermissions.some((f) => REMOVE.has(f));
+  const removes = hookRemoves(p);
   const withdrawals: PoolRow = {
     key: "withdrawals",
     part: "yours",
@@ -707,7 +710,7 @@ const SUBSCRIBER = "A subscriber contract is notified of the position's changes.
 const hookWithdrawal = (p: Pick<PoolPosition, "hooks" | "hookPermissions">): string | null =>
   !p.hooks
     ? null
-    : p.hookPermissions.some((f) => REMOVE.has(f))
+    : hookRemoves(p)
       ? `The pool's hook ${short(p.hooks)} runs on every withdrawal and can block it or take from it.`
       : `The pool's hook ${short(p.hooks)} runs on ${list(hookActions(p.hookPermissions))}, and has no permission on withdrawals.`;
 

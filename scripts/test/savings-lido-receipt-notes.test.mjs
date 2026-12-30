@@ -109,6 +109,8 @@ test("a Maple claim's rows work out to its figures, and a row that holds none sa
     };
     near(claim(P.claimAfterProv("USDC", "s", row.rateSource, c)), row.valueAfter, `${e.id} after`);
     near(claim(P.claimBeforeProv("USDC", "s", row.rateSource, c)), row.valueBefore, `${e.id} before`);
+    const moved = rows(P.claimMovedProv("USDC", "s", c));
+    assert.deepEqual([moved["claim after"], moved["claim before"]], [row.valueAfter, row.valueBefore]);
     if (row.interestSincePrev == null) continue;
     const r = rows(P.interestSincePrevProv("USDC", "s", c));
     near(Number(r["claim before"]) - Number(r["claim after the previous event"]), row.interestSincePrev, e.id);
@@ -136,6 +138,13 @@ test("Lido's stake is its rows, and a cut list of requests says so", async () =>
     assert.equal(P.queueProv(key, [], r).words, N[key]);
     assert.equal(P.queueProv(key, [], cut).words, N[`${key}Short`]);
   }
+  // A request whose payment was not read is left out, and named.
+  const paying = Array.from({ length: 15 }, (_, i) => ({ id: String(i), claimable: i === 0 || i === 14 ? null : 1 }));
+  const short = P.queueProv("claimable", paying, r);
+  assert.equal(short.words, N.claimableUnread);
+  assert.equal(short.inputs[0].value, "not read");
+  assert.deepEqual([short.inputs[12].value, short.inputs[12].note], ["2", "1 of them not read"]);
+  assert.equal(P.lineProv("rate", { s, r }).words, N.rateBoth);
   const many = Array.from({ length: 15 }, (_, i) => ({ id: String(i), steth: 2 }));
   const sum = P.queueProv("waiting", many, r).inputs;
   assert.equal(sum.length, 13);

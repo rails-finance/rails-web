@@ -609,6 +609,21 @@ export const claimAfterProv = (
   };
 };
 
+/** What a transfer added to the claim, or took from it. */
+export const claimMovedProv = (assetSym: string, poolSym: string, coords: MapleCoords): Provenance => ({
+  kind: "chain-derived",
+  words: E.claimMoved,
+  pclass: "state",
+  summary: `How much this event changed what the position's ${poolSym} were worth in ${assetSym}. The claim after it less the claim just before it, both at the pool's rate in this block.`,
+  contract: poolContract(coords),
+  via: "claim after − claim before, at one rate",
+  formula: "claim after − claim before",
+  inputs: eventInputs(coords, [
+    { label: "claim after", ...amount(coords, coords.row?.valueAfter), kind: "chain-derived", pclass: "state" },
+    { label: "claim before", ...amount(coords, coords.row?.valueBefore), kind: "chain-derived", pclass: "state" },
+  ]),
+});
+
 /** What the claim a row left is worked from: `claimAfterProv`'s rows. */
 export const rowClaimInputs = (row: MapleContext): ProvInput[] => {
   const c: MapleCoords = { row };

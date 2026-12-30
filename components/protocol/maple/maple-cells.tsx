@@ -41,6 +41,7 @@ import {
   escrowBeforeProv,
   eventRateProv,
   claimAfterProv,
+  claimMovedProv,
   claimBeforeProv,
   claimHeldProv,
   interestSincePrevProv,
@@ -118,7 +119,7 @@ export function useMapleCells({
     const transition = reconstructTransition({
       after: ctx.valueAfter,
       change,
-      changeProv: claimAfterProv(ctx.assetSymbol, ctx.poolSymbol, ctx.rateSource, coords, ctx.raw?.valueAfter),
+      changeProv: claimMovedProv(ctx.assetSymbol, ctx.poolSymbol, coords),
       beforeProv: claimBeforeProv(ctx.assetSymbol, ctx.poolSymbol, ctx.rateSource, coords),
     });
     claimTransition = full(transition);

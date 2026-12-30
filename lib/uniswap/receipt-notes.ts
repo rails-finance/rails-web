@@ -24,13 +24,17 @@ export const UNI_POSITION_NOTES = note({
     working: "first token × price + second token",
   },
   uncollected: {
-    says: "The fees already on the position's record, and those its liquidity has earned since that record was last brought up to date.",
-    working: "fees on record + liquidity × growth in fees since",
+    says: "The tokens on the position's record and the fees its liquidity has earned since, counted in one token at the pool's price now. Tokens taken out and not yet collected are on that record too.",
+    working: "tokens on record + liquidity × growth in fees since",
+  },
+  uncollectedV4: {
+    says: "The fees the position's liquidity has earned since its last event, counted in one token at the pool's price now.",
+    working: "liquidity × growth in fees since",
   },
   opened: { says: "The day the position was created, as the chain recorded it." },
   burned: { says: "The day the position's NFT was burned, as the chain recorded it." },
   cake: { says: "CAKE the farm owes this position, as the farm's contract answers." },
-  notStaked: { says: "The farm does not hold this position, so it pays it no CAKE." },
+  notStaked: { says: "The farm does not hold this position, so the position earns no CAKE." },
   range: {
     says: "The prices the position works between, set when it was opened. It earns fees while the pool's price is inside them.",
   },
@@ -40,7 +44,7 @@ export const UNI_POSITION_NOTES = note({
     working: "liquidity × growth in fees between the dates",
   },
   fullRange: {
-    says: "What a position open at every price would have earned between the two dates, as a part of its worth. A donation to the pool counts as a fee.",
+    says: "What a position open at every price would have earned between the two dates, as a share of its value. A donation to the pool counts as a fee.",
   },
   loss: {
     says: "What the position is worth now against the tokens it held at the first date, with both at the price now.",
@@ -59,26 +63,32 @@ export const UNI_POSITION_NOTES = note({
     working: "all of it now ÷ what was put in − one",
   },
   share: {
-    says: "The position's part of all the liquidity in use at the pool's price now.",
-    working: "position's liquidity ÷ liquidity in use",
+    says: "The position's part of all the liquidity in range at the pool's price now.",
+    working: "position's liquidity ÷ liquidity in range",
   },
-  shareNone: { says: "The pool's price is outside the position's range, so none of its liquidity is in use." },
+  shareNone: { says: "The pool's price is outside the position's range, so none of its liquidity is in range." },
   balances: { says: "What the pool's contract holds of each token." },
-  hook: {
-    says: "The pool has a hook, a contract that can run when the pool is used. Its address says on which actions.",
-  },
-  noHook: { says: "The pool has no hook, so no other contract runs when liquidity is taken out." },
+  hook: { says: "The pool has a hook, another contract, that runs on every withdrawal and can stop or charge it." },
+  hookOpen: { says: "The pool has a hook, but it does not run on withdrawals." },
+  noHook: { says: "The pool has no hook, so nothing can stop or charge a withdrawal." },
   staked: { says: "PancakeSwap's farm holds this position, so only the wallet that staked it can take it out." },
   subscriber: { says: "Another contract is told whenever this position changes." },
-  poolFee: { says: "What a swap in this pool pays now. The pool's hook can change it." },
+  poolFee: { says: "The part of each swap that goes to the pool's liquidity now. The pool's hook can change it." },
   protocolFee: { says: "What the protocol takes from swaps in this pool, as the pool's contract states it." },
-  total: {
-    says: "What the position's events moved, added up. One token is counted in the other at the pool's price at each event.",
-  },
-  totalShort: {
-    says: "What the position's events moved, added up at the pool's price at each. It is short by fees that could not be told apart from the tokens paid with them.",
-  },
 });
+
+/** What a position's events moved in all. `priced` false: an event has no
+ *  price, so the figure is the two tokens. `near`: one was priced at a read
+ *  from another time. `tail`: the newest blocks were not read. */
+export const uniTotalNote = (c: { priced: boolean; near: boolean; short: boolean; tail: boolean }): ReceiptNote => {
+  const events = c.tail ? "events moved, up to the newest blocks, which were not read" : "events moved";
+  const how = !c.priced
+    ? "each token is added up alone, since an event has no price"
+    : `one token is counted in the other at the pool's price at each${c.near ? ", or the nearest one read" : ""}`;
+  return {
+    says: `What the position's ${events}: ${how}.${c.short ? " It is short by fees that could not be told apart from the tokens paid with them." : ""}`,
+  };
+};
 
 /** One event of a position. */
 export const UNI_EVENT_NOTES = note({
@@ -94,17 +104,23 @@ export const UNI_EVENT_NOTES = note({
     says: "What was paid out, less tokens that had been taken out and were still to be paid.",
     working: "paid out − taken out and still to be paid",
   },
-  feesV4: { says: "What the position's liquidity had earned since its event before this one." },
+  feesV4: { says: "What the position's liquidity had earned since the event before this one." },
   feesBlock: { says: "The position had several events in this block. These are the fees of all of them together." },
   priceNear: {
     says: "The pool's price was not read at this event, so this is the nearest one read, from within a week of it.",
   },
   priceBefore: { says: "The pool's price just before the event." },
   priceInBlock: { says: "The pool's price in the event's block." },
-  priceWorked: { says: "The pool's price at the event, worked out from the two amounts it moved." },
+  priceWorked: {
+    says: "The pool's price at the event, from the two amounts it moved. Where one token moved alone, it is a price read in the same block.",
+  },
   feesUnknown: { says: "Fees were paid with this event, and one reading of its block could not tell them apart." },
   after: {
     says: "What the position's liquidity was worth once this event was done. One token is counted in the other at the price at the event.",
+    working: "first token × price + second token",
+  },
+  afterNear: {
+    says: "What the position's liquidity was worth once this event was done. One token is counted in the other at the nearest price read, from within a week of the event.",
     working: "first token × price + second token",
   },
 });

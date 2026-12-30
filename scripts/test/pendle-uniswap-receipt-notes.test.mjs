@@ -206,3 +206,32 @@ test("a Uniswap event's price and a V4 event's fees say how they were found", as
   assert.equal(v4({ feesSplit: "unknown", fees0: null }, "fees"), E.feesUnknown);
   assert.equal(v4({}, "fees", { blockFees: { events: 2, carries: true, carrier: 1 } }), E.feesBlock);
 });
+
+test("a Uniswap total says which price it used, what it lacks and where it stops", async () => {
+  const { uniTotals } = await import("../../lib/uniswap/position-events.ts");
+  const note = (over) => UNI.uniTotalNote({ priced: true, near: false, short: false, tail: false, ...over }).says;
+  const said = new Set();
+  for (const priced of [true, false])
+    for (const near of [true, false])
+      for (const short of [true, false])
+        for (const tail of [true, false]) {
+          const says = note({ priced, near, short, tail });
+          assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)?$/, says);
+          assert.doesNotMatch(says, /undefined|\s\s|[\d$]/);
+          assert.equal(/were not read/.test(says), tail);
+          assert.equal(/short by fees/.test(says), short);
+          assert.equal(/pool's price/.test(says), priced);
+          said.add(says);
+        }
+  assert.equal(said.size, 12);
+  const event = (at) => ({
+    kind: "increase",
+    moved: { base: 1, quote: 1 },
+    fees: { base: 0, quote: 0 },
+    price: at && { value: 2, at },
+  });
+  const added = (...at) => uniTotals(at.map(event)).added;
+  assert.equal(added("event", "event").near, false);
+  assert.equal(added("event", "near").near, true);
+  assert.equal(added("event", null).value, null);
+});
