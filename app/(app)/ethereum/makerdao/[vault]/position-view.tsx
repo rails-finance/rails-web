@@ -536,7 +536,7 @@ export default function MakerVaultDetailView({
     () => cardView && makerLifeView(cardView, flows.lifeRows ? makerLife(flows.lifeRows, vaultHistory.auctions) : null),
     [cardView, flows.lifeRows, vaultHistory.auctions],
   );
-  // What auctions returned to the owner's balance inside MakerDAO and no row
+  // What auctions credited to the vault as unlocked collateral and no row
   // put back into the vault.
   const returnedWaiting = useMemo(
     () =>

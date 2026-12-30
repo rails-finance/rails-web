@@ -30,6 +30,7 @@ import {
   debtLastProv,
   dinkProv,
   eventInputs,
+  eventChangeProv,
   eventRatioProv,
   inkAfterProv,
   inkAtGiveProv,
@@ -110,25 +111,6 @@ const faceUsd = (sym: string, what: string, amount: number) =>
 /** A sheet cell from a receipt: its figure, signed where the amount is. */
 const usdCell = (r: { prov: Provenance; usd: number } | null, sign = 1) =>
   r ? { text: sheetUsd(sign < 0 ? -r.usd : r.usd), info: r.prov, cents: sign < 0 ? -r.usd : r.usd } : undefined;
-
-/** A figure's change over this event: the figure after less the figure before. */
-function changeProv(
-  what: string,
-  after: string,
-  before: string,
-  words: ReceiptNote = MAKER_EVENT_NOTES.changeAtPrice,
-): Provenance {
-  return {
-    kind: "derived",
-    words,
-    summary: `${what}. The figure after this event less the figure just before it${words === MAKER_EVENT_NOTES.changeAtPrice ? ", at the OSM price of this block" : ""}.`,
-    formula: "after − before",
-    inputs: [
-      { label: "after", value: after, kind: "derived" },
-      { label: "before", value: before, kind: "derived" },
-    ],
-  };
-}
 
 /** What an event's receipts name. */
 export const makerCoords = (event: BaseActivityEvent, ctx: MakerDAOContext): MakerCoords => ({
@@ -448,7 +430,7 @@ export function useMakerSheet(
           ratioAfter != null && ratioBefore != null
             ? {
                 text: changeText(ratioAfter - ratioBefore, pts),
-                info: changeProv(
+                info: eventChangeProv(
                   "Collateral ratio change over this event, in percentage points",
                   fmtRatio(ratioAfter),
                   fmtRatio(ratioBefore),
@@ -479,7 +461,7 @@ export function useMakerSheet(
           liqAfter != null && liqBefore != null
             ? {
                 text: changeText(liqAfter - liqBefore, usd2),
-                info: changeProv(
+                info: eventChangeProv(
                   "Liquidation price change over this event",
                   usd2(liqAfter),
                   usd2(liqBefore),
@@ -518,7 +500,7 @@ export function useMakerSheet(
           roomAfter != null && roomBefore != null
             ? {
                 text: changeText(roomAfter - roomBefore, (a) => `${fmtDai(a)} ${debtSym}`),
-                info: changeProv(
+                info: eventChangeProv(
                   `${debtSym} the collateral allows, change over this event`,
                   `${fmtDai(roomAfter)} ${debtSym}`,
                   `${fmtDai(roomBefore)} ${debtSym}`,

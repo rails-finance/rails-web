@@ -128,3 +128,26 @@ test("Frankencoin's reserve lists its two parts, and a figure's words follow wha
   // Only an opening's term has no sentence of its own: its caller names the term.
   assert.equal(E.challengeReceiptProv("openTerms", "WETH", {}, "1").words, undefined);
 });
+
+test("MakerDAO: a ratio's change names the change, and leftover collateral is said to be where it is", async () => {
+  const E = await import("../../lib/makerdao/event-provenance.ts");
+  const N = MAKER.MAKER_EVENT_NOTES;
+  const change = E.eventChangeProv("Collateral ratio change", "210%", "180%");
+  assert.equal(change.words, N.changeAtPrice);
+  assert.deepEqual(
+    change.inputs.map((r) => [r.label, r.value]),
+    [
+      ["after", "210%"],
+      ["before", "180%"],
+    ],
+  );
+  // Clipper credits it unlocked; LockStake's engine locks it back, less its fee.
+  const { returnedProv } = await import("../../lib/makerdao/life.ts");
+  for (const [credited, relocked] of [
+    [E.auctionProv("leftover", {}), E.auctionProv("leftover relocked", {})],
+    [returnedProv([], "ETH"), returnedProv([], "SKY", false, true)],
+  ]) {
+    assert.match(credited.words.says, /credited to the vault as unlocked collateral, for the owner to withdraw\.$/);
+    assert.match(relocked.words.says, /takes its exit fee from it and locks the rest in the vault\.$/);
+  }
+});

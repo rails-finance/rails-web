@@ -61,7 +61,10 @@ export const MAKER_VAULT_NOTES = note({
     working: "the amount at each liquidation, added up",
   },
   returned: {
-    says: "The collateral left once the auctions had raised the debt and the penalty. MakerDAO credited it to the owner.",
+    says: "The collateral left once the auctions had raised the debt and the penalty. It was credited to the vault as unlocked collateral, for the owner to withdraw.",
+  },
+  returnedRelocked: {
+    says: "The collateral left once the auctions had raised the debt and the penalty. Sky's LockStake Engine takes its exit fee from it and locks the rest in the vault.",
   },
   shortfall: { says: "The part of the debt and the penalty that the auctions did not raise." },
 });
@@ -91,6 +94,7 @@ export const MAKER_EVENT_NOTES = note({
     says: "What the collateral was worth once this event was done, as a share of the debt, at MakerDAO's price at this event's block.",
     working: "collateral × price ÷ debt",
   },
+  ratioGone: { says: "This event cleared the debt, so the vault has no collateral ratio after it." },
   ratioBefore: {
     says: "What the collateral was worth just before this event, as a share of the debt, at MakerDAO's price at this event's block.",
     working: "collateral × price ÷ debt",
@@ -119,7 +123,10 @@ export const MAKER_EVENT_NOTES = note({
   sold: { says: "The collateral the auction's buyers took." },
   raised: { says: "What the auction's buyers paid.", working: "each purchase, added up" },
   leftOver: {
-    says: "The collateral left once the auction had raised the debt and the penalty. MakerDAO credited it to the vault's owner.",
+    says: "The collateral left once the auction had raised the debt and the penalty. It was credited to the vault as unlocked collateral, for the owner to withdraw.",
+  },
+  leftOverRelocked: {
+    says: "The collateral left once the auction had raised the debt and the penalty. Sky's LockStake Engine takes its exit fee from it and locks the rest in the vault.",
   },
   unpaid: { says: "The part of the debt and the penalty that the auction did not raise." },
   passedTo: { says: "The address the vault passed to. It can be a proxy contract that acts for the owner." },

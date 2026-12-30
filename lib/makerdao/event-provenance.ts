@@ -1051,6 +1051,25 @@ export const eventRatioProv = (
   ],
 });
 
+/** A figure's change over a row: the figure after less the figure before. */
+export function eventChangeProv(
+  what: string,
+  after: string,
+  before: string,
+  words: ReceiptNote = MAKER_EVENT_NOTES.changeAtPrice,
+): Provenance {
+  return {
+    kind: "derived",
+    words,
+    summary: `${what}. The figure after this event less the figure just before it${words === MAKER_EVENT_NOTES.changeAtPrice ? ", at the OSM price of this block" : ""}.`,
+    formula: "after − before",
+    inputs: [
+      { label: "after", value: after, kind: "derived" },
+      { label: "before", value: before, kind: "derived" },
+    ],
+  };
+}
+
 /** The ilk's minimum ratio at a row's block. */
 export const matAtBlockProv = (ilk: string, coords: MakerCoords): Provenance => ({
   kind: "chain",
@@ -1099,6 +1118,7 @@ export type MakerAuctionFigure =
   | "sold"
   | "raised"
   | "leftover"
+  | "leftover relocked"
   | "shortfall";
 
 /** Each auction figure's words. */
@@ -1110,6 +1130,7 @@ const AUCTION_NOTES: Record<MakerAuctionFigure, ReceiptNote> = {
   sold: MAKER_EVENT_NOTES.sold,
   raised: MAKER_EVENT_NOTES.raised,
   leftover: MAKER_EVENT_NOTES.leftOver,
+  "leftover relocked": MAKER_EVENT_NOTES.leftOverRelocked,
   shortfall: MAKER_EVENT_NOTES.unpaid,
 };
 
@@ -1152,7 +1173,11 @@ export const auctionProv = (
       formula: "Σ owe",
     },
     leftover: {
-      summary: `Collateral handed back to the vault — the lot left when a Take covered the whole tab${where}; the Clipper sends it to the vault's address (vat.flux).`,
+      summary: `Collateral credited to the vault. The lot left when a Take covered the whole tab${where}; the Clipper credits it to the vault's address as unlocked collateral (vat.flux to its gem).`,
+      via: "last Take.lot where Take.tab = 0",
+    },
+    "leftover relocked": {
+      summary: `Collateral left after the auction. The lot left when a Take covered the whole tab${where}, before the LockStake Engine takes its exit fee and locks the rest in the vault (onRemove).`,
       via: "last Take.lot where Take.tab = 0",
     },
     shortfall: {

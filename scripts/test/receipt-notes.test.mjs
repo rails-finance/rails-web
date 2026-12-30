@@ -140,6 +140,7 @@ const USERS = {
   MAKER_VAULT_NOTES: ["event-provenance", "life", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
   MAKER_EVENT_NOTES: [
     ...["event-provenance", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
+    "components/protocol/makerdao/makerdao-cells.tsx",
     "components/protocol/makerdao/makerdao-sheet.tsx",
   ],
   MAKER_STRETCH_NOTES: ["market-note-provenance", "flows-changes", "feed-log"].map((f) => `lib/makerdao/${f}.ts`),

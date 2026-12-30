@@ -61,7 +61,7 @@ const GLOSSARY: [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Liquidation auction",
     definition:
-      "A liquidation auction sells a seized vault's collateral for DAI at a price that falls over time, run by Maker's Clipper auction contract. The sale must cover the vault's debt plus the liquidation penalty, a charge added to that debt, and any collateral left over is returned to the vault.",
+      "A liquidation auction sells a seized vault's collateral for DAI at a price that falls over time, run by Maker's Clipper auction contract. The sale must cover the vault's debt plus the liquidation penalty, a charge added to that debt, and any collateral left over is credited to the vault as unlocked collateral, for the owner to withdraw.",
     sources: [
       { label: "Liquidation 2.0 module", href: `${LIQUIDATIONS}#1-introduction` },
       { label: "Clipper take", href: `${LIQUIDATIONS}#clippertake-performs-several-initial-checks` },

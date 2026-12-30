@@ -160,9 +160,9 @@ export function makerEnding(replayed: readonly MakerReplayed[], auctions?: Aucti
 }
 
 /** What became of the collateral a liquidation's auction handed back. The
- *  Clipper credits it to the owner's balance inside MakerDAO (Vat gem). The
- *  owner puts it into the vault and takes it out again, or takes it straight
- *  out of that balance (flux and exit), which leaves no row. */
+ *  Clipper credits it to the vault's address, unlocked (Vat gem). The owner
+ *  puts it into the vault and takes it out again, or takes it straight out of
+ *  that balance (flux and exit), which leaves no row. */
 export interface MakerReturned {
   /** The liquidation's transaction. */
   tx: string;
@@ -355,11 +355,17 @@ export const shortfallProv = (auctions: readonly MakerAuctionOutcome[], symbol: 
     ),
     via: "Clipper last Take.tab where Take.lot = 0",
   });
-export const returnedProv = (auctions: readonly MakerAuctionOutcome[], symbol: string, lastLife = false): Provenance =>
+export const returnedProv = (
+  auctions: readonly MakerAuctionOutcome[],
+  symbol: string,
+  lastLife = false,
+  /** LockStake's engine locks it back, less its exit fee. */
+  relocked = false,
+): Provenance =>
   auctionsProv(auctions, symbol, "lot left", (a) => a.leftoverInk, {
-    words: sinceReopened(MAKER_VAULT_NOTES.returned, lastLife),
+    words: sinceReopened(relocked ? MAKER_VAULT_NOTES.returnedRelocked : MAKER_VAULT_NOTES.returned, lastLife),
     summary: sinceOpened(
-      "Collateral returned. The collateral left when each auction had raised the debt and the penalty, added up; the Clipper credits it to the owner's balance inside MakerDAO.",
+      `Collateral left. What remained when each auction had raised the debt and the penalty, added up; ${relocked ? "the LockStake Engine takes its exit fee from it and locks the rest in the vault" : "the Clipper credits it to the vault's address as unlocked collateral"}.`,
       lastLife,
     ),
     via: "Clipper last Take.lot where Take.tab = 0",
