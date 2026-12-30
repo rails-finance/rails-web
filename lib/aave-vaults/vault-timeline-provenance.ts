@@ -208,7 +208,7 @@ export const vaultTimelineBalanceBeforeProv = (
       value: formatUnitsExact(e.balanceAfter, e.shareDecimals),
       kind: "chain-derived",
       pclass: "emitted",
-      note: "the replay up to and including this row",
+      note: "every transfer up to and including this one",
     },
     {
       label: "shares moved",

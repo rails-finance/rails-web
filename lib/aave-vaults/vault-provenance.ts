@@ -708,7 +708,7 @@ const aaveVaultCensusFractionProv_ = (c: AaveVaultCoords, held: string): Provena
   formula: "shares held ÷ all shares",
   inputs: [
     shareRow("shares held", held, "balanceOf(holder) at the census block"),
-    shareRow("all shares", "not kept", "the census keeps the ratio, and this page does not hold the total it read"),
+    shareRow("all shares", "not recorded", "totalSupply() when the holders were last counted; only the ratio is given"),
   ],
 });
 
@@ -760,7 +760,7 @@ const aaveVaultPositionDivergenceProv_ = (c: AaveVaultCoords): Provenance => ({
   summary: `Two readings, two blocks — the census read this address's balance${atCensus(c)} and this page read it again${atBlock(c)}, and the two disagree about whether anything is held. Each is true at its block; neither is stated alone, because showing one would let a reading at one block stand as a claim about another. What happened between them is in the address's timeline on the vault's page.`,
   contract: vaultContract(c),
   via: `${LANE} · balanceOf(holder) @ the pinned block, beside ${censusLane(c)}`,
-  rule: "The balance at the page's block, compared with the balance at the census block",
+  rule: "The balance at the page's block, compared with the balance when the holders were last counted",
 });
 
 // ── the one priced figure: value in USD at the census block (mig 206) ────────
@@ -786,9 +786,9 @@ const usdOf = (e8: string): string => {
   return `${e8.startsWith("-") ? "-" : ""}${Number(whole).toLocaleString("en-US")}.${frac}`;
 };
 
-/** A one-share or one-token conversion as a row prints it: raw where its decimals were not kept. */
+/** A one-share or one-token conversion as a row prints it: raw where its decimals were not recorded. */
 const unitText = (raw: string | null, decimals: number | null, unit: string): string =>
-  raw == null ? "not kept" : decimals == null ? `${raw} raw units` : `${formatUnitsExact(raw, decimals)} ${unit}`;
+  raw == null ? "not recorded" : decimals == null ? `${raw} raw units` : `${formatUnitsExact(raw, decimals)} ${unit}`;
 
 /** The position's value in USD at the census block — the balance through the
  *  vault's own conversion and the named oracle, every input at one block. */
@@ -839,7 +839,7 @@ const aaveVaultValueUsdProv_ = (
         : []),
       {
         label: "asset price",
-        value: v.oraclePriceE8 != null ? `$${usdOf(v.oraclePriceE8)}` : "not kept",
+        value: v.oraclePriceE8 != null ? `$${usdOf(v.oraclePriceE8)}` : "not recorded",
         kind: "chain",
         pclass: "oracle",
         note: `getAssetPrice(${v.pricedAsset ?? "the asset"})`,

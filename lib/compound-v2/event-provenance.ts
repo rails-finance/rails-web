@@ -683,7 +683,7 @@ export const positionSupplyCurrentProv = (sym: string, cSym: string, ctoken?: st
       label: "exchange rate",
       kind: "chain",
       pclass: "state",
-      note: "cToken exchangeRateStored at head; the page keeps the product alone",
+      note: "the cToken's exchangeRateStored at the latest block; its value is in the product",
     },
   ],
 });

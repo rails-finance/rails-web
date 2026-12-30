@@ -454,7 +454,7 @@ export const positionSupplyCurrentProv = (sym: string, mSym: string, tokens?: nu
       label: "exchange rate",
       kind: "chain",
       pclass: "state",
-      note: "mToken exchangeRateStored at head; the page keeps the product alone",
+      note: "the mToken's exchangeRateStored at the latest block; its value is in the product",
     },
   ],
 });

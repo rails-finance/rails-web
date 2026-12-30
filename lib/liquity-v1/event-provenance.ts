@@ -290,8 +290,8 @@ export const liqSeizedUsdProv = (
   formula: "collateral taken × price at block",
   verify: txVerify(coords),
   summary: vals.split
-    ? "What the seized collateral was worth when the Trove was liquidated — the Trove's ETH less the ETH set aside for the owner in the CollSurplusPool, times the protocol's own PriceFeed price at the event's block."
-    : "What the seized collateral was worth when the Trove was liquidated — the Trove's entire ETH (the previous TroveUpdated's emitted balance) times the protocol's own PriceFeed price at the event's block.",
+    ? "What the seized collateral was worth when the Trove was liquidated — the Trove's ETH less the ETH set aside for the owner in the CollSurplusPool, times Liquity's PriceFeed price at the event's block."
+    : "What the seized collateral was worth when the Trove was liquidated — the Trove's entire ETH (the previous TroveUpdated's emitted balance) times Liquity's PriceFeed price at the event's block.",
   contract: TROVE_MANAGER,
   via: "collateral taken × lastGoodPrice at block",
   inputs: [
