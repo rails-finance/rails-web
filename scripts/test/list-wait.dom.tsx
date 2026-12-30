@@ -1,6 +1,6 @@
 // The browser entry list-wait.test.mjs bundles: a list read by place whose
 // filter has no answer yet, beside the shared page's pane and by itself.
-import { createElement as h, useMemo, useState } from "react";
+import { createElement as h, useMemo, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -34,6 +34,48 @@ let setLanding: (l: { id: string; seq: number }) => void = () => {};
 let setEventWait: (w: ReadWait | null) => void = () => {};
 let endEvent: (found: "failed" | null) => void = () => {};
 
+const standIn = (own: Partial<PlacedTimeline>) =>
+  ({
+    filterWait: null,
+    total: 40,
+    held: 40,
+    life: 40,
+    gaps: [],
+    numbers: new Map(),
+    ranks: null,
+    extras: new Set(),
+    days: null,
+    statusOf: () => "idle",
+    waitOf: () => undefined,
+    subscribe: () => () => {},
+    adds: () => false,
+    awaitFilter: () => {},
+    narrow: async () => true,
+    counts: async () => null,
+    beforeRows: { current: null },
+    ...own,
+  }) as unknown as PlacedTimeline;
+
+let landPinned: () => void = () => {};
+const PINNED = HELD[20];
+
+/** `/…/event/<id>`: the list's newest events, and one read by itself. */
+function Pinned({ eventPage }: { eventPage: boolean }) {
+  const [eventWait, waitEvent] = useState<ReadWait | null>(null);
+  setEventWait = waitEvent;
+  const [landed, setLanded] = useState(false);
+  landPinned = () => setLanded(true);
+  const events = useMemo(() => (landed ? HELD : HELD.slice(30)), [landed]);
+  const tl = useTimelineEvents(events as never, { protocolKey: "moonwell" } as never);
+  return h(ChainTruthTimeline, {
+    tl,
+    placed: standIn({ waitOfEvent: () => eventWait ?? undefined }),
+    pinnedRead: landed ? undefined : "loading",
+    ...(eventPage ? { eventPage: () => ({ heading: "Borrow", title: "head", total: 40, n: 21 }) } : {}),
+    renderCard: (e: { id: string }) => h("p", null, e.id),
+  } as never);
+}
+
 function Page({ pane, notice, tooLong }: { pane: boolean; notice: boolean; tooLong: boolean }) {
   const [wait, set] = useState<ReadWait | null>(null);
   setWait = set;
@@ -45,28 +87,12 @@ function Page({ pane, notice, tooLong }: { pane: boolean; notice: boolean; tooLo
   act = tl.toggleHiddenAction;
   const placed = useMemo(
     () =>
-      ({
+      standIn({
         filterWait: wait,
         retryFilter: () => void presses++,
-        total: 40,
-        held: 40,
-        life: 40,
-        gaps: [],
-        numbers: new Map(),
-        ranks: null,
-        extras: new Set(),
-        days: null,
-        statusOf: () => "idle",
-        waitOf: () => undefined,
         waitOfEvent: () => eventWait ?? undefined,
-        readEvent: () => new Promise((end) => (endEvent = end)),
-        subscribe: () => () => {},
-        adds: () => false,
-        awaitFilter: () => {},
-        narrow: async () => true,
-        counts: async () => null,
-        beforeRows: { current: null },
-      }) as unknown as PlacedTimeline,
+        readEvent: () => new Promise((end) => (endEvent = end)) as never,
+      }),
     [wait, eventWait],
   );
   const timeline = {
@@ -88,28 +114,33 @@ function Page({ pane, notice, tooLong }: { pane: boolean; notice: boolean; tooLo
     : h(ChainTruthTimeline, timeline);
 }
 
-(window as unknown as { t: unknown }).t = {
-  mount(pane: boolean, notice: boolean, tooLong = false) {
-    const path = "/ethereum/moonwell/0x11";
-    const page = h("div", { className: "px-4" }, h(Page, { pane, notice, tooLong }));
-    flushSync(() =>
-      createRoot(document.getElementById("root")!).render(
+function draw(body: ReactNode, eventId?: string) {
+  // An event's address under Ethereum's opens the position; Base's is a page of its own.
+  const path = eventId ? `/base/aave-v3/0x11/event/${eventId}` : "/ethereum/moonwell/0x11";
+  const page = h("div", { className: "px-4" }, body);
+  flushSync(() =>
+    createRoot(document.getElementById("root")!).render(
+      h(
+        AppRouterContext.Provider,
+        { value: router as never },
         h(
-          AppRouterContext.Provider,
-          { value: router as never },
+          PathnameContext.Provider,
+          { value: path },
           h(
-            PathnameContext.Provider,
-            { value: path },
-            h(
-              SearchParamsContext.Provider,
-              { value: new URLSearchParams() as never },
-              h(PathParamsContext.Provider, { value: { wallet: "0x11" } }, page),
-            ),
+            SearchParamsContext.Provider,
+            { value: new URLSearchParams() as never },
+            h(PathParamsContext.Provider, { value: { wallet: "0x11", ...(eventId ? { eventId } : {}) } }, page),
           ),
         ),
       ),
-    );
-  },
+    ),
+  );
+}
+
+(window as unknown as { t: unknown }).t = {
+  mount: (pane: boolean, notice: boolean, tooLong = false) => draw(h(Page, { pane, notice, tooLong })),
+  mountPinned: (eventPage: boolean) => draw(h(Pinned, { eventPage }), PINNED.id),
+  landPinned: () => flushSync(() => landPinned()),
   filter: (key: string) => flushSync(() => act(key)),
   wait: (w: ReadWait | null) => flushSync(() => setWait(w)),
   presses: () => presses,
