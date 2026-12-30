@@ -38,8 +38,6 @@ export function UnknownTokenSvg({ size = 16, symbol, clickProps, clickClass, unt
         fontSize: Math.max(initial.length > 1 ? 7 : 8, size * (initial.length > 1 ? 0.42 : 0.55)),
       }}
       role="img"
-      // The letter is a picture, no part of a figure beside it.
-      data-prov-hidden=""
       aria-label={label}
       title={untitled ? undefined : label}
       {...(clickProps ?? {})}

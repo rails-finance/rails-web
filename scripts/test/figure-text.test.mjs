@@ -32,6 +32,9 @@ test("the parts of one number stay together", () => {
 test("decoration is left out, and takes no space", () => {
   const icon = el({ "data-prov-hidden": "" }, "E");
   assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "  42 "), icon)), "42");
+  const letter = el({ role: "img" }, "W");
+  assert.equal(figureText(el({ class: "inline-flex gap-1" }, el({}, "0.2"), letter)), "0.2");
+  assert.equal(figureText(el({}, el({ role: "img", "data-decimals-unread": "" }, "\u2014"))), "\u2014");
 });
 
 test("a head names its figure's unit once", () => {

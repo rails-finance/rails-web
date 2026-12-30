@@ -1,5 +1,6 @@
 // A figure's text as the page reads it, for its receipt's head: the words in
-// it but decoration (`data-prov-hidden`), with a space where a flex gap stands
+// it but decoration (`data-prov-hidden`, or a picture such as the letter that
+// stands in for a missing icon), with a space where a flex gap stands
 // between two of them ("1K" and "ETH" side by side read "1K ETH"). Pure over
 // the nodes it is given, so a unit test runs it on made-up ones.
 
@@ -24,6 +25,8 @@ function read(node: TextNode): string {
   if (node.nodeType !== ELEMENT) return "";
   const el = node as ElementNode;
   if (el.hasAttribute("data-prov-hidden")) return "";
+  // An unread amount's "—" is a figure, though it is spoken as a picture (not-loaded.tsx).
+  if (el.getAttribute("role") === "img" && !el.hasAttribute("data-decimals-unread")) return "";
   const parts = Array.from(el.childNodes, read);
   return GAP.test(el.getAttribute("class") ?? "") ? parts.filter(Boolean).join(" ") : parts.join("");
 }
