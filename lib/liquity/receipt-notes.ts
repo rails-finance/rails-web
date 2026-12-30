@@ -83,10 +83,10 @@ export const TROVE_NOTES = note({
     says: "How many times the Trove joined a delegate's batch. Opening inside a batch counts as one.",
   },
   collateralPassed: {
-    says: "The Trove's share of collateral from liquidations the Stability Pool did not cover. The Trove takes it into its balance at its next event.",
+    says: "The Trove's share of collateral from liquidations the Stability Pool did not cover. The contract records it at the Trove's next change.",
   },
   debtPassed: {
-    says: "The Trove's share of debt from liquidations the Stability Pool did not cover. The Trove takes it into its balance at its next event.",
+    says: "The Trove's share of debt from liquidations the Stability Pool did not cover. The contract records it at the Trove's next change.",
   },
   debtInFront: {
     says: "The debt redemptions reach before this Trove: that of every other Trove in the branch at this rate or lower, and of the branch's last dormant Trove.",

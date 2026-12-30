@@ -61,7 +61,7 @@ export function protocolPriceProv(readBy?: ServerRead | null, stale = false): Pr
       verify: STATE_VERIFY,
       words: stale ? V1_TROVE_NOTES.ethPriceStored : V1_TROVE_NOTES.ethPrice,
       summary: stale
-        ? "ETH price in USD — the PriceFeed's lastGoodPrice, the last price a Liquity operation stored: the fetchPrice simulation failed at the latest block."
+        ? "ETH price in USD — the last price a Liquity operation stored in the PriceFeed. The price now was not read."
         : "ETH price in USD — the protocol's own PriceFeed.fetchPrice() simulated at the latest block: the exact price Liquity's liquidation and redemption paths would use this block (Chainlink, with a Tellor fallback, selected by the protocol's own logic — not a market-price cache).",
       contract: PRICE_FEED,
       via: `${CHAIN_VIA} · PriceFeed.${stale ? "lastGoodPrice @ head" : "fetchPrice @ head (eth_call simulation)"} · ÷10^18`,
@@ -640,7 +640,7 @@ export function queueDebtTotalProv(troves: number): Provenance {
 }
 
 /** How many of the listed Troves (`troves`) are below the 110% minimum right now. */
-export function queueBelowMinimumProv(below: number, troves: number): Provenance {
+export function queueBelowMinimumProv(troves: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -649,10 +649,16 @@ export function queueBelowMinimumProv(below: number, troves: number): Provenance
       "Troves below the 110% minimum — how many in the protocol's own sorted list sit under its minimum collateral ratio at its own price. The contract's own comparison, counted over EVERY listed Trove rather than inferred from where the queue's order breaks: each ICR is TroveManager.getCurrentICR at the same block and price as the rest of this page. Below the minimum means liquidatable now, by anyone — a fact about the contract's threshold.",
     contract: TROVE_MANAGER,
     via: `${SYSTEM_VIA} · count of TroveManager.getCurrentICR(borrower, price) < MCR @ head`,
-    formula: "count(ICR < 110% across the sorted list)",
+    rule: "how many Troves in the sorted list have an ICR below 110%",
     inputs: [
       { label: "Troves in the sorted list", value: troves.toLocaleString("en-US"), kind: "chain", pclass: "state" },
-      ...sumRows({ events: below, of: "Troves below 110%", within: "one read of the list" }),
+      {
+        label: "each Trove's ICR",
+        value: "compared with 110%",
+        kind: "chain",
+        pclass: "state",
+        note: "TroveManager.getCurrentICR at the same block and price",
+      },
     ],
   };
 }

@@ -362,7 +362,7 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
           {belowMinimum == null ? (
             "—"
           ) : (
-            <Prov info={stampServerRead(queueBelowMinimumProv(belowMinimum, data.queue.length), readBy)}>
+            <Prov info={stampServerRead(queueBelowMinimumProv(data.queue.length), readBy)}>
               <span className={belowMinimum > 0 ? "text-red-500" : undefined}>{belowMinimum}</span>
             </Prov>
           )}

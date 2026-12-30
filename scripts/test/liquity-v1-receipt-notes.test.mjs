@@ -66,7 +66,7 @@ test("a note follows the case its figure is in", () => {
 
 test("a price that was not read is named the stored one", () => {
   const stored = P.protocolPriceProv(null, true);
-  assert.match(stored.summary, /lastGoodPrice/);
+  assert.match(stored.summary, /the last price a Liquity operation stored/);
   assert.match(stored.via, /lastGoodPrice/);
   assert.match(P.icrProv({ ...TROVE, stale: true, recoveryMode: false }).inputs[1].note, /lastGoodPrice/);
 });
@@ -76,7 +76,7 @@ test("every amount a formula names has a row with its value", () => {
   const receipts = [
     P.spCoverageProv({ deposits: 5, debt: 10 }),
     P.queueDebtTotalProv(80),
-    P.queueBelowMinimumProv(0, 80),
+    P.queueBelowMinimumProv(80),
     P.debtInFrontProv(3),
     P.icrProv({ ...TROVE, recoveryMode: false }),
     P.liquidationPriceProv({ debt: 9000, coll: 10 }),
