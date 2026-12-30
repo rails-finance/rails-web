@@ -27,7 +27,7 @@
 //
 // Pure: scripts/test/against-holding.test.mjs.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { monthShort } from "@/lib/date";
@@ -178,6 +178,12 @@ const amountWords = (t: AgainstHoldingToken): string => {
   return parts.join(", ");
 };
 
+/** What the figure is, `at` a unit's prices or today's. */
+export const againstHoldingNote = (at = "at today's prices"): ReceiptNote => ({
+  says: `What the position made or lost against keeping its tokens in the wallet, with every token ${at}.`,
+  working: "each token taken out, held, owed or put in × its price, added up",
+});
+
 /** The figure, to the cent, and its receipt: each token's net amount × its
  *  price today, summed. Null where every net is nothing. In a `unit` other
  *  than dollars the figure is to six decimals, shown to four (`text`). */
@@ -220,6 +226,7 @@ export function againstHoldingReceipt(
     at: r.unit ? r.unit.at : "at today's prices",
     prov: {
       ...prov,
+      words: againstHoldingNote(r.unit?.at),
       ...(typeof r.pricedAt === "number"
         ? { source: { ...(prov.source ?? {}), timestamp: pricedAtText(r.pricedAt) } }
         : {}),

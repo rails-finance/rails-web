@@ -98,7 +98,7 @@ test("the stake after each transfer is walked back from the head; a wrap's legs 
     s.rows.map((r) => whole(r.before.shares)),
     [10, 10, 10, 0],
   );
-  assert.equal(s.rows[1].inTx, 2);
+  assert.equal(s.rows[1].tx.length, 2);
   assert.equal(whole(s.rows[0].previous.after.eth), 11.2);
   assert.equal(s.rows[3].previous, undefined);
 });

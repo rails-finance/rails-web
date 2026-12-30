@@ -5,6 +5,7 @@
 import type { HeldAsset } from "@/components/shared/positions-table";
 import { LLAMALEND_POSITIONS_TABLE } from "@/components/protocol/llamalend/positions-table";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
+import { LLAMALEND_POSITION_NOTES } from "@/lib/llamalend/receipt-notes";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { cardOf, overWallet, risk, valued, walletUsd, type WalletTable } from "./parts";
 
@@ -18,7 +19,7 @@ const rowOf = (p: WalletPosition): LlamalendPositionSummary => {
 const PRICES = "the AMM's oracle price, with crvUSD at $1";
 const MISSING = "Only a loan in crvUSD has a dollar value here.";
 const parts = valued(
-  overWallet(LLAMALEND_POSITIONS_TABLE, rowOf, { risk: risk("Health") }),
+  overWallet(LLAMALEND_POSITIONS_TABLE, rowOf, { risk: { ...risk("Health"), note: LLAMALEND_POSITION_NOTES.health } }),
   walletUsd("collateralUsd", PRICES, MISSING),
   walletUsd("debtUsd", PRICES, MISSING),
 );

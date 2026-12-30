@@ -45,6 +45,7 @@ import {
   railAnd,
   type AaveOneMapState,
 } from "@/lib/aave-v3/rail-one-map";
+import { timesInWords } from "@/lib/shared/times-in-words";
 
 /** The deployments the one map draws, by id. */
 const DEPLOYMENTS: Record<string, AaveRailDeployment> = { "aave-v3": AAVE_V3_RAIL, spark: SPARK_RAIL };
@@ -362,11 +363,7 @@ export function Chosen({
       };
       const switched = rk === "supply" ? inMarket.reduce((t, r) => t + (one.collateral[r.key]?.n ?? 0), 0) : 0;
       const switchedWords =
-        switched > 0
-          ? [
-              `This address switched collateral on or off ${switched.toLocaleString("en-US")} time${switched === 1 ? "" : "s"}.`,
-            ]
-          : [];
+        switched > 0 ? [`This address switched collateral on or off ${timesInWords(switched)}.`] : [];
       return (
         <>
           <RouteSheet
@@ -479,7 +476,7 @@ export function Chosen({
           title={`Liquidated · ${market(l.seized ?? l.repaid)}`}
         />
         <p className="mb-3 text-base text-foreground">
-          {`Another address liquidated this address ${n === 1 ? "once" : `${n.toLocaleString("en-US")} times`}, ${what}.`}
+          {`Another address liquidated this address ${timesInWords(n)}, ${what}.`}
         </p>
         <HitBody
           hit={{

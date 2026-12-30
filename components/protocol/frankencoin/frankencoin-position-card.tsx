@@ -72,6 +72,7 @@ import { serverReadOf, stampServerRead, type ServerRead } from "@/lib/shared/ser
 import { positionLink } from "@/lib/shared/position-link";
 import { FRANKENCOIN_POSITION_NOTES } from "@/lib/frankencoin/receipt-notes";
 import type { ReceiptNote } from "@/components/shared/provenance";
+import { timesInWords } from "@/lib/shared/times-in-words";
 
 export interface FrankencoinPositionView {
   /** Lowercased Position contract address — the identity. */
@@ -245,7 +246,7 @@ export function cloneTip(root: string | null, parent: string | null): string {
  *  page states the tally in the panel or the closed card's Challenges. */
 function ChallengeMarker({ count }: { count: number }) {
   if (count <= 0) return null;
-  const title = `Challenged ${count} time${count === 1 ? "" : "s"}`;
+  const title = `Challenged ${timesInWords(count)}`;
   return (
     <RevealTip tip={title} label={title} className="text-caution-400 text-xs">
       <Icon name="triangle" size={12} />

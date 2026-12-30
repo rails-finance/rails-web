@@ -45,7 +45,7 @@ function listing(rows: "table" | "cards", extra?: ReactNode): InfoView {
             <>
               <li>
                 Each row shows one wallet&apos;s position on one spoke, with what it supplied, its debt and its status.
-                Dollar values use the oracle price last stored for each asset.
+                Dollar values use the oracle price Rails last read for each asset.
               </li>
               <li>
                 The health factor and the hubs a position uses are on its position page. A position whose health factor

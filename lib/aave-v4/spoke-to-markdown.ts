@@ -45,6 +45,7 @@ import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice } from "@/lib/shared/markdown-history";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
+import { timesInWords } from "@/lib/shared/times-in-words";
 
 export interface AaveV4SpokeMarkdownArgs {
   spokeName: string;
@@ -425,7 +426,7 @@ function closedHeadlines(card: AaveSpokeCardInfo): string[] {
   } else if (card.ending.liquidated) {
     const n = card.ending.liquidations;
     out.push(
-      `- This position **ran its course and closed** on the ${card.name} spoke, with liquidation seizures in its record — **liquidated** ${n} time${n === 1 ? "" : "s"}${card.ending.earlier ? " since it last started from nothing" : ""}, each clearing outstanding debt and taking collateral in exchange; the remaining balances left by the position's own transactions. Seizures in the record are what mark the outcome Liquidated.`,
+      `- This position **ran its course and closed** on the ${card.name} spoke, with liquidation seizures in its record — **liquidated** ${timesInWords(n)}${card.ending.earlier ? " since it last started from nothing" : ""}, each clearing outstanding debt and taking collateral in exchange; the remaining balances left by the position's own transactions. Seizures in the record are what mark the outcome Liquidated.`,
     );
   } else {
     out.push(

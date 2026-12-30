@@ -330,7 +330,7 @@ function withHeadDeposits(
   positions: WalletPosition[],
   protocol: "V1" | "V2",
 ): HolderStripProps {
-  const heads: { amount: number; block?: number }[] = [];
+  const heads: { amount: number; block?: number; pool: string }[] = [];
   for (const p of positions) {
     if (p.status !== "open") continue;
     if (p.card.kind !== "liquity-v1-deposit" && p.card.kind !== "liquity-v2-deposit") continue;
@@ -338,7 +338,11 @@ function withHeadDeposits(
       heads.length = 0;
       break;
     }
-    heads.push({ amount: scaled(p.card.head.compoundedRaw, 18), block: p.readAtBlock });
+    heads.push({
+      amount: scaled(p.card.head.compoundedRaw, 18),
+      block: p.readAtBlock,
+      pool: p.card.kind === "liquity-v2-deposit" ? `${p.card.row.collateral_type} Stability Pool` : "Stability Pool",
+    });
   }
   const stakes: { amount: number; block?: number }[] = [];
   let stakesRead = true;

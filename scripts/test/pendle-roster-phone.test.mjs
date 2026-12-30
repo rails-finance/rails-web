@@ -52,6 +52,7 @@ test("a matured market's maturity stays inside its card", async (t) => {
       assert.ok(r.past <= 0, `${width}: "${r.text}" ends ${r.past}px past its card`);
       assert.deepEqual(r.lines, [1, 1], `${width}: "${r.text}" breaks inside a line`);
       if (width === 1280) assert.equal(r.stacked, false, `${width}: "${r.text}" on one line`);
+      else if (/matured/.test(r.text)) assert.equal(r.stacked, true, `${width}: "${r.text}" stands on two lines`);
     }
   }
 });

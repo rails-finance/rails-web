@@ -296,8 +296,8 @@ test("one map: the rate and who sets it as one group after the Troves name; othe
       ["mark:rate:wsteth", "station:troves:wsteth", 1, []],
     ],
   );
-  assert.equal(one.rates[0].label, "Interest rate: set 2 times by this address, 1 time by a batch manager");
-  assert.equal(one.rates[1].label, "Interest rate: set 1 time by this address");
+  assert.equal(one.rates[0].label, "Interest rate: set 2 times by this address, once by a batch manager");
+  assert.equal(one.rates[1].label, "Interest rate: set once by this address");
   // A party Rails does not count (the add/remove manager) stays off the
   // map.
   assert.deepEqual(one.parties, []);
@@ -348,7 +348,7 @@ test("one map: a counted zero is a disc with no ring; a manager's changes not se
   zero.footpaths.push({ kind: "batch_manager", branch: "wstETH", delegate: `0x${"ab".repeat(20)}`, trove_ids: ["1"] });
   const w = viewOf(zero).rates.find((x) => x.group === "wsteth");
   assert.deepEqual(w.delegates, [{ role: "Batch manager", n: 0 }]);
-  assert.equal(w.label, "Interest rate: set 1 time by this address; none by a batch manager");
+  assert.equal(w.label, "Interest rate: set once by this address; none by a batch manager");
   // Listed in not_counted: not served, whatever the rows carry.
   const listed = structuredClone(oneJson);
   listed.not_counted.push("rate-delegate:batch");
@@ -417,7 +417,7 @@ test("one map: on a partial read with the manager's changes served, the address'
   const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, model, json._unserved_parties));
   assert.equal(
     v.rates.find((x) => x.group === "weth").label,
-    "Interest rate: set 2 times by this address, 1 time by a batch manager in the newest 16 transactions read",
+    "Interest rate: set 2 times by this address, once by a batch manager in the newest 16 transactions read",
   );
   // Not served: every change counted is the address's.
   json.rows = json.rows.filter((x) => !x.tx_hash.startsWith("0x6c6c"));

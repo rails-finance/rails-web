@@ -31,6 +31,7 @@ import type {
   AlchemixV2LineCoverage,
 } from "@/types/api/alchemix";
 import { BlockRef } from "@/components/shared/block-ref";
+import { timesInWords } from "@/lib/shared/times-in-words";
 
 const block = (n: number | null) => (n == null ? "not recorded" : n.toLocaleString("en-US"));
 const count = (n: number) => n.toLocaleString("en-US");
@@ -148,7 +149,7 @@ export function AlchemixTransmuterCoveragePanel({ lines }: { lines: AlchemixTran
           <p className={PROSE}>
             {line.maturityParameterChanges === 0
               ? "The maturity period has not changed since the Transmuter was deployed."
-              : `The maturity period has changed ${plural(line.maturityParameterChanges, "time", "times")}, and each position is dated by the period in force when it was created.`}
+              : `The maturity period has changed ${timesInWords(line.maturityParameterChanges)}, and each position is dated by the period in force when it was created.`}
           </p>
           {line.reducedToBlock != null && line.indexedToBlock != null && line.reducedToBlock < line.indexedToBlock ? (
             <p className={PROSE}>

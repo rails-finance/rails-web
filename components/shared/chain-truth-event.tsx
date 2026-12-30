@@ -993,11 +993,23 @@ export function ChainTruthRow({
       <Prov key={i} info={d.prov} value={exact} symbol={d.symbol} className={deltaHide || undefined}>
         {/* Short of room, the amount takes the line under its label, its icon with it. */}
         <span className={`inline-flex flex-wrap items-center ${sz.gap} ${sz.txt}`}>
-          {d.label && <span className={d.muted ? "text-rb-500" : toneClass}>{d.label}</span>}
+          {/* The receipt's head names the figure and its token. */}
+          {d.label && (
+            <span className={d.muted ? "text-rb-500" : toneClass} data-prov-hidden="">
+              {d.label}
+            </span>
+          )}
           <span className={`inline-flex items-center ${sz.gap}`}>
             {figure(d, text, exact, { muted: d.muted, named: true })}
             <TokenChipIcon symbol={d.symbol} address={d.address} size={sz.icon} />
-            {d.suffix && <span className="text-[10px] font-normal text-rb-500">{d.suffix}</span>}
+            {d.suffix && (
+              <span
+                className="text-[10px] font-normal text-rb-500"
+                data-prov-hidden={d.suffix === d.symbol ? "" : undefined}
+              >
+                {d.suffix}
+              </span>
+            )}
           </span>
         </span>
       </Prov>

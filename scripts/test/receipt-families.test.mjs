@@ -46,6 +46,12 @@ const ALLOW_LABELS = {
     "the deposit before a compound, its yield in, and after it: two figures, equal where nothing is added or withdrawn",
   "liquity-v2-sp-compound:Collateral before this event / Collateral stashed after":
     "the stash before a compound and after it: two figures, equal where nothing is claimed",
+  "polaris-priced:Before this event in US dollars: the amount times the price / Last event in US dollars: the amount times the price":
+    "no event stands between the last one and this: two figures, equal where nothing accrued",
+  "polaris-liquidation-priced:Before this event in US dollars: the amount times the price, the price … / Taken by the liquidation in US dollars: the amount times the price, the…":
+    "the liquidation took the whole collateral: the collateral before and what was taken are two figures of one size",
+  "polaris-liquidation-priced:Before this event in US dollars: the amount times the price / Cleared by the liquidation in US dollars: the amount times the price / Last event in US dollars: the amount times the price":
+    "the liquidation cleared the whole debt: the debt last recorded, the debt before and what was cleared are figures of one size",
 };
 
 const PLAIN = /^\d+(\.\d+)?$/;
@@ -205,6 +211,7 @@ const REPEATS = {
     ["Cleared, in USD", "−$5,678.12"],
   ],
   polaris: [["pETH the holder moved in this event", LONG]],
+  "polaris-priced": [["pETH the holder moved in this event", LONG]],
   "polaris-liquidation": [
     ["pETH the holder moved in this event", LONG],
     ["USDp the holder borrowed or repaid", LONG2],
@@ -396,6 +403,7 @@ const NO_REPEATS = {
   "fluid-liquidation-title|page": "as aave-v4-title",
   "compound-v3": "the head is words: each figure has one site",
   dolomite: "the head is words: each figure has one site",
+  "polaris-liquidation-priced": "priced, the sentence states no amount: the legs register once each, in their rows",
   "lido-lend-": "a step's figures each have one site",
   "alchemix-": "a log line's figures each have one site",
   "pendle|page": "the page's title is the sentence: the legs register once",
@@ -519,6 +527,28 @@ test("a sheet dollar figure that keys on its face is flagged; its cents or exact
   assert.deepEqual(wholeDollarKeys([e("0", "$0"), e("$2,201", "$2,201", null), e("2201", "2,201")]), []);
 });
 
+/** What is wrong with a receipt's head as printed: a word run into the figure, or the token run into it or said twice. */
+export function jammedHead({ display = "", symbol }) {
+  const head = symbol && !display.endsWith(` ${symbol}`) ? `${display} ${symbol}` : display;
+  const out = [];
+  if (/(^|\s)[A-Za-z]{3,}[+\u2212-]?\$?\d+[\d,.]*[KMBT]?(?![\w-])/.test(display))
+    out.push(`a word runs into the figure: "${head}"`);
+  if (symbol && display.length > symbol.length && display.endsWith(symbol) && !display.endsWith(` ${symbol}`))
+    out.push(`the token runs into the figure: "${head}"`);
+  if (symbol && head.split(/\s+/).filter((w) => w === symbol).length > 1)
+    out.push(`the token is said twice: "${head}"`);
+  return out;
+}
+
+test("a head with a word or a token run into the figure is flagged, and a plain one passes", () => {
+  assert.equal(jammedHead({ display: "worth1KETH", symbol: "ETH" }).length > 0, true);
+  assert.equal(jammedHead({ display: "Seized0.0123", symbol: "WETH" }).length, 1);
+  assert.equal(jammedHead({ display: "5 cETH cETH", symbol: "cETH" }).length, 1);
+  assert.deepEqual(jammedHead({ display: "1K", symbol: "ETH" }), []);
+  assert.deepEqual(jammedHead({ display: "1K ETH", symbol: "ETH" }), []);
+  assert.deepEqual(jammedHead({ display: "\u2212$1,234.50" }), []);
+});
+
 test("one value from one source under two labels is flagged, and repeats are counted under one key", () => {
   const e = (label, value, via = "Liquidation log · collSurplus", symbol = "WETH") => ({ label, value, symbol, via });
   assert.equal(splitsOf("t", [e("Surplus", "1.5"), e("Collateral surplus", "1.5")], true).length, 1);
@@ -619,11 +649,42 @@ test("a Fluid liquidation's valued legs state Seized and Cleared as the head doe
     const [clearedBefore, clearedAfter] = [rows(CLEARED, "before"), rows(CLEARED, "after")];
     // The forensics and the explanation's valued sentence each register the leg.
     assert.ok(seized.length >= 2, `seized rows: ${seized.join(" | ")}`);
+    // Each worth and the price name their unit, USDC, and not the token valued.
+    const inUsdc = r.entries.filter((e) => /^What the seized collateral was worth|^WETH priced in USDC/.test(e.label));
+    assert.ok(inUsdc.length >= 3, `${inUsdc.length} figures in USDC`);
+    for (const e of inUsdc) {
+      assert.match(e.display, / USDC$/);
+      assert.ok(e.symbol == null || e.symbol === "USDC", `${e.display} ${e.symbol}`);
+    }
     assert.ok(clearedBefore.length >= 2, `cleared rows: ${clearedBefore.join(" | ")}`);
     assert.equal(clearedAfter.length, clearedBefore.length);
     for (const s of seized) assert.match(s, / = 0\.2 WETH$/);
     for (const s of clearedBefore) assert.match(s, / = 5,678\.3 USDC$/);
     for (const s of clearedAfter) assert.match(s, / = 5,678\.1 USDC$/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Polaris's price and a liquidation's worths name the debt token on their receipts", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    for (const [card, label, least] of [
+      ["polaris-priced|page", /^pETH priced in USDp/, 1],
+      ["polaris-liquidation-priced|page", /^pETH priced in USDp|^What the .* (was worth in USDp|counts as)/, 3],
+    ]) {
+      const r = await collectFamilyCard(page, card);
+      assert.equal(r.error, undefined);
+      const bare = r.entries.filter((e) => label.test(e.label) && /^[\d,.]+$/.test(e.display));
+      assert.ok(bare.length >= least, `${card}: ${r.entries.map((e) => `${e.label} = ${e.display}`).join(" | ")}`);
+      for (const e of bare) assert.equal(e.symbol, "USDp", `${card}: ${e.label} ${e.display}`);
+    }
   } finally {
     await browser.close();
   }
@@ -1167,6 +1228,7 @@ test("every family's card registers one key per figure, on its event page and as
         failures.push(`${card}: names no repeated figure (REPEATS) and no reason (NO_REPEATS)`);
       for (const s of missingRepeats(card, r.entries, r.eventScoped)) failures.push(`${card}: ${s}`);
       for (const s of wholeDollarKeys(r.entries)) failures.push(`${card}: ${s}`);
+      for (const e of r.entries) for (const s of jammedHead(e)) failures.push(`${card}: ${e.label}: ${s}`);
     }
     assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
   } finally {

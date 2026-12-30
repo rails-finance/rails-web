@@ -81,8 +81,9 @@ export interface EventPriceChip {
   address?: string;
   /** A price in another unit than dollars (Polaris prices pETH in its debt
    *  token): its format, and no "today" side, since the page's Prices chip
-   *  states dollars. Unset: whole dollars, with the then/today press. */
-  unit?: { format: (n: number) => string };
+   *  states dollars. `symbol` is that unit's token where the format prints a
+   *  bare number. Unset: whole dollars, with the then/today press. */
+  unit?: { format: (n: number) => string; symbol?: string };
   /** A dollar price at the family's precision, where whole dollars would
    *  lose it (a collateral near $1). Unset: whole dollars. */
   format?: (n: number) => string;
@@ -262,7 +263,8 @@ export function EventPriceRow({ price: stated }: { price: EventCardPrice }) {
         icon={p.named ? undefined : icon}
         then={
           p.named ? (
-            <Prov info={p.info} value={exact ?? text} symbol={p.symbol}>
+            // A price in another token names that token.
+            <Prov info={p.info} value={exact ?? text} symbol={p.unit ? p.unit.symbol : p.symbol}>
               {text}
             </Prov>
           ) : (

@@ -388,11 +388,12 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
         (y, j) => j !== i && y?.ofBlock?.block === x.ofBlock!.block && (sheets[i]!.tx == null || txOf[i] !== txOf[j]),
       );
     if (memberSides.some(repeats)) return null;
+    const rowsOf = (x: SheetSide | undefined) => x!.rows.flatMap((r) => r.parts ?? [r]);
     // The member each transaction's row is taken from, and the numbers of all
     // that moved it.
     const from = new Map<string, { i: number; own: boolean; numbers: number[] }>();
     memberSides.forEach((x, i) => {
-      for (const r of x!.rows) {
+      for (const r of rowsOf(x)) {
         const k = `${txOf[i]}|${r.key}`;
         const own = r.move?.own ?? false;
         const had = from.get(k);
@@ -403,7 +404,7 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
       }
     });
     const legs = memberSides.flatMap((x, i) =>
-      x!.rows.flatMap((r) => {
+      rowsOf(x).flatMap((r) => {
         const { i: at, numbers } = from.get(`${txOf[i]}|${r.key}`)!;
         if (at !== i) return [];
         const by = numbers.length > 0 ? memberNumbers(numbers) : null;
