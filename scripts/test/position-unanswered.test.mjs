@@ -46,7 +46,7 @@ const got = JSON.parse(
     encoding: "utf8",
   }),
 );
-const HEADING = { v3: "Position #1,083,410", v4: "Position #50,110", balancer: "Pool 0xb1b1…b1b1" };
+const HEADING = { v3: "Position #1083410", v4: "Position #50110", balancer: "Pool 0xb1b1…b1b1" };
 
 for (const [page, heading] of Object.entries(HEADING))
   test(`${page}: a refused read keeps the heading, says so and offers a new read`, () => {

@@ -60,8 +60,8 @@ export function day(ts: number): string {
 /** "0x1234…abcd". */
 export const short = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** "#1,083,471". */
-export const positionNumber = (id: string): string => `#${Number(id).toLocaleString("en-US")}`;
+/** "#1083471": the number is the position's name, so it takes no commas. */
+export const positionNumber = (id: string): string => `#${BigInt(id)}`;
 
 /** "Uniswap V3", "PancakeSwap V3". */
 export const versionLabel = (v: UniswapVersion, protocol: UniProtocol = "uniswap"): string =>

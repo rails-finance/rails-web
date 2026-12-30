@@ -241,7 +241,7 @@ test("a staked position: AERO over the window, priced through the leg matching t
 
 test("claimable equals the gauge's earned() to the wei, on three positions read on Base", () => {
   const reads = [
-    // initial #47,308,849, caps #5,237,362, gv3 #8,098,027 (its penalty window long past).
+    // initial #47308849, caps #5237362, gv3 #8098027 (its penalty window long past).
     [
       "904877546847385",
       "0",

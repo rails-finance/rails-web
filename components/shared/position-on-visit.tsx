@@ -17,7 +17,7 @@ interface Named {
   session: SessionProtocol;
   /** Where Back lands on a fresh tab. */
   home: string;
-  /** The position by what its address says: "Position #50,101". */
+  /** The position by what its address says: "Position #50101". */
   title: string;
   /** The wallet, where the address names it. */
   wallet?: string;

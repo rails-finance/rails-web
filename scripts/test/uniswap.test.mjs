@@ -94,7 +94,7 @@ function poolRead(tick, over = {}) {
   };
 }
 
-/** V3 WETH/USDT at 2,130 USDT per WETH, set for about 4,247 to 5,597 (#1,083,471's shape). */
+/** V3 WETH/USDT at 2,130 USDT per WETH, set for about 4,247 to 5,597 (#1083471's shape). */
 function v3OutOfRange() {
   const L = "1000000000000000";
   return {
@@ -624,6 +624,11 @@ test("Ethereum's two versions read the index, with the tail from the logs", () =
     UNI_DEPLOYMENTS.filter((d) => d.indexTailFromLogs),
     [eth],
   );
+});
+
+test("a position's number is printed as its name, with no commas, at any length", () => {
+  assert.equal(POSITION_PAGE.unnamed("1083471"), "Position #1083471");
+  assert.equal(POSITION_PAGE.unnamed("90071992547409931"), "Position #90071992547409931");
 });
 
 test("a position whose NFT is gone is not called missing: it may have been burned (ui-jobs 1230)", () => {
