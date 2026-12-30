@@ -55,6 +55,7 @@ import { useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useMorphoAtBlock } from "@/hooks/useMorphoAtBlock";
 import {
   morphoHealthMove,
+  isCallsPrice,
   morphoLiquidationPrice,
   fmtMorphoAmount,
   fmtMorphoPart,
@@ -441,7 +442,7 @@ export function useMorphoOpened(
           hfText(move.hfAfter),
           <>
             at the market oracle at {atBlockText(move.priceBlock, move.priceBlockTime)}
-            {move.gives === "seized" ? ": the price the liquidation ran at" : ""}
+            {isCallsPrice(move.gives) ? ": the price the liquidation ran at" : ""}
           </>,
         ),
         pair(

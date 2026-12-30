@@ -136,8 +136,11 @@ export function morphoHealthMove(
  *  and the market's incentive: it gives it ("seized"), or it does not, because
  *  the debt cleared counts bad debt that nothing was seized for ("written-off")
  *  or for a reason the reads do not show ("other"). Undefined where the
- *  incentive was not read. */
+ *  incentive was not read and the index's price is the event's block's. */
 export type MorphoPriceGives = "seized" | "written-off" | "other";
+
+/** Whether a liquidation's price can be called the one its call ran on. */
+export const isCallsPrice = (gives: MorphoPriceGives | undefined): gives is "seized" => gives === "seized";
 
 /** The oracle price a liquidation ran on. Of the reads at the ends of blocks
  *  N − 1 and N, the one that reproduces seized = repaid × incentive ÷ price is
@@ -206,7 +209,10 @@ export function morphoLiquidationPrice(
               ? read.prev.timestamp
               : undefined,
         lif: read.status === "ok" ? read.lif : null,
-        gives: givesAt(stored),
+        // The index takes the block before only where that price gives it.
+        gives:
+          givesAt(stored) ??
+          (storedBlock != null && eventBlock != null && storedBlock < eventBlock ? "seized" : undefined),
       }
     : null;
 }

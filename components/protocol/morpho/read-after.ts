@@ -12,7 +12,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { isMorphoAtBlockHeld, useMorphoAtBlock } from "@/hooks/useMorphoAtBlock";
 import { collateralAfterProv, debtAfterProv, supplyAfterProv, type MorphoCoords } from "@/lib/morpho/event-provenance";
-import { morphoHealthMove, type MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
+import { isCallsPrice, morphoHealthMove, type MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
 import type { AfterRead, AfterSide } from "@/lib/shared/after-event";
 import { NO_TOTAL, UNSEEN_DEBT } from "@/lib/shared/after-totals";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -87,7 +87,7 @@ export function morphoAfter(
         kind: "chain-derived",
         words: MORPHO_EVENT_NOTES.heldWorth,
         pclass: "oracle",
-        summary: `Collateral in ${loanSymbol} after this event. The ${collateralSymbol} held times ${at.gives === "seized" ? "the price the liquidation ran on" : "the market oracle's price"} at the end of block ${block}, the price the event's Figures take.`,
+        summary: `Collateral in ${loanSymbol} after this event. The ${collateralSymbol} held times ${isCallsPrice(at.gives) ? "the price the liquidation ran on" : "the market oracle's price"} at the end of block ${block}, the price the event's Figures take.`,
         formula: "collateral × price",
         inputs: [
           {
