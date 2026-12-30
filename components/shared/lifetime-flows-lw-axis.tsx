@@ -7,8 +7,9 @@
 // (components/shared/lifetime-flows-lw.tsx), whose code the panel fetches
 // only where a family draws on Lightweight Charts.
 
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi, Logical } from "lightweight-charts";
 import { DAY_S, type Grid } from "@/lib/shared/asset-chart-grid";
+import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
 /** The window shown, in unix seconds. */
 export interface FlowsLwView {
@@ -60,11 +61,65 @@ export interface FlowsLwLink {
   chart: IChartApi;
   grid: Grid;
   /** The linked chart's hover at a cell's time, drawn as this chart's
-   *  crosshair (no horizontal line); null clears it. */
-  hover: (time: number | null) => void;
+   *  crosshair (no horizontal line), and the pointer's px on the plot there,
+   *  for its date; null clears it. */
+  hover: (time: number | null, x?: number) => void;
   /** The linked chart's wheel and Safari's pinch, moving this chart's window. */
   wheel: (e: WheelEvent) => void;
   gesture: (e: Event) => void;
+}
+
+/** The moment under a px of the plot, unix seconds, read off two whole cells'
+ *  x (a point stands at its cell's end, `logicalOf`), unrounded. */
+export function momentAt(c: IChartApi, g: Grid, px: number): number | null {
+  const t = c.timeScale();
+  const x0 = t.logicalToCoordinate(0 as Logical);
+  const x1 = t.logicalToCoordinate(1 as Logical);
+  if (x0 == null || x1 == null || x1 === x0) return null;
+  return g.start + ((px - x0) / (x1 - x0) + 1) * g.step;
+}
+/** The absolute UTC day under a px of the plot. */
+export const dayAt = (c: IChartApi, g: Grid, px: number) => Math.floor((momentAt(c, g, px) ?? g.start) / DAY_S);
+
+/** What the date at the foot of the crosshair reads. The library snaps the
+ *  crosshair to the nearest cell, which can be days long and end on another day
+ *  than the one under the pointer, the day a press there chooses; the date is
+ *  read from the pointer's place (ui-jobs 1362). */
+export interface HoverTag {
+  /** This chart, and the pointer's px on its plot or, at the same px, on a
+   *  linked chart's. */
+  at: { chart: IChartApi; x: number } | null;
+  /** The first and last days drawn, absolute UTC. */
+  from: number;
+  to: number;
+  /** A cell under a day is dated with its hour. */
+  hours?: boolean;
+  /** The date last given, and its cell. */
+  said?: { time: number; words: string };
+}
+function dateAt(g: Grid | null, time: number, { at, from, to, hours }: HoverTag): string {
+  const step = g?.step ?? DAY_S;
+  const read = (g && at && momentAt(at.chart, g, at.x)) ?? (step >= DAY_S ? time + step - 1 : time);
+  const ts = Math.max(from * DAY_S, Math.min(read, (to + 1) * DAY_S - 1));
+  const stamp = `${shortDate(ts)} ${shortDateYear(ts)}`;
+  if (!hours || step >= DAY_S) return stamp;
+  const d = new Date(Math.floor(ts / step) * step * 1000);
+  return `${stamp} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+/** That date, for the cell at `time`. */
+export function hoverDate(g: Grid | null, time: number, tag: HoverTag): string {
+  const words = dateAt(g, time, tag);
+  tag.said = { time, words };
+  return words;
+}
+/** The pointer is at the plot's px `x`, on the cell at `time`. The library keeps
+ *  a cell's date while the crosshair stays on it, so where the day under the
+ *  pointer is another, a series is asked to draw again. */
+export function moveTag(chart: IChartApi, g: Grid | null, time: number | null, tag: HoverTag, x: number | null): void {
+  tag.at = x == null ? null : { chart, x };
+  const { said } = tag;
+  if (time == null || said?.time !== time || dateAt(g, time, tag) === said.words) return;
+  chart.panes()[0]?.getSeries()[0]?.applyOptions({});
 }
 
 /** Half the widest day's label on the time axis. */

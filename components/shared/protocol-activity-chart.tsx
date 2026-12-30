@@ -42,7 +42,7 @@ import { Plus, X } from "lucide-react";
 import { lwTickLabel, useLwColors, useLwLib, type LwColors } from "@/components/shared/lw-chart-kit";
 import { flatLine, followLink, linkedChartOptions, sendPointer } from "@/components/shared/linked-chart";
 import { ScrubberMark, closeTs, xOf, type MarkState } from "@/components/shared/lifetime-flows-lw";
-import type { FlowsLwLink } from "@/components/shared/lifetime-flows-lw-axis";
+import type { FlowsLwLink, HoverTag } from "@/components/shared/lifetime-flows-lw-axis";
 import { Prov } from "@/components/shared/provenance";
 import { DAY_S, cellTime, type Grid } from "@/lib/shared/asset-chart-grid";
 import { priceAxisLabels } from "@/lib/shared/flows-price";
@@ -228,6 +228,9 @@ export function ProtocolActivityChart({
   const gridRef = useRef<Grid | null>(null);
   /** The chart above's hover drew the crosshair here, its horizontal line hidden. */
   const linkHover = useRef(false);
+  const tag = useRef<HoverTag>({ at: null, from: startDay, to: today });
+  tag.current.from = startDay;
+  tag.current.to = today;
   /** The axis's round amounts, as price lines on the unseen series. */
   const tickLines = useRef<IPriceLine[]>([]);
   const colorsRef = useRef<Colors | null>(null);
@@ -267,7 +270,7 @@ export function ProtocolActivityChart({
     const el = box.current;
     if (!lib || !el || !shown) return;
     const c = lib.createChart(el, {
-      ...linkedChartOptions(lib, gridRef),
+      ...linkedChartOptions(lib, gridRef, tag),
       layout: {
         background: { type: lib.ColorType.Solid, color: "transparent" },
         attributionLogo: false,
@@ -302,7 +305,7 @@ export function ProtocolActivityChart({
     });
     s.attachPrimitive(b);
     Object.assign(el, { flowPacePlace: () => b.place() });
-    const unsend = sendPointer(lib, c, el, linkRef, linkHover);
+    const unsend = sendPointer(lib, c, el, linkRef, linkHover, gridRef, tag);
     chart.current = c;
     base.current = s;
     mark.current = m;
@@ -331,7 +334,7 @@ export function ProtocolActivityChart({
     c.applyOptions({ timeScale: { timeVisible: g.step < DAY_S, secondsVisible: false } });
     markState.current.grid = g;
     barState.current.grid = g;
-    const unfollow = followLink(c, link, linkHover, {
+    const unfollow = followLink(c, link, linkHover, tag, {
       series: s,
       onAligned: () => {
         setTicks.current();

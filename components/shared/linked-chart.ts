@@ -6,20 +6,19 @@
 //   window. Nothing here scrolls or scales it; a wheel or a pinch here moves
 //   that chart's window, which this one follows.
 // - The hover crosshair runs on both charts at once, its horizontal line on the
-//   one under the pointer.
+//   one under the pointer. Both dates are the day under the pointer.
 // - Both plots are one width: the wider value axis sets the other's.
 
 import type { IChartApi, ISeriesApi, MouseEventParams, SeriesType, Time, UTCTimestamp } from "lightweight-charts";
 import { lwTickLabel, type useLwLib } from "@/components/shared/lw-chart-kit";
-import type { FlowsLwLink } from "@/components/shared/lifetime-flows-lw-axis";
-import { DAY_S, cellTime, type Grid } from "@/lib/shared/asset-chart-grid";
-import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { hoverDate, moveTag, type FlowsLwLink, type HoverTag } from "@/components/shared/lifetime-flows-lw-axis";
+import { cellTime, type Grid } from "@/lib/shared/asset-chart-grid";
 
 type Lib = NonNullable<ReturnType<typeof useLwLib>>;
 type Ref<T> = { current: T };
 
 /** The options both charts are made with, less their panes and value axes. */
-export const linkedChartOptions = (lib: Lib, grid: Ref<Grid | null>) => ({
+export const linkedChartOptions = (lib: Lib, grid: Ref<Grid | null>, tag: Ref<HoverTag>) => ({
   autoSize: true,
   crosshair: { mode: lib.CrosshairMode.Normal },
   grid: { vertLines: { visible: false }, horzLines: { visible: false } },
@@ -33,11 +32,7 @@ export const linkedChartOptions = (lib: Lib, grid: Ref<Grid | null>) => ({
   },
   localization: {
     locale: "en-GB",
-    timeFormatter: (t: Time) => {
-      const g = grid.current;
-      const ts = !g || g.step >= DAY_S ? (t as number) + (g?.step ?? DAY_S) - 1 : (t as number);
-      return `${shortDate(ts)} ${shortDateYear(ts)}`;
-    },
+    timeFormatter: (t: Time) => hoverDate(grid.current, t as number, tag.current),
   },
   handleScroll: false,
   handleScale: false,
@@ -52,9 +47,14 @@ export function sendPointer(
   el: HTMLElement,
   link: Ref<FlowsLwLink | null>,
   hover: Ref<boolean>,
+  grid: Ref<Grid | null>,
+  tag: Ref<HoverTag>,
 ): () => void {
   const onHover = (p: MouseEventParams<Time>) => {
-    if (p.sourceEvent) link.current?.hover(p.time == null ? null : (p.time as number));
+    if (!p.sourceEvent) return;
+    const time = p.time == null ? null : (p.time as number);
+    if (p.point) moveTag(c, grid.current, time, tag.current, p.point.x);
+    link.current?.hover(time, p.point?.x);
   };
   c.subscribeCrosshairMove(onHover);
   const onLeave = () => link.current?.hover(null);
@@ -93,6 +93,7 @@ export function followLink(
   c: IChartApi,
   link: FlowsLwLink,
   hover: Ref<boolean>,
+  tag: Ref<HoverTag>,
   {
     series,
     pane = 0,
@@ -135,6 +136,7 @@ export function followLink(
       c.applyOptions({ crosshair: { horzLine: { visible: false, labelVisible: false } } });
     }
     c.setCrosshairPosition(0, p.time, series);
+    moveTag(c, link.grid, p.time as number, tag.current, p.point?.x ?? null);
   };
   sync();
   link.chart.timeScale().subscribeVisibleLogicalRangeChange(sync);
