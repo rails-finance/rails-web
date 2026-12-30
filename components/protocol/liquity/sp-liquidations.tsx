@@ -158,6 +158,7 @@ function totalCells(dep: SpDeployment, branch: string, s: LiquityV2DepositStretc
     gained: {
       text: `+${collAmt(big(t.coll_gained))}`,
       prov: spLiqProv.sum(
+        "spanPaid",
         branch,
         `${branch} gained ${span}`,
         `${branch} gained`,
@@ -171,19 +172,19 @@ function totalCells(dep: SpDeployment, branch: string, s: LiquityV2DepositStretc
     },
     value: {
       text: amt(big(t.coll_gained_value)),
-      prov: spLiqProv.sum(branch, `Value ${span}`, `values in ${S}`, `value in ${S}`, times, open),
+      prov: spLiqProv.sum("spanValue", branch, `Value ${span}`, `values in ${S}`, `value in ${S}`, times, open),
       value: exactUnits(big(t.coll_gained_value)),
       symbol: S,
     },
     burned: {
       text: `−${amt(big(t.bold_lost))}`,
-      prov: spLiqProv.sum(branch, `${S} burned ${span}`, `${S} burned`, `${S} burned`, times, open, wrote),
+      prov: spLiqProv.sum("spanUsed", branch, `${S} burned ${span}`, `${S} burned`, `${S} burned`, times, open, wrote),
       value: exactUnits(-big(t.bold_lost)),
       symbol: S,
     },
     net: {
       text: signedAmt(net),
-      prov: spLiqProv.sum(branch, `Net ${span}`, `nets in ${S}`, `net in ${S}`, times, open),
+      prov: spLiqProv.sum("spanNet", branch, `Net ${span}`, `nets in ${S}`, `net in ${S}`, times, open),
       value: exactUnits(net),
       symbol: S,
       tone: net < ZERO ? ("neg" as const) : undefined,

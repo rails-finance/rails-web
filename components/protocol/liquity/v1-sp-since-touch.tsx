@@ -25,6 +25,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import { exactUnits, units } from "@/lib/liquity-v1/sp-math";
+import { V1_DEPOSIT_NOTES as NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { spFeedProv, spLiveProv, spPendingLossProv, spSumProv } from "@/lib/liquity-v1/sp-provenance";
 
 const ZERO = BigInt(0);
@@ -93,6 +94,7 @@ export function LiquityV1DepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
+          words: priceStale ? NOTES.ethToClaimUsdStored : NOTES.ethToClaimUsd,
           summary: `ETH paid in, in USD — the ETH liquidations have paid the deposit since its last event, times the PriceFeed's price for ETH ${atHead}.`,
           formula: "ETH paid in × ETH in USD",
           inputs: [
@@ -106,6 +108,7 @@ export function LiquityV1DepositSinceTouchRow({
       ? {
           kind: "chain-derived",
           pclass: "oracle",
+          words: priceStale ? NOTES.netSinceStored : NOTES.netSince,
           summary: `Change in USD since the last event — the ETH paid in since the last event at the PriceFeed, less the LUSD burned, LUSD counted at $1, ${atHead}. The LQTY accrued is not valued. The depositor did nothing inside this window.`,
           formula: "ETH paid in, in USD − LUSD burned",
           inputs: [

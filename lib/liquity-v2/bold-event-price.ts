@@ -6,6 +6,7 @@
 //
 // Dependency-free apart from relative imports, so the unit test loads it.
 
+import { BOLD_NOTES } from "./receipt-notes";
 import type { EventPriceChip } from "../../components/shared/event-price-row";
 import type { Provenance } from "../../components/shared/provenance";
 import type { DebtTokenPrice } from "../shared/types/event-shape";
@@ -47,6 +48,7 @@ export function boldEventProv(bp: DebtTokenPrice, eventBlock?: number): Provenan
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: BOLD_NOTES.price,
     summary: `${line.text}, from the Curve BOLD/USDC pool's last_price(0), with ${bp.quoteSymbol} at $1. ${ema}Debt stays at its $1 face.`,
     formula: "1 ÷ (last_price(0) ÷ 10¹⁸)",
     inputs: [

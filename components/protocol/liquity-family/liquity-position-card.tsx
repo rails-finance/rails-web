@@ -31,6 +31,7 @@
 // of that table on purpose: the `protocol` prop selects both the config row
 // and the OPS lookup below.
 
+import { liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
 import { priceText, heldUsd, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import type { ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -267,6 +268,7 @@ function listingCrProv(
     return {
       kind: "chain-derived",
       pclass: "oracle",
+      words: liquityForkNotes(t).ratio,
       summary: `LTV. The Trove's ${cfg.debtSymbol} debt ÷ its replayed collateral × the ${symbol} branch's PriceFeed price${priceNote}: 1 ÷ the collateral ratio the TroveManager's getCurrentICR computes (identity verified BigInt-exact). The branch liquidates above its Max LTV, 1 ÷ its MCR.`,
       contract,
       via: "debt ÷ (collateral × branch PriceFeed price)",
@@ -276,6 +278,7 @@ function listingCrProv(
   return {
     kind: "chain-derived",
     pclass: "oracle",
+    words: liquityForkNotes(t).ratio,
     summary: `${t.ratio}. The Trove's replayed collateral × the ${symbol} branch's PriceFeed price${priceNote} ÷ its ${cfg.debtSymbol} debt. The same formula the TroveManager's getCurrentICR computes (identity verified BigInt-exact); the branch liquidates below its MCR.`,
     contract,
     via: "collateral × branch PriceFeed price ÷ debt",
@@ -337,6 +340,7 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
         liq: terms.ltv
           ? {
               kind: "derived",
+              words: liquityForkNotes(terms).liquidationPrice,
               summary:
                 "Liquidation price. The collateral price at which this Trove's LTV would reach its branch's Max " +
                 "LTV, 1 ÷ the branch's MCR; above it the Trove becomes eligible for liquidation. Computed from the " +
@@ -368,6 +372,7 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
             }
           : {
               kind: "derived",
+              words: liquityForkNotes(terms).liquidationPrice,
               summary:
                 "Liquidation price. The collateral price at which this Trove would hit its branch's minimum " +
                 "collateral ratio (MCR); below it the Trove becomes eligible for liquidation. Computed from the " +

@@ -9,6 +9,7 @@
 // The count names the Status choice ("open Troves"); the in-memory tier draws
 // the listing's noun, so the noun follows the filters (ui-jobs 805).
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { useState } from "react";
 import type { AsymmetryTroveSummary } from "@/lib/sources/api/asymmetry-troves";
 import { fetchAsymmetryTroves } from "@/lib/api/fetch-asymmetry-troves";
@@ -52,33 +53,36 @@ export function AsymmetryListing({
       ).noun,
   );
   return (
-    <ChainTruthListingPage<AsymmetryTroveSummary, AsymmetryListFilters>
-      title="Asymmetry Troves"
-      noun={noun}
-      onFilters={(f) => setNoun(troveCountLine(f).noun)}
-      basePath="/ethereum/asymmetry"
-      defaults={ASYMMETRY_LIST_DEFAULTS}
-      sortOptions={ASYMMETRY_SORT_OPTIONS}
-      searchPlaceholder="Trove id, collateral, address or ENS"
-      table={ASYMMETRY_POSITIONS_TABLE}
-      walletSearch="asymmetry"
-      hrefFor={(t) => `/ethereum/asymmetry/${t.collateralType}/${t.id}`}
-      keyFor={(t) => `${t.collateralType}-${t.id}`}
-      strategy={memoryStrategy<AsymmetryTroveSummary, AsymmetryListFilters>({
-        fetchAll: () =>
-          fetchAsymmetryTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true, stored: true }).then(
-            (r) => r.data,
-          ),
-        dimensions: asymmetryListDimensions,
-        apply: ASYMMETRY_APPLY,
-        // A searched ENS name narrows to its owner (ui-jobs 906).
-        ownerSearch: true,
-      })}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-      initialEnsOwner={initialEnsOwner}
-    />
+    <>
+      <ChainTruthListingPage<AsymmetryTroveSummary, AsymmetryListFilters>
+        title="Asymmetry Troves"
+        noun={noun}
+        onFilters={(f) => setNoun(troveCountLine(f).noun)}
+        basePath="/ethereum/asymmetry"
+        defaults={ASYMMETRY_LIST_DEFAULTS}
+        sortOptions={ASYMMETRY_SORT_OPTIONS}
+        searchPlaceholder="Trove id, collateral, address or ENS"
+        table={ASYMMETRY_POSITIONS_TABLE}
+        walletSearch="asymmetry"
+        hrefFor={(t) => `/ethereum/asymmetry/${t.collateralType}/${t.id}`}
+        keyFor={(t) => `${t.collateralType}-${t.id}`}
+        strategy={memoryStrategy<AsymmetryTroveSummary, AsymmetryListFilters>({
+          fetchAll: () =>
+            fetchAsymmetryTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true, stored: true }).then(
+              (r) => r.data,
+            ),
+          dimensions: asymmetryListDimensions,
+          apply: ASYMMETRY_APPLY,
+          // A searched ENS name narrows to its owner (ui-jobs 906).
+          ownerSearch: true,
+        })}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+        initialEnsOwner={initialEnsOwner}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

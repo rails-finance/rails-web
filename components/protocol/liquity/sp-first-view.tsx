@@ -29,6 +29,7 @@ import type { DepositLife } from "@/lib/liquity-v2/sp-life";
 import { spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import { spFirstViewWords } from "@/lib/liquity-v2/sp-first-view-words";
 import { exactUnits, poolShare, units, type DepositLifetime, type DepositNow } from "@/lib/liquity-v2/sp-math";
+import { withoutLaterEvent } from "@/lib/liquity-v2/receipt-notes";
 import { spLifetimeNowProv, spLiveProv, spPoolShareProv, spSumProv } from "@/lib/liquity-v2/sp-provenance";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -88,8 +89,13 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
       <RawFigure raw={raw} symbol={symbol} />
     </Prov>
   );
+  /** A total of the events the index has read: its words say when the chain has a later one. */
+  const summedProv = (what: Parameters<typeof spSumProv>[0]): Provenance => {
+    const info = spSumProv(what, c, "detail", dep);
+    return behind && info.words ? { ...info, words: withoutLaterEvent(info.words) } : info;
+  };
   const sum = (what: Parameters<typeof spSumProv>[0], raw: bigint, symbol: string, echo = false) =>
-    fig(raw, symbol, spSumProv(what, c, "detail", dep), echo);
+    fig(raw, symbol, summedProv(what), echo);
   /** A lower figure: the amount and its ticker, or None. */
   const amount = (raw: bigint, symbol: string, info: Provenance): ReactNode =>
     raw === ZERO ? (
@@ -102,7 +108,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
       </>
     );
   const summed = (what: Parameters<typeof spSumProv>[0], raw: bigint, symbol: string) =>
-    amount(raw, symbol, spSumProv(what, c, "detail", dep));
+    amount(raw, symbol, summedProv(what));
   const unread = { value: NOT_READ, unavailable: true as const };
   const waits = { value: null, pending: true as const };
 
@@ -112,7 +118,7 @@ export function spDepositFirstViewSlots(p: SpDepositFirstViewProps): FirstViewSl
   ): { raw: bigint; symbol: string; info: Provenance } | null => {
     const recorded = l[what];
     const symbol = what === "collGain" ? c : S;
-    if (closed || behind) return { raw: recorded, symbol, info: spSumProv(what, c, "detail", dep) };
+    if (closed || behind) return { raw: recorded, symbol, info: summedProv(what) };
     if (!now) return null;
     const since = { burned: now.pendingLoss, yieldGain: now.pendingYield, collGain: now.collSinceTouch }[what];
     return {

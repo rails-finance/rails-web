@@ -5,13 +5,19 @@
 // field meanings are rails-ops reference/liquity-v2-stability-pool-deposits.md.
 // Every helper takes the deployment last, Liquity V2's by default.
 
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import type { SpLiquidationsNote } from "@/lib/shared/market-note";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import type { LiquityV2DepositStretch } from "@/lib/sources/api/liquity-v2-sp";
 import { BASE_CHAIN_ID } from "@/lib/shared/chains";
+import { liquityFamilyTerms } from "@/lib/liquity/ltv";
+import { depositNotes, type DepositNoteKey } from "./receipt-notes";
 import { LIQUITY_V2_SP, SP_DEPLOYMENTS, spPool, type SpDeployment } from "./sp-deployment";
 import type { TxTrove } from "./tx-troves-words";
+
+/** What a deposit's figures are, in the pool's tokens and its deployment's word for a branch. */
+export const depositNotesOf = (dep: SpDeployment, coll: string) =>
+  depositNotes(dep.stable.symbol, coll, liquityFamilyTerms(dep.id).branch);
 
 const via = (dep: SpDeployment) => `GET ${dep.chainApi}`;
 
@@ -60,6 +66,14 @@ const GETTER: Record<
   },
 };
 
+const LIVE_NOTE = {
+  compounded: "now",
+  yieldGain: "yieldToClaim",
+  pendingColl: "collToClaim",
+  stash: "stash",
+  collGain: "collSince",
+} satisfies Record<keyof typeof GETTER, DepositNoteKey>;
+
 /** A pool getter at head. `wallet`: read by the wallet page's route at
  *  that block. */
 export function spLiveProv(
@@ -72,6 +86,7 @@ export function spLiveProv(
   return {
     kind: "chain",
     pclass: "state",
+    words: depositNotesOf(dep, branch)[LIVE_NOTE[what]],
     verify: ask(g.method, dep),
     summary: g.summary(branch, dep.stable.symbol),
     contract: pool(branch, dep),
@@ -92,6 +107,7 @@ export function spPendingLossProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: depositNotesOf(dep, branch).usedSince,
     verify: ask("deposits(depositor) and getCompoundedBoldDeposit(depositor)", dep),
     summary: `${dep.stable.symbol} burned since the last event — the pool's deposits(depositor), the deposit recorded at the last event, less its getCompoundedBoldDeposit(depositor), both at the latest block. The next event writes it as the operation's deposit loss.`,
     contract: pool(branch, dep),
@@ -116,6 +132,7 @@ export function spPoolShareProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: depositNotesOf(dep, branch).share,
     verify: ask("getCompoundedBoldDeposit(depositor) and getTotalBoldDeposits()", dep),
     summary: `Share of the pool — the deposit now over all the ${S} in the ${branch} Stability Pool, both at the stamped block.`,
     contract: pool(branch, dep),
@@ -134,25 +151,39 @@ export function spPoolShareProv(
   };
 }
 
-const SUM: Record<string, (c: string, S: string) => string> = {
-  deposited: (_c, S) =>
+const SUM = {
+  deposited: (_c: string, S: string) =>
     `${S} deposited — the sum of every DepositOperation's positive topUpOrWithdrawal on this deposit.`,
-  withdrawn: (_c, S) =>
+  withdrawn: (_c: string, S: string) =>
     `${S} withdrawn — the sum of every DepositOperation's negative topUpOrWithdrawal on this deposit.`,
-  burned: (_c, S) =>
+  burned: (_c: string, S: string) =>
     `${S} burned at events — the sum of every DepositOperation's depositLossSinceLastOperation: the deposit liquidations used, written at the next event.`,
-  kept: (_c, S) =>
+  kept: (_c: string, S: string) =>
     `Yield kept — the sum of every DepositOperation's yieldGainSinceLastOperation less its yieldGainClaimed: the ${S} yield the events added to the deposit.`,
   recorded: () =>
     "Deposit at the last event — the deposit before each operation, less its loss, plus its top-up or withdrawal and its yield kept, replayed from the first operation: the pool's deposits(depositor) after the last event.",
-  yieldGain: (_c, S) => `${S} yield paid at events — the sum of every DepositOperation's yieldGainSinceLastOperation.`,
-  yieldClaimed: (_c, S) => `${S} yield claimed — the sum of every DepositOperation's yieldGainClaimed.`,
-  collGain: (c) => `${c} paid in at events — the sum of every DepositOperation's ethGainSinceLastOperation.`,
-  collClaimed: (c) =>
+  yieldGain: (_c: string, S: string) =>
+    `${S} yield paid at events — the sum of every DepositOperation's yieldGainSinceLastOperation.`,
+  yieldClaimed: (_c: string, S: string) => `${S} yield claimed — the sum of every DepositOperation's yieldGainClaimed.`,
+  collGain: (c: string) => `${c} paid in at events — the sum of every DepositOperation's ethGainSinceLastOperation.`,
+  collClaimed: (c: string) =>
     `${c} claimed — the sum of every DepositOperation's ethGainClaimed, which includes the stash from earlier events.`,
-  stash: (c) =>
+  stash: (c: string) =>
     `${c} stashed — the ${c} paid in at events less what they sent, replayed from the first operation: the pool's stashedColl(depositor) after the last event.`,
-};
+} satisfies Record<string, (c: string, S: string) => string>;
+
+const SUM_NOTE = {
+  deposited: "deposited",
+  withdrawn: "withdrawn",
+  burned: "usedAtEvents",
+  kept: "kept",
+  recorded: "recorded",
+  yieldGain: "yieldAtEvents",
+  yieldClaimed: "yieldPaidOut",
+  collGain: "collAtEvents",
+  collClaimed: "collPaidOut",
+  stash: "stashRecorded",
+} satisfies Record<keyof typeof SUM, DepositNoteKey>;
 
 /** An index sum: the deposit page reads it from the timeline route, a
  *  listing row from the listing route. */
@@ -165,6 +196,7 @@ export function spSumProv(
   return {
     kind: "derived",
     pclass: "indexed",
+    words: depositNotesOf(dep, branch)[SUM_NOTE[what]],
     summary: SUM[what](branch, dep.stable.symbol),
     contract: pool(branch, dep),
     via:
@@ -198,6 +230,9 @@ export function spLifetimeNowProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: depositNotesOf(dep, branch)[
+      ({ burned: "used", yieldGain: "yieldEarned", collGain: "collEarned" } as const)[what]
+    ],
     verify: ask(SINCE[what], dep),
     summary: `${name} — the sum the deposit's events recorded, plus what the pool's getters give since the last event, at the latest block.`,
     contract: pool(branch, dep),
@@ -217,10 +252,12 @@ export function spTouchProv(
   block: string,
   branch: string,
   dep: SpDeployment = LIQUITY_V2_SP,
+  words?: ReceiptNote,
 ): Provenance {
   return {
     kind: "chain",
     pclass: "emitted",
+    words,
     summary,
     contract: pool(branch, dep),
     source: { block, txHash },
@@ -241,6 +278,7 @@ export function spCompoundProv(
   return {
     kind: "chain-derived",
     pclass: "emitted",
+    words: depositNotesOf(dep, branch)[y ? "yieldAdded" : "collStashed"],
     summary: y
       ? `${dep.stable.symbol} yield added — the DepositOperation's yieldGainSinceLastOperation less its yieldGainClaimed: the yield this event kept in the deposit.`
       : `${branch} stashed — the DepositOperation's ethGainSinceLastOperation less its ethGainClaimed: the ${branch} this event left in the pool for a later claim.`,
@@ -264,6 +302,7 @@ export function spFeedProv(branch: string, stale: boolean, dep: SpDeployment = L
   return {
     kind: "chain",
     pclass: "oracle",
+    words: depositNotesOf(dep, branch)[stale ? "priceStored" : "price"],
     verify: ask(stale ? "lastGoodPrice()" : "fetchPrice()", dep),
     summary: stale
       ? `${branch} in USD — the branch PriceFeed's lastGoodPrice() at the latest block: the price the branch's last operation fetched.`
@@ -308,6 +347,7 @@ export function spLiqProvFor(dep: SpDeployment) {
         `${S} burned — the deposit's compounded ${S} before this liquidation less after it, replayed from the pool's P and scale at this Liquidation log.`,
         at,
         {
+          words: depositNotesOf(dep, b).liquidationUsed,
           formula: "compounded before − compounded after",
           inputs: [
             { label: `compounded before, ${S}`, value: before, kind: "derived", pclass: "indexed" },
@@ -320,10 +360,12 @@ export function spLiqProvFor(dep: SpDeployment) {
         b,
         `${b} gained — the deposit's ${b} gain after this liquidation less before it, replayed from the pool's S at this Liquidation log. The page does not hold the two gains.`,
         at,
+        { words: depositNotesOf(dep, b).liquidationPaid },
       ),
     price: (b: string, at: SpLiqCoords) => ({
       kind: "chain" as const,
       pclass: "emitted" as const,
+      words: depositNotesOf(dep, b).liquidationPrice,
       summary: `${b} block price — the Liquidation log's _price: the ${S} per ${b} the branch liquidated at in this block.`,
       contract: { name: `${dep.name} ${b} TroveManager`, address: spPool(dep, b)?.troveManager ?? "" },
       source: { block: at.block, txHash: at.txHash },
@@ -335,6 +377,7 @@ export function spLiqProvFor(dep: SpDeployment) {
         `${b} gained, in ${S} — the ${b} this liquidation paid the deposit, valued at the liquidation's block price and rounded down to 18 decimals.`,
         at,
         {
+          words: depositNotesOf(dep, b).liquidationValue,
           formula: `${b} gained × _price, rounded down`,
           inputs: [
             { label: `${b} gained`, value: coll, kind: "derived", pclass: "indexed" },
@@ -344,6 +387,7 @@ export function spLiqProvFor(dep: SpDeployment) {
       ),
     net: (b: string, at: SpLiqCoords, value: string, lost: string) =>
       replay(b, `Net, in ${S} — the ${b} gained valued at the liquidation's block price, less the ${S} burned.`, at, {
+        words: depositNotesOf(dep, b).liquidationNet,
         formula: `${b} gained in ${S} − ${S} burned`,
         inputs: [
           { label: `${b} gained, in ${S}`, value, kind: "derived", pclass: "indexed" },
@@ -353,13 +397,22 @@ export function spLiqProvFor(dep: SpDeployment) {
     /** A column's sum over the period: between the two touches, or since the
      *  last touch for the open period. `column` is plural, `one` singular;
      *  `wrote`, the closing touch's block where that touch wrote the same amount. */
-    sum: (b: string, head: string, column: string, one: string, times: number[], open = false, wrote?: string) => {
+    sum: (
+      what: "spanPaid" | "spanValue" | "spanUsed" | "spanNet",
+      b: string,
+      head: string,
+      column: string,
+      one: string,
+      times: number[],
+      open = false,
+      wrote?: string,
+    ) => {
       const count = times.length;
       return replay(
         b,
         `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${count} liquidations' ${column}`} ${open ? "since the last event" : "between the two events"}.${wrote ? ` The event at block ${Number(wrote).toLocaleString("en-US")} wrote the same amount.` : ""}`,
         null,
-        { formula: `Σ ${one}`, inputs: sumRowsOf(times, { of: "liquidations" }) },
+        { words: depositNotesOf(dep, b)[what], formula: `Σ ${one}`, inputs: sumRowsOf(times, { of: "liquidations" }) },
       );
     },
     /** The closing touch's own figures, from its DepositOperation. */
@@ -370,6 +423,7 @@ export function spLiqProvFor(dep: SpDeployment) {
         block,
         b,
         dep,
+        depositNotesOf(dep, b).usedBefore,
       ),
     touchGain: (b: string, txHash: string, block: string) =>
       spTouchProv(
@@ -378,6 +432,7 @@ export function spLiqProvFor(dep: SpDeployment) {
         block,
         b,
         dep,
+        depositNotesOf(dep, b).collIn,
       ),
     /** The open period's end: the newest block the index has read the pool to. */
     servedThru: (b: string, block: string) =>
@@ -391,6 +446,7 @@ export function spLiqProvFor(dep: SpDeployment) {
     depositChange: (b: string, txHash: string, block: string, before: string, after: string) => ({
       kind: "derived" as const,
       pclass: "indexed" as const,
+      words: depositNotesOf(dep, b).depositMoved,
       summary:
         "Deposit change — the deposit after this event less the deposit before it: the yield the event kept less the loss since the last event.",
       formula: "deposit after − deposit before",
@@ -420,7 +476,7 @@ export function spLiquidationsNoteProv(note: SpLiquidationsNote): Provenance {
   const n = note.stretch.liquidations.length;
   const to = note.stretch.to;
   if (n === 0 && to) return P.touchLoss(b, to.tx_hash, to.block_number);
-  return P.sum(b, "Net between the events", `nets in ${S}`, `net in ${S}`, liquidationTimes(note.stretch));
+  return P.sum("spanNet", b, "Net between the events", `nets in ${S}`, `net in ${S}`, liquidationTimes(note.stretch));
 }
 
 /** A Trove the deposit's transaction acted on (ui-jobs 751): the branch

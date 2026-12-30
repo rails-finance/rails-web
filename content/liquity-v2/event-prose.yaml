@@ -968,6 +968,18 @@ trove_words:
     debt after − debt the previous event recorded
   run_sheet_rate_formula: |-
     rate after the last adjustment − rate before the first
+  run_sheet_sum_formula: |-
+    Σ over the rate adjustments
+  run_sheet_sum_of: |-
+    rate adjustments
+  run_sheet_debt_after: |-
+    debt after
+  run_sheet_debt_before: |-
+    debt the previous event recorded
+  run_sheet_rate_after: |-
+    rate after the last adjustment
+  run_sheet_rate_before: |-
+    rate before the first
   run_sheet_face: |-
     , in USD at $1.00 face
   run_sheet_rate_change: |-

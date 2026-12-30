@@ -9,11 +9,12 @@
 // the LQTY issued, each paid out in full, so the side ends at nothing.
 
 import { SHEET_NO_USD, SHEET_WORDS, type EventSheet, type SheetRow } from "@/components/shared/event-sheet";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { formatNumber } from "@/lib/utils/format";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import { big, exactUnits, units } from "@/lib/liquity-v1/sp-math";
+import { V1_DEPOSIT_NOTES as NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { spChangeProv, spReplayedProv, spTouchProv } from "@/lib/liquity-v1/sp-provenance";
 import type { LiquityV1DepositEventRow } from "@/lib/sources/api/liquity-v1-sp";
 
@@ -69,7 +70,8 @@ const figure = (raw: bigint, text: string, symbol: string, address: string, info
 });
 
 export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
-  const log = (summary: string) => spTouchProv(summary, row.tx_hash, row.block_number);
+  const log = (key: keyof typeof TIPS, words: ReceiptNote) =>
+    spTouchProv(said(key), words, row.tx_hash, row.block_number);
   const l = (raw: bigint, text: string, info: Provenance) => figure(raw, text, "LUSD", TOKEN_ADDRESSES.LUSD, info);
   const e = (raw: bigint, text: string, info: Provenance) => figure(raw, text, "ETH", NATIVE, info);
   const q = (raw: bigint, text: string, info: Provenance) => figure(raw, text, "LQTY", TOKEN_ADDRESSES.LQTY, info);
@@ -87,14 +89,14 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
     depositCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: l(last, fmt(last), spReplayedProv(said("depositLast"))),
+      amount: l(last, fmt(last), spReplayedProv(said("depositLast"), NOTES.depositLast)),
       tip: TIPS.depositLast,
     });
     if (burned > ZERO)
       depositCarry.push({
         key: "burned",
         label: "Burned since last event",
-        amount: l(-burned, `−${fmt(burned)}`, log(said("burned"))),
+        amount: l(-burned, `−${fmt(burned)}`, log("burned", NOTES.usedBefore)),
         tip: TIPS.burned,
       });
   }
@@ -119,14 +121,14 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
     gainCarry.push({
       key: "eth",
       label: "ETH paid in since last event",
-      amount: e(eth, `+${fmt(eth)}`, log(said("eth"))),
+      amount: e(eth, `+${fmt(eth)}`, log("eth", NOTES.ethIn)),
       tip: TIPS.eth,
     });
   if (lqty > ZERO)
     gainCarry.push({
       key: "lqty-in",
       label: "LQTY issued to the deposit",
-      amount: q(lqty, `+${fmt(lqty)}`, log(said("lqtyIn"))),
+      amount: q(lqty, `+${fmt(lqty)}`, log("lqtyIn", NOTES.lqtyIn)),
       tip: TIPS.lqtyIn,
     });
   const gainRows: SheetRow[] = [];
@@ -134,14 +136,18 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
     gainRows.push({
       key: "eth-out",
       label: row.operation === "withdrawETHGainToTrove" ? "ETH sent to the Trove" : "ETH sent",
-      amount: e(-eth, `−${fmt(eth)}`, log(said("ethOut"))),
+      amount: e(
+        -eth,
+        `−${fmt(eth)}`,
+        log("ethOut", row.operation === "withdrawETHGainToTrove" ? NOTES.ethToTrove : NOTES.ethOut),
+      ),
       tip: TIPS.ethOut,
     });
   if (lqty > ZERO)
     gainRows.push({
       key: "lqty",
       label: "LQTY paid",
-      amount: q(-lqty, `−${fmt(lqty)}`, log(said("lqty"))),
+      amount: q(-lqty, `−${fmt(lqty)}`, log("lqty", NOTES.lqtyOut)),
       tip: TIPS.lqty,
     });
 
@@ -162,7 +168,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
                 amount: l(
                   before,
                   fmt(before),
-                  spReplayedProv(said("depositBefore"), "deposit at the last event − _LUSDLoss", [
+                  spReplayedProv(said("depositBefore"), NOTES.depositBefore, "deposit at the last event − _LUSDLoss", [
                     { label: "deposit at the last event", value: exactUnits(last), kind: "derived", pclass: "indexed" },
                     { label: "_LUSDLoss", value: exactUnits(burned), kind: "chain", pclass: "emitted" },
                   ]),
@@ -172,7 +178,7 @@ export function spDepositSheet(row: LiquityV1DepositEventRow): EventSheet {
             : undefined,
         rows: depositRows,
         total: SHEET_NO_USD,
-        totalAmount: l(after, fmt(after), log(said("depositTotal"))),
+        totalAmount: l(after, fmt(after), log("depositTotal", NOTES.depositAfter)),
         totalTip: TIPS.depositTotal,
       },
       {

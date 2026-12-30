@@ -10,12 +10,13 @@ import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
 import { txCell } from "@/components/shared/event-tx-cell";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import { big, exactUnits, units } from "@/lib/liquity-v1/staking-math";
+import { V1_STAKE_NOTES as NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { stReplayedProv, stTouchProv } from "@/lib/liquity-v1/staking-provenance";
 import { stEventLabel, stEventSentences } from "@/lib/liquity-v1/staking-event-prose";
 import type { LiquityV1StakeEventRow } from "@/lib/sources/api/liquity-v1-staking";
@@ -55,7 +56,7 @@ export function LiquityV1StakeEventCard({
   /** The timeline's number: the pill links the event's page (P4). */
   eventNumber?: number;
 }) {
-  const coord = (summary: string) => stTouchProv(summary, row.tx_hash, row.block_number);
+  const coord = (summary: string, words?: ReceiptNote) => stTouchProv(summary, words, row.tx_hash, row.block_number);
   const change = big(row.stake_change);
   const lusd = big(row.lusd_gain);
   const eth = big(row.eth_gain);
@@ -102,8 +103,11 @@ export function LiquityV1StakeEventCard({
       // A claim (unstake(0)) emits no StakeChanged: its stake is carried over,
       // as the sheet's total says.
       row.operation === "claim"
-        ? stReplayedProv("Stake after — the stake before this claim, carried over: unstake(0) emits no StakeChanged.")
-        : coord("Stake after — the event's StakeChanged _newStake."),
+        ? stReplayedProv(
+            "Stake after — the stake before this claim, carried over: unstake(0) emits no StakeChanged.",
+            NOTES.stakeAfter,
+          )
+        : coord("Stake after — the event's StakeChanged _newStake.", NOTES.stakeAfter),
     ),
     txCell({
       txHash: row.tx_hash,

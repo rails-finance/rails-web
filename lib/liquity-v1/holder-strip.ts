@@ -19,7 +19,7 @@
 
 import type { HolderKindCount, HolderLeg, HolderStripProps } from "@/components/shared/holder-strip";
 import type { HolderKindPage } from "@/components/shared/holder-kinds";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 import type { LiquityV1DepositRow } from "@/lib/sources/api/liquity-v1-sp";
 import type { LiquityV1StakeRow } from "@/lib/sources/api/liquity-v1-staking";
@@ -27,7 +27,9 @@ import { formatNumber } from "@/lib/utils/format";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL, LIQUITY_V1_ADDRESSES } from "./asset-catalog";
+import { V1_DEPOSIT_NOTES, V1_STAKE_NOTES, V1_WALLET_NOTES } from "./receipt-notes";
 import { big, units } from "./sp-math";
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { kindsLine } from "@/lib/liquity/holder-deposits";
 
 const TROVE_MANAGER = { name: "Liquity V1 TroveManager", address: LIQUITY_V1_ADDRESSES.TROVE_MANAGER };
@@ -64,6 +66,7 @@ function trovesLine(t: { open: number; closed: number; liquidated: number }): st
 
 /** `working`: a sum's formula and its rows, or the rule of a figure read as it is. */
 const legProv = (
+  words: ReceiptNote,
   summary: string,
   via: string,
   contract: Provenance["contract"],
@@ -71,6 +74,7 @@ const legProv = (
 ): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words,
   verify: { kind: "recompute", text: "Add the figure on each open card under this strip." },
   summary,
   contract,
@@ -152,6 +156,7 @@ export function liquityV1HolderStrip(
       tip: LEG_TIP.collateral,
       figure: { amount: coll, tokens: [{ symbol: COLLATERAL_SYMBOL, address: COLLATERAL_ADDRESS }], usd: null },
       prov: legProv(
+        V1_WALLET_NOTES.collateral,
         "All the ETH the wallet's open Troves hold: the sum of each Trove's collateral, from the index. Redistribution gains since each Trove's last event are not in it.",
         `${TROVES_VIA} · Σ collateral over the open rows`,
         TROVE_MANAGER,
@@ -182,8 +187,14 @@ export function liquityV1HolderStrip(
       value: `${formatNumber(debt)} ${DEBT_SYMBOL}`,
       approx: false,
       tip: LEG_TIP.debt,
-      figure: { amount: debt, tokens: [{ symbol: DEBT_SYMBOL }], usd: receipt.usd, usdProv: receipt.prov },
+      figure: {
+        amount: debt,
+        tokens: [{ symbol: DEBT_SYMBOL }],
+        usd: receipt.usd,
+        usdProv: { ...receipt.prov, words: TROVE_NOTES.debtUsd },
+      },
       prov: legProv(
+        V1_WALLET_NOTES.debt,
         "All the LUSD the wallet's open Troves owe: the sum of each Trove's debt, from the index. Liquity V1 charges no interest; redistributed debt since each Trove's last event is not in it.",
         `${TROVES_VIA} · Σ debt over the open rows`,
         TROVE_MANAGER,
@@ -202,6 +213,7 @@ export function liquityV1HolderStrip(
       tip: LEG_TIP.deposit,
       figure: { amount: deposit, tokens: [{ symbol: DEBT_SYMBOL }], usd: null },
       prov: legProv(
+        V1_DEPOSIT_NOTES.recorded,
         "The LUSD the wallet's deposit held at its last deposit, withdrawal or claim, from the index. Liquidations since then burn part of it; the deposit's page reads the pool at the latest block.",
         `${DEPOSIT_VIA} · deposit`,
         POOL,
@@ -220,6 +232,7 @@ export function liquityV1HolderStrip(
       tip: LEG_TIP.stake,
       figure: { amount: stake, tokens: [{ symbol: "LQTY" }], usd: null },
       prov: legProv(
+        V1_STAKE_NOTES.recorded,
         "The LQTY the wallet has staked, from the index: the stake its last event left, which LQTYStaking's stakes(staker) holds until the next.",
         `${STAKE_VIA} · stake`,
         STAKING,

@@ -227,6 +227,7 @@ export const troveInterestToDateProv = (terms: InterestTerms, debtNow: number): 
  *  replay's interest and management fees, event by event. */
 export const troveInterestReplayedProv = (open: boolean, times: Times): Provenance => ({
   ...flow({
+    words: open ? TROVE_NOTES.interestToLastEvent : TROVE_NOTES.interestPaid,
     summary: open
       ? "Interest to the last event — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and management fees up to the trove's last recorded event."
       : "Interest paid — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and management fees over the trove's life.",

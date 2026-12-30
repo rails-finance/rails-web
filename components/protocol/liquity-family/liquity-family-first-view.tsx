@@ -8,6 +8,7 @@
 // (`firstViewFromCard`), so every figure keeps the card's receipt. The map
 // is the position page's Map tab, so the overview draws no map row.
 
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
 import type { ReactNode } from "react";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
@@ -350,6 +351,7 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
 const troveRateProv = (e: LiquityFlowEvent): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: FAMILY_NOTES.lastRate,
   summary: "Last rate. The yearly interest rate the trove's last rate-carrying event recorded.",
   ...(e.block != null ? { block: e.block } : {}),
   ...(e.tx ? { tx: e.tx } : {}),

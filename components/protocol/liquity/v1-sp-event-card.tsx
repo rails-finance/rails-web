@@ -10,12 +10,13 @@ import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
 import { txCell } from "@/components/shared/event-tx-cell";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { NATIVE } from "@/lib/shared/asset-roster";
 import { big, exactUnits, units } from "@/lib/liquity-v1/sp-math";
+import { V1_DEPOSIT_NOTES as NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { spTouchProv } from "@/lib/liquity-v1/sp-provenance";
 import { DEPOSIT_TOUCH_TIP } from "@/lib/liquity-v2/touch-words";
 import { spEventLabel, spEventSentences } from "@/lib/liquity-v1/sp-event-prose";
@@ -56,7 +57,7 @@ export function LiquityV1DepositEventCard({
   /** The timeline's number: the pill links the event's page (P4). */
   eventNumber?: number;
 }) {
-  const coord = (summary: string) => spTouchProv(summary, row.tx_hash, row.block_number);
+  const coord = (summary: string, words?: ReceiptNote) => spTouchProv(summary, words, row.tx_hash, row.block_number);
   const change = big(row.top_up_or_withdrawal);
   const eth = big(row.eth_gain);
   const lqty = big(row.lqty_gain);
@@ -101,7 +102,7 @@ export function LiquityV1DepositEventCard({
       big(row.deposit_after),
       "LUSD",
       TOKEN_ADDRESSES.LUSD,
-      coord("Deposit after — the event's UserDepositChanged _newDeposit."),
+      coord("Deposit after — the event's UserDepositChanged _newDeposit.", NOTES.depositAfter),
     ),
     ...(big(row.deposit_loss) > ZERO
       ? [
@@ -111,7 +112,7 @@ export function LiquityV1DepositEventCard({
             big(row.deposit_loss),
             "LUSD",
             TOKEN_ADDRESSES.LUSD,
-            coord("Burned since last event — the event's ETHGainWithdrawn _LUSDLoss."),
+            coord("Burned since last event — the event's ETHGainWithdrawn _LUSDLoss.", NOTES.usedBefore),
           ),
         ]
       : []),

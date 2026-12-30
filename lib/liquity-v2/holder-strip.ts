@@ -37,6 +37,9 @@ import { TROVE_MANAGER } from "@/lib/liquity/event-provenance";
 import { formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
+import { sumRows } from "@/lib/shared/sum-receipt";
+import { WALLET_NOTES } from "@/lib/liquity-v2/receipt-notes";
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { big, units } from "./sp-math";
 import { depositsLine } from "@/lib/liquity/holder-deposits";
@@ -64,8 +67,11 @@ const tmContract = (collateralType: string) => ({
   address: TROVE_MANAGER[collateralType.toLowerCase()],
 });
 
+/** The rows of a sum over the wallet's open positions. */
+const addedUp = (count: number, of: string) => sumRows({ events: count, of, within: "each as of its last event" });
+
 /** Σ latest stated debt over the wallet's open troves — BOLD, one token. */
-function holderDebtProv(): Provenance {
+function holderDebtProv(openTroves: number): Provenance {
   return {
     kind: "chain",
     pclass: "indexed",
@@ -73,13 +79,12 @@ function holderDebtProv(): Provenance {
       kind: "recompute",
       text: "Add the entire debt of each open Trove the wallet holds — every one of them is on the page under this strip.",
     },
+    words: WALLET_NOTES.debt,
     summary:
       "All the BOLD the wallet's open Troves owe — the sum of each Trove's entire debt (recorded principal plus the interest accrued to its last event), from the index. Every branch borrows the same token, so the sum is a quantity of it. The interest and redistributed debt built up since each Trove's last event are not in it.",
     via: "GET /api/troves?ownerAddress=… · Σ entire debt over the open rows",
     formula: "Σ debt over the wallet's open Troves",
-    inputs: [
-      { label: "debt", kind: "chain", pclass: "indexed", note: "each open Trove's entire debt, from the index" },
-    ],
+    inputs: addedUp(openTroves, "open Troves"),
   };
 }
 
@@ -200,14 +205,17 @@ export function liquityV2HolderStrip(
         amount,
         tokens: [collToken(collateralType)],
         usd: receipt?.usd ?? null,
-        usdProv: receipt?.prov,
+        usdProv: receipt ? { ...receipt.prov, words: WALLET_NOTES.collateralUsd } : undefined,
       },
       prov: {
         kind: "chain",
         pclass: "indexed",
+        words: WALLET_NOTES.collateral,
         summary: `All the ${collateralType} the wallet's open Troves hold — the sum of each Trove's collateral, from the index. The wallet holds on this branch only, so the sum is a quantity of one token and nothing was converted to reach it. Redistribution gains since each Trove's last event are not in it.`,
         contract: tmContract(collateralType),
         via: "GET /api/troves?ownerAddress=… · Σ collateral over the open rows",
+        formula: "Σ collateral over the wallet's open Troves",
+        inputs: addedUp(open.filter((t) => t.collateral.amount > 0).length, "open Troves"),
       },
     });
   } else if (branchLegs.length > 1) {
@@ -240,7 +248,7 @@ export function liquityV2HolderStrip(
         value: formatUsdValue(receipt.usd),
         approx: false,
         tip: LEG_TIP.collateralValued,
-        prov: receipt.prov,
+        prov: { ...receipt.prov, words: WALLET_NOTES.collateralUsd },
         footnote: { text: parts.map((p) => p.text).join(" · "), parts },
         // The icons of the branches the total counts.
         figure: { tokens: usdLegs.map((l) => collToken(l.token)), usd: receipt.usd },
@@ -256,6 +264,7 @@ export function liquityV2HolderStrip(
         prov: {
           kind: "chain",
           pclass: "indexed",
+          words: WALLET_NOTES.collateralUnpriced,
           summary:
             "The wallet's open Troves' collateral, branch by branch — the sum of each Trove's collateral on its branch, from the index. A branch's price is missing, so the branches carry no total in dollars. Redistribution gains since each Trove's last event are not in it.",
           via: "GET /api/troves?ownerAddress=… · Σ collateral over the open rows, per branch",
@@ -287,14 +296,14 @@ export function liquityV2HolderStrip(
       value: `${formatNumber(debt)} BOLD`,
       approx: false,
       tip: LEG_TIP.debt,
-      prov: holderDebtProv(),
+      prov: holderDebtProv(open.length),
       // At its $1 face, as the card's debt line reads it. The icon resolves
       // BOLD by its symbol.
       figure: {
         amount: debt,
         tokens: [{ symbol: "BOLD" }],
         usd: debtReceipt.usd,
-        usdProv: debtReceipt.prov,
+        usdProv: { ...debtReceipt.prov, words: TROVE_NOTES.debtUsd },
       },
     });
   }
@@ -313,10 +322,12 @@ export function liquityV2HolderStrip(
         kind: "chain",
         pclass: "indexed",
         verify: { kind: "recompute", text: "Add the deposit on each open deposit card for this wallet." },
+        words: WALLET_NOTES.deposits,
         summary:
           "Stability Pool deposits — the sum of each open deposit's BOLD at its last deposit, withdrawal or claim, from the index. Every branch's pool takes BOLD, so the sum is a quantity of it. Liquidations since then burn part of it; a deposit's page reads its pool at the latest block.",
         via: "GET /api/liquity-v2/stability-pool?wallet=… · Σ deposit over the open rows",
         formula: "Σ deposit over the wallet's open deposits",
+        inputs: addedUp(depOpen.length, "open deposits"),
       },
     });
   }

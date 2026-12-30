@@ -1,6 +1,7 @@
 // What a Liquity V2 Trove's redemptions came to, a line of the text under its
 // summary, from the replay's figures (lib/liquity/economics.ts).
 
+import { FAMILY_NOTES } from "@/lib/liquity/family-notes";
 import type { ReactNode } from "react";
 import type { TroveEconomics as TroveEconomicsType } from "@/types/api/trove";
 import { formatUsdValue } from "@/components/shared/economics-chart-primitives";
@@ -30,6 +31,7 @@ export function liquityRedemptionOutcome(
   const sum = (n: number, held: DecimalSum | undefined, note: string) => priceOperand(n, held?.digits, { note });
   const realizedPLProv: Provenance = {
     kind: "derived",
+    words: FAMILY_NOTES.redemptionsNet,
     summary:
       "Redemption net outcome — the BOLD debt that redemptions cleared, counted at $1 each, minus the dollar value of the collateral taken from the Trove at Liquity's price for the block of each redemption.",
     via: "added up across the trove's redemptions",
@@ -54,6 +56,7 @@ export function liquityRedemptionOutcome(
   const opportunityPLProv: Provenance | null = currentPrice
     ? {
         kind: "derived",
+        words: FAMILY_NOTES.redemptionsNetNow,
         summary: `Redemption net outcome at ${shutDown ? "the contract's price now" : "the latest block's price"} — the BOLD debt that redemptions cleared, counted at $1 each, minus the collateral taken from the Trove valued at ${shutDown ? "the price the shut-down branch's contracts take, which can differ from the market's" : "Liquity's price at the latest block"}.`,
         via: "added up across the trove's redemptions",
         formula: "debt cleared − collateral lost × current price",
