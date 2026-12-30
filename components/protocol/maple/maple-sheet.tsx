@@ -18,6 +18,7 @@ import {
   assetsDeltaProv,
   claimAfterProv,
   claimBeforeProv,
+  claimLastProv,
   interestSincePrevProv,
   requestCancelSharesProv,
   requestSharesProv,
@@ -179,12 +180,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
     carry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: figure(fmt(before - interest), asset, {
-        kind: "derived",
-        summary: `The claim once the pool's previous event had run. The claim just before this event less the interest since that event.`,
-        via: "claim before − interest since the previous event",
-        formula: "claim before − interest since previous event",
-      }),
+      amount: figure(fmt(before - interest), asset, claimLastProv(coords)),
       tip: TIPS.last,
     });
     carry.push({

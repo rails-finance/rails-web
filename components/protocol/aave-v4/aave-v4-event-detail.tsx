@@ -1,5 +1,6 @@
 "use client";
 
+import { V4_EVENT_NOTES } from "@/lib/aave-v4/receipt-notes";
 import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import Link from "next/link";
 import { shownUsd } from "@/lib/shared/shown-usd";
@@ -20,7 +21,7 @@ import { useTimelineDisplay } from "@/components/shared/timeline-display-context
 import { movedRow, rowName } from "@/lib/aave-v4/hub-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import {
   healthFactorAtBlockProv,
   heldDebtRateProv,
@@ -47,20 +48,23 @@ import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import { BALANCE_WHY, aaveV4PositionOwner, OTHER_POSITION_WHY } from "@/lib/aave-v4/other-owner";
 import { slugifySpoke } from "@/lib/aave-v4/spoke-meta";
 import { aaveV4Label } from "@/lib/aave-v4/event-label";
-import { aaveV4Sheet } from "./aave-v4-event-sheet";
+import { aaveV4Sheet, ltvInputs } from "./aave-v4-event-sheet";
 
 const SNAPSHOT_USD_PROV = usdProv("The after-balance", {
+  words: V4_EVENT_NOTES.heldUsd,
   amountLabel: "balance after event",
   amountKind: "chain",
   amountNote: "event snapshot",
   priceNote: "historic price at this block",
 });
-const RATIO_PROV: Provenance = {
+const ratioProv = (inputs: ProvInput[]): Provenance => ({
   kind: "derived",
+  words: V4_EVENT_NOTES.ratio,
   summary: "Collateral-to-debt ratio at this event. The snapshot collateral USD divided by the snapshot debt USD.",
   via: "collateral USD ÷ debt USD",
   formula: "Σ(collateral × price) ÷ Σ(debt × price)",
-};
+  inputs,
+});
 
 /** A price chip's tip: the feed and the block its row was read at. The ≈
  *  prefix on stablecoin sources distinguishes pinned-$1 from market. */
@@ -206,10 +210,11 @@ function V4PositionRow({
               "Balance after this event",
               detail,
               side,
+              "after",
               { value: rawAfter, shares: chain.sharesAfter, a: chain.a, b: chain.b },
               chain.premiumAfter,
             )
-          : snapshotProv("Balance after this event", { ...detail, raw: rawAfter }, side)
+          : snapshotProv("Balance after this event", { ...detail, raw: rawAfter }, side, "after")
       }
       beforeProv={
         chain
@@ -217,12 +222,13 @@ function V4PositionRow({
               "Balance before this event",
               detail,
               side,
+              "before",
               { value: rawBefore, shares: chain.sharesBefore, a: chain.a, b: chain.b },
               chain.premiumBefore,
             )
-          : snapshotProv("Balance before this event", { ...detail, raw: rawBefore }, side)
+          : snapshotProv("Balance before this event", { ...detail, raw: rawBefore }, side, "before")
       }
-      deltaProv={deltaProv(detail, { before: before ?? "0", after: amount })}
+      deltaProv={deltaProv(detail, side, { before: before ?? "0", after: amount })}
       usd={afterUsd != null ? { value: afterUsd, prov: SNAPSHOT_USD_PROV } : undefined}
       formatAmount={fmtV4Amount}
     />
@@ -586,7 +592,7 @@ export function useAaveV4Cells({
       value: {
         after: {
           text: <span data-ratio="whole">{formatRatio(collRatio * 100, ratioMode, 0)}</span>,
-          info: RATIO_PROV,
+          info: ratioProv(ltvInputs(ctx)),
         },
         afterClass: tone || undefined,
       },

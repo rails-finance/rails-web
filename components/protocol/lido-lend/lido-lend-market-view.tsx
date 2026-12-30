@@ -29,6 +29,7 @@ import {
   lidoLendPositionHref,
 } from "@/lib/lido-lend/deployment";
 import type { LidoLendMarketPage } from "@/lib/lido-lend/page-data";
+import { LIDO_LEND_MARKET_NOTES as N, LIDO_LEND_POSITION_NOTES } from "@/lib/lido-lend/receipt-notes";
 import { controlChangeWords } from "@/lib/lido-lend/rows";
 import { durationWords, timeWords } from "@/lib/lido-lend/words";
 import {
@@ -113,7 +114,15 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
           </p>
           <dl className="divide-y divide-rb-200 dark:divide-rb-800" data-lido-lend-controls="">
             <Row label="Supply cap">
-              <Prov info={controllerStateProv("The supply cap", m, k.block, k.supplyCap.raw)}>
+              <Prov
+                info={controllerStateProv(
+                  "The supply cap",
+                  m,
+                  k.block,
+                  k.supplyCap.raw === "0" ? N.noCap : N.cap,
+                  k.supplyCap.raw,
+                )}
+              >
                 <span>{k.supplyCap.raw === "0" ? "None" : `${n(k.supplyCap.n)} ${L.symbol}`}</span>
               </Prov>{" "}
               <Prov info={changeCountProv("Supply cap changes", "SupplyCapSet", m, k.block, k.capped)}>
@@ -121,7 +130,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               </Prov>
             </Row>
             <Row label="Frozen">
-              <Prov info={controllerStateProv("Whether the market is frozen", m, k.block)}>
+              <Prov info={controllerStateProv("Whether the market is frozen", m, k.block, N.frozen)}>
                 <span>{k.frozen ? "Yes" : "No"}</span>
               </Prov>{" "}
               <Prov info={changeCountProv("Freezes and unfreezes", "FrozenSet", m, k.block, k.capped)}>
@@ -129,7 +138,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               </Prov>
             </Row>
             <Row label="Paused">
-              <Prov info={controllerStateProv("Whether the market is paused, and until when", m, k.block)}>
+              <Prov info={controllerStateProv("Whether the market is paused, and until when", m, k.block, N.paused)}>
                 <span>{k.pausedUntil != null ? `Until ${timeWords(k.pausedUntil)}` : "No"}</span>
               </Prov>{" "}
               <Prov info={changeCountProv("Pauses and resumes", "Paused and Resumed", m, k.block, k.capped)}>
@@ -203,6 +212,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                         shares: vault.lend.supplyShares,
                         totals: vault.totals ?? undefined,
                       },
+                      LIDO_LEND_POSITION_NOTES.suppliedToRead,
                     ),
                     vault.lend.supplied.n,
                     shiftDecimal(vault.lend.supplied.raw, L.decimals),

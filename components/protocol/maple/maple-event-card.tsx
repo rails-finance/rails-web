@@ -62,6 +62,7 @@ export function MapleEventCard({ event, isLast, eventNumber, times }: MapleEvent
     blockNumber: event.blockNumber,
     pool: ctx.pool,
     account: event.wallet,
+    row: ctx,
   };
   const flanked = flankedLegProv(ctx, coords);
   const mag = flanked ? Math.abs(flanked.value) : 0;

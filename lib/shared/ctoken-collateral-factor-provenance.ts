@@ -5,6 +5,7 @@
 // docs use for the market's token, so a receipt never names the other
 // deployment's contracts.
 
+import { COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 
@@ -30,6 +31,7 @@ export function ctokenCollateralFactorProv(
   return stampServerRead(
     {
       kind: "chain",
+      words: COMPTROLLER_POSITION_NOTES.factor,
       pclass: "state",
       verify: src.verify,
       summary: `${sym} collateral factor — the Comptroller's markets entry for the ${sym} market, read at the latest block: the share of an entered supply's oracle value the account may borrow against, and the line it is liquidated at.`,

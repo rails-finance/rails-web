@@ -15,6 +15,7 @@ import {
   STORED_VALUE_WORDS,
   transactionCount,
 } from "@/lib/shared/positions-table-words";
+import { AAVE_TABLE_NOTES } from "@/lib/aave-family/receipt-notes";
 
 const side =
   (raw: "supplyBalanceRaw" | "debtBalanceRaw") =>
@@ -38,6 +39,7 @@ export const AAVE_V3_POSITIONS_TABLE: PositionsTableParts<AaveV3PositionRow> = {
   sides: [
     {
       label: "Supplied",
+      note: AAVE_TABLE_NOTES.supplied,
       word: "supplied",
       empty: "Nothing supplied",
       held: (r) => supplied(r.reserves),
@@ -46,6 +48,7 @@ export const AAVE_V3_POSITIONS_TABLE: PositionsTableParts<AaveV3PositionRow> = {
     },
     {
       label: "Debt",
+      note: AAVE_TABLE_NOTES.debt,
       word: "debt",
       empty: "No debt",
       held: (r) => debt(r.reserves),

@@ -55,7 +55,7 @@ function CustodyLines({ holdings }: { holdings: MapleCustodyHolding[] }) {
           <Prov
             info={
               h.exitValue != null
-                ? stamped(h, custodyValueProv(h.assetSymbol, h.symbol, h.blockNumber, readOf(h)))
+                ? stamped(h, custodyValueProv(h.assetSymbol, h.symbol, h.blockNumber, readOf(h), h))
                 : stamped(h, custodySharesProv(h.symbol, h.blockNumber, readOf(h)))
             }
           >
@@ -77,7 +77,7 @@ function SupplyShareLines({ holdings }: { holdings: MapleCustodyHolding[] }) {
     <div className="flex flex-col gap-1">
       {holdings.map((h) => (
         <div key={h.pool}>
-          <Prov info={stamped(h, custodySupplyShareProv(h.symbol, h.blockNumber, readOf(h)))}>
+          <Prov info={stamped(h, custodySupplyShareProv(h.symbol, h.blockNumber, readOf(h), h))}>
             <span data-prov-exact={`${((h.supplyShare ?? 0) * 100).toFixed(4)}% of ${h.symbol} supply`}>
               {((h.supplyShare ?? 0) * 100).toFixed(2)}%
             </span>

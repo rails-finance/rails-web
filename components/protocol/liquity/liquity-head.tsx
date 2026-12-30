@@ -20,10 +20,13 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { getBatchManagerName } from "@/lib/liquity/batch-managers";
 import { liquityL1Label, liquityT1Words, type LiquityT1Clause } from "@/lib/liquity/event-prose";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
+import { LIQUIDATION_LEFT_WORDS, liquityV2LiquidationSplit } from "@/lib/shared/trove-liquidation";
+import { exactAbs } from "@/lib/utils/format";
 import { zombieTitle } from "@/lib/liquity/trove-page-words";
 import { LIQUITY_MIN_DEBT } from "@/lib/liquity/trove-ops";
 import {
   collChangeProv,
+  liquidationTakenProv,
   debtChangeProv,
   rateAfterProv,
   liquityRedistOnAdjust,
@@ -217,8 +220,19 @@ function titleSpec(
       };
   } else if (op === "liquidate") {
     spec.critical = true;
+    // The surplus is the owner's, stated beside the amounts with its claim.
+    const liq = liquityV2LiquidationSplit(ctx);
     spec.deltas = [
-      ...(hasColl ? [coll({ label: L1_WORDS.liquidated })] : []),
+      ...(hasColl && liq
+        ? [
+            coll({
+              label: liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : L1_WORDS.liquidated,
+              value: -liq.taken,
+              exact: exactAbs(liq.takenExact, liq.taken),
+              prov: liquidationTakenProv(ctx, liq, coords) ?? collCp!.info,
+            }),
+          ]
+        : []),
       ...(hasDebt ? [debt({ label: L1_WORDS.cleared, debtSide: true })] : []),
     ];
     // The collateral the liquidation left over the debt, claimable by the

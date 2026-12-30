@@ -4,10 +4,11 @@
 // shown products. A missing price draws no figure. The debt stays in fxUSD.
 // Pure, so scripts/test/fx-usd-receipt.test.mjs asserts it.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { FX_POOLS, type FxPoolKey } from "./asset-catalog";
+import { FX_EVENT_NOTES, FX_POSITION_NOTES } from "./receipt-notes";
 import { fxBlocksNote, fxPriceNote, type FxLeg } from "./price-notes";
 
 export interface FxUsd {
@@ -36,6 +37,8 @@ export function fxCollateralUsd(o: {
   /** The price's note where the leg alone does not say it (a block that
    *  stores only the min leg). */
   priceNote?: string;
+  /** What it says; an event's words where none are given. */
+  words?: ReceiptNote;
 }): FxUsd | null {
   if (o.colls == null || o.price == null || !(o.price > 0)) return null;
   const sym = FX_POOLS[o.pool].normalizedSymbol;
@@ -43,7 +46,7 @@ export function fxCollateralUsd(o: {
     o.collsBlock != null && o.priceBlock != null && o.collsBlock !== o.priceBlock
       ? fxBlocksNote(o.collsBlock, o.priceBlock)
       : undefined;
-  return holderUsdReceipt({
+  const { prov, usd } = holderUsdReceipt({
     what: o.what,
     legs: [
       {
@@ -60,6 +63,7 @@ export function fxCollateralUsd(o: {
     via: `${sym} × the pool oracle's ${o.leg ? `${o.leg} leg` : "price"}`,
     caveat: both,
   });
+  return { prov: { ...prov, words: o.words ?? FX_EVENT_NOTES.heldUsd }, usd };
 }
 
 /** A position's collateral as the card, the listing, the Explanation and
@@ -81,6 +85,7 @@ export function fxPositionCollUsd(
     amountNote: `the pool's getPosition rawColls, in ${sym}${at}`,
     collsBlock: v.settled.block,
     leg: "anchor",
+    words: FX_POSITION_NOTES.collateralUsd,
     price: anchor.anchor,
     priceBlock: anchor.block,
   });

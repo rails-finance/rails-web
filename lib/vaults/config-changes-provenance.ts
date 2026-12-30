@@ -3,6 +3,7 @@
 // rails-server route it was read from, the log (event, transaction, log
 // index, block) and how far Rails's index of MetaMorpho logs reaches.
 
+import { VAULT_CHANGE_NOTES } from "@/lib/vaults/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import {
@@ -59,6 +60,7 @@ export const configChangeDateProv = (
   coverage: MetaMorphoCoverage,
 ): Provenance => ({
   kind: "chain",
+  words: VAULT_CHANGE_NOTES.date,
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   summary: `Change date — the time of ${chainWord(chainId)} block ${n(c.blockNumber)}, which holds ${logOf(chainId, c)}. Read from ${changesRoute(chainId, vault.address)}; ${reach(chainId, coverage)}.`,
@@ -90,6 +92,16 @@ export const configChangeProv = (
     .join(" ");
   return {
     kind: "chain",
+    words:
+      c.event === "SubmitCap"
+        ? w.waiting?.acceptedBy || w.accepted
+          ? VAULT_CHANGE_NOTES.accepted
+          : VAULT_CHANGE_NOTES.waits
+        : w.accepted
+          ? VAULT_CHANGE_NOTES.accepted
+          : w.previous
+            ? VAULT_CHANGE_NOTES.from
+            : VAULT_CHANGE_NOTES.change,
     pclass: "emitted",
     source: { block: c.blockNumber, txHash: c.txHash },
     summary: `Configuration change — ${logOf(chainId, c)}: ${args}. ${extra ? `${extra} ` : ""}Read from ${changesRoute(chainId, vault.address)}; ${reach(chainId, coverage)}.`,
@@ -108,11 +120,12 @@ export const configChangeCountProv = (
   coverage: MetaMorphoCoverage,
 ): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_CHANGE_NOTES.count,
   pclass: "emitted",
   summary: `Changes in 30 days — ${n(count)} SetCap, SubmitCap, SetSupplyQueue, SetWithdrawQueue, SetCurator, SetGuardian, SetTimelock and OwnershipTransferred logs of the vault from ${formatDate(window.fromTime)} to ${chainWord(chainId)} block ${n(window.block)}, the page's block. Reallocations are left out. Read from ${changesRoute(chainId, vault.address)}; ${reach(chainId, coverage)}.`,
   contract: vault,
   via: "Rails index · MetaMorpho configuration logs, the 30 days to the page's block",
-  formula: "count(logs where block time is within 30 days of the page's block)",
+  rule: "count of these logs in the 30 days to the page's block",
   verify: {
     kind: "recompute",
     text: `To check: list the vault's logs on ${chainMeta(chainId as ChainId).explorerName} for the last 30 days and count these eight events.`,
@@ -138,6 +151,7 @@ const endOf = (chainId: number, role: StewardRunRole, r: MetaMorphoRoleRun) =>
 /** The start of the steward's current run in a vault. */
 export const stewardSinceProv = (address: string, role: StewardRunRole, s: StewardSince): Provenance => ({
   kind: "chain",
+  words: VAULT_CHANGE_NOTES.since,
   pclass: "emitted",
   source: { block: s.run.fromBlock, txHash: s.run.fromTx },
   summary: `${role === "curator" ? "Curator" : "Owner"} since — ${startOf(s.chainId, role, s.run)} made ${address} the vault's ${role}, and no later log has passed the role on. Read from ${rolesRoute(s.chainId, address, role)}; ${reach(s.chainId, s.coverage)}.`,
@@ -152,6 +166,7 @@ export const stewardBeforeProv = (address: string, role: StewardRunRole, b: Stew
   const runs = b.runs.map((r) => `from ${startOf(b.chainId, role, r)} to ${endOf(b.chainId, role, r)}`).join("; ");
   return {
     kind: "chain",
+    words: b.runs.length > 1 ? VAULT_CHANGE_NOTES.beforeMany : VAULT_CHANGE_NOTES.before,
     pclass: "emitted",
     source: { block: until.untilBlock ?? from.fromBlock, txHash: until.untilTx ?? from.fromTx },
     summary: `Ran before — ${address} was the vault's ${role} ${b.runs.length === 1 ? "once" : `${n(b.runs.length)} times`}: ${runs}. Read from ${rolesRoute(b.chainId, address, role)}; ${reach(b.chainId, b.coverage)}.`,
@@ -169,10 +184,11 @@ export const stewardBeforeCountProv = (
   chains: { chainId: number; coverage: MetaMorphoCoverage }[],
 ): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_CHANGE_NOTES.beforeCount,
   pclass: "emitted",
   summary: `Vaults it ran before — ${n(count)} MetaMorpho vaults on ${chains.map((c) => chainWord(c.chainId)).join(" and ")} where every run of ${address} as ${role} has ended, from ${chains.map((c) => rolesRoute(c.chainId, address, role)).join(" and ")}. ${chains.map((c) => `${reach(c.chainId, c.coverage)}.`).join(" ")}`,
   via: `Rails index · MetaMorpho ${ROLE_EVENT[role]} on ${chains.map((c) => chainWord(c.chainId)).join(" and ")}`,
-  formula: "count(vaults where every run has an end)",
+  rule: "count of vaults where every run has an end",
   verify: {
     kind: "recompute",
     text: `To check: list the ${role === "curator" ? "SetCurator" : "OwnershipTransferred"} logs naming ${address} on each chain's explorer, and find the later log that passed the role on in each vault.`,

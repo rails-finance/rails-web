@@ -16,7 +16,7 @@
 // close, earlier days the store's, and the series keeps every round in
 // `rounds` for a chart that draws them.
 
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import type { DailyAnswer } from "@/lib/api/fetch-daily-prices";
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 
@@ -66,6 +66,8 @@ export interface PriceSeries {
    *  family's (a ratio view's, Liquity V1's level, Sky's share price), naming
    *  its source and its line. */
   help?: string;
+  /** The figure's sentence where the shared ones (flow-notes.ts) do not hold. */
+  note?: ReceiptNote;
   /** Places the figure prints to where the card prints a fixed number (Sky's
    *  share price, six; Dolomite's margin ratio, two in percent). */
   digits?: number;
@@ -116,6 +118,8 @@ export interface PriceBand {
   /** The receipt's second sentence: at the live read, and at a point resting
    *  on a block ("{block}", "{day}"); `estimated` for a day in `estimated`. */
   here: { live: string; read: string; estimated?: string };
+  /** What the band is, in words that hold no values. */
+  note: ReceiptNote;
   /** Days whose edges are worked rather than read (LlamaLend's days before
    *  the first read): drawn lighter, their edges dashed. */
   estimated?: number[];
@@ -164,6 +168,8 @@ export interface PriceLevel {
    *  and at a point resting on a block ("{block}", "{day}"). Null on a line
    *  the position's balances do not move, whose `summary` says it all. */
   here?: { live: string; read: string } | null;
+  /** The level's sentence where the shared ones (flow-notes.ts) do not hold. */
+  note?: ReceiptNote;
   /** The formula on the days before a threshold step, where the threshold
    *  moved in the life (Ebisu's MCR): each entry holds for the days before
    *  `untilDay` and after the entry before it; `formula` holds from the last. */

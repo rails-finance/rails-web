@@ -23,6 +23,7 @@ const input = ({ open, now, behind, nowSec }: Opts): TokenFlowsInput => ({
   symbol: "LQTY",
   address: TOKEN_ADDRESSES.LQTY,
   label: "LQTY stake",
+  nouns: { position: "wallet", first: "stake" },
   heldBasis: "the stake after its last event; only the staker's events move it.",
   inflow: "Put in",
   buckets: BUCKETS,

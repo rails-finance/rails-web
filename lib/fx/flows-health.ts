@@ -110,7 +110,13 @@ export const FX_HEALTH_SOURCE: HealthSource = {
       rule: "above the rebalance line the position's tick can be rebalanced",
       summary:
         "Rebalance line — the pool's getRebalanceRatios: from this LTV a keeper can rebalance the position's tick, taking collateral to repay debt.",
+      note: {
+        says: "The LTV past which the position can be rebalanced: some of its collateral is taken to repay debt.",
+      },
       level: {
+        note: {
+          says: "The price of the collateral at which the position could be rebalanced on this day, with everything else unchanged.",
+        },
         formula: "debt ÷ (collateral × rebalance line)",
         summary:
           "Rebalance level — the collateral's price, in fxUSD, at which the position's LTV reaches the pool's rebalance line: the debt divided by the collateral and the line. The pool judges its lines at the oracle's min price.",

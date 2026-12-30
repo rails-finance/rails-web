@@ -45,7 +45,7 @@ import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
-import { peakSince } from "@/lib/aave-family/last-life";
+import { peakSince } from "@/lib/shared/peak-since";
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset, splitSupplied } from "@/lib/shared/main-asset";
 import { HeadingTip } from "@/components/shared/tip-label";

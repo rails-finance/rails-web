@@ -32,7 +32,7 @@ export interface MakerFlowsNoteProps {
 export const makerPhrases = (debtSymbol: string): FlowPhrases => ({
   collIn: [
     [MK.deposited, "deposited {}"],
-    [MK.returned, "put back {} an auction returned"],
+    [MK.returned, "put back {} an auction had credited to the vault"],
     [MK.collMovedIn, "took in {} from another vault"],
   ],
   collOut: [
@@ -117,7 +117,7 @@ export function makerdaoFlowsContent(opts: { debtSym: string; ilk: string; cappe
     intro: `The bars add up every event Maker has recorded for this vault in USD, and the line under them draws what it held and owed at the end of each day.`,
     stepsHeading: "How it's built:",
     steps: [
-      "Collateral: deposited, plus what an auction returned, less withdrawn, less seized in liquidations, each at Maker's oracle price on its day, plus the change in that price since (Market move), is what the vault holds.",
+      "Collateral: deposited, plus what an auction had credited to the vault and the owner put back, less withdrawn, less seized in liquidations, each at Maker's oracle price on its day, plus the change in that price since (Market move), is what the vault holds.",
       `Debt: ${dsym} generated, plus the stability fee, less ${dsym} paid back, less what liquidations cleared, is what the vault owes.`,
     ],
     detailsHeading: "Key concepts:",

@@ -73,6 +73,7 @@ import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
+import { FLUID_VAULT_NOTES } from "@/lib/fluid/receipt-notes";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -325,6 +326,7 @@ export default function FluidPositionView({
         ? {
             kind: "chain",
             pclass: "oracle",
+            words: FLUID_VAULT_NOTES.oraclePrice,
             summary: `${supply} priced in ${borrow}. The price the vault's oracle gives liquidations at this block, which the position's ratio divides by.`,
             contract: { name: "Fluid oracle", address: chain.oracle },
             via: `VaultResolver.positionByNftId(${chain.nftId}) at block ${chain.blockNumber}`,

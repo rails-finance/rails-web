@@ -161,8 +161,8 @@ test("the collateral, debt and redistribution operands print grouped, values unc
   const ratio = ratioAtBlockProv(coords, { coll, debt, priceUsd: 2500, side: "after" });
   assert.equal(inputOf(ratio, "collateral"), "12,345.678901234567890123");
   assert.equal(inputOf(ratio, "debt"), "9,876,543.21");
-  const seized = liqSeizedUsdProv(coords, { amount: `${coll} ETH`, priceUsd: 2500 });
-  assert.equal(inputOf(seized, "collateral"), "12,345.678901234567890123 ETH");
+  const seized = liqSeizedUsdProv(coords, { amount: `${coll} ETH`, priceUsd: 2500, split: false });
+  assert.equal(inputOf(seized, "collateral taken"), "12,345.678901234567890123 ETH");
   const cleared = liqClearedFaceProv(coords, { amount: `${debt} LUSD` });
   assert.equal(inputOf(cleared, "debt cleared"), "9,876,543.21 LUSD");
   // A fork's liquidation legs, as V1's.

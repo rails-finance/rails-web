@@ -191,7 +191,7 @@ test("a line the oracle map leaves out takes its spoke's getReservePrice, its bl
 });
 
 test("a peak row names its price's block and the peak's", () => {
-  const r = aaveV4PeakReceipt("The peak collateral", {
+  const r = aaveV4PeakReceipt("The peak collateral", "supply", {
     block: 24_000_500,
     legs: [
       { symbol: "WETH", amount: 10.1234567, price: 3456.789123, priceBlock: 24_000_100 },
@@ -237,7 +237,7 @@ test("the peak walk: on-chain stored prices, shown products, the blocks named, u
     ],
   );
   assert.equal(r.peakSupply.block, 1002);
-  const receipt = aaveV4PeakReceipt("The peak collateral", r.peakSupply);
+  const receipt = aaveV4PeakReceipt("The peak collateral", "supply", r.peakSupply);
   assert.equal(receipt.usd, r.peakSupplyUsd, "the figure is the receipt's sum");
   assert.equal(rebuild(receipt.prov), r.peakSupplyUsd);
   assert.deepEqual(r.peakSupplyUnpriced, [], "an instant survived");
@@ -251,7 +251,7 @@ test("the peak walk: on-chain stored prices, shown products, the blocks named, u
     receipt.prov.summary,
   );
   assert.equal(r.peakDebt.skipped, undefined, "the debt walk skipped nothing");
-  assert.doesNotMatch(aaveV4PeakReceipt("The peak debt", r.peakDebt).prov.summary, /At least/);
+  assert.doesNotMatch(aaveV4PeakReceipt("The peak debt", "debt", r.peakDebt).prov.summary, /At least/);
 });
 
 test("the peak walk: no instant priced draws no peak and names the reserve", () => {

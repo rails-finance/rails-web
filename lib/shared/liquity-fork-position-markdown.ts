@@ -11,6 +11,7 @@
 import { priceFallText } from "@/lib/shared/price-fall";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { liquidatesAfterShutdown, type BranchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { forkLiquidationSplit } from "@/lib/shared/trove-liquidation";
 import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
 import { claimMarkdownLabel } from "@/lib/shared/liquity-coll-surplus-claim";
 import { isCollSurplusClaimEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -211,9 +212,16 @@ export function liquityForkTroveToMarkdown(args: LiquityForkTroveMarkdownArgs): 
     lines.push(`## Outcome`);
     lines.push("");
     if (view.status === "liquidated") {
+      const split = lastLiq ? forkLiquidationSplit(lastLiq.context.data as LiquityForkEventContextLike) : null;
+      const lastColl =
+        split?.state === "split"
+          ? `seized ${amt(split.taken)} ${coll} of collateral, set ${amt(split.surplus)} ${coll} aside for the owner`
+          : split?.state === "whole"
+            ? `seized its last ${amt(split.taken)} ${coll} of collateral`
+            : `took the last ${amt(Number(lastLiq?.context.data.collBefore) || 0)} ${coll} of collateral out of the Trove (how much was set aside for the owner was not read)`;
       lines.push(
         lastLiq
-          ? `- This Trove life ended in liquidation: the final liquidate event seized its last ${amt(Number(lastLiq.context.data.collBefore) || 0)} ${coll} of collateral and cleared the ${amt(Number(lastLiq.context.data.debtBefore) || 0)} ${debtSymbol} it still owed.`
+          ? `- This Trove life ended in liquidation: the final liquidate event ${lastColl} and cleared the ${amt(Number(lastLiq.context.data.debtBefore) || 0)} ${debtSymbol} it still owed.`
           : `- This Trove life ended in liquidation: the branch seized its remaining collateral and cleared its remaining debt in one whole-Trove seizure.`,
       );
     } else {
@@ -364,12 +372,19 @@ function timelineTable(
       const n = Number(v) || 0;
       return n === 0 ? "—" : `${n > 0 ? "+" : "−"}${amt(Math.abs(n))}`;
     };
-    // A liquidation names both sides, and what of the collateral stayed the owner's.
-    const struck = page != null && d.eventType === "liquidate";
-    const left = struck ? Number(d.liquidation?.collSurplus) || 0 : 0;
-    const taken = !struck ? "" : left > 0 ? ` left the Trove, ${amt(left)} of it the owner's to claim` : " taken";
+    // A liquidation gives what it seized and what it set aside for the owner as two amounts.
+    const struck = d.eventType === "liquidate";
+    const liq = struck ? forkLiquidationSplit(d as LiquityForkEventContextLike) : null;
+    const moved = `${liq ? sign(`-${liq.takenExact}`) : sign(d.collDelta)} ${d.collateralSymbol}`;
+    const collCell = !struck
+      ? moved
+      : liq?.state === "split"
+        ? `${moved} seized, ${sign(`-${liq.surplusExact}`)} set aside for the owner`
+        : liq?.state === "whole"
+          ? `${moved} seized`
+          : `${moved} left the Trove; how much was set aside for the owner was not read`;
     out.push(
-      `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${sign(d.collDelta)} ${d.collateralSymbol}${taken} | ${sign(d.debtDelta)}${struck ? " cleared" : ""} | ${amt(Number(d.debtAfter) || 0)} |${txTail(e)}`,
+      `| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${collCell} | ${sign(d.debtDelta)}${struck ? " cleared" : ""} | ${amt(Number(d.debtAfter) || 0)} |${txTail(e)}`,
     );
   });
   out.push("");

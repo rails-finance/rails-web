@@ -20,7 +20,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText, type SwapFigure } from "@/components/shared/change-swap-value";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import type { LidoLendHeld, LidoLendTimelineRow } from "@/lib/shared/types/event-shape";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { formatExact, formatUnitsExact } from "@/lib/utils/format";
@@ -31,6 +31,7 @@ import { ltvAt, oraclePlaces } from "@/lib/lido-lend/head";
 import type { LidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
 import { vaultAssetsOf, vaultTotalAssets } from "@/lib/lido-lend/vault";
 import { big, units } from "@/lib/lido-lend/view";
+import { LIDO_LEND_EVENT_NOTES as N, lidoLendMovedNote } from "@/lib/lido-lend/receipt-notes";
 import { LIDO_SHEET as W } from "@/lib/lido-lend/words";
 import {
   acrossEventProv,
@@ -112,6 +113,7 @@ function collateralSide({ row, m, coords, label, log }: Args, read: LidoLendAtBl
                   rowInput("collateral after", `${units(after, m.collateral.decimals)} ${sym}`),
                   rowInput("the event's amount", `${units(moved, m.collateral.decimals)} ${sym}`),
                 ],
+                N.heldBefore,
               ),
             ),
             tip: W.tipCollBefore,
@@ -125,7 +127,13 @@ function collateralSide({ row, m, coords, label, log }: Args, read: LidoLendAtBl
               label: taken(row) ? W.seized : label,
               amount: moveOf(m.collateral)(
                 moved,
-                emittedProv(`${sym} moved`, log?.log ?? row.src, log?.field ?? "assets", coords),
+                emittedProv(
+                  `${sym} moved`,
+                  log?.log ?? row.src,
+                  log?.field ?? "assets",
+                  coords,
+                  lidoLendMovedNote(row.src),
+                ),
               ),
               tip: taken(row) ? W.tipSeized : W.tipCollEvent,
             },
@@ -188,7 +196,12 @@ function loanSide(
                 s.before - since,
                 coords.previous && s.side === "debt"
                   ? {
-                      ...debtProv(sym, { ...coords, txHash: undefined, blockNumber: coords.previous.block }, {}),
+                      ...debtProv(
+                        sym,
+                        { ...coords, txHash: undefined, blockNumber: coords.previous.block },
+                        {},
+                        N.owedLast,
+                      ),
                       summary: `${sym} owed at the last event. That row's debt after it, its borrow shares at the market's totals then.`,
                       formula: undefined,
                       inputs: [lastRow()],
@@ -199,6 +212,7 @@ function loanSide(
                       "before this event − interest since the last",
                       coords,
                       [figureRow("before this event", s.before), figureRow("interest since the last", since)],
+                      N.owedLast,
                     ),
               ),
               tip: s.tips.last,
@@ -214,6 +228,7 @@ function loanSide(
                   "before this event − after the last",
                   coords,
                   [figureRow("before this event", s.before), lastRow()],
+                  N.chargedSince,
                 ),
               ),
               tip: s.tips.interest,
@@ -235,6 +250,7 @@ function loanSide(
                   : "floor(shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6))",
                 coords,
                 s.was,
+                s.side === "debt" ? N.owedBefore : N.suppliedBefore,
               ),
             ),
             tip: s.tips.before,
@@ -254,6 +270,7 @@ function loanSide(
                   "after − before",
                   coords,
                   [figureRow("after", s.after), figureRow("before", s.before)],
+                  s.side === "debt" ? N.owedChange : N.suppliedChange,
                 ),
               ),
               tip: s.tips.event,
@@ -330,7 +347,7 @@ function vaultSide({ row, held, m, coords, label, log }: Args, id?: string): She
   };
   const block = Number(row.block_number).toLocaleString("en-US");
   const base = { side: "collateral" as const, name: W.vault, id, carry: [] };
-  const valueOf = (what: string, s: bigint) => {
+  const valueOf = (what: string, s: bigint, words: ReceiptNote) => {
     const abs = s < ZERO ? -s : s;
     const v = vaultAssetsOf(abs, rate);
     const vaultAssets = vaultTotalAssets(rate);
@@ -344,10 +361,11 @@ function vaultSide({ row, held, m, coords, label, log }: Args, id?: string): She
             coords,
             { shares: abs.toString(), vaultAssets: vaultAssets.toString(), vaultSupply: rate.vaultSupply },
             block,
+            words,
           ),
         };
   };
-  const after = shares == null ? null : valueOf("The account's vault shares", shares);
+  const after = shares == null ? null : valueOf("The account's vault shares", shares, N.vaultWorth);
   // A deposit or a withdrawal states its WETH; a share transfer states shares.
   const assets = big(row.vassets) ?? ZERO;
   const moved = big(row.vsh) ?? ZERO;
@@ -355,13 +373,20 @@ function vaultSide({ row, held, m, coords, label, log }: Args, id?: string): She
     assets !== ZERO
       ? {
           raw: assets,
-          info: emittedProv(`${m.loan.symbol} moved`, log?.log ?? row.src, log?.field ?? "assets", coords, {
-            name: m.vault.name,
-            address: m.vault.address,
-          }),
+          info: emittedProv(
+            `${m.loan.symbol} moved`,
+            log?.log ?? row.src,
+            log?.field ?? "assets",
+            coords,
+            N.vaultMoved,
+            {
+              name: m.vault.name,
+              address: m.vault.address,
+            },
+          ),
         }
       : moved !== ZERO
-        ? valueOf("The vault shares this event moved", moved)
+        ? valueOf("The vault shares this event moved", moved, N.vaultSharesMoved)
         : null;
   return {
     ...base,
@@ -450,6 +475,7 @@ function riskPanels(a: Args, read: LidoLendAtBlock | null): SheetPanel[] {
       `${name} after − ${name} before`,
       coords,
       [rowInput(`${name} after`, `${formatExact(a * 100)}%`), rowInput(`${name} before`, `${formatExact(b * 100)}%`)],
+      N.moveAtOnePrice,
     );
   const fall = (l: number) => 1 - l / m.lltv;
   const risk: SheetStat[] = [

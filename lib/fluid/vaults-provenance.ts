@@ -34,6 +34,8 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { FLUID_ADDRESSES } from "@/lib/fluid/asset-catalog";
+import { fluidLimitNote } from "@/lib/fluid/live-provenance";
+import { FLUID_VAULT_NOTES } from "@/lib/fluid/receipt-notes";
 
 const LANE = "live Fluid vault reads (/fluid/vaults)";
 const ROSTER_VIA = `${LANE} · VaultResolver.getAllVaultsAddresses() + getVaultEntireData(vault) @ head`;
@@ -97,6 +99,7 @@ const fluidRosterProv_ = (coords: FluidVaultCoords): Provenance => ({
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute(null, coords),
+  words: FLUID_VAULT_NOTES.vaults,
   summary: `Vaults listed — the VaultResolver's own \`getAllVaultsAddresses()\` roster${atBlock(coords)}, each vault read with \`getVaultEntireData(vault)\`. Fluid keeps no market catalog: the factory mints one vault per pair and the resolver names every one.${coords.skipped ? ` ${coords.skipped} ${coords.skipped === 1 ? "vault" : "vaults"} in the roster ${coords.skipped === 1 ? "is" : "are"} left out because the resolver's read of ${coords.skipped === 1 ? "it" : "them"} reverts at this block.` : ""}`,
   contract: VAULT_RESOLVER_CONTRACT,
   via: ROSTER_VIA,
@@ -120,6 +123,7 @@ const fluidVaultConfigProv_ = (field: FluidConfigField, coords: FluidVaultCoords
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute(`configs.${field}`, coords),
+  words: fluidLimitNote(field),
   summary: `${field} — the vault's governance-set risk line${atBlock(coords)} (\`configs.${field}\`, a 1e4-scaled percent): ${CONFIG_GLOSS[field]}. Each Fluid vault is one (collateral, debt) pair carrying its own three-rung ladder; this is one rung, read straight from the vault's own config.`,
   contract: vaultContract(coords),
   via: `${LANE} · VaultResolver.getAllVaultsAddresses() → getVaultEntireData(vault) · configs.${field} @ head`,
@@ -134,6 +138,7 @@ const fluidOraclePriceProv_ = (coords: FluidVaultCoords): Provenance => ({
   pclass: "oracle",
   source: { block: coords.blockNumber },
   verify: recompute("configs.oraclePriceLiquidate", coords),
+  words: FLUID_VAULT_NOTES.oraclePrice,
   summary: `The ${coords.colSym ?? "collateral"} price in ${coords.debtSym ?? "the debt token"} — the vault's own oracle (each Fluid vault names one), read as \`configs.oraclePriceLiquidate\` through getVaultEntireData${atBlock(coords)}. Fluid oracles price the collateral IN THE DEBT TOKEN; there is no USD feed anywhere in the protocol — this pair price is the exact space the liquidation engine judges in (the liquidate-leg price, the one liquidations use).`,
   contract: { name: "Fluid vault oracle", address: coords.oracle ?? undefined },
   via: `${LANE} · VaultResolver.getAllVaultsAddresses() → getVaultEntireData(vault) · configs.oraclePriceLiquidate @ head`,
@@ -152,6 +157,13 @@ const fluidVaultSizeProv_ = (side: "supply" | "borrow", smartLeg: boolean, coord
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: recompute(`totalSupplyAndBorrow.${field}`, coords),
+    words: smartLeg
+      ? side === "supply"
+        ? FLUID_VAULT_NOTES.collateralShares
+        : FLUID_VAULT_NOTES.debtShares
+      : side === "supply"
+        ? FLUID_VAULT_NOTES.collateral
+        : FLUID_VAULT_NOTES.debt,
     summary: `The vault's total ${side} — \`totalSupplyAndBorrow.${field}\`${atBlock(coords)}, the vault's own aggregate on this leg, scaled by the leg's decimals. In ${unit}. Not a sum over events: the resolver returns the vault's settled total directly.`,
     contract: vaultContract(coords),
     via: `${LANE} · VaultResolver.getAllVaultsAddresses() → getVaultEntireData(vault) · totalSupplyAndBorrow.${field} @ head`,
@@ -168,6 +180,7 @@ const fluidSmartLegProv_ = (side: "supply" | "borrow", coords: FluidVaultCoords)
   return {
     kind: "chain-derived",
     source: { block: coords.blockNumber },
+    words: side === "supply" ? FLUID_VAULT_NOTES.collateralTokens : FLUID_VAULT_NOTES.debtTokens,
     summary: `What the smart ${side} leg's DEX shares are made of${atBlock(coords)} — the leg's total shares (\`totalSupplyAndBorrow.${shareField}\`) resolved through the DexResolver's OWN per-share composition (\`${perField}\`), the vault's pro-rata slice of the pool's reserves. This is the ${side} leg's own reserves, read separately from the debt leg's. Composition, NOT price: pro-rata is Fluid's own redemption mechanic (withdrawPerfect), and no USD is implied — Fluid runs no USD feed.`,
     contract: DEX_RESOLVER_CONTRACT,
     via: `${LANE} · VaultResolver.getAllVaultsAddresses() → getVaultEntireData(vault) × DexResolver.getDexEntireDatas([pool]) @ head`,
@@ -201,6 +214,7 @@ const fluidVaultRateProv_ = (side: "supply" | "borrow", coords: FluidVaultCoords
     pclass: "state",
     source: { block: coords.blockNumber },
     verify: recompute(`exchangePricesAndRates.${field}`, coords),
+    words: side === "supply" ? FLUID_VAULT_NOTES.supplyRate : FLUID_VAULT_NOTES.borrowRate,
     summary: `The vault's current ${side} rate, annual${atBlock(coords)} — the resolver's own rates block (\`exchangePricesAndRates.${field}\`, a 1e2-precision percent): the Liquidity Layer rate with the vault's reward or fee magnifier applied. Rates float with utilization; this is the rate at this block, not a projection.`,
     contract: vaultContract(coords),
     via: `${LANE} · VaultResolver.getAllVaultsAddresses() → getVaultEntireData(vault) · exchangePricesAndRates.${field} @ head`,
@@ -223,6 +237,7 @@ const fluidVaultIdentityProv_ = (vaultType: number, coords: FluidVaultCoords): P
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("constantVariables", coords),
+  words: FLUID_VAULT_NOTES.vault,
   summary: `Fluid vault ${coords.vaultId ?? ""}${coords.pair ? ` (${coords.pair})` : ""} — minted by the VaultFactory, read through the VaultResolver${atBlock(coords)}. Its type (\`constantVariables.vaultType\` ${vaultType}) says which legs hold DEX pool shares: 10000 a plain pair (T1), 20000 smart collateral (T2), 30000 smart debt (T3), 40000 both (T4).`,
   contract: vaultContract(coords),
   via: ROSTER_VIA,
@@ -239,6 +254,7 @@ const fluidVaultPositionsProv_ = (coords: FluidVaultCoords): Provenance => ({
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("vaultState.totalPositions", coords),
+  words: FLUID_VAULT_NOTES.opened,
   summary: `Positions opened in the vault — its \`vaultState.totalPositions\`${atBlock(coords)}: every position NFT the vault has minted, open or closed. A position emptied of collateral and debt stays in the count.`,
   contract: vaultContract(coords),
   via: `${LANE} · getVaultEntireData(vault) · vaultState.totalPositions @ head`,
@@ -249,10 +265,11 @@ const fluidRosterPositionsProv_ = (coords: FluidVaultCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   source: { block: coords.blockNumber },
+  words: FLUID_VAULT_NOTES.openedInAll,
   summary: `Positions opened across the roster — Σ each vault's \`vaultState.totalPositions\`${atBlock(coords)}: every position NFT the vaults have minted, open or closed. Each leg a resolver read; the sum is ours.`,
   contract: VAULT_RESOLVER_CONTRACT,
   via: `${LANE} · Σ vaultState.totalPositions @ head`,
-  formula: "Σ totalPositions over the roster",
+  rule: "the positions opened in each vault, added up",
 });
 
 /** What borrowers can take now — limitsAndAvailability.borrowable. */
@@ -261,20 +278,42 @@ const fluidBorrowableProv_ = (coords: FluidVaultCoords): Provenance => ({
   pclass: "state",
   source: { block: coords.blockNumber },
   verify: recompute("limitsAndAvailability.borrowable", coords),
+  words: FLUID_VAULT_NOTES.available,
   summary: `Available to borrow — the resolver's \`limitsAndAvailability.borrowable\`${atBlock(coords)}, in ${coords.debtSym ?? "the debt token"}: the least of the vault's borrow limit at the Liquidity Layer and the Liquidity Layer's free balance of the token.`,
   contract: VAULT_RESOLVER_CONTRACT,
   via: `${LANE} · getVaultEntireData(vault) · limitsAndAvailability.borrowable @ head`,
 });
 
 /** The vault's aggregate ratio: total borrow ÷ (total supply × liquidate price). */
-const fluidVaultUsedProv_ = (coords: FluidVaultCoords): Provenance => ({
+const fluidVaultUsedProv_ = (
+  of: { borrow: string; supply: string; price: string },
+  coords: FluidVaultCoords,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   source: { block: coords.blockNumber },
+  words: FLUID_VAULT_NOTES.used,
   summary: `Used — the vault's total borrow ÷ (its total supply × the oracle's liquidate price)${atBlock(coords)}: the whole vault's debt as a share of its collateral's value, on the axis the ladder's rungs sit on. It is the vault's aggregate; one position can sit far above it.`,
   contract: vaultContract(coords),
   via: `${LANE} · totalBorrowVault ÷ (totalSupplyVault × configs.oraclePriceLiquidate) @ head`,
-  formula: "totalBorrowVault ÷ (totalSupplyVault × oraclePriceLiquidate)",
+  formula: "total borrow ÷ (total supply × oracle price)",
+  inputs: [
+    {
+      label: "total borrow",
+      value: of.borrow,
+      kind: "chain",
+      pclass: "state",
+      note: "totalSupplyAndBorrow.totalBorrowVault",
+    },
+    {
+      label: "total supply",
+      value: of.supply,
+      kind: "chain",
+      pclass: "state",
+      note: "totalSupplyAndBorrow.totalSupplyVault",
+    },
+    { label: "oracle price", value: of.price, kind: "chain", pclass: "oracle", note: "configs.oraclePriceLiquidate" },
+  ],
 });
 
 export const fluidVaultIdentityProv = stamped(fluidVaultIdentityProv_);
@@ -291,8 +330,9 @@ export const fluidOpenPositionsProv = (readAt: string, readAtText: string): Prov
   kind: "derived",
   pclass: "indexed",
   source: { timestamp: readAt },
+  words: FLUID_VAULT_NOTES.openNow,
   summary: `Open positions across every vault, the ones the positions listing shows — Rails's index of Fluid positions on Ethereum, read ${readAtText}. A position is open while it holds collateral or debt: the server's last resolver read of the position (\`positionByNftId\`) decides where it has one, and the replay of the position's events where it has not.`,
   contract: VAULT_RESOLVER_CONTRACT,
   via: "Rails's server · /api/fluid/positions?status=open&contracts=hide · total",
-  formula: "count of listed positions with collateral > 0 or debt > 0",
+  rule: "one for each listed position that holds collateral or debt",
 });

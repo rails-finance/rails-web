@@ -149,6 +149,7 @@ test("a group's interest counts a transaction once, and its receipt counts trans
 test("a family whose sheets name no transaction keeps its group card", () => {
   const over = (what) => ({
     kind: "chain-derived",
+    words: { says: "This figure for each of these events, added up." },
     summary: `${what} across this group. The total over its 3 events. Opening the group shows each event with its receipt.`,
     formula: "Σ over 3 events",
   });

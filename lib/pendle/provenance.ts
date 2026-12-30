@@ -6,10 +6,29 @@
 // flows and the unrouted moves are Rails' reductions over the router logs
 // (`indexed`); the underlying protocol is a Rails label (`offchain`).
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
-import { PENDLE_CHAIN_ID, PENDLE_ORACLE, PENDLE_ROUTER_STATIC, ROUTER_NAME, symbolOf } from "@/lib/pendle/format";
-import type { PendleMarkSource, PendleMarketTokens, PendleTimelineRow, PendleToken } from "@/lib/pendle/types";
+import {
+  LEG_NAME,
+  PENDLE_CHAIN_ID,
+  PENDLE_ORACLE,
+  PENDLE_ROUTER_STATIC,
+  ROUTER_NAME,
+  assetDecimals,
+  assetSymbol,
+  exact,
+  symbolOf,
+} from "@/lib/pendle/format";
+import { PENDLE_EVENT_NOTES, PENDLE_MARKET_NOTES, PENDLE_POSITION_NOTES } from "@/lib/pendle/receipt-notes";
+import type {
+  PendleBoundary,
+  PendleMarkSource,
+  PendleMarketTokens,
+  PendlePosition,
+  PendleTimelineRow,
+  PendleToken,
+} from "@/lib/pendle/types";
+import { shiftDecimal } from "@/lib/utils/format";
 
 const ROUTER_STATIC = { name: "Pendle RouterStatic", address: PENDLE_ROUTER_STATIC };
 const ORACLE = { name: "PendlePYLpOracle", address: PENDLE_ORACLE };
@@ -33,6 +52,7 @@ export function balanceProv(leg: "PT" | "YT" | "LP", tok: PendleToken, raw: stri
       : `getUserPYInfo(YT, wallet).${leg === "PT" ? "ptBalance" : "ytBalance"}`;
   return {
     kind: "chain",
+    words: PENDLE_POSITION_NOTES.balance,
     pclass: "state",
     summary: `${leg} balance. The ${symbolOf(tok)} this wallet held at block ${n(block)}, read from Pendle's RouterStatic.`,
     contract: ROUTER_STATIC,
@@ -44,7 +64,7 @@ export function balanceProv(leg: "PT" | "YT" | "LP", tok: PendleToken, raw: stri
 }
 
 /** The mark of one leg, in SY per token, and where it came from. */
-export function markProv(
+function markProv(
   leg: "PT" | "YT" | "LP",
   source: PendleMarkSource | null,
   twapSeconds: number,
@@ -72,45 +92,115 @@ export function markProv(
   };
 }
 
-/** A leg's value in the asset: balance × mark × SY.exchangeRate(). */
+const RATE_WORD = "SY exchange rate";
+
+/** A rate between two tokens' smallest units, per whole token, every digit of it. */
+function perToken(raw: string | null, from: number | null, to: number | null): string {
+  if (raw == null || from == null || to == null) return "not read";
+  const places = 18 + to - from;
+  return places >= 0 ? shiftDecimal(raw, places) : raw + "0".repeat(-places);
+}
+
+const stateRow = (label: string, value: string | null, note?: string): ProvInput => ({
+  label,
+  value: value ?? "not read",
+  kind: "chain",
+  pclass: "state",
+  ...(note ? { note } : {}),
+});
+
+/** SY's exchange rate as a row: the asset one SY is worth. */
+const syRateRow = (t: PendleMarketTokens, raw: string | null, block: number): ProvInput => ({
+  ...stateRow(RATE_WORD, perToken(raw, t.sy.decimals, assetDecimals(t)), `exchangeRate() at block ${n(block)}`),
+  contract: { name: symbolOf(t.sy), address: t.sy.address },
+});
+
+/** A leg's rate in SY as a row. */
+const markRow = (leg: "PT" | "YT" | "LP", t: PendleMarketTokens, marks: LegMarks, block: number): ProvInput => {
+  const mark = markProv(leg, marks.source, marks.twapSeconds, block);
+  const raw = leg === "PT" ? marks.ptToSy : leg === "YT" ? marks.ytToSy : marks.lpToSy;
+  const tok = leg === "PT" ? t.pt : leg === "YT" ? t.yt : t.market;
+  return {
+    label: `${leg} mark`,
+    value: perToken(raw, tok.decimals, t.sy.decimals),
+    kind: mark.kind,
+    pclass: mark.pclass,
+    contract: mark.contract,
+    note: mark.via,
+  };
+};
+
+/** The rates a leg's price and value are worked from. */
+export type LegMarks = Pick<
+  PendlePosition["marks"],
+  "source" | "twapSeconds" | "ptToSy" | "ytToSy" | "lpToSy" | "syToAsset"
+>;
+
+/** What a position's values are worked from. */
+export type ValueReads = Pick<PendlePosition, "balances" | "ytInterest" | "value"> & { marks: LegMarks };
+
+/** A leg's value in the asset: balance × mark × the SY's exchange rate. */
 export function valueProv(
   leg: "PT" | "YT" | "LP" | "interest" | "total",
   t: PendleMarketTokens,
   block: number,
   expired: boolean | null,
+  p: ValueReads,
 ): Provenance {
   const asset = symbolOf(t.asset);
-  if (leg === "total")
+  const dec = assetDecimals(t);
+  if (leg === "total") {
+    const v = p.value.asset;
+    const part = (label: string, raw: string | null): ProvInput => ({
+      ...stateRow(label, exact(raw, dec)),
+      kind: "derived",
+    });
     return {
       kind: "derived",
+      words: PENDLE_POSITION_NOTES.total,
       pclass: "state",
-      summary: `Value. The PT, YT and LP legs and the unclaimed yield, each at its mark, in ${asset} at block ${n(block)}.`,
+      summary: `Value. The PT, YT and LP legs and the unclaimed yield, each at its mark, in ${asset} at block ${n(block)}. Unclaimed rewards are not in it.`,
       formula: "PT + YT + LP + unclaimed yield",
+      inputs: [part("PT", v.pt), part("YT", v.yt), part("LP", v.lp), part("unclaimed yield", v.interest)],
       source: { block },
       verify: { kind: "rollup", text: "The sum of the four values on the card." },
     };
+  }
   if (leg === "interest")
     return {
       kind: "derived",
+      words: PENDLE_POSITION_NOTES.interest,
       pclass: "state",
       summary: `Unclaimed yield. The yield this wallet's YT has earned and not claimed, after Pendle's 5% YT fee, in SY from RouterStatic, then in ${asset} at the SY's exchange rate.`,
-      formula: "unclaimedInterest × SY.exchangeRate() ÷ 10¹⁸",
+      formula: `unclaimed interest × ${RATE_WORD}`,
+      inputs: [
+        stateRow("unclaimed interest", exact(p.ytInterest.sy, t.sy.decimals), `in ${symbolOf(t.sy)}`),
+        syRateRow(t, p.marks.syToAsset, block),
+      ],
       contract: ROUTER_STATIC,
       source: { block },
       verify: callCheck("RouterStatic getUserPYInfo(YT, wallet).unclaimedInterest and SY.exchangeRate()", block),
     };
+  const tok = leg === "PT" ? t.pt : leg === "YT" ? t.yt : t.market;
+  const held = stateRow(
+    `${leg} balance`,
+    exact(leg === "PT" ? p.balances.pt : leg === "YT" ? p.balances.yt : p.balances.lp, tok.decimals),
+  );
   if (expired && leg === "PT")
     return {
       kind: "derived",
+      words: PENDLE_POSITION_NOTES.valueMaturedPt,
       pclass: "state",
       summary: `PT value. The market has expired; Rails values each PT at one ${asset}, the most it redeems for by Pendle's docs.`,
       formula: "PT balance × 1",
+      inputs: [held],
       source: { block },
       verify: callCheck("market.isExpired()", block),
     };
   if (expired && leg === "YT")
     return {
       kind: "derived",
+      words: PENDLE_POSITION_NOTES.valueMaturedYt,
       pclass: "state",
       summary: "YT value. The market has expired, so YT is worth nothing; any unclaimed yield stays claimable.",
       formula: "0",
@@ -119,9 +209,11 @@ export function valueProv(
     };
   return {
     kind: "derived",
+    words: PENDLE_POSITION_NOTES.value,
     pclass: "state",
     summary: `${leg} value. The ${leg} balance at its mark in SY, then in ${asset} at the SY's exchange rate, at block ${n(block)}.`,
-    formula: `${leg} balance × ${leg.toLowerCase()}ToSy ÷ 10¹⁸ × SY.exchangeRate() ÷ 10¹⁸`,
+    formula: `${leg} balance × ${leg} mark × ${RATE_WORD}`,
+    inputs: [held, markRow(leg, t, p.marks, block), syRateRow(t, p.marks.syToAsset, block)],
     source: { block },
     verify: {
       kind: "recompute",
@@ -149,11 +241,10 @@ export function syZeroProv(
           : `${what} value. The ${what} balance`;
   return {
     kind: "derived",
+    words: PENDLE_POSITION_NOTES.syZero,
     pclass: "state",
     summary: `${head}, in ${asset}: 0. ${sy}'s exchangeRate() reads 0 at block ${n(block)}, and every PT, YT and LP is priced in SY, so each is worth 0 ${asset} whatever its rate in SY.`,
-    formula: what.endsWith("price")
-      ? "rate in SY × SY.exchangeRate() ÷ 10¹⁸ = 0"
-      : "SY amount × SY.exchangeRate() ÷ 10¹⁸ = 0",
+    rule: `0 whatever the amount in SY, since ${sy}'s exchangeRate() reads 0`,
     inputs: [
       {
         label: "SY.exchangeRate()",
@@ -175,10 +266,19 @@ export function syZeroProv(
 export function impliedApyProv(market: string, block: number, lnRate: string | null): Provenance {
   return {
     kind: "derived",
+    words: PENDLE_MARKET_NOTES.impliedApy,
     pclass: "state",
     summary: `Implied APY. Pendle's docs: the market consensus of the future APY of an asset. Here, e to the power of its last stored ln implied rate, less one, at block ${n(block)}.`,
     formula: "e^(lastLnImpliedRate ÷ 10¹⁸) − 1",
-    inputs: lnRate ? [{ label: "lastLnImpliedRate", value: lnRate, kind: "chain", pclass: "state" }] : undefined,
+    inputs: [
+      {
+        label: "lastLnImpliedRate",
+        value: lnRate ?? undefined,
+        kind: "chain",
+        pclass: "state",
+        ...(lnRate ? {} : { note: "not in this page's answer, which gives the APY worked out from it" }),
+      },
+    ],
     contract: { name: "Pendle market", address: market },
     source: { block },
     verify: callCheck(`the market's readState(router).lastLnImpliedRate`, block),
@@ -186,12 +286,26 @@ export function impliedApyProv(market: string, block: number, lnRate: string | n
 }
 
 /** The PT-weighted fixed APY over the wallet's PT buys through the routers. */
-export function entryApyProv(buys: number, unpriced: number): Provenance {
+export function entryApyProv(
+  { buys, unpriced, ptBought, assetPaid }: PendlePosition["apy"]["entry"],
+  t: PendleMarketTokens,
+): Provenance {
   return {
     kind: "derived",
+    words: unpriced ? PENDLE_POSITION_NOTES.fixedApyShort : PENDLE_POSITION_NOTES.fixedApy,
     pclass: "indexed",
     summary: `Effective Fixed APY. Each PT buy this wallet paid for through a Pendle router, priced at the asset it paid and the time left to maturity, weighted by the PT it bought: ${buys} ${buys === 1 ? "buy" : "buys"}${unpriced ? `, ${unpriced} without a price` : ""}.`,
-    formula: "Σ (PT ÷ asset paid)^(year ÷ time to expiry) − 1, weighted by PT",
+    rule: "each buy's (PT ÷ asset paid)^(year ÷ time to expiry) − 1, averaged with the PT bought as the weight",
+    inputs: [
+      { label: "PT bought", value: exact(ptBought, t.pt.decimals) ?? "not read", kind: "chain", pclass: "emitted" },
+      {
+        label: "asset paid",
+        value: exact(assetPaid, assetDecimals(t)) ?? "not read",
+        kind: "derived",
+        pclass: "indexed",
+        note: `in ${assetSymbol(t)}, over the buys with a price`,
+      },
+    ],
     verify: { kind: "rollup", text: "The buys are the Buy PT rows of the timeline below, each with its rate." },
   };
 }
@@ -208,6 +322,7 @@ export function rewardProv(
     side === "YT" ? "getUserPYInfo(YT, wallet).unclaimedRewards" : "getUserMarketInfo(market, wallet).unclaimedRewards";
   return {
     kind: "chain",
+    words: PENDLE_POSITION_NOTES.reward,
     pclass: "state",
     summary: `Unclaimed ${symbol}. The ${symbol} rewards this wallet's ${side} has accrued and not claimed, at block ${n(block)}.`,
     contract: ROUTER_STATIC,
@@ -223,6 +338,7 @@ export function rewardProv(
 export function pageBlockProv(block: number): Provenance {
   return {
     kind: "chain",
+    words: PENDLE_MARKET_NOTES.block,
     pclass: "state",
     summary: `Block — every figure on this page is read at block ${n(block)}, the newest block Rails had read when the page loaded.`,
     contract: ROUTER_STATIC,
@@ -235,6 +351,7 @@ export function pageBlockProv(block: number): Provenance {
 export function lpSplitProv(block: number): Provenance {
   return {
     kind: "chain",
+    words: PENDLE_POSITION_NOTES.lpSplit,
     pclass: "state",
     summary: `LP split. The pool's PT and SY in proportion to this wallet's LP, at block ${n(block)}.`,
     contract: ROUTER_STATIC,
@@ -248,6 +365,7 @@ export function lpSplitProv(block: number): Provenance {
 export function maturityProv(market: string, expiry: number, block: number): Provenance {
   return {
     kind: "chain",
+    words: PENDLE_MARKET_NOTES.maturity,
     pclass: "state",
     summary: `Maturity. The market's expiry, unix ${expiry}, and whether it had passed at block ${n(block)}.`,
     contract: { name: "Pendle market", address: market },
@@ -258,9 +376,10 @@ export function maturityProv(market: string, expiry: number, block: number): Pro
 }
 
 /** A lifetime total over the wallet's router events in one market. */
-export function flowProv(what: string, events: number): Provenance {
+export function flowProv(what: string, events: number, inAsset = false): Provenance {
   return {
     kind: "derived",
+    words: inAsset ? PENDLE_POSITION_NOTES.flowInAsset : PENDLE_POSITION_NOTES.flow,
     pclass: "indexed",
     summary: `${what}. Summed over this wallet's ${events} router ${events === 1 ? "event" : "events"} in the market, from the router logs Rails holds.`,
     verify: { kind: "rollup", text: "The sum of the legs on the timeline's rows for this market." },
@@ -268,12 +387,25 @@ export function flowProv(what: string, events: number): Provenance {
 }
 
 /** A move the router logs do not explain: the balance against the router net. */
-export function boundaryProv(leg: "PT" | "YT" | "LP", block: number): Provenance {
+export function boundaryProv(b: PendleBoundary, decimals: number | null): Provenance {
+  const leg = LEG_NAME[b.leg];
+  const block = b.block;
   return {
     kind: "derived",
+    words: PENDLE_POSITION_NOTES.outsideRouters,
     pclass: "indexed",
     summary: `Moved outside the routers. The ${leg} balance at block ${n(block)} less what this wallet received and paid through Pendle's routers.`,
-    formula: `${leg} balance − (${leg} received − ${leg} paid through routers)`,
+    formula: `${leg} balance − net through the routers`,
+    inputs: [
+      stateRow(`${leg} balance`, exact(b.balance, decimals)),
+      {
+        label: "net through the routers",
+        value: exact(b.routerNet, decimals) ?? "not read",
+        kind: "derived",
+        pclass: "indexed",
+        note: `${leg} received less ${leg} paid`,
+      },
+    ],
     verify: { kind: "rollup", text: "The balance on the position card less the router legs on the timeline." },
   };
 }
@@ -288,6 +420,7 @@ export function legProv(
   const abs = raw.startsWith("-") ? raw.slice(1) : raw;
   return {
     kind: "chain",
+    words: PENDLE_EVENT_NOTES.leg,
     pclass: "emitted",
     summary: `${symbolOf(tok)} moved. The amount of ${symbolOf(tok)} this ${row.event} log records for the wallet's side.`,
     contract: { name: r.name, address: r.address },
@@ -306,15 +439,22 @@ export function legProv(
 }
 
 /** An event's asset value: its SY side at SY.exchangeRate() at the event's block. */
-export function eventAssetProv(row: PendleTimelineRow, asset: string): Provenance {
+export function eventAssetProv(row: PendleTimelineRow, t: PendleMarketTokens): Provenance {
+  const asset = assetSymbol(t);
   return {
     kind: "derived",
+    words: PENDLE_EVENT_NOTES.inAsset,
     pclass: "state",
     summary: `Value in ${asset}. The SY side of this event at the SY's exchange rate at block ${n(row.block)}.`,
-    formula: "SY equivalent × SY.exchangeRate() ÷ 10¹⁸",
+    formula: `SY equivalent × ${RATE_WORD}`,
     inputs: [
-      { label: "SY equivalent", value: row.syEquivalent ?? undefined, kind: "chain", pclass: "emitted" },
-      { label: "SY.exchangeRate()", value: row.syToAsset ?? undefined, kind: "chain", pclass: "state" },
+      {
+        label: "SY equivalent",
+        value: exact(row.syEquivalent?.replace(/^-/, ""), t.sy.decimals) ?? "not read",
+        kind: "chain",
+        pclass: "emitted",
+      },
+      syRateRow(t, row.syToAsset, row.block),
     ],
     source: { block: row.block, txHash: row.txHash },
     verify: callCheck("SY.exchangeRate()", row.block),
@@ -322,13 +462,36 @@ export function eventAssetProv(row: PendleTimelineRow, asset: string): Provenanc
 }
 
 /** The trade's implied APY: Pendle's effectiveImpliedApy from the PT and the asset. */
-export function tradeApyProv(row: PendleTimelineRow): Provenance {
+export function tradeApyProv(row: PendleTimelineRow, t: PendleMarketTokens): Provenance {
+  const pt = row.legs.find((l) => l.leg === "pt")?.amount;
   return {
     kind: "derived",
+    words: PENDLE_EVENT_NOTES.tradeApy,
     pclass: "emitted",
     summary:
       "Effective Fixed APY of the trade. The PT per asset of this trade, raised to a year over the time left to maturity, less one.",
     formula: "(PT ÷ asset)^(year ÷ time to expiry) − 1",
+    inputs: [
+      {
+        label: "PT",
+        value: exact(pt?.replace(/^-/, ""), t.pt.decimals) ?? "not read",
+        kind: "chain",
+        pclass: "emitted",
+      },
+      {
+        label: "asset",
+        value: exact(row.asset?.replace(/^-/, ""), assetDecimals(t)) ?? "not read",
+        kind: "derived",
+        note: `in ${assetSymbol(t)}`,
+      },
+      { label: "year", value: "31,536,000 seconds", kind: "derived" },
+      {
+        label: "time to expiry",
+        value: `${n(t.expiry - row.timestamp)} seconds`,
+        kind: "derived",
+        note: "the market's expiry less this event's time",
+      },
+    ],
     source: { block: row.block, txHash: row.txHash },
     verify: {
       kind: "recompute",
@@ -341,6 +504,7 @@ export function tradeApyProv(row: PendleTimelineRow): Provenance {
 export function underlyingProv(label: string, yieldToken: PendleToken): Provenance {
   return {
     kind: "offchain",
+    words: PENDLE_MARKET_NOTES.underlying,
     pclass: "offchain",
     summary: `Underlying protocol. ${label} is Rails' label for the issuer of ${symbolOf(yieldToken)}, the token this market's SY wraps (SY.yieldToken()); the chain does not name the protocol.`,
     verify: { kind: "none", text: "A Rails label: nothing on chain to check it against." },
@@ -348,12 +512,25 @@ export function underlyingProv(label: string, yieldToken: PendleToken): Provenan
 }
 
 /** The market's pool in the asset: its SY plus its PT at the PT mark. */
-export function tvlProv(market: string, block: number): Provenance {
+export function tvlProv(
+  t: PendleMarketTokens,
+  block: number,
+  r: { tvlSy: string | null; syToAsset: string | null },
+): Provenance {
+  const market = t.market.address;
   return {
     kind: "derived",
+    words: PENDLE_MARKET_NOTES.liquidity,
     pclass: "state",
     summary: `Liquidity. The market's SY plus its PT at the PT's rate in SY, then in the asset at the SY's exchange rate, at block ${n(block)}.`,
-    formula: "(totalSy + totalPt × ptToSy ÷ 10¹⁸) × SY.exchangeRate() ÷ 10¹⁸",
+    formula: `pool in SY × ${RATE_WORD}`,
+    inputs: [
+      {
+        ...stateRow("pool in SY", exact(r.tvlSy, t.sy.decimals), "totalSy + totalPt × the PT's rate in SY"),
+        kind: "derived",
+      },
+      syRateRow(t, r.syToAsset, block),
+    ],
     contract: { name: "Pendle market", address: market },
     source: { block },
     verify: callCheck("the market's readState(router) and the SY's exchangeRate()", block),
@@ -370,6 +547,7 @@ export function poolStateProv(
     what === "LP supply" ? "totalSupply()" : `readState(router).${what === "PT in the pool" ? "totalPt" : "totalSy"}`;
   return {
     kind: "chain",
+    words: what === "LP supply" ? PENDLE_MARKET_NOTES.lpSupply : PENDLE_MARKET_NOTES.inPool,
     pclass: "state",
     summary: `${what}. The market's ${fn} at block ${n(block)}.`,
     contract: { name: "Pendle market", address: market },
@@ -395,6 +573,7 @@ export function marketTokenProv(
           : `market.readTokens() → ${role}`;
   return {
     kind: "chain",
+    words: PENDLE_MARKET_NOTES.token,
     pclass: "state",
     summary: `${role}. ${symbolOf(tok)}, contract ${tok.address}, named by ${via}.`,
     contract: { name: "Pendle market", address: market },
@@ -418,6 +597,7 @@ export function rosterCountProv(which: "all" | "active" | "matured", count: numb
         : `Matured markets. The ${n(count)} markets whose isExpired() read true at block ${n(block)}, or did not answer.`;
   return {
     kind: "derived",
+    words: which === "all" ? PENDLE_MARKET_NOTES.listed : PENDLE_MARKET_NOTES[which],
     pclass: which === "all" ? "indexed" : "state",
     summary: what,
     source: { block },
@@ -428,12 +608,13 @@ export function rosterCountProv(which: "all" | "active" | "matured", count: numb
 /** A token's price in the asset: its mark in SY times the SY's exchange rate. */
 export function priceProv(
   leg: "PT" | "YT" | "LP",
-  source: PendleMarkSource | null,
-  twapSeconds: number,
+  marks: LegMarks,
+  t: PendleMarketTokens,
   block: number,
-  asset: string,
   expired: boolean,
 ): Provenance {
+  const { source, twapSeconds } = marks;
+  const asset = assetSymbol(t);
   if (expired && leg !== "LP")
     return {
       kind: "derived",
@@ -442,6 +623,7 @@ export function priceProv(
         leg === "PT"
           ? `PT price. The market has matured; Rails prices each PT at one ${asset}, the most it redeems for by Pendle's docs.`
           : "YT price. The market has matured, so YT is worth nothing.",
+      words: leg === "PT" ? PENDLE_MARKET_NOTES.priceMaturedPt : PENDLE_MARKET_NOTES.priceMaturedYt,
       formula: leg === "PT" ? "1" : "0",
       source: { block },
       verify: callCheck("market.isExpired()", block),
@@ -449,19 +631,11 @@ export function priceProv(
   const mark = markProv(leg, source, twapSeconds, block);
   return {
     kind: "derived",
+    words: source === "oracle-twap" ? PENDLE_MARKET_NOTES.priceAverage : PENDLE_MARKET_NOTES.price,
     pclass: source === "oracle-twap" ? "oracle" : "state",
     summary: `${leg} price. What one ${leg} is worth in ${asset}: its mark in SY ${source === "oracle-twap" ? `(Pendle's oracle, a ${twapSeconds / 60}-minute average)` : "(RouterStatic's spot rate)"}, times the SY's exchange rate, at block ${n(block)}.`,
-    formula: `${leg.toLowerCase()}ToSy × SY.exchangeRate() ÷ 10¹⁸`,
-    inputs: [
-      {
-        label: `${leg} mark`,
-        kind: "chain",
-        pclass: mark.pclass,
-        contract: mark.contract,
-        note: mark.via,
-      },
-      { label: "SY.exchangeRate()", kind: "chain", pclass: "state" },
-    ],
+    formula: `${leg} mark × ${RATE_WORD}`,
+    inputs: [markRow(leg, t, marks, block), syRateRow(t, marks.syToAsset, block)],
     contract: mark.contract,
     source: { block },
     verify: callCheck(`${mark.contract?.name ?? "the oracle"} ${mark.via} and the SY's exchangeRate()`, block),
@@ -472,6 +646,7 @@ export function priceProv(
 export function syRateProv(sy: PendleToken, block: number, asset: string): Provenance {
   return {
     kind: "chain",
+    words: PENDLE_MARKET_NOTES.syRate,
     pclass: "state",
     summary: `SY exchange rate. What one ${symbolOf(sy)} is worth in ${asset}: the SY's exchangeRate() at block ${n(block)}.`,
     contract: { name: symbolOf(sy), address: sy.address },
@@ -485,6 +660,7 @@ export function syRateProv(sy: PendleToken, block: number, asset: string): Prove
 export function marketEventsProv(events: number): Provenance {
   return {
     kind: "derived",
+    words: PENDLE_MARKET_NOTES.events,
     pclass: "indexed",
     summary: `Router events. The ${n(events)} ${events === 1 ? "event" : "events"} Pendle's routers have logged on this market, from the router logs Rails holds.`,
     verify: { kind: "rollup", text: "The rows below, read 50 at a time." },

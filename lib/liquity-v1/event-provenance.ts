@@ -26,7 +26,7 @@ import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { priceCell } from "@/lib/shared/sheet-usd-rows";
 import { faceRows, faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
-import type { LiquityV1Draw, LiquityV1RedemptionSplit } from "./event-figures";
+import type { LiquityV1Draw, LiquityV1LiquidationSplit, LiquityV1RedemptionSplit } from "./event-figures";
 
 const TROVE_MANAGER = { name: "Liquity V1 TroveManager", address: LIQUITY_V1_ADDRESSES.TROVE_MANAGER };
 
@@ -197,13 +197,14 @@ export const debtBeforeProv = (coords: LiquityV1Coords): Provenance => ({
 
 // ── Liquidation forensics (the valued legs) ──────────────────────────────────
 //
-// V1 liquidates the WHOLE trove: all collateral seized (to the Stability Pool
-// or redistributed), all debt cleared. The ETH leg is valued at the protocol's
+// V1 liquidates the whole Trove: all its debt cleared, and its collateral seized
+// (to the Stability Pool or redistributed) but for the surplus a capped Recovery
+// Mode liquidation sets aside for the owner (`liquidationSplit`). The ETH leg is valued at the protocol's
 // own PriceFeed.lastGoodPrice captured at the event's block (mig 110) — the
 // figure liquidate() itself read via fetchPrice() before acting. The LUSD leg
 // needs no price: the protocol's own ICR math counts debt at $1 redemption
 // face value (the convention of the Lifetime flows panel). The premium
-// (seized ÷ cleared − 1 = the trove's ICR at fire − 1) is what the Stability
+// (seized ÷ cleared − 1) is what the Stability
 // Pool depositors — or, in a redistribution, the surviving troves — realized.
 
 /** The protocol's own ETH:USD at the event's block. */
@@ -231,18 +232,75 @@ export const atBlockPriceProv = (coords: LiquityV1Coords, priceUsd: number): Pro
   ],
 });
 
-/** The seized-collateral leg — the whole trove's ETH × the at-block price. */
-export const liqSeizedUsdProv = (coords: LiquityV1Coords, vals: { amount: string; priceUsd: number }): Provenance => ({
+/** The ETH a liquidation took, or the ETH that left the Trove where its surplus was not read
+ *  (`liquidationSplit`). */
+export const liqTakenProv = (
+  coords: LiquityV1Coords,
+  ctx: LiquityV1Context,
+  split: LiquityV1LiquidationSplit,
+): Provenance => {
+  const moved = collDeltaProv(coords, { after: ctx.collAfter, before: ctx.collBefore });
+  if (split.state === "whole") return { ...moved, words: V1_EVENT_NOTES.liquidationTakenWhole };
+  if (split.state === "unread") return { ...moved, words: V1_EVENT_NOTES.liquidationLeftUnread };
+  return {
+    kind: "chain-derived",
+    pclass: split.from === "pool" ? "state" : "emitted",
+    words: V1_EVENT_NOTES.liquidationTaken,
+    verify: txVerify(coords),
+    summary:
+      "ETH the liquidation took — the Trove's collateral less the ETH this transaction set aside for the owner in the CollSurplusPool.",
+    formula: "collateral − surplus",
+    inputs: [
+      { label: "collateral", value: opVal(ctx.collBefore), kind: "chain", note: "before" },
+      { label: "surplus", value: opVal(split.surplusExact), kind: "chain" },
+      ...eventInputs(coords),
+    ],
+  };
+};
+
+/** The ETH a liquidation set aside for the owner, by where it was read. */
+export const liqSurplusProv = (
+  coords: LiquityV1Coords,
+  from: LiquityV1LiquidationSplit["from"],
+  route?: { trovesInTx: number; share: "trove" | "transaction" } | null,
+): Provenance =>
+  from === "pool"
+    ? {
+        kind: "chain",
+        pclass: "state",
+        words: V1_EVENT_NOTES.leftAfterLiquidation,
+        verify: txVerify(coords),
+        summary:
+          "Surplus to the owner — the ETH this transaction credited the owner in the CollSurplusPool. The owner claims it through BorrowerOperations.claimCollateral().",
+        contract: COLL_SURPLUS_POOL,
+        via: "the transaction's CollBalanceUpdated log for the owner, less the pool's balance for them the block before · ÷10^18",
+        inputs: eventInputs(coords),
+      }
+    : liqRouteProv(coords, "surplus", route ?? undefined);
+
+/** The seized-collateral leg — the ETH the liquidation took × the at-block price. `split`: part of the Trove's
+ *  ETH was set aside for the owner. */
+export const liqSeizedUsdProv = (
+  coords: LiquityV1Coords,
+  vals: { amount: string; priceUsd: number; split: boolean },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  words: V1_EVENT_NOTES.collateralUsd,
-  formula: "collateral × price at block",
+  words: V1_EVENT_NOTES.seizedUsd,
+  formula: "collateral taken × price at block",
   verify: txVerify(coords),
-  summary: `What the seized collateral was worth when the trove was liquidated — the trove's entire ETH (the previous TroveUpdated's emitted balance; V1 liquidates whole troves) times the protocol's own PriceFeed price at the event's block. Both factors are chain values pinned to this block.`,
+  summary: vals.split
+    ? "What the seized collateral was worth when the Trove was liquidated — the Trove's ETH less the ETH set aside for the owner in the CollSurplusPool, times Liquity's PriceFeed price at the event's block."
+    : "What the seized collateral was worth when the Trove was liquidated — the Trove's entire ETH (the previous TroveUpdated's emitted balance) times Liquity's PriceFeed price at the event's block.",
   contract: TROVE_MANAGER,
-  via: "collateral × lastGoodPrice at block",
+  via: "collateral taken × lastGoodPrice at block",
   inputs: [
-    { label: "collateral", value: groupDigits(vals.amount), kind: "chain", note: "the trove's ETH entering the event" },
+    {
+      label: "collateral taken",
+      value: groupDigits(vals.amount),
+      kind: vals.split ? "chain-derived" : "chain",
+      note: vals.split ? "the Trove's ETH less the surplus" : "the Trove's ETH entering the event",
+    },
     {
       label: "price at block",
       kind: "chain",
@@ -257,7 +315,7 @@ export const liqClearedFaceProv = (coords: LiquityV1Coords, vals: { amount: stri
   kind: "chain-derived",
   pclass: "emitted",
   words: TROVE_NOTES.debtUsd,
-  formula: "debt at $1 redemption face value",
+  rule: "Each unit of the cleared debt counts as $1, its redemption face value.",
   verify: txVerify(coords),
   summary: `What the cleared debt counts as — the trove's entire LUSD obligation (the previous TroveUpdated's emitted debt) at the $1 redemption face value the protocol itself uses: the ICR math that judged this liquidation (collateral × price ÷ debt) counts each LUSD as one dollar, and redemptions enforce that face on chain. No market price for LUSD is asserted.`,
   contract: TROVE_MANAGER,
@@ -273,23 +331,34 @@ export const liqClearedFaceProv = (coords: LiquityV1Coords, vals: { amount: stri
   ],
 });
 
-/** The premium — seized ÷ cleared − 1 (= the trove's ICR at fire − 1). `aboveMinimum`: a
- *  Trove over the 110% minimum, which only Recovery Mode liquidates and which gives up 110% of
- *  its debt at most: the CollSurplusPool holds the rest. */
+/** The seized-collateral leg and the premium where the surplus was not read: neither can be stated. */
+export const liqSeizedUnreadProv = (coords: LiquityV1Coords, leg: "seized" | "premium"): Provenance => ({
+  kind: "chain-derived",
+  words: leg === "seized" ? V1_EVENT_NOTES.seizedUnread : V1_EVENT_NOTES.overDebtUnread,
+  summary:
+    leg === "seized"
+      ? "What the liquidation took is the Trove's collateral less the ETH set aside for the owner in the CollSurplusPool, and that ETH was not read."
+      : "The premium divides what the liquidation took by the debt it cleared, and the ETH set aside for the owner was not read.",
+  inputs: eventInputs(coords),
+});
+
+/** The premium — seized ÷ cleared − 1. `capped`: the liquidation left the owner a surplus. */
 export const liqPremiumProv = (
   coords: LiquityV1Coords,
-  vals: { seizedUsd: string; clearedUsd: string; aboveMinimum: boolean },
+  vals: { seizedUsd: string; clearedUsd: string; capped: boolean },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  words: vals.aboveMinimum ? V1_EVENT_NOTES.overDebtCapped : V1_EVENT_NOTES.overDebt,
+  words: vals.capped ? V1_EVENT_NOTES.overDebtCapped : V1_EVENT_NOTES.overDebt,
   formula: "seized ÷ cleared − 1",
   verify: txVerify(coords),
-  summary: `The premium realized on this liquidation — seized collateral value over cleared debt, minus one. Because V1 wipes the whole trove, this is exactly the trove's collateral ratio at liquidation minus 100%: what the Stability Pool depositors (or, in a redistribution, the surviving troves) gained for absorbing the debt. A trove liquidates below the 110% minimum, so the premium tops out near +10%, unless Recovery Mode liquidates it above 110%, when it gives up 110% of its debt and the CollSurplusPool holds the rest.`,
+  summary: vals.capped
+    ? "The premium realized on this liquidation — seized collateral value over cleared debt, minus one. Recovery Mode liquidated a Trove above the 110% minimum, so it gave up collateral worth 110% of its debt, and the CollSurplusPool holds the rest."
+    : "The premium realized on this liquidation — seized collateral value over cleared debt, minus one. The liquidation took the whole Trove, so this is its collateral ratio at liquidation minus 100%: what the Stability Pool depositors (or, in a redistribution, the surviving Troves) gained for absorbing the debt.",
   contract: TROVE_MANAGER,
   via: "seized ÷ cleared − 1 · both legs at the block's own figures",
   inputs: [
-    { label: "seized", value: vals.seizedUsd, kind: "chain", note: "collateral × price at block" },
+    { label: "seized", value: vals.seizedUsd, kind: "chain", note: "collateral taken × price at block" },
     { label: "cleared", value: vals.clearedUsd, kind: "chain", note: "debt at $1 face" },
     ...eventInputs(coords),
   ],

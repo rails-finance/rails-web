@@ -51,7 +51,7 @@ import { ReadAfterContext } from "@/components/shared/chart-after";
 import { isAt, sideAfter, type AfterSides } from "@/lib/shared/after-event";
 import { noneWords } from "@/lib/shared/after-totals";
 import { chartShows } from "@/lib/shared/place-line";
-import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
+import { FlowModelContext, FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -114,6 +114,7 @@ import {
   dayStart,
   formatFlowToken,
   formatFlowUsd,
+  labelWord,
   leavesAt,
   oldPriceAt,
   partialAt,
@@ -124,6 +125,8 @@ import {
   lineUnitWords,
   shownNow,
   unitOf,
+  whySentence,
+  wordSide,
 } from "@/lib/shared/flows-timeline";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import {
@@ -168,6 +171,7 @@ import {
   nearestStop,
   type CombinedStop,
 } from "@/lib/shared/flows-combined";
+import { flowNotes, levelNote, priceNote, withNote } from "@/lib/shared/flow-notes";
 import { endStop, lastPointWords } from "@/lib/shared/flows-last-point";
 
 /** Tick hues: the side an event moved; a liquidation in the critical red; a
@@ -625,8 +629,7 @@ function valueLineWords(model: FlowModel): string | undefined {
   if (model.words.valueLine) return model.words.valueLine;
   const u = model.sideUnits;
   if (!u) return undefined;
-  const lc = (w: string) => w.toLowerCase();
-  return `the ${lc(model.labels.collateral)} in ${u.collateral.symbol} and the ${lc(model.labels.debt)} in ${u.debt.symbol}, each on its own axis,`;
+  return `the ${labelWord(model, "collateral")} in ${u.collateral.symbol} and the ${labelWord(model, "debt")} in ${u.debt.symbol}, each on its own axis,`;
 }
 
 /** This position's Key, under the bars' how-to-read: provided by the panel,
@@ -1273,13 +1276,13 @@ export function CombinedFlows({
   const hues = useFlowHues();
   const barsHelp = useMemo(
     () =>
-      hues.debt.name === DEFAULT_HUES.debt.name
+      hues.debt.name === DEFAULT_HUES.debt.name && !model.secondHeld
         ? BARS_HELP
         : lifetimeFlowsBarsContent({
-            collateral: { hue: hues.collateral.name, label: model.labels.collateral },
-            debt: { hue: hues.debt.name, label: model.labels.debt },
+            collateral: { hue: hues.collateral.name, label: labelWord(model, "collateral", model.labels.collateral) },
+            debt: { hue: hues.debt.name, label: labelWord(model, "debt", model.labels.debt) },
           }),
-    [hues, model.labels],
+    [hues, model],
   );
   const oldPrice = <OldPriceLabel note={readHead.isLive ? null : oldPriceAt(model, read.stop)} />;
   const bareHeadline = (side: "collateral" | "debt") => (
@@ -1475,11 +1478,19 @@ export function CombinedFlows({
         <Prov
           className="block"
           info={
-            afterSides?.[side]?.prov ??
-            flowSegmentProv(st.bar[0], side, readWhen, readLive, model.daily, unit, (u) => formatFlowUsd(u, unit))
+            afterSides?.[side]
+              ? withNote(afterSides[side].prov, flowNotes(model).of(side).total("event"))
+              : withNote(
+                  flowSegmentProv(st.bar[0], wordSide(model, side), readWhen, readLive, model.daily, unit, (u) =>
+                    formatFlowUsd(u, unit),
+                  ),
+                  flowNotes(model).segment(st.bar[0], side, readWhen, readLive),
+                )
           }
         >
-          <span className="sr-only">{model.labels[side]} </span>
+          <span className="sr-only">
+            {model.labels[side]} {st.bar[0]?.atLeast && "at least "}
+          </span>
           {formatFlowUsd(shownNow(st), unit)}
         </Prov>
       </span>
@@ -1649,6 +1660,7 @@ export function CombinedFlows({
   ) : null;
   const scrubber = joined && flows && (
     <MarksStrip
+      since={model.sinceUnread}
       ticks={ticks}
       match={match}
       startDay={startDay}
@@ -2012,18 +2024,18 @@ const dotsAfter = ({ collateral, debt }: AfterSides) => ({
 });
 
 /** Where a page reads the position after the selected event. */
-const afterHelp = ({ labels, words, secondHeld }: FlowModel, hasDebt: boolean) => [
+const afterHelp = (model: FlowModel, hasDebt: boolean) => [
   {
     bold: "The dots",
-    text: `with an event selected, ${secondHeld ? `the ${labels.collateral} and the ${labels.debt}` : hasDebt ? "collateral and debt" : `the ${labels.collateral.toLowerCase()}`} right after it. For a group, right after its last event. With only a day selected, at that day's close.`,
+    text: `with an event selected, ${model.secondHeld ? `the ${labelWord(model, "collateral")} and the ${labelWord(model, "debt")}` : hasDebt ? "collateral and debt" : `the ${labelWord(model, "collateral")}`} right after it. For a group, right after its last event. With only a day selected, at that day's close.`,
   },
   {
     bold: "The rings",
-    text: `the line at that day's close, which a dot can sit off because more happened that day, or because ${words.dotOffLine ?? "the line uses the day's price and the dot the event's"}.`,
+    text: `the line at that day's close, which a dot can sit off because more happened that day, or because ${model.words.dotOffLine ?? "the line uses the day's price and the dot the event's"}.`,
   },
   {
     bold: "With an event selected",
-    text: `the bars show what was held${hasDebt && !secondHeld ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
+    text: `the bars show what was held${hasDebt && !model.secondHeld ? " and owed" : ""} right after it. What had left the position counts to the day's close.`,
   },
 ];
 
@@ -2412,6 +2424,7 @@ function bandProvOf(band: PriceBand, bv: BandPoint, dayWord: string): Provenance
   const here = bv[3] == null ? band.here.live : estimated && band.here.estimated ? band.here.estimated : band.here.read;
   return {
     ...(estimated ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "state" as const }),
+    words: band.note,
     summary: `${band.summary}. ${here
       .replace("{block}", bv[3]?.toLocaleString("en-US") ?? "")
       .replace("{day}", dayWord)}`,
@@ -2420,9 +2433,10 @@ function bandProvOf(band: PriceBand, bv: BandPoint, dayWord: string): Provenance
   };
 }
 
-function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Provenance {
+function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string, model: FlowModel | null): Provenance {
   return {
     kind: "derived",
+    words: levelNote(s, model),
     summary: levelReceiptText(s.level!, lv[2], dayWord),
     ...levelBasis(s.level!, lv[0]),
     ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
@@ -2453,6 +2467,7 @@ function PriceScaleLabel({
   gapDays: number;
   isLive: boolean;
 }) {
+  const model = useContext(FlowModelContext);
   const r = priceReadout(s, day, gapDays);
   if (!r) return null;
   const dayWord = isLive ? "today" : dayStamp(day * 86_400);
@@ -2467,7 +2482,10 @@ function PriceScaleLabel({
     >
       <Prov
         className="block"
-        info={s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)}
+        info={withNote(
+          s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+          priceNote(s, r, model),
+        )}
         value={String(r.point[1])}
       >
         {scaleText(s, r.point[1])}
@@ -2478,6 +2496,7 @@ function PriceScaleLabel({
 
 /** The liquidation level at the cursor's day, a label on the price scale. */
 function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; isLive: boolean }) {
+  const model = useContext(FlowModelContext);
   const lv = s.level ? levelAt(s, day) : null;
   if (!lv) return null;
   return (
@@ -2491,7 +2510,7 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
     >
       <Prov
         className="block"
-        info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400))}
+        info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400), model)}
         value={String(lv[1])}
       >
         {scaleText(s, lv[1])}
@@ -2722,6 +2741,7 @@ export function PriceInWords({
   today: number | null;
   onPick: (key: string) => void;
 }) {
+  const model = useContext(FlowModelContext);
   const what = s.health ? viewWord(s.asset.symbol) : (s.name ?? `${s.asset.symbol} price`);
   const { day, why } = alone;
   const r = day == null ? null : priceReadout(s, day, 0);
@@ -2751,9 +2771,12 @@ export function PriceInWords({
           <>
             {isLive ? `Today's ${what} is ` : `On ${dayWord} the ${what} was `}
             <Prov
-              info={
-                s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)
-              }
+              info={withNote(
+                s.health
+                  ? healthProv(s, r, dayWord)
+                  : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+                priceNote(s, r, model),
+              )}
               value={String(r.point[1])}
             >
               {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}
@@ -2769,7 +2792,7 @@ export function PriceInWords({
         <p className="pt-1 leading-relaxed" data-liq-readout="">
           {limitWord}:{" "}
           {lv ? (
-            <Prov info={levelProvOf(s, lv, dayWord)} value={String(lv[1])}>
+            <Prov info={levelProvOf(s, lv, dayWord, model)} value={String(lv[1])}>
               {scaleText(s, lv[1])}
             </Prov>
           ) : bv && s.band ? (
@@ -2813,6 +2836,7 @@ function PriceFigures({
   /** The level's line, shown by the tip's triangle. */
   showLevel: boolean;
 }) {
+  const model = useContext(FlowModelContext);
   const r = priceReadout(s, day, gapDays);
   const dayWord = isLive ? "today" : dayStamp(day * 86_400);
   const lv = s.level ? levelAt(s, day) : null;
@@ -2823,11 +2847,12 @@ function PriceFigures({
   const bandPlace =
     !bv || !r ? null : r.point[1] < bv[2] ? "below" : r.point[1] <= bv[1] ? "inside" : s.band?.above ? "above" : null;
   const bandProv = bv && s.band ? bandProvOf(s.band, bv, dayWord) : null;
-  const levelProv = lv ? levelProvOf(s, lv, dayWord) : null;
+  const levelProv = lv ? levelProvOf(s, lv, dayWord, model) : null;
   const warnProv: Provenance | null =
     wv && s.warn
       ? {
           kind: "derived",
+          words: s.warn.note,
           summary: `${s.warn.summary}${
             s.warn.here
               ? ` ${(wv[2] == null ? s.warn.here.live : s.warn.here.read)
@@ -2855,9 +2880,10 @@ function PriceFigures({
           data-price-carried={r.carried ? r.ageDays : undefined}
         >
           <Prov
-            info={
-              s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)
-            }
+            info={withNote(
+              s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+              priceNote(s, r, model),
+            )}
             value={String(r.point[1])}
           >
             {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}
@@ -3756,6 +3782,7 @@ function MarksStrip({
   words,
   at: stopAt,
   docked,
+  since,
 }: {
   ticks: FlowModel["ticks"];
   /** The days with a match, by their stop, under a filter; the others fade. */
@@ -3785,6 +3812,8 @@ function MarksStrip({
   /** At the foot of the screen, the whole life across it: the bars and marks
    *  alone, and a drag up or down is the page's. */
   docked: boolean;
+  /** What moved since the last event was not read. */
+  since: FlowModel["sinceUnread"];
 }) {
   const pane = useEventPane();
   const [ref, room] = useWidth();
@@ -3812,7 +3841,8 @@ function MarksStrip({
   const shared = bars.some((b) => b.days.length > 1);
   // In the panel's date row both are said short.
   const noteSlot = useEventPaneState((s) => s.slots.dockNote);
-  const short = barNote(missing, chosen?.days.length ?? 0);
+  // The bars end at the last event the page read where what moved since was not.
+  const short = [since && SINCE_BARS, barNote(missing, chosen?.days.length ?? 0)].filter(Boolean).join("; ");
   // The mark a press landed on, which the press goes to until it drags.
   const marked = useRef<{ day: number; note?: PaneNote; px?: number } | null>(null);
   // The market note the last answer stands for.
@@ -3944,6 +3974,12 @@ function MarksStrip({
             : ""}
         </p>
       )}
+      {since && !docked && (
+        <p className="text-xs text-rb-500" data-flow-bars-since="">
+          {SINCE_BARS[0].toUpperCase()}
+          {SINCE_BARS.slice(1)}. {whySentence(since.why)}
+        </p>
+      )}
       {left && !docked && (
         <p className="text-xs text-rb-500" data-flow-bars-gap="">
           {left}
@@ -3952,6 +3988,9 @@ function MarksStrip({
     </div>
   );
 }
+
+/** What the day bars leave out, in the panel's short row and under the chart. */
+const SINCE_BARS = "the bars stop at the last event read";
 
 interface CursorDateProps {
   word: string;

@@ -347,6 +347,12 @@ function depositTimeline(
           : o.liquidations !== undefined
             ? STRETCH_WHY.openUnread
             : null;
+  // The lines that stop at the last event read: every one where the page lacks a newer event.
+  const sinceUnread = unread
+    ? { why: unread, keys: o.behind ? buckets.map((b) => b.key) : [D.burned, D.yieldIn, D.collIn] }
+    : o.open && !n && o.liquidations !== undefined
+      ? { why: STRETCH_WHY.yieldUnread, keys: [D.yieldIn] }
+      : null;
   const pending: NonNullable<FlowTimeline["live"]["pending"]> = [];
   if (n) {
     const burned = max0(n.pendingLoss - since.burned);
@@ -356,6 +362,8 @@ function depositTimeline(
       pending.push({ bucket: D.yieldIn, symbol: S, usd: units(n.pendingYield) * G.collateral });
     if (paid > ZERO) pending.push({ bucket: D.collIn, symbol: c, usd: units(paid) * G.debt });
   }
+  // The first side's total adds the yield paid in to what was deposited.
+  const earned = days.some((x) => (x.cum[D.yieldIn] ?? 0) > 0) || (n?.pendingYield ?? ZERO) > ZERO;
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (unread)
     assets.push(
@@ -376,7 +384,7 @@ function depositTimeline(
             collateral: { symbol: S, scale: scale.collateral },
             debt: { symbol: c, scale: scale.debt },
           },
-          ...(o.liquidations !== undefined ? { secondHeld: true as const } : {}),
+          secondHeld: true as const,
         }
       : {}),
     buckets,
@@ -387,15 +395,23 @@ function depositTimeline(
       assets,
       ...(pending.length ? { pending } : {}),
     },
+    ...(sinceUnread ? { sinceUnread } : {}),
     todayPrices: { [A]: G.collateral, [B]: G.debt },
     dailyPrices: sidePrices(firstDay, endDay, G),
     seriesCarry: true,
     today: o.open ? today : endDay,
-    labels: { collateral: `${S} deposit`, debt: `${c} paid in` },
+    labels: { collateral: `${S} deposit`, debt: `${c} to claim` },
     addresses: { [S]: dep.stable.address, [c]: spPoolOf(dep, c).collateralAddr },
     words: {
+      nouns: { position: "deposit", first: "balance", second: "collateral waiting to be claimed" },
+      ...(earned ? { inflow: "Deposited and earned" } : {}),
       held: "Held",
       restBySide: { collateral: "Burned since the last event", debt: "Paid in since the last event" },
+      restNote: {
+        collateral: `the ${S} liquidations burned since the last event`,
+        debt: `the ${c} liquidations paid in since the last event`,
+      },
+      restMoves: { collateral: true, debt: true },
       basis: {
         collateral: `Every figure is in ${S}.`,
         debt: `Every figure is in ${c}; the bar does not price ${c} in ${S}.`,

@@ -19,6 +19,7 @@ import type {
   WriteOff,
 } from "@/lib/api/fetch-aave-reserve-reads";
 import { DEFICIT_SOURCES, type DeficitSourceKey } from "@/lib/aave-family/deficit-sources";
+import { AAVE_DEFICIT_NOTES as DEFICIT, AAVE_RESERVE_NOTES as NOTES } from "@/lib/aave-family/receipt-notes";
 
 const HISTORY_ROUTE = "GET /api/aave-family/reserve-history";
 const HOLDERS_ROUTE = "GET /api/aave-family/reserve-holders";
@@ -49,6 +50,7 @@ export function historyRateProv(
       kind: "chain-derived",
       pclass: "emitted",
       source: { block: p.log.block, txHash: p.log.txHash },
+      words: NOTES.apyThen,
       summary: `${symbol} ${side} APY at the ${p.date} close — ReserveDataUpdated's ${field} from ${h.source}, a rate a year in rays (${powerOfTen(27)} = 100%), compounded every second over a 365-day year. ${h.dayClose} That day closes at block ${block(p.closeBlock)}; the log in force is at block ${block(p.log.block)}.`,
       via: `${HISTORY_ROUTE} · ReserveDataUpdated.${field} ÷ ${powerOfTen(27)}, compounded`,
       formula: APY_FORMULA,
@@ -67,6 +69,7 @@ export function historyRateProv(
     kind: "chain",
     pclass: "emitted",
     source: { block: p.log.block, txHash: p.log.txHash },
+    words: NOTES.rateThen,
     summary: `${symbol} ${side} rate at the ${p.date} close — ReserveDataUpdated's ${field} from ${h.source}. ${h.dayClose} That day closes at block ${block(p.closeBlock)}; the log in force is at block ${block(p.log.block)}.`,
     via: `${HISTORY_ROUTE} · ReserveDataUpdated.${field}`,
     scaling: {
@@ -85,6 +88,7 @@ export function historyUtilisationProv(symbol: string, p: HistoryPoint, h: Reser
     kind: "chain-derived",
     pclass: "emitted",
     source: { block: p.log.block, txHash: p.log.txHash },
+    words: NOTES.utilizationThen,
     summary: `${symbol} utilisation at the ${p.date} close — from the rates of the log in force at block ${block(p.log.block)} and the reserve factor. ${h.identity}`,
     via: `${HISTORY_ROUTE} · liquidityRate ÷ (variableBorrowRate × (1 − reserve factor))`,
     formula: "liquidityRate ÷ (variableBorrowRate × (1 − reserve factor))",
@@ -114,6 +118,7 @@ export function holderAmountProv(
   return {
     kind: "derived",
     pclass: "indexed",
+    words: NOTES.holderAmount,
     summary: `${symbol} ${side} by ${wallet.slice(0, 6)}…${wallet.slice(-4)} — read from ${h.source}, ${h.units}. The view was last refreshed at ${h.refreshedAt ?? "an unknown time"}.`,
     via: `${HOLDERS_ROUTE} · ${h.source}`,
     formula: `amount ÷ ${powerOfTen(decimals)}`,
@@ -137,6 +142,7 @@ export function holderShareProv(o: {
   const n = (v: number) => numberText(v, { maximumFractionDigits: 6 });
   return {
     kind: "derived",
+    words: NOTES.holderShare,
     summary: `${o.wallet.slice(0, 6)}…${o.wallet.slice(-4)}'s ${o.symbol} ${o.side}, over every ${o.symbol} ${o.side} on the reserve (${o.totalWhat}). The amount is from the ranking's last refresh, the total from the page's read. The two reads differ in time, so the share is approximate.`,
     formula: `amount ÷ total ${o.side}`,
     ...(o.block ? { source: { block: o.block } } : {}),
@@ -167,6 +173,7 @@ export function configChangeProv(
     kind: "chain",
     pclass: "emitted",
     source: { block: row.block, txHash: row.txHash },
+    words: NOTES.configChange,
     summary: `${words}. The PoolConfigurator's ${row.kind} event at block ${block(row.block)}, log ${row.logIndex} of transaction ${row.txHash}.`,
     contract: { name: "PoolConfigurator", address: configurator },
     via: `${CONFIG_ROUTE} · the configurator's events for this reserve`,
@@ -218,6 +225,7 @@ export function writeOffProv(row: WriteOff, symbol: string, d: ReserveDeficit, e
     kind: "chain",
     pclass: "emitted",
     source: { block: row.block, txHash: row.txHash },
+    words: DEFICIT.writeOff,
     summary: `${symbol} written off for ${short(row.user)} — the Pool's DeficitCreated at block ${block(row.block)}, log ${row.logIndex} of transaction ${row.txHash}, emitted by the Pool ${row.pool}. ${
       liq
         ? `It pairs with the LiquidationCall for the same borrower in that transaction, log ${liq.logIndex}, by liquidator ${liq.liquidator}; the transaction was sent by ${liq.txFrom}.`
@@ -263,6 +271,7 @@ export function liquidationLegProv(leg: "seized" | "repaid", row: WriteOff, ex: 
     kind: "chain",
     pclass: "emitted",
     source: { block: row.block, txHash: row.txHash },
+    words: leg === "seized" ? DEFICIT.seized : DEFICIT.repaid,
     summary:
       leg === "seized"
         ? `${sym} seized from ${short(row.user)} — LiquidationCall's ${field} at block ${block(row.block)}, log ${liq.logIndex} of transaction ${row.txHash}: the collateral liquidator ${liq.liquidator} took.`
@@ -283,6 +292,7 @@ export function writtenOffSumProv(
   return {
     kind: "derived",
     pclass: "indexed",
+    words: part.label === "all" ? DEFICIT.writtenOffAll : DEFICIT.writtenOffSmaller,
     summary:
       part.label === "all"
         ? `${symbol} written off — the sum of the ${part.count.toLocaleString("en-US")} DeficitCreated logs the Pool ${d.pool} has emitted for ${symbol} from block ${block(d.wholeFrom)}, read from ${d.source}.`
@@ -313,6 +323,7 @@ export function deficitCoveredProv(
     kind: "chain-derived",
     pclass: "indexed",
     source: outstanding.block != null ? { block: outstanding.block } : undefined,
+    words: DEFICIT.coveredDerived,
     summary: `${symbol} covered, derived — Σ written off less the outstanding deficit. The deficit earns no interest: it is a count of underlying tokens (DataTypes.sol L54-55), raised only by a write-off (LiquidationLogic.sol L536-540) and lowered only by a cover (LiquidationLogic.sol L76-129). So the deficit now equals Σ created less Σ covered, and Σ covered is Σ created less the deficit now. Rails derives it this way until it indexes the Pool's DeficitCovered logs.`,
     contract: { name: "Pool", address: d.pool },
     via: `${DEFICIT_ROUTE} Σ amountCreated − Pool.getReserveDeficit(asset)${outstanding.block != null ? ` @ ${block(outstanding.block)}` : " @ head"}`,
@@ -438,6 +449,7 @@ export function coverProv(
     kind: "chain",
     pclass: "emitted",
     source: { block: row.block, txHash: row.txHash },
+    words: DEFICIT.covered,
     summary: `${symbol} covered — the Pool's DeficitCovered at block ${block(row.block)}, log ${row.logIndex} of transaction ${row.txHash}, emitted by the Pool ${d.pool}; its caller is ${row.caller}${c.umbrella && row.caller === c.umbrella ? " (Aave's Umbrella)" : ""}, and the transaction was sent by ${row.txFrom}. ${
       u
         ? `Umbrella's ${u.event}, log ${u.logIndex} of the same transaction, says how it was paid: ${PAID_BY[u.event].words.toLowerCase()}.${
@@ -557,6 +569,7 @@ export function governanceLiquidationProv(
     kind: "chain",
     pclass: "state",
     source: { block: rows[0]?.block ?? g.readAt, txHash },
+    words: DEFICIT.governance,
     summary: `${symbol} written off in transaction ${txHash}: Aave governance's proposal ${g.proposal} executed Ethereum payloads ${g.payloads.map((p) => p.id).join(" and ")} there, each liquidating one position through Aave governance's level 1 executor ${g.executor}. Before the liquidations the payload raised Umbrella's deficit offset for WETH by the positions' WETH debt, and after them it granted Umbrella's admin role to the Recovery Guardian multisig named in the proposal. Governance.getProposal(${g.proposal}) and PayloadsController.getPayloadById read at block ${block(g.readAt)}.`,
     contract: { name: "Governance", address: g.governance },
     via: `Governance.getProposal(${g.proposal}).payloads · PayloadsController.getPayloadById @ ${block(g.readAt)}`,
@@ -587,6 +600,7 @@ export function coveredSumProv(symbol: string, d: ReserveDeficit, c: HeldCovers)
   return {
     kind: "derived",
     pclass: "indexed",
+    words: DEFICIT.coveredAll,
     summary: `${symbol} covered — the sum of the ${c.totals.count.toLocaleString("en-US")} DeficitCovered logs the Pool ${d.pool} has emitted for ${symbol} from block ${block(c.wholeFrom)} to block ${block(c.toBlock)}, read from ${c.source}.`,
     contract: { name: "Pool", address: d.pool },
     via: `${DEFICIT_ROUTE} · Σ DeficitCovered.amountCovered`,
@@ -615,6 +629,7 @@ export function deficitIdentityProv(
     kind: "chain-derived",
     pclass: "indexed",
     source: outstanding.block != null ? { block: outstanding.block } : undefined,
+    words: DEFICIT.byRecord,
     summary: `${symbol} outstanding by the record — Σ written off less Σ covered, through block ${block(identity.atBlock)}. A reserve's deficit is raised only by a write-off and lowered only by a cover, and earns no interest, so when Rails holds every one of both logs this equals Pool.getReserveDeficit.`,
     contract: { name: "Pool", address: d.pool },
     via: `${DEFICIT_ROUTE} identity · Σ amountCreated − Σ amountCovered`,
@@ -666,11 +681,12 @@ export function deficitStepProv(
     kind: "derived",
     pclass: "indexed",
     source: { block: step.block, txHash: step.txHash },
+    words: DEFICIT.outstandingThen,
     summary: `${symbol} outstanding after block ${block(step.block)} — every DeficitCreated for ${symbol} on the Pool ${d.pool} to that block, less every DeficitCovered; this step is a ${step.kind === "write-off" ? "write-off (DeficitCreated)" : "cover (DeficitCovered)"} in transaction ${step.txHash}.`,
     contract: { name: "Pool", address: d.pool },
     via: `${DEFICIT_ROUTE} · running Σ amountCreated − Σ amountCovered`,
     verify: { kind: "etherscan", href: ex.tx(step.txHash), text: `The step's transaction on ${ex.name}` },
-    formula: "Σ written off − Σ covered, to the block",
+    rule: "every write-off to this block, less every cover",
     inputs: [
       {
         label: step.kind === "write-off" ? "amountCreated" : "amountCovered",

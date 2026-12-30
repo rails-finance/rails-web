@@ -1,5 +1,16 @@
 // The words of a Maker vault's position overview (the first view).
 
+/** Where an auction's leftover collateral goes, on the event and the overview.
+ *  Clipper credits it to the vault's address, outside what is locked
+ *  (Clipper.take, vat.flux). LockStake's engine takes its exit fee and locks
+ *  the rest in the vault (LockstakeEngine.onRemove). */
+export const MAKER_LEFTOVER = {
+  credited: "Credited to the vault",
+  creditedTail: "as unlocked collateral, for the owner to withdraw",
+  relocked: "Left after the auction",
+  relockedTail: "before the LockStake exit fee. What is left of it is locked in the vault",
+} as const;
+
 export const MAKER_FIRST_VIEW = {
   protocolTip:
     "Maker lends DAI (USDS in Sky's LockStake Engine) against collateral locked in a vault. Each collateral type has its own stability fee and minimum ratio.",
@@ -38,7 +49,10 @@ export const MAKER_FIRST_VIEW = {
     liquidatedMoved:
       "A liquidation took collateral from this vault, and what remained was moved to another vault. It still belongs to its owner and can take a new deposit.",
   },
-  openForTip: "From the row that filled the vault to the row that emptied it.",
+  openForTip: (last: boolean) =>
+    last
+      ? "From the event that last filled the vault to the event that emptied it."
+      : "From the event that filled the vault to the event that emptied it.",
   fee: "Stability fee paid",
   feeTip: (sym: string) =>
     `The stability fee the ${sym} debt built between the vault's rows, as its Lifetime flows replay finds it from the Vat's rate at each row.`,
@@ -55,10 +69,12 @@ export const MAKER_FIRST_VIEW = {
   clearedUnread:
     "The page has not read the vault's liquidation auctions, so what they sold and the penalty are not shown.",
   clearedFee: (fee: string) => `While it was open, the vault's debt built ${fee} of stability fee.`,
-  returned: "Collateral returned",
-  returnedTip:
-    "The collateral left once the auctions had raised the debt and the penalty, credited to the owner's balance inside MakerDAO.",
-  returnedTaken: (on: string) => `The owner took it out on ${on}.`,
+  returned: (relocked: boolean) => (relocked ? MAKER_LEFTOVER.relocked : MAKER_LEFTOVER.credited),
+  returnedTip: (relocked: boolean) =>
+    relocked
+      ? "The collateral left once the auctions had raised the debt and the penalty. Sky's LockStake Engine takes its exit fee from it and locks the rest in the vault."
+      : "The collateral left once the auctions had raised the debt and the penalty, credited to the vault as unlocked collateral, for the owner to withdraw.",
+  returnedTaken: (on: string) => `The owner withdrew it on ${on}.`,
   shortfall: "Left unpaid",
   shortfallTip: "What the auctions failed to raise of the debt and the penalty.",
   auctionUnread: "The page has not read the vault's liquidation auctions, so this figure is not shown.",

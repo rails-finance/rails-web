@@ -81,7 +81,12 @@ export function LidoFirstView({
     ...(s.now.wsteth > 0 ? [] : [[CARD_WORDS.wsteth, "wsteth"] as const]),
   ]);
   const figures = slots.figures.map((f) => {
-    if (short && queued.includes(f.label)) return { ...f, under: short };
+    const leavesOut =
+      f.label === CARD_WORDS.claimable && s.claimableEth != null && s.claimableUnread > 0
+        ? CARD_WORDS.claimableLeavesOut(s.claimableUnread)
+        : null;
+    const under = queued.includes(f.label) ? [short, leavesOut].filter(Boolean).join(", ") : "";
+    if (under) return { ...f, under };
     const token = without.get(f.label);
     return token
       ? {
@@ -102,7 +107,7 @@ export function LidoFirstView({
     since: earned?.since != null ? formatDate(earned.since) : null,
     date: earned?.asOf ? formatDate(earned.asOf) : null,
     waiting: plain(s.waitingSteth),
-    claimable: plain(s.claimableEth),
+    claimable: s.claimableEth == null ? null : plain(s.claimableEth),
   };
   const legs =
     s.now.stethShares > 0 && s.now.wsteth > 0
@@ -121,8 +126,15 @@ export function LidoFirstView({
         : FIRST_VIEW.earnedLife;
   const behind = earned?.behind ? FIRST_VIEW.indexBehind : "";
   const waiting = short ? FIRST_VIEW.waitingShort : FIRST_VIEW.waiting;
-  const claimable = short ? FIRST_VIEW.claimableShort : FIRST_VIEW.claimable;
-  const queue = `${s.waitingSteth > 0 ? waiting : ""}${s.claimableEth > 0 ? claimable : ""}`;
+  const claimable =
+    s.claimableEth == null
+      ? FIRST_VIEW.claimableUnread
+      : s.claimableEth === 0
+        ? ""
+        : short || s.claimableUnread > 0
+          ? FIRST_VIEW.claimableShort
+          : FIRST_VIEW.claimable;
+  const queue = `${s.waitingSteth > 0 ? waiting : ""}${claimable}`;
   const words = (s.now.shares > 0 ? FIRST_VIEW.summary : FIRST_VIEW.summaryNone)
     .replace("{legs}", legs)
     .replace("{earned}", earnedWords + behind)

@@ -149,7 +149,19 @@ const TAKEN = [
   ],
   [
     event("liquity-v1", { eventType: "liquidation", collDelta: "-2", debtDelta: "-3000.5" }, []),
-    "ETH 2 seized; LUSD 3000.5 of debt cleared",
+    // No price and no receipt: how much stayed the owner's is not known.
+    "ETH 2 left the Trove; LUSD 3000.5 of debt cleared",
+  ],
+  [
+    event(
+      "liquity-v1",
+      {
+        ...{ eventType: "liquidation", collDelta: "-2", debtDelta: "-3000.5" },
+        eventRead: { liquidation: { share: "trove", surplusEth: "0.5" } },
+      },
+      [],
+    ),
+    "ETH 1.5 seized; ETH 0.5 set aside for the owner; LUSD 3000.5 of debt cleared",
   ],
   // The server gives this collateral "in" today (ui-jobs 1278); either way reads the same.
   ...["in", "out"].flatMap((way) => [

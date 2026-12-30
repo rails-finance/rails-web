@@ -2,6 +2,7 @@
 // 413): each tile's change is two reads of one daily series, each with its
 // day and block, the window lib/vaults/yield.ts reads for every series.
 
+import { changeNote, YOUNG_NOTE } from "@/lib/vaults/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import type { VaultSummary } from "@/lib/vaults/summary";
 import type { SeriesWindow, VaultYieldRead } from "@/lib/vaults/yield";
@@ -43,6 +44,7 @@ export const stripChangeProv = (tile: StripTile, v: VaultSummary, key: string, w
   const at = (r: VaultYieldRead) => `${stripReadText(tile, v, r)} at block ${n(r.block)} (${dayText(r.day)})`;
   return {
     kind: "derived",
+    words: changeNote(READ[tile].what, w.change == null),
     pclass: "state",
     source: { block: w.to.block },
     summary: `${LABEL[tile]} — over the ${w.days} days to block ${n(w.to.block)}, ${READ[tile].what} went from ${at(w.from)} to ${at(w.to)}, each read once a day at the day's last block.${w.change == null ? " The window starts at zero, so no percentage is stated." : ""}${scaleNote(tile, v)}`,
@@ -65,6 +67,7 @@ export const stripChangeProv = (tile: StripTile, v: VaultSummary, key: string, w
 /** A young series: the day the daily reads begin. */
 export const stripYoungProv = (tile: StripTile, v: VaultSummary, key: string, firstDay: number): Provenance => ({
   kind: "derived",
+  words: YOUNG_NOTE,
   pclass: "state",
   summary: `${LABEL[tile]} — the daily reads start on ${dayText(firstDay)}, under the 30 days a change needs.`,
   contract: { name: v.name ?? v.catalogName ?? v.symbol ?? "vault", address: v.address },

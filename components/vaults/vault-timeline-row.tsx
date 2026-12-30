@@ -44,6 +44,7 @@
 // whose kit does not carry one draws the after-state alone, exactly as this row
 // did before, rather than borrowing another family's words for it.
 
+import { HOLDER_EVENT_NOTES } from "@/lib/vaults/receipt-notes";
 import type { ReactNode } from "react";
 
 import { PartyChip, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
@@ -82,7 +83,7 @@ export interface VaultTimelineProvKit {
   /** The balance BEFORE this log — `balanceAfter` less the log's own signed
    *  value. Supply it and the row states the transition; omit it and the row
    *  states the after-state alone. See the file header on why it is optional. */
-  balanceBefore?: (coords: VaultTimelineCoords) => Provenance;
+  balanceBefore?: (coords: VaultTimelineCoords, event: VaultHolderEvent) => Provenance;
   assets: (coords: VaultTimelineCoords, kind: "deposit" | "withdrawal") => Provenance;
   sharePrice: (coords: VaultTimelineCoords, shareDecimals: number) => Provenance;
 }
@@ -297,7 +298,9 @@ function rowCells(
       value: {
         // No delta: the arrow stays a plain glyph. The change this row made is
         // the "Shares moved" cell beside this one, with its receipt.
-        before: prov.balanceBefore ? { text: shares(balanceBeforeRaw), info: prov.balanceBefore(coords) } : undefined,
+        before: prov.balanceBefore
+          ? { text: shares(balanceBeforeRaw), info: prov.balanceBefore(coords, event) }
+          : undefined,
         after: { text: shares(event.balanceAfter), info: prov.balanceAfter(coords) },
       },
     },
@@ -509,14 +512,16 @@ export function NearPriceLine({
   const text = units === "0" ? TINY_AMOUNT_FLOOR_TEXT : assetText({ raw: units, value }, event.assetDecimals);
   const info: Provenance = {
     kind: "chain-derived",
+    words: HOLDER_EVENT_NOTES.nearPrice,
     pclass: "state",
     source: { block: near.block },
     summary: `The shares this event moved, in ${assetSymbol}, at the share price read on ${day}, block ${near.block.toLocaleString("en-US")}. The price at the event's block was not read, and this is the nearest one read within ${NEAR_DAYS} days.`,
     via: "the Transfer log's shares × the vault's convertToAssets of one share, read near the event",
-    formula: "shares moved × the nearest share price read",
+    formula: "shares moved ÷ 10^share decimals × share price",
     inputs: [
       { label: "Shares moved", value: moved, kind: "chain", pclass: "emitted" },
       { label: `Share price on ${day}`, value: String(near.price), kind: "chain", pclass: "state" },
+      { label: "Share decimals", value: String(event.shareDecimals), kind: "chain", pclass: "state" },
     ],
   };
   return (

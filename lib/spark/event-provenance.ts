@@ -23,6 +23,12 @@ import { SPARK_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { getProtocolContract } from "@/lib/shared/known-infrastructure";
 import { counterpartyNameInputs, knownContractSentence, type AaveV3LifetimeFlow } from "@/lib/aave-v3/event-provenance";
+import {
+  AAVE_EVENT_NOTES as NOTES,
+  AAVE_POSITION_NOTES as POSITION,
+  balanceNote,
+  principalNote,
+} from "@/lib/aave-family/receipt-notes";
 
 const SPARK = { name: "SparkLend Pool", address: SPARK_ADDRESSES.POOL };
 
@@ -89,6 +95,7 @@ export const assetsDeltaProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: side === "supply" ? NOTES.suppliedMoved : NOTES.borrowedMoved,
   summary: `The ${sym} this operation moved on the ${side === "supply" ? "collateral/supply" : "borrow/debt"} side — the amount the event itself carries, exactly as the SparkLend Pool emitted it${atBlock(coords)}, scaled by the token's decimals. Decoded from the log, never recomputed.`,
   contract: SPARK,
   via: `${SPARK_VIA} · ${originSeg(origin, fieldSeg("amount", raw))}`,
@@ -107,6 +114,7 @@ export const externalActorProv = (
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.thirdParty,
   summary: `This ${args.eventType} was executed by a third party. The position owner neither signed the transaction nor made the Pool call. The transaction sender and the Pool's msg.sender (the ${args.eventType === "repay" ? "Repay event's repayer param" : `${args.eventType} event's user param`}) are both chain facts${atBlock(coords)}; each is compared against the owner. Routed flows keep the owner as signer and contract-owned positions keep the owner as Pool caller — this event has the owner as neither.`,
   contract: SPARK,
   via: `${SPARK_VIA} · tx envelope from + ${args.eventType === "repay" ? "repayer" : "user"} param vs owner`,
@@ -137,6 +145,7 @@ export const seizedCollateralProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.seized,
   summary: `Collateral (${sym}) seized in this liquidation — the collateral the liquidator took, exactly as the Pool emitted it${atBlock(coords)}, scaled by the token's decimals.`,
   contract: SPARK,
   via: `${SPARK_VIA} · ${originSeg(origin, `LiquidationCall log · ${fieldSeg("liquidatedCollateralAmount", raw)}`)}`,
@@ -153,6 +162,7 @@ export const debtRepaidProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.cleared,
   summary: `Debt (${sym}) repaid by the liquidator — the debt this liquidation cleared, exactly as the Pool emitted it${atBlock(coords)}, scaled by the token's decimals.`,
   contract: SPARK,
   via: `${SPARK_VIA} · ${originSeg(origin, `LiquidationCall log · ${fieldSeg("debtToCover", raw)}`)}`,
@@ -173,6 +183,7 @@ export const transferDeltaProv = (sym: string, dir: "in" | "out", coords: SparkC
     kind: "chain-derived",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: dir === "in" ? NOTES.transferIn : NOTES.transferOut,
     summary: `The ${sym} this transfer moved ${dir === "in" ? "into" : "out of"} the position — the spToken BalanceTransfer log's scaled value multiplied by the liquidity index the same log emitted${atBlock(coords)}: the underlying the spTokens were worth at that moment. A position move between two accounts — custody changed hands without a supply or withdraw, and the value never left the Pool.`,
     contract: SPARK,
     via: `${SPARK_VIA} · BalanceTransfer log · value × index`,
@@ -198,6 +209,7 @@ export const transferCounterpartyProv = (dir: "in" | "out", coords: SparkCoords,
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.transferParty,
     summary: `The ${dir === "in" ? "sending" : "receiving"} account on the other side of this position transfer — the ${dir === "in" ? "from" : "to"} address the spToken's BalanceTransfer log carries${atBlock(coords)}. The counterparty of the move, not who signed the transaction.${named ? knownContractSentence(named) : ""}`,
     contract: SPARK,
     via: `${SPARK_VIA} · BalanceTransfer log · ${dir === "in" ? "from" : "to"}`,
@@ -221,6 +233,7 @@ export const gatewayCallerProv = (eventType: string, coords: SparkCoords, gatewa
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.gateway,
     summary: `The contract that made this ${eventType} at the Pool — the ${param} param${atBlock(coords)}, the Pool's msg.sender. It is the Spark WETH gateway, which ${eventType === "borrow" ? "borrows WETH for the owner and sends it on as ETH" : "takes the owner's ETH and wraps it to WETH"}; the position is the owner's (onBehalfOf).${named ? knownContractSentence(named) : ""}`,
     contract: SPARK,
     via: `${SPARK_VIA} · ${eventType === "repay" ? "repayer" : "user"} param`,
@@ -235,6 +248,7 @@ export const gatewayCallerProv = (eventType: string, coords: SparkCoords, gatewa
 export const supplyAfterProv = (sym: string, coords: SparkCoords, raw?: string | null): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: principalNote("supply", "after"),
   summary: `Supplied ${sym} the position held AFTER this event — replayed by summing the signed amounts of the position's own supplies, withdrawals and spToken transfers (and liquidation seizures) on this reserve, in log order up to this block${atBlock(coords)}. This is the nominal supplied principal — interest the aToken accrues since each deposit is not added (that is a derived layer).`,
   contract: SPARK,
   via: `${SPARK_VIA} · Σ ±amount across Supply/Withdraw/BalanceTransfer/LiquidationCall logs${raw ? ` = ${raw}` : ""}`,
@@ -245,6 +259,7 @@ export const supplyAfterProv = (sym: string, coords: SparkCoords, raw?: string |
 export const debtAfterProv = (sym: string, coords: SparkCoords, raw?: string | null): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: principalNote("debt", "after"),
   summary: `Borrowed ${sym} (PRINCIPAL) the position owed AFTER this event — replayed by summing the signed amounts of the position's own draws and repayments (and liquidation cover) on this reserve, in log order up to this block${atBlock(coords)}. Principal only: interest accrued since each draw is excluded — current debt with interest needs the reserve index (a derived layer).`,
   contract: SPARK,
   via: `${SPARK_VIA} · Σ ±amount across Borrow/Repay/LiquidationCall logs${raw ? ` = ${raw}` : ""}`,
@@ -259,6 +274,7 @@ export const debtAfterProv = (sym: string, coords: SparkCoords, raw?: string | n
 export const supplyBeforeProv = (sym: string, coords: SparkCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: principalNote("supply", "before"),
   summary: `Supplied ${sym} the position held BEFORE this event — the after-balance minus this event's own \`amount\` (after − change; for a liquidation, minus the seized collateral), reconstructed in the browser from the replayed after and the logged delta. Nominal supplied principal, same basis as the after (aToken interest is a separate layer).`,
   contract: SPARK,
   via: "supply after − amount",
@@ -277,6 +293,7 @@ export const supplyBeforeProv = (sym: string, coords: SparkCoords): Provenance =
 export const debtBeforeProv = (sym: string, coords: SparkCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: principalNote("debt", "before"),
   summary: `Borrowed ${sym} (PRINCIPAL) the position owed BEFORE this event — the after-balance minus this event's own \`amount\` (after − change; for a liquidation, minus the \`debtToCover\`), reconstructed in the browser from the replayed after and the logged delta. Principal only, same basis as the after (interest since each draw needs the reserve index — a derived layer).`,
   contract: SPARK,
   via: "debt after − amount",
@@ -294,6 +311,7 @@ export const debtBeforeProv = (sym: string, coords: SparkCoords): Provenance => 
 export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.supplied,
   summary: `Supplied ${sym} the position holds${atBlockNum ? ` at block ${atBlockNum}` : ""} — the position's own Supply/Withdraw/LiquidationCall amounts and spToken transfers, each ÷ the reserve's supply index at its block (from SparkLend's own ReserveDataUpdated logs), summed and × the current index. The rebased balance the spToken's \`balanceOf\` returns — accrued interest included, not an event-replay principal. Interest after the account's last event is included.`,
   contract: SPARK,
   via: `${SPARK_VIA} · Σ scaled deltas (Supply/Withdraw/LiquidationCall/BalanceTransfer ÷ index at event) × index now (ReserveDataUpdated)`,
@@ -305,6 +323,7 @@ export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance
 export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.owed,
   summary: `Borrowed ${sym} the position owes${atBlockNum ? ` at block ${atBlockNum}` : ""} — the position's own Borrow/Repay/LiquidationCall amounts, each ÷ the reserve's borrow index at its block (from SparkLend's own ReserveDataUpdated logs), summed and × the current index. The rebased balance the variableDebtToken's \`balanceOf\` returns — accrued interest included, not an event-replay principal. Interest after the account's last event is included.`,
   contract: SPARK,
   via: `${SPARK_VIA} · Σ scaled deltas (Borrow/Repay/LiquidationCall ÷ index at event) × index now (ReserveDataUpdated)`,
@@ -320,6 +339,7 @@ export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance =
 export const sparkPeakSupplyProv = (sym: string): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.peakSupplied,
   summary: `The peak supplied ${sym} balance this position recorded — every captured flow (supplies, withdrawals, spToken transfers in and out, collateral a liquidation seized), each ÷ the reserve's liquidity index at its block (from SparkLend's own ReserveDataUpdated logs), summed as a running claim; the largest claim is valued × the index at the moment it stood. The balance the spToken's \`balanceOf\` showed at that event — interest to that moment included. The index kept accruing between events, so the true maximum can sit slightly above a figure recorded at event boundaries.`,
   contract: SPARK,
   via: `${SPARK_VIA} · max running Σ scaled deltas (each flow ÷ index at its block; spToken transfers included) × index at the peak's block`,
@@ -334,6 +354,7 @@ export const sparkPeakSupplyProv = (sym: string): Provenance => ({
 export const sparkPeakBorrowProv = (sym: string): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.peakOwed,
   summary: `The highest borrowed ${sym} balance this position recorded — the position's own Borrow/Repay/LiquidationCall amounts, each ÷ the reserve's borrow index at its block (from SparkLend's own ReserveDataUpdated logs), summed as a running debt; the largest is valued × the index at the moment it stood. The debt the variableDebtToken's \`balanceOf\` showed at that event — interest to that moment included. The index kept accruing between events, so the debt just before a repayment can sit slightly above a figure recorded at event boundaries.`,
   contract: SPARK,
   via: `${SPARK_VIA} · max running Σ scaled deltas (Borrow/Repay/LiquidationCall ÷ index at event) × index at the peak's block`,
@@ -352,6 +373,7 @@ export const sparkUsdProvOnchain = (what: string, legs: readonly SparkPricedLeg[
   kind: "chain-derived",
   // Both legs on-chain; the oracle price is the furthest class, so it leads.
   pclass: "oracle",
+  words: what === "Borrowed" ? POSITION.owedUsd : POSITION.suppliedUsd,
   summary: `${what} valued in USD from SparkLend's own on-chain oracle — the chain-state token balance multiplied by the same IAaveOracle price the Pool reads to price collateral (\`getAssetPrice\`, 8-dec USD).${legs.some((l) => l.read) ? ` ${readRowsNote(legs)}` : ""}`,
   contract: SPARK_ORACLE,
   via: "chain balance × on-chain oracle price",
@@ -404,13 +426,14 @@ export const sparkDebtPrincipalProv = (sym: string): Provenance => ({
 export const sparkInterestCaptionProv = (side: "supply" | "debt"): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: side === "supply" ? POSITION.interestEarned : POSITION.interestCharged,
   summary:
     side === "supply"
       ? "Interest earned inside the collateral balance above. Per reserve, the interest added since the balance last started from zero (a balance under a cent counts as zero). Each row states the balance before and after it, so each row's before less the previous row's after is the interest between them, and the balance now less the last row's after is the interest since. Valued at the price the SparkLend oracle reports now. Interest from before that start left with earlier withdrawals; the Lifetime flows panel counts all of it, each stretch at its price then."
       : "Interest charged inside the debt balance above. Per reserve, the interest added since the debt last started from zero. Each row states the debt before and after it, so each row's before less the previous row's after is the interest between them, and the debt now less the last row's after is the interest since. Valued at the price the SparkLend oracle reports now. Interest from before that start was repaid; the Lifetime flows panel counts all of it, each stretch at its price then.",
   contract: SPARK,
   via: "Σ (row before − previous row after) + (balance now − last row after), since the balance last started from zero, × IAaveOracle getAssetPrice, per reserve",
-  formula: "interest since the balance started from zero × oracle price",
+  rule: "each asset's interest since its balance last started from zero, at the oracle's price, added up",
   inputs: [
     {
       label: "balances",
@@ -431,6 +454,7 @@ export const sparkInterestCaptionProv = (side: "supply" | "debt"): Provenance =>
 export const sparkLiqPriceProv = (sym: string, price: number, hf: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: POSITION.liquidationPrice,
   summary: `Liquidation price for the ${sym} collateral — the oracle price at which this position becomes liquidatable, derived as the current on-chain oracle price divided by the health factor (both from SparkLend's own contracts). ${sym} carries ≥99.5% of the oracle-priced collateral, so it anchors the read; the figure assumes the debt's USD value holds.`,
   contract: SPARK_ORACLE,
   via: "IAaveOracle getAssetPrice ÷ Pool getUserAccountData health factor",
@@ -446,6 +470,7 @@ export const sparkLiqPriceProv = (sym: string, price: number, hf: number): Prove
 export const sparkLiqDropProv = (hf: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: POSITION.liquidationDrop,
   summary:
     "Drop to liquidation — how far the collateral's value at SparkLend's oracle prices can fall, the debt standing still, before the health factor reaches 1 and the position can be liquidated.",
   contract: SPARK,
@@ -487,6 +512,7 @@ export const sparkDebtInterestProv = (sym: string): Provenance => ({
 export const atBlockPriceProv = (sym: string, coords: SparkCoords, priceUsd: number): Provenance => ({
   kind: "chain",
   pclass: "oracle",
+  words: NOTES.price,
   summary: `${sym} priced in USD by SparkLend's own oracle at this event's block${atBlock(coords)} — the same IAaveOracle the Pool reads to validate liquidations (getAssetPrice, 8-dec USD), called at the block and captured into the index. The price the protocol was using at the liquidation, not today's price.`,
   contract: SPARK_ORACLE,
   via: `${SPARK_VIA} · IAaveOracle getAssetPrice at the event's block = $${priceUsd}`,
@@ -507,6 +533,7 @@ export const snapshotUsdProv = (
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: NOTES.heldUsd,
   summary: `The ${side === "supply" ? "supplied" : "borrowed"} ${sym} balance after this event, valued at the block's own oracle price — the replayed after-balance × SparkLend's IAaveOracle price captured at this event's block${atBlock(coords)}.${side === "debt" ? " Principal basis, same as the balance it prices (interest since each draw needs the reserve index — a derived layer)." : ""} What the balance was worth at that moment, at the prices the Pool itself was reading — not at today's prices.`,
   contract: SPARK,
   via: "after-balance × oracle price at the event's block",
@@ -541,6 +568,7 @@ export const liqLegUsdProv = (
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: NOTES.heldUsd,
   summary: `The ${leg} (${sym}) valued at the block's own oracle price — the LiquidationCall's emitted ${leg === "seized collateral" ? "liquidatedCollateralAmount" : "debtToCover"} × SparkLend's IAaveOracle price captured at this event's block${atBlock(coords)}. What this leg was worth at the liquidation, at the prices the Pool itself was reading — not at today's prices.`,
   contract: SPARK,
   via: "emitted amount × oracle price at the event's block",
@@ -571,6 +599,7 @@ export const liqPremiumProv = (coords: SparkCoords, vals: { seizedUsd: string; c
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: NOTES.premium,
   summary: `The liquidator's realized premium — the seized collateral's at-block value minus the cleared debt's at-block value, as a share of the debt cleared. SparkLend grants a per-asset liquidation bonus to make liquidations worth executing; this is that bonus as this call actually realized it, at the oracle prices the Pool itself was reading${atBlock(coords)}.`,
   via: "(seized value − cleared value) ÷ cleared value, both at the block's oracle prices",
   formula: "seized ÷ cleared − 1",
@@ -612,6 +641,7 @@ export const rowChainBalanceProv = (
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: balanceNote(side, when, "event"),
     summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} ${when} this event — what the ${
       side === "supply" ? "spToken" : "variable debt token"
     } held${when === "after" ? " once this event's log had applied" : " just before this event's log"}, interest included: the position's scaled balance on this reserve (the scaled amounts of its own Supply, Withdraw, Borrow, Repay, BalanceTransfer and LiquidationCall logs, summed in log order) times the reserve's ${index} at this transaction, which its ReserveDataUpdated log states${atBlock(coords)}. It equals balanceOf at that point.`,
@@ -634,6 +664,7 @@ export const rowInterestProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: side === "supply" ? NOTES.earnedSinceMoved : NOTES.chargedSinceMoved,
   summary: `Interest the ${side === "supply" ? "supplied" : "borrowed"} ${sym} ${
     side === "supply" ? "earned" : "accrued"
   } since the last transaction that moved it. The scaled balance held over that time, valued at this transaction's ${

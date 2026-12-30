@@ -34,6 +34,7 @@ import type { MarketNotePoint, RateSetLog, RateStepNote } from "@/lib/shared/mar
 import { makerRateEndLabel } from "@/lib/shared/market-note";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { numberText } from "@/lib/utils/format";
+import { MAKER_STRETCH_NOTES } from "@/lib/makerdao/receipt-notes";
 
 const shortHex = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
@@ -159,6 +160,14 @@ export const makerRateStepProv = (
   const summary = `${summaryBase}${merged}`;
   return {
     kind: "chain",
+    words:
+      part === "delta"
+        ? note.live
+          ? MAKER_STRETCH_NOTES.moveNow
+          : MAKER_STRETCH_NOTES.move
+        : note.live
+          ? MAKER_STRETCH_NOTES.ratesNow
+          : MAKER_STRETCH_NOTES.rates,
     pclass: "state",
     summary,
     ...jugContract(note),
@@ -225,6 +234,8 @@ const groupedProv = (note: RateStepNote): Provenance => {
   const g = note.grouped;
   return {
     kind: "derived",
+    words: MAKER_STRETCH_NOTES.grouped,
+    rule: "the events of each group whose first and last block fall inside the stretch, added up",
     pclass: "indexed",
     summary:
       `How many of the vault's events this stretch holds as grouped rows. The page holds a repetitive ` +
@@ -233,7 +244,6 @@ const groupedProv = (note: RateStepNote): Provenance => {
       `(?folders=0) draws the same history as rows and cuts the stretch at each of them.`,
     ...jugContract(note),
     via: "the folders the grouped timeline served, by their first and last block",
-    formula: "Σ folder.count over folders with from.block ≤ firstBlock and lastBlock ≤ to.block",
     verify: {
       kind: "recompute",
       text:
@@ -278,6 +288,8 @@ const stepsProv = (note: RateStepNote): Provenance => {
   const ilk = ilkOf(note);
   return {
     kind: "derived",
+    words: MAKER_STRETCH_NOTES.steps,
+    rule: "one note for each run of stretches that moved the fee the same way",
     pclass: "indexed",
     summary:
       `How many of this vault's own stretches this note states as one. Each of them moved the ${ilk} stability fee ` +
@@ -287,7 +299,6 @@ const stepsProv = (note: RateStepNote): Provenance => {
       `too small to be stated at all never breaks one. The steps themselves are listed below.`,
     ...jugContract(note),
     via: "consecutive same-direction stretches between this vault's events",
-    formula: "one note per run of stretches whose move shares a sign",
     verify: {
       kind: "recompute",
       text:
@@ -328,6 +339,7 @@ const setsProv = (note: RateStepNote): Provenance => {
   const ilk = ilkOf(note);
   return {
     kind: "derived",
+    words: MAKER_STRETCH_NOTES.sets,
     pclass: "indexed",
     summary:
       `How many times governance changed the ${ilk} stability fee between this vault's two events — the difference ` +
@@ -372,6 +384,7 @@ const setsProv = (note: RateStepNote): Provenance => {
  */
 const elapsedProv = (note: RateStepNote): Provenance => ({
   kind: "chain-derived",
+  words: note.live ? MAKER_STRETCH_NOTES.elapsedNow : MAKER_STRETCH_NOTES.elapsed,
   pclass: "emitted",
   summary: note.live
     ? `The time since the earlier event — the block the live Jug read answered at, less the block header of this ` +
@@ -408,6 +421,12 @@ const elapsedProv = (note: RateStepNote): Provenance => ({
   ],
 });
 
+/** A year's interest at one end's fee, in words. */
+const YEAR_NOTES = {
+  before: () => MAKER_STRETCH_NOTES.yearBefore,
+  after: (note: RateStepNote) => (note.live ? MAKER_STRETCH_NOTES.yearNow : MAKER_STRETCH_NOTES.yearAfter),
+};
+
 /**
  * What the fee move meant for this vault: the yearly interest its own debt at
  * the earlier event would cost at each end's fee. `before`/`after` are the one
@@ -435,6 +454,7 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
         : `The yearly interest this vault's debt now would cost at the ${part === "before" ? "earlier" : "current"} fee (${pct(rate)} per year) — debt × fee, holding today's debt fixed.`;
     return {
       kind: "chain-derived",
+      words: part === "debt" ? MAKER_STRETCH_NOTES.debtNow : YEAR_NOTES[part](note),
       pclass: derived ? "indexed" : "state",
       summary,
       ...jugContract(note),
@@ -470,6 +490,7 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
         }.`;
   return {
     kind: derived ? "chain-derived" : "chain",
+    words: part === "debt" ? MAKER_STRETCH_NOTES.debt : YEAR_NOTES[part](note),
     pclass: derived ? "indexed" : "emitted",
     summary,
     ...jugContract(note),

@@ -21,6 +21,7 @@
 //           block the balance was read at.
 //   closed  the highest recorded supply and debt, and the Outcome.
 
+import { peakSince } from "@/lib/shared/peak-since";
 import { compoundSideUsd } from "@/lib/compound/comet-usd";
 import type { CometPriceFactor } from "@/lib/compound/comet-usd";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -185,6 +186,7 @@ export function cardSideReceipts(v: CompoundPositionView): {
   return {
     supply: compoundSideUsd({
       what: eff.side === "lend" ? "Lent base and collateral in USD" : "Collateral in USD",
+      side: "supply",
       view: v,
       legs: supplyLegs,
       balance,
@@ -193,6 +195,7 @@ export function cardSideReceipts(v: CompoundPositionView): {
       eff.side === "borrow"
         ? compoundSideUsd({
             what: "Borrowed base in USD",
+            side: "debt",
             view: v,
             legs: [{ symbol: v.base.symbol, address: v.base.address, amount: Math.abs(eff.amount) }],
             balance,
@@ -255,6 +258,7 @@ const legReceiptOf =
       : figureOf(
           compoundSideUsd({
             what: `${l.symbol}${l.collateral ? " collateral" : " lent"} in USD`,
+            side: "supply",
             view: v,
             legs: [{ symbol: l.symbol, address: l.address, amount: l.amount }],
             balance: balanceOf(v, effectiveBase(v)),
@@ -357,6 +361,8 @@ interface CompoundPositionCardBase {
   explanation?: ReactNode;
   /** The position page's path, for the ⋮'s link row. */
   pagePath?: string;
+  /** Unix seconds: where the peaks count from, the account's last opening. */
+  peaksFrom?: number;
 }
 
 /** The position page's card or a listing row. The page's card names its ⋮
@@ -380,6 +386,7 @@ export function useCompoundCardSlots({
   explanation,
   pagePath,
   exports,
+  peaksFrom,
 }: CompoundPositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
   const eff = effectiveBase(v);
@@ -441,9 +448,12 @@ export function useCompoundCardSlots({
     // borrower's card is a captioned line in the collateral dropdown.
     const plan = compoundPeakSupplyHead(v.peak.collateral.length, v.peak.lentBase);
     const baseMark = { symbol: v.base.symbol, address: v.base.address };
-    const lendProv = peakBaseProv(v.base.symbol, "lend", { ...peakCoords, asset: v.base.address });
+    const lendProv = peakSince(
+      peakBaseProv(v.base.symbol, "lend", { ...peakCoords, asset: v.base.address }),
+      peaksFrom,
+    );
     const collProv = (c: (typeof v.peak.collateral)[number]) =>
-      peakCollateralProv(c.symbol, { ...peakCoords, asset: c.address });
+      peakSince(peakCollateralProv(c.symbol, { ...peakCoords, asset: c.address }), peaksFrom);
     const pick =
       plan.lead?.kind === "pick"
         ? pickMainAsset(
@@ -540,7 +550,10 @@ export function useCompoundCardSlots({
       },
     ];
     if (!peaks || v.peak.borrowedBase > 0) {
-      const debtProv = peakBaseProv(v.base.symbol, "borrow", { ...peakCoords, asset: v.base.address });
+      const debtProv = peakSince(
+        peakBaseProv(v.base.symbol, "borrow", { ...peakCoords, asset: v.base.address }),
+        peaksFrom,
+      );
       const debtFigure = mainAssetFigure({
         main: { ...baseMark, amount: v.peak.borrowedBase },
         receipt: debtProv,

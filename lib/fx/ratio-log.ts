@@ -25,6 +25,7 @@ import { logOrder } from "@/lib/shared/log-order";
 import type { FactorRead } from "@/lib/shared/flows-health";
 import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { fxLinesRead } from "@/lib/fx/flows-health";
+import { FX_EVENT_NOTES } from "@/lib/fx/receipt-notes";
 
 const DAY_S = 86_400;
 
@@ -149,6 +150,7 @@ export function fxRatioChanges(log: FxRatioLog | null | undefined, poolName: str
       to,
       prov: {
         kind: "chain",
+        words: FX_EVENT_NOTES.lineSet,
         pclass: "emitted",
         summary: `The ${poolName} pool's ${LINE_NAME[s.line].toLowerCase()}, set to ${to} by its ${LINE_EVENT[s.line]} log at block ${s.block.toLocaleString("en-US")}, with a bounty of ${fxRatioWords(s.bonusRatio)}. Before it, ${from}. ${LINE_LETS[s.line]}; the change applies to every position of the pool.`,
         contract: { name: `f(x) ${poolName} pool`, address: log.address },

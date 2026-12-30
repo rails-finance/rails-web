@@ -105,12 +105,14 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
     );
 
   const credited = surplus && closingTx ? { ...surplus, tx: closingTx } : null;
+  const credit = t.credit != null && closingTx ? { tx: closingTx, raw: t.credit } : null;
   const named = { noun: POSITION_NOUN["liquity-v1"], id: wallet };
   const tell = tellLiquityV1Event({
     readOf: heldLiquityV1EventRead,
     focus: flows.focus,
     ownerOutcome: t.ownerOutcome,
     surplus: credited,
+    credit,
   });
   const identityText = () => positionTitle("Liquity V1", named);
   const timeline: PositionTimeline = {
@@ -171,7 +173,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
           csvFilename: `liquity-v1-${wallet.slice(0, 10)}-activity.csv`,
           fetchAllEvents: t.whole ? undefined : t.fetchAllHistory,
           claimRow: t.claimRow,
-          surplus: credited,
+          credit,
           page: () => ({
             ...readExportPage(t.tl, tell),
             url: `${window.location.origin}${lifePath}`,
@@ -243,6 +245,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
                   life={t.life}
                   gas={flows.hasReceipts ? flows.mapped.gas : undefined}
                   surplusOnBlockPrice={flows.mapped.surplusOnBlockPrice}
+                  surplusUnread={flows.mapped.surplusUnread}
                 />
               ),
               inText: "all",

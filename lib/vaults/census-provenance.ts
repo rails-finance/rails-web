@@ -3,6 +3,7 @@
 // whole and vaults the oracle does not price. Each is counted from the census
 // header rows the page already holds (lib/aave-vaults/vault-position.ts).
 
+import { VAULT_CENSUS_NOTES } from "@/lib/vaults/receipt-notes";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { VaultCensusRow } from "@/lib/aave-vaults/vault-position";
 
@@ -50,6 +51,7 @@ export const holdersCensusBlockProv = (census: readonly CensusRow[]): Provenance
   const older = census.filter((c) => c.censusBlock < newest);
   return {
     kind: "chain-derived",
+    words: VAULT_CENSUS_NOTES.counted,
     pclass: "state",
     source: { block: newest },
     summary: `Holder census — the holders of ${vaults(census.length)}, counted up to block ${n(newest)}. ${
@@ -67,6 +69,7 @@ export const neverHeldCountProv = (census: readonly CensusRow[]): Provenance => 
   const empty = census.filter((c) => c.participants === 0);
   return {
     kind: "chain-derived",
+    words: VAULT_CENSUS_NOTES.neverHeld,
     pclass: "state",
     source: source(empty),
     summary: `Vaults never held — ${n(empty.length)} of the ${vaults(census.length)} in the holder census, ${atBlocks(empty)}. The census found no address that had ever sent or received their shares.`,
@@ -81,6 +84,7 @@ export const unprovenCountProv = (census: readonly (CensusRow & Pick<VaultCensus
   const unproven = census.filter((c) => !c.sumMatches);
   return {
     kind: "chain-derived",
+    words: VAULT_CENSUS_NOTES.notWhole,
     pclass: "state",
     source: source(unproven),
     summary: `Holder sets not proven whole — ${n(unproven.length)} of the ${vaults(census.length)} in the holder census, ${atBlocks(unproven)}. The balances the census read did not add up to the shares the vault had issued.`,
@@ -99,6 +103,7 @@ export const unpricedVaultsProv = (
   const asked = declined.map((c) => ({ ...c, censusBlock: c.pricedBlock ?? c.censusBlock }));
   return {
     kind: "chain-derived",
+    words: VAULT_CENSUS_NOTES.unpriced,
     pclass: "oracle",
     source: source(asked),
     summary: `Held vaults with no price — ${n(declined.length)} of the ${vaults(held)} that have been held, ${atBlocks(asked, "price read")}. The census asked the Aave V3 oracle for the price of each vault's asset and, where that asset is a wrapper, of the token it wraps. For these no call gave a price: each failed or answered zero.`,
@@ -111,6 +116,7 @@ export const unpricedVaultsProv = (
 /** The open positions in those vaults, which therefore carry no USD figure. */
 export const unpricedPositionsProv = (declined: readonly CensusRow[]): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_CENSUS_NOTES.unpricedHoldings,
   pclass: "state",
   source: source(declined),
   summary: `Open positions with no USD figure — ${n(declined.reduce((s, c) => s + c.liveCount, 0))}, the addresses holding a share of the ${vaults(declined.length)} whose asset the oracle does not price, ${atBlocks(declined)}. An address holding shares of two of them counts twice.`,

@@ -4,6 +4,7 @@
 // 236): the branch, the Trove id and its holder linked to the deployment's
 // listing, then the shared rows.
 
+import { forkLiquidationSplit, LIQUIDATION_LEFT_WORDS, LIQUIDATION_SURPLUS_WORD } from "@/lib/shared/trove-liquidation";
 import { liquityForkHolder } from "@/lib/liquity/trove-holder";
 import type { EventPageSlot, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
 import { listingHrefForWallet } from "@/lib/shared/protocols";
@@ -149,13 +150,28 @@ export function liquityForkEventTitle(event: BaseActivityEvent, deployment: Liqu
   const perAxis = isOpen || isAdjust;
   const coll = forkCollMove(ctx);
   const debt = forkDebtMove(ctx).value;
+  const liq = forkLiquidationSplit(ctx);
   const collAmount: EventTitleAmount | null =
     coll !== 0
       ? {
-          value: coll,
+          value: liq ? -liq.taken : coll,
           symbol: ctx.collateralSymbol,
-          label: isRedemption ? "Reduced" : perAxis ? (coll > 0 ? COLL_VERB.add : COLL_VERB.withdraw) : undefined,
+          label: liq
+            ? liq.state === "unread"
+              ? LIQUIDATION_LEFT_WORDS
+              : undefined
+            : isRedemption
+              ? "Reduced"
+              : perAxis
+                ? coll > 0
+                  ? COLL_VERB.add
+                  : COLL_VERB.withdraw
+                : undefined,
         }
+      : null;
+  const surplusAmount: EventTitleAmount | null =
+    liq?.state === "split"
+      ? { value: -liq.surplus, symbol: ctx.collateralSymbol, label: LIQUIDATION_SURPLUS_WORD }
       : null;
   const debtAmount: EventTitleAmount | null =
     Math.abs(debt) >= FORK_DEBT_DUST_FLOAT
@@ -167,7 +183,11 @@ export function liquityForkEventTitle(event: BaseActivityEvent, deployment: Liqu
       : null;
   // A redemption states the debt first, as the head does.
   const kind = liquityForkL1Label(ctx, event.actionType === "adjustTrove_noChange");
-  const title = makeEventTitle(event, kind, isRedemption ? [debtAmount, collAmount] : [collAmount, debtAmount]);
+  const title = makeEventTitle(
+    event,
+    kind,
+    isRedemption ? [debtAmount, collAmount] : [collAmount, surplusAmount, debtAmount],
+  );
   return isAdjust && title.amounts.length > 0 ? { ...title, kind: "" } : title;
 }
 

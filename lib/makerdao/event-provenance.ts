@@ -10,7 +10,7 @@
 // Every value replays from the chain-captured maker_* tables (the rails-server index).
 
 import { priceDigits, priceOperand } from "@/lib/shared/price-operand";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { MAKER_ADDRESSES } from "./asset-catalog";
 import { MAKER_PRICE_FORMULA, makerPriceNote } from "./price-notes";
 import { priceText } from "@/lib/shared/shown-usd";
@@ -19,6 +19,7 @@ import type { MakerDripRead } from "./drip";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
 import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal, groupDigits, shiftDecimal } from "@/lib/utils/format";
 import type { MakerIlkAt } from "./chain-history-types";
+import { MAKER_EVENT_NOTES, MAKER_TYPE_NOTES, MAKER_VAULT_NOTES, sinceReopened } from "./receipt-notes";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const CDP_MANAGER = { name: "CdpManager", address: MAKER_ADDRESSES.CDP_MANAGER };
@@ -84,6 +85,7 @@ export function eventInputs(coords: MakerCoords | undefined, extra: ProvInput[] 
 /** Signed collateral delta `dink` this frob/grab/fork applied. */
 export const dinkProv = (collSym: string, coords: MakerCoords): Provenance => ({
   kind: "chain",
+  words: MAKER_EVENT_NOTES.heldMoved,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Collateral (${collSym}) moved by this operation — the signed collateral change this frob/grab/fork applied to the vault's urn${atBlock(coords)}. Decoded from the Vat's anonymous LogNote calldata, never recomputed.`,
@@ -95,6 +97,7 @@ export const dinkProv = (collSym: string, coords: MakerCoords): Provenance => ({
 /** Signed normalized-debt delta `dart` this frob/grab/fork applied. */
 export const dartProv = (coords: MakerCoords): Provenance => ({
   kind: "chain",
+  words: MAKER_EVENT_NOTES.units,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Normalized debt (art) change from this operation — the signed change this frob/grab/fork applied to the vault's normalized debt${atBlock(coords)}. Multiply by the ilk's rate accumulator for the DAI figure. Decoded from the Vat's anonymous LogNote calldata, never recomputed.`,
@@ -106,6 +109,7 @@ export const dartProv = (coords: MakerCoords): Provenance => ({
 /** Collateral `ink` after this event = Σ dink (truth-preserving replay). */
 export const inkAfterProv = (collSym: string, coords: MakerCoords): Provenance => ({
   kind: "chain",
+  words: MAKER_EVENT_NOTES.heldAfter,
   pclass: "indexed",
   verify: stateVerify(coords),
   summary: `Collateral (${collSym}) the vault held AFTER this event — the vault's running collateral, replayed by summing the signed dink of its own frob/grab/fork operations in log order up to this block${atBlock(coords)}. A replay of the urn.ink slot — it matches when the captured history is complete.`,
@@ -122,9 +126,10 @@ export const inkAfterProv = (collSym: string, coords: MakerCoords): Provenance =
 export const inkBeforeProv = (
   collSym: string,
   coords: MakerCoords,
-  row: Pick<MakerDAOContext, "inkAfter" | "dink">,
+  row: Pick<MakerDAOContext, "inkAfter" | "dink" | "isOpen">,
 ): Provenance => ({
   kind: "chain-derived",
+  words: row.isOpen ? MAKER_EVENT_NOTES.opened : MAKER_EVENT_NOTES.heldLast,
   pclass: "indexed",
   summary: `Collateral (${collSym}) the vault held BEFORE this event — the urn.ink after minus the signed dink this frob/grab/fork applied (after − change), reconstructed in the browser from the replayed ink and the LogNote dink. Exact (collateral doesn't accrue).`,
   contract: VAT,
@@ -145,7 +150,7 @@ export const inkBeforeProv = (
 /** The debt fields of a row its debt receipts are worked from. */
 export type MakerDebtRow = Pick<
   MakerDAOContext,
-  "dart" | "artAfter" | "rateAtBlock" | "previousRateAtBlock" | "debtAfter" | "debtChange"
+  "dart" | "artAfter" | "rateAtBlock" | "previousRateAtBlock" | "debtAfter" | "debtChange" | "isOpen"
 >;
 
 const rateRow = (row: Pick<MakerDebtRow, "rateAtBlock">): ProvInput => ({
@@ -183,6 +188,7 @@ const previousRateRow = (row: MakerDebtRow): ProvInput => ({
 /** Debt owed AFTER this event = urn.art after × the ilk's rate at the block. */
 export const debtAfterProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.owedAfter,
   pclass: "indexed",
   verify: stateVerify(coords),
   summary: `${symbol} the vault owed AFTER this event${atBlock(coords)} — the urn's normalized debt (art) after this frob/grab/fork times the ilk's rate accumulator at the block, the Vat's debt figure. Equals Vat.urns(ilk, urn).art × Vat.ilks(ilk).rate ÷ 10^27 read at the block; the stability fee accrued up to the block is in it.`,
@@ -198,6 +204,7 @@ export const debtAfterProv = (symbol: string, coords: MakerCoords, row: MakerDeb
 /** Debt owed BEFORE this event = debt after − the change. */
 export const debtBeforeProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: row.isOpen ? MAKER_EVENT_NOTES.opened : MAKER_EVENT_NOTES.owedJustBefore,
   pclass: "indexed",
   summary: `${symbol} the vault owed just BEFORE this event — the art before it (art after − dart) times the same block's rate accumulator. It includes the stability fee accrued since the previous row.`,
   contract: VAT,
@@ -212,6 +219,7 @@ export const debtBeforeProv = (symbol: string, coords: MakerCoords, row: MakerDe
 /** Debt owed once the vault's previous event had run. */
 export const debtLastProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.owedLast,
   pclass: "indexed",
   summary: `${symbol} the vault owed once its previous event had run. The normalized debt (art) it held between the two events times the ilk's rate accumulator at the previous event's block.`,
   contract: VAT,
@@ -224,12 +232,14 @@ export const debtLastProv = (symbol: string, coords: MakerCoords, row: MakerDebt
  *  is the one its last operation left. */
 export const inkAtGiveProv = (collSym: string, coords: MakerCoords): Provenance => ({
   ...inkAfterProv(collSym, coords),
+  words: MAKER_EVENT_NOTES.heldAtTransfer,
   summary: `Collateral (${collSym}) the vault held when it was transferred${atBlock(coords)}. A transfer changes the owner and moves no collateral, so this is the vault's running collateral, replayed from its operations up to this block.`,
 });
 
 /** The debt a transferred vault owed, at the transfer's block. */
 export const debtAtGiveProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   ...debtAfterProv(symbol, coords, row),
+  words: MAKER_EVENT_NOTES.owedAtTransfer,
   summary: `${symbol} the vault owed when it was transferred${atBlock(coords)}. A transfer changes the owner and moves no debt, so this is the normalized debt (art) its last operation left times the ilk's rate accumulator at this block, the stability fee up to the block included.`,
 });
 
@@ -240,6 +250,7 @@ export const debtChangeProv = (
   row: Pick<MakerDebtRow, "dart" | "rateAtBlock">,
 ): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.owedMoved,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `${symbol} of debt this operation added or cleared${atBlock(coords)} — the signed normalized-debt change (dart) from the Vat LogNote times the ilk's rate accumulator at the block: the ${symbol} the Vat credited or debited for it.`,
@@ -269,6 +280,7 @@ export function debtDeltaOf(
 /** Stability fee accrued between the previous row and this one. */
 export const interestSincePreviousProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.fee,
   pclass: "indexed",
   summary: `Stability fee the debt accrued since the vault's previous event, up to this one${atBlock(coords)} — the debt just before this event less the debt just after the previous one. Art did not move between them, so this is art × the rate at this block, less art × the rate at the previous event, each rounded down to 1 wei.`,
   contract: VAT,
@@ -293,6 +305,7 @@ export const daiDebtProv = (
     ? {
         kind: "chain-derived",
         pclass: "state",
+        words: MAKER_VAULT_NOTES.debt,
         summary: `Current ${symbol} debt of the vault, the stability fee up to the read block included. The Vat's rate holds the fee up to the ilk's last Jug.drip (rho); the rate is carried from rho to the block's time with Jug's rpow, as the next drip would set it, and multiplied by the normalized art.`,
         contract: VAT,
         via: "urn.art × Jug.drip's rate at the block (Vat.ilks(ilk).rate, Jug.base, Jug.ilks(ilk).duty and rho)",
@@ -340,6 +353,7 @@ export const daiDebtProv = (
     : {
         kind: "chain-derived",
         pclass: "state",
+        words: MAKER_VAULT_NOTES.debtLogged,
         summary: `Current ${symbol} debt of the vault — the normalized art multiplied by the ilk's rate accumulator. Both operands are chain reads (the §2 index resolution) and the product is Maker's own debt figure, so it's chain-derived. The rate accumulator holds the stability fee up to its last update (Jug.drip); the fee accrued since then is added at the next drip and is not counted here.`,
         contract: VAT,
         via: "urn.art (Σ dart replay) × Vat.ilks(ilk).rate (live)",
@@ -435,6 +449,7 @@ const ONE_ANSWER = "The price and the three values come in one answer, and the p
 /** The ilk's own OSM price at the grab block. */
 export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd: number): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.price,
   pclass: "oracle",
   formula: MAKER_PRICE_FORMULA,
   verify: {
@@ -488,6 +503,7 @@ export const vaultInkProv = (
   source: MakerSlotSource = "api",
 ): Provenance => ({
   kind: "chain",
+  words: source === "chain" ? MAKER_VAULT_NOTES.collateral : MAKER_VAULT_NOTES.collateralLogged,
   pclass: source === "chain" ? "state" : "indexed",
   verify: stateVerify({ blockNumber: atBlock }),
   summary:
@@ -501,6 +517,7 @@ export const vaultInkProv = (
 /** Vault normalized debt `art` on the position card. `residue` as on ink. */
 export const vaultArtProv = (atBlock?: number, residue?: boolean, source: MakerSlotSource = "api"): Provenance => ({
   kind: "chain",
+  words: MAKER_VAULT_NOTES.debtUnits,
   pclass: source === "chain" ? "state" : "indexed",
   verify: stateVerify({ blockNumber: atBlock }),
   summary:
@@ -528,6 +545,7 @@ export const externalActorProv = (
   coords: MakerCoords,
 ): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.sender,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `Executed by a third party — the vault owner neither signed the transaction nor initiated it through their own proxy. The transaction sender and the transaction's entry contract are both chain facts${atBlock(coords)}; each is compared against the owner AS OF this event's block — the vault's give history decides which owner was in force — and the entry contract also against that owner's DSProxy, which only its owner can call. Routed owner flows keep the owner as signer, and proxy-initiated owner flows keep the owner's proxy as the entry contract — this operation has neither.`,
@@ -561,6 +579,7 @@ export const externalActorProv = (
  *  rather than the end user (the resolved owner is its own trace). */
 export const giveDstProv = (coords: MakerCoords): Provenance => ({
   kind: "chain",
+  words: MAKER_EVENT_NOTES.passedTo,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The vault's new holder — the dst argument of CdpManager.give(cdp, dst), decoded from the CdpManager's LogNote (topic 3)${atBlock(coords)}. The CdpManager's owner record for this vault points here from this event on. Often a DSProxy (a user's proxy contract) — the resolved owner beside it traces the hop.`,
@@ -574,6 +593,7 @@ export const giveDstProv = (coords: MakerCoords): Provenance => ({
  *  CDP manager requires to be the owner or an address it allowed). */
 export const ownerBeforeProv = (coords: MakerCoords): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.lastOwner,
   pclass: "emitted",
   verify: txVerify(coords),
   summary: `The vault's owner before this transfer — the destination of the vault's previous give, or, before any give, the account that held it (this give's caller: CdpManager.give requires the owner or an address the owner allowed)${atBlock(coords)}. An Instadapp account or a DSProxy is named by the transaction read at its block (owner(), the Proxy Registry, the Instadapp index).`,
@@ -587,6 +607,7 @@ export const ownerBeforeProv = (coords: MakerCoords): Provenance => ({
  *  recorded as such. */
 export const giveOwnerProv = (coords: MakerCoords): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.newOwner,
   pclass: "state",
   summary: `The new owner behind this transfer — the give's dst resolved through the DSProxy hop (DSProxy.owner()), the same resolution the vault's owner column uses. A chain read taken at scan time (head): the chain keeps no per-block history of a proxy's internal owner, so if the proxy's owner later changed without a give, this names the current one${atBlock(coords)}.`,
   contract: CDP_MANAGER,
@@ -610,8 +631,10 @@ export const liquidationPriceProv = (
   /** The debt is at the rate Jug.drip would set at the read block
    *  (lib/makerdao/drip.ts). The event sheet passes none. */
   dripped?: boolean,
+  words: ReceiptNote = MAKER_VAULT_NOTES.liquidationPrice,
 ): Provenance => ({
   kind: "chain-derived",
+  words: words,
   pclass: "state",
   summary: dripped
     ? `The collateral price at which this vault crosses the liquidation line. The Vat's safety line is ink × spot ≥ art × rate, which rearranges to price ≥ DAI debt × mat ÷ ink. The debt is taken at the rate Jug.drip would set at the block, so it includes the stability fee since the last drip. Dog.bark tests the stored rate until someone calls drip, and any caller can drip and bark in one transaction.`
@@ -647,6 +670,7 @@ export const liquidationPriceProv = (
 /** The ilk's liquidation ratio `mat` (Spotter slot, live). */
 export const matProv = (ilk: string): Provenance => ({
   kind: "chain",
+  words: MAKER_TYPE_NOTES.minimumRatio,
   pclass: "state",
   summary: `The minimum collateralization ${ilk} vaults must keep — the Spotter's mat slot for the ilk. Below it the vault can be liquidated (Dog.bark). A live chain read of Maker's own parameter.`,
   contract: { name: "Spotter", address: MAKER_ADDRESSES.SPOTTER },
@@ -665,6 +689,7 @@ export const stabilityFeeAprProv = (
   jug?: Pick<MakerDripRead, "base" | "duty"> | null,
 ): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_TYPE_NOTES.stabilityFee,
   pclass: "state",
   summary: `The stability fee ${ilk} debt accrues — Maker's own per-second rate (Jug.base + Jug.ilks(ilk).duty, ray) compounded over a year's seconds. The per-second rate is a live chain read; the APR restates it at the familiar grain. Governance can change the duty at any time, so this is the CURRENT rate.`,
   contract: { name: "Jug", address: MAKER_ADDRESSES.JUG },
@@ -773,6 +798,7 @@ export const borrowHeadroomProv = (
     return {
       kind: "chain-derived",
       pclass: "state",
+      words: MAKER_VAULT_NOTES.roomByRatio,
       summary: `How much more DAI this vault could draw before crossing the ${matPct} minimum collateralization — collateral USD ÷ mat − current DAI debt. ${shown?.dripped ? readsTail : "Every input is a live chain read (Vat slots + the OSM price)."} The algebra rearranges Maker's own safety line.`,
       contract: VAT,
       via: "collateral USD ÷ mat − DAI debt",
@@ -871,6 +897,7 @@ export const borrowHeadroomProv = (
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: c.ilkLine && c.system ? MAKER_VAULT_NOTES.room : MAKER_VAULT_NOTES.roomInPart,
     summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the collateral type's debt, at most once per waiting period and never past its maximum.` : ""} ${readsTail}`,
     contract: VAT,
     via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
@@ -920,6 +947,7 @@ export const borrowHeadroomProv = (
  *  is an off-chain leaf (a DefiLlama price), never the step count. */
 export const collateralRatioProv = (collUsdHuman: string, daiDebtHuman: string): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_VAULT_NOTES.ratio,
   summary: `Collateralization ratio — the vault's collateral USD (ink × OSM price) divided by its DAI debt (art × rate), as a percentage. Every input is on-chain: the Vat slots and Maker's own OSM (Spotter) price. No off-chain feed, so it is chain-derived.`,
   contract: VAT,
   via: "collateral USD ÷ DAI debt",
@@ -949,6 +977,7 @@ export const collateralRatioProv = (collUsdHuman: string, daiDebtHuman: string):
  *  when a frob / grab / fork touches it, so the replayed maximum IS the peak. */
 export const peakInkProv = (collSym: string, coords?: MakerCoords, lastLife = false): Provenance => ({
   kind: "derived",
+  words: sinceReopened(MAKER_VAULT_NOTES.peakCollateral, lastLife),
   pclass: "indexed",
   summary: `The highest ${collSym} collateral this vault ${lastLife ? "recorded since it was last opened" : "ever recorded"} — the maximum of the running ink balance after each captured event (frobs, liquidation seizures, vault-to-vault moves), from open to close. Ink only moves when an event touches it, so the recorded maximum is the vault's true peak. A token amount in the vault's own collateral.`,
   contract: VAT,
@@ -960,6 +989,7 @@ export const peakInkProv = (collSym: string, coords?: MakerCoords, lastLife = fa
  *  debt actually owed at each on-chain touch, not a head-rate approximation. */
 export const peakDebtProv = (symbol: string, coords?: MakerCoords, lastLife = false): Provenance => ({
   kind: "derived",
+  words: sinceReopened(MAKER_VAULT_NOTES.peakDebt, lastLife),
   pclass: "indexed",
   summary: `The most ${symbol} this vault owed at any of its events${lastLife ? " since it was last opened" : ""}, stability fee accrued to that event included — the larger of each event's normalized art before and after it, repriced at the Vat rate accumulator in force at that event. A liquidation's debt before is what it seized against. Measured at recorded events: the fee also accrues between events with no log of its own.`,
   contract: VAT,
@@ -976,6 +1006,7 @@ export const peakDebtProv = (symbol: string, coords?: MakerCoords, lastLife = fa
 /** The OSM price at a row's block. */
 export const eventPriceProv = (collSym: string, coords: MakerCoords, priceUsd: number): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.price,
   pclass: "oracle",
   formula: MAKER_PRICE_FORMULA,
   verify: {
@@ -1007,6 +1038,7 @@ export const eventRatioProv = (
   vals: { collateralUsd: string; debt: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: side === "after" ? MAKER_EVENT_NOTES.ratio : MAKER_EVENT_NOTES.ratioBefore,
   pclass: "oracle",
   summary: `Collateral ratio ${side} this event — the collateral ${side} it times the OSM price at the block, divided by the debt ${side} it.`,
   contract: VAT,
@@ -1019,9 +1051,29 @@ export const eventRatioProv = (
   ],
 });
 
+/** A figure's change over a row: the figure after less the figure before. */
+export function eventChangeProv(
+  what: string,
+  after: string,
+  before: string,
+  words: ReceiptNote = MAKER_EVENT_NOTES.changeAtPrice,
+): Provenance {
+  return {
+    kind: "derived",
+    words,
+    summary: `${what}. The figure after this event less the figure just before it${words === MAKER_EVENT_NOTES.changeAtPrice ? ", at the OSM price of this block" : ""}.`,
+    formula: "after − before",
+    inputs: [
+      { label: "after", value: after, kind: "derived" },
+      { label: "before", value: before, kind: "derived" },
+    ],
+  };
+}
+
 /** The ilk's minimum ratio at a row's block. */
 export const matAtBlockProv = (ilk: string, coords: MakerCoords): Provenance => ({
   kind: "chain",
+  words: MAKER_EVENT_NOTES.minimumRatio,
   pclass: "state",
   summary: `${ilk}'s minimum collateral ratio at this event — the Spotter's mat for the ilk, read by eth_call${atBlock(coords)}.`,
   contract: SPOTTER,
@@ -1035,6 +1087,7 @@ export const roomAtBlockProv = (
   v: { collateralUsd: string; mat: string; debt: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: MAKER_EVENT_NOTES.room,
   pclass: "oracle",
   summary: `DAI the collateral allows the vault to draw after this event — its collateral value at the block's OSM price divided by the minimum ratio, less the debt after the event. The ilk's debt ceiling at this block is not read, and it can allow less.`,
   contract: VAT,
@@ -1065,7 +1118,21 @@ export type MakerAuctionFigure =
   | "sold"
   | "raised"
   | "leftover"
+  | "leftover relocked"
   | "shortfall";
+
+/** Each auction figure's words. */
+const AUCTION_NOTES: Record<MakerAuctionFigure, ReceiptNote> = {
+  ratio: MAKER_EVENT_NOTES.ratioSeized,
+  tab: MAKER_EVENT_NOTES.toRaise,
+  penalty: MAKER_EVENT_NOTES.penalty,
+  "penalty share": MAKER_EVENT_NOTES.penaltyShare,
+  sold: MAKER_EVENT_NOTES.sold,
+  raised: MAKER_EVENT_NOTES.raised,
+  leftover: MAKER_EVENT_NOTES.leftOver,
+  "leftover relocked": MAKER_EVENT_NOTES.leftOverRelocked,
+  shortfall: MAKER_EVENT_NOTES.unpaid,
+};
 
 export const auctionProv = (
   figure: MakerAuctionFigure,
@@ -1101,13 +1168,17 @@ export const auctionProv = (
       formula: "lot − lot left",
     },
     raised: {
-      summary: `DAI the buyers paid — the sum of every Take's owe${where}.`,
+      summary: `DAI raised. What the buyers paid, over every purchase in the auction${where}.`,
       via: "Σ Take.owe ÷ 10^45",
       formula: "Σ owe",
     },
     leftover: {
-      summary: `Collateral handed back to the vault — the lot left when a Take covered the whole tab${where}; the Clipper sends it to the vault's address (vat.flux).`,
-      via: "last Take.lot where Take.tab = 0",
+      summary: `Collateral credited to the vault. What was left when a purchase covered the whole debt and penalty${where}, credited to the vault's address as unlocked collateral.`,
+      via: "last Take.lot where Take.tab = 0 · vat.flux to the vault's gem",
+    },
+    "leftover relocked": {
+      summary: `Collateral left after the auction. What was left when a purchase covered the whole debt and penalty${where}, before the LockStake Engine takes its exit fee and locks the rest in the vault.`,
+      via: "last Take.lot where Take.tab = 0 · LockstakeEngine.onRemove",
     },
     shortfall: {
       summary: `The part of the debt and penalty the auction did not raise — the tab left when the lot ran out${where}.`,
@@ -1119,6 +1190,7 @@ export const auctionProv = (
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: AUCTION_NOTES[figure],
     summary: t.summary,
     contract:
       figure === "ratio" || figure.startsWith("penalty") || !vals.clip ? DOG : { name: "Clipper", address: vals.clip },

@@ -22,7 +22,7 @@ import { POLARIS_2026_08 } from "@/lib/polaris/deployments";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assertUnitReceipts } from "./lib/unit-receipts";
-import { buildFlowModel } from "@/lib/shared/flows-timeline";
+import { buildFlowModel, labelWord } from "@/lib/shared/flows-timeline";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { depositFlows, depositFlowsFromDays, loanFlows } from "@/lib/polaris/sp-loan-flow-timelines";
@@ -189,10 +189,10 @@ test("the bars' how-to-read names each bar by its hue and its own label", () => 
     nowSec: 20_774 * 86_400,
   })!.timeline;
   const words = lifetimeFlowsBarsContent({
-    collateral: { hue: "Blue", label: t.labels!.collateral },
-    debt: { hue: "Violet", label: t.labels!.debt },
+    collateral: { hue: "Blue", label: labelWord({ ...t, labels: t.labels! }, "collateral") },
+    debt: { hue: "Violet", label: labelWord({ ...t, labels: t.labels! }, "debt") },
   });
-  assert.ok(words.intro!.startsWith("Blue is the USDp deposit, violet the pETH paid in. "), words.intro);
+  assert.ok(words.intro!.startsWith("Blue is the USDp deposit, violet the pending pETH. "), words.intro);
   assert.ok(lifetimeFlowsBarsContent().intro!.startsWith("Blue is the collateral, green the debt. "));
   // A grain is a unit factor: no block on the deposit's series.
   assert.ok(t.dailyPrices!.a.every((o) => o.length === 2));

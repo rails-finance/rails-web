@@ -105,7 +105,7 @@ export function PendleFirstView({
   const zero = syRateZero(p.marks);
   const values = assetValues(p);
   const vProv = (leg: "PT" | "YT" | "LP" | "interest" | "total") =>
-    zero ? syZeroProv(leg, t, block) : valueProv(leg, t, block, p.maturity.expired);
+    zero ? syZeroProv(leg, t, block) : valueProv(leg, t, block, p.maturity.expired, p);
 
   /** An amount in the asset; "not read" where it or the asset's decimals were not. */
   const inAsset = (
@@ -156,7 +156,7 @@ export function PendleFirstView({
           label: W.effectiveFixedApy,
           tip: `${W.effectiveFixedApyTip} The rate is what PT held to maturity earns.`,
           value: (
-            <Prov info={entryApyProv(entry.buys, entry.unpriced)} value={entry.ptWeighted.toFixed(6)}>
+            <Prov info={entryApyProv(entry, t)} value={entry.ptWeighted.toFixed(6)}>
               {apyText(entry.ptWeighted)}
             </Prov>
           ),
@@ -369,7 +369,7 @@ export function PendleFirstView({
     hook,
     label,
     tip,
-    ...inAsset(raw, flowProv(`${label}, in ${asset}`, p.flows.events)),
+    ...inAsset(raw, flowProv(`${label}, in ${asset}`, p.flows.events, true)),
   });
   const last = rows[rows.length - 1];
   const first = rows[0];

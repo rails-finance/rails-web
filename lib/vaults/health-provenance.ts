@@ -3,6 +3,7 @@
 // it, each with its day and block, the daily store's key or the call at the
 // page's block. The surface names no function or block (decision 0059 point 1).
 
+import { changeNote, HEALTH_NOTES, WITHDRAWAL_NOTES, YOUNG_NOTE } from "@/lib/vaults/receipt-notes";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { formatUnitsExact } from "@/lib/utils/format";
@@ -77,8 +78,20 @@ export function healthLineProv(
   chainBlock: number,
 ): Provenance | null {
   const p = lineProv(key, health, v, chainBlock);
-  return p && v.scaleNote && printsAmounts(health[key]) ? withScaleNote(p, v.scaleNote) : p;
+  return p && v.scaleNote && printsAmounts(health[key]) ? { ...withScaleNote(p, v.scaleNote), words: p.words } : p;
 }
+
+const withdrawalNote = (b: Extract<Health["withdrawals"], { kind: "withdrawals" }>) =>
+  // The line's order (health-words.ts withdrawalsLine).
+  b.paused
+    ? WITHDRAWAL_NOTES.shut
+    : b.holder && BigInt(b.holder.claim) > BigInt(0)
+      ? WITHDRAWAL_NOTES.holder
+      : b.exit
+        ? WITHDRAWAL_NOTES[b.exit.kind]
+        : b.shutdown
+          ? WITHDRAWAL_NOTES.shut
+          : WITHDRAWAL_NOTES.read;
 
 function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBlock: number): Provenance | null {
   const contract = { name: v.name, address: v.address };
@@ -91,6 +104,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
         kind: "derived",
         pclass: "state",
         source: { block: b.span.to.block },
+        words: changeNote("the vault's total assets", b.change == null),
         summary: `Size — total assets went from ${amountOf(v, b.span.from)} on ${dayText(b.span.from.day)} to ${amountOf(v, b.span.to)} on ${dayText(b.span.to.day)}, each the vault's \`totalAssets()\` stored once a day in Rails's daily store as \`${v.assetsKey}\`.`,
         contract,
         via: "daily store · totalAssets() once per UTC day @ the day's last block",
@@ -104,6 +118,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
       return {
         kind: "derived",
         pclass: "state",
+        words: YOUNG_NOTE,
         summary: `Series start — Rails's daily store holds \`${key === "yield" ? v.priceKey : v.assetsKey}\` from ${dayText(b.firstDay)}, under the 30 days a change needs.`,
         contract,
         via: "daily store · one read per UTC day",
@@ -113,6 +128,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
         kind: "derived",
         pclass: "state",
         source: { block: chainBlock },
+        words: HEALTH_NOTES.tooSmall,
         summary:
           "Too small to measure — the vault's `totalAssets()` is under 10,000 raw units, where one unit of rounding moves the share price by more than 0.01% (decision 0047 point 4).",
         contract,
@@ -129,6 +145,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
         kind: "derived",
         pclass: "state",
         source: { block: b.y30.to.block },
+        words: HEALTH_NOTES.yield,
         summary: `Yield — one share's \`convertToAssets\`, stored once a day as \`${v.priceKey}\`, gives ${pct(b.yearly30)} a year over the ${b.y30.to.day - b.y30.from.day} days to ${dayText(b.y30.to.day)}${b.yearly90 != null && b.y90 ? ` and ${pct(b.yearly90)} over the ${b.y90.to.day - b.y90.from.day} days` : ""}.`,
         contract,
         via: "daily store · convertToAssets(10 ** decimals) once per UTC day",
@@ -145,6 +162,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
         kind: "derived",
         pclass: "state",
         source: { block: b.last.block },
+        words: HEALTH_NOTES.falls,
         summary: `Losses — ${n(b.reads)} daily share-price reads from ${dayText(b.first.day)} to ${dayText(b.last.day)}, stored as \`${v.priceKey}\`, fell from one day to the next ${n(b.falls)} times.${b.worst ? ` The largest fall was ${pct(b.worst.change)}, from ${amountOf(v, b.worst.from)} to ${amountOf(v, b.worst.to)}.` : ""}${b.lostAssets ? ` The vault's \`lostAssets()\` at block ${n(b.lostAssets.block)} is ${formatUnitsExact(b.lostAssets.raw, v.decimals)} ${v.assetSymbol}.` : ""}`,
         contract,
         via: "daily store · convertToAssets(10 ** decimals) once per UTC day",
@@ -169,6 +187,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
         kind: "chain",
         pclass: "state",
         source: { block: b.lostAssets?.block ?? chainBlock },
+        words: b.lostAssets ? HEALTH_NOTES.lost : HEALTH_NOTES.noRecord,
         summary: b.lostAssets
           ? `Lost assets — the vault's \`lostAssets()\` at block ${n(b.lostAssets.block)} is ${formatUnitsExact(b.lostAssets.raw, v.decimals)} ${v.assetSymbol}.`
           : `Lost assets — the vault reverts on \`lostAssets()\` at block ${n(chainBlock)}: a MetaMorpho V1.0 vault keeps no such ledger.`,
@@ -228,6 +247,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
         kind: "derived",
         pclass: "state",
         source: { block },
+        words: withdrawalNote(b),
         summary: `Withdrawals — read at block ${n(block)}. ${parts.filter(Boolean).join(" ")}`,
         contract,
         via: `eth_call @ block ${n(block)}`,
@@ -239,6 +259,7 @@ function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBl
         kind: "chain",
         pclass: "state",
         source: { block: b.block },
+        words: HEALTH_NOTES.steward,
         summary: `Steward — the vault's \`${ROLE_CALL[b.role]}\` at block ${n(b.block)} is ${b.address}. No name is attested for it.`,
         contract,
         via: `eth_call @ block ${n(b.block)}`,

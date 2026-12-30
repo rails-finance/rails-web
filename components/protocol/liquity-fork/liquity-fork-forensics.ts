@@ -32,7 +32,8 @@ import {
 } from "@/lib/shared/liquity-fork-ops";
 import { CLAIMABLE_BY_OWNER } from "@/lib/shared/liquity-coll-surplus-provenance";
 import { formatDate } from "@/lib/date";
-import { decimalSub, exactAbs, formatUsdValue } from "@/lib/utils/format";
+import { forkLiquidationSplit, type TroveLiquidationSplit } from "@/lib/shared/trove-liquidation";
+import { decimalAdd, exactAbs, formatUsdValue } from "@/lib/utils/format";
 
 /** Any fork's context — structural twins for this purpose. */
 export type LiquityForkForensicsContext = EbisuContext | AsymmetryContext | BasedollarContext;
@@ -54,6 +55,28 @@ export function forkLiquidationCleared(ctx: LiquityForkForensicsContext): {
 }
 
 type LegProv = (coords: LiquityForkCoords, vals: { leg: LiquityForkLiquidationLeg; amount: string }) => Provenance;
+
+/** What a liquidation took of the collateral, less the owner's surplus. */
+export const forkCollTakenProv = (split: TroveLiquidationSplit): Provenance => ({
+  kind: "derived",
+  words: FORK_EVENT_NOTES.collTaken,
+  summary: `Collateral taken by the liquidation. The Trove's whole collateral less the surplus set aside for the owner: what went to the Stability Pool, the branch's other Troves and the liquidator.`,
+  formula: "collateral before − surplus",
+  inputs: [
+    {
+      label: "collateral before",
+      value: exactAbs(decimalAdd(split.takenExact, split.surplusExact), split.taken + split.surplus),
+      kind: "chain",
+    },
+    {
+      label: "surplus",
+      value: exactAbs(split.surplusExact),
+      kind: "chain",
+      pclass: "emitted",
+      note: "_collSurplus",
+    },
+  ],
+});
 
 /** The Liquidation log's legs as detail-grid stats — where the debt went (the
  *  Stability Pool, the other Troves) and the collateral surplus left for the
@@ -103,33 +126,15 @@ export function forkLiquidationStats(
     });
   // The collateral taken is the Trove's whole collateral less the surplus,
   // which is the owner's and stands on its own line.
-  const whole = Math.abs(forkCollMove(ctx));
+  const split = forkLiquidationSplit(ctx);
   const surplus = Number(liq.collSurplus);
-  if (whole > 0 && surplus > 0)
+  if (split?.state === "split")
     stats.push({
       label: "Collateral taken",
-      value: exactAbs(
-        decimalSub(exactAbs(forkCollMoveExact(ctx), whole).replace(/,/g, ""), liq.collSurplus),
-        whole - surplus,
-      ),
-      display: forkCollAmount(whole - surplus),
+      value: exactAbs(split.takenExact, split.taken),
+      display: forkCollAmount(split.taken),
       symbol: coll,
-      prov: {
-        kind: "derived",
-        words: FORK_EVENT_NOTES.collTaken,
-        summary: `Collateral taken by the liquidation. The Trove's whole collateral less the surplus that came back to the owner: what went to the Stability Pool, the branch's other Troves and the liquidator.`,
-        formula: "collateral before − surplus",
-        inputs: [
-          { label: "collateral before", value: exactAbs(forkCollMoveExact(ctx), whole), kind: "chain" },
-          {
-            label: "surplus",
-            value: exactAbs(liq.collSurplus),
-            kind: "chain",
-            pclass: "emitted",
-            note: "_collSurplus",
-          },
-        ],
-      },
+      prov: forkCollTakenProv(split),
       ...(Number(liq.collGasCompensation) > 0
         ? { sub: `incl. ${forkCollAmount(Number(liq.collGasCompensation))} to the liquidator` }
         : {}),

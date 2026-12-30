@@ -144,6 +144,7 @@ export function balFlows(
     labels: { collateral: "Holding", debt: "Debt" },
     addresses: { [BPT]: r.pool.toLowerCase() },
     words: {
+      nouns: { position: "wallet", first: "pool tokens" },
       held: "Held",
       live: `At block ${n(r.head.block)}`,
       basis: { collateral: "Every figure is in BPT, in the wallet and staked together. A stake moves none of it." },
@@ -187,6 +188,7 @@ function valueLine(
     asset: { symbol: BPT, chain: r.chainId },
     unit: "ratio",
     grain: "daily",
+    note: { says: "What one pool token was worth on this day, compared with its first day on the chart." },
     source: "the pool's value per BPT, at this wallet's events, 30 days back and at the page's block",
     points: [...byDay.values()],
     here: {

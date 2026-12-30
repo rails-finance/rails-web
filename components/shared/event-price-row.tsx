@@ -11,6 +11,9 @@ import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import type { ChainId } from "@/lib/shared/chains";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
+import { usePathname } from "next/navigation";
+import { pageNoun } from "@/lib/shared/page-noun";
+import { gasNote } from "@/lib/shared/shell-notes";
 import { gasWorking } from "@/lib/shared/gas-working";
 import type { ReactNode } from "react";
 import { Fuel } from "lucide-react";
@@ -44,11 +47,12 @@ export interface EventGas {
  *  Liquity V2 states it (lib/liquity/event-provenance.ts eventGasProv): the
  *  gas used times the effective gas price, in ETH, and in USD at ETH's price
  *  at the block; a run's figure sums its transactions. */
-export function gasReceipt(gas: EventGas, chainId?: ChainId): Provenance {
+export function gasReceipt(gas: EventGas, chainId?: ChainId, position = "position"): Provenance {
   const { approximate, ...working } = gasWorking(gas, chainId);
   const run = gas.run != null && gas.run > 1;
   const info: Provenance = {
     kind: "chain-derived",
+    words: gasNote(position, run),
     pclass: "emitted",
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
@@ -180,7 +184,8 @@ const GAS_UNIT_WORD: Record<GasUnit, string> = { usd: "USD", eth: "ETH" };
  *  pick and the rest of the button keeps the press. */
 export function EventGasButton({ gas }: { gas: EventGas }) {
   const chainId = useChainId();
-  const receipt = gas.info ?? gasReceipt(gas, chainId);
+  const position = pageNoun(usePathname());
+  const receipt = gas.info ?? gasReceipt(gas, chainId, position);
   const { prefs, update } = usePreferences();
   const units = GAS_UNITS.filter((u) => u !== "usd" || gas.usd > 0);
   const unit: GasUnit = units.includes(prefs.gasUnit) ? prefs.gasUnit : units[0];

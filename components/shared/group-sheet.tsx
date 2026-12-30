@@ -42,6 +42,7 @@ import {
   toPlainDecimal,
   withRealMinus,
 } from "@/lib/utils/format";
+import { SHELL_NOTES } from "@/lib/shared/shell-notes";
 
 const WORDS = {
   before: "Before the group",
@@ -125,6 +126,7 @@ export const placesOf = (text: string) => /\.(\d+)/.exec(text)?.[1].length ?? 0;
 function sumProv(what: string, over: string, approx = false): Provenance {
   return {
     kind: "chain-derived",
+    words: SHELL_NOTES.groupSum,
     summary: `${what} across this group. The total over its ${over}. Opening the group shows each event with its receipt.${approx ? ` ${DIFFERENCE_NOTE}` : ""}`,
     formula: `Σ over ${over}`,
   };
@@ -494,6 +496,7 @@ const LANE_TIPS = {
 function laneInterestProv(sym: string, before: number, after: number, moved: number, n: number): Provenance {
   return {
     kind: "chain-derived",
+    words: SHELL_NOTES.groupInterest,
     summary: `Interest on ${sym} across these events. The balance after the last of them, less the balance before the first and the ${n} moves between, each as the events' rows state it.`,
     formula: "after − before − Σ moves",
     inputs: [
@@ -808,6 +811,7 @@ function sumPl(pls: ProfitOrLoss[]): ProfitOrLoss | undefined {
     value: formatExact(usd),
     info: {
       kind: "derived",
+      words: SHELL_NOTES.groupProfit,
       summary: `Profit or loss across ${pls.length} events. The total of their figures, each at the price at its block.`,
       formula: "Σ profit or loss",
       inputs: pls.map((p, i) => ({

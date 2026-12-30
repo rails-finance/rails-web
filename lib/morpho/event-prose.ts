@@ -20,7 +20,12 @@
 import type { MorphoContext } from "@/lib/shared/types/event-shape";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
-import { morphoHealthMove, morphoLiquidationPrice, type MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
+import {
+  isCallsPrice,
+  morphoHealthMove,
+  morphoLiquidationPrice,
+  type MorphoAtBlock,
+} from "@/lib/morpho/use-market-at-block";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import { viaAdapter } from "@/lib/shared/external-actor";
@@ -297,13 +302,17 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
       // The health factor at the price the call ran on, the figure the opened
       // card's health cell shows as its before-value.
       const move = read ? morphoHealthMove(ctx, read, input.blockNumber) : null;
+      const callsPrice = isCallsPrice(liq?.used?.gives);
       const hfAtCall = move?.liquidationPrice ? move.hfBefore : null;
-      if (hfAtCall != null && hfAtCall < 1) sp.say("seize.why");
+      if (hfAtCall != null && hfAtCall < 1) sp.say(callsPrice ? "seize.why" : "seize.why_block");
       if (liq && liq.legs && liq.used && liq.seizedValue != null) {
         v.seized_value = liq.seizedValue;
         v.cleared_value = liq.cleared;
         v.price_used = liq.used.exact ?? liq.used.price;
-        sp.say("seize.value", { seized_value: "seized_value", cleared_value: "cleared_value" });
+        sp.say(callsPrice ? "seize.value" : "seize.value_block", {
+          seized_value: "seized_value",
+          cleared_value: "cleared_value",
+        });
         if (liq.seizedValue > liq.cleared) {
           v.net = liq.seizedValue - liq.cleared;
           sp.say("seize.net");

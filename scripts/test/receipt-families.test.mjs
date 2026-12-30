@@ -251,7 +251,7 @@ const REPEATS = {
   ],
   "asymmetry-today": [["Debt (USDaf) this event moved, in US dollars", "$0.30"]],
   "asymmetry-liquidation": [
-    ["Collateral moved by this operation", LONG],
+    ["Collateral taken by the liquidation", "1"],
     ["Collateral surplus", "1233.567890123456789012"],
     ["Debt the Stability Pool absorbed", "1500.123456789012345678"],
     ["Debt redistributed", "500.676543210987654322"],
@@ -531,7 +531,8 @@ test("one value from one source under two labels is flagged, and repeats are cou
   const full = repeatsFor(card).list.flatMap(([label, value]) => [e(label, value), e(label, `-${value}`)]);
   assert.deepEqual(missingRepeats(card, full, true), []);
   // A site that registers the float drops its repeat below two.
-  const float = full.map((x, i) => (i === 1 ? { ...x, value: formatExact(Number(x.value)) } : x));
+  const long = full.findLastIndex((x) => x.label === "Collateral surplus");
+  const float = full.map((x, i) => (i === long ? { ...x, value: formatExact(Number(x.value)) } : x));
   assert.equal(missingRepeats(card, float, true).length, 1);
   assert.equal(missingRepeats(card, [], true).length, want);
 });

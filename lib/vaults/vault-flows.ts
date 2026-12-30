@@ -387,6 +387,7 @@ export function vaultFlowTimeline(events: VaultHolderEvent[], o: VaultFlowOption
       ...(o.assetAddress ? { [o.assetSymbol]: o.assetAddress } : {}),
     },
     words: {
+      nouns: { position: "holding", first: "claim" },
       held: "Still in the vault",
       inflow: "Put in",
       valueLine: `the claim's value in ${o.assetSymbol}`,

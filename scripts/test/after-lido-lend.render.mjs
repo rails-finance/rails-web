@@ -18,6 +18,13 @@ const load = (name) => {
   const { events } = lidoLendPageParts(j.positionId.split("-")[1], j.positions, j.timeline).timeline;
   return { events, at: (b) => (j.prices[b] ? { status: "ok", ...j.prices[b] } : { status: "miss" }) };
 };
+const receipts = [];
+/** Every receipt of a sheet: whose words it opens with, or its summary where it has none. */
+const collect = (name, sheet) =>
+  JSON.stringify(sheet ?? {}, (_, v) => {
+    if (v?.kind && v.summary) receipts.push({ at: `${name}: ${v.summary.slice(0, 70)}`, says: v.words?.says ?? null });
+    return v;
+  });
 const beside = (name) => {
   const { events, at } = load(name);
   return events.map((e) => {
@@ -25,6 +32,7 @@ const beside = (name) => {
     const coords = { marketId: M.id, account: e.wallet, blockNumber: e.blockNumber, txHash: e.txHash };
     const args = { row, steps: riders.map((r) => r.data), held, m: M, coords, label: e.actionLabel };
     const sheet = lidoLendSheet(args, at(e.blockNumber));
+    collect(name, sheet);
     const ltv = sheet?.panels.find((p) => p.panel === "risk")?.rows.find((r) => r.key === "ltv")?.value.value;
     return {
       src: row.src,
@@ -74,6 +82,7 @@ const settled = events.find((e) => e.context.data.src === "settle");
 process.stdout.write(
   JSON.stringify({
     rows,
+    receipts,
     unread,
     others: [...own, { id: "lend-26550000" }, { id: "lend-26557000" }].map((f) => others.has(f.id)),
     both: lidoLendAfter(settled, at(settled.blockNumber), UNIT, others),

@@ -41,6 +41,7 @@ export const STRETCH_WHY = {
   withdrawn: "the admin withdrew the pool's collateral between these two events",
   long: "this deposit has too many events for the page to place each liquidation between them",
   openUnread: "the liquidations since the last event were not read",
+  yieldUnread: "the yield since the last event was not read",
   behind: "it has a newer event that the page has not read yet",
 } as const;
 

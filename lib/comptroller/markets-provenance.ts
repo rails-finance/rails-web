@@ -12,11 +12,14 @@
 // `readBy` (lib/shared/server-head-read.ts): "@ head" becomes the block and the
 // via line names rails-server's read, live or stored.
 
-import type { Provenance } from "@/components/shared/provenance";
+import { AAVE_RESERVE_NOTES } from "@/lib/aave-family/receipt-notes";
+import { COMPTROLLER_MARKET_NOTES, COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { MAINNET_CHAIN_ID, chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { noPriceWords, type LeftOut } from "@/lib/shared/left-out";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { ComptrollerRateModel } from "@/lib/comptroller/rate-model";
+import { allDigits } from "@/lib/shared/leg-rows";
 
 /** What the receipts need to know about a deployment. */
 export interface ComptrollerVocabFamily {
@@ -127,6 +130,7 @@ const stamped =
 export const cmRosterProv = stamped(
   (f, c): Provenance => ({
     kind: "chain",
+    words: COMPTROLLER_MARKET_NOTES.count,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: check(f, "the Comptroller's getAllMarkets()", c),
@@ -150,9 +154,19 @@ const leftOutWords = (f: ComptrollerVocabFamily, out: readonly LeftOut[]) =>
       ? ` ${noPriceWords(out, "market")}`
       : "";
 
+const summaryNote = (side: Side, unpriced: boolean): ReceiptNote =>
+  side === "supplied"
+    ? unpriced
+      ? COMPTROLLER_MARKET_NOTES.suppliedPriced
+      : COMPTROLLER_MARKET_NOTES.suppliedAll
+    : unpriced
+      ? COMPTROLLER_MARKET_NOTES.borrowedPriced
+      : COMPTROLLER_MARKET_NOTES.borrowedAll;
+
 export const cmSummaryValueProv = stamped(
   (f, c, side: Side, out: readonly LeftOut[]): Provenance => ({
     kind: "chain-derived",
+    words: summaryNote(side, f.chainId !== MAINNET_CHAIN_ID || out.length > 0),
     pclass: "oracle",
     source: { block: c.blockNumber },
     summary: `Total ${side} — the sum over ${sumOver(f, out)} of its ${side} amount times the oracle's price, at block ${c.blockNumber}.${leftOutWords(f, out)}`,
@@ -173,6 +187,7 @@ export const cmSummaryValueProv = stamped(
 export const cmCloseFactorProv = stamped(
   (f, c): Provenance => ({
     kind: "chain",
+    words: COMPTROLLER_MARKET_NOTES.closeFactor,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: check(f, "the Comptroller's closeFactorMantissa()", c),
@@ -185,6 +200,7 @@ export const cmCloseFactorProv = stamped(
 export const cmLiquidationIncentiveProv = stamped(
   (f, c): Provenance => ({
     kind: "chain",
+    words: COMPTROLLER_MARKET_NOTES.incentive,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: check(f, "the Comptroller's liquidationIncentiveMantissa()", c),
@@ -201,6 +217,7 @@ export const cmIdentityProv = stamped((f, c, underlying: string | null, note: st
   const explorer = chainMeta(f.chainId).explorerName;
   return {
     kind: "chain",
+    words: COMPTROLLER_MARKET_NOTES.identity,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: c.market
@@ -246,6 +263,7 @@ export const cmAmountProv = stamped((f, c, side: Side): Provenance => {
   if (side === "borrowed")
     return {
       kind: "chain",
+      words: COMPTROLLER_MARKET_NOTES.borrowed,
       pclass: "state",
       source: { block: c.blockNumber },
       verify: check(f, `the ${f.token}'s totalBorrows()`, c),
@@ -255,6 +273,7 @@ export const cmAmountProv = stamped((f, c, side: Side): Provenance => {
     };
   return {
     kind: "chain-derived",
+    words: COMPTROLLER_MARKET_NOTES.supplied,
     pclass: "state",
     source: { block: c.blockNumber },
     summary: `${sym(c)} supplied — the ${f.token}'s \`totalSupply\` times \`exchangeRateStored\` at block ${c.blockNumber}, divided by 1e18 and scaled by the token's decimals. The exchange rate grows as borrowers pay interest, so this is what the suppliers' ${f.token}s redeem for.`,
@@ -272,6 +291,7 @@ export const cmAmountProv = stamped((f, c, side: Side): Provenance => {
 export const cmValueProv = stamped(
   (f, c, side: Side): Provenance => ({
     kind: "chain-derived",
+    words: side === "supplied" ? COMPTROLLER_MARKET_NOTES.suppliedWorth : COMPTROLLER_MARKET_NOTES.borrowedWorth,
     pclass: "oracle",
     source: { block: c.blockNumber },
     summary: `${sym(c)} ${side} in USD — the ${side} amount times the price the Comptroller's oracle gives at block ${c.blockNumber}, the price its liquidations use.`,
@@ -301,6 +321,7 @@ export const cmValueProv = stamped(
 export const cmAvailableProv = stamped(
   (f, c, priced: boolean): Provenance => ({
     kind: priced ? "chain-derived" : "chain",
+    words: priced ? COMPTROLLER_MARKET_NOTES.availableWorth : COMPTROLLER_MARKET_NOTES.available,
     pclass: priced ? "oracle" : "state",
     source: { block: c.blockNumber },
     verify: priced ? undefined : check(f, `the ${f.token}'s getCash()`, c),
@@ -328,6 +349,7 @@ export const cmAvailableProv = stamped(
 export const cmUtilisationProv = stamped(
   (f, c, model: Pick<ComptrollerRateModel, "reservesInUtil">): Provenance => ({
     kind: "chain-derived",
+    words: COMPTROLLER_MARKET_NOTES.utilization,
     pclass: "state",
     source: { block: c.blockNumber },
     summary: `${sym(c)} utilization — ${model.reservesInUtil ? "borrows ÷ (cash + borrows − reserves)" : "borrows ÷ (cash + borrows)"} at block ${c.blockNumber}, the quotient the market's rate model prices the borrow rate from.`,
@@ -364,6 +386,7 @@ export const cmRateProv = stamped((f, c, side: "supply" | "borrow", read?: Compt
       : "";
   return {
     kind: "chain-derived",
+    words: side === "supply" ? COMPTROLLER_MARKET_NOTES.supplyRate : COMPTROLLER_MARKET_NOTES.borrowRate,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: {
@@ -402,6 +425,7 @@ export const cmRateProv = stamped((f, c, side: "supply" | "borrow", read?: Compt
 export const cmPriceProv = stamped(
   (f, c, hasFeed: boolean): Provenance => ({
     kind: "chain-derived",
+    words: hasFeed ? COMPTROLLER_POSITION_NOTES.price : COMPTROLLER_POSITION_NOTES.fixedPrice,
     pclass: "oracle",
     source: { block: c.blockNumber },
     verify: check(f, `the oracle's getUnderlyingPrice(${c.market ?? f.token})`, c),
@@ -429,6 +453,7 @@ export const cmPriceProv = stamped(
 export const cmCollateralFactorProv = stamped(
   (f, c): Provenance => ({
     kind: "chain",
+    words: COMPTROLLER_MARKET_NOTES.factor,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: check(f, `the Comptroller's markets(${c.market ?? f.token})`, c),
@@ -441,6 +466,7 @@ export const cmCollateralFactorProv = stamped(
 export const cmReserveFactorProv = stamped(
   (f, c): Provenance => ({
     kind: "chain",
+    words: AAVE_RESERVE_NOTES.factor,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: check(f, `the ${f.token}'s reserveFactorMantissa()`, c),
@@ -449,6 +475,15 @@ export const cmReserveFactorProv = stamped(
     via: via(f, `${f.token}.reserveFactorMantissa`),
   }),
 );
+
+const capNote = (side: "supply" | "borrow", state: "used" | "closed" | "none"): ReceiptNote =>
+  state === "closed"
+    ? COMPTROLLER_MARKET_NOTES.capClosed
+    : state === "none"
+      ? COMPTROLLER_MARKET_NOTES.capNone
+      : side === "supply"
+        ? COMPTROLLER_MARKET_NOTES.capSupply
+        : COMPTROLLER_MARKET_NOTES.capBorrow;
 
 /** A cap's state: its amount, closed at one base unit, uncapped at zero. */
 export const cmCapProv = stamped(
@@ -468,6 +503,7 @@ export const cmCapProv = stamped(
           : `${sym(c)} ${side} cap used — the market's ${side === "supply" ? "supplied" : "borrowed"} amount, ${detail?.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}, divided by the Comptroller's \`${method}(${f.token})\`, ${detail?.cap.toLocaleString("en-US", { maximumFractionDigits: 2 })}, at block ${c.blockNumber}. At the cap a new ${side} is refused.`;
     return {
       kind: state === "used" ? "chain-derived" : "chain",
+      words: capNote(side, state),
       pclass: "state",
       source: { block: c.blockNumber },
       verify: check(f, `the Comptroller's ${method}(${c.market ?? f.token})`, c),
@@ -478,12 +514,22 @@ export const cmCapProv = stamped(
   },
 );
 
+const pauseNote = (side: "supply" | "borrow", paused: boolean): ReceiptNote =>
+  side === "supply"
+    ? paused
+      ? COMPTROLLER_MARKET_NOTES.supplyPaused
+      : COMPTROLLER_MARKET_NOTES.supplyOpen
+    : paused
+      ? COMPTROLLER_MARKET_NOTES.borrowPaused
+      : COMPTROLLER_MARKET_NOTES.borrowOpen;
+
 /** The pause guardian's flag on supplying or borrowing. */
 export const cmPauseProv = stamped((f, c, side: "supply" | "borrow", paused: boolean): Provenance => {
   const method = side === "supply" ? "mintGuardianPaused" : "borrowGuardianPaused";
   const verb = side === "supply" ? "supplying" : "borrowing";
   return {
     kind: "chain",
+    words: pauseNote(side, paused),
     pclass: "state",
     source: { block: c.blockNumber },
     verify: check(f, `the Comptroller's ${method}(${c.market ?? f.token})`, c),
@@ -494,6 +540,15 @@ export const cmPauseProv = stamped((f, c, side: "supply" | "borrow", paused: boo
     via: via(f, `Comptroller.${method}(${f.token})`),
   };
 });
+
+/** `straight`: the model has no kink. */
+const rateTermNote = (term: "base" | "multiplier" | "kink" | "jump", straight: boolean): ReceiptNote =>
+  ({
+    base: COMPTROLLER_MARKET_NOTES.rateBase,
+    multiplier: straight ? COMPTROLLER_MARKET_NOTES.rateSlope : COMPTROLLER_MARKET_NOTES.rateSlopeBelow,
+    kink: AAVE_RESERVE_NOTES.kink,
+    jump: COMPTROLLER_MARKET_NOTES.rateJump,
+  })[term];
 
 /** One term of the market's rate model, as a year. */
 export const cmRateTermProv = stamped(
@@ -535,6 +590,7 @@ export const cmRateTermProv = stamped(
           : ` The model set this per-${f.period} term from a yearly one on its \`${periodsPerYear(f)}()\`${modelYear}; the term is a simple rate on ${en(y.periods)} ${f.period}s a year (${y.source}).`;
     return {
       kind: term === "kink" || (whitePaper && !y) ? "chain" : "chain-derived",
+      words: rateTermNote(term, whitePaper),
       pclass: "state",
       source: { block: c.blockNumber },
       verify: check(f, `the rate model's ${method}()`, c),
@@ -545,10 +601,19 @@ export const cmRateTermProv = stamped(
   },
 );
 
+const termRow = (label: string, v: number | null): ProvInput => ({
+  label,
+  value: v == null ? "not read" : `${allDigits(v * 100)}%`,
+  kind: "chain",
+  pclass: "state",
+  note: label === "kink" ? "the rate model's term" : "the rate model's term, as a simple rate a year",
+});
+
 /** The curve's receipt: the model's terms and the formula. */
 export const cmCurveProv = stamped(
   (f, c, model: ComptrollerRateModel): Provenance => ({
     kind: "chain-derived",
+    words: AAVE_RESERVE_NOTES.curve,
     pclass: "state",
     source: { block: c.blockNumber },
     summary: `${sym(c)} rate curve — the borrow rate the market's rate model gives at each utilization, from its terms at block ${c.blockNumber}. ${model.shape === "jump" ? "Below the kink the rate is base + multiplier × utilization; above it the jump multiplier adds to it for the utilization past the kink." : "The rate is base + multiplier × utilization, climbing evenly."} The supply rate is the borrow rate times utilization, less the reserve factor. The terms are simple rates a year${f.rateYear ? ` (per-${f.period} rates times ${en(f.rateYear.periods)} ${f.period}s)` : ""}; the curve draws them as APYs, ${f.apy.source}: ${f.apy.formula}.`,
@@ -556,5 +621,11 @@ export const cmCurveProv = stamped(
     via: via(f, `${f.token}.interestRateModel → model terms`),
     formula:
       model.shape === "jump" ? "base + multiplier × min(U, kink) + jump × max(0, U − kink)" : "base + multiplier × U",
+    inputs: [
+      { label: "U", kind: "chain", pclass: "state", note: "each point's utilization" },
+      termRow("base", model.base),
+      termRow("multiplier", model.multiplier),
+      ...(model.shape === "jump" ? [termRow("kink", model.kink), termRow("jump", model.jump)] : []),
+    ],
   }),
 );

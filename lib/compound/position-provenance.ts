@@ -17,8 +17,9 @@
 // feed) and quote in the market's base unit — USD for cUSDCv3/cUSDTv3, ETH for
 // cWETHv3 — never assumed USD.
 
+import { COMET_POSITION_NOTES } from "@/lib/compound/receipt-notes";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { formatUnitsExact } from "@/lib/utils/format";
 import { allDigits, amountRow } from "@/lib/shared/leg-rows";
@@ -48,6 +49,7 @@ export function contractVerdictProv(
   return stampServerRead(
     {
       kind: "chain",
+      words: COMET_POSITION_NOTES.verdict,
       pclass: "state",
       verify: stateVerify(method),
       summary: `${what} — the Comet contract's own verdict (${method}), computed by its liquidation engine over its configured price feeds and collateral factors at the latest block.`,
@@ -115,6 +117,7 @@ export function quoteTerm(
  *  assets. Every input is a Comet read at the same head, and the sum mirrors the
  *  contract's own account math (verified against its verdicts), so chain-derived. */
 export function capacityProv(
+  words: ReceiptNote,
   what: string,
   formula: string,
   inputs: ProvInput[],
@@ -124,6 +127,7 @@ export function capacityProv(
   return stampServerRead(
     {
       kind: "chain-derived",
+      words,
       pclass: "state",
       verify: stateVerify("collateralBalanceOf / getPrice / getAssetInfo"),
       summary: `${what} — Σ collateral × price-feed price × factor over the account's held assets, every input read from the market's Comet contract at the same block. Mirrors the contract's own account math (checked against its isBorrowCollateralized / isLiquidatable verdicts).`,

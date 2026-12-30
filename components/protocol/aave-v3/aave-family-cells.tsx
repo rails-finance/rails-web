@@ -85,6 +85,7 @@ import {
   legChange,
   legHeld,
   liquidationBasis,
+  type CallSums,
   rawToUsd,
   wadToNumber,
   type AaveV3AccountSide,
@@ -110,6 +111,7 @@ import {
 import { formatCompact } from "@/lib/shared/format-compact";
 import { aaveV3PriceNote } from "@/lib/aave-v3/price-notes";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
+import { PRICE_NOTES } from "@/lib/shared/event-notes";
 
 type Side = "supply" | "debt";
 const ZERO = BigInt(0);
@@ -325,6 +327,7 @@ function SideDollars({
               "each reserve",
               [],
             ),
+            words: PRICE_NOTES.changeAtLatest,
             formula: "after − before",
             inputs: [
               { label: "after", value: formatUsdValue(todayAfter), kind: "chain-derived", pclass: "oracle" },
@@ -1016,14 +1019,14 @@ export function aaveV3RiskCells(
   const ltvBefore = ((): Figure | undefined => {
     if (!account || atCall?.ltv == null) return undefined;
     const text = `${(atCall.ltv * 100).toFixed(2)}%`;
-    return { text, value: text, prov: ltvAtCallProv(coords, atCall.ltv, atCall.endLtv) };
+    return { text, value: text, prov: ltvAtCallProv(coords, atCall.ltv, atCall.endLtv, atCall) };
   })();
   const hfBefore: Figure | null = account
     ? atCall?.hf != null
       ? {
           text: hfLabelV3(atCall.hf),
           value: hfLabelV3(atCall.hf),
-          prov: hfAtCallProv(coords, atCall.hf, atCall.endHf),
+          prov: hfAtCallProv(coords, atCall.hf, atCall.endHf, atCall),
         }
       : hfFigure(account.before, "before", coords)
     : null;
@@ -1100,7 +1103,7 @@ export function LiquidationBasisNote({
   block,
   hfFormat,
 }: {
-  basis: LiquidationBasis;
+  basis: Omit<LiquidationBasis, keyof CallSums>;
   block: number;
   hfFormat: (hf: number | null) => string;
 }) {

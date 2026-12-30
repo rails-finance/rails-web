@@ -92,6 +92,7 @@ test("the Lifetime flows receipts trace their operands", () => {
     troveRateChangesProv: [times],
     troveDelegateJoinsProv: [times],
     troveCollSeizedProv: [{ taken: { digits: "3" }, surplus: { digits: "1" } }],
+    troveCollLeftProv: [{ taken: { digits: "3" } }],
     troveRedemptionsProvFor: ["BOLD", times.length, times],
     troveRedemptionCountProv: [times.length, times],
     troveRedemptionDebtProvFor: ["BOLD", times.length, times],
@@ -276,7 +277,7 @@ test("Aave V4's position receipts carry each leg's figures", async () => {
   assert.deepEqual(untraced(P.yearlyCostProv(spoke, 0.05)), []);
   assert.deepEqual(rows(P.yearlyCostProv(spoke, 0.05)), ["debt: 1,000 USDC", "borrow APY: 0.051271096334"]);
   for (const side of ["supply", "debt"]) {
-    const p = P.chainBalanceProv("Balance after this event", {}, side, { shares: "1234567", a: "3", b: "2" });
+    const p = P.chainBalanceProv("Balance after this event", {}, side, "after", { shares: "1234567", a: "3", b: "2" });
     assert.deepEqual(untraced(p), []);
     assert.equal(p.inputs[0].value, "1,234,567");
   }
@@ -312,4 +313,15 @@ test("a Trove's place in the redemption queue states how many Troves it adds", (
     );
   }
   assert.equal(Q.troveDebtInFrontProv("WETH", null).inputs[0].value, "—");
+});
+
+test("a remainder of tokens that moved names no price, and does not say that none moved", () => {
+  const unit = { symbol: "ZCHF", scale: 6 };
+  const of = { held: 5e6, lines: [{ label: "Deposited", dollars: 4e6 }] };
+  const note = "WETH the position's balance gained or lost with no MintingUpdate recording it";
+  const moved = F.flowRemainderProv("Moved without a ledger row", "collateral", "now", note, undefined, of, unit, true);
+  assert.doesNotMatch(moved.summary, /oracle|price|No token moved/);
+  assert.match(moved.summary, /no MintingUpdate recording it/);
+  const usd = F.flowRemainderProv("Market move and interest", "collateral", "now", undefined, undefined, of);
+  assert.match(usd.summary, /oracle price at its block.*No token moved\.$/);
 });

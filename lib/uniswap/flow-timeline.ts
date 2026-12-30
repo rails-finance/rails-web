@@ -203,6 +203,7 @@ export function uniFlows(r: UniPositionRead, p: PoolPosition, { events, reads }:
       : {
           points: span.map((day): BandPoint => [day, p.range.high, p.range.low, r.opened?.block ?? events[0].block]),
           label: "Range",
+          note: { says: "The range of prices in which the position's tokens are traded with and earn fees." },
           inside: "In range, earning fees",
           below: `Under the range, all ${B}`,
           above: `Over the range, all ${Q}`,
@@ -248,6 +249,7 @@ export function uniFlows(r: UniPositionRead, p: PoolPosition, { events, reads }:
     labels: { collateral: "Worth", debt: "Debt" },
     addresses,
     words: {
+      nouns: { first: "tokens" },
       held: "Still in the position",
       valueLine: `what the position is worth in ${Q}`,
       live: `At block ${n(r.head.block)}`,

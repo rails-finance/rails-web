@@ -2,6 +2,7 @@
 // lib/shared/sheet-usd-rows.ts), as an event card's cell draws it: the figure,
 // and under it the assets it is without.
 
+import { SIDE_WORTH_WHEN, sideWorthNote } from "@/lib/shared/event-notes";
 import type { ReactNode } from "react";
 import type { EventCellValue } from "@/components/shared/event-cells";
 import type { SheetRow } from "@/components/shared/event-sheet";
@@ -52,7 +53,11 @@ export function partialSide(
       after: balances.map((b) => balanceAt(b, (x) => x.amount)),
     },
     moved,
-    (at) => ({ amountNote: `the balance ${at}`, via }),
+    (at) => ({
+      amountNote: `the balance ${at}`,
+      via,
+      words: sideWorthNote(side === "collateral" ? "supply" : "debt", SIDE_WORTH_WHEN[at], "transaction"),
+    }),
   );
   if (!before.partial || !after.partial) return null;
   const figure = (c: typeof after) => {

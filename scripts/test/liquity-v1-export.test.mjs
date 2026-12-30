@@ -49,14 +49,21 @@ test("an earlier life's copy names that life's page and its events alone", opts,
   assert.match(md, /\*\*Trove life \(epoch\):\*\* 8 /);
 });
 
-test("a liquidation's row names what left the Trove, what stayed the owner's and what was cleared", opts, async () => {
-  const md = await copyOf("liquidated");
-  assert.match(md, /\| -60 left the Trove, 4\.347193 of it the owner's to claim \| -100,000 cleared \|/);
-  const unread = await copyOf("liquidated", ({ reads }) => ({ reads: { ...reads, surplus: {} } }), "no-surplus");
-  assert.match(unread, /\| -60 taken \| -100,000 cleared \|/);
-  assert.match(md, /ETH[^\n]* is left over; the wallet that held the Trove can claim it/);
-  assert.match(unread, /ETH was left over for the owner; the page has not read whether it was claimed\./);
-});
+test(
+  "a liquidation's row names what was seized, what was set aside for the owner and what was cleared",
+  opts,
+  async () => {
+    const md = await copyOf("liquidated");
+    assert.match(md, /\| -55\.652807 seized, -4\.347193 set aside for the owner \| -100,000 cleared \|/);
+    const unread = await copyOf("liquidated", ({ reads }) => ({ reads: { ...reads, surplus: {} } }), "no-surplus");
+    assert.match(
+      unread,
+      /\| -60 left the Trove; how much was set aside for the owner was not read \| -100,000 cleared \|/,
+    );
+    assert.match(md, /ETH[^\n]* is left over; the wallet that held the Trove can claim it/);
+    assert.match(unread, /ETH was left over for the owner; the page has not read whether it was claimed\./);
+  },
+);
 
 test("a liquidated Trove's overview says when its owner claimed the ETH left over", opts, async () => {
   const md = await copyOf(

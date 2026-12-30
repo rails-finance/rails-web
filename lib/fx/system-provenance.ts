@@ -20,8 +20,12 @@
 // judged at the MIN leg and its receipt says so.
 
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
-import { FX_ADDRESSES } from "./asset-catalog";
+import { FX_ADDRESSES, FX_POOLS } from "./asset-catalog";
 import { fxAnchorBasis, fxAnchorSentence, type FxAnchorSource } from "./statement-words";
+import type { FxPoolStatsSummary } from "@/lib/sources/api/fx-stats";
+import type { FxPoolSystem } from "@/lib/sources/chain/fx-system";
+import { formatExact } from "@/lib/utils/format";
+import { FX_POOL_NOTES } from "./receipt-notes";
 
 /** The route every figure on this page arrives through. */
 const SYSTEM_VIA = "GET /api/chain/fx/pools";
@@ -35,10 +39,39 @@ const STATE_VERIFY: ProvVerify = {
   text: "Re-run the eth_call against any node at the stamped block",
 };
 
+/** A value a pool getter returns, as a receipt's row. */
+const stateRow = (label: string, value: string, note: string): ProvInput => ({
+  label,
+  value,
+  kind: "chain",
+  pclass: "state",
+  note,
+});
+/** An index as its multiplier: the stored slot ÷ 2^96. */
+const indexRow = (side: "debt" | "coll", multiplier: number): ProvInput =>
+  stateRow(`${side} index`, formatExact(multiplier), "pool.getDebtAndCollateralIndex() ÷ 2^96");
+const priceRow = (leg: "anchor" | "min", price: number, address: string): ProvInput => ({
+  label: `${leg} price`,
+  value: `$${formatExact(price)}`,
+  kind: "chain",
+  pclass: "oracle",
+  note: `oracle.getPrice() ${leg} leg`,
+  contract: { name: "PriceOracle", address },
+});
+
+/** The oracle's prices and the pool's lines, in words. */
+const LEG_NOTES = { anchor: FX_POOL_NOTES.anchorPrice, min: FX_POOL_NOTES.minPrice, max: FX_POOL_NOTES.maxPrice };
+const RUNG_NOTES = {
+  open: FX_POOL_NOTES.borrowLine,
+  rebalance: FX_POOL_NOTES.rebalanceLine,
+  liquidate: FX_POOL_NOTES.liquidationLine,
+};
+
 // ── Pool totals (the pool's own getters) ─────────────────────────────────────
 
 export const poolCollateralProv = (label: string, address: string, normalizedSym: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.collateral,
   pclass: "state",
   summary: `All collateral the ${label} holds — the pool's own getTotalRawCollaterals view at the pinned block. NORMALIZED units (${normalizedSym}, 1e18; rate-converted via the pool's token-rate provider), NOT the token as deposited — the two unit systems never mix, and the manager's token-unit balance is shown separately and named as such. Funding charges collateral away through the collateral index, so this figure falls between touches with no event.`,
   contract: pool(label, address),
@@ -48,6 +81,7 @@ export const poolCollateralProv = (label: string, address: string, normalizedSym
 
 export const poolDebtProv = (label: string, address: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.debt,
   pclass: "state",
   summary: `All fxUSD debt owed to the ${label} — the pool's own getTotalRawDebts view at the pinned block. An fxUSD token amount, not a USD figure (fxUSD is not $1-pinned). The tick ladder below decomposes this exactly: every debt share sits in one tick, and the sum is re-checked in integer share space on every read.`,
   contract: pool(label, address),
@@ -55,23 +89,27 @@ export const poolDebtProv = (label: string, address: string): Provenance => ({
   verify: STATE_VERIFY,
 });
 
-export const positionsMintedProv = (label: string, address: string): Provenance => ({
+export const positionsMintedProv = (label: string, address: string, minted: number): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.opened,
   pclass: "state",
   summary: `Positions ever minted in the ${label} — the pool's own getNextPositionId minus one (ids are assigned sequentially from 1; the pool contract is the position ERC721). It counts every position NFT minted, open or closed.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · pool.getNextPositionId() − 1`,
   formula: "getNextPositionId − 1",
+  inputs: [stateRow("getNextPositionId", String(minted + 1), "the id the next position will take")],
   verify: STATE_VERIFY,
 });
 
-export const treeNodesProv = (label: string, address: string): Provenance => ({
+export const treeNodesProv = (label: string, address: string, nodes: number): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.rearranged,
   pclass: "state",
   summary: `Tick-tree nodes ever allocated in the ${label} — getNextTreeNodeId minus one. Every rebalance, tick liquidation and redemption retires a tick's node and re-homes the survivors under a fresh one (the TickMovement mechanics), so the gap between this and the tick count shows how often the ticks have been rearranged without any position signing anything.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · pool.getNextTreeNodeId() − 1`,
   formula: "getNextTreeNodeId − 1",
+  inputs: [stateRow("getNextTreeNodeId", String(nodes + 1), "the id the next node will take")],
   verify: STATE_VERIFY,
 });
 
@@ -79,6 +117,7 @@ export const treeNodesProv = (label: string, address: string): Provenance => ({
 
 export const indexProv = (side: "debt" | "coll", label: string, address: string): Provenance => ({
   kind: "chain",
+  words: side === "debt" ? FX_POOL_NOTES.debtIndex : FX_POOL_NOTES.collateralIndex,
   pclass: "state",
   summary:
     side === "debt"
@@ -89,25 +128,41 @@ export const indexProv = (side: "debt" | "coll", label: string, address: string)
   verify: STATE_VERIFY,
 });
 
-export const indexIdentityProv = (label: string, address: string, exact: boolean): Provenance => ({
+/** The check that shares × indexes come to the pool's totals. The page draws it where it does not close. */
+export const indexIdentityProv = (
+  label: string,
+  address: string,
+  p: Pick<
+    FxPoolSystem,
+    | "totalDebtSharesRaw"
+    | "totalCollSharesRaw"
+    | "debtIndexMultiplier"
+    | "collIndexMultiplier"
+    | "totalRawDebtRaw"
+    | "totalRawCollRaw"
+  >,
+): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.indexesOff,
   pclass: "state",
-  summary: exact
-    ? `The index identities re-checked on THIS read, in integers. totalRawDebts == debtShares × debtIndex ÷ 2^96 and totalRawCollaterals == collShares × 2^96 ÷ collIndex, both exact. These are the same identities every per-tick amount below is derived through, so the check covers the ladder's arithmetic.`
-    : `The index identities did NOT close on this read — shares × index disagrees with the pool's own raw totals. The per-tick amounts below pass through this same arithmetic, so treat them as suspect until a later block closes it.`,
+  summary: `Index check. Shares × index do not come to the pool's raw totals on this read, and the per-tick amounts below use the same arithmetic.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived check`,
-  formula: "debtShares × debtIndex ÷ 2^96 == getTotalRawDebts (and the collateral twin)",
+  formula: "debt shares × debt index == raw debt, and coll shares ÷ coll index == raw collateral",
   inputs: [
-    { label: "shares", kind: "chain", pclass: "state", note: "pool.getDebtAndCollateralShares()" },
-    { label: "indices", kind: "chain", pclass: "state", note: "pool.getDebtAndCollateralIndex()" },
-    { label: "raw totals", kind: "chain", pclass: "state", note: "pool.getTotalRawCollaterals/Debts()" },
+    stateRow("debt shares", p.totalDebtSharesRaw, "pool.getDebtAndCollateralShares()"),
+    indexRow("debt", p.debtIndexMultiplier),
+    stateRow("raw debt", p.totalRawDebtRaw, "pool.getTotalRawDebts()"),
+    stateRow("coll shares", p.totalCollSharesRaw, "pool.getDebtAndCollateralShares()"),
+    indexRow("coll", p.collIndexMultiplier),
+    stateRow("raw collateral", p.totalRawCollRaw, "pool.getTotalRawCollaterals()"),
   ],
   verify: STATE_VERIFY,
 });
 
 export const fundingRateProv = (label: string, address: string, configuration: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.fundingRate,
   pclass: "state",
   summary: `The ${label}'s funding rate — the protocol's own configuration getter (getLongPoolFundingRatio), an annualized fraction of the pool's collateral. AaveFundingPool charges it INTO the collateral index at each checkpoint: funding = totalRawColls × this rate × elapsed time ÷ one year, taken from every position's collateral pro-rata, with no event. Funding charges the collateral side, never the debt side.`,
   contract: { name: "PoolConfiguration", address: configuration },
@@ -117,6 +172,7 @@ export const fundingRateProv = (label: string, address: string, configuration: s
 
 export const fundingCheckpointProv = (label: string, address: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.fundingTaken,
   pclass: "state",
   summary: `When the ${label} last checkpointed funding — the timestamp half of the pool's own borrowRateSnapshot slot. Every operate, rebalance, liquidation or redemption on the pool rolls funding forward to its own block first, so this is also the last moment the collateral index moved.`,
   contract: pool(label, address),
@@ -125,23 +181,23 @@ export const fundingCheckpointProv = (label: string, address: string): Provenanc
 });
 
 /** The pool-wide debt ratio: all its debt over its collateral at the anchor. */
-export const poolDebtRatioProv = (label: string, address: string, oracleAddr: string): Provenance => ({
+export const poolDebtRatioProv = (
+  label: string,
+  address: string,
+  oracleAddr: string,
+  of: { debt: number; coll: number; anchor: number; sym: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.ltv,
   pclass: "state",
   summary: `The ${label}'s LTV as a whole. Its total fxUSD debt over the value of its total collateral at the oracle's anchor price, the price a position's stated LTV is judged at. The pool's own totals and the oracle's anchor leg, all from the same pinned-block read.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived ratio at the anchor leg`,
-  formula: "getTotalRawDebts ÷ (getTotalRawCollaterals × anchor price)",
+  formula: "total raw debt ÷ (total raw collateral × anchor price)",
   inputs: [
-    { label: "total raw debt", kind: "chain", pclass: "state", note: "pool.getTotalRawDebts()" },
-    { label: "total raw collateral", kind: "chain", pclass: "state", note: "pool.getTotalRawCollaterals()" },
-    {
-      label: "anchor price",
-      kind: "chain",
-      pclass: "oracle",
-      note: "oracle.getPrice() anchor leg",
-      contract: { name: "PriceOracle", address: oracleAddr },
-    },
+    stateRow("total raw debt", `${formatExact(of.debt)} fxUSD`, "pool.getTotalRawDebts()"),
+    stateRow("total raw collateral", `${formatExact(of.coll)} ${of.sym}`, "pool.getTotalRawCollaterals()"),
+    priceRow("anchor", of.anchor, oracleAddr),
   ],
   verify: STATE_VERIFY,
 });
@@ -157,6 +213,7 @@ export const oracleLegProv = (
   anchor: FxAnchorSource,
 ): Provenance => ({
   kind: "chain",
+  words: LEG_NOTES[leg],
   pclass: "oracle",
   summary:
     leg === "anchor"
@@ -173,6 +230,7 @@ export const oracleLegProv = (
 
 export const rungProv = (which: "open" | "rebalance" | "liquidate", label: string, address: string): Provenance => ({
   kind: "chain",
+  words: RUNG_NOTES[which],
   pclass: "state",
   summary:
     which === "open"
@@ -192,6 +250,7 @@ export const rungProv = (which: "open" | "rebalance" | "liquidate", label: strin
 
 export const maxRedeemProv = (label: string, address: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.redeemShare,
   pclass: "state",
   summary: `Redemption's per-tick cap — the ${label}'s own getMaxRedeemRatioPerTick. Redemption walks the ladder from the top tick down, taking at most this fraction of a tick's debt per pass before moving to the next, pricing collateral at the oracle's max leg. It skips underwater ticks and dust ticks (below 1e9 debt shares) — the same skip lines this page's dust count is drawn on. Every position in a tick holds a share of its debt, so a tick's fraction is the same fraction of each position's debt, which is how f(x)'s docs state the cap: "Max redeemed fxUSD proportion of xPOSITION at a time".`,
   contract: pool(label, address),
@@ -201,6 +260,7 @@ export const maxRedeemProv = (label: string, address: string): Provenance => ({
 
 export const pausedProv = (which: "borrow" | "redeem", label: string, address: string): Provenance => ({
   kind: "chain",
+  words: which === "borrow" ? FX_POOL_NOTES.borrowPaused : FX_POOL_NOTES.redeemPaused,
   pclass: "state",
   summary: `Whether ${which === "borrow" ? "borrowing" : "redemption"} is paused on the ${label} — the pool's own ${
     which === "borrow" ? "isBorrowPaused" : "isRedeemPaused"
@@ -213,6 +273,7 @@ export const pausedProv = (which: "borrow" | "redeem", label: string, address: s
 /** The manager's redemption gate — PoolConfiguration.isRedeemAllowed. */
 export const redeemGateProv = (label: string, configuration: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.redeemOpen,
   pclass: "state",
   summary: `Whether redemption is open — PoolConfiguration.isRedeemAllowed(), read at the pinned block for the ${label}'s configuration. It answers true only while the fxUSD oracle price sits below its peg by more than the allowed deviation; PoolManager.redeem reverts otherwise.`,
   contract: { name: "PoolConfiguration", address: configuration },
@@ -224,6 +285,7 @@ export const redeemGateProv = (label: string, configuration: string): Provenance
  *  per-caller entry. */
 export const defaultFeesProv = (configuration: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.fees,
   pclass: "state",
   summary: `The pool's default fees — PoolConfiguration.getPoolFeeRatio(pool, 0x0) at the pinned block: the schedule for any caller without its own entry, as fractions of each deposit, withdrawal, borrow and repayment. A router can carry its own entry.`,
   contract: { name: "PoolConfiguration", address: configuration },
@@ -235,6 +297,7 @@ export const defaultFeesProv = (configuration: string): Provenance => ({
 
 export const capacityProv = (side: "collateral" | "debt", label: string, tokenSym: string): Provenance => ({
   kind: "chain",
+  words: side === "collateral" ? FX_POOL_NOTES.collateralCap : FX_POOL_NOTES.debtCap,
   pclass: "state",
   summary:
     side === "collateral"
@@ -249,16 +312,18 @@ export const capacityProv = (side: "collateral" | "debt", label: string, tokenSy
 
 export const occupiedTicksProv = (label: string, address: string): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.ticks,
   pclass: "state",
   summary: `Ticks currently holding debt in the ${label} — enumerated from the pool's own tickBitmap, all 256 words of it (ticks are int16, so the sweep is exhaustive by construction). The pool flips a tick's bit exactly when its debt crosses zero, so the bitmap IS the ladder's roster: no catalog, no log scan, nothing inferred.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · pool.tickBitmap(word) × 256 words · set bits`,
-  formula: "set bits across tickBitmap[-128..127]",
+  rule: "one tick for each bit set in tickBitmap",
   verify: STATE_VERIFY,
 });
 
 export const tickIdProv = (label: string, address: string, tick: number): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.tick,
   pclass: "state",
   summary: `Tick ${tick} of the ${label} — one 0.15%-wide debt-ratio bucket (tick boundaries step by ×1.0015 in the pool's share-ratio space; TickMath). Its presence on this page is a chain fact: the pool keeps a bit per tick with debt in tickBitmap, and this tick's bit is set at the pinned block. Positions land in a tick when opened or adjusted and are then carried WITH it — rebalances, liquidations and redemptions consume the tick wholesale and migrate the survivors (TickMovement), all without a per-position event.`,
   contract: pool(label, address),
@@ -268,6 +333,7 @@ export const tickIdProv = (label: string, address: string, tick: number): Proven
 
 export const topTickProv = (label: string, address: string): Provenance => ({
   kind: "chain",
+  words: FX_POOL_NOTES.topTick,
   pclass: "state",
   summary: `The ${label}'s top tick — the pool's own getTopTick slot: the highest tick with debt, i.e. the highest debt-to-collateral bucket anyone currently occupies. Redemption starts here and walks down; a pool-wide rebalance sweep starts here too. The top of the ladder is where the protocol bites first.`,
   contract: pool(label, address),
@@ -275,30 +341,30 @@ export const topTickProv = (label: string, address: string): Provenance => ({
   verify: STATE_VERIFY,
 });
 
-const tickNodeInputs = (tick: number, sharesRaw: string, side: "debt" | "coll"): ProvInput[] => [
-  {
-    label: `tick ${tick} ${side} shares`,
-    value: sharesRaw,
-    kind: "chain",
-    pclass: "state",
-    note: `tickTreeData(tickData(${tick})).value · ${side === "debt" ? "high" : "low"} 128 bits`,
-  },
-  {
-    label: side === "debt" ? "debt index" : "collateral index",
-    kind: "chain",
-    pclass: "state",
-    note: "pool.getDebtAndCollateralIndex()",
-  },
+const tickNodeInputs = (tick: number, sharesRaw: string, side: "debt" | "coll", index: number): ProvInput[] => [
+  stateRow(
+    `${side} shares`,
+    sharesRaw,
+    `tickTreeData(tickData(${tick})).value · ${side === "debt" ? "high" : "low"} 128 bits`,
+  ),
+  indexRow(side, index),
 ];
 
-export const tickDebtProv = (label: string, address: string, tick: number, sharesRaw: string): Provenance => ({
+export const tickDebtProv = (
+  label: string,
+  address: string,
+  tick: number,
+  sharesRaw: string,
+  index: number,
+): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.tickDebt,
   pclass: "state",
   summary: `fxUSD debt sitting in tick ${tick} of the ${label} — the tick's current tree node read from the pool's own storage (tickData → tickTreeData; the debt half of the node's packed value), converted through the debt index exactly as the pool converts it: shares × debtIndex ÷ 2^96. These node totals are the very operands the rebalance/liquidation engines consume, and their sum across the ladder is re-checked against the pool's total debt shares in integers on every read.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · tickTreeData value · debt shares × debtIndex ÷ 2^96`,
-  formula: "debt shares × debtIndex ÷ 2^96",
-  inputs: tickNodeInputs(tick, sharesRaw, "debt"),
+  formula: "debt shares × debt index ÷ 10^18",
+  inputs: tickNodeInputs(tick, sharesRaw, "debt", index),
   verify: STATE_VERIFY,
 });
 
@@ -308,39 +374,57 @@ export const tickCollProv = (
   tick: number,
   sharesRaw: string,
   normalizedSym: string,
+  index: number,
 ): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.tickCollateral,
   pclass: "state",
   summary: `Collateral sitting in tick ${tick} of the ${label} — the collateral half of the tick node's packed value, converted through the collateral index exactly as the pool converts it: shares × 2^96 ÷ collIndex. NORMALIZED units (${normalizedSym}, 1e18). Note the division — the collateral index divides, which is funding.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · tickTreeData value · coll shares × 2^96 ÷ collIndex`,
-  formula: "coll shares × 2^96 ÷ collIndex",
-  inputs: tickNodeInputs(tick, sharesRaw, "coll"),
+  formula: "coll shares ÷ coll index ÷ 10^18",
+  inputs: tickNodeInputs(tick, sharesRaw, "coll", index),
   verify: STATE_VERIFY,
 });
 
-export const tickRatioProv = (label: string, address: string, tick: number): Provenance => ({
+export const tickRatioProv = (
+  label: string,
+  address: string,
+  tick: number,
+  of: { debt: number; coll: number; min: number; sym: string; oracle: string },
+): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.tickLtv,
   pclass: "state",
   summary: `Tick ${tick}'s current LTV, judged the way the protocol's own engines judge a tick. Raw debt × 1e36 ÷ (raw collateral × the oracle's MIN leg) — the exact comparison the rebalance and liquidation sweeps run (their code takes the min price; getLiquidatePrice IS the min leg). Deliberately NOT the anchor leg a position's stated ratio uses; the two judgments coexist in the protocol and are named apart here. Funding moves this ratio for every tick at once — the ladder drifts toward the rungs while every position stands still.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived ratio at the min leg`,
-  formula: "tick raw debt × 1e36 ÷ (tick raw coll × min price)",
+  formula: "tick raw debt ÷ (tick raw coll × min price)",
   inputs: [
-    { label: "tick raw debt", kind: "chain-derived", pclass: "state", note: "node debt shares through the debt index" },
-    { label: "tick raw coll", kind: "chain-derived", pclass: "state", note: "node coll shares through the coll index" },
-    { label: "min price", kind: "chain", pclass: "oracle", note: "oracle.getPrice() min leg" },
+    stateRow("tick raw debt", `${formatExact(of.debt)} fxUSD`, "node debt shares through the debt index"),
+    stateRow("tick raw coll", `${formatExact(of.coll)} ${of.sym}`, "node coll shares through the coll index"),
+    priceRow("min", of.min, of.oracle),
   ],
   verify: STATE_VERIFY,
 });
 
-export const tickShareProv = (label: string, address: string, tick: number): Provenance => ({
+export const tickShareProv = (
+  label: string,
+  address: string,
+  tick: number,
+  of: { debt: number; pool: number },
+): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.tickShare,
   pclass: "state",
   summary: `Tick ${tick}'s slice of the ${label}'s total fxUSD debt — the tick's raw debt over the pool's own getTotalRawDebts, both from this same pinned-block read.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived share`,
-  formula: "tick raw debt ÷ getTotalRawDebts",
+  formula: "tick raw debt ÷ total raw debt",
+  inputs: [
+    stateRow("tick raw debt", `${formatExact(of.debt)} fxUSD`, "node debt shares through the debt index"),
+    stateRow("total raw debt", `${formatExact(of.pool)} fxUSD`, "pool.getTotalRawDebts()"),
+  ],
   verify: STATE_VERIFY,
 });
 
@@ -355,13 +439,14 @@ export const ladderReconcileProv = (
   totals?: { ticks: string; pool: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: ok ? FX_POOL_NOTES.addsUp : FX_POOL_NOTES.doesNotAddUp,
   pclass: "state",
   summary: ok
     ? `The ladder accounts for every unit of debt: Σ debt shares across all ${tickCount} occupied ticks equals the ${label}'s own total debt shares EXACTLY, checked in raw integer share space before anything is scaled or rounded. This is the pool-level statement of the socialized lane: the position pages reconcile implied vs settled one position at a time; here the whole book reconciles tick by tick, from the same storage the engines operate on.`
     : `The ladder does NOT account for the ${label}'s debt on this read — Σ tick debt shares differs from the pool's total debt shares. Either a tick was missed by the bitmap sweep or the pool mutated between reads despite the block pin. The figures below stand, but this failed check is the headline.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived check (integer share space)`,
-  formula: "Σ tickTreeData debt shares over the bitmap == getDebtAndCollateralShares().debtShares",
+  formula: "Σ tick debt shares == total debt shares",
   inputs: [
     {
       label: "Σ tick debt shares",
@@ -392,22 +477,30 @@ export const ladderReconcileProv = (
   verify: STATE_VERIFY,
 });
 
-export const collOutsideLadderProv = (label: string, address: string, normalizedSym: string): Provenance => ({
+export const collOutsideLadderProv = (
+  label: string,
+  address: string,
+  normalizedSym: string,
+  of: { total: string; ticks: string; index: number },
+): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.outsideTicks,
   pclass: "state",
   summary: `Collateral sitting OUTSIDE the tick ladder in the ${label} — the pool's total collateral shares minus the sum over every occupied tick, converted through the collateral index (NORMALIZED ${normalizedSym}). A position with no debt belongs to no tick (its stored nodeId is 0), so its collateral is in the pool's total but on no rung. The gap is that bucket: debt reconciles to zero residual, collateral reconciles to exactly this.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived difference (integer share space, then ÷ collIndex)`,
-  formula: "(total coll shares − Σ tick coll shares) × 2^96 ÷ collIndex",
+  formula: "(total coll shares − Σ tick coll shares) ÷ coll index ÷ 10^18",
   inputs: [
-    { label: "total coll shares", kind: "chain", pclass: "state", note: "pool.getDebtAndCollateralShares()" },
-    { label: "Σ tick coll shares", kind: "chain-derived", pclass: "state", note: "summed over every set bitmap bit" },
+    stateRow("total coll shares", of.total, "pool.getDebtAndCollateralShares()"),
+    stateRow("Σ tick coll shares", of.ticks, "summed over every set bitmap bit"),
+    indexRow("coll", of.index),
   ],
   verify: STATE_VERIFY,
 });
 
 export const dustTicksProv = (label: string, address: string, pastLiquidate: number): Provenance => ({
   kind: "chain-derived",
+  words: FX_POOL_NOTES.dustTicks,
   pclass: "state",
   summary: `Ticks below the protocol's own dust line in the ${label} — raw debt under 1e9 wei of fxUSD (10^-9 fxUSD), the exact threshold the rebalance and liquidation sweeps skip a tick at (redemption skips the same figure in debt shares). Their bits stay set in the bitmap because their debt is not zero, so they are counted here and included in the reconciliation${
     pastLiquidate > 0
@@ -416,6 +509,47 @@ export const dustTicksProv = (label: string, address: string, pastLiquidate: num
   }. Excluded from the distribution drawing only, never from the arithmetic.`,
   contract: pool(label, address),
   via: `${SYSTEM_VIA} · derived count · raw debt < 1e9 wei (the engines' skip line)`,
-  formula: "count of ticks with raw debt < MIN_DEBT (1e9)",
+  rule: "a tick counts where its raw debt is under MIN_DEBT, 1e9 wei",
   verify: STATE_VERIFY,
 });
+
+// ── The band above the list of positions (the sweep's totals) ────────────────
+
+/** A pool's total as last read, or its count of positions. */
+export const poolReadProv = (
+  which: "open" | "collateral" | "debt" | "price",
+  p: Pick<FxPoolStatsSummary, "pool" | "poolSymbol" | "normalizedSymbol" | "settledBlock" | "oraclePriceBlock">,
+): Provenance => {
+  const at = p.settledBlock != null ? ` at block ${Number(p.settledBlock).toLocaleString("en-US")}` : "";
+  const { words, summary, via } = {
+    open: {
+      words: FX_POOL_NOTES.open,
+      summary: `Open positions. Those of the ${p.poolSymbol} pool with collateral or debt${at}, of all it has minted.`,
+      via: "count over the pool's getPosition reads",
+    },
+    collateral: {
+      words: FX_POOL_NOTES.collateralRead,
+      summary: `Collateral. All the ${p.poolSymbol} pool holds${at}, in ${p.normalizedSymbol}.`,
+      via: "pool.getTotalRawCollaterals() (eth_call)",
+    },
+    debt: {
+      words: FX_POOL_NOTES.debtRead,
+      summary: `Debt. All the fxUSD owed to the ${p.poolSymbol} pool${at}.`,
+      via: "pool.getTotalRawDebts() (eth_call)",
+    },
+    price: {
+      words: FX_POOL_NOTES.priceLogged,
+      summary: `The pool oracle's price per ${p.normalizedSymbol} in the pool's last position event${p.oraclePriceBlock != null ? `, at block ${Number(p.oraclePriceBlock).toLocaleString("en-US")}` : ""}.`,
+      via: "PositionSnapshot log · price",
+    },
+  }[which];
+  return {
+    kind: which === "open" ? "chain-derived" : "chain",
+    words,
+    pclass: which === "price" ? "oracle" : "state",
+    summary,
+    contract: pool(`${p.poolSymbol} pool`, FX_POOLS[p.pool].address),
+    via,
+    ...(which === "price" ? {} : { verify: STATE_VERIFY }),
+  };
+};

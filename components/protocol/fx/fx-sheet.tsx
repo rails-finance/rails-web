@@ -24,6 +24,7 @@
 import { useContext } from "react";
 import { SheetCollectContext } from "@/components/shared/group-sheet";
 import { useFxSocializedReads } from "@/lib/fx/socialized-reads";
+import { FX_EVENT_NOTES } from "@/lib/fx/receipt-notes";
 import { fxCollateralUsd, fxMarketMove } from "@/lib/fx/usd-receipt";
 import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
@@ -119,6 +120,7 @@ const signedNum = (n: number): string => (n < 0 ? `−${formatNumber(Math.abs(n)
 /** fxUSD valued at its face. */
 const faceProv = (what: string, coords: FxCoords, amount: string): Provenance => ({
   kind: "derived",
+  words: FX_EVENT_NOTES.owedUsd,
   summary: `${what} in dollars. The fxUSD amount counted at $1, one fxUSD as one dollar. The dollar figure is not a market quote.`,
   formula: "fxUSD × $1",
   inputs: [
@@ -141,11 +143,13 @@ const collUsdAt = (
   price: number | null,
   block: number | null | undefined,
   leg: SheetLeg,
+  words = FX_EVENT_NOTES.heldUsd,
 ) =>
   !pool
     ? null
     : fxCollateralUsd({
         what,
+        words,
         pool,
         colls: amount,
         amountNote: `in the pool's normalized unit${block != null ? `, at block ${block.toLocaleString("en-US")}` : ""}`,
@@ -173,6 +177,7 @@ const usdCell = (r: { prov: Provenance; usd: number } | null | undefined, sign =
 const prevCollProv = (sym: string, amount: string, coords: FxCoords, pool: FxPoolKey | undefined): Provenance => ({
   kind: "chain",
   pclass: "state",
+  words: FX_EVENT_NOTES.heldLast,
   summary: `Collateral at the previous event (${sym}). getPosition's collateral at that event's block, in the pool's normalized unit.`,
   contract: fxPoolContract(coords, pool),
   inputs: [{ label: "collateral", value: `${formatExactDecimal(amount)} ${sym}`, kind: "chain", pclass: "state" }],
@@ -189,6 +194,7 @@ const debtLastProv = (
 ): Provenance => ({
   kind: "chain",
   pclass: "state",
+  words: FX_EVENT_NOTES.owedLast,
   summary: `Debt at the previous event (fxUSD). getPosition's debt at that event's block${atBlockText(block)}.`,
   contract: fxPoolContract(coords, pool),
   inputs: [{ label: "debt", value: `${formatExactDecimal(amount)} fxUSD`, kind: "chain", pclass: "state" }],
@@ -311,6 +317,7 @@ export function fxSheet(
   const notRead = (what: string) => {
     const info: Provenance = {
       kind: "derived",
+      words: FX_EVENT_NOTES.unread,
       summary: `${what}. Not stated: the position was not read at the event before this one${atBlockText(prevBlock)}.`,
     };
     return { amount: { text: NO_FIGURE, info }, usd: { text: NO_FIGURE, info } };
@@ -405,7 +412,11 @@ export function fxSheet(
   // group's sum is blocked (ui-jobs 743).
   const noFig = (what: string) => ({
     text: NO_FIGURE,
-    info: { kind: "derived" as const, summary: `${what}. No dollar figure: ${noPriceWords([normalizedSymbol])}.` },
+    info: {
+      kind: "derived" as const,
+      words: FX_EVENT_NOTES.noPrice,
+      summary: `${what}. No dollar figure: ${noPriceWords([normalizedSymbol])}.`,
+    },
   });
   if (unreadBefore)
     collCarry.push(
@@ -431,7 +442,17 @@ export function fxSheet(
         value: formatExactDecimal(from!.collExact!),
       },
       usd: pricedThen
-        ? usdCell(collUsdAt(pool, "Collateral at the previous event, in USD", prevColl, prevPrice, prevBlock, thenLeg))
+        ? usdCell(
+            collUsdAt(
+              pool,
+              "Collateral at the previous event, in USD",
+              prevColl,
+              prevPrice,
+              prevBlock,
+              thenLeg,
+              FX_EVENT_NOTES.heldUsdLast,
+            ),
+          )
         : noFig("Collateral at the previous event, in USD"),
       tip: TIPS.collLast,
     });
@@ -447,6 +468,7 @@ export function fxSheet(
           info: {
             kind: "chain-derived",
             pclass: "state",
+            words: FX_EVENT_NOTES.funding,
             summary: `Collateral moved by the pool (${normalizedSymbol}). Funding since the previous event; the collateral just before this event less the collateral after the previous one.`,
             formula: "collateral before − collateral at the previous event",
             contract: fxPoolContract(coords, pool),
@@ -503,6 +525,7 @@ export function fxSheet(
           text: NO_FIGURE,
           info: {
             kind: "derived",
+            words: FX_EVENT_NOTES.marketMoveUnread,
             summary: `Market move on the collateral since the last event. ${move ? move.none : `No dollar figure: ${noPriceWords([normalizedSymbol])}.`}`,
           },
         },
@@ -519,6 +542,7 @@ export function fxSheet(
             info: {
               kind: "chain-derived",
               pclass: "oracle",
+              words: FX_EVENT_NOTES.marketMove,
               summary: `Market move on the collateral since the last event. The ${normalizedSymbol} held at the previous event times the oracle's ${leg === "anchor" ? "anchor" : "min"} leg at this block, less the same amount times that leg at the previous event, each product as shown. No token moved.`,
               formula: "collateral × price now − collateral × price then",
               inputs: [
@@ -768,12 +792,17 @@ export function fxSheet(
             : tickPrice != null
               ? {
                   text: priceText(tickPrice),
-                  info: minTriggerPriceProv(pool, `the pool's rebalance line, ${lineText(rebLine!)}`, {
-                    debts: debtAfter,
-                    colls: collAfter,
-                    sym: normalizedSymbol,
-                    line: rebLine!,
-                  }),
+                  info: minTriggerPriceProv(
+                    pool,
+                    `the pool's rebalance line, ${lineText(rebLine!)}`,
+                    {
+                      debts: debtAfter,
+                      colls: collAfter,
+                      sym: normalizedSymbol,
+                      line: rebLine!,
+                    },
+                    FX_EVENT_NOTES.rebalancePrice,
+                  ),
                   value: formatExact(tickPrice),
                 }
               : { none: UNREAD },
@@ -783,6 +812,7 @@ export function fxSheet(
               text: changeText(tickPrice - prevTick, (x) => priceText(x)),
               info: {
                 kind: "derived",
+                words: FX_EVENT_NOTES.rebalancePriceMoved,
                 summary:
                   "Price to the tick's change since the previous event. The price after this event less the price on the previous event's collateral and debt, both against the pool's rebalance line at this block.",
                 formula: "price now − price at the previous event",

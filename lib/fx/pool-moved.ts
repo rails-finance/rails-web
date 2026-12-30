@@ -11,6 +11,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { formatExact } from "@/lib/utils/format";
 import { FXF, type FxReplayed } from "@/lib/fx/flows";
+import { FX_POSITION_NOTES } from "@/lib/fx/receipt-notes";
 
 export interface FxPoolMoved {
   /** Collateral taken, in the normalized unit. */
@@ -101,6 +102,12 @@ const SUMMARY: Record<FxPoolMovedSide, string> = {
   added: "Other positions' bad debt the pool added to this one through its debt index.",
 };
 
+const WORDS = {
+  collateral: FX_POSITION_NOTES.poolTook,
+  cleared: FX_POSITION_NOTES.poolCleared,
+  added: FX_POSITION_NOTES.poolAdded,
+};
+
 /** A figure's receipt: its terms with their amounts, the bad debt's rises by
  *  their count and dates. */
 export function fxPoolMovedProv(side: FxPoolMovedSide, moved: FxPoolMoved, sym: string): Provenance {
@@ -108,6 +115,7 @@ export function fxPoolMovedProv(side: FxPoolMovedSide, moved: FxPoolMoved, sym: 
   return {
     kind: "derived",
     via: "from the pool's getPosition before and after each event of the position, and at the settled block",
+    words: WORDS[side],
     summary: SUMMARY[side],
     formula: terms.map((t) => t.label).join(" + "),
     inputs: terms.flatMap((t) =>

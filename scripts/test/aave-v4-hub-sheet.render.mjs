@@ -165,7 +165,7 @@ const factors = [
 const { premiumAt, readsReserve } = await import("../../lib/aave-v4/use-health-factor-around.ts");
 const { chainBalanceProv } = await import("../../lib/aave-v4/position-provenance.ts");
 const premiumOf = (hf, reserveId) =>
-  chainBalanceProv("Balance", { asset: "USDC" }, "debt", {}, premiumAt(hf, "after", reserveId)).summary;
+  chainBalanceProv("Balance", { asset: "USDC" }, "debt", "after", {}, premiumAt(hf, "after", reserveId)).summary;
 const read = (reserveId, riskPremiumBps = 250) => ({
   status: "ok",
   before: { block: 1, wad: null, riskPremiumBps },

@@ -21,6 +21,7 @@
 // roster is fetched, and the URL it keeps in sync is that page's own
 // (lib/morpho/list-filter-dimensions.tsx, "fixed to one market").
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { morphoCountLine } from "@/lib/morpho/listing-visibility";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock } from "lucide-react";
@@ -328,6 +329,7 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
   return (
     <div data-scope-list="" {...(scope.ready ? { "data-scope-ready": "" } : {})}>
       {listing}
+      <ProvInspectorLayer />
     </div>
   );
 }

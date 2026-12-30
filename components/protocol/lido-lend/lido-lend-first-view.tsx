@@ -51,6 +51,7 @@ import { lidoLendBorrowLiquidations, lidoLendSideLife, type LidoLendSideLife } f
 import { LIDO_LIFE_PROV } from "@/lib/lido-lend/life-provenance";
 import { LIDO_DUST_SHARES, lidoLendLiveSummary } from "@/lib/lido-lend/live-view";
 import { headFigureProv, headRateProv, headRows, marketLltvProv } from "@/lib/lido-lend/provenance";
+import { LIDO_LEND_POSITION_NOTES } from "@/lib/lido-lend/receipt-notes";
 import type { LidoLendPositionSummary, LidoLendStatus } from "@/lib/lido-lend/rows";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -262,6 +263,7 @@ function fallSentence(live: LidoLendHeadResponse | null | undefined, m: LidoLend
           info={headFigureProv("The fall to the liquidation price", m, live.market.blockNumber, {
             account,
             source: "core",
+            words: LIDO_LEND_POSITION_NOTES.drop,
             formula: "1 − debt ÷ (collateral × LLTV) ÷ oracle price",
             body: "How far the oracle's price would have to fall for the debt to reach the LLTV on all of the collateral.",
             inputs: [read.debt, read.collateral, read.lltv, read.oraclePrice],

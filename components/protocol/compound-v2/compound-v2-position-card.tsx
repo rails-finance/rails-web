@@ -29,6 +29,8 @@
 // $14.4263): their lines carry the flag, and any USD headline they contribute
 // to says so in its receipt.
 
+import { COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
+import { peakSince } from "@/lib/shared/peak-since";
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { listWords } from "@/lib/shared/flows-sum";
@@ -189,6 +191,7 @@ const debtNote = (v: CompoundV2PositionView, r: CompoundV2BorrowAmount) =>
 function sideUsd(
   v: CompoundV2PositionView,
   what: string,
+  side: "supply" | "debt",
   lines: UsdLine[],
   face: CompoundV2Face,
   marketBy: ServerRead | undefined,
@@ -202,7 +205,9 @@ function sideUsd(
     face,
     via: "chain balance × Comptroller oracle getUnderlyingPrice",
   });
-  return r ? { usd: r.usd, info: stampServerRead(r.prov, marketBy) } : null;
+  if (!r) return null;
+  const words = side === "supply" ? COMPTROLLER_POSITION_NOTES.suppliedUsd : COMPTROLLER_POSITION_NOTES.owedUsd;
+  return { usd: r.usd, info: { ...stampServerRead(r.prov, marketBy), words } };
 }
 
 /** rails-server's read (live or stored) of the market state a view's
@@ -216,7 +221,7 @@ const supplyProv = (r: CompoundV2SupplyAmount, marketBy?: ServerRead) =>
   r.unread
     ? compoundV2SupplyUnreadProv(r.symbol, r.cSymbol, ctokenOf(r.market), formatUnitsExact(r.cTokensRaw, 8))
     : r.current != null
-      ? stampServerRead(positionSupplyCurrentProv(r.symbol, r.cSymbol, ctokenOf(r.market)), marketBy)
+      ? stampServerRead(positionSupplyCurrentProv(r.symbol, r.cSymbol, ctokenOf(r.market), r.cTokens), marketBy)
       : positionSupplyPrincipalProv(r.symbol, ctokenOf(r.market));
 
 /** Debt-line provenance: the live borrowBalanceStored lane when the detail
@@ -337,8 +342,11 @@ function UsdFigure({ usd, info, form }: { usd: number; info: Provenance; form: "
 }
 
 /** A market's highest-recorded receipt. */
-const peakProvOf = (r: CompoundV2PeakAmount, side: "supply" | "debt"): Provenance =>
-  side === "supply" ? peakSupplyProv(r.symbol, ctokenOf(r.market)) : peakDebtProv(r.symbol, ctokenOf(r.market));
+const peakProvOf = (r: CompoundV2PeakAmount, side: "supply" | "debt", from: number | undefined): Provenance =>
+  peakSince(
+    side === "supply" ? peakSupplyProv(r.symbol, ctokenOf(r.market)) : peakDebtProv(r.symbol, ctokenOf(r.market)),
+    from,
+  );
 
 /** One market's peak amounts (highest recorded), each traced to the lane's
  *  maximum (the supply balance at a row on supply, emitted accountBorrows on
@@ -346,6 +354,7 @@ const peakProvOf = (r: CompoundV2PeakAmount, side: "supply" | "debt"): Provenanc
 function peakValue(
   lines: CompoundV2PeakAmount[],
   side: "supply" | "debt",
+  from: number | undefined,
   /** A line whose receipt differs (the face's main market, with its ranking). */
   receiptFor?: (r: CompoundV2PeakAmount) => Provenance | undefined,
 ): ReactNode | null {
@@ -354,7 +363,7 @@ function peakValue(
     <div className="flex flex-col gap-1">
       {lines.map((r) => (
         <div key={r.market}>
-          <Prov info={receiptFor?.(r) ?? peakProvOf(r, side)}>
+          <Prov info={receiptFor?.(r) ?? peakProvOf(r, side, from)}>
             <AssetAmount
               value={r.amount}
               symbol={r.symbol}
@@ -383,6 +392,8 @@ export interface CompoundV2PositionCardProps {
   /** The page's Lifetime flows timeline and its read: a closed card's peak
    *  value per side (components/shared/closed-peak.tsx). */
   flows?: ClosedPeakFlows;
+  /** Unix seconds: where the peaks count from, the account's last opening. */
+  peaksFrom?: number;
 }
 
 /** The Compound V2 slots for the shared position card. */
@@ -392,6 +403,7 @@ export function useCompoundV2CardSlots({
   chain: live = null,
   captions,
   flows,
+  peaksFrom,
 }: CompoundV2PositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
   const chain = compoundV2LiveAnswer(live);
@@ -419,7 +431,7 @@ export function useCompoundV2CardSlots({
   const collUsd =
     supplyUnread.length > 0
       ? null
-      : sideUsd(v, "Supplied in USD", v.supplies.map(supplyLine), oneOrMany(v.supplies.length), marketBy);
+      : sideUsd(v, "Supplied in USD", "supply", v.supplies.map(supplyLine), oneOrMany(v.supplies.length), marketBy);
   // The position page states debt dollars only on the live read: without it a
   // debt stands at its last event, interest since then left out, and the
   // token amount says so. The listing reads no live debt and names that block.
@@ -440,7 +452,7 @@ export function useCompoundV2CardSlots({
   const debtBy = detail && chain ? serverReadOf(chain) : marketBy;
   const debtUsd = debtUnread
     ? null
-    : sideUsd(debtView, "Borrowed in USD", v.borrows.map(borrowLine), oneOrMany(v.borrows.length), debtBy);
+    : sideUsd(debtView, "Borrowed in USD", "debt", v.borrows.map(borrowLine), oneOrMany(v.borrows.length), debtBy);
   // Dust lines (under a cent) leave the icon cluster and the panel's list; the
   // panel puts them behind the "N dust reserves hidden" control.
   const suppliesShown = splitDust(v.supplies, supplyLineUsd(v)).shown;
@@ -510,7 +522,7 @@ export function useCompoundV2CardSlots({
               amount: pick.main.amount,
               exact: formatUnitsExact(pick.main.amountRaw, pick.main.decimals),
             },
-            receipt: peakProvOf(pick.main, side),
+            receipt: peakProvOf(pick.main, side, peaksFrom),
             block: v.marketRead?.blockNumber ?? null,
             skipped: pick.skipped,
             side,
@@ -535,7 +547,7 @@ export function useCompoundV2CardSlots({
               peakLabel,
               lines.map(markOf),
               <span className="text-sm font-semibold tabular-nums text-foreground">
-                {peakValue(lines, side, receiptFor)}
+                {peakValue(lines, side, peaksFrom, receiptFor)}
               </span>,
               figure,
             )
@@ -679,7 +691,9 @@ export function useCompoundV2CardSlots({
   // the rate, the room to borrow and the drop on the right.
   const lineRows = detail ? compoundV2LineRows(live, v.borrows.length > 0) : { collateral: [], debt: [] };
   const usdCell = (line: UsdLine, what: string, debt = false) => {
-    const r = debt ? sideUsd(debtView, what, [line], "dollars", debtBy) : sideUsd(v, what, [line], "dollars", marketBy);
+    const r = debt
+      ? sideUsd(debtView, what, "debt", [line], "dollars", debtBy)
+      : sideUsd(v, what, "supply", [line], "dollars", marketBy);
     return r ? <UsdFigure usd={r.usd} info={r.info} form="whole" /> : undefined;
   };
   const supplyBreakdown: AssetBreakdown = {

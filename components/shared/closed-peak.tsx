@@ -37,6 +37,7 @@
 //     lib/shared/card-vocab.ts).
 // Never a $0.
 
+import { FLOW_NOTES, peakNote } from "@/lib/shared/flow-notes";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { DAY_MS, flowModelOf, type FlowModel, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
@@ -175,6 +176,7 @@ export function useClosedPeaks(
       if (state === "unpriced")
         return words(unavailableWords(true), "data-card-unavailable", {
           kind: "derived",
+          words: FLOW_NOTES.noFigure,
           summary: `Peak value, ${label.toLowerCase()}. No day the side was held has a dollar figure.`,
           inputs: [
             {
@@ -190,6 +192,7 @@ export function useClosedPeaks(
       if (state === "not-recorded" || !peak) return words(NOT_RECORDED, "data-card-not-recorded");
       const at = formatDate(peak.day * 86_400);
       const prov = heldDayProv(`Peak value, ${label.toLowerCase()}`, at, peak.rows, formatCompactUsd);
+      prov.words = peakNote(model, side, label);
       if (peak.without) prov.summary += withoutSentence(peak.without);
       // Days a held asset had no price carry no dollar figure, so the peak
       // is the highest of the others.
@@ -209,7 +212,7 @@ export function useClosedPeaks(
         : prov;
       return { total: { usd: peak.usd, info, at } };
     },
-    [closed, has, read, timeline, peaks, servedPeaks],
+    [closed, has, read, timeline, model, peaks, servedPeaks],
   );
 }
 

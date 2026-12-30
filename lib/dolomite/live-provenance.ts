@@ -24,6 +24,7 @@ import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/prov
 import { DOLOMITE_ADDRESSES } from "./asset-catalog";
 import { supplyRateRows, type SupplyRateTerms } from "./supply-rate-rows";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { DOLOMITE_POSITION_NOTES } from "./receipt-notes";
 
 const LANE_VIA = "GET /api/chain/dolomite/position";
 
@@ -42,6 +43,7 @@ export function dolomiteRequirementProv(readBy?: ServerRead | null): Provenance 
       kind: "chain",
       pclass: "state",
       verify: recompute("getMarginRatioForAccount"),
+      words: DOLOMITE_POSITION_NOTES.line,
       summary:
         "The minimum collateralisation this account must keep — 1 + the core's own `getMarginRatioForAccount`, which answers the account's risk override when one is set and the global `getMarginRatio` otherwise. The protocol stating its own line for exactly this account; adjusted supply ÷ adjusted borrow below it is liquidatable.",
       contract: MARGIN,
@@ -75,6 +77,7 @@ export function dolomiteCollateralizationProv(c: AdjustedValues, readBy?: Server
         kind: "recompute",
         text: "Re-run the DolomiteMargin.getAdjustedAccountValues eth_call and divide supply by borrow — both legs are the core's own figures; only the division is arithmetic.",
       },
+      words: DOLOMITE_POSITION_NOTES.margin,
       summary:
         "This account's collateralisation — the core's own adjusted supply value ÷ its own adjusted borrow value, read in one call at the same block. Both legs are the protocol's own risk math (premiums applied by the core, or skipped under the override); the division is client arithmetic over them, graded state because every input is a same-block slot read. The line it is judged against is the core's own getMarginRatioForAccount, rendered beside it.",
       contract: MARGIN,
@@ -103,6 +106,7 @@ export function dolomiteDebtLineProv(
         kind: "recompute",
         text: "Re-run DolomiteMargin.getAdjustedAccountValues and getMarginRatioForAccount, and divide the supply value by 1 plus the ratio.",
       },
+      words: DOLOMITE_POSITION_NOTES.debtAtLine,
       summary:
         "The debt at which this account reaches its liquidation line. It is the supply value after the core's risk adjustments, in dollars, divided by the line. Both inputs are the core's reads at the same block; the division is client arithmetic.",
       contract: MARGIN,
@@ -128,6 +132,7 @@ export function dolomiteDropProv(
         kind: "recompute",
         text: "Re-run DolomiteMargin.getAdjustedAccountValues and getMarginRatioForAccount, divide the line by supply ÷ borrow and take it from 1.",
       },
+      words: DOLOMITE_POSITION_NOTES.fall,
       summary:
         "The fall to the liquidation line — how far the collateral's value can drop, with the debt unchanged, before this account reaches its line: 1 − line ÷ collateralisation, rounded to a whole percent. Both inputs are the core's own reads at the same block; the subtraction and division are client arithmetic.",
       contract: MARGIN,
@@ -153,6 +158,7 @@ export function dolomiteDropProv(
 export const dolomiteUnreadProv = (what: string, method: string): Provenance => ({
   kind: "chain",
   pclass: "state",
+  words: DOLOMITE_POSITION_NOTES.unread,
   summary: `${what} was not read. The core's \`${method}\` gave no answer at the latest block.`,
   contract: MARGIN,
   via: `${LANE_VIA} · ${method} @ head: no answer`,
@@ -165,6 +171,7 @@ export function dolomiteGlobalLineProv(readBy?: ServerRead | null): Provenance {
       kind: "chain",
       pclass: "state",
       verify: recompute("getMarginRatio"),
+      words: DOLOMITE_POSITION_NOTES.lineOfAll,
       summary:
         "The global liquidation line. It is 1 plus the core's `getMarginRatio`, the margin ratio an account with no risk override must keep.",
       contract: MARGIN,
@@ -183,6 +190,7 @@ export function dolomiteSpreadProv(overridden: boolean, readBy?: ServerRead | nu
       kind: "chain",
       pclass: "state",
       verify: recompute(method),
+      words: overridden ? DOLOMITE_POSITION_NOTES.spreadOfAccount : DOLOMITE_POSITION_NOTES.spread,
       summary: overridden
         ? "The liquidation spread for this account. It is read from the core's risk override for the account, and is what a liquidator receives over the debt it repays."
         : "The global liquidation spread. It is read from the core, and is what a liquidator receives over the debt it repays before any market's spread premium raises it.",
@@ -200,6 +208,7 @@ export function dolomiteMarginPremiumProv(symbol: string, marketId: number, read
       kind: "chain",
       pclass: "state",
       verify: recompute(`getMarketMarginPremium(${marketId})`),
+      words: DOLOMITE_POSITION_NOTES.marginPremium,
       summary: `The ${symbol} margin premium. It is read from the core for market ${marketId}: a supply's value is divided by 1 plus it, and a debt's value multiplied by 1 plus it.`,
       contract: MARGIN,
       via: `${LANE_VIA} · getMarketMarginPremium @ head`,
@@ -223,6 +232,7 @@ export function dolomiteSupplyRateProv(
         kind: "recompute",
         text: `Re-run DolomiteMargin.getMarketInterestRate(${marketId}), getMarketTotalPar, getMarketCurrentIndex and getEarningsRate, then multiply the yearly borrow rate by utilisation and the earnings rate.`,
       },
+      words: DOLOMITE_POSITION_NOTES.supplyRate,
       summary: `The ${symbol} supply APR. It is the market's borrow APR times its utilisation times the share of borrow interest Dolomite pays to suppliers, all from core reads at one block.`,
       contract: MARGIN,
       via: `${LANE_VIA} · borrow APR × utilisation × getEarningsRate @ head`,

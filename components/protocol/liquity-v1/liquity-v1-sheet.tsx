@@ -32,6 +32,8 @@ import {
   debtUsdAtEventProv,
   receivedProv,
   liqSeizedUsdProv,
+  liqSurplusProv,
+  liqTakenProv,
   ratioAtBlockProv,
   redemptionDebtSplitProv,
   redemptionLegProv,
@@ -58,8 +60,8 @@ import {
   LIQUITY_V1_MCR,
 } from "@/lib/liquity-v1/asset-catalog";
 import {
-  LIQUIDATION_COLL_VERB,
   LIQUIDATION_DEBT_VERB,
+  LIQUIDATION_SURPLUS_WORD,
   LIQUITY_V1_MIN_DEBT,
   LIQUITY_V1_RESERVE,
   drawOf,
@@ -71,7 +73,11 @@ import {
   redemptionSplit,
   sidesOf,
 } from "@/lib/liquity-v1/event-figures";
-import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
+import {
+  useLiquityV1EventReadState,
+  useLiquityV1LiquidationSplit,
+  useLiquityV1Surplus,
+} from "@/lib/liquity-v1/use-event-read";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { liquityV1EventPrice, liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
@@ -124,7 +130,8 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
   const surplusRead = useLiquityV1Surplus(active && full ? txHash : null, active && full ? wallet : null);
   const split = redemptionSplit(ctx, surplusRead?.surplusRaw);
   const price = liquityV1EventPrice(ctx, read);
-  if (!active || (price == null && pending)) return null;
+  const liq = useLiquityV1LiquidationSplit(ctx, active ? txHash : null, wallet);
+  if (!active || (price == null && pending) || liq.pending) return null;
 
   const coords: LiquityV1Coords = { txHash, blockNumber, wallet, priceExact: liquityV1EventPriceExact(ctx, read) };
   const ethUsd = (what: "move" | "before", amount: number) =>
@@ -200,18 +207,37 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       undefined,
       ctx.collDelta,
     );
-  } else if (isLiq) {
+  } else if (liq.split) {
+    const { state, label, taken, takenExact, surplus, surplusExact, from } = liq.split;
     collMove(
       "event",
-      LIQUIDATION_COLL_VERB,
-      s.collDelta,
-      V1_WORDS.tip_coll_seized,
-      undefined,
-      price != null
-        ? liqSeizedUsdProv(coords, { amount: `${ctx.collBefore} ${COLLATERAL_SYMBOL}`, priceUsd: price })
+      label,
+      -taken,
+      state === "whole"
+        ? V1_WORDS.tip_coll_seized
+        : state === "split"
+          ? V1_WORDS.tip_coll_seized_part
+          : V1_WORDS.tip_coll_left_unread,
+      liqTakenProv(coords, ctx, liq.split),
+      price != null && state !== "unread"
+        ? liqSeizedUsdProv(coords, {
+            amount: `${takenExact} ${COLLATERAL_SYMBOL}`,
+            priceUsd: price,
+            split: state === "split",
+          })
         : undefined,
-      ctx.collDelta,
+      takenExact,
     );
+    if (state === "split")
+      collMove(
+        "surplus",
+        LIQUIDATION_SURPLUS_WORD,
+        -surplus,
+        V1_WORDS.tip_coll_liquidation_surplus,
+        liqSurplusProv(coords, from, read?.liquidation),
+        undefined,
+        surplusExact,
+      );
   } else {
     collMove(
       "event",

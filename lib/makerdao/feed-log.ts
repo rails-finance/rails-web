@@ -29,6 +29,7 @@ import { logOrder } from "@/lib/shared/log-order";
 import { flowChange, type FlowChange } from "@/lib/shared/flows-changes";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { numberText } from "@/lib/utils/format";
+import { MAKER_STRETCH_NOTES } from "@/lib/makerdao/receipt-notes";
 
 export interface MakerSource {
   address: string;
@@ -146,6 +147,7 @@ export function makerFeedChanges(log: MakerFeedLog | null | undefined): FlowChan
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: MAKER_STRETCH_NOTES.feedSet,
           summary: `The ${ilk} price feed, set to ${feedSentence(f)} by the Spotter's file("${ilk}", "pip") log at block ${blockWords(f.block)}. Before it, ${feedSentence(prev)}. ${REACH}`,
           contract: { name: "MakerDAO Spotter", address: log.spotter || MAKER_ADDRESSES.SPOTTER },
           via,
@@ -170,6 +172,7 @@ export function makerFeedChanges(log: MakerFeedLog | null | undefined): FlowChan
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: MAKER_STRETCH_NOTES.sourceSet,
           summary: `The source behind the ${ilk} OSM (${s.osm}), set to ${s.to.address}${s.to.wat ? ` (${to})` : ""} by the OSM's change(src) log at block ${blockWords(s.block)}.${s.from ? ` Before it, ${s.from.address}${s.from.wat ? ` (${from})` : ""}.` : ""} The OSM reads its source at each poke and passes the price on one delay later, so the Spotter sees the new source within two delays. ${REACH}`,
           contract: { name: `MakerDAO ${ilk} OSM`, address: s.osm },
           via,
@@ -191,6 +194,7 @@ export function makerFeedChanges(log: MakerFeedLog | null | undefined): FlowChan
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: MAKER_STRETCH_NOTES.capSet,
           summary: `The ${ilk} price cap, set to ${usdWords(c.to)} by the capped feed's File("cap") log at block ${blockWords(c.block)}.${c.from != null ? ` Before it, ${usdWords(c.from)}.` : ""} The feed answers the lower of the cap and its OSM's price. ${REACH}`,
           contract: { name: `MakerDAO ${ilk} capped feed`, address: c.pip },
           via: c.sieve
@@ -216,6 +220,7 @@ export function makerFeedChanges(log: MakerFeedLog | null | undefined): FlowChan
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: MAKER_STRETCH_NOTES.targetSet,
           summary: `The target price (par), set to ${usdWords(p.par)} by the Spotter's file("par") log at block ${blockWords(p.block)}. Before it, ${usdWords(before)}. The Spotter divides every ilk's price by par. ${REACH}`,
           contract: { name: "MakerDAO Spotter", address: log.spotter || MAKER_ADDRESSES.SPOTTER },
           via,

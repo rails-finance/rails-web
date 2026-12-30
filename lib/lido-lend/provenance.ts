@@ -10,11 +10,18 @@
 // Lido Lend has no USD oracle, so no figure here is priced in dollars.
 
 import { LIDO_MATURED_LINE } from "./words";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { formatExactDecimal, shiftDecimal } from "@/lib/utils/format";
 import { vaultTotalAssets } from "@/lib/lido-lend/vault";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { LidoLendHeadPosition } from "@/lib/lido-lend/head";
+import {
+  LIDO_LEND_EVENT_NOTES as EVENT,
+  LIDO_LEND_MARKET_NOTES as MARKET,
+  LIDO_LEND_POSITION_NOTES as POSITION,
+  lidoLendPartAfter,
+  lidoLendPartNow,
+} from "@/lib/lido-lend/receipt-notes";
 import { LIDO_LEND_CONTRACTS, type LidoLendMarket } from "@/lib/lido-lend/deployment";
 
 export interface LidoLendCoords {
@@ -63,8 +70,10 @@ export const emittedProv = (
   log: string,
   field: string,
   c: LidoLendCoords,
+  words: ReceiptNote,
   contract: { name: string; address: string } = CORE,
 ): Provenance => ({
+  words,
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(c),
@@ -77,7 +86,8 @@ export const emittedProv = (
 /** The core's `position(id, user).collateral` after the event: replayed from
  *  the logs, and equal to the slot, so a state read confirms it. Activating
  *  and dust collateral are in it. */
-export const collateralAfterProv = (sym: string, c: LidoLendCoords): Provenance => ({
+export const collateralAfterProv = (sym: string, c: LidoLendCoords, words = EVENT.heldAfter): Provenance => ({
+  words,
   kind: "chain",
   pclass: "state",
   verify: recompute(
@@ -99,6 +109,7 @@ export const splitAfterProv = (
   /** The rows Active is worked from: the collateral less the other two. */
   parts: ProvInput[] = [],
 ): Provenance => ({
+  words: lidoLendPartAfter(bucket),
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(
@@ -128,7 +139,9 @@ export const acrossEventProv = (
   formula: string,
   c: LidoLendCoords,
   inputs: ProvInput[],
+  words: ReceiptNote,
 ): Provenance => ({
+  words,
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${what}. ${body}`,
@@ -147,7 +160,9 @@ export const vaultAtEventProv = (
   /** Integers as the contracts store them. */
   v: { shares: string; vaultAssets: string; vaultSupply: string },
   block: string,
+  words: ReceiptNote,
 ): Provenance => ({
+  words,
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(`To check: ask an archive node for convertToAssets(shares) on ${m.vault.name} at block ${block}.`),
@@ -177,6 +192,7 @@ export const fallAtEventProv = (
   v: { debt: string; collateral: string; price: string; priceBlock: number },
 ): Provenance => ({
   ...ltvAtEventProv(m, c, v),
+  words: EVENT.canFall,
   summary: `How far the market oracle's ${m.collateral.symbol} price can fall, the debt held, before the position's LTV after this event reaches the market's ${Math.round(m.lltv * 100)}% LLTV. The price is the oracle's at the end of block ${n(v.priceBlock)}.`,
   formula: "1 − debt ÷ (collateral × price × LLTV)",
   inputs: [
@@ -204,6 +220,7 @@ export const splitNowProv = (
    *  still holds as activating. */
   matured = false,
 ): Provenance => ({
+  words: lidoLendPartNow(bucket, matured),
   kind: "derived",
   pclass: "indexed",
   ...(matured ? { note: LIDO_MATURED_LINE } : {}),
@@ -222,7 +239,9 @@ export const debtProv = (
   sym: string,
   c: LidoLendCoords,
   args: { raw?: string; shares?: string; totals?: { borrowAssets: string; borrowShares: string } },
+  words = EVENT.owedAfter,
 ): Provenance => ({
+  words,
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(
@@ -252,7 +271,9 @@ export const suppliedProv = (
   sym: string,
   c: LidoLendCoords,
   args: { raw?: string; shares?: string | null; totals?: { supplyAssets: string | null; supplyShares: string | null } },
+  words = EVENT.suppliedAfter,
 ): Provenance => ({
+  words,
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(
@@ -282,11 +303,12 @@ export const suppliedProv = (
 /** A total of market(id), replayed by the index at its block. */
 export const marketTotalProv = (
   what: string,
-  field: string,
+  field: "totalSupplyAssets" | "totalBorrowAssets" | "fee",
   m: LidoLendMarket,
   block: number,
   raw?: string,
 ): Provenance => ({
+  words: { totalSupplyAssets: MARKET.supplied, totalBorrowAssets: MARKET.borrowed, fee: MARKET.fee }[field],
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(`To check: ask an archive node for LidoLend.market(${m.id.slice(0, 10)}…) at block ${n(block)}.`),
@@ -304,6 +326,7 @@ export const marketFromTotalsProv = (
   block: number,
   raw: { supply: string; borrow: string },
 ): Provenance => ({
+  words: what === "Available" ? MARKET.liquidity : MARKET.utilization,
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(`To check: ask an archive node for LidoLend.market(${m.id.slice(0, 10)}…) at block ${n(block)}.`),
@@ -332,8 +355,10 @@ export const controllerStateProv = (
   what: string,
   m: LidoLendMarket,
   block: number | null,
+  words: ReceiptNote,
   raw?: string,
 ): Provenance => ({
+  words,
   kind: "chain",
   pclass: "state",
   verify: recompute(`To check: read the market's controller${atBlock(block)}.`),
@@ -346,6 +371,7 @@ export const controllerStateProv = (
 /** The market's LLTV: one of its MarketParams, fixed at creation because the
  *  market id is their hash, as on Morpho Blue, which the core forks. */
 export const marketLltvProv = (m: LidoLendMarket): Provenance => ({
+  words: MARKET.lltv,
   kind: "chain",
   pclass: "state",
   verify: recompute(
@@ -363,6 +389,7 @@ export const marketLltvProv = (m: LidoLendMarket): Provenance => ({
 /** The liquidator's bonus: worked from the LLTV as on Morpho Blue; no
  *  contract stores it. */
 export const marketLifProv = (m: LidoLendMarket): Provenance => ({
+  words: MARKET.bonus,
   kind: "derived",
   pclass: "state",
   summary:
@@ -383,6 +410,7 @@ export const marketLifProv = (m: LidoLendMarket): Provenance => ({
 
 /** Settlement on: fixed at the market's creation (the core's EnableSettlement). */
 export const settlementProv = (m: LidoLendMarket): Provenance => ({
+  words: MARKET.settlement,
   kind: "chain",
   pclass: "state",
   verify: recompute("To check: read the core's isSettlementEnabled for the market id."),
@@ -401,6 +429,7 @@ export const changeCountProv = (
   block: number | null,
   capped = false,
 ): Provenance => ({
+  words: capped ? MARKET.changesNewest : MARKET.changes,
   kind: "chain-derived",
   pclass: "indexed",
   summary: capped
@@ -413,6 +442,7 @@ export const changeCountProv = (
 /** An account's vault shares: the running sum of the vault's Transfer logs
  *  to and from it, mints and burns included. */
 export const vaultSharesProv = (m: LidoLendMarket, c: LidoLendCoords): Provenance => ({
+  words: POSITION.vaultShares,
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(`To check: call balanceOf(${c.account ?? "the account"}) on ${m.vault.name}.`),
@@ -463,6 +493,7 @@ export const vaultValueProv = (
     totals: { supplyAssets: string | null; supplyShares: string | null } | null;
   },
 ): Provenance => ({
+  words: POSITION.vaultWorth,
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(`To check: call convertToAssets(shares) on ${m.vault.name}${atBlock(c.blockNumber ?? null)}.`),
@@ -486,6 +517,7 @@ export const vaultValueProv = (
 /** Accounts banned in the market: those whose last GuardianSignals
  *  Banned / Unbanned log for the market is Banned, counted by the index. */
 export const bannedCountProv = (m: LidoLendMarket, block: number | null): Provenance => ({
+  words: MARKET.banned,
   kind: "chain-derived",
   pclass: "indexed",
   summary: `Accounts banned by a guardian${block != null ? ` up to block ${n(block)}` : ""}. A count of the accounts whose last Banned or Unbanned log from the market's GuardianSignals is Banned.`,
@@ -506,6 +538,7 @@ const headInputs = (m: LidoLendMarket, block: number, account?: string): ProvInp
 
 /** The oracle's price(): WETH per wstETH, at its 1e36 scale. */
 export const headOraclePriceProv = (m: LidoLendMarket, block: number, raw: string): Provenance => ({
+  words: POSITION.price,
   kind: "chain",
   pclass: "oracle",
   verify: recompute(`To check: call price() on ${m.oracle.name} (${m.oracle.address}) at block ${n(block)}.`),
@@ -582,10 +615,12 @@ export const headFigureProv = (
     source: "core" | "controller" | "both";
     /** The receipt's body, after its head "<what> at block <n>." */
     body: string;
+    words: ReceiptNote;
     inputs?: ProvInput[];
     raw?: string;
   },
 ): Provenance => ({
+  words: o.words,
   kind: o.formula ? "chain-derived" : "chain",
   pclass: "state",
   verify: recompute(
@@ -612,6 +647,7 @@ export const headRateProv = (
   utilization: number,
   fee: number,
 ): Provenance => ({
+  words: what === "Borrow APY" ? MARKET.borrowRate : MARKET.supplyRate,
   kind: "chain-derived",
   pclass: "state",
   verify: recompute(
@@ -645,7 +681,9 @@ export const atBlockPriceProv = (
   c: LidoLendCoords,
   priceBlock: number,
   raw: string,
+  words = EVENT.price,
 ): Provenance => ({
+  words,
   kind: "chain",
   pclass: "oracle",
   verify: recompute(`To check: ask an archive node for price() on ${m.oracle.name} at block ${n(priceBlock)}.`),
@@ -663,6 +701,7 @@ export const ltvAtEventProv = (
   c: LidoLendCoords,
   v: { debt: string; collateral: string; price: string; priceBlock: number },
 ): Provenance => ({
+  words: EVENT.ltv,
   kind: "chain-derived",
   pclass: "oracle",
   verify: recompute(`To check: ask an archive node for price() on ${m.oracle.name} at block ${n(v.priceBlock)}.`),

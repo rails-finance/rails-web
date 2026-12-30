@@ -3,6 +3,7 @@
 // collateral; borrowed, it is the debt. The balance is the chain refresher's,
 // with interest, or the replayed principal where that read is missing.
 
+import { COMET_TABLE_NOTES } from "@/lib/compound/receipt-notes";
 import type { CompoundAssetAmount, CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
@@ -40,6 +41,7 @@ export const COMPOUND_POSITIONS_TABLE: PositionsTableParts<CompoundPositionSumma
     {
       label: "Supplied",
       word: "supplied",
+      note: COMET_TABLE_NOTES.supplied,
       empty: "Nothing supplied",
       held: (r) => [...baseOn(r, "lend"), ...collateral(r.collateral)],
       value: storedValue("supplyUsd"),
@@ -51,6 +53,7 @@ export const COMPOUND_POSITIONS_TABLE: PositionsTableParts<CompoundPositionSumma
     {
       label: CARD_VOCAB.debt,
       word: "debt",
+      note: COMET_TABLE_NOTES.debt,
       empty: "No debt",
       held: (r) => baseOn(r, "borrow"),
       value: storedValue("debtUsd"),

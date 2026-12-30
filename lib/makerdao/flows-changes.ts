@@ -10,6 +10,7 @@ import type { MakerRateLogResponse } from "@/lib/api/fetch-makerdao-rate-log";
 import type { MakerMatChange } from "@/lib/makerdao/chain-history-types";
 import type { ProvInput } from "@/components/shared/provenance";
 import { groupDigits } from "@/lib/utils/format";
+import { MAKER_STRETCH_NOTES } from "@/lib/makerdao/receipt-notes";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 
 /** "145%", "145.83%": the mat to two places, a whole percent without them. */
@@ -48,6 +49,7 @@ export function makerFlowChanges(
         noted: "makerdao:stability-fee",
         prov: {
           kind: "chain-derived",
+          words: MAKER_STRETCH_NOTES.feeSet,
           pclass: "state",
           summary: `The ${ilk} stability fee, ${pctWords(s.aprPct)} a year, first in force at the drip at block ${s.block.toLocaleString("en-US")}: Jug.ilks("${ilk}").duty + Jug.base(), read at that block and compounded over a year.${prev ? ` The fee before it, ${pctWords(prev.aprPct)}, is the set at block ${prev.block.toLocaleString("en-US")}.` : ""} Governance files the duty in a spell, which needs a drip in the same block, so this drip is the earliest moment the new fee shows on the chain. The change applies to every vault of the ilk.`,
           contract: { name: "MakerDAO Jug", address: rateLog?.jug || MAKER_ADDRESSES.JUG },
@@ -84,6 +86,7 @@ export function makerFlowChanges(
         to: ratio(c.mat),
         prov: {
           kind: "chain",
+          words: MAKER_STRETCH_NOTES.ratioSet,
           pclass: "emitted",
           summary: `The ${ilk} minimum collateral ratio (mat), set to ${ratio(c.mat)} by the Spotter's file("${ilk}", "mat") log at block ${c.block.toLocaleString("en-US")}.${before != null ? ` Before it, ${ratio(before)}.` : ""} A vault of the ilk is liquidated below it.`,
           contract: { name: "MakerDAO Spotter", address: MAKER_ADDRESSES.SPOTTER },

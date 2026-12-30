@@ -10,9 +10,10 @@
 // The chain reads come from /api/chain/ctoken-liquidity-at, fetched when the
 // row is opened. Each line renders only when its inputs are known.
 
+import { COMPTROLLER_EVENT_NOTES } from "@/lib/comptroller/receipt-notes";
 import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance, type ReceiptNote } from "@/components/shared/provenance";
 import {
   fetchCTokenLiquidityAt,
   type CTokenLiquidityAt,
@@ -86,8 +87,9 @@ export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
   }, [p.protocol, p.wallet, p.block, p.collateralKey, p.debtKey, p.debtBefore, fixture]);
 
   const fmt = p.format ?? formatUsdValue;
-  const read = (what: string, fn: string, block: number, note?: string): Provenance => ({
+  const read = (words: ReceiptNote, what: string, fn: string, block: number, note?: string): Provenance => ({
     kind: "chain",
+    words,
     summary: `${what}. ${p.brand}'s Comptroller answered \`${fn}\` for this account at block ${block.toLocaleString("en-US")}.${note ? ` ${note}` : ""}`,
     contract: p.comptroller,
     via: `${fn} @ block ${block}`,
@@ -112,7 +114,7 @@ export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
           <>
             {" "}
             The account was healthy: at block {(at.block - 1).toLocaleString("en-US")} it had{" "}
-            <Prov info={read("Liquidity", "getAccountLiquidity", at.block - 1)}>
+            <Prov info={read(COMPTROLLER_EVENT_NOTES.roomBefore, "Liquidity", "getAccountLiquidity", at.block - 1)}>
               <strong>{money(before.liquidityUsd)}</strong>
             </Prov>{" "}
             of borrowing room.
@@ -127,6 +129,7 @@ export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
           At block {(at.block - 1).toLocaleString("en-US")}, just before, the account had a{" "}
           <Prov
             info={read(
+              COMPTROLLER_EVENT_NOTES.shortfallBefore,
               "Shortfall",
               "getAccountLiquidity",
               at.block - 1,
@@ -140,8 +143,10 @@ export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
             <>
               {" "}
               After the liquidation it had{" "}
-              <Prov info={read("Liquidity", "getAccountLiquidity", at.block)}>{money(at.after.liquidityUsd)}</Prov> of
-              borrowing room left.
+              <Prov info={read(COMPTROLLER_EVENT_NOTES.roomAfter, "Liquidity", "getAccountLiquidity", at.block)}>
+                {money(at.after.liquidityUsd)}
+              </Prov>{" "}
+              of borrowing room left.
             </>
           )}
         </>,
@@ -158,8 +163,10 @@ export function CTokenLiquidationBreakdown(p: CTokenLiquidationBreakdownProps) {
       lines.push(
         <>
           At block {(at.block - 1).toLocaleString("en-US")} the account had{" "}
-          <Prov info={read("Liquidity", "getAccountLiquidity", at.block - 1)}>{money(before.liquidityUsd)}</Prov> of
-          borrowing room and no shortfall. A price or interest update inside block {at.block.toLocaleString("en-US")}{" "}
+          <Prov info={read(COMPTROLLER_EVENT_NOTES.roomBefore, "Liquidity", "getAccountLiquidity", at.block - 1)}>
+            {money(before.liquidityUsd)}
+          </Prov>{" "}
+          of borrowing room and no shortfall. A price or interest update inside block {at.block.toLocaleString("en-US")}{" "}
           pushed the debt past the limit
           {metShortfall != null && metShortfall > 0 ? (
             <>

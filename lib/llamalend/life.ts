@@ -9,7 +9,7 @@
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { integerDigits } from "@/lib/shared/figure-receipt";
 import { formatUnitsExact, type DecimalSum } from "@/lib/utils/format";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import {
   llamalendEndsLoan,
   llamalendLastLoan,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/llamalend/event-figures";
 import { llamalendFlowEvents } from "@/lib/llamalend/flows";
 import { isLlamalendEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { LLAMALEND_POSITION_NOTES } from "./receipt-notes";
 
 export interface LlamalendLife {
   /** Unix seconds of the loan's first row. */
@@ -137,39 +138,55 @@ export function llamalendLifeOf(
   };
 }
 
-const prov = (summary: string, basis: Pick<Provenance, "formula" | "rule" | "inputs">): Provenance => ({
+const prov = (
+  words: ReceiptNote,
+  summary: string,
+  basis: Pick<Provenance, "formula" | "rule" | "inputs">,
+): Provenance => ({
   kind: "derived",
   via: "from the events of the position's latest loan",
+  words: words,
   summary,
   ...basis,
 });
 /** A sum over the loan's liquidations, given when each ran. */
-const overLiquidations = (summary: string, formula: string) => (times: readonly number[]) =>
-  prov(summary, { formula, inputs: sumRowsOf(times, { of: "liquidations" }) });
+const overLiquidations = (words: ReceiptNote, summary: string, formula: string) => (times: readonly number[]) =>
+  prov(words, summary, { formula, inputs: sumRowsOf(times, { of: "liquidations" }) });
 
 /** The overview's figures' receipts. */
 export const LLAMALEND_LIFE_PROV = {
   // A peak is one reading picked from the timeline, read as it is: a rule in words.
   peakCollateral: prov(
+    LLAMALEND_POSITION_NOTES.peakCollateral,
     "Peak collateral. The highest collateral the Controller's events state for the loan, just before or after an event.",
     { rule: "the highest collateral before or after any event" },
   ),
   peakDebt: prov(
+    LLAMALEND_POSITION_NOTES.peakDebt,
     "Peak debt. The highest debt the Controller's events state for the loan, just before or after an event, interest included.",
     { rule: "the highest debt before or after any event" },
   ),
   interest: ({ times, debtSums }: Pick<LlamalendLife, "times" | "debtSums">, sym: string) =>
-    prov("Interest paid. What repayments and liquidations cleared beyond what was borrowed, over the loan.", {
-      formula: "Σ debt cleared − Σ borrowed",
-      inputs: [
-        { label: "debt cleared", value: `${debtSums.cleared} ${sym}`, kind: "derived", step: true },
-        { label: "borrowed", value: `${debtSums.borrowed} ${sym}`, kind: "derived", step: true },
-        ...sumRowsOf(times.debt),
-      ],
-    }),
+    prov(
+      LLAMALEND_POSITION_NOTES.lifePaid,
+      "Interest paid. What repayments and liquidations cleared beyond what was borrowed, over the loan.",
+      {
+        formula: "Σ debt cleared − Σ borrowed",
+        inputs: [
+          { label: "debt cleared", value: `${debtSums.cleared} ${sym}`, kind: "derived", step: true },
+          { label: "borrowed", value: `${debtSums.borrowed} ${sym}`, kind: "derived", step: true },
+          ...sumRowsOf(times.debt),
+        ],
+      },
+    ),
   seized: overLiquidations(
+    LLAMALEND_POSITION_NOTES.lifeSeized,
     "Collateral seized. What liquidators took from the position's bands: the collateral token, and the borrowed token the AMM had converted it to.",
     "Σ each Liquidate event's collateral_received and stablecoin_received",
   ),
-  cleared: overLiquidations("Debt cleared. The debt liquidators repaid.", "Σ each Liquidate event's debt"),
+  cleared: overLiquidations(
+    LLAMALEND_POSITION_NOTES.lifeCleared,
+    "Debt cleared. The debt liquidators repaid.",
+    "Σ each Liquidate event's debt",
+  ),
 };

@@ -136,7 +136,8 @@ test("the interest a full repayment paid lowers no later balance", () => {
 
 test("a peak a repayment started from says so in its receipt", () => {
   const got = calculateAaveEconomics(saved.closed);
-  const note = (what, peak) => aaveV4PeakState(what, peak, []).prov.inputs.find((i) => /amount$/.test(i.label)).note;
+  const note = (what, peak) =>
+    aaveV4PeakState(what, "supply", peak, []).prov.inputs.find((i) => /amount$/.test(i.label)).note;
   assert.equal(got.peakDebt.before, true);
   assert.equal(
     note("The peak debt", got.peakDebt),
@@ -163,7 +164,7 @@ test("a peak the events do not settle has no figure, and says why", () => {
   const card = buildAaveV4SpokeCards(without(saved.closed), undefined, {}, true)[0];
   assert.equal(card.peakDebt, undefined);
   assert.equal(card.peakDebtUsd, 0);
-  const said = aaveV4PeakState("The peak debt", card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld);
+  const said = aaveV4PeakState("The peak debt", "debt", card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld);
   assert.equal(
     aaveV4NoFigureLine(said),
     "— (the index has not read the hub, or not named it, at one of the USDC events, so the balance with its interest is not known)",
@@ -177,7 +178,7 @@ test("a window of the position's rows has no peak", () => {
   const card = buildAaveV4SpokeCards(saved.windowed, undefined, {}, false)[0];
   assert.deepEqual([card.peakSupply, card.peakDebt], [undefined, undefined]);
   assert.equal(
-    aaveV4NoFigureLine(aaveV4PeakState("The peak debt", card.peakDebt, [], card.peakDebtWithheld)),
+    aaveV4NoFigureLine(aaveV4PeakState("The peak debt", "debt", card.peakDebt, [], card.peakDebtWithheld)),
     "— (the page has not read the position's whole history)",
   );
 });

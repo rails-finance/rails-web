@@ -37,6 +37,8 @@ import { DOLOMITE_ADDRESSES } from "@/lib/dolomite/asset-catalog";
 import { supplyRateRows, type SupplyRateTerms } from "@/lib/dolomite/supply-rate-rows";
 import { formatUnitsExact } from "@/lib/utils/format";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { DOLOMITE_MARKET_NOTES } from "@/lib/dolomite/receipt-notes";
+import { leavesOutUnpriced } from "@/lib/shared/event-notes";
 
 const LANE = "live DolomiteMargin reads (/dolomite/markets)";
 
@@ -95,6 +97,7 @@ export const dolRosterCountProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("DolomiteMargin.getNumMarkets", c),
+    words: DOLOMITE_MARKET_NOTES.markets,
     summary: `Markets listed — the core's own \`getNumMarkets\`${atBlock(c)}. Dolomite's admin can list markets (LogAddMarket), so the roster size is read from the core, never a hardcoded count.`,
     contract: marginContract(),
     via: `${LANE} · DolomiteMargin.getNumMarkets @ head`,
@@ -116,6 +119,7 @@ export const dolMarketIdentityProv = stamped(
       href: explorerUrl(MAINNET_CHAIN_ID, "address", token),
       text: `${sym(c)} token on Etherscan`,
     },
+    words: DOLOMITE_MARKET_NOTES.market,
     summary: `${sym(c)} is ${mkt(c)} on DolomiteMargin. The core's \`getMarketTokenAddress\`${atBlock(c)} names its token, ${token}; the symbol and decimals are the token's own ERC-20 reads.`,
     contract: marginContract(),
     via: `${LANE} · getMarketTokenAddress(${c.marketId ?? "id"}) @ head`,
@@ -152,6 +156,7 @@ export const dolMarketValueProv = stamped(
     kind: "chain-derived",
     pclass: "oracle",
     source: { block: c.blockNumber },
+    words: side === "supplied" ? DOLOMITE_MARKET_NOTES.supplied : DOLOMITE_MARKET_NOTES.borrowed,
     summary: `${sym(c)} ${side} in USD — ${mkt(c)}'s ${side} amount valued at the core's OWN \`getMarketPrice\`${atBlock(c)} (scale 1e(36 − decimals)), the same price its liquidation engine uses, never a market API.`,
     contract: marginContract(),
     via: `${LANE} · (par × index) × getMarketPrice @ head`,
@@ -177,6 +182,7 @@ export const dolMarketPriceProv = stamped(
     pclass: "oracle",
     source: { block: c.blockNumber },
     verify: recompute("DolomiteMargin.getMarketPrice", c),
+    words: DOLOMITE_MARKET_NOTES.price,
     summary: `${sym(c)} price in USD — ${mkt(c)}'s own \`getMarketPrice\`${atBlock(c)} (scale 1e(36 − decimals)), the same price the core's risk engine values and liquidates with. Live feeds, not pins (anti-pin proven: no stable answers exactly 1e(36 − decimals)).`,
     contract: marginContract(),
     via: `${LANE} · getMarketPrice @ head`,
@@ -193,6 +199,7 @@ export const dolMarginPremiumProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("DolomiteMargin.getMarketMarginPremium", c),
+    words: DOLOMITE_MARKET_NOTES.marginPremium,
     summary: `${sym(c)} margin premium — ${mkt(c)}'s own \`getMarketMarginPremium\`${atBlock(c)} (1e18 → fraction). It MULTIPLIES the global minimum collateralisation (Solo semantics: adjusted borrow = raw × (1 + premium)); it does not add to it.`,
     contract: marginContract(),
     via: `${LANE} · getMarketMarginPremium @ head`,
@@ -207,6 +214,7 @@ export const dolSpreadPremiumProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("DolomiteMargin.getMarketSpreadPremium", c),
+    words: DOLOMITE_MARKET_NOTES.spreadPremium,
     summary: `${sym(c)} spread premium — ${mkt(c)}'s own \`getMarketSpreadPremium\`${atBlock(c)} (1e18 → fraction). It MULTIPLIES the global liquidation spread: spread = \`getLiquidationSpread\` × (1 + premium).`,
     contract: marginContract(),
     via: `${LANE} · getMarketSpreadPremium @ head`,
@@ -219,6 +227,7 @@ export const dolMinCollatProv = stamped(
   (c: DolomiteMarketCoords): Provenance => ({
     kind: "chain-derived",
     source: { block: c.blockNumber },
+    words: DOLOMITE_MARKET_NOTES.minimum,
     summary: `${sym(c)} minimum collateralisation — ${mkt(c)}'s effective minimum as collateral${atBlock(c)}: (1 + the global margin ratio, \`getMarginRatio\`) × (1 + its margin premium, \`getMarketMarginPremium\`). Multiplicative, the core's own arithmetic — a 27.5% premium lands at ≈150%, not an additive 145%.`,
     contract: marginContract(),
     via: `${LANE} · (1 + getMarginRatio) × (1 + getMarketMarginPremium) @ head`,
@@ -236,6 +245,7 @@ export const dolMarketSpreadProv = stamped(
   (c: DolomiteMarketCoords): Provenance => ({
     kind: "chain-derived",
     source: { block: c.blockNumber },
+    words: DOLOMITE_MARKET_NOTES.spread,
     summary: `${sym(c)} liquidation spread — the collateral premium a liquidator earns seizing ${mkt(c)}${atBlock(c)}: the global \`getLiquidationSpread\` × (1 + its \`getMarketSpreadPremium\`).`,
     contract: marginContract(),
     via: `${LANE} · getLiquidationSpread × (1 + getMarketSpreadPremium) @ head`,
@@ -258,6 +268,7 @@ export const dolRateProv = stamped((side: "supply" | "borrow", c: DolomiteMarket
       pclass: "state",
       source: { block: c.blockNumber },
       verify: recompute("DolomiteMargin.getMarketInterestRate", c),
+      words: DOLOMITE_MARKET_NOTES.borrowRate,
       summary: `${sym(c)} borrow APR — ${mkt(c)}'s \`getMarketInterestRate\` (per second, 1e18) annualized (× 31,536,000)${atBlock(c)}. The rate the core itself applies this block; the index accrues on read.`,
       contract: marginContract(),
       via: `${LANE} · getMarketInterestRate × seconds/year @ head`,
@@ -276,6 +287,7 @@ export const dolRateProv = stamped((side: "supply" | "borrow", c: DolomiteMarket
   return {
     kind: "chain-derived",
     source: { block: c.blockNumber },
+    words: DOLOMITE_MARKET_NOTES.supplyRate,
     summary: `${sym(c)} supply APR — what suppliers earn on ${mkt(c)}${atBlock(c)}: its borrow APR × utilisation × the core's \`getEarningsRate\` (the share of borrow interest paid through, 0.8). Dolomite's own formula, every input the core's.`,
     contract: marginContract(),
     via: `${LANE} · borrow APR × utilisation × getEarningsRate @ head`,
@@ -293,10 +305,18 @@ export const dolSummaryValueProv = stamped(
     kind: "chain-derived",
     pclass: "oracle",
     source: { block: c.blockNumber },
+    words:
+      out.length > 0
+        ? leavesOutUnpriced(
+            side === "supplied" ? DOLOMITE_MARKET_NOTES.suppliedInAll : DOLOMITE_MARKET_NOTES.borrowedInAll,
+          )
+        : side === "supplied"
+          ? DOLOMITE_MARKET_NOTES.suppliedInAll
+          : DOLOMITE_MARKET_NOTES.borrowedInAll,
     summary: `Total ${side} — Σ over ${out.length > 0 ? "each market with an oracle price, of its" : "every market, of its"} ${side} value${atBlock(c)} ((par × current index) × getMarketPrice). Every leg a live core read; the sum is ours.${out.length > 0 ? ` ${noPriceWords(out, "market")}` : ""}`,
     contract: marginContract(),
     via: `${LANE} · Σ per-market ${side} value @ head`,
-    formula: `Σ ${side} value`,
+    rule: `the ${side} value of each market, added up`,
   }),
 );
 
@@ -308,6 +328,7 @@ export const dolGlobalMinProv = stamped(
   (c: DolomiteMarketCoords): Provenance => ({
     kind: "chain-derived",
     source: { block: c.blockNumber },
+    words: DOLOMITE_MARKET_NOTES.minimumOfAll,
     summary: `Global minimum collateralisation — 1 + the core's own \`getMarginRatio\`${atBlock(c)}, the floor every zero-premium market sits at. Per-market margin premiums multiply up from here; the account-level override (read per account on each position page) narrows it.`,
     contract: marginContract(),
     via: `${LANE} · 1 + getMarginRatio @ head`,
@@ -324,6 +345,7 @@ export const dolGlobalSpreadProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("DolomiteMargin.getLiquidationSpread", c),
+    words: DOLOMITE_MARKET_NOTES.spreadOfAll,
     summary: `Global liquidation spread — the core's own \`getLiquidationSpread\`${atBlock(c)}, the collateral premium a liquidator earns before any per-market spread premium multiplies it. The account-level override (read per account on each position page) narrows it.`,
     contract: marginContract(),
     via: `${LANE} · getLiquidationSpread @ head`,

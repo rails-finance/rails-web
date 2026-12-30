@@ -253,6 +253,7 @@ export function CompoundV2FirstView({
     chain: live,
     captions,
     flows: { read: told.read, timeline: flows.timeline, peaks: told.peaks, ...(last ? { from: last.from } : {}) },
+    peaksFrom: last?.from ?? (told.lastPeaks ? told.life?.from : undefined),
   });
   const chain = compoundV2LiveAnswer(live);
   const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;

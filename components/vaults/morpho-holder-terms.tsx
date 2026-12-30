@@ -153,7 +153,10 @@ export function shareOfVaultCell(
         ? {
             after: {
               text: pctText(Number(balance) / Number(BigInt(supply))),
-              info: morphoVaultTimelineShareOfVaultProv(coords),
+              info: morphoVaultTimelineShareOfVaultProv(coords, {
+                balanceAfter: event.balanceAfter,
+                totalSupply: supply,
+              }),
             },
           }
         : { after: { text: <NotLoaded className="text-sm font-semibold text-rb-500" /> } },
@@ -171,7 +174,10 @@ export function shareOfVaultRow(event: VaultHolderEvent, coords: VaultTimelineCo
     amount: read
       ? {
           text: pctText(Number(BigInt(event.balanceAfter)) / Number(BigInt(supply))),
-          info: morphoVaultTimelineShareOfVaultProv(coords),
+          info: morphoVaultTimelineShareOfVaultProv(coords, {
+            balanceAfter: event.balanceAfter,
+            totalSupply: supply,
+          }),
         }
       : { text: "Not read on this page" },
     tip: supply

@@ -88,9 +88,9 @@ export function dormantRedemptionProv(
     pclass: "state",
     words: owes ? TROVE_NOTES.dormantNext : dormant.noDebt,
     summary: `How a redemption treats this ${dormant.noun}. The TroveManager holds one ${dormant.noun} as lastZombieTroveId. The next redemption on the branch takes that Trove first while it has debt, and reaches no other ${dormant.noun}.`,
-    formula: owes
-      ? "lastZombieTroveId = this Trove's ID, and its debt is above 0"
-      : "debt = 0, so no redemption reaches it",
+    rule: owes
+      ? "lastZombieTroveId is this Trove's ID, and its debt is above 0."
+      : "Its debt is 0, so no redemption reaches it.",
   };
 }
 

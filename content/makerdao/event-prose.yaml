@@ -184,7 +184,7 @@ placeholders:
   returned:
     rounding: coll_amount
     means: |-
-      the collateral auctions handed back that no event took out
+      the unlocked collateral auctions credited that no event took out
 
 # ── The event explanation's group headings, in the order the pane shows them ──
 group_words:
@@ -311,7 +311,7 @@ position_words:
   auctions_off_lift_capped: |-
     A higher price cap would lift the vault over its minimum instead. No date is known for either.
   returned_waiting: |-
-    An auction returned {returned} {coll_symbol} to the owner's balance inside MakerDAO. Whether it has been taken out is not read here.
+    An auction credited {returned} {coll_symbol} to the vault as unlocked collateral, which the owner may have withdrawn.
 
 # ── Sentences more than one template says ──
 shared_sentences:
@@ -634,7 +634,7 @@ templates:
     title: |-
       Auction leftover
     when: |-
-      a frob that moved collateral a liquidation auction handed back
+      a frob that moved collateral a liquidation auction credited to the vault
     L5: returned
     variants:
       in: |-
@@ -646,12 +646,12 @@ templates:
         when: |-
           in
         text: |-
-          {coll_change} {coll_symbol} moved into the vault: collateral the auction of {auction_date} handed back.
+          {coll_change} {coll_symbol} moved into the vault: unlocked collateral the auction of {auction_date} had credited to it.
       returned.out:
         when: |-
           out
         text: |-
-          {coll_change} {coll_symbol} went out to the owner: what the auction of {auction_date} handed back.
+          {coll_change} {coll_symbol} went out to the owner: what the auction of {auction_date} had credited to the vault.
       returned.left:
         when: |-
           out, where collateral stays
@@ -720,7 +720,7 @@ templates:
         when: |-
           auction, where collateral came back and the owner took it out
         text: |-
-          The collateral the auction handed back waited at the vault until the owner took it on {taken_date}.
+          What was left was credited to the vault as unlocked collateral, and the owner withdrew it on {taken_date}.
       liq.running:
         when: |-
           running
@@ -1139,19 +1139,19 @@ L5:
     title: |-
       How auction leftovers come back
     intro: |-
-      Once a liquidation auction has raised the debt and the penalty, it sends the collateral left over back to the vault's address.
+      A liquidation auction stops once it has raised the debt and the penalty. The collateral left over is credited to the vault as unlocked collateral, for the owner to withdraw.
     stepsHeading: |-
       How the owner takes it:
     steps:
       - |-
-        The owner moves the returned collateral into the vault.
+        The owner moves the unlocked collateral into the vault.
       - |-
         The owner then takes it out to their wallet.
     detailsHeading: |-
       Key concepts:
     details:
       - bold: |-
-          Free collateral
+          Unlocked collateral
         text: |-
           collateral at the vault's address that Maker records outside the vault's balance.
       - bold: |-
@@ -1236,7 +1236,7 @@ L5:
       - |-
         An auction sells the collateral at a falling price to raise the debt plus a penalty.
       - |-
-        Once that is raised, the collateral left over goes back to the vault's address.
+        The collateral left over is then credited to the vault as unlocked collateral, for the owner to withdraw.
       - |-
         If it all sells first, the part of the debt and penalty not raised is the shortfall.
     detailsHeading: |-
@@ -1354,7 +1354,7 @@ L5:
       - bold: |-
           Penalty and leftover
         text: |-
-          the auction raises the debt plus a penalty and returns any collateral left to the vault.
+          the auction raises the debt plus a penalty and credits any collateral left to the vault, unlocked, for the owner to withdraw.
       - bold: |-
           Peak
         text: |-

@@ -460,13 +460,13 @@ test("Maker: auctions switched off stand in the notice, with debt and without", 
 const figures = (state) => got[state].html.match(/data-first-view-figure\b/g)?.length ?? 0;
 
 test("Maker: a liquidated vault's returned and unpaid amounts each stand where they apply", () => {
-  has("makerReturned", "Collateral returned");
+  has("makerReturned", "Credited to the vault");
   has("makerReturned", "2.50 ETH");
   lacks("makerReturned", "Left unpaid");
   has("makerShort", "Left unpaid");
   has("makerShort", "640.50 DAI");
-  lacks("makerShort", "Collateral returned");
-  lacks("makerRunning", "Collateral returned");
+  lacks("makerShort", "Credited to the vault");
+  lacks("makerRunning", "Credited to the vault");
 });
 
 test("Maker: what the auctions sold, raised and charged is in Debt cleared's tip, with the fee", () => {
@@ -489,7 +489,7 @@ test("Maker: an auction not read shows a dash and why, an older auction and a va
     got.makerLiquidated.text,
     /has not read the vault's liquidation auctions, so this figure is not shown\. —/,
   );
-  for (const state of ["makerOldAuction", "makerClosed", "makerClosedUnread"]) lacks(state, "Collateral returned");
+  for (const state of ["makerOldAuction", "makerClosed", "makerClosedUnread"]) lacks(state, "Credited to the vault");
   has("makerOldAuction", "Debt cleared");
   has("makerOldAuction", "so what they sold and the penalty are not shown.");
 });
@@ -507,11 +507,11 @@ test("Maker: a liquidated vault's summary says how long it was open and that the
 });
 
 test("Maker: collateral an auction returned is dated once taken out, and noticed while it waits", () => {
-  has("makerReturnedTaken", "The owner took it out on 21 Jan 2026.");
+  has("makerReturnedTaken", "The owner withdrew it on 21 Jan 2026.");
   lacks("makerReturned", "The owner took it out");
   has(
     "makerWaiting",
-    "An auction returned 2.5 ETH to the owner's balance inside MakerDAO. Whether it has been taken out is not read here.",
+    "An auction credited 2.5 ETH to the vault as unlocked collateral, which the owner may have withdrawn.",
   );
   assert.equal(got.makerNotWaiting, null);
 });

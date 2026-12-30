@@ -6,6 +6,7 @@
 // (`CreateMetaMorpho`, Yearn's `NewVault`); what the asset wraps from its
 // `asset()`.
 
+import { CONFIG_CALL_NOTES, VAULT_CONFIG_NOTES } from "@/lib/vaults/receipt-notes";
 import { powerOfTen, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -32,6 +33,7 @@ export function configCallProv(
   return stampServerRead(
     {
       kind: "chain",
+      words: CONFIG_CALL_NOTES[label],
       pclass: "state",
       source: { block: c.block },
       verify: {
@@ -51,6 +53,7 @@ export function configFeeProv(c: ConfigCoords, raw: string, shown: string): Prov
   return stampServerRead(
     {
       kind: "chain",
+      words: VAULT_CONFIG_NOTES.fee,
       pclass: "state",
       source: { block: c.block },
       verify: {
@@ -96,6 +99,7 @@ const factoryContract = (k: VaultCreation) =>
 export function configReleaseProv(k: VaultCreation): Provenance {
   return {
     kind: "chain",
+    words: VAULT_CONFIG_NOTES.release,
     pclass: "emitted",
     source: { block: k.block },
     verify: {
@@ -113,6 +117,7 @@ export function configReleaseProv(k: VaultCreation): Provenance {
 export function configCreatedProv(k: VaultCreation): Provenance {
   return {
     kind: "chain",
+    words: VAULT_CONFIG_NOTES.created,
     pclass: "emitted",
     source: { block: k.block },
     verify: {
@@ -136,6 +141,7 @@ export function configCreatedProv(k: VaultCreation): Provenance {
 export function configVaultProv(k: VaultCreation): Provenance {
   return {
     kind: "chain",
+    words: CONFIG_CALL_NOTES.Vault,
     pclass: "emitted",
     source: { block: k.block },
     verify: {
@@ -157,6 +163,7 @@ export function configWrapsProv(
 ): Provenance {
   return {
     kind: "chain",
+    words: VAULT_CONFIG_NOTES.wraps,
     pclass: "state",
     verify: {
       kind: "etherscan",

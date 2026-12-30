@@ -27,6 +27,7 @@ import {
   type FlowUnit,
   type MarketMove,
 } from "@/lib/shared/flows-timeline";
+import { NOT_READ } from "@/lib/shared/overview-markdown";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 export type SumSign = "" | "+" | "−";
@@ -61,6 +62,11 @@ export interface SideSumRows {
 
 /** The figure a line draws where it has none. */
 export const NO_FIGURE = "—";
+export { NOT_READ };
+
+/** A line's figure, "at least" where what moved since the last event was not read. */
+export const lineText = (seg: Pick<FlowSegment, "atLeast">, text: string): string =>
+  seg.atLeast ? `at least ${text}` : text;
 
 /** Why a side whose lines leave events out has no market move. */
 export const LEFT_OUT_REST = "No dollar figure: the lines above leave out events with no price.";
@@ -162,12 +168,16 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
     const dollars = totalDollars - shown.reduce((a, l) => a + l.dollars, 0);
     if (dollars !== 0) shown.push({ key: rest.key, label: rest.label, kind: "rest", seg: rest, dollars });
   }
-  const lines = shown.map((l, i) => ({
+  const lines: SumLine[] = shown.map((l, i) => ({
     ...l,
     sign: (i === 0 && l.dollars > 0 ? "" : l.dollars < 0 ? "−" : "+") as SumSign,
-    amount: wholeUsd(l.dollars, unit),
+    amount: lineText(l.seg, wholeUsd(l.dollars, unit)),
   }));
-  return { lines, total: { dollars: totalDollars, amount: wholeUsd(totalDollars || st.now, unit), seg: held } };
+  // A line with nothing recorded, whose part since the last event was not read.
+  for (const l of raw)
+    if (l.kind === "in" && l.seg.atLeast && l.dollars === 0) lines.push({ ...l, sign: "", amount: NOT_READ });
+  const total = lineText(held, wholeUsd(totalDollars || st.now, unit));
+  return { lines, total: { dollars: totalDollars, amount: total, seg: held } };
 }
 
 const printsCents = (v: number): boolean => Math.abs(v) >= 0.005 && Math.abs(v) < 0.5;
@@ -376,9 +386,10 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
         ...line,
         dollars,
         sign: lines.length === 0 && dollars > 0 ? "" : dollars < 0 ? "−" : "+",
-        amount: wholeUsd(dollars, unit),
+        amount: lineText(seg, wholeUsd(dollars, unit)),
         ...leftOutOn(seg),
       });
+    else if (seg.atLeast && kind === "in") lines.push({ ...line, dollars: 0, sign: "", amount: NOT_READ });
   }
   const rest = st.sources.find((x) => x.fill === "estimate");
   if (rest) {
@@ -441,7 +452,8 @@ export function heldCents(held: FlowSegment, unit?: FlowUnit): number | null {
 /** What is held or owed, spoken after its name; where it has no figure, why. */
 export function spokenHeld(st: FlowSideState, word: string, unit?: FlowUnit): string {
   const held = st.bar[0];
-  if (!held?.unpriced?.length) return `${word}: ${spokenUsd(st.now, unit)}`;
+  if (!held?.unpriced?.length)
+    return `${word}: ${held ? lineText(held, spokenUsd(st.now, unit)) : spokenUsd(st.now, unit)}`;
   if (held.unseen) return `${word} has no figure. ${held.unseen.slice(0, -1)}`;
   const why = unit ? noUnitFigure(held.unpriced, unit, held.notRead) : whyNoHeld(held);
   return `${word} has ${why[0].toLowerCase()}${why.slice(1, -1)}`;
@@ -466,12 +478,14 @@ export function spokenSide(
       ? `${usd(st.out)} has left`
       : `${usd(st.out - liquidated)} repaid${liquidated > 0 ? `, ${usd(liquidated)} liquidated` : ""}`;
   const now = `${spokenHeld(st, word, unit)}${gone ? "" : side === "collateral" ? ` ${heldWord.toLowerCase()}` : " owed"}`;
-  const of = gone || short ? "" : `, of ${usd(st.total)} ${side === "collateral" ? "that came in" : "owed in all"}`;
+  const cut = st.sources.find((s) => s.fill === "in" && s.atLeast);
+  const came = cut ? lineText(cut, usd(st.total)) : usd(st.total);
+  const of = gone || short ? "" : `, of ${came} ${side === "collateral" ? "that came in" : "owed in all"}`;
   const named = st.bar
     .filter((s) => s.width > 0)
     .map((s) => {
       const note = st.near ? leftOutOn(s).leftOut : undefined;
-      return `${s.label} ${usd(s.value)}${note ? ` (${note})` : ""}`;
+      return `${s.label} ${lineText(s, usd(s.value))}${note ? ` (${note})` : ""}`;
     });
   return `${now}${of}${short ? "" : `; ${left}`}.${named.length > 0 ? ` Segments: ${named.join(", ")}.` : ""}`;
 }

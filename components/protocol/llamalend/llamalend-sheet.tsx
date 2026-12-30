@@ -18,7 +18,7 @@
 
 import type { ReactNode } from "react";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance, type ReceiptNote } from "@/components/shared/provenance";
 import { changeText } from "@/components/shared/change-swap-value";
 import {
   SHEET_NO_USD,
@@ -63,6 +63,8 @@ import {
 } from "@/lib/utils/format";
 import { amountsUsd, cellOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
+import { LLAMALEND_EVENT_NOTES } from "@/lib/llamalend/receipt-notes";
+import { ROW_PRICE_NOTES } from "@/lib/shared/event-notes";
 
 const WORDS = {
   deposit: "Deposit",
@@ -144,6 +146,7 @@ const DUST = 1e-12;
 const inBorrowedProv = (what: string, b: string, parts: { label: string; value: string }[]): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
+  words: LLAMALEND_EVENT_NOTES.heldWorth,
   summary: `${what}, in ${b}. The collateral at the market's AMM oracle price (price_oracle, ${b} per collateral) at this block, plus any ${b} the AMM holds. This market borrows ${b}, so its figures stay in ${b}.`,
   formula: "collateral × oracle price + converted",
   inputs: parts.map((p) => ({ label: p.label, value: p.value, kind: "chain" as const, pclass: "state" as const })),
@@ -166,13 +169,13 @@ export function llamalendRowSheet({
 }): EventSheet | undefined {
   const { collateralAfter, debtAfter, collateralSymbol: c, borrowedSymbol: b, n1, n2 } = ctx;
   const isLiq = ctx.eventType === "liquidation";
-  const crv = (what: string, amount: number) =>
+  const crv = (words: ReceiptNote, what: string, amount: number) =>
     ctx.borrowedIsCrvusd
       ? cellOf(
           amountsUsd(
             `${what}, in USD`,
             [{ symbol: b, amount, price: 1, face: true, priceNote: `1 ${b} is counted as $1` }],
-            { amountNote: "as the event's logs state it", via: "the event's logs · crvUSD at $1" },
+            { amountNote: "as the event's logs state it", via: "the event's logs · crvUSD at $1", words },
           ),
         )
       : undefined;
@@ -238,7 +241,7 @@ export function llamalendRowSheet({
                   info: debtDeltaProv(b, ctx.eventType, coords, ctx.raw?.debtDelta),
                   value: debt.value,
                 },
-                usd: crv(`The ${b} this transaction moved`, debt.v),
+                usd: crv(ROW_PRICE_NOTES.moved, `The ${b} this transaction moved`, debt.v),
                 tip: TIPS.debtEvent(b),
               },
             ]
@@ -246,7 +249,7 @@ export function llamalendRowSheet({
         total:
           debtAfter == null
             ? { none: WORDS.noBalance }
-            : (crv("The debt after this transaction", Number(debtAfter)) ?? SHEET_NO_USD),
+            : (crv(ROW_PRICE_NOTES.held, "The debt after this transaction", Number(debtAfter)) ?? SHEET_NO_USD),
         totalAmount:
           debtAfter == null
             ? undefined
@@ -370,8 +373,8 @@ export function llamalendSheet({
       face: true,
       priceNote: `1 ${b} is counted as $1`,
     });
-    const usdOf = (what: string, xs: PricedAmount[]) =>
-      amountsUsd(`${what}, in USD`, xs, { amountNote: "as the Controller states it", via: VIA });
+    const usdOf = (words: ReceiptNote, what: string, xs: PricedAmount[]) =>
+      amountsUsd(`${what}, in USD`, xs, { amountNote: "as the Controller states it", via: VIA, words });
 
     // ── Collateral ──
     const collRows: SheetRow[] = [];
@@ -400,7 +403,10 @@ export function llamalendSheet({
               }),
           `${collMove < 0 ? "−" : "+"}${exactAbs(emitted ? ctx.collateralDelta : decimalSub(collAfterExact, collBeforeExact), collMove)}`,
         ),
-        usd: usdMarket && p != null ? cellOf(usdOf(`The ${c} this transaction moved`, [collAt(collMove)])) : undefined,
+        usd:
+          usdMarket && p != null
+            ? cellOf(usdOf(ROW_PRICE_NOTES.moved, `The ${c} this transaction moved`, [collAt(collMove)]))
+            : undefined,
         tip: TIPS.collEvent(c),
       });
     }
@@ -421,7 +427,9 @@ export function llamalendSheet({
               }),
           `${convMove < 0 ? "−" : "+"}${exactOf(Math.abs(convMove))}`,
         ),
-        usd: usdMarket ? cellOf(usdOf(`The converted ${b} this transaction moved`, [crv(convMove)])) : undefined,
+        usd: usdMarket
+          ? cellOf(usdOf(ROW_PRICE_NOTES.moved, `The converted ${b} this transaction moved`, [crv(convMove)]))
+          : undefined,
         tip: TIPS.convEvent(b),
       });
     }
@@ -435,6 +443,7 @@ export function llamalendSheet({
         amount: collAmt(fmtColl(previousStated.collateral), {
           kind: "chain",
           pclass: "state",
+          words: LLAMALEND_EVENT_NOTES.heldLast,
           summary: `${c} collateral at the last event. The previous row's UserState after-image on ${formatDayMonth(previousStated.timestamp)}, the position's absolute collateral once that transaction had run.`,
           via: "the previous row's UserState after-image",
         }),
@@ -447,6 +456,7 @@ export function llamalendSheet({
           amount: collAmt(`−${fmtColl(sold)}`, {
             kind: "chain-derived",
             pclass: "state",
+            words: LLAMALEND_EVENT_NOTES.soldSince,
             summary: `${c} the AMM sold from the position's bands since the ${formatDayMonth(previousStated.timestamp)} event. The collateral that row's UserState stated, less Controller.user_state(user)[0] at ${before != null ? `block ${before}` : "the block before"}.`,
             formula: "last stated − collateral at block − 1",
             inputs: [
@@ -504,7 +514,10 @@ export function llamalendSheet({
               ? undefined
               : usdMarket
                 ? cellOf(
-                    usdOf("The collateral just before this transaction", [collBeforeAt(collBefore), crv(convBefore)]),
+                    usdOf(LLAMALEND_EVENT_NOTES.heldUsdWorth, "The collateral just before this transaction", [
+                      collBeforeAt(collBefore),
+                      crv(convBefore),
+                    ]),
                   )
                 : convBefore > 0
                   ? {
@@ -532,7 +545,12 @@ export function llamalendSheet({
         collValue == null
           ? { none: WORDS.noPrice }
           : usdMarket
-            ? cellOf(usdOf("The collateral after this transaction", [collAt(collAfter), crv(convAfter)]))
+            ? cellOf(
+                usdOf(LLAMALEND_EVENT_NOTES.heldUsdWorth, "The collateral after this transaction", [
+                  collAt(collAfter),
+                  crv(convAfter),
+                ]),
+              )
             : {
                 text: `${fmtPrice(collValue)} ${b}`,
                 info: inBorrowedProv("The collateral after this transaction", b, afterParts),
@@ -570,7 +588,9 @@ export function llamalendSheet({
           debtDeltaProv(b, ctx.eventType, coords, ctx.raw?.debtDelta),
           `${debtMove < 0 ? "−" : "+"}${exactAbs(ctx.debtDelta, debtMove)}`,
         ),
-        usd: usdMarket ? cellOf(usdOf(`The ${b} this transaction moved`, [crv(debtMove)])) : undefined,
+        usd: usdMarket
+          ? cellOf(usdOf(ROW_PRICE_NOTES.moved, `The ${b} this transaction moved`, [crv(debtMove)]))
+          : undefined,
         tip: TIPS.debtEvent(b),
       });
     const debtBeforeProv = stateAtBlockProv(
@@ -596,12 +616,15 @@ export function llamalendSheet({
           {
             kind: "chain",
             pclass: "state",
+            words: LLAMALEND_EVENT_NOTES.owedLast,
             summary: `${b} owed at the last event. The previous row's UserState after-image on ${formatDayMonth(lastDebt.timestamp)}, the position's debt once that transaction had run.`,
             via: "the previous row's UserState after-image",
           },
           exactOf(lastDebt.amount),
         ),
-        usd: usdMarket ? cellOf(usdOf("The debt at the last event", [crv(lastDebt.amount)])) : undefined,
+        usd: usdMarket
+          ? cellOf(usdOf(ROW_PRICE_NOTES.held, "The debt at the last event", [crv(lastDebt.amount)]))
+          : undefined,
         tip: TIPS.debtLast(b),
       });
       const interest = debtBefore - lastDebt.amount;
@@ -614,6 +637,7 @@ export function llamalendSheet({
             {
               kind: "chain-derived",
               pclass: "state",
+              words: LLAMALEND_EVENT_NOTES.chargedSince,
               summary: `Interest on the ${b} debt since the ${formatDayMonth(lastDebt.timestamp)} event. Controller.user_state(user)[2] at ${before != null ? `block ${before}` : "the block before"}, less the debt that row stated.`,
               formula: "debt at block − 1 − debt at the last event",
               inputs: [
@@ -633,7 +657,9 @@ export function llamalendSheet({
             },
             exactOf(interest),
           ),
-          usd: usdMarket ? cellOf(usdOf("The interest since the last event", [crv(interest)])) : undefined,
+          usd: usdMarket
+            ? cellOf(usdOf(ROW_PRICE_NOTES.interest, "The interest since the last event", [crv(interest)]))
+            : undefined,
           tip: TIPS.debtInterest(b),
         });
     }
@@ -646,12 +672,16 @@ export function llamalendSheet({
             key: "before",
             label: SHEET_WORDS.before,
             amount: borAmt(formatNumber(debtBefore), debtBeforeProv, exactAbs(debtBeforeExact, debtBefore)),
-            usd: usdMarket ? cellOf(usdOf("The debt just before this transaction", [crv(debtBefore)])) : undefined,
+            usd: usdMarket
+              ? cellOf(usdOf(ROW_PRICE_NOTES.held, "The debt just before this transaction", [crv(debtBefore)]))
+              : undefined,
             tip: TIPS.debtBefore(b),
           }
         : undefined,
       rows: debtRows,
-      total: usdMarket ? cellOf(usdOf("The debt after this transaction", [crv(debtAfter)])) : SHEET_NO_USD,
+      total: usdMarket
+        ? cellOf(usdOf(ROW_PRICE_NOTES.held, "The debt after this transaction", [crv(debtAfter)]))
+        : SHEET_NO_USD,
       totalAmount: borAmt(formatNumber(debtAfter), debtAfterProv, exactAbs(debtAfterExact, debtAfter)),
       totalTip: TIPS.debtTotal(b),
     };
@@ -735,7 +765,10 @@ export function llamalendSheet({
         <span key="start">
           Health was{" "}
           <Prov
-            info={stateAtBlockProv("Health", "Controller.health(user, true)", block, coords)}
+            info={{
+              ...stateAtBlockProv("Health", "Controller.health(user, true)", block, coords),
+              words: LLAMALEND_EVENT_NOTES.healthStart,
+            }}
             value={`${f.healthStart * 100}%`}
           >
             {fmtHealth(f.healthStart)}

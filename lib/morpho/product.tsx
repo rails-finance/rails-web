@@ -56,6 +56,7 @@ import {
   morphoRateAtTargetProv,
   morphoSupplyRateProv,
   morphoUtilizationProv,
+  sized,
   type MorphoMarketCoords,
 } from "@/lib/morpho/markets-provenance";
 import type { MorphoMarketViewData } from "@/lib/morpho/markets-shape";
@@ -198,7 +199,7 @@ function Size({ x, side }: { x: Ctx; side: "supplied" | "borrowed" | "available"
   const n = side === "supplied" ? m.totalSupply : side === "borrowed" ? m.totalBorrow : m.totalSupply - m.totalBorrow;
   const info =
     side === "available"
-      ? morphoMarketLiquidityProv(x.c)
+      ? morphoMarketLiquidityProv(x.c, m)
       : morphoMarketSizeProv(side === "supplied" ? "supplied" : "borrowed", x.c);
   return (
     <Prov
@@ -505,7 +506,7 @@ function headOf(x: Ctx, positions: { href: string; label: string } | null): Mark
         value: (
           <span data-vital="utilisation">
             {m.utilization != null ? (
-              <Prov {...readReceipt(morphoUtilizationProv(x.c), m.utilization, undefined, { percent: true })}>
+              <Prov {...readReceipt(morphoUtilizationProv(x.c, sized(m)), m.utilization, undefined, { percent: true })}>
                 {pctText(m.utilization)}
               </Prov>
             ) : (
@@ -575,7 +576,7 @@ function curveOf(x: Ctx): RateCurveModel | Missing {
       supply: borrow * k.u * (1 - m.fee),
     },
     symbol: m.loanSymbol,
-    receipt: morphoCurveProv(x.c),
+    receipt: morphoCurveProv(x.c, { rateAtTarget: k.rat, utilisation: k.u }),
   };
 }
 
@@ -716,7 +717,7 @@ function Parameters({ x }: { x: Ctx }) {
           term={MORPHO_TERMS.lif}
           title="The collateral value a liquidator receives per unit of debt repaid; set by the LLTV. Less 1, it is the liquidator's bonus"
         >
-          <Prov info={morphoLiquidationIncentiveProv(x.c)}>{lifText(m.liquidationIncentive)}</Prov>
+          <Prov info={morphoLiquidationIncentiveProv(x.c, m.lltv)}>{lifText(m.liquidationIncentive)}</Prov>
           <span className="block text-rb-500">{lifBonusText(m.liquidationIncentive)}</span>
         </Term>
       )}

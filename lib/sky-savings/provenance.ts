@@ -4,10 +4,11 @@
 // USDS in USDC. The rules are rails-ops reference/sky-savings-pipeline.md.
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import type { SkySavingsEventType } from "@/lib/shared/types/event-shape";
+import type { SkySavingsContext, SkySavingsEventType } from "@/lib/shared/types/event-shape";
 import { explorerUrl } from "@/lib/shared/chains";
 import { RAY, jugRpow } from "@/lib/makerdao/drip";
 import { LITE_PSM, SKY_CHAIN_ID, SUSDS, USDS_PSM_WRAPPER } from "@/lib/sky-savings/constants";
+import { SKY_EVENT_NOTES as E, SKY_POSITION_NOTES as P } from "@/lib/sky-savings/receipt-notes";
 import type { SkyAsOf, SkyDrip, SkyRateChange, SkyRates } from "@/lib/sky-savings/types";
 
 const SUSDS_CONTRACT = { name: "sUSDS (Savings USDS)", address: SUSDS.address };
@@ -32,6 +33,7 @@ const scaling18 = (raw: string, from: "log" | "call" = "call") => ({
 /** The block the ledger was last compared with the contract at. */
 export const checkedBlockProv = (block: number): Provenance => ({
   kind: "chain-derived",
+  words: P.checked,
   pclass: "state",
   summary: `Block checked — at block ${n(block)} Rails compared every holder's sUSDS, replayed from the contract's events, with the contract's balanceOf, and their sum with its totalSupply.`,
   contract: SUSDS_CONTRACT,
@@ -41,6 +43,7 @@ export const checkedBlockProv = (block: number): Provenance => ({
 
 export const sharesHeldProv = (holder: string, block: number, raw: string): Provenance => ({
   kind: "chain-derived",
+  words: P.held,
   pclass: "indexed",
   summary: `sUSDS held — the address's share balance at block ${n(block)}: every Deposit, Withdraw and Transfer that names it, replayed in order. The latest check compared it with balanceOf for every holder.`,
   contract: SUSDS_CONTRACT,
@@ -52,6 +55,7 @@ export const sharesHeldProv = (holder: string, block: number, raw: string): Prov
 
 export const valueProv = (block: number, raw: string, shares: string, chi: string | null): Provenance => ({
   kind: "chain-derived",
+  words: P.worth,
   pclass: "indexed",
   summary: `Worth in USDS — the sUSDS held times the share price at block ${n(block)}, rounded down as the contract's convertToAssets rounds.`,
   contract: SUSDS_CONTRACT,
@@ -74,6 +78,7 @@ export const earnedProv = (
   outRaw: string,
 ): Provenance => ({
   kind: "chain-derived",
+  words: P.earned,
   pclass: "indexed",
   summary: `Interest earned — what the position is worth at block ${n(block)}, plus every USDS amount that left it, less every USDS amount that came in. Shares received by transfer count at their value on arrival.`,
   contract: SUSDS_CONTRACT,
@@ -110,6 +115,7 @@ export const vaultTotalProv = (
   const apart = gate.block !== asOf.block;
   return {
     kind: "chain-derived",
+    words: apart ? P.vaultTotalApart : P.vaultTotal,
     pclass: "state",
     summary: `The vault's total in USDS. It counts every sUSDS share at the latest check, block ${n(gate.block)}, times the share price at block ${n(asOf.block)}.${apart ? " The two blocks differ, so shares minted or burned between them are not in it." : ""}`,
     contract: SUSDS_CONTRACT,
@@ -140,6 +146,7 @@ export const vaultShareProv = (
   shares: string,
 ): Provenance => ({
   kind: "chain-derived",
+  words: gate.block !== asOf.block ? P.vaultShareApart : P.vaultShare,
   pclass: "state",
   summary: `Share of the vault. This address's sUSDS at block ${n(asOf.block)} over every sUSDS share at the latest check, block ${n(gate.block)}.`,
   contract: SUSDS_CONTRACT,
@@ -170,6 +177,7 @@ export const chiProv = (asOf: SkyAsOf): Provenance => {
   const traced = drip != null && timestamp != null;
   return {
     kind: "chain-derived",
+    words: P.sharePrice,
     pclass: "indexed",
     summary: `Share price — the USDS one sUSDS redeems for at block ${n(block)}: the last Drip's chi grown at the Savings Rate to that block, with the contract's rounding.`,
     contract: SUSDS_CONTRACT,
@@ -285,6 +293,7 @@ export function chiDayInputs(
 
 export const rateProv = (block: number, ssr: string, annual: string): Provenance => ({
   kind: "chain",
+  words: P.rate,
   pclass: "emitted",
   summary: `Savings Rate — the ssr the last File('ssr') log set, in force at block ${n(block)}, as a yearly figure (${annual}).`,
   contract: SUSDS_CONTRACT,
@@ -295,6 +304,7 @@ export const rateProv = (block: number, ssr: string, annual: string): Provenance
 
 export const psmPriceProv = (block: number, usdcPerUsds: string, tout: string | null): Provenance => ({
   kind: "chain",
+  words: P.psmPrice,
   pclass: "emitted",
   summary: `USDS in USDC — the PSM exit rate at block ${n(block)}: 1 USDS buys 1 ÷ (1 + tout) USDC. The LitePSM's fee logs set tout, and it has been 0 since the PSM was deployed.`,
   contract: { name: "LitePSM MCD_LITE_PSM_USDC_A", address: LITE_PSM },
@@ -317,8 +327,17 @@ export interface SkyEventCoords {
 
 const src = (c: SkyEventCoords) => ({ block: c.block, txHash: c.txHash });
 
+const SHARES_NOTE = {
+  deposit: "minted",
+  withdrawal: "burned",
+  received: "received",
+  sent: "sent",
+  self: "self",
+} as const satisfies Record<SkySavingsEventType, keyof typeof E>;
+
 export const eventSharesProv = (c: SkyEventCoords, kind: SkySavingsEventType, raw: string): Provenance => ({
   kind: "chain",
+  words: E[SHARES_NOTE[kind]],
   pclass: "emitted",
   summary:
     kind === "deposit"
@@ -346,6 +365,7 @@ export const eventUsdsProv = (
   source === "log"
     ? {
         kind: "chain",
+        words: kind === "deposit" ? E.usdsIn : E.usdsOut,
         pclass: "emitted",
         summary:
           kind === "deposit"
@@ -357,6 +377,7 @@ export const eventUsdsProv = (
       }
     : {
         kind: "chain-derived",
+        words: E.usdsMoved,
         pclass: "indexed",
         summary: `Value in USDS — the shares this transfer moved at the share price of its block, rounded down as convertToAssets rounds.`,
         contract: SUSDS_CONTRACT,
@@ -371,6 +392,7 @@ export const eventUsdsProv = (
 
 export const eventSharesAfterProv = (c: SkyEventCoords, raw: string): Provenance => ({
   kind: "chain-derived",
+  words: E.heldAfter,
   pclass: "indexed",
   summary:
     "sUSDS held after — this address's balance after this log, replayed from every log that names it up to here.",
@@ -380,12 +402,21 @@ export const eventSharesAfterProv = (c: SkyEventCoords, raw: string): Provenance
   scaling: scaling18(raw),
 });
 
-export const eventSharesBeforeProv = (c: SkyEventCoords, raw: string): Provenance => ({
+export const eventSharesBeforeProv = (
+  c: SkyEventCoords,
+  raw: string,
+  row: Pick<SkySavingsContext, "sharesAfter" | "sharesDelta">,
+): Provenance => ({
   kind: "chain-derived",
+  words: E.heldBefore,
   pclass: "indexed",
   summary: "sUSDS held before — the balance after this log less the shares it moved.",
   contract: SUSDS_CONTRACT,
   formula: "held after − shares moved",
+  inputs: [
+    { label: "held after (sUSDS, 18 decimals)", value: row.sharesAfter, kind: "chain-derived" },
+    { label: "shares moved (sUSDS, 18 decimals; negative where they left)", value: row.sharesDelta, kind: "chain" },
+  ],
   source: src(c),
   scaling: scaling18(raw),
 });
@@ -398,6 +429,7 @@ export const eventValueProv = (
   chi: string,
 ): Provenance => ({
   kind: "chain-derived",
+  words: which === "after" ? E.worthAfter : E.worthBefore,
   pclass: "indexed",
   summary:
     which === "after"
@@ -413,21 +445,33 @@ export const eventValueProv = (
   scaling: scaling18(raw),
 });
 
-export const eventEarnedProv = (c: SkyEventCoords, which: "before" | "after", raw: string): Provenance => ({
+export const eventEarnedProv = (
+  c: SkyEventCoords,
+  row: Pick<SkySavingsContext, "earnedAfter" | "valueAfter" | "usdsInAfter" | "usdsOutAfter">,
+): Provenance => ({
   kind: "chain-derived",
+  words: E.earnedAfter,
   pclass: "indexed",
   summary:
-    which === "after"
-      ? "Interest earned since the first event — the worth after this log, plus the USDS that had left, less the USDS that had come in."
-      : "Interest earned before — the same sum with this log's USDS leg taken back out.",
+    "Interest earned since the first event — the worth after this log, plus the USDS that had left, less the USDS that had come in.",
   contract: SUSDS_CONTRACT,
   formula: "worth + USDS out − USDS in",
+  inputs: [
+    { label: "worth after this log (USDS, 18 decimals)", value: row.valueAfter, kind: "chain-derived" },
+    { label: "USDS in by then (transfers in at the share price then)", value: row.usdsInAfter, kind: "chain-derived" },
+    {
+      label: "USDS out by then (transfers out at the share price then)",
+      value: row.usdsOutAfter,
+      kind: "chain-derived",
+    },
+  ],
   source: src(c),
-  scaling: scaling18(raw),
+  scaling: scaling18(row.earnedAfter),
 });
 
 export const eventChiProv = (c: SkyEventCoords, chi: string, fromLog: boolean): Provenance => ({
   kind: "chain-derived",
+  words: fromLog ? E.sharePriceUpdated : E.sharePriceGrown,
   pclass: fromLog ? "emitted" : "indexed",
   summary: fromLog
     ? "Share price at this block — the chi of the Drip every deposit and withdrawal runs first, in this transaction."
@@ -439,6 +483,7 @@ export const eventChiProv = (c: SkyEventCoords, chi: string, fromLog: boolean): 
 
 export const eventRateProv = (c: SkyEventCoords, ssr: string, annual: string): Provenance => ({
   kind: "chain",
+  words: E.rate,
   pclass: "emitted",
   summary: `Savings Rate in force — the ssr the last File('ssr') log before this block set, as a yearly figure (${annual}).`,
   contract: SUSDS_CONTRACT,
@@ -449,6 +494,7 @@ export const eventRateProv = (c: SkyEventCoords, ssr: string, annual: string): P
 
 export const eventReferralProv = (c: SkyEventCoords, code: number): Provenance => ({
   kind: "chain",
+  words: E.referral,
   pclass: "emitted",
   summary: `Referral code ${code} — the referral topic of this transaction's Referral log, emitted beside the Deposit. The code changes no figure and pays the depositor nothing on chain. No registry names the front end behind a code.`,
   contract: SUSDS_CONTRACT,
@@ -457,6 +503,7 @@ export const eventReferralProv = (c: SkyEventCoords, code: number): Provenance =
 
 export const eventCounterpartyProv = (c: SkyEventCoords, kind: SkySavingsEventType): Provenance => ({
   kind: "chain",
+  words: kind === "deposit" ? E.payer : kind === "withdrawal" ? E.payee : E.otherSide,
   pclass: "emitted",
   summary:
     kind === "deposit"
@@ -472,6 +519,7 @@ export const eventCounterpartyProv = (c: SkyEventCoords, kind: SkySavingsEventTy
 
 export const rateChangeProv = (block: number, txHash: string, ssr: string, annual: string): Provenance => ({
   kind: "chain",
+  words: P.rateSet,
   pclass: "emitted",
   summary: `Savings Rate set to ${annual} — the File('ssr', data) log of this transaction; data is the per-second rate.`,
   contract: SUSDS_CONTRACT,
@@ -491,10 +539,12 @@ export const rateChangeFromProv = (
   previous
     ? {
         ...rateChangeProv(previous.blockNumber, previous.txHash, previous.ssr, annual),
+        words: P.rateBefore,
         summary: `Savings Rate before this change, ${annual} — set by the previous File('ssr', data) log; data is the per-second rate.`,
       }
     : {
         kind: "chain-derived",
+        words: P.rateBefore,
         pclass: "indexed",
         summary: `Savings Rate before this change, ${annual} — the rate the previous File('ssr', data) log set, which the rate history states beside this change.`,
         contract: SUSDS_CONTRACT,
@@ -509,6 +559,7 @@ export const eventInterestSinceProv = (
   valueBefore: string,
 ): Provenance => ({
   kind: "chain-derived",
+  words: E.interestSince,
   pclass: "indexed",
   summary: `Interest since the previous event — the sUSDS held since block ${n(prevBlock)} at this block's share price, less their worth just after that event. No log moved it: it is the share price's growth on a balance that stood still.`,
   contract: SUSDS_CONTRACT,
@@ -523,6 +574,7 @@ export const eventInterestSinceProv = (
 
 export const yearlyProv = (block: number, valueRaw: string, ssr: string, annual: string): Provenance => ({
   kind: "chain-derived",
+  words: P.yearly,
   pclass: "indexed",
   summary: `A year's interest at today's rate — the worth at block ${n(block)} times the Savings Rate in force there (${annual} a year, already compounded). Governance can change the rate at any block.`,
   contract: SUSDS_CONTRACT,

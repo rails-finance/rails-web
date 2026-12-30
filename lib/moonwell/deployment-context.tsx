@@ -51,7 +51,7 @@ export interface MoonwellCardReceipts {
   supply: (r: MoonwellSupplyAmount, market: MoonwellMarketIdentity) => Provenance;
   debt: (r: MoonwellBorrowAmount, market: MoonwellMarketIdentity) => Provenance;
   /** `legs`: each market's balance and price, which the figure adds up. */
-  usd: (what: string, legs: readonly PricedLeg[]) => Provenance;
+  usd: (what: string, legs: readonly PricedLeg[], side: "supply" | "debt") => Provenance;
   borrowRate: (symbol?: string) => Provenance;
   avgBorrowRate: (legs: readonly WeightedLeg[]) => Provenance;
   peakSupply: (symbol: string) => Provenance;
@@ -97,7 +97,9 @@ export const MOONWELL_ETHEREUM_IDENTITY: MoonwellDeploymentIdentity = {
   },
   card: {
     supply: (r, m) =>
-      r.current != null ? positionSupplyCurrentProv(r.symbol, m.mSymbol) : positionSupplyPrincipalProv(r.symbol),
+      r.current != null
+        ? positionSupplyCurrentProv(r.symbol, m.mSymbol, r.mTokens)
+        : positionSupplyPrincipalProv(r.symbol),
     debt: (r, m) => (r.live ? moonwellLiveDebtProv(r.symbol, m.mSymbol, m.mtoken) : positionDebtProv(r.symbol)),
     usd: moonwellUsdProvOnchain,
     borrowRate: borrowRateProv,

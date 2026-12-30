@@ -449,7 +449,20 @@ function head(c: Ctx, overview: boolean): ProductHead {
               label: "LTV",
               tip: "Borrowed ÷ the collateral's value at the anchor price, across the pool",
               value: (
-                <Prov {...figureReceipt(stamp(c, poolDebtRatioProv(label, p.address, p.oracle)), ratio * 100)}>
+                <Prov
+                  {...figureReceipt(
+                    stamp(
+                      c,
+                      poolDebtRatioProv(label, p.address, p.oracle, {
+                        debt: p.totalRawDebt,
+                        coll: p.totalRawColl,
+                        anchor: p.priceAnchor,
+                        sym: p.normalizedSymbol,
+                      }),
+                    ),
+                    ratio * 100,
+                  )}
+                >
                   {pctOf(ratio, 1)}
                 </Prov>
               ),
@@ -461,7 +474,10 @@ function head(c: Ctx, overview: boolean): ProductHead {
         label: FX_WORDS.openedLabel,
         tip: FX_WORDS.openedTip,
         value: (
-          <Prov info={stamp(c, positionsMintedProv(label, p.address))} value={formatExact(p.positionsMinted)}>
+          <Prov
+            info={stamp(c, positionsMintedProv(label, p.address, p.positionsMinted))}
+            value={formatExact(p.positionsMinted)}
+          >
             {p.positionsMinted.toLocaleString("en-US")}
           </Prov>
         ),
@@ -686,7 +702,14 @@ function Reconcile({ c }: { c: Ctx }) {
           <>
             <Prov
               {...readReceipt(
-                stamp(c, collOutsideLadderProv(label, p.address, p.normalizedSymbol)),
+                stamp(
+                  c,
+                  collOutsideLadderProv(label, p.address, p.normalizedSymbol, {
+                    total: p.totalCollSharesRaw,
+                    ticks: p.tickCollSharesSumRaw,
+                    index: p.collIndexMultiplier,
+                  }),
+                ),
                 p.collOutsideLadder,
               )}
             >
@@ -697,7 +720,16 @@ function Reconcile({ c }: { c: Ctx }) {
             of collateral sits outside the ticks, held by positions with no debt: a position with no debt has no tick.
           </>
         ) : (
-          <Prov info={stamp(c, collOutsideLadderProv(label, p.address, p.normalizedSymbol))}>
+          <Prov
+            info={stamp(
+              c,
+              collOutsideLadderProv(label, p.address, p.normalizedSymbol, {
+                total: p.totalCollSharesRaw,
+                ticks: p.tickCollSharesSumRaw,
+                index: p.collIndexMultiplier,
+              }),
+            )}
+          >
             <span>All the pool&rsquo;s collateral sits in ticks.</span>
           </Prov>
         )}
@@ -740,7 +772,21 @@ function TickRow({ c, t, mine }: { c: Ctx; t: FxTickRow; mine: boolean }) {
       </DataTableCell>
       <DataTableCell label="LTV" className={cell}>
         {t.debtRatio != null ? (
-          <Prov {...figureReceipt(stamp(c, tickRatioProv(label, p.address, t.tick)), t.debtRatio * 100)}>
+          <Prov
+            {...figureReceipt(
+              stamp(
+                c,
+                tickRatioProv(label, p.address, t.tick, {
+                  debt: t.rawDebt,
+                  coll: t.rawColl,
+                  min: p.priceMin,
+                  sym: p.normalizedSymbol,
+                  oracle: p.oracle,
+                }),
+              ),
+              t.debtRatio * 100,
+            )}
+          >
             <span className="text-foreground">{pctOf(t.debtRatio, 2)}</span>
           </Prov>
         ) : (
@@ -752,14 +798,24 @@ function TickRow({ c, t, mine }: { c: Ctx; t: FxTickRow; mine: boolean }) {
       </DataTableCell>
       <DataTableCell label="Debt" align="right" className={`${cell} text-foreground`}>
         <span className="inline-flex items-center gap-1.5">
-          <Prov {...readReceipt(stamp(c, tickDebtProv(label, p.address, t.tick, t.debtSharesRaw)), t.rawDebt)}>
+          <Prov
+            {...readReceipt(
+              stamp(c, tickDebtProv(label, p.address, t.tick, t.debtSharesRaw, p.debtIndexMultiplier)),
+              t.rawDebt,
+            )}
+          >
             {t.rawDebt !== 0 && t.rawDebt < 0.01 ? formatTinyNonZero(t.rawDebt) : formatCompact(t.rawDebt)}
           </Prov>
           <AssetUnit symbol="fxUSD" address="" />
         </span>
       </DataTableCell>
       <DataTableCell label="Share of pool" align="right" className={`${cell} text-rb-500`}>
-        <Prov {...figureReceipt(stamp(c, tickShareProv(label, p.address, t.tick)), t.shareOfDebt * 100)}>
+        <Prov
+          {...figureReceipt(
+            stamp(c, tickShareProv(label, p.address, t.tick, { debt: t.rawDebt, pool: p.totalRawDebt })),
+            t.shareOfDebt * 100,
+          )}
+        >
           {pctOf(t.shareOfDebt, 2)}
         </Prov>
       </DataTableCell>
@@ -767,7 +823,10 @@ function TickRow({ c, t, mine }: { c: Ctx; t: FxTickRow; mine: boolean }) {
         <span className="inline-flex items-center gap-1.5">
           <Prov
             {...readReceipt(
-              stamp(c, tickCollProv(label, p.address, t.tick, t.collSharesRaw, p.normalizedSymbol)),
+              stamp(
+                c,
+                tickCollProv(label, p.address, t.tick, t.collSharesRaw, p.normalizedSymbol, p.collIndexMultiplier),
+              ),
               t.rawColl,
             )}
           >
@@ -927,7 +986,7 @@ function Funding({ c }: { c: Ctx }) {
         {!p.indexIdentityExact && (
           <>
             {" "}
-            <Prov info={stamp(c, indexIdentityProv(label, p.address, false))}>
+            <Prov info={stamp(c, indexIdentityProv(label, p.address, p))}>
               <span className="text-red-500">
                 The indexes did not match the pool&rsquo;s totals on this read; treat the tick figures as suspect.
               </span>
@@ -986,7 +1045,7 @@ function Capacity({ c }: { c: Ctx }) {
           fxUSD
         </Stat>
         <Stat label="Tick nodes" note="one per tick rearrangement">
-          <Prov info={stamp(c, treeNodesProv(label, p.address))} value={formatExact(p.treeNodes)}>
+          <Prov info={stamp(c, treeNodesProv(label, p.address, p.treeNodes))} value={formatExact(p.treeNodes)}>
             {p.treeNodes.toLocaleString("en-US")}
           </Prov>
         </Stat>

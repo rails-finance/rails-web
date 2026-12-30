@@ -270,7 +270,16 @@ function ReconcileCard({ data, readBy }: { data: MakerSystemChainResponse; readB
       </div>
 
       <div className="mt-2.5 text-[11px] leading-relaxed">
-        <Prov info={stampHeadRead(reconcileProv(data.reconciles, data.ilks.length), readBy)}>
+        <Prov
+          info={stampHeadRead(
+            reconcileProv(data.reconciles, data.ilks.length, {
+              debts: allDebtOf(data),
+              unbacked: priceDigits(data.viceDai, data.exact?.viceDai),
+              all: priceDigits(data.debtDai, data.exact?.debtDai),
+            }),
+            readBy,
+          )}
+        >
           {data.reconciles ? (
             <span className="text-rb-500">
               The parts add up to the total, checked to the last unit before anything is rounded.
@@ -369,17 +378,23 @@ const globalRoomOf = (d: MakerSystemChainResponse): string => {
   return formatExactFromString(lineDai && debtDai ? decimalSub(lineDai, debtDai) : null, d.lineDai - d.debtDai);
 };
 
+/** What every collateral type owes, in every digit where the read sent them. */
+const allDebtOf = (d: MakerSystemChainResponse): string => priceDigits(d.ilkDebtTotalDai, d.exact?.ilkDebtTotalDai);
+
 /** The penalty in the Dog's chop (1.13 → 0.13). */
 const penaltyOf = (chop?: string) => (chop ? decimalSub(chop, "1") : null);
 
 function IlkRow({
   row,
   globalRoom,
+  allDebt,
   readBy,
 }: {
   row: MakerIlkRow;
   /** Vat.Line − Vat.debt, the room every ilk's Drawable is held to, as a receipt keys it. */
   globalRoom: string;
+  /** What every collateral type owes, as a receipt keys it. */
+  allDebt: string;
   readBy?: ServerRead | null;
 }) {
   const debtDigits = shiftDecimal(row.debtRad, 45);
@@ -415,7 +430,14 @@ function IlkRow({
               <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
                 <Prov
                   {...readReceipt(
-                    stampHeadRead(systemOsmPriceProv(row.ilk, row.collateralSymbol), readBy),
+                    stampHeadRead(
+                      systemOsmPriceProv(
+                        row.ilk,
+                        row.collateralSymbol,
+                        row.matRatio != null ? ratio(row.matRatio) : null,
+                      ),
+                      readBy,
+                    ),
                     row.priceUsd as number,
                   )}
                 >
@@ -461,9 +483,14 @@ function IlkRow({
         {row.debtShare != null && row.debtShare > 0 && (
           <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
             <Prov
-              {...readReceipt(stampHeadRead(ilkShareProv(row.ilk), readBy), row.debtShare, undefined, {
-                percent: true,
-              })}
+              {...readReceipt(
+                stampHeadRead(ilkShareProv(row.ilk, priceDigits(row.debtDai, debtDigits), allDebt), readBy),
+                row.debtShare,
+                undefined,
+                {
+                  percent: true,
+                },
+              )}
             >
               {ratio(row.debtShare)}
             </Prov>
@@ -618,7 +645,17 @@ function GroupSection({
               <span className="ml-1.5 text-rb-400">
                 {/* Echo — the composition legend above owns this receipt. */}
                 <Prov
-                  {...figureReceipt(stampHeadRead(groupShareProv(meta.label.toLowerCase()), readBy), total.share * 100)}
+                  {...figureReceipt(
+                    stampHeadRead(
+                      groupShareProv(
+                        meta.label.toLowerCase(),
+                        priceDigits(total.debtDai, total.exact?.debtDai),
+                        allDebtOf(data),
+                      ),
+                      readBy,
+                    ),
+                    total.share * 100,
+                  )}
                   echo
                 >
                   {ratio(total.share)}
@@ -640,7 +677,7 @@ function GroupSection({
         </DataTableHead>
         <DataTableBody>
           {rows.map((r) => (
-            <IlkRow readBy={readBy} key={r.ilk} row={r} globalRoom={globalRoomOf(data)} />
+            <IlkRow readBy={readBy} key={r.ilk} row={r} globalRoom={globalRoomOf(data)} allDebt={allDebtOf(data)} />
           ))}
         </DataTableBody>
       </DataTable>
@@ -698,7 +735,14 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
               {data.userVaultShare != null && (
                 <Prov
                   {...figureReceipt(
-                    stampHeadRead(userVaultShareProv(vaultIlkCount), readBy),
+                    stampHeadRead(
+                      userVaultShareProv(
+                        vaultIlkCount,
+                        priceDigits(data.userVaultDebtDai, data.exact?.userVaultDebtDai),
+                        allDebtOf(data),
+                      ),
+                      readBy,
+                    ),
                     (data.userVaultShare ?? 0) * 100,
                   )}
                 >
@@ -740,7 +784,14 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
                   {g.share != null ? (
                     <Prov
                       {...figureReceipt(
-                        stampHeadRead(groupShareProv(GROUP_META[g.group].label.toLowerCase()), readBy),
+                        stampHeadRead(
+                          groupShareProv(
+                            GROUP_META[g.group].label.toLowerCase(),
+                            priceDigits(g.debtDai, g.exact?.debtDai),
+                            allDebtOf(data),
+                          ),
+                          readBy,
+                        ),
                         g.share * 100,
                       )}
                     >

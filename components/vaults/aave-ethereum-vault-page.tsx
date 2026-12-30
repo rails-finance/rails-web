@@ -429,7 +429,12 @@ export function AaveEthereumVaultPage({
                 </Link>{" "}
                 holds{" "}
                 <span data-figure="vault-backed-by-share">
-                  <Prov info={aaveVaultBackedByProv(coords, b.symbol ?? shortAddress(b.address), b.address)}>
+                  <Prov
+                    info={aaveVaultBackedByProv(coords, b.symbol ?? shortAddress(b.address), b.address, {
+                      held: sd != null ? shareText(b.shares, sd) : "not read",
+                      all: data.totalSupply && sd != null ? shareText(data.totalSupply, sd) : "not read",
+                    })}
+                  >
                     <Fig>{pctText(b.fraction)}</Fig>
                   </Prov>
                 </span>{" "}

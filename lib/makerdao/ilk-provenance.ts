@@ -2,10 +2,12 @@
 // to the system lane's: the ilk's ceiling figure, and a vault's share of the
 // ilk's debt. The head's other figures reuse system-provenance.ts.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { MAKER_ADDRESSES } from "./asset-catalog";
+import { MAKER_STUSDS_NOTES, MAKER_TYPE_NOTES } from "./receipt-notes";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
+const RAY: ProvInput = { label: "RAY", value: "10^27", kind: "chain", definition: true };
 const n = (v: number) => v.toLocaleString("en-US");
 
 /** The read behind every figure in the ilk page's head: the via line's lead. */
@@ -17,6 +19,7 @@ export function ilkHeadVia(block: number): string {
 export function ilkLineProv(ilk: string, debtSymbol: string, via: string): Provenance {
   return {
     kind: "chain",
+    words: MAKER_TYPE_NOTES.ceiling,
     pclass: "state",
     summary: `${ilk}'s ceiling. The most ${debtSymbol} the collateral type's vaults may owe now, as the Vat stores it.`,
     contract: VAT,
@@ -35,6 +38,7 @@ export function ilkDrawableProv(c: {
 }): Provenance {
   return {
     kind: "chain-derived",
+    words: MAKER_TYPE_NOTES.drawable,
     pclass: "state",
     summary: `What can be drawn against ${c.ilk} now. Its ceiling less its debt, held to what the whole Vat can still take, and never below zero.`,
     contract: VAT,
@@ -69,6 +73,7 @@ export function stusdsStripVia(block: number): string {
 export function stusdsTotalAssetsProv(c: { address: string; via: string; raw: string }): Provenance {
   return {
     kind: "chain",
+    words: MAKER_STUSDS_NOTES.assets,
     pclass: "state",
     summary: `The USDS held for stUSDS holders. It is the supply times the savings accumulator, carried forward at the savings rate to the block's time. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
@@ -110,6 +115,7 @@ export function stusdsWithdrawableProv(c: {
   });
   return {
     kind: "chain-derived",
+    words: MAKER_STUSDS_NOTES.redeemable,
     pclass: "state",
     summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. Both accumulators are carried forward to the block's time, as the contract does. For one holder it is the lesser of this figure and the holder's assets. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
@@ -142,6 +148,7 @@ export function stusdsWithdrawableProv(c: {
       raw("duty", r.duty, "Jug.ilks(ilk).duty, ray per second"),
       raw("Jug rho", String(r.jugRho), "Jug.ilks(ilk).rho, the time of its last drip"),
       raw("Due (raw)", r.due, "Clipper.Due(), rad"),
+      RAY,
     ],
     verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds.maxWithdraw in sky-ecosystem/stusds on GitHub" },
   };
@@ -151,12 +158,13 @@ export function stusdsWithdrawableProv(c: {
 export function stusdsRateProv(c: { address: string; via: string; str: string }): Provenance {
   return {
     kind: "chain-derived",
+    words: MAKER_STUSDS_NOTES.rate,
     pclass: "state",
     summary: `stUSDS's savings rate. Deposits earn the contract's per-second rate compounded over a year's seconds. It is the current rate: its wards can change it at any block. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
     via: `${c.via} · StUsds.str() @ head · compounded`,
     formula: "(str ÷ RAY) ^ 31,536,000 − 1",
-    inputs: [{ label: "str", value: c.str, kind: "chain", pclass: "state", note: "StUsds.str(), ray" }],
+    inputs: [{ label: "str", value: c.str, kind: "chain", pclass: "state", note: "StUsds.str(), ray" }, RAY],
     verify: { kind: "recompute", text: `To check: ask any node for StUsds.str() at ${c.address}.` },
   };
 }

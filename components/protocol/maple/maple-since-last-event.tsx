@@ -21,16 +21,18 @@ import { digitsOf, digitsSum, figureReceipt, negated } from "@/lib/shared/figure
 import { priceOperand, unitsHeld } from "@/lib/shared/price-operand";
 import { formatDate, formatDayMonth, formatDuration } from "@/lib/date";
 import { LOAD_GROUP_WAY, waitedGroups, type MapleSinceLastEvent, type MapleSinceLastWait } from "@/lib/maple/row-times";
-import { positionCurrentValueProv } from "@/lib/maple/event-provenance";
+import { positionCurrentValueProv, rowClaimInputs } from "@/lib/maple/event-provenance";
+import { MAPLE_POSITION_NOTES } from "@/lib/maple/receipt-notes";
 
 const thenProv = (s: MapleSinceLastEvent): Provenance => ({
   kind: "chain-derived",
+  words: MAPLE_POSITION_NOTES.claimThen,
   pclass: "state",
   summary: `${s.assetSymbol} the position's ${s.poolSymbol} were worth just after its newest event (block ${s.lastBlock.toLocaleString("en-US")}). The shares held plus any in the withdrawal queue, times the pool's rate in that block. The same figure that event's row states as the claim after it.`,
   contract: { name: "Maple pool (ERC-4626)", address: "" },
   via: "(shares + escrowed) × rate at the newest event's block",
   formula: "(shares + escrowed) × rate",
-  inputs: [{ label: "claim after the newest event", value: s.claimThenExact, kind: "chain-derived", pclass: "state" }],
+  inputs: rowClaimInputs(s.row),
 });
 
 /** The claim now in every digit, where a number holds them. */
@@ -39,6 +41,7 @@ const claimNowDigits = (s: MapleSinceLastEvent) =>
 
 const interestProv = (s: MapleSinceLastEvent): Provenance => ({
   kind: "chain-derived",
+  words: MAPLE_POSITION_NOTES.interestNow,
   pclass: "state",
   summary: `${s.assetSymbol} the position's ${s.poolSymbol} earned since its newest event. The claim now less the claim that event left. Every share movement is an event, so the holding has not changed since; the difference is the pool's rate rising on it. The rows below state the interest between each pair of events; with this figure they add up to the interest on the card.`,
   contract: { name: "Maple pool (ERC-4626)", address: "" },
@@ -124,7 +127,12 @@ export function MapleSinceLastEventRow({
               </Prov>
             </Line>
             <Line label={`Claim now, block ${s.blockNow.toLocaleString("en-US")}`}>
-              <Prov {...figureReceipt(positionCurrentValueProv(s.assetSymbol, s.poolSymbol, s.blockNow), s.claimNow)}>
+              <Prov
+                {...figureReceipt(
+                  positionCurrentValueProv(s.assetSymbol, s.poolSymbol, s.blockNow, undefined, s.parts),
+                  s.claimNow,
+                )}
+              >
                 <Amount value={s.claimNow} symbol={s.assetSymbol} />
               </Prov>
             </Line>

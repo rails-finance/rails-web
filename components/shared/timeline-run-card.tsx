@@ -64,6 +64,7 @@ import { formatDate, formatDaySpan } from "@/lib/date";
 import { groupName, pluralNoun, type GroupCounts } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
+import { groupPriceNote, SHELL_NOTES } from "@/lib/shared/shell-notes";
 
 /**
  * Timeline run card — one row standing in for a stretch of consecutive
@@ -400,6 +401,7 @@ export function TimelineRunCard({
     const summed = overRows ? `${rows} events` : named?.also ? countText : `${count} ${memberPlural}`;
     return {
       kind: "chain-derived",
+      words: SHELL_NOTES.groupSum,
       summary: `${
         folder
           ? `${what} across this folder. The total over the ${summed} it holds.`
@@ -1057,6 +1059,7 @@ function priceProv(debt: RunAggregate, coll: RunAggregate, count: number, plural
   const c = coll.provWhat.toLowerCase();
   return {
     kind: "chain-derived",
+    words: groupPriceNote(debt.provWhat, coll.provWhat),
     summary: `Effective price across this group. The ${d} divided by the ${c}, each summed over the ${count} ${plural}. ${DIFFERENCE_NOTE}`,
     formula: `Σ ${d} ÷ Σ ${c}`,
     inputs: [

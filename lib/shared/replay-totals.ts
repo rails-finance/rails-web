@@ -2,6 +2,7 @@
 // account's rows (Compound V2, Moonwell, Dolomite): the event's Figures and the
 // Chart tab after it state the same cells.
 
+import { SIDE_WORTH_WHEN, sideWorthNote } from "@/lib/shared/event-notes";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { balanceAt } from "@/lib/shared/market-balances";
@@ -20,6 +21,7 @@ export interface ReplayState {
 export const replayNotes = (side: FlowSide) => (at: string) => ({
   amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
   grownNote: grownNote(side),
+  words: sideWorthNote(side === "collateral" ? "supply" : "debt", SIDE_WORTH_WHEN[at], "transaction"),
   via: REPLAY_VIA,
 });
 

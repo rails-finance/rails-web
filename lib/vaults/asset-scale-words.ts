@@ -1,6 +1,9 @@
 // The "decimals disagree" standing's reading and words (lib/vaults/asset-scale.ts
 // reads it). Pure: the index table, a client component, draws the sentence.
 
+import type { ReceiptNote } from "@/components/shared/provenance";
+import { SCALE_NOTE } from "./receipt-notes.ts";
+
 export interface AssetScale {
   /** The asset's `decimals()`. */
   stated: number;
@@ -48,7 +51,11 @@ export function assetScaleReceiptNote(symbol: string, s: AssetScale): string {
   return `${symbol} states ${s.stated} decimals but converts to ${s.wraps.symbol} at ${s.implied}, so an amount in ${symbol} read at ${s.stated} comes out ${times} times too ${s.implied > s.stated ? "large" : "small"}.`;
 }
 
-/** A receipt with that sentence after its summary; unchanged without one. */
-export function withScaleNote<P extends { summary?: string }>(p: P, note: string | null | undefined): P {
-  return note ? { ...p, summary: `${p.summary ?? ""} ${note}`.trim() } : p;
+/** A receipt with that sentence after its summary, and in words why no amount
+ *  is shown; unchanged without one. */
+export function withScaleNote<P extends { summary?: string; words?: ReceiptNote }>(
+  p: P,
+  note: string | null | undefined,
+): P {
+  return note ? { ...p, summary: `${p.summary ?? ""} ${note}`.trim(), ...(p.words ? { words: SCALE_NOTE } : {}) } : p;
 }

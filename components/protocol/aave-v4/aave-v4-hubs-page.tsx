@@ -311,7 +311,18 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
                 {used != null ? (
-                  <Prov {...readReceipt(storedRatioProv("credit used", scope, c), used, undefined, { percent: true })}>
+                  <Prov
+                    {...readReceipt(
+                      storedRatioProv("credit used", scope, c, {
+                        borrowed: l.borrowed,
+                        most: l.drawCap,
+                        symbol: a.symbol,
+                      }),
+                      used,
+                      undefined,
+                      { percent: true },
+                    )}
+                  >
                     {pct1(used)}
                   </Prov>
                 ) : (
@@ -391,7 +402,12 @@ function AssetRow({ s, h, a, prices }: { s: V4Stored; h: V4Hub; a: V4HubAsset; p
         {cell(
           a.utilisation != null ? (
             <Prov
-              {...readReceipt(storedRatioProv("utilization", scope, c), a.utilisation, undefined, { percent: true })}
+              {...readReceipt(
+                storedRatioProv("utilization", scope, c, { borrowed: a.borrowed, most: a.supplied, symbol: a.symbol }),
+                a.utilisation,
+                undefined,
+                { percent: true },
+              )}
             >
               {pct1(a.utilisation)}
             </Prov>
@@ -507,9 +523,18 @@ function Matrix({ s }: { s: V4Stored }) {
         {l.symbol}
         {used != null ? (
           <Prov
-            {...readReceipt(storedRatioProv("credit used", `${l.symbol} on ${l.spokeName}`, c), used, undefined, {
-              percent: true,
-            })}
+            {...readReceipt(
+              storedRatioProv("credit used", `${l.symbol} on ${l.spokeName}`, c, {
+                borrowed: l.borrowed,
+                most: l.drawCap,
+                symbol: l.symbol,
+              }),
+              used,
+              undefined,
+              {
+                percent: true,
+              },
+            )}
           >
             {pct1(used)}
           </Prov>

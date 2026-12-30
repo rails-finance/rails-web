@@ -20,6 +20,7 @@
 // health factor below 1 says so under the figure, since the listing's pill is
 // the lifecycle one.
 
+import { V4_POSITION_NOTES } from "@/lib/aave-v4/receipt-notes";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { notRecordedNote, CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
@@ -47,7 +48,7 @@ import {
   computeSupplyBreakdown,
   type CalcPositionInputs,
 } from "@/lib/aave-v4/utils/position-calculation";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance, type ReceiptNote } from "@/components/shared/provenance";
 import { isOnChainPriceSource } from "@/lib/aave-v4/position-provenance";
 import { aaveV4ListedHealth, aaveV4RowAtLastEvent, aaveV4StaleRow, healthUnpricedWhy } from "@/lib/aave-v4/stale-row";
 import { listedHealthReceipt } from "@/lib/aave-v4/listed-health-receipt";
@@ -165,6 +166,7 @@ export function AaveV4PositionListingCard({
   const sideReceipt = (reserves: AaveV4SpokeReserveSummary[], side: "supply" | "debt", what: string) =>
     aaveV4UsdReceipt({
       what,
+      words: side === "supply" && !supplyOnly ? V4_POSITION_NOTES.collateralWorth : V4_POSITION_NOTES.worth,
       rows: reserves.map((r) => ({
         symbol: r.symbol,
         address: r.address,
@@ -186,7 +188,8 @@ export function AaveV4PositionListingCard({
     storedAtBlock != null
       ? ` Rails stored this row for the wallet at block ${storedAtBlock.toLocaleString("en-US")}.`
       : "";
-  const rowReadProv = (what: string, getter: string): Provenance => ({
+  const rowReadProv = (what: string, getter: string, words: ReceiptNote): Provenance => ({
+    words,
     kind: chainBalances ? "chain" : "derived",
     pclass: chainBalances ? "state" : "indexed",
     summary: chainBalances
@@ -200,7 +203,7 @@ export function AaveV4PositionListingCard({
   const healthProv: Provenance =
     session === "aave-v4-base"
       ? listedHealthReceipt(row.reserves, stored)
-      : rowReadProv("Health factor", "getUserAccountData · healthFactor · ÷10^18");
+      : rowReadProv("Health factor", "getUserAccountData · healthFactor · ÷10^18", V4_POSITION_NOTES.healthListed);
   const collR = sideReceipt(collateralReserves, "supply", supplyOnly ? "Supplied in USD" : "Collateral in USD");
   const debtR = sideReceipt(debtReserves, "debt", "Debt in USD");
   const sideValue = (r: AaveV4UsdResult | null) =>
@@ -299,6 +302,13 @@ export function AaveV4PositionListingCard({
           info={rowReadProv(
             `${r.symbol} ${debt ? "owed" : "supplied"}`,
             debt ? "getUserTotalDebt" : "getUserSuppliedAssets",
+            chainBalances
+              ? debt
+                ? V4_POSITION_NOTES.owedListed
+                : V4_POSITION_NOTES.suppliedListed
+              : debt
+                ? V4_POSITION_NOTES.owedThen
+                : V4_POSITION_NOTES.suppliedThen,
           )}
         >
           <AssetAmount value={amount} symbol={r.symbol} address={r.address} exact={formatUnitsExact(raw, r.decimals)} />

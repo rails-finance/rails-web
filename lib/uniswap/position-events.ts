@@ -347,6 +347,8 @@ export interface UniTotal {
   value: number | null;
   /** Events whose fees are not known, which the total is short by. */
   feesUnknown: number;
+  /** An event in it is valued at a price read at another time. */
+  near: boolean;
 }
 
 /** What went in and what came out, each event at its price. */
@@ -362,9 +364,10 @@ export function uniTotals(events: readonly UniEvent[]): Record<"added" | "remove
           ...s,
           amounts: { base: s.amounts.base + a.base, quote: s.amounts.quote + a.quote },
           value: s.value == null || w == null ? null : s.value + w,
+          near: s.near || e.price?.at === "near",
         };
       },
-      { amounts: NO_AMOUNTS, value: 0, feesUnknown: 0 },
+      { amounts: NO_AMOUNTS, value: 0, feesUnknown: 0, near: false },
     );
   const removed = sum((e) => (e.kind === "decrease" ? e.moved : null));
   const fees = sum((e) => e.fees);
@@ -376,6 +379,7 @@ export function uniTotals(events: readonly UniEvent[]): Record<"added" | "remove
       amounts: { base: removed.amounts.base + fees.amounts.base, quote: removed.amounts.quote + fees.amounts.quote },
       value: removed.value == null || fees.value == null ? null : removed.value + fees.value,
       feesUnknown,
+      near: removed.near || fees.near,
     },
   };
 }

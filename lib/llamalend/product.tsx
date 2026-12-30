@@ -33,7 +33,7 @@ import { SubPageHeader } from "@/components/shared/sub-page-header";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { formatDate } from "@/lib/date";
-import { formatTinyNonZero, numberText } from "@/lib/utils/format";
+import { formatExact, formatExactDecimal, formatTinyNonZero, formatUnitsExact, numberText } from "@/lib/utils/format";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
@@ -186,6 +186,20 @@ function ratePolicyOf(m: LlamalendMarketRow): RatePolicy {
   return { kind: "other", min, max };
 }
 
+/** The market's reads in full; one that was not read has a dash. */
+const amountsOf = (m: LlamalendMarketRow): LlamalendMarketCoords["amounts"] => {
+  const held = (digits: string | null | undefined, n: number | null) =>
+    n == null ? "—" : `${digits ? formatExactDecimal(digits) : formatExact(n)} ${m.borrowedSymbol}`;
+  return {
+    debt: held(m.exact?.totalDebt, m.totalDebt),
+    available: held(m.exact?.available, m.available),
+    ceiling: held(m.exact?.debtCeiling, m.debtCeiling),
+    utilisation: m.utilisation != null ? formatExact(m.utilisation) : "—",
+    minRate: m.minRateRaw != null ? formatUnitsExact(m.minRateRaw, 18) : "—",
+    maxRate: m.maxRateRaw != null ? formatUnitsExact(m.maxRateRaw, 18) : "—",
+  };
+};
+
 const coordsOf = (m: LlamalendMarketRow, block: number, readBy?: ServerRead): LlamalendMarketCoords => ({
   blockNumber: block,
   readBy,
@@ -196,6 +210,7 @@ const coordsOf = (m: LlamalendMarketRow, block: number, readBy?: ServerRead): Ll
   borrowedSymbol: m.borrowedSymbol,
   borrowedIsCrvusd: m.borrowedIsCrvusd,
   utilisationBasis: m.utilisationBasis,
+  amounts: amountsOf(m),
 });
 
 const pairOf = (m: LlamalendMarketRow) => `${m.collateralSymbol} / ${m.borrowedSymbol}`;

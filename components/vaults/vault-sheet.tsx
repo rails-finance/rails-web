@@ -17,8 +17,10 @@
 // of the vault). A row with no previous event in the list, or a price that was
 // not read, leaves out the rows that need it.
 
+import { VAULT_EVENT_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { HOLDER_EVENT_NOTES } from "@/lib/vaults/receipt-notes";
 import { SHEET_NO_USD, SHEET_WORDS, type EventSheet, type SheetRow } from "@/components/shared/event-sheet";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { assetText, sharePriceText, shareText } from "@/lib/shared/vault-amount-text";
 import type { VaultHolderEvent, VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
 import type { VaultTimelineProvKit } from "@/components/vaults/vault-timeline-row";
@@ -135,14 +137,20 @@ export function vaultSheet({
     ? { ...coords, blockNumber: earlier.blockNumber, txHash: earlier.txHash }
     : undefined;
 
-  const derived = (summary: string, formula: string, inputs: Provenance["inputs"]): Provenance => ({
+  const derived = (
+    words: ReceiptNote,
+    summary: string,
+    formula: string,
+    inputs: NonNullable<Provenance["inputs"]>,
+  ): Provenance => ({
     kind: "chain-derived",
+    words,
     pclass: "state",
     source: { block: event.blockNumber, txHash: event.txHash },
     summary,
     via: `${formula}, each input read on chain`,
     formula,
-    inputs,
+    inputs: [...inputs, { label: "share decimals", value: String(sd), kind: "chain", pclass: "state" }],
   });
   const priceInput = (e: VaultHolderEvent, label: string) => ({
     label,
@@ -194,8 +202,9 @@ export function vaultSheet({
       amount: asset(
         assetsText(lastValue),
         derived(
+          HOLDER_EVENT_NOTES.last,
           "The shares held once the previous event had run, valued in the vault's asset at the share price of that event's block.",
-          "shares held × share price at the previous event's block ÷ 10^share decimals",
+          "shares held × share price then ÷ 10^share decimals",
           [heldInput("Shares held", beforeBal), priceInput(earlier, "Share price then")],
         ),
       ),
@@ -222,6 +231,7 @@ export function vaultSheet({
         amount: asset(
           assetsText(interest, true),
           derived(
+            HOLDER_EVENT_NOTES.interest,
             "The shares held between the previous event and this one times the share price's rise between their blocks, in the vault's asset.",
             "shares held × (share price now − share price then) ÷ 10^share decimals",
             [
@@ -251,8 +261,9 @@ export function vaultSheet({
       amount: asset(
         assetsText(valueOf(beforeBal, priceNow, sd)),
         derived(
+          HOLDER_EVENT_NOTES.before,
           "The shares held just before this event, valued in the vault's asset at the share price of this event's block.",
-          "shares held before × share price now ÷ 10^share decimals",
+          "shares held × share price now ÷ 10^share decimals",
           [heldInput("Shares held", beforeBal), priceInput(event, "Share price now")],
         ),
       ),
@@ -264,7 +275,22 @@ export function vaultSheet({
       label: SHEET_WORDS.before,
       amount: shares(
         sharesText(beforeBal),
-        prov.balanceBefore ? prov.balanceBefore(coords) : prov.balanceAfter(coords),
+        prov.balanceBefore
+          ? prov.balanceBefore(coords, event)
+          : {
+              ...prov.balanceAfter(coords),
+              words: VAULT_EVENT_NOTES.before,
+              summary: "Shares before. The shares held after this event, less the shares it moved.",
+              formula: "shares after − shares moved",
+              inputs: [
+                { ...heldInput("shares after", after), value: formatUnitsExact(event.balanceAfter, sd) },
+                {
+                  ...heldInput("shares moved", moved),
+                  value: formatUnitsExact(event.sharesDelta, sd),
+                  note: "this event's transfer, with its sign",
+                },
+              ],
+            },
         beforeBal.toString(),
       ),
       tip: TIPS.beforeShares,
@@ -303,8 +329,9 @@ export function vaultSheet({
       ? asset(
           assetsText(valueOf(after, priceNow, sd)),
           derived(
+            HOLDER_EVENT_NOTES.after,
             "The shares held after this event, valued in the vault's asset at the share price of this event's block.",
-            "shares held after × share price now ÷ 10^share decimals",
+            "shares held × share price now ÷ 10^share decimals",
             [heldInput("Shares held", after), priceInput(event, "Share price now")],
           ),
         )

@@ -5,6 +5,7 @@
 // One place, so the card, its Explanation and the markdown export quote the
 // same figure.
 
+import { V4_POSITION_NOTES } from "@/lib/aave-v4/receipt-notes";
 import type { AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { asOfWords } from "@/lib/shared/as-of";
 import { aaveV4UsdReceipt, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
@@ -58,6 +59,7 @@ export function aaveV4SpokeSideUsd(spoke: AaveSpokeCardInfo, side: AaveV4SpokeSi
   const entryOf = (symbol: string) => Object.values(read?.prices ?? {}).find((p) => p.symbol === symbol);
   return aaveV4UsdReceipt({
     what: WHAT[side],
+    words: side === "collateral" ? V4_POSITION_NOTES.collateralWorth : V4_POSITION_NOTES.worth,
     rows: legs.map((l) => ({
       symbol: l.symbol,
       amount: l.amount,

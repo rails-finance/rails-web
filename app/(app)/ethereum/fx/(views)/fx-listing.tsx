@@ -5,6 +5,7 @@
 // page.tsx. The driver owns the toolbar, pagination, debounced search and the
 // fetch lifecycle; this file is just the f(x)-specific config.
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { fxCountLine } from "@/lib/fx/listing-visibility";
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import type { FxPoolStatsSummary } from "@/lib/sources/api/fx-stats";
@@ -32,32 +33,35 @@ export interface FxListingProps {
 
 export function FxListing({ initialItems, initialTotal, initialKey, initialSearch, poolStats }: FxListingProps) {
   return (
-    <ChainTruthListingPage<FxPositionSummary, FxListFilters>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="f(x) Protocol Positions"
-      noun="positions"
-      countLine={fxCountLine}
-      basePath="/ethereum/fx"
-      defaults={FX_LIST_DEFAULTS}
-      sortOptions={FX_SORT_OPTIONS}
-      headerExtra={poolStats && poolStats.length > 0 ? <FxPoolStatsBand pools={poolStats} /> : undefined}
-      searchPlaceholder="Owner address, ENS or position #"
-      table={FX_POSITIONS_TABLE}
-      hrefFor={(p) => `/ethereum/fx/${fxPositionSlug(p.pool, p.positionId)}`}
-      keyFor={(p) => fxPositionSlug(p.pool, p.positionId)}
-      strategy={serverStrategy<FxPositionSummary, FxListFilters>({
-        dimensions: fxListDimensions(),
-        itemsPerPage: FX_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) => fetchFxPage(filters, page),
-        countDraft: countFx,
-      })}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<FxPositionSummary, FxListFilters>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="f(x) Protocol Positions"
+        noun="positions"
+        countLine={fxCountLine}
+        basePath="/ethereum/fx"
+        defaults={FX_LIST_DEFAULTS}
+        sortOptions={FX_SORT_OPTIONS}
+        headerExtra={poolStats && poolStats.length > 0 ? <FxPoolStatsBand pools={poolStats} /> : undefined}
+        searchPlaceholder="Owner address, ENS or position #"
+        table={FX_POSITIONS_TABLE}
+        hrefFor={(p) => `/ethereum/fx/${fxPositionSlug(p.pool, p.positionId)}`}
+        keyFor={(p) => fxPositionSlug(p.pool, p.positionId)}
+        strategy={serverStrategy<FxPositionSummary, FxListFilters>({
+          dimensions: fxListDimensions(),
+          itemsPerPage: FX_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) => fetchFxPage(filters, page),
+          countDraft: countFx,
+        })}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

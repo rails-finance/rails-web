@@ -13,6 +13,7 @@
 //
 // The verdict in words is the account's notice (compound-v2-account-notice.tsx).
 
+import { COMPTROLLER_POSITION_NOTES } from "@/lib/comptroller/receipt-notes";
 import { usdRow } from "@/lib/shared/leg-rows";
 import { enteredSupplyRows } from "@/lib/comptroller/entered-supply-rows";
 import { priceFallText } from "@/lib/shared/price-fall";
@@ -74,6 +75,7 @@ export function compoundV2RiskHead(live: CompoundV2LiveRead, hasDebt: boolean): 
     value: (
       <Prov
         info={compoundV2CapacityProv(
+          COMPTROLLER_POSITION_NOTES.limitUsed,
           "Debt share of the capacity line",
           "debt value ÷ CF-weighted capacity",
           capacityRows(chain.debtValueUsd, chain.collateralCapacityUsd),
@@ -129,6 +131,7 @@ export function compoundV2LineRows(
           ) : (
             <Prov
               info={compoundV2CapacityProv(
+                COMPTROLLER_POSITION_NOTES.limit,
                 "Liquidation line",
                 "Σ entered supply × price × collateral factor",
                 enteredSupplyRows(chain.markets),
@@ -146,7 +149,7 @@ export function compoundV2LineRows(
         id: "room-to-borrow",
         label: "Account liquidity",
         value: (
-          <Prov info={comptrollerVerdictProv("Account liquidity", serverReadOf(chain))}>
+          <Prov info={comptrollerVerdictProv("Account liquidity", false, serverReadOf(chain))}>
             {formatCompactUsd(chain.liquidityUsd)}
           </Prov>
         ),
@@ -164,8 +167,9 @@ export function compoundV2LineRows(
                   <Prov
                     info={
                       past
-                        ? comptrollerVerdictProv("Past the line", serverReadOf(chain))
+                        ? comptrollerVerdictProv("Past the line", true, serverReadOf(chain))
                         : compoundV2CapacityProv(
+                            COMPTROLLER_POSITION_NOTES.drop,
                             "Drop to liquidation",
                             "1 − debt value ÷ CF-weighted capacity",
                             capacityRows(debt ?? 0, capacity ?? 0),

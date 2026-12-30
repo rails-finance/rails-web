@@ -52,7 +52,7 @@ placeholders:
   coll_change:
     rounding: units4
     means: |-
-      the ETH the event moved, as the header prints it
+      the ETH the event moved, as the header prints it; on a liquidation, what it took
   debt_change:
     rounding: units2
     means: |-
@@ -320,6 +320,12 @@ words:
     The ETH this event moved: the Trove's ETH after, from the TroveManager's log, less the ETH before, at Liquity's ETH price at this block.
   tip_coll_seized: |-
     The ETH the liquidation took from the Trove, its whole balance before the event, at Liquity's ETH price at this block.
+  tip_coll_seized_part: |-
+    The ETH the liquidation took from the Trove, which Recovery Mode limits to 110% of the debt, at Liquity's ETH price at this block.
+  tip_coll_left_unread: |-
+    The ETH that left the Trove, at Liquity's ETH price at this block. How much was set aside for the owner was not read.
+  tip_coll_liquidation_surplus: |-
+    The ETH the liquidation did not take, held in the CollSurplusPool for the owner to claim.
   tip_coll_reduced: |-
     The ETH taken from the Trove, before the redemption fee comes out of it.
   tip_coll_surplus: |-
@@ -654,6 +660,16 @@ templates:
           always
         text: |-
           The Trove was liquidated, losing {coll_change} ETH of collateral and clearing {debt_change} LUSD of debt.
+      liq.what_left:
+        when: |-
+          part of the ETH may have been set aside for the owner, and it was not read
+        text: |-
+          The Trove was liquidated: {coll_change} ETH left it, and {debt_change} LUSD of debt was cleared.
+      liq.surplus_unread:
+        when: |-
+          how much was set aside was not read
+        text: |-
+          How much of that ETH was set aside for the owner was not read.
       liq.why_below:
         when: |-
           below_min
@@ -664,6 +680,11 @@ templates:
           recovery
         text: |-
           Its collateral ratio was above 110%, so only Recovery Mode made the liquidation possible.
+      liq.why_capped:
+        when: |-
+          Recovery Mode capped the liquidation, so part of the ETH was set aside
+        text: |-
+          Its collateral ratio was above 110%, so Recovery Mode liquidated it and set {surplus} ETH aside for the owner.
       liq.near_line:
         when: |-
           the owner's last withdrawal or borrow took the ratio near the line
@@ -671,13 +692,19 @@ templates:
           The owner's {act} on {act_date} had left the collateral ratio at {near_ratio}.
     order:
       - liq.what
+      - liq.what_left
       - liq.why_below
       - liq.why_recovery
+      - liq.why_capped
+      - liq.surplus_unread
       - liq.near_line
     groups:
-      happened: [liq.what, liq.why_below, liq.why_recovery, liq.near_line]
+      happened:
+        [liq.what, liq.what_left, liq.why_below, liq.why_recovery, liq.why_capped, liq.surplus_unread, liq.near_line]
     alternates:
-      - [liq.why_below, liq.why_recovery]
+      - [liq.what, liq.what_left]
+      - [liq.why_below, liq.why_recovery, liq.why_capped]
+      - [liq.surplus_unread, liq.near_line]
 
   - id: liquity1.fallback
     title: |-

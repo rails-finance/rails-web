@@ -42,6 +42,7 @@ import {
   receivedProv,
   reserveProv,
   ownerRepaidProv,
+  liqSeizedUnreadProv,
   liqSeizedUsdProv,
   liqClearedFaceProv,
   liqPremiumProv,
@@ -64,10 +65,12 @@ import {
   ratioOf,
   redemptionSplit,
   surplusValue,
+  type LiquityV1LiquidationSplit,
   sidesOf,
 } from "@/lib/liquity-v1/event-figures";
 import {
   useLiquityV1EventReadState,
+  useLiquityV1LiquidationSplit,
   useLiquityV1Surplus,
   type LiquityV1EventRead,
 } from "@/lib/liquity-v1/use-event-read";
@@ -89,33 +92,43 @@ const EPS = 1e-9;
 function buildV1LiquidationForensics(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
-  /** Where the transaction's logs sent it, once read. */
-  route: LiquityV1EventRead["liquidation"] | undefined,
+  split: LiquityV1LiquidationSplit,
 ): LiquidationForensicsProps | undefined {
   const price = ctx.priceAtBlock;
-  const seizedAmt = Number(ctx.collBefore);
+  const seizedAmt = split.taken;
   const clearedAmt = Number(ctx.debtBefore);
   if (!price || !Number.isFinite(seizedAmt) || !Number.isFinite(clearedAmt) || seizedAmt <= 0 || clearedAmt <= 0)
     return undefined;
-  const seizedUsd = seizedAmt * price.usd;
+  // Without the surplus, what was seized is not known.
+  const seizedUsd = split.state === "unread" ? null : seizedAmt * price.usd;
   const clearedUsd = clearedAmt;
   return {
     seized: {
       symbol: COLLATERAL_SYMBOL,
       usd: seizedUsd,
-      usdProv: liqSeizedUsdProv(coords, { amount: `${ctx.collBefore} ${COLLATERAL_SYMBOL}`, priceUsd: price.usd }),
+      usdProv:
+        seizedUsd == null
+          ? liqSeizedUnreadProv(coords, "seized")
+          : liqSeizedUsdProv(coords, {
+              amount: `${split.takenExact} ${COLLATERAL_SYMBOL}`,
+              priceUsd: price.usd,
+              split: split.state === "split",
+            }),
     },
     cleared: {
       symbol: DEBT_SYMBOL,
       usd: clearedUsd,
       usdProv: liqClearedFaceProv(coords, { amount: `${ctx.debtBefore} ${DEBT_SYMBOL}` }),
     },
-    premium: seizedUsd / clearedUsd - 1,
-    premiumProv: liqPremiumProv(coords, {
-      seizedUsd: formatUsdValue(seizedUsd),
-      clearedUsd: formatUsdValue(clearedUsd),
-      aboveMinimum: route ? Number(route.surplusEth) > EPS : seizedUsd > clearedUsd * 1.1,
-    }),
+    premium: seizedUsd == null ? null : seizedUsd / clearedUsd - 1,
+    premiumProv:
+      seizedUsd == null
+        ? liqSeizedUnreadProv(coords, "premium")
+        : liqPremiumProv(coords, {
+            seizedUsd: formatUsdValue(seizedUsd),
+            clearedUsd: formatUsdValue(clearedUsd),
+            capped: split.state === "split",
+          }),
     pricePills: [
       {
         symbol: COLLATERAL_SYMBOL,
@@ -179,6 +192,7 @@ export function useLiquityV1Opened({
     full || ctx.eventType === "liquidation" ? txHash : null,
     full || ctx.eventType === "liquidation" ? wallet : null,
   );
+  const liq = useLiquityV1LiquidationSplit(ctx, txHash, wallet);
   // A full redemption's ETH taken and surplus key on the CollSurplusPool read once it lands.
   const split = redemptionSplit(ctx, full ? surplus?.surplusRaw : null);
   const price = liquityV1EventPrice(ctx, read);
@@ -410,7 +424,7 @@ export function useLiquityV1Opened({
   };
 
   // ── Notes: a redemption's outcome, a liquidation's forensics and route ──
-  const forensics = isLiq ? buildV1LiquidationForensics(ctx, coords, read?.liquidation) : undefined;
+  const forensics = liq.split && !liq.pending ? buildV1LiquidationForensics(ctx, coords, liq.split) : undefined;
   const notes = (
     <>
       {isRedemption && split && (
@@ -620,7 +634,9 @@ function LiquidationRoute({
           {surplusClaimed ? " claimed" : surplusClaimed === null ? " claimable" : ""}
         </Row>
       )}
-      <Row label="Owner">receives nothing back; keeps the LUSD borrowed</Row>
+      <Row label="Owner">
+        {n(l.surplusEth) > EPS ? "keeps the LUSD borrowed" : "receives nothing back; keeps the LUSD borrowed"}
+      </Row>
     </div>
   );
 }

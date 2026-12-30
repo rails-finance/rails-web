@@ -52,6 +52,14 @@ import {
 } from "@/lib/shared/known-infrastructure";
 import type { RouterSale } from "@/lib/shared/tx-legs";
 import { numberText } from "@/lib/utils/format";
+import {
+  AAVE_ACCOUNT_NOTES as ACCOUNT,
+  inModeTerm,
+  AAVE_EVENT_NOTES as NOTES,
+  AAVE_POSITION_NOTES as POSITION,
+  balanceNote,
+  principalNote,
+} from "@/lib/aave-family/receipt-notes";
 
 // The DEFAULT Pool a receipt names. Event-level receipts override it from the
 // coords (see `poolOf`), because the same cards render Core, Prime, EtherFi,
@@ -77,8 +85,8 @@ const V3_SWEEP_VIA = "live chunked eth_getLogs sweep of the Pool's own logs";
 // rails-ops TO-DO-arbitrum-scoping.md §7 item 1). The footer states whether a
 // second witness has confirmed it. A receipt names the explorer, which a
 // reader can check on, and no data vendor (receipts grammar, 23 Oct 2026).
-const V3_ETHERSCAN_VIA = "rails-server store of the Pool's logs, body from Etherscan's log index";
-const V3_ARCHIVE_VIA = "rails-server store of the Pool's logs, body from an archive node";
+const V3_ETHERSCAN_VIA = "the Pool's logs, indexed by Rails's server, body from Etherscan's log index";
+const V3_ARCHIVE_VIA = "the Pool's logs, indexed by Rails's server, body from an archive node";
 
 const captureVia = (coords?: V3Coords): string =>
   coords?.source === "sweep"
@@ -182,6 +190,7 @@ export const assetsDeltaProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: side === "supply" ? NOTES.suppliedMoved : NOTES.borrowedMoved,
   summary: `The ${sym} this operation moved on the ${side === "supply" ? "supplied" : "borrowed"} side — the amount the Pool wrote into this event's log.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · ${originSeg(origin, fieldSeg("amount", raw))}`,
@@ -201,6 +210,7 @@ export const externalActorProv = (
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.thirdParty,
   summary: `This ${args.eventType} was made by a third party — the account that signed the transaction and the account that called the Pool are both on the chain's record, and neither is the position's owner. A routed flow keeps the owner as the signer, and a contract-owned position keeps the owner as the Pool's caller; this event has the owner as neither.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · tx envelope from + ${args.eventType === "repay" ? "repayer" : "user"} param vs owner`,
@@ -231,6 +241,7 @@ export const seizedCollateralProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.seized,
   summary: `Collateral (${sym}) seized in this liquidation — the amount the Pool wrote into the liquidation's log as the collateral the liquidator took.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · ${originSeg(origin, `LiquidationCall log · ${fieldSeg("liquidatedCollateralAmount", raw)}`)}`,
@@ -248,6 +259,7 @@ export const debtRepaidProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.cleared,
   summary: `Debt (${sym}) repaid by the liquidator — the amount the Pool wrote into the liquidation's log as the debt this call cleared.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · ${originSeg(origin, `LiquidationCall log · ${fieldSeg("debtToCover", raw)}`)}`,
@@ -267,6 +279,7 @@ export const writtenOffDebtProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.writtenOff,
   summary: `Debt (${sym}) the Pool wrote off as bad debt — the part of this position's debt that no collateral was left to cover, as the Pool wrote it into the log. Nobody repaid it: the debt tokens were burned and the amount stands as the reserve's deficit.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · ${originSeg(origin, `DeficitCreated log · ${fieldSeg("amountCreated", raw)}`)}`,
@@ -288,6 +301,7 @@ export const transferDeltaProv = (sym: string, dir: "in" | "out", coords: V3Coor
     kind: "chain-derived",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: dir === "in" ? NOTES.transferIn : NOTES.transferOut,
     summary: `The ${sym} this transfer moved ${dir === "in" ? "into" : "out of"} the position — the aToken's transfer log carries a scaled figure and the reserve's liquidity index at that moment; the two multiplied, rounded down, are the ${sym} the aTokens stood for. The position changed hands between two accounts: no supply, no withdrawal, and the value never left the Pool.`,
     contract: poolOf(coords),
     via: `${captureVia(coords)} · BalanceTransfer log · value × index`,
@@ -314,6 +328,7 @@ export const transferCounterpartyProv = (dir: "in" | "out", coords: V3Coords, co
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.transferParty,
     summary: `The ${dir === "in" ? "sending" : "receiving"} account on the other side of this transfer — the address the aToken's transfer log names as the ${dir === "in" ? "sender" : "recipient"}. It is the other side of the move; who signed the transaction is a separate question.${named ? knownContractSentence(named) : ""}`,
     contract: poolOf(coords),
     via: `${captureVia(coords)} · BalanceTransfer log · ${dir === "in" ? "from" : "to"}`,
@@ -336,6 +351,7 @@ export const poolCallerProv = (eventType: string, coords: V3Coords, caller: stri
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.poolCaller,
     summary: `The contract that called the Pool for this wallet — the address the Pool wrote into this ${eventType}'s log as \`${param}\`, the account that made the call. The position is the wallet's; who signed the transaction is a separate question.${named ? knownContractSentence(named) : ""}`,
     contract: poolOf(coords),
     via: `${captureVia(coords)} · ${eventType === "repay" ? "Repay" : eventType === "borrow" ? "Borrow" : "Supply"} log · ${param}`,
@@ -385,6 +401,7 @@ export const saleLegProv = (sale: RouterSale, sentSymbol: string, coords: V3Coor
     kind: "chain",
     pclass: native ? "indexed" : "emitted",
     verify: legVerify,
+    words: NOTES.sale,
     summary: native
       ? `The ${leg.symbol} paid to this wallet in the same transaction. A contract that pays out ${leg.symbol} writes no log for it: the payment is a value transfer inside the transaction, which the block explorer lists among the transaction's internal transfers. Rails paired it with the ${sentSymbol} this wallet sent to ${venueName}; no protocol log joins the two legs.`
       : `The ${leg.symbol} paid to this wallet in the same transaction — the ${leg.symbol} token's transfer log names this wallet as the recipient and carries the amount. Rails paired it with the ${sentSymbol} this wallet sent to ${venueName}; no protocol log joins the two legs.`,
@@ -425,6 +442,7 @@ export const withdrawRecipientProv = (coords: V3Coords, recipient: string): Prov
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.paidTo,
     summary: `The contract the Pool paid this withdrawal to — the address the Pool wrote into the withdraw's log as \`to\`. The Pool burns the aTokens of the account that calls withdraw, so the wallet made the call and named this recipient.${named ? knownContractSentence(named) : ""}`,
     contract: poolOf(coords),
     via: `${captureVia(coords)} · Withdraw log · to`,
@@ -495,6 +513,7 @@ const swapNetProv = (
     kind: "chain-derived",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: borrowed ? NOTES.swapBorrowed : NOTES.swapSent,
     summary: borrowed
       ? `The ${sym} this debt swap left borrowed — the amount the Pool wrote into the borrow's log, less the ${sym} the ParaSwap adapter repaid at once out of what the swap did not use. It is the change in this position's ${sym} debt across the swap.`
       : `The ${sym} this swap took from the position — the aTokens sent to the ParaSwap adapter (the transfer log's scaled figure times the reserve's liquidity index at that moment), less the ${sym} the adapter supplied back out of what the swap did not use. It is the change in this position's supplied ${sym} across the swap.`,
@@ -524,6 +543,7 @@ const swapWithdrawnProv = (sym: string, coords: V3Coords, paraswap: boolean): Pr
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.swapWithdrawn,
   summary: `The ${sym} this withdraw and swap took out of the position — the aToken's transfer log carries a scaled figure and the reserve's liquidity index at that moment; the two multiplied are the ${sym} the aTokens stood for. ${
     paraswap
       ? `The aTokens went to ParaSwap's withdraw swap adapter, which drew the ${sym} out of the Pool under its name and sold it through ParaSwap.`
@@ -546,6 +566,7 @@ const swapBoughtProv = (sym: string, coords: V3Coords, raw?: string | null): Pro
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.swapBought,
     summary: `The ${sym} the order bought — the amount CoW's settlement wrote into its trade log as bought. It went to the order's receiver, so no balance in this position moved by it.`,
     contract: { name: named?.name ?? "GPv2Settlement", address: GPV2_SETTLEMENT },
     via: `rails-server index of GPv2Settlement Trade logs · Trade log · ${fieldSeg("buyAmount", raw)}`,
@@ -573,6 +594,7 @@ const swapParaswapBoughtProv = (sym: string, coords: V3Coords, raw?: string | nu
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.swapBought,
     summary: `The ${sym} the swap bought — the amount ParaSwap's withdraw swap adapter wrote into the log it keeps as received. The adapter sent it to the wallet, so no balance in this position moved by it.`,
     contract: { name: named?.name ?? "ParaSwap adapter", address: adapter ?? "" },
     via: `rails-server index of the adapter's Swapped logs · Swapped log · ${fieldSeg("receivedAmount", raw)}`,
@@ -599,6 +621,7 @@ const swapSuppliedProv = (sym: string, coords: V3Coords): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: NOTES.swapSupplied,
   summary: `The ${sym} this supply from a swap put into the position — the aToken's transfer log carries a scaled figure and the reserve's liquidity index at that moment; the two multiplied are the ${sym} the aTokens stood for. CoW's settlement bought the aTokens under the order the wallet signed and sent them here.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · BalanceTransfer log · value × index`,
@@ -618,6 +641,7 @@ const swapSoldProv = (sym: string, coords: V3Coords, raw?: string | null): Prove
     kind: "chain-derived",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.swapSold,
     summary: `The ${sym} the order sold — the amount CoW's settlement wrote into its trade log as sold, which includes CoW's fee. It came out of the wallet, so no balance in this position moved by it.`,
     contract: { name: named?.name ?? "GPv2Settlement", address: GPV2_SETTLEMENT },
     via: `rails-server index of GPv2Settlement Trade logs · Trade log · sellAmount${raw ? ` = ${raw}` : ""}`,
@@ -716,6 +740,7 @@ const paraswapVenueProv = (coords: V3Coords, swap: AaveV3SwapDetail, adapter: st
       kind: "chain",
       pclass: "emitted",
       verify: txVerify(coords),
+      words: NOTES.swapVenue,
       summary: `The ParaSwap adapter that carried this swap — the adapter's log names the token it swapped, the token it bought and both amounts, and this position's row is paired to that log: the aTokens the wallet sent the adapter are the token the log names as swapped, and match the amount it names to within two wei${swap.exact ? " (here, to the wei)" : ""}, in the same transaction. A shared transaction alone does not make the pairing.`,
       contract: { name: named?.name ?? "ParaSwap adapter", address: adapter },
       via: "rails-server index of the adapter's Swapped logs · paired to the position's row by transaction, token and amount",
@@ -726,6 +751,7 @@ const paraswapVenueProv = (coords: V3Coords, swap: AaveV3SwapDetail, adapter: st
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.swapAdapter,
     summary: `The ParaSwap adapter that carried this swap — the adapter writes no trade log, so this position's rows are paired by what the adapter did: ${PARASWAP_SHAPE[swap.kind]}, for the wallet in one transaction, and made no other call for it there.${leftover ? ` ${leftover}` : ""} A shared transaction alone does not make the pairing.`,
     contract: { name: named?.name ?? "ParaSwap adapter", address: adapter },
     via: `${captureVia(coords)} · paired by the adapter that made every leg's call`,
@@ -778,6 +804,7 @@ export const cowVenueProv = (
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: NOTES.swapVenue,
     summary: `The CoW settlement that carried this swap — the settlement's trade log names the order's owner, the tokens sold and bought and both amounts, and this position's ${pairing.rows} paired to that log: ${pairing.owner}, and ${pairing.amounts}. A shared transaction alone does not make the pairing.`,
     contract: { name: named?.name ?? "GPv2Settlement", address: GPV2_SETTLEMENT },
     via: "rails-server index of GPv2Settlement Trade logs · paired to the position's rows by owner, tokens and amounts",
@@ -841,6 +868,7 @@ export const counterpartyNameInputs = (named: ProtocolContract, addressHref: str
 export const supplyAfterProv = (sym: string, coords: V3Coords, raw?: string | null): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: principalNote("supply", "after"),
   summary: `Supplied ${sym} after this event — the running total of what this position's events moved on this reserve, in log order up to this one: a supply or an aToken transfer in adds, a withdrawal or a transfer out subtracts, and a liquidation subtracts the collateral it seized, unless the liquidator took the aTokens, where the transfer out carries it. The total is held at zero if it would go below. It counts the amounts the logs carry, so the interest the aToken earns on top is missing from it, and a repayment made with aTokens does not come off it.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · Σ ±amount across Supply/Withdraw/BalanceTransfer/LiquidationCall logs${raw ? ` = ${raw}` : ""}`,
@@ -852,6 +880,7 @@ export const supplyAfterProv = (sym: string, coords: V3Coords, raw?: string | nu
 export const debtAfterProv = (sym: string, coords: V3Coords, raw?: string | null): Provenance => ({
   kind: "chain",
   pclass: "indexed",
+  words: principalNote("debt", "after"),
   summary: `Borrowed ${sym} after this event — the running total of what this position's events moved on this reserve's debt, in log order up to this one: a draw adds, and a repayment, the debt a liquidation covered and the debt the Pool wrote off subtract. The total is held at zero if it would go below. It counts the amounts the logs carry, so the interest charged since each draw is missing from it.`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · Σ ±amount across Borrow/Repay/LiquidationCall/DeficitCreated logs${raw ? ` = ${raw}` : ""}`,
@@ -865,6 +894,7 @@ export const debtAfterProv = (sym: string, coords: V3Coords, raw?: string | null
 export const supplyBeforeProv = (sym: string, coords: V3Coords): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: principalNote("supply", "before"),
   summary: `Supplied ${sym} before this event — the balance after this event, less what this event moved on this side: the amount its log carries, or on a liquidation the collateral it seized. Same basis as the after-balance: the amounts the logs carry, without the interest the aToken earns on top.`,
   contract: poolOf(coords),
   via: "supply after − amount",
@@ -882,6 +912,7 @@ export const supplyBeforeProv = (sym: string, coords: V3Coords): Provenance => (
 export const debtBeforeProv = (sym: string, coords: V3Coords): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: principalNote("debt", "before"),
   summary: `Borrowed ${sym} before this event — the debt after this event, less what this event moved on the debt side: the amount its log carries, or on a liquidation the debt it covered. Same basis as the after-balance: the amounts the logs carry, without the interest charged since each draw.`,
   contract: poolOf(coords),
   via: "debt after − amount",
@@ -900,6 +931,7 @@ export const debtBeforeProv = (sym: string, coords: V3Coords): Provenance => ({
 export const atBlockPriceProv = (sym: string, coords: V3Coords, priceUsd: number): Provenance => ({
   kind: "chain",
   pclass: "oracle",
+  words: NOTES.price,
   summary: `${sym} priced in US dollars at this event's block — the price the Pool's oracle answered with when it was asked at this exact block, which is the price the Pool was pricing collateral and liquidations with here. Each Pool keeps a separate oracle, resolved from that Pool's addresses provider, so two Pools can differ on the same token at the same block. The oracle gives the price in US dollars with 8 decimal places.`,
   contract: { name: "Aave V3 market oracle (IAaveOracle)" },
   via: `${captureVia(coords)} · IAaveOracle getAssetPrice at the event's block = $${priceUsd}`,
@@ -920,6 +952,7 @@ export const snapshotUsdProv = (
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: NOTES.heldUsd,
   summary: `The ${side === "supply" ? "supplied" : "borrowed"} ${sym} balance after this event, in US dollars — the running balance times the price the Pool's oracle answered with at this event's block. It is what the balance was worth at that moment, at the price the Pool was reading.${side === "debt" ? " Both figures are on the same basis: the amounts the logs carry, without the interest charged since each draw." : ""}`,
   contract: poolOf(coords),
   via: "after-balance × oracle price at the event's block",
@@ -954,6 +987,7 @@ export const liqLegUsdProv = (
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: NOTES.heldUsd,
   summary: `The ${leg} (${sym}) in US dollars — the amount the liquidation's log carries for this leg, times the price the Pool's oracle answered with at this event's block. It is what the leg was worth when the liquidation ran, at the price the Pool was reading.`,
   contract: poolOf(coords),
   via: "emitted amount × oracle price at the event's block",
@@ -984,6 +1018,7 @@ export const liqPremiumProv = (coords: V3Coords, vals: { seizedUsd: string; clea
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: NOTES.premium,
   summary: `The premium the liquidator took — what the seized collateral was worth less what the cleared debt was worth, as a share of the debt cleared, both at the prices the Pool's oracle gave at this block. Aave sets a bonus per reserve to make liquidating worth doing; this is what the bonus came to on this call.`,
   via: "(seized value − cleared value) ÷ cleared value, both at the block's oracle prices",
   formula: "seized ÷ cleared − 1",
@@ -1013,6 +1048,7 @@ export const liqPremiumProv = (coords: V3Coords, vals: { seizedUsd: string; clea
 export const liqBonusRefProv = (coords: V3Coords, vals: { bonusBps: number; protocolFeeBps: number }): Provenance => ({
   kind: "chain",
   pclass: "state",
+  words: vals.protocolFeeBps > 0 ? NOTES.bonusSetShared : NOTES.bonusSet,
   summary: `The liquidation bonus on the seized reserve — the extra collateral a liquidator gets over the debt they repay, as the Pool's configuration set it at this event's block, and the figure the Pool sizes the seizure with. The configuration stores it as 10000 plus the bonus in hundredths of a percent, so ${vals.bonusBps} is a bonus of ${((vals.bonusBps - 10000) / 100).toFixed(2).replace(/\.?0+$/, "")}%.${vals.protocolFeeBps > 0 ? ` The treasury keeps ${vals.protocolFeeBps / 100}% of the bonus part, so the liquidator is left with the rest.` : " This reserve charges no protocol fee, so the liquidator keeps the whole bonus."}`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · Pool getConfiguration at the event's block · bits 32-47 (liquidationBonus) = ${vals.bonusBps}${vals.protocolFeeBps > 0 ? ` · bits 152-167 (liquidationProtocolFee) = ${vals.protocolFeeBps}` : ""}`,
@@ -1120,6 +1156,7 @@ export const exactBalanceProv = (
       kind: "chain-derived",
       pclass: "indexed",
       verify: txVerify(coords),
+      words: balanceNote(side, when, "transaction"),
       summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} ${when} this transaction — the position's scaled balance ${upTo(when)} this transaction, times the reserve's ${SIDE_INDEX[side]} carried forward to this block's timestamp. ${SCALED_ROSTER[side]} The interest to this moment is inside the figure: it is the balance the ${SIDE_TOKEN[side]} reported then.${when === "after" ? " Every event in the same transaction shares it." : ""}`,
       contract: poolOf(coords),
       via: `${V3_INDEX_VIA} · Σ scaled deltas ${orderCut(when)} (block, tx index) × ${SIDE_INDEX[side]} accrued · ÷10^${leg.decimals} = ${leg.raw}`,
@@ -1160,6 +1197,7 @@ export const exactBalanceChangeProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: NOTES.acrossTransaction,
   summary: `Change in ${side === "supply" ? "supplied" : "borrowed"} ${sym} across this transaction — the balance once the transaction had run, less the balance immediately before it, both at this block's index. It parts from the amount the event's log carries where the transaction moved this reserve more than once, or by the few wei the Pool's rounding leaves.`,
   contract: poolOf(coords),
   via: "exact after − exact before",
@@ -1181,6 +1219,7 @@ export const positionUsdProv = (
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: NOTES.heldUsd,
   summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} ${when} this transaction, in US dollars — the balance times the ${sym} price the Pool's oracle answered with at this event's block. It is what the balance was worth at that moment, at the price the Pool was reading. The oracle gives the price in US dollars with 8 decimal places.`,
   contract: poolOf(coords),
   via: `exact balance × IAaveOracle getAssetPrice read at block ${vals.readBlock ?? coords.blockNumber ?? "of the event"}`,
@@ -1210,6 +1249,7 @@ export const collateralFlagProv = (sym: string, when: "before" | "after", on: bo
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: ACCOUNT.collateralSwitch,
     summary: `${sym} as collateral ${when} this transaction — ${on ? "on" : "off"}, the way the position's collateral switch for this reserve stood ${upTo(when)} this transaction. A reserve counts toward borrowing power and the health factor only while its switch is on.`,
     contract: poolOf(coords),
     via: `${V3_INDEX_VIA} · last ReserveUsedAsCollateralEnabled / ReserveUsedAsCollateralDisabled log ${orderCut(when)} (block, tx index)`,
@@ -1227,6 +1267,7 @@ export const emodeCategoryProv = (
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: inModeTerm(ACCOUNT.efficiencyMode, aaveFamilyTermsOfPool(coords.pool).emode),
     summary: `${aaveFamilyTermsOfPool(coords.pool).emode} ${when} this transaction — ${vals.id === 0 ? "no category" : vals.name}: the ${aaveFamilyTermsOfPool(coords.pool).emode} category the position had chosen ${upTo(when)} this transaction. A reserve in the category is borrowed against at the category's loan-to-value and liquidation threshold, in place of the ones set on the reserve.`,
     contract: poolOf(coords),
     via: `${V3_INDEX_VIA} · last UserEModeSet log ${orderCut(when)} (block, tx index)${vals.id === 0 ? "" : ` · label: Pool ${vals.generation === "legacy" ? "getEModeCategoryData" : "getEModeCategoryLabel"} read at the block`}`,
@@ -1268,6 +1309,12 @@ export const accountTotalProv = (
     {
       kind: "chain-derived",
       pclass: "oracle",
+      words:
+        what === "debt"
+          ? ACCOUNT.debtTotal
+          : vals.poolRevision != null && vals.poolRevision < 10
+            ? ACCOUNT.collateralTotalCounted
+            : ACCOUNT.collateralTotal,
       summary: `Total ${what} ${when} this transaction — ${
         what === "collateral"
           ? `every reserve the position has a balance in and its collateral switch on, valued at the oracle's price at this block and added up in US dollars${vals.poolRevision != null && vals.poolRevision < 10 ? ", leaving out a reserve whose liquidation threshold is zero" : ""}`
@@ -1312,11 +1359,25 @@ export const currentLtvProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: ACCOUNT.ltv,
   summary: `Current loan to value ${when} this transaction — the total debt divided by the total collateral, both in US dollars at the block's oracle prices (${numberText(vals.debtUsd, { maximumFractionDigits: 2 })} ÷ ${numberText(vals.collateralUsd, { maximumFractionDigits: 2 })}). The account can borrow until it reaches the weighted max LTV.`,
   contract: poolOf(coords),
   via: "total debt ÷ total collateral, the position's figures above",
   formula: "debt ÷ collateral",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    {
+      label: "debt",
+      value: `$${numberText(vals.debtUsd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+    },
+    {
+      label: "collateral",
+      value: `$${numberText(vals.collateralUsd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+    },
+  ]),
 });
 
 /** What the account could still borrow once the transaction had run: the
@@ -1329,6 +1390,7 @@ export const borrowableProv = (
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ACCOUNT.borrowable,
     summary: `Still borrowable after this transaction — the weighted max LTV times the total collateral, less the total debt, and zero where the debt is already past that line. It is the Pool's availableBorrowsBase arithmetic over the account figures on this card, at the block's oracle prices.`,
     contract: poolOf(coords),
     via: `${(vals.ltvBps / 100).toFixed(2)}% × ${usd(vals.collateralUsd)} − ${usd(vals.debtUsd)} = ${usd(vals.resultUsd)}`,
@@ -1350,6 +1412,7 @@ export const stateReadPriceProv = (
 ): Provenance => ({
   kind: "chain",
   pclass: "oracle",
+  words: NOTES.price,
   summary: `${sym} price at this block — the price the Pool's oracle answered with at block ${vals.readBlock ?? coords.blockNumber ?? "N"}, which every US-dollar figure on this card uses for ${sym}. The oracle gives it in US dollars with 8 decimal places; the chip prints it to the decimals that reproduce those figures.`,
   contract: {
     name: coords.pool ? `${coords.pool.name}'s oracle (IAaveOracle)` : "Aave V3 market oracle (IAaveOracle)",
@@ -1373,6 +1436,7 @@ export const accountRatioProv = (
     {
       kind: "chain-derived",
       pclass: "state",
+      words: inModeTerm(which === "ltv" ? ACCOUNT.maxLtv : ACCOUNT.threshold, aaveFamilyTermsOfPool(coords.pool).emode),
       summary: `${which === "ltv" ? "Loan to value" : "Liquidation threshold"} ${when} this transaction — each collateral reserve's ${which === "ltv" ? "loan-to-value" : "liquidation threshold"} averaged by what that reserve is worth in US dollars, the way ${ACCOUNT_RULE} averages it.${vals.emode ? ` A reserve in the position's ${aaveFamilyTermsOfPool(coords.pool).emode} category counts at the category's figure.` : ""} ${which === "ltv" ? "It is the share of the collateral the position could borrow against." : "Debt above this share of the collateral makes the position liquidatable."} The Pool writes the share in hundredths of a percent, so ${vals.bps} stands for ${(vals.bps / 100).toFixed(2).replace(/\.?0+$/, "")}%.`,
       contract: poolOf(coords),
       via: `Σ (collateral value × ${which === "ltv" ? "LTV" : "liquidation threshold"}) ÷ Σ collateral value, configuration read at the block = ${vals.bps} bps`,
@@ -1404,6 +1468,7 @@ export const healthFactorProv = (
   atBlockLane(coords, when, "Pool getUserAccountData healthFactor", null, {
     kind: "chain-derived",
     pclass: "state",
+    words: vals.wad == null ? ACCOUNT.healthNoDebt : ACCOUNT.health,
     summary: `Health factor ${when} this transaction — the total collateral times the weighted liquidation threshold, divided by the total debt, the way ${ACCOUNT_RULE} works it out. Below 1 the position can be liquidated.${vals.wad == null ? " The position had no debt, so the factor has no finite value." : " The Pool writes a health factor with 18 decimal places, so 10^18 stands for a factor of 1."}`,
     contract: poolOf(coords),
     via: `collateral.percentMul(threshold).wadDiv(debt)${vals.wad != null ? ` = ${vals.wad}, ÷10^18` : ""}`,
@@ -1440,6 +1505,7 @@ export const healthFactorProv = (
 export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.supplied,
   summary: `Supplied ${sym} the position holds${atBlockNum ? ` at block ${atBlockNum}` : ""} — ${SCALED_ROSTER.supply} The divided amounts are added up and multiplied back by the reserve's liquidity index, carried forward to the latest Aave V3 event on record. The interest earned since each deposit is inside the figure: it is the balance the aToken reports. Interest after the account's last event is included.`,
   contract: POOL,
   via: `${V3_INDEX_VIA} · Σ scaled deltas × liquidity index accrued to the latest event (ReserveDataUpdated)`,
@@ -1451,6 +1517,7 @@ export const positionSupplyProv = (sym: string, atBlockNum?: number): Provenance
 export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.owed,
   summary: `Borrowed ${sym} the position owes${atBlockNum ? ` at block ${atBlockNum}` : ""} — ${SCALED_ROSTER.debt} The divided amounts are added up and multiplied back by the reserve's variable borrow index, carried forward to the latest Aave V3 event on record. The interest charged since each draw is inside the figure: it is the debt the variableDebtToken reports. Interest after the account's last event is included.`,
   contract: POOL,
   via: `${V3_INDEX_VIA} · Σ scaled deltas × variable borrow index accrued to the latest event (ReserveDataUpdated)`,
@@ -1466,6 +1533,7 @@ export const positionDebtProv = (sym: string, atBlockNum?: number): Provenance =
 export const aaveV3PeakSupplyProv = (sym: string): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.peakSupplied,
   summary: `The peak supplied ${sym} balance this position recorded — ${SCALED_ROSTER.supply} The divided amounts are added up in order and the largest running total is multiplied back by the reserve's liquidity index as it stood at that event. It is the balance the aToken reported then, interest to that moment included. The index kept climbing between events, so the true high-water mark can sit a little above a figure read at event boundaries.`,
   contract: POOL,
   via: `${V3_INDEX_VIA} · max running Σ scaled deltas × liquidity index accrued to the peak event`,
@@ -1480,6 +1548,7 @@ export const aaveV3PeakSupplyProv = (sym: string): Provenance => ({
 export const aaveV3PeakBorrowProv = (sym: string): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: POSITION.peakOwed,
   summary: `The highest borrowed ${sym} balance this position recorded — ${SCALED_ROSTER.debt} The divided amounts are added up in order and the largest running total is multiplied back by the reserve's variable borrow index as it stood at that event. It is the debt the variableDebtToken reported then, interest to that moment included. The index kept climbing between events, so the debt just before a repayment can sit a little above a figure read at event boundaries.`,
   contract: POOL,
   via: `${V3_INDEX_VIA} · max running Σ scaled deltas × variable borrow index accrued to the peak event`,
@@ -1603,6 +1672,7 @@ export const rowChainBalanceProv = (
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: balanceNote(side, when, "event"),
     summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} ${when} this event — what ${token} held${
       when === "after" ? " once this event's log had applied" : " just before this event's log"
     }, interest included: the position's scaled balance on this reserve (the scaled amounts of its Supply, Withdraw, Borrow, Repay, BalanceTransfer and LiquidationCall logs, summed in log order) times the reserve's ${index} at this transaction, which its ReserveDataUpdated log states. It equals balanceOf at that point.${roundingLine(
@@ -1628,6 +1698,7 @@ export const zeroBeforeProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: side === "supply" ? NOTES.noneSupplied : NOTES.noneOwed,
   summary: `${side === "supply" ? "Supplied" : "Borrowed"} ${sym} before this event. It is 0: the scaled amounts of the position's logs on this reserve summed to zero until then.${roundingLine({ before: "0", ...moved })}`,
   contract: poolOf(coords),
   via: `${captureVia(coords)} · scaled balance = 0`,
@@ -1644,6 +1715,7 @@ export const rowInterestProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: side === "supply" ? NOTES.earnedSinceMoved : NOTES.chargedSinceMoved,
   summary: `${side === "supply" ? "Supply" : "Borrow"} interest on ${sym} since this balance last moved — the scaled balance held since the last transaction that moved it, valued at this transaction's ${
     side === "supply" ? "liquidity" : "variable borrow"
   } index, less the same balance at the index of that transaction.`,
@@ -1665,6 +1737,7 @@ export const prevEventInterestProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
+  words: side === "supply" ? NOTES.earnedSince : NOTES.chargedSince,
   summary: `${side === "supply" ? "Supply" : "Borrow"} interest on ${sym} since the previous event — the balance immediately before this transaction, less the balance once the previous transaction on this timeline had run. Both are exact balances, interest included, from the position's scaled balances and the reserve index at each block.`,
   contract: poolOf(coords),
   via: "exact balance before this transaction − exact balance after the previous one",
@@ -1717,6 +1790,7 @@ export const heldAtEventProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
+  words: ACCOUNT.suppliedTotal,
   summary: `Held ${when === "before" ? "before" : "at"} this event — every supplied balance ${when === "before" ? "before this transaction ran" : "once this transaction had run"}, its collateral switch on or off, at the oracle's price at this block, added up in US dollars. The lifetime flows count every supply, so the sum lands here.`,
   contract: poolOf(coords),
   via: `${vals.parts.map((p) => `${p.symbol} $${p.usd.toFixed(2)}`).join(" + ")} = $${vals.total.toFixed(2)}`,
@@ -1741,6 +1815,7 @@ export const sideChangeProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
+  words: NOTES.changeAtPrice,
   summary: `Change in total ${what} at this event — the total once this transaction had run less the total before it, each at the oracle's prices at this block; the asset in brackets is the balance the event moved.`,
   contract: poolOf(coords),
   via: `$${vals.after.toFixed(2)} − $${vals.before.toFixed(2)} = $${(vals.after - vals.before).toFixed(2)}`,

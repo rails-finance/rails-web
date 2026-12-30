@@ -154,6 +154,10 @@ export function VaultHolderFirstView({
 
   const fraction =
     d.totalSupply && BigInt(d.totalSupply.raw) > ZERO ? Number(shares.raw) / Number(d.totalSupply.raw) : null;
+  const fractionProv = holdingFractionProv(c, {
+    shares: shares.raw,
+    totalSupply: d.totalSupply?.raw ?? "not read",
+  });
   const worth: FirstViewHeadline = {
     hook: "worth-now",
     label: "Worth now",
@@ -340,14 +344,14 @@ export function VaultHolderFirstView({
     label: W.glance,
     tip: fraction == null ? W.glanceTipUnread : W.glanceTip(pct(fraction)),
     ...(fraction != null
-      ? { tipFigures: [{ label: W.glance, value: pct(fraction), info: holdingFractionProv(c) }] }
+      ? { tipFigures: [{ label: W.glance, value: pct(fraction), info: fractionProv }] }
       : { unavailable: NOT_READ }),
     share: fraction == null ? null : Math.min(1, fraction),
     ...(fraction != null
       ? {
           figure: {
             value: glanceSharePct(fraction),
-            info: holdingFractionProv(c),
+            info: fractionProv,
           },
         }
       : {}),

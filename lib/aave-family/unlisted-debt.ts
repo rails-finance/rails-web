@@ -11,6 +11,7 @@ import {
   type LoadedHistory,
   type UnlistedDebt,
 } from "@/lib/shared/unlisted-debt";
+import { AAVE_POSITION_NOTES as POSITION } from "./receipt-notes.ts";
 
 interface PoolRead {
   blockNumber: number;
@@ -105,6 +106,7 @@ export const poolBalanceProv = (
       kind: "chain",
       pclass: "state",
       verify: { kind: "recompute", text: `To check: call balanceOf on the reserve's ${token} on any node.` },
+      words: side === "supply" ? POSITION.suppliedRead : POSITION.owedRead,
       summary: `${sym} ${what}. What this wallet ${does}, as the reserve's ${token} gives it at block ${chain.blockNumber.toLocaleString("en-US")}, interest included.`,
       via: `${route} · ${call} @ head`,
       source: { block: chain.blockNumber },

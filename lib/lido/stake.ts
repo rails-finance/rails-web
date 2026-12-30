@@ -97,9 +97,12 @@ export interface LidoStake {
   formerRequests: LidoRequestRow[];
   /** From the index: every request the wallet has owned, and whether the rows leave some out; null otherwise. */
   everOwned: { count: number; truncated: boolean } | null;
-  /** stETH in held requests not yet finalized, and ETH ready to claim. */
+  /** stETH in held requests not yet finalized. */
   waitingSteth: number;
-  claimableEth: number;
+  /** ETH ready to claim over the finalized requests whose payment was read; null where none was. */
+  claimableEth: number | null;
+  /** Finalized requests whose payment was not read, which `claimableEth` leaves out. */
+  claimableUnread: number;
   requestCount: number;
   truncated: boolean;
   /** Why the shares changed, where they did; null where they match at both reads. */
@@ -184,6 +187,8 @@ export function lidoStake(r: LidoStakeRead): LidoStake {
   // The readout and the summary count held requests only, as a flag-off read does.
   const heldRaw = r.requests.rows.filter(heldNow);
   const requests = heldRaw.map((q) => requestRow(q, r.wallet));
+  const ready = requests.filter((q) => q.state === "claimable");
+  const paid = ready.flatMap((q) => (q.claimable == null ? [] : [q.claimable]));
   const former = r.requests.rows.filter((q) => !heldNow(q)).map((q) => requestRow(q, r.wallet));
   return {
     wallet: r.wallet,
@@ -213,7 +218,8 @@ export function lidoStake(r: LidoStakeRead): LidoStake {
         ? { count: r.requests.everOwnedCount, truncated: r.requests.everOwnedTruncated === true }
         : null,
     waitingSteth: requests.filter((q) => q.state === "waiting").reduce((a, q) => a + q.steth, 0),
-    claimableEth: requests.reduce((a, q) => a + (q.claimable ?? 0), 0),
+    claimableEth: ready.length > 0 && paid.length === 0 ? null : paid.reduce((a, x) => a + x, 0),
+    claimableUnread: ready.length - paid.length,
     requestCount: r.requests.count,
     truncated: r.requests.truncated,
     cause: shareCause(thenShares, nowShares, r.then.time, heldRaw, r.now.rate),

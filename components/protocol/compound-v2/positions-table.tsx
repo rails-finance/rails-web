@@ -2,6 +2,7 @@
 // balance at the market's stored exchange rate; a debt is what the wallet's
 // last debt event stated.
 
+import { COMPTROLLER_TABLE_NOTES } from "@/lib/comptroller/receipt-notes";
 import type { CompoundV2PositionSummary } from "@/lib/sources/api/compound-v2-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
@@ -36,6 +37,7 @@ export const COMPOUND_V2_POSITIONS_TABLE: PositionsTableParts<CompoundV2Position
     {
       label: "Supplied",
       word: "supplied",
+      note: COMPTROLLER_TABLE_NOTES.supplied,
       empty: "Nothing supplied",
       held: (r) => held(r.supplies.map((s) => ({ ...s, amount: s.current, note: interestTo(s.rateBlock) }))),
       value: storedValue("supplyUsd"),
@@ -44,6 +46,7 @@ export const COMPOUND_V2_POSITIONS_TABLE: PositionsTableParts<CompoundV2Position
     {
       label: CARD_VOCAB.debt,
       word: "debt",
+      note: COMPTROLLER_TABLE_NOTES.debt,
       empty: "No debt",
       held: (r) => held(r.borrows.map((b) => ({ ...b, note: AT_LAST_DEBT_EVENT }))),
       value: storedValue("debtUsd"),

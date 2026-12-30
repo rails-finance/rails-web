@@ -14,6 +14,7 @@ import {
   storedValue,
   transactionCount,
 } from "@/lib/shared/positions-table-words";
+import { AAVE_TABLE_NOTES } from "@/lib/aave-family/receipt-notes";
 
 const held = (reserves: SparkReserveAmount[]): HeldAsset[] =>
   reserves.map((r) => ({ symbol: r.symbol, address: r.address, amount: r.decimalsUnread ? null : r.amount }));
@@ -27,6 +28,7 @@ export const SPARK_POSITIONS_TABLE: PositionsTableParts<SparkPositionSummary> = 
   sides: [
     {
       label: "Supplied",
+      note: AAVE_TABLE_NOTES.supplied,
       word: "supplied",
       empty: "Nothing supplied",
       held: (r) => held(r.supplies),
@@ -35,6 +37,7 @@ export const SPARK_POSITIONS_TABLE: PositionsTableParts<SparkPositionSummary> = 
     },
     {
       label: CARD_VOCAB.debt,
+      note: AAVE_TABLE_NOTES.debt,
       word: "debt",
       empty: "No debt",
       held: (r) => held(r.borrows),

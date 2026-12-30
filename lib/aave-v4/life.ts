@@ -5,7 +5,8 @@
 //
 // Client-safe.
 
-import type { Provenance } from "@/components/shared/provenance";
+import { V4_POSITION_NOTES } from "@/lib/aave-v4/receipt-notes";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import type { AaveV4LatestLife } from "@/lib/aave-v4/latest-life";
 import { lifeTotals, type CTokenLife, type LifeProv } from "@/lib/shared/ctoken-life";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
@@ -71,25 +72,29 @@ export function aaveV4Liquidations(events: readonly BaseActivityEvent[]): {
   };
 }
 
-const prov = (summary: string, formula: string): Provenance => ({
+const prov = (words: ReceiptNote, summary: string, rule: string): Provenance => ({
+  words,
   kind: "derived",
   via: "added up across the position's events, from its last start from nothing",
   summary,
-  formula,
+  rule,
 });
 
 /** The overview's lifetime figures' receipts. */
 export const AAVE_V4_LIFE_PROV: LifeProv = {
   paid: prov(
+    V4_POSITION_NOTES.lifePaid,
     "Interest paid. Each debt's growth between the position's events beyond what they moved, from its drawn shares at the hub's state at each block, in dollars at the spoke oracle's price at each event, over every reserve, since the position last started from nothing.",
-    "Σ interest accrued × price at the event",
+    "Interest accrued × the price at the event, added up",
   ),
   earned: prov(
+    V4_POSITION_NOTES.lifeEarned,
     "Interest earned. Each supply's growth between the position's events beyond what they moved, from its supplied shares at the hub's state at each block, in dollars at the spoke oracle's price at each event, over every reserve, since the position last started from nothing.",
-    "Σ interest earned × price at the event",
+    "Interest earned × the price at the event, added up",
   ),
   seized: prov(
+    V4_POSITION_NOTES.lifeSeized,
     "Collateral seized. The collateral the position's liquidations took, in dollars at the spoke oracle's price at each liquidation, over every reserve, since the position last started from nothing.",
-    "Σ seized × price at the liquidation",
+    "Collateral seized × the price at the liquidation, added up",
   ),
 };

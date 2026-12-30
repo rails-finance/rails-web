@@ -11,8 +11,10 @@
 //   • derived — counts over the reads.
 // No USD: every amount is in the vault's asset or in shares.
 
+import { VAULT_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { CONFIG_CALL_NOTES, IPOR_VAULT_NOTES } from "@/lib/vaults/receipt-notes";
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { chainMeta } from "@/lib/shared/chains";
 import { IPOR_ROLES } from "@/lib/ipor-fusion/addresses";
 
@@ -40,9 +42,13 @@ const recompute = (c: IporFusionCoords, call: string, on?: string): Provenance["
 });
 
 /** One call on the vault at the pinned block. */
-const vaultCallProv_ = (c: IporFusionCoords, { label, call, what }: { label: string; call: string; what: string }) =>
+const vaultCallProv_ = (
+  c: IporFusionCoords,
+  { label, call, what, words }: { label: string; call: string; what: string; words?: ReceiptNote },
+) =>
   ({
     kind: "chain",
+    words,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute(c, call),
@@ -56,6 +62,7 @@ const iporRosterCensusProv_ = (
   census: { catalogSize: number; censusBlock: number; factory: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: IPOR_VAULT_NOTES.catalogued,
   pclass: "emitted",
   source: { block: census.censusBlock },
   verify: {
@@ -73,6 +80,7 @@ const iporEmptyCountProv_ = (
   rest: { listed: number; funded: number; unread: number },
 ): Provenance => ({
   kind: "chain-derived",
+  words: rest.unread > 0 ? IPOR_VAULT_NOTES.emptyUnread : IPOR_VAULT_NOTES.empty,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(c, "totalAssets() on each vault", "every vault in the roster"),
@@ -97,6 +105,7 @@ const iporEmptyCountProv_ = (
 
 const iporVaultNameProv_ = (c: IporFusionCoords) =>
   vaultCallProv_(c, {
+    words: VAULT_NOTES.name,
     label: "Vault name",
     call: "name()",
     what: `the name of the vault's share token${atBlock(c)}, as the contract answers it. Anyone can deploy from the factory and name a vault anything, so the address beside the name identifies it.`,
@@ -104,6 +113,7 @@ const iporVaultNameProv_ = (c: IporFusionCoords) =>
 
 const iporVaultTotalAssetsProv_ = (c: IporFusionCoords) =>
   vaultCallProv_(c, {
+    words: IPOR_VAULT_NOTES.totalAssets,
     label: "Total assets",
     call: "totalAssets()",
     what: `what the vault holds${atBlock(c)}, in ${asset(c)}: the asset in the vault, plus the balance its markets' balance fuses last booked, plus any rewards its rewards manager holds. The market balances are stored when the vault last updated them, so they can trail the markets. The management fee not yet taken is not deducted; the share price is. A zero is a reading: the vault holds nothing at this block.`,
@@ -111,6 +121,7 @@ const iporVaultTotalAssetsProv_ = (c: IporFusionCoords) =>
 
 const iporVaultTotalSupplyProv_ = (c: IporFusionCoords) =>
   vaultCallProv_(c, {
+    words: VAULT_NOTES.supply,
     label: "Shares issued",
     call: "totalSupply()",
     what: `every share of the vault in existence${atBlock(c)}.`,
@@ -118,6 +129,7 @@ const iporVaultTotalSupplyProv_ = (c: IporFusionCoords) =>
 
 const iporVaultSharePriceProv_ = (c: IporFusionCoords, shareDecimals: number) =>
   vaultCallProv_(c, {
+    words: VAULT_NOTES.sharePrice,
     label: "Share price",
     call: `convertToAssets(10 ** ${shareDecimals})`,
     what: `what one whole share converts to${atBlock(c)}, in ${asset(c)}, as the vault answers it. A share has ${shareDecimals} decimals: the vault adds an offset to its asset's.`,
@@ -125,6 +137,7 @@ const iporVaultSharePriceProv_ = (c: IporFusionCoords, shareDecimals: number) =>
 
 const iporVaultSupplyCapProv_ = (c: IporFusionCoords) =>
   vaultCallProv_(c, {
+    words: IPOR_VAULT_NOTES.cap,
     label: "Supply cap",
     call: "getTotalSupplyCap()",
     what: `the most shares the vault may issue${atBlock(c)}, in shares. A deposit that would pass it is refused.`,
@@ -132,6 +145,7 @@ const iporVaultSupplyCapProv_ = (c: IporFusionCoords) =>
 
 const iporVaultFeeProv_ = (c: IporFusionCoords, which: "performance" | "management", bps: number) =>
   vaultCallProv_(c, {
+    words: which === "performance" ? IPOR_VAULT_NOTES.performanceFee : IPOR_VAULT_NOTES.managementFee,
     label: which === "performance" ? "Performance fee" : "Management fee",
     call: which === "performance" ? "getPerformanceFeeData()" : "getManagementFeeData()",
     what:
@@ -143,7 +157,7 @@ const iporVaultFeeProv_ = (c: IporFusionCoords, which: "performance" | "manageme
 const iporVaultAddressProv_ = (
   c: IporFusionCoords,
   { label, call, what }: { label: string; call: string; what: string },
-) => vaultCallProv_(c, { label, call, what });
+) => vaultCallProv_(c, { label, call, what, words: CONFIG_CALL_NOTES[label] });
 
 /** A fuse's entry in the IPOR DAO's Fuse Whitelist at the pinned block. */
 const iporFuseStateProv_ = (
@@ -152,6 +166,7 @@ const iporFuseStateProv_ = (
   whitelist: string,
 ): Provenance => ({
   kind: "chain",
+  words: f.type ? IPOR_VAULT_NOTES.fuse : IPOR_VAULT_NOTES.fuseNotListed,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(c, `getFuseByAddress(${f.address})`, `the Fuse Whitelist ${whitelist}`),
@@ -171,6 +186,7 @@ const iporRoleProv_ = (
   const name = role ? `${role.word ? `${role.word} (${role.constant})` : role.constant}` : `role ${r.roleId}`;
   return {
     kind: "chain",
+    words: IPOR_VAULT_NOTES.role,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: {
@@ -192,6 +208,7 @@ const iporRoleNoneProv_ = (
   const name = role ? `${role.word ? `${role.word} (${role.constant})` : role.constant}` : `role ${r.roleId}`;
   return {
     kind: "chain",
+    words: IPOR_VAULT_NOTES.roleNone,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: {
@@ -207,6 +224,7 @@ const iporRoleNoneProv_ = (
 /** One market's booked balance, `totalAssetsInMarket(id)`. */
 const iporMarketBalanceProv_ = (c: IporFusionCoords, m: { id: string; constant: string | null }) =>
   vaultCallProv_(c, {
+    words: IPOR_VAULT_NOTES.market,
     label: m.constant ? `Market ${m.id} (${m.constant})` : `Market ${m.id}`,
     call: `totalAssetsInMarket(${m.id})`,
     what: `the vault's balance in this market${atBlock(c)}, in ${asset(c)}, as its balance fuse last booked it. The vault stores it when it acts in the market or updates its balances, so it can trail the market.`,
@@ -215,6 +233,7 @@ const iporMarketBalanceProv_ = (c: IporFusionCoords, m: { id: string; constant: 
 /** One market's grants, `getMarketSubstrates(id)`, as the row decodes them. */
 const iporMarketSubstratesProv_ = (c: IporFusionCoords, m: { id: string; constant: string | null; decoder: string }) =>
   vaultCallProv_(c, {
+    words: IPOR_VAULT_NOTES.grants,
     label: m.constant ? `Market ${m.id} (${m.constant})` : `Market ${m.id}`,
     call: `getMarketSubstrates(${m.id})`,
     what: `what the vault may use in this market${atBlock(c)}: each bytes32 grant ${m.decoder}.`,
@@ -223,6 +242,7 @@ const iporMarketSubstratesProv_ = (c: IporFusionCoords, m: { id: string; constan
 /** The asset in the vault, `asset.balanceOf(vault)`. */
 const iporInVaultProv_ = (c: IporFusionCoords, assetAddress: string): Provenance => ({
   kind: "chain",
+  words: IPOR_VAULT_NOTES.inVault,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(c, `balanceOf(${c.vault ?? "the vault"})`, `the asset ${assetAddress}`),
@@ -234,6 +254,7 @@ const iporInVaultProv_ = (c: IporFusionCoords, assetAddress: string): Provenance
 /** The rewards claim manager's balance, which totalAssets() counts. */
 const iporRewardsProv_ = (c: IporFusionCoords, manager: string): Provenance => ({
   kind: "chain",
+  words: IPOR_VAULT_NOTES.rewards,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(c, "balanceOf()", `the rewards claim manager ${manager}`),
@@ -265,6 +286,7 @@ const iporFeeNotTakenProv_ = (
   f: { fee: string; answered: string; short: string; capped: boolean },
 ): Provenance => ({
   kind: f.capped ? "chain-derived" : "chain",
+  words: f.capped ? IPOR_VAULT_NOTES.feeNotTakenCapped : IPOR_VAULT_NOTES.feeNotTaken,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(c, "getUnrealizedManagementFee()"),
@@ -302,6 +324,7 @@ const iporShareProv_ = (
   f: { venue: string; amount: string; book: string; added: string; total: keyof typeof TOTAL_AGAINST_SUM },
 ): Provenance => ({
   kind: "chain-derived",
+  words: f.book === "0" ? IPOR_VAULT_NOTES.shareOfNothing : IPOR_VAULT_NOTES.share,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Share of this vault — ${f.venue}: this row's amount over the rows' sum${atBlock(c)}: the vault's gross book, so the shares total 100%. ${TOTAL_AGAINST_SUM[f.total]} A ratio of two amounts in one token, so no price is asked.`,
@@ -314,8 +337,9 @@ const iporShareProv_ = (
 });
 
 /** Why a row states no share. */
-const iporShareNoneProv_ = (c: IporFusionCoords, why: string): Provenance => ({
+const iporShareNoneProv_ = (c: IporFusionCoords, why: string, words: ReceiptNote): Provenance => ({
   kind: "chain-derived",
+  words,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `No share — none is stated for this row, since ${why}.`,
@@ -329,6 +353,7 @@ const iporMarketsGapProv_ = (
   f: { total: string; summed: string; added: string; fee: string | null; feeUnread: boolean; over: boolean },
 ): Provenance => ({
   kind: "chain-derived",
+  words: f.feeUnread ? IPOR_VAULT_NOTES.gapFeeUnread : f.fee ? IPOR_VAULT_NOTES.gapFee : IPOR_VAULT_NOTES.gap,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(

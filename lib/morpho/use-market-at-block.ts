@@ -59,6 +59,8 @@ export interface MorphoHealthMove {
   priceExact?: string;
   /** Set on a liquidation valued at the price its call ran on. */
   liquidationPrice?: boolean;
+  /** On a liquidation: what that price makes of the seized amount. */
+  gives?: MorphoPriceGives;
   priceBlock: number;
   /** That block's time (unix seconds), where the read carried it. */
   priceBlockTime?: number;
@@ -113,7 +115,7 @@ export function morphoHealthMove(
   return {
     price,
     priceExact,
-    ...(used && used.price > 0 ? { liquidationPrice: true } : {}),
+    ...(used && used.price > 0 ? { liquidationPrice: true, gives: used.gives } : {}),
     priceBlock,
     priceBlockTime,
     lltv,
@@ -130,6 +132,16 @@ export function morphoHealthMove(
   };
 }
 
+/** What a liquidation's price makes of the seized amount, from the debt cleared
+ *  and the market's incentive: it gives it ("seized"), or it does not, because
+ *  the debt cleared counts bad debt that nothing was seized for ("written-off")
+ *  or for a reason the reads do not show ("other"). Undefined where the
+ *  incentive was not read and the index's price is the event's block's. */
+export type MorphoPriceGives = "seized" | "written-off" | "other";
+
+/** Whether a liquidation's price can be called the one its call ran on. */
+export const isCallsPrice = (gives: MorphoPriceGives | undefined): gives is "seized" => gives === "seized";
+
 /** The oracle price a liquidation ran on. Of the reads at the ends of blocks
  *  N − 1 and N, the one that reproduces seized = repaid × incentive ÷ price is
  *  the price the contract used; an oracle update later in block N moves the
@@ -141,15 +153,37 @@ export function morphoLiquidationPrice(
   ctx: MorphoContext,
   read: MorphoAtBlock,
   eventBlock: number | undefined,
-): { price: number; exact?: string; block: number | undefined; time?: number; lif: number | null } | null {
+): {
+  price: number;
+  exact?: string;
+  block: number | undefined;
+  time?: number;
+  lif: number | null;
+  gives?: MorphoPriceGives;
+} | null {
   const seized = Math.abs(Number(ctx.assetsDelta));
   const repaid = Number(ctx.loanRepaid);
+  // Bad debt is realized only where the call leaves no collateral.
+  const givesAt = (price: number): MorphoPriceGives | undefined => {
+    if (read.status !== "ok" || !(read.lif > 0) || !(seized > 0) || !(repaid > 0)) return undefined;
+    const covered = (seized * price) / read.lif;
+    if (Math.abs(covered / repaid - 1) < 0.002) return "seized";
+    const emptied = ctx.collateralAfter != null && !(Number(ctx.collateralAfter) > 1e-9);
+    return emptied && repaid - covered > repaid * 0.005 ? "written-off" : "other";
+  };
   if (read.status === "ok" && seized > 0 && repaid > 0) {
     const implied = (repaid * read.lif) / seized;
     const off = (p: number) => Math.abs(p / implied - 1);
     const best = [read.prev, read.at].filter((r) => r.price > 0).sort((a, b) => off(a.price) - off(b.price))[0];
     if (best && off(best.price) < 0.002)
-      return { price: best.price, exact: best.priceExact, block: best.block, time: best.timestamp, lif: read.lif };
+      return {
+        price: best.price,
+        exact: best.priceExact,
+        block: best.block,
+        time: best.timestamp,
+        lif: read.lif,
+        gives: "seized",
+      };
     if (read.at.price > 0)
       return {
         price: read.at.price,
@@ -157,6 +191,7 @@ export function morphoLiquidationPrice(
         block: read.at.block,
         time: read.at.timestamp,
         lif: read.lif,
+        gives: givesAt(read.at.price),
       };
   }
   const stored = ctx.oraclePriceAtBlock?.loanPerCollateral;
@@ -174,6 +209,10 @@ export function morphoLiquidationPrice(
               ? read.prev.timestamp
               : undefined,
         lif: read.status === "ok" ? read.lif : null,
+        // The index takes the block before only where that price gives it.
+        gives:
+          givesAt(stored) ??
+          (storedBlock != null && eventBlock != null && storedBlock < eventBlock ? "seized" : undefined),
       }
     : null;
 }

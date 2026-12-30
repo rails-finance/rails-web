@@ -78,7 +78,10 @@ const receipts = () => [
     T.yearnVaultTimelineSharesProv(row, k),
   ]),
   ["balance after", T.yearnVaultTimelineBalanceAfterProv(row)],
-  ["balance before", T.yearnVaultTimelineBalanceBeforeProv(row)],
+  [
+    "balance before",
+    T.yearnVaultTimelineBalanceBeforeProv(row, { balanceAfter: "7000000", sharesDelta: "-3000000", shareDecimals: 6 }),
+  ],
   ["deposited", T.yearnVaultTimelineAssetsProv(row, "deposit")],
   ["withdrawn", T.yearnVaultTimelineAssetsProv(row, "withdrawal")],
   ["row share price", T.yearnVaultTimelineSharePriceProv(row, 6)],

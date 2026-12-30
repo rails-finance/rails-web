@@ -13,6 +13,7 @@
 import type { SkySavingsContext } from "@/lib/shared/types/event-shape";
 import { SHEET_WORDS, type EventSheet, type SheetRow, type SheetStat } from "@/components/shared/event-sheet";
 import type { Provenance } from "@/components/shared/provenance";
+import { SKY_EVENT_NOTES, SKY_POSITION_NOTES } from "@/lib/sky-savings/receipt-notes";
 import { SUSDS, USDS } from "@/lib/sky-savings/constants";
 import { proseAmount } from "@/lib/shared/prose-amount";
 import { exact, fixed6, skyTransition, units } from "@/lib/sky-savings/math";
@@ -70,6 +71,7 @@ const TIPS = {
 function dollarProv(what: string, usds: string): Provenance {
   return {
     kind: "derived",
+    words: SKY_POSITION_NOTES.dollars,
     summary: `${what}, in US dollars. USDS is a dollar stablecoin, so each USDS is counted at $1.`,
     formula: "USDS × $1",
     inputs: [
@@ -193,6 +195,7 @@ export function skySavingsSheet({ c, coords, previous, sinceRaw }: SkySheetArgs)
         prevAfter,
         {
           kind: "chain-derived",
+          words: SKY_EVENT_NOTES.worthLast,
           pclass: "indexed",
           summary: `Worth after the previous event (block ${previous.blockNumber.toLocaleString("en-US")}). The sUSDS held then times the share price of that block.`,
           formula: "shares × chi ÷ 10^27",
@@ -253,7 +256,7 @@ export function skySavingsSheet({ c, coords, previous, sinceRaw }: SkySheetArgs)
             WORDS.heldBefore,
             t.sharesBefore,
             SUSDS.symbol,
-            eventSharesBeforeProv(coords, t.sharesBefore.toString()),
+            eventSharesBeforeProv(coords, t.sharesBefore.toString(), c),
             TIPS.heldBefore,
           ),
         ]
@@ -266,14 +269,7 @@ export function skySavingsSheet({ c, coords, previous, sinceRaw }: SkySheetArgs)
       eventSharesAfterProv(coords, c.sharesAfter),
       TIPS.heldAfter,
     ),
-    stat(
-      "earned",
-      WORDS.earned,
-      t.earnedAfter,
-      USDS.symbol,
-      eventEarnedProv(coords, "after", c.earnedAfter),
-      TIPS.earned,
-    ),
+    stat("earned", WORDS.earned, t.earnedAfter, USDS.symbol, eventEarnedProv(coords, c), TIPS.earned),
   ];
 
   return {

@@ -32,6 +32,8 @@
 //     four names on this roster are each carried by three different vaults. The
 //     name receipt says the address beside it is what tells them apart.
 
+import { VAULT_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { CONFIG_CALL_NOTES, YEARN_VAULT_NOTES } from "@/lib/vaults/receipt-notes";
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance } from "@/components/shared/provenance";
 import { YEARN_REGISTRY } from "@/lib/yearn/vault-catalog";
@@ -83,6 +85,7 @@ const yearnRosterCensusProv_ = (
   },
 ): Provenance => ({
   kind: "chain-derived",
+  words: YEARN_VAULT_NOTES.catalogued,
   pclass: "emitted",
   source: { block: census.censusBlock },
   verify: {
@@ -106,6 +109,7 @@ const yearnRosterCensusProv_ = (
  *  manager rename through `setName`. */
 const yearnVaultNameProv_ = (c: YearnVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.name,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("name()", c),
@@ -117,6 +121,7 @@ const yearnVaultNameProv_ = (c: YearnVaultCoords): Provenance => ({
 /** `totalAssets()` on a roster row — what the vault holds, in its asset. */
 const yearnVaultTotalAssetsProv_ = (c: YearnVaultCoords): Provenance => ({
   kind: "chain",
+  words: YEARN_VAULT_NOTES.totalAssets,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalAssets()", c),
@@ -128,6 +133,7 @@ const yearnVaultTotalAssetsProv_ = (c: YearnVaultCoords): Provenance => ({
 /** `convertToAssets(10 ** decimals)` — one whole share, priced by the vault. */
 const yearnVaultSharePriceProv_ = (c: YearnVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.sharePrice,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("convertToAssets(10 ** decimals)", c),
@@ -140,6 +146,7 @@ const yearnVaultSharePriceProv_ = (c: YearnVaultCoords): Provenance => ({
  *  badge (rails-ops decision 0027 call 1). */
 const yearnVaultEndorsedProv_ = (c: YearnVaultCoords, endorsed: boolean): Provenance => ({
   kind: "chain",
+  words: endorsed ? YEARN_VAULT_NOTES.endorsed : YEARN_VAULT_NOTES.notEndorsed,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -156,6 +163,7 @@ const yearnVaultEndorsedProv_ = (c: YearnVaultCoords, endorsed: boolean): Proven
 /** `isShutdown()` — the vault takes no more deposits. */
 const yearnVaultShutdownProv_ = (c: YearnVaultCoords): Provenance => ({
   kind: "chain",
+  words: YEARN_VAULT_NOTES.shutDown,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("isShutdown()", c),
@@ -168,16 +176,18 @@ const yearnVaultShutdownProv_ = (c: YearnVaultCoords): Provenance => ({
  *  vault, and never the vaults whose call went unanswered. */
 const yearnEmptyCountProv_ = (c: YearnVaultCoords, count: number, catalogSize: number): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_NOTES.empty,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `${n(count)} of the ${n(catalogSize)} catalogued vaults hold nothing${atBlock(c)} — each answered zero for its total assets, a reading about the vault. A vault whose read went unanswered is stated as unread, separately, and is not in this count.`,
   via: `${LANE} · count of catalogued vaults with totalAssets() = 0 @ the pinned block`,
-  formula: "count of catalogued vaults where totalAssets() = 0",
+  rule: "count of catalogued vaults where totalAssets() = 0",
 });
 
 /** How many of the roster the Registry endorses at the block. */
 const yearnEndorsedCountProv_ = (c: YearnVaultCoords, count: number, catalogSize: number): Provenance => ({
   kind: "chain-derived",
+  words: YEARN_VAULT_NOTES.endorsedCount,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `${n(count)} of the ${n(catalogSize)} catalogued vaults are endorsed${atBlock(c)} — the Yearn V3 Registry asked once for each vault, and the answers counted. Yearn can undo an endorsement, so this count belongs to this block.`,
@@ -195,6 +205,7 @@ export const yearnOldRegistryProv = (
   const missed = factories.filter((f) => !f.onStalePointer);
   return {
     kind: "chain-derived",
+    words: YEARN_VAULT_NOTES.oldRegistry,
     pclass: "state",
     source: { block: censusBlock },
     verify: {
@@ -219,6 +230,7 @@ export const yearnOldRegistryProv = (
 /** How many different assets the roster's vaults take. */
 export const yearnRosterAssetsProv = (count: number, catalogSize: number, censusBlock: number): Provenance => ({
   kind: "chain-derived",
+  words: YEARN_VAULT_NOTES.assets,
   pclass: "state",
   source: { block: censusBlock },
   summary: `Different assets — ${n(count)} token addresses among the assets of the ${n(catalogSize)} catalogued vaults, each vault asked for its asset when the census ran to block ${n(censusBlock)}. Two tokens with the same symbol count as two.`,
@@ -234,6 +246,7 @@ export const yearnRosterAssetsProv = (count: number, catalogSize: number, census
 /** `totalSupply()` — every share in existence, in share units. */
 const yearnVaultTotalSupplyProv_ = (c: YearnVaultCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_NOTES.supply,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalSupply()", c),
@@ -245,6 +258,7 @@ const yearnVaultTotalSupplyProv_ = (c: YearnVaultCoords): Provenance => ({
 /** `totalIdle()` — the asset sitting in the vault. */
 const yearnVaultIdleProv_ = (c: YearnVaultCoords): Provenance => ({
   kind: "chain",
+  words: YEARN_VAULT_NOTES.idle,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalIdle()", c),
@@ -256,6 +270,7 @@ const yearnVaultIdleProv_ = (c: YearnVaultCoords): Provenance => ({
 /** `totalDebt()` — what the strategies hold, as the vault records it. */
 const yearnVaultDebtProv_ = (c: YearnVaultCoords): Provenance => ({
   kind: "chain",
+  words: YEARN_VAULT_NOTES.lent,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("totalDebt()", c),
@@ -267,18 +282,20 @@ const yearnVaultDebtProv_ = (c: YearnVaultCoords): Provenance => ({
 /** `get_default_queue()` — the withdrawal order, and its length. */
 const yearnVaultQueueProv_ = (c: YearnVaultCoords, count: number): Provenance => ({
   kind: "chain",
+  words: YEARN_VAULT_NOTES.queue,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("get_default_queue()", c),
   summary: `Withdrawal queue — the vault's default queue${atBlock(c)}: the ${count === 1 ? "one strategy" : `${n(count)} strategies`} a withdrawal walks, in this order, once the idle balance runs out. The role manager sets it and a V3 vault holds at most ten. A strategy taken out of the queue can still carry debt, so this order describes withdrawals and the vault's total debt describes the whole.`,
   contract: vaultContract(c),
   via: `${LANE} · VaultV3.get_default_queue() @ the pinned block`,
-  formula: "length of get_default_queue()",
+  rule: "count of the strategies in get_default_queue()",
 });
 
 /** `strategies(addr).current_debt` — one strategy's share of the deployed sum. */
 const yearnVaultStrategyDebtProv_ = (c: YearnVaultCoords, strategy: string): Provenance => ({
   kind: "chain",
+  words: YEARN_VAULT_NOTES.strategy,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -293,6 +310,7 @@ const yearnVaultStrategyDebtProv_ = (c: YearnVaultCoords, strategy: string): Pro
 /** `strategies(addr).max_debt` — the ceiling the role manager set. */
 const yearnVaultStrategyCapProv_ = (c: YearnVaultCoords, strategy: string): Provenance => ({
   kind: "chain",
+  words: YEARN_VAULT_NOTES.strategyCap,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: {
@@ -307,6 +325,7 @@ const yearnVaultStrategyCapProv_ = (c: YearnVaultCoords, strategy: string): Prov
 /** `role_manager()` / `accountant()` — addresses, and only addresses. */
 const yearnVaultRoleProv_ = (c: YearnVaultCoords, role: "role manager" | "accountant"): Provenance => ({
   kind: "chain",
+  words: role === "accountant" ? CONFIG_CALL_NOTES.Accountant : CONFIG_CALL_NOTES["Role manager"],
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute(role === "accountant" ? "accountant()" : "role_manager()", c),
@@ -321,6 +340,7 @@ const yearnVaultRoleProv_ = (c: YearnVaultCoords, role: "role manager" | "accoun
 /** `profitMaxUnlockTime()` — how long a reported gain takes to reach holders. */
 const yearnVaultUnlockProv_ = (c: YearnVaultCoords, seconds: number): Provenance => ({
   kind: "chain",
+  words: seconds === 0 ? YEARN_VAULT_NOTES.unlockNone : YEARN_VAULT_NOTES.unlock,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("profitMaxUnlockTime()", c),

@@ -98,9 +98,9 @@ const liquidated = (surplus) => (f) => {
   };
 };
 
-test("a liquidation's row names the collateral taken and the debt cleared", opts, async () => {
+test("a liquidation's row names the collateral seized and the debt cleared", opts, async () => {
   const { md } = await copyOf("asymmetry-sample", liquidated("0"), "liquidated");
-  assert.match(md, /^\| 13 \| [^\n]*\| −0\.106 tBTC taken \| −2,100 cleared \| 0 \|/m);
+  assert.match(md, /^\| 13 \| [^\n]*\| −0\.106 tBTC seized \| −2,100 cleared \| 0 \|/m);
 });
 
 test("a claim of the surplus is an event of its own, after the liquidation that left it", opts, async () => {
@@ -110,10 +110,7 @@ test("a claim of the surplus is an event of its own, after the liquidation that 
     ...{ balanceRaw: "0", claimableRaw: "0", claimed: { ...claimed, paidRaw: "15500000000000000" } },
   };
   const { md } = await copyOf("asymmetry-sample", (f) => ({ ...liquidated("0.0155")(f), surplus }), "claimed");
-  assert.match(
-    md,
-    /^\| 13 \| [^\n]*\| −0\.106 tBTC left the Trove, 0\.0155 of it the owner's to claim \| −2,100 cleared \|/m,
-  );
+  assert.match(md, /^\| 13 \| [^\n]*\| −0\.0905 tBTC seized, −0\.0155 set aside for the owner \| −2,100 cleared \|/m);
   assert.equal(told(md).length, 14);
   assert.match(told(md).at(-1), /^### 14 · 2025-11-28 [^\n]*laim/);
   assert.match(md, /^\| 14 \| 2025-11-28 [^\n]*\| — \| — \| — \|/m);

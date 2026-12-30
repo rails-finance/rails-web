@@ -5,15 +5,12 @@
 
 import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
-import { ratioOf, sidesOf } from "./event-figures";
+import { NOTHING_LEFT_UNDER, ratioOf, sidesOf } from "./event-figures";
 
 /** "left": ETH was left over. "unknown": it may have been. */
 export type LiquityV1SurplusUnread = "left" | "unknown";
 
 const EPS = 1e-9;
-/** A liquidation under this ratio leaves nothing. The 110% cap less a point: the
- *  row's debt and collateral can miss a redistribution the contract counted. */
-const NOTHING_LEFT_UNDER = 1.09;
 
 export function liquityV1SurplusUnread(
   closing: LiquityV1Context,

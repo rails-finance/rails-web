@@ -7,9 +7,7 @@
 //
 // Client-safe.
 
-import type { Provenance } from "@/components/shared/provenance";
 import type { AccountLife } from "@/lib/aave-family/account-lives";
-import { formatDate } from "@/lib/date";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -186,20 +184,3 @@ export function lastLifeView<
     peaksFrom: life.from,
   };
 }
-
-/** A peak's receipt where it counts from the account's last opening. */
-export const peakSince = (prov: Provenance, from: number | undefined): Provenance =>
-  from == null
-    ? prov
-    : {
-        ...prov,
-        inputs: [
-          ...(prov.inputs ?? []),
-          {
-            label: "counted from",
-            value: formatDate(from),
-            kind: "derived",
-            note: "the event that last opened the account; the highest balance stated by its events since then",
-          },
-        ],
-      };

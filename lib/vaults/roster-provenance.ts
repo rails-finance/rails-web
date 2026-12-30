@@ -2,6 +2,7 @@
 // states for its counts line: how many funded vaults the facets, the search and
 // the preset leave shown, out of the funded vaults the roster read.
 
+import { VAULT_ROSTER_NOTES } from "@/lib/vaults/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -19,6 +20,7 @@ const presetReads = (preset: string): string =>
 /** `shown` of the roster's `funded` vaults, under the criteria named. */
 export const vaultRosterShownProv = (shown: number, funded: number, criteria: string[]): Provenance => ({
   kind: "derived",
+  words: shown < funded || criteria.length > 0 ? VAULT_ROSTER_NOTES.shown : VAULT_ROSTER_NOTES.funded,
   pclass: "state",
   summary: `${n(shown)} of the ${n(funded)} vaults that hold assets, each at its roster's block${
     criteria.length > 0 ? `, under: ${criteria.join("; ")}` : ""
@@ -55,6 +57,7 @@ const utc = (at: number | null) =>
  *  funded or not, read at its block. */
 export const rosterCountProv = (read: RosterRead, count: number, asset?: string): Provenance => ({
   kind: "chain",
+  words: asset ? VAULT_ROSTER_NOTES.listedAsset : VAULT_ROSTER_NOTES.listed,
   pclass: "state",
   ...(read.block > 0 ? { source: { block: read.block } } : {}),
   summary: `${read.label} — ${n(count)} vaults${asset ? ` over ${asset}` : ""} on this roster, funded or not, read at ${
@@ -69,6 +72,7 @@ export const rosterReadProv = (reads: RosterRead[]): Provenance => {
   const one = reads.length === 1;
   return {
     kind: "chain",
+    words: one ? VAULT_ROSTER_NOTES.read : VAULT_ROSTER_NOTES.readMany,
     pclass: "state",
     ...(one ? { source: { block: reads[0].block } } : {}),
     summary: one
@@ -91,6 +95,7 @@ export const rosterFamilyCountProv = (
   total: number,
 ): Provenance => ({
   kind: "chain",
+  words: VAULT_ROSTER_NOTES.ofKind,
   pclass: "state",
   ...(read.block > 0 ? { source: { block: read.block } } : {}),
   summary: `${n(count)} of the ${roster} roster's ${n(total)} vaults are ${family}, read at ${

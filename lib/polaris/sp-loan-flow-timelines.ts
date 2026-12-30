@@ -29,7 +29,7 @@ import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
-import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, unitScaleFor, unreadToday } from "@/lib/shared/flows-timeline";
 import type {
   PolarisDepositDay,
   PolarisDepositEventRow,
@@ -96,6 +96,9 @@ function focusEvents(events: FlowEvent[], buckets: FlowBucket[], G: Grains): Foc
 
 // ── Deposit ────────────────────────────────────────────────────────────────
 
+/** Why an open deposit has no figure today: the chain's read gave none. */
+export const DEPOSIT_UNREAD_WHY = "what the pool has done to it since its last event was not read";
+
 const D = {
   deposited: "sp-deposited",
   yieldIn: "sp-yield-in",
@@ -109,7 +112,15 @@ const D = {
 function depositBuckets(stable: string): FlowBucket[] {
   return [
     { key: D.deposited, label: "Deposited", event: "Deposit", side: "collateral", dir: "in" },
-    { key: D.yieldIn, label: `${stable} yield paid in`, event: "", side: "collateral", dir: "in", hatch: "dashes" },
+    {
+      key: D.yieldIn,
+      label: `${stable} yield paid in`,
+      event: "",
+      builds: true,
+      side: "collateral",
+      dir: "in",
+      hatch: "dashes",
+    },
     { key: D.withdrawn, label: "Withdrawn", event: "Withdrawal", side: "collateral", dir: "out" },
     {
       key: D.burned,
@@ -128,7 +139,7 @@ function depositBuckets(stable: string): FlowBucket[] {
       dir: "out",
       hatch: "vertical",
     },
-    { key: D.pethIn, label: "pETH paid in", event: "", side: "debt", dir: "in" },
+    { key: D.pethIn, label: "pETH paid in", event: "", builds: true, side: "debt", dir: "in" },
     { key: D.pethClaimed, label: "pETH claimed", event: "", side: "debt", dir: "out" },
   ];
 }
@@ -228,8 +239,8 @@ function depositTimeline(
   const endDay = o.open ? Math.max(today, lastDay + 1) : lastDay + 1;
 
   const n = o.now;
-  const heldA = o.open ? (n ? units(n.now) + units(n.pendingStable) : units(last.deposit)) : 0;
-  const heldB = o.open ? units(last.stash) + (n ? units(n.bcSinceTouch) : 0) : 0;
+  const heldA = o.open && n ? units(n.now) + units(n.pendingStable) : 0;
+  const heldB = o.open && n ? units(last.stash) + units(n.bcSinceTouch) : 0;
   const pending: NonNullable<FlowTimeline["live"]["pending"]> = [];
   if (n) {
     if (n.pendingLoss > ZERO) pending.push({ bucket: D.burned, symbol: s, usd: units(n.pendingLoss) * G.collateral });
@@ -238,7 +249,15 @@ function depositTimeline(
     if (n.bcSinceTouch > ZERO)
       pending.push({ bucket: D.pethIn, symbol: PETH.symbol, usd: units(n.bcSinceTouch) * G.debt });
   }
-  const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
+  // The first side's total adds the yield paid in to what was deposited.
+  const earned = days.some((x) => (x.cum[D.yieldIn] ?? 0) > 0) || (n?.pendingStable ?? ZERO) > ZERO;
+  const unread = o.open && !n;
+  const assets: NonNullable<FlowTimeline["live"]["assets"]> = unread
+    ? [
+        { ...unreadToday("collateral", s), unreadWhy: DEPOSIT_UNREAD_WHY },
+        { ...unreadToday("debt", PETH.symbol), unreadWhy: DEPOSIT_UNREAD_WHY },
+      ]
+    : [];
   if (heldA > DUST) assets.push({ side: "collateral", symbol: s, amount: heldA, usd: heldA * G.collateral });
   if (heldB > DUST) assets.push({ side: "debt", symbol: PETH.symbol, amount: heldB, usd: heldB * G.debt });
 
@@ -248,6 +267,7 @@ function depositTimeline(
       collateral: { symbol: s, scale: scale.collateral },
       debt: { symbol: PETH.symbol, scale: scale.debt },
     },
+    secondHeld: true,
     buckets,
     days,
     live: {
@@ -256,18 +276,26 @@ function depositTimeline(
       assets,
       ...(pending.length ? { pending } : {}),
     },
+    ...(unread ? { sinceUnread: { why: DEPOSIT_UNREAD_WHY, keys: [D.burned, D.yieldIn, D.pethIn] } } : {}),
     todayPrices: { [A]: G.collateral, [B]: G.debt },
     dailyPrices: sidePrices(firstDay, endDay, G),
     seriesCarry: true,
     today: o.open ? today : endDay,
-    labels: { collateral: `${s} deposit`, debt: "pETH paid in" },
+    labels: { collateral: `${s} deposit`, debt: "Pending pETH" },
     addresses: { [s]: d.contracts.markets[market].stable, [PETH.symbol]: d.contracts.tokens.peth },
     words: {
+      nouns: { position: "deposit", first: "balance", second: "collateral waiting to be claimed" },
+      ...(earned ? { inflow: "Deposited and earned" } : {}),
       held: "Held",
       restBySide: {
         collateral: "Burned since the last deposit, withdrawal or claim",
         debt: "Paid in since the last deposit, withdrawal or claim",
       },
+      restNote: {
+        collateral: `the ${s} liquidations burned since the last deposit, withdrawal or claim`,
+        debt: "the pETH liquidations paid in since the last deposit, withdrawal or claim",
+      },
+      restMoves: { collateral: true, debt: true },
       basis: {
         collateral: `Every figure is in ${s}, the pool's stablecoin.`,
         debt: `Every figure is in pETH. Nothing prices pETH in ${s} here.`,
@@ -549,6 +577,7 @@ export function loanFlows(
     labels: { collateral: "Collateral at the floor", debt: "Debt" },
     addresses: { [FPETH.symbol]: d.contracts.tokens.fpeth, [POLARIS_WETH.symbol]: d.contracts.tokens.weth },
     words: {
+      nouns: { position: "loan" },
       restBySide: { collateral: "Floor rise", debt: "Fees since the last event" },
       restNote: {
         collateral: "the rise in the floor since each fpETH came in",

@@ -30,6 +30,7 @@ import {
 } from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
+import { spanNote, tipNote } from "@/lib/shared/shell-notes";
 import { pricedAtText } from "@/lib/shared/against-holding";
 import type { LiquidationWords } from "@/lib/shared/liquidation-words";
 
@@ -167,7 +168,8 @@ export const LAST_OPENING = "it was last opened";
 export function openSpan({ from, to }: { from: number; to: number }, tip: string): ReactNode {
   const info: Provenance = {
     kind: "derived",
-    via: "from the dates of two of the position's events",
+    words: spanNote(tip),
+    via: "from the dates of two events",
     summary: `How long it was open. ${tip} ${SPAN_NOTE}`,
     formula: "emptied − opened",
     inputs: [
@@ -210,10 +212,11 @@ export function endedOn(
   );
 }
 
-const firstToLastProv = (span: { from: number; to: number }): Provenance => ({
+const firstToLastProv = (span: { from: number; to: number }, tip: string): Provenance => ({
   kind: "derived",
-  via: "from the dates of the position's first and last events",
-  summary: `First to last event. The time from the position's first event to its last. Any time it stood empty in between is included. ${SPAN_NOTE}`,
+  words: tipNote(tip),
+  via: "from the dates of the first and last events",
+  summary: `First to last event. ${tipNote(tip).says} ${SPAN_NOTE}`,
   formula: "last event − first event",
   inputs: [dateRow("first event", span.from), dateRow("last event", span.to)],
 });
@@ -225,7 +228,7 @@ export function firstToLastFigure(
 ): FirstViewFigure {
   return {
     label: words.label,
-    value: <Prov info={firstToLastProv(span)}>{spanWords(span.to - span.from)}</Prov>,
+    value: <Prov info={firstToLastProv(span, words.tip)}>{spanWords(span.to - span.from)}</Prov>,
     tip: words.tip,
   };
 }
