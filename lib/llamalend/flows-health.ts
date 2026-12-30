@@ -188,7 +188,7 @@ export function llamalendPriceView(
         points,
         label: "Band",
         note: {
-          says: "The range of prices across which the market converts the collateral into the borrowed token, a part at a time.",
+          says: "The soft-liquidation bands: the prices across which the AMM converts the collateral, a part at a time.",
         },
         inside: "In soft liquidation, inside the band",
         below: "Under the band, all converted",

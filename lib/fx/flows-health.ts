@@ -111,7 +111,7 @@ export const FX_HEALTH_SOURCE: HealthSource = {
       summary:
         "Rebalance line — the pool's getRebalanceRatios: from this LTV a keeper can rebalance the position's tick, taking collateral to repay debt.",
       note: {
-        says: "The figure past which the position can be rebalanced: some of its collateral is taken to repay debt.",
+        says: "The LTV past which the position can be rebalanced: some of its collateral is taken to repay debt.",
       },
       level: {
         note: {

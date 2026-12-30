@@ -59,6 +59,13 @@ const unsent = (label: string, note: string): ProvInput => ({
   note,
 });
 
+const RAY_ROW: ProvInput = {
+  label: "RAY",
+  value: "10^27",
+  kind: "derived",
+  note: "the scale MakerDAO stores rates in",
+};
+
 // ── The Vat's balance sheet ──────────────────────────────────────────────────
 
 /** Vat.debt — every DAI in existence. */
@@ -185,7 +192,7 @@ export const reconcileProv = (
       pclass: "state",
       note: "matched by sin at the Vow",
     },
-    { label: "Vat.debt", value: `${dai.all} DAI`, kind: "chain", pclass: "state", note: "the Vat's own total" },
+    { label: "Vat.debt", value: `${dai.all} DAI`, kind: "chain", pclass: "state", note: "the Vat's total" },
   ],
   verify: STATE_VERIFY,
 });
@@ -422,9 +429,12 @@ export const systemFeeProv = (ilk: string, via = SYSTEM_VIA): Provenance => ({
   summary: `The stability fee ${ilk} debt accrues: Maker's per-second rate, the base rate plus the collateral type's, compounded over a year's seconds. Governance sets both; nothing about it responds to how much is drawn, so it is not a curve and there is no utilisation behind it. It is the current rate: a spell can change it at any block.`,
   contract: JUG,
   via: `${via} · Jug.base() + Jug.ilks(ilk).duty @ head · compounded`,
+  // A rule: the page has the rate and neither of its parts.
+  rule: "((base + duty) ÷ RAY) ^ 31,536,000 − 1",
   inputs: [
-    unsent("base", "Jug.base(), read with this page, which keeps only the yearly rate"),
-    unsent("duty", "Jug.ilks(ilk).duty, read with this page, which keeps only the yearly rate"),
+    unsent("base", "Jug.base(); the yearly rate is worked from it"),
+    unsent("duty", "Jug.ilks(ilk).duty; the yearly rate is worked from it"),
+    RAY_ROW,
   ],
   verify: STATE_VERIFY,
 });
@@ -469,17 +479,23 @@ export const systemAuctionStopProv = (ilk: string, stopped: number): Provenance 
   verify: STATE_VERIFY,
 });
 
-export const systemOsmPriceProv = (ilk: string, collSym: string): Provenance => ({
+/** `mat`: the minimum ratio as the row states it. */
+export const systemOsmPriceProv = (ilk: string, collSym: string, mat: string | null): Provenance => ({
   kind: "chain-derived",
   words: MAKER_TYPE_NOTES.price,
   pclass: "oracle",
   summary: `The ${collSym} price Maker itself acts on for ${ilk} — the OSM (Oracle Security Module) price, recovered by inverting Spotter.poke: price = spot × par × mat ÷ RAY³. The OSM passes each price on an hour after it is set, so the price in use is one to two hours behind the market, and this is the protocol's operative price, not the spot market's.`,
   contract: SPOTTER,
   via: `${SYSTEM_VIA} · Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³ @ head`,
+  // A rule: the page has the price and not every part of it.
+  rule: "spot × par × mat ÷ RAY³",
   inputs: [
-    unsent("spot", "Vat.ilks(ilk).spot, read with this page, which keeps only the price"),
-    unsent("par", "Spotter.par(), read with this page, which keeps only the price"),
-    unsent("mat", "Spotter.ilks(ilk).mat, the minimum ratio on this row"),
+    unsent("spot", "Vat.ilks(ilk).spot; the price is worked from it"),
+    unsent("par", "Spotter.par(); the price is worked from it"),
+    mat != null
+      ? { label: "mat", value: mat, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat, the minimum ratio" }
+      : unsent("mat", "Spotter.ilks(ilk).mat, the minimum ratio; not read"),
+    RAY_ROW,
   ],
   verify: STATE_VERIFY,
 });

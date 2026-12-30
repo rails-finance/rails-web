@@ -32,7 +32,7 @@ const nounsOf = (m: FlowModel): FlowNouns => ({
   ...m.words.nouns,
 });
 
-/** When a figure stands: the four ways a sentence can end its first clause. */
+/** When a figure stands: the five ways a sentence can end its first clause. */
 export const FLOW_THEN = {
   day: "at the end of this day",
   now: "now",
@@ -98,7 +98,7 @@ export const riskSentences = ({ position, first, second }: FlowNouns) => ({
   health: says(
     second
       ? `How the ${first} compared with the ${second} on this day, by the protocol's rule for liquidation.`
-      : "How the position stood on this day, by the protocol's rule for liquidation.",
+      : `How the ${position} stood on this day, by the protocol's rule for liquidation.`,
   ),
   line: says(`The figure at which the ${position} could be liquidated, by the protocol's rule.`),
   level: says(

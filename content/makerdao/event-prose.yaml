@@ -311,7 +311,7 @@ position_words:
   auctions_off_lift_capped: |-
     A higher price cap would lift the vault over its minimum instead. No date is known for either.
   returned_waiting: |-
-    An auction credited {returned} {coll_symbol} to the vault as unlocked collateral, for the owner to withdraw. They may have done so.
+    An auction credited {returned} {coll_symbol} to the vault as unlocked collateral, which the owner may have withdrawn.
 
 # ── Sentences more than one template says ──
 shared_sentences:
@@ -634,7 +634,7 @@ templates:
     title: |-
       Auction leftover
     when: |-
-      a frob that moved collateral a liquidation auction handed back
+      a frob that moved collateral a liquidation auction credited to the vault
     L5: returned
     variants:
       in: |-

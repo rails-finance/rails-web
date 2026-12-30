@@ -3,7 +3,7 @@
 // events, the dollars of an event's rows and what a liquidated Trove passes on.
 
 import { EVENT_NOTES } from "../liquity/event-notes.ts";
-import { SHELL_NOTES } from "../shared/shell-notes.ts";
+import { gasNote } from "../shared/shell-notes.ts";
 
 export const V2_EVENT_NOTES = {
   ...EVENT_NOTES,
@@ -79,8 +79,8 @@ export const V2_EVENT_NOTES = {
   leftAfterRedemption: {
     says: "The collateral still in the Trove once the redemption had cleared its debt. The owner can claim it by closing the Trove.",
   },
-  gas: SHELL_NOTES.gas,
-  gasOfRun: SHELL_NOTES.gasOfRun,
+  gas: gasNote("Trove"),
+  gasOfRun: gasNote("Trove", true),
   passedTo: { says: "The account the Trove was passed to." },
   cameFrom: { says: "The account the Trove came from." },
   redeemer: { says: "The account that sent the transaction this redemption is in." },

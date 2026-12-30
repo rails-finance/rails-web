@@ -25,7 +25,7 @@ export const MAKER_VAULT_NOTES = note({
     says: "What the vault owes, with the stability fee up to the last time its collateral type's rate was updated. The fee since then is not in it.",
   },
   debtUnits: {
-    says: "The debt in the unit MakerDAO stores it in. What one unit comes to was not read, so the debt itself is not shown.",
+    says: "The debt in the unit MakerDAO stores it in. What one unit comes to was not read, so the debt is not shown.",
   },
   debtUsd: { says: `What the vault owes in dollars, ${FACE}.` },
   ratio: {
@@ -242,7 +242,7 @@ export const MAKER_SYSTEM_NOTES = note({
     working: "each collateral type's debt, added up",
   },
   types: {
-    says: "How many collateral types this page reads: those in MakerDAO's registry, and any it has dropped that still owe a trace.",
+    says: "How many collateral types this page reads: those in MakerDAO's registry, and any dropped from it that still owe something.",
   },
   addsUp: {
     says: "What is owed against every collateral type, and the DAI with no collateral behind it, add up to all the DAI there is.",
