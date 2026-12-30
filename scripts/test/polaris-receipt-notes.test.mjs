@@ -12,6 +12,7 @@ const notes = await import("../../lib/polaris/receipt-notes.ts");
 const live = await import("../../lib/polaris/live-provenance.ts");
 const { latestStateProv, lifetimeLegProv, peakProv } = await import("../../lib/polaris/event-provenance.ts");
 const { polarisPethUsd, polarisDebtUsd } = await import("../../lib/polaris/usd-receipt.ts");
+const sp = await import("../../lib/polaris/sp-loan-provenance.ts");
 const N = notes.POLARIS_CDP_NOTES;
 
 /** The formula's words are all rows, and each row has its value. */
@@ -39,6 +40,9 @@ test("a formula's amounts are all listed, each with its value", () => {
     whole(live.holderDebtSumProv(D, market, 2));
   }
   whole(live.holderCollProv(2));
+  whole(sp.spPendingLossProv(D, "usdp", "2", "1"));
+  whole(sp.loanCostProv(D, "2", "1"));
+  whole(sp.loanAtFloorProv(D, "2", "1"));
 });
 
 test("against holding names the terms the position has", () => {
@@ -79,4 +83,9 @@ test("PSM is spelled out in every note that names it", () => {
   for (const set of Object.values(notes))
     for (const [key, { says }] of Object.entries(set))
       if (says.includes("PSM")) assert.match(says, /peg stability module \(PSM\)/, key);
+});
+
+test("a loan event's receipt names the loans manager and its address", () => {
+  const { contract } = sp.touchProv(D, "x", "0x1", "1", "loans");
+  assert.deepEqual(contract, { name: "Polaris ReserveLoansManager", address: D.contracts.core.reserveLoansManager });
 });

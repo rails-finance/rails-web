@@ -226,6 +226,104 @@ export const POLARIS_LIFE_NOTES = note({
   },
 });
 
+/** An Earn Pool deposit's figures. Its events are deposits, withdrawals and claims. */
+export const POLARIS_DEPOSIT_NOTES = note({
+  now: {
+    says: "What is in the deposit now: what its last event left, less what liquidations have used since.",
+    working: "deposit at the last event − used by liquidations",
+  },
+  recorded: {
+    says: "What was in the deposit after its last event. Liquidations since then may have used some of it.",
+  },
+  lossPending: {
+    says: "What liquidations have used from the deposit since its last event. The pool pays the depositor pETH for it.",
+  },
+  yieldPending: {
+    says: "The yield the deposit has earned since its last event. The next event pays it out or adds it to the deposit.",
+  },
+  pethToClaim: {
+    says: "The pETH the holder can claim: what liquidations have paid the deposit since its last event, and any left unclaimed before it.",
+    working: "pETH paid since the last event + pETH left unclaimed",
+  },
+  pethSince: { says: "The pETH liquidations have paid the deposit since its last event." },
+  pethUnclaimed: { says: "The pETH paid to the deposit up to its last event that the holder has not claimed." },
+  pethSinceValued: {
+    says: "What the pETH that liquidations have paid since the last event is worth now, in the token deposited.",
+  },
+  changeSince: {
+    says: "How the deposit has changed since its last event: the pETH paid to it, at the price now, and its yield, less what liquidations have used.",
+  },
+  beforeNext: { says: "What the next deposit, withdrawal or claim starts from: the deposit now and its yield." },
+  pethPrice: { says: "The price this market puts on pETH now, in the token deposited." },
+  owner: { says: "The address that holds the deposit's NFT now. The holder controls the deposit." },
+  deposited: { says: "All that has been put into the deposit over its life.", working: "each deposit, added up" },
+  withdrawn: {
+    says: "All that has been taken out of the deposit over its life.",
+    working: "each withdrawal, added up",
+  },
+  used: {
+    says: "What liquidations have used from the deposit, up to its last event.",
+    working: "the loss at each event, added up",
+  },
+  yieldKept: {
+    says: "The yield that was left in the deposit, where it earns more.",
+    working: "yield paid at each event − yield claimed",
+  },
+  yieldPaid: {
+    says: "All the yield the deposit has earned, up to its last event.",
+    working: "the yield at each event, added up",
+  },
+  yieldClaimed: { says: "All the yield the holder has claimed.", working: "each claim of yield, added up" },
+  pethPaid: {
+    says: "All the pETH liquidations have paid the deposit, up to its last event.",
+    working: "the pETH at each event, added up",
+  },
+  pethClaimed: { says: "All the pETH the holder has claimed.", working: "each claim of pETH, added up" },
+});
+
+/** A Floor Loan's figures. The floor is the least fpETH is worth in WETH. */
+export const POLARIS_LOAN_NOTES = note({
+  collateral: { says: "The fpETH the loan holds now." },
+  collateralLogged: {
+    says: "The fpETH in the loan after its last event.",
+    working: "fpETH deposited − fpETH returned",
+  },
+  debt: { says: "The WETH the loan owes now, with the fees up to now." },
+  debtLogged: { says: "The WETH the loan owed after its last event. Fees since then are not in it." },
+  debtStored: {
+    says: "The WETH the loan owes, with the fees up to the last time Polaris stored them. Fees since then are not in it.",
+  },
+  cost: { says: "The fees the loan has been charged so far: what it owes now, less what is left of what it borrowed." },
+  costLogged: {
+    says: "The fees the loan had been charged by its last event: what it owed then, less what was left of what it borrowed.",
+    working: "debt after the last event − WETH borrowed and not repaid",
+  },
+  costStored: {
+    says: "The fees the loan has been charged, up to the last time Polaris stored them.",
+    working: "debt as last stored − WETH borrowed and not repaid",
+  },
+  feesSince: {
+    says: "The fees the loan has been charged since its last event.",
+    working: "debt now − debt after the last event",
+  },
+  floor: {
+    says: "What one fpETH is worth in WETH at the floor, the lowest price Polaris's bonding curve puts on it. The floor can only rise.",
+  },
+  floorMove: { says: "How far the floor has risen since the loan's last event." },
+  collateralAtFloor: { says: "What the loan's fpETH is worth in WETH at the floor price now." },
+  collateralMove: {
+    says: "How much more WETH the loan's fpETH is worth at the floor price now than at its last event.",
+  },
+  changeSince: {
+    says: "How the loan has changed since its last event: what the rise in the floor added to its fpETH, less the fees charged.",
+  },
+  owner: { says: "The address that holds the loan's NFT now. The holder controls the loan." },
+  deposited: { says: "All the fpETH put into the loan over its life.", working: "each deposit, added up" },
+  returned: { says: "All the fpETH the loan has given back.", working: "each amount returned, added up" },
+  borrowed: { says: "All the WETH borrowed over the loan's life.", working: "each amount borrowed, added up" },
+  repaid: { says: "All the WETH paid back to the loan over its life.", working: "each repayment, added up" },
+});
+
 /** The columns of the position list. */
 export const POLARIS_TABLE_NOTES = note({
   collateral: {

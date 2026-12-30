@@ -9,11 +9,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
-import { POLARIS_CDP_NOTES, POLARIS_LIFE_NOTES, POLARIS_TABLE_NOTES } from "../../lib/polaris/receipt-notes.ts";
+import * as POLARIS from "../../lib/polaris/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
 
+const SP_LOAN = ["lib/polaris/sp-loan-provenance.ts", "components/protocol/polaris/polaris-sp-loan-since-touch.tsx"];
 const USERS = {
   TROVE_NOTES: ["economics", "trove-card", "trove", "trove-queue"].map((f) => `lib/liquity/${f}-provenance.ts`),
   TABLE_NOTES: ["components/protocol/liquity/positions-table.tsx", "components/wallet/tables/liquity-v2.ts"],
@@ -23,9 +24,11 @@ const USERS = {
     "components/protocol/polaris/polaris-markets-view.tsx",
   ],
   POLARIS_LIFE_NOTES: ["lib/polaris/event-provenance.ts"],
+  POLARIS_DEPOSIT_NOTES: SP_LOAN,
+  POLARIS_LOAN_NOTES: SP_LOAN,
   POLARIS_TABLE_NOTES: ["components/protocol/polaris/positions-table.tsx"],
 };
-const SETS = { TROVE_NOTES, TABLE_NOTES, POLARIS_CDP_NOTES, POLARIS_LIFE_NOTES, POLARIS_TABLE_NOTES };
+const SETS = { TROVE_NOTES, TABLE_NOTES, ...POLARIS };
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
   for (const [name, notes] of Object.entries(SETS)) {
