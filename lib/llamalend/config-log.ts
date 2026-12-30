@@ -38,6 +38,7 @@ import { flowChange, pctWords, type FlowChange, type FlowChangeLink } from "@/li
 import { explorerUrl } from "@/lib/shared/chains";
 import type { Provenance } from "@/components/shared/provenance";
 import { flowModelStanding, type FlowsRead } from "@/lib/shared/flows-read";
+import { LLAMALEND_SETTING_NOTES } from "./receipt-notes";
 
 export type LlamalendConfigSet =
   | {
@@ -264,6 +265,12 @@ const NAME: Record<LlamalendConfigLine, string> = {
   policy: "Rate policy replaced",
 };
 
+const SETTING_NOTES = {
+  loan: LLAMALEND_SETTING_NOTES.loanDiscount,
+  liquidation: LLAMALEND_SETTING_NOTES.liquidationDiscount,
+  policy: LLAMALEND_SETTING_NOTES.policy,
+};
+
 /** Each change to the market's discounts or policy, as markers; a
  *  liquidation discount change's receipt names the event of this position's
  *  that took it, where one did. */
@@ -348,6 +355,7 @@ export function llamalendConfigChanges(
       prov: {
         kind: "chain",
         pclass: "emitted",
+        words: SETTING_NOTES[s.line],
         summary,
         ...(inputs ? { inputs } : {}),
         contract: { name: `LlamaLend ${market} Controller`, address: log.controller },

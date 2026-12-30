@@ -3,8 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { spanNote } from "../../lib/shared/shell-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const out = JSON.parse(
@@ -39,9 +41,23 @@ test("a closed position's day says how long it was open, and says so where the o
     },
     summary:
       "How long it was open. From the event that last opened it to the one that emptied it. Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.",
+    words: "The time from the event that last opened it to the one that emptied it.",
     inputs: [
       ["opened", "24 Jan 2024, 00:00 UTC"],
       ["emptied", "17 Nov 2025, 00:00 UTC"],
     ],
   });
+});
+
+test("every family's tip makes the count's sentence, with no figure in it", async () => {
+  const tips = readdirSync(path.join(REPO, "lib"), { recursive: true })
+    .filter((f) => f.endsWith("first-view-words.ts"))
+    .flatMap(
+      (f) => readFileSync(path.join(REPO, "lib", f), "utf8").match(/openFor\w*Tip:\s*(?:\(\w+\) =>\s*)?["`]([^"`]+)["`]/g) ?? [],
+    )
+    .map((m) => m.match(/["`]([^"`]+)["`]$/)[1])
+    // PWN's counts to now, in a row of its own.
+    .filter((t) => !t.startsWith("How long"));
+  assert.ok(tips.length > 20, `${tips.length} tips`);
+  for (const tip of tips) assert.match(spanNote(tip).says, /^The time from [^.\d$]+ to [^.\d$]+\.$/, tip);
 });

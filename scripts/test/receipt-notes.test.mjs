@@ -1,5 +1,5 @@
 // The words a figure's receipt opens with (rails-ops ui-jobs 1242): those of
-// lib/liquity/receipt-notes.ts and lib/liquity-v1/receipt-notes.ts, each used and holding no value; then, in a
+// lib/liquity/, lib/liquity-v1/ and lib/polaris/receipt-notes.ts, each used and holding no value; then, in a
 // browser (dom-harness.mjs, receipt-notes.dom.tsx), the inspector off registers
 // nothing and marks no heading while an export still reads every digit, and on
 // opens the words with the figures under them. Run: npm test
@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LIQUITY_FAMILY_TERMS } from "../../lib/liquity/ltv.ts";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
+import * as POLARIS from "../../lib/polaris/receipt-notes.ts";
 import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
 import { V2_EVENT_NOTES } from "../../lib/liquity-v2/event-notes.ts";
 import { EVENT_NOUNS, eventNotes, eventSentences } from "../../lib/shared/event-notes.ts";
@@ -17,10 +18,16 @@ import * as V2 from "../../lib/liquity-v2/receipt-notes.ts";
 import { FAMILY_NOTES } from "../../lib/liquity/family-notes.ts";
 import { liquityForkEventNotes, liquityForkNotes, liquityForkTableNotes } from "../../lib/shared/liquity-fork-notes.ts";
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
+import * as FRANKENCOIN from "../../lib/frankencoin/receipt-notes.ts";
+import * as FX from "../../lib/fx/receipt-notes.ts";
+import { SHELL_NOTES } from "../../lib/shared/shell-notes.ts";
+import * as MAKER from "../../lib/makerdao/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");
 
+const SP_LOAN_EVENTS = ["sheet.ts", "event-cards.tsx"].map((f) => `components/protocol/polaris/polaris-sp-loan-${f}`);
+const SP_LOAN = ["lib/polaris/sp-loan-provenance.ts", "components/protocol/polaris/polaris-sp-loan-since-touch.tsx"];
 const USERS = {
   TROVE_NOTES: [
     ...["economics", "trove-card", "trove", "trove-queue"].map((f) => `lib/liquity/${f}-provenance.ts`),
@@ -32,6 +39,37 @@ const USERS = {
     "lib/liquity/economics-provenance.ts",
   ],
   V1_TABLE_NOTES: ["components/protocol/liquity-v1/positions-table.tsx", "components/wallet/tables/liquity-v1.ts"],
+  POLARIS_CDP_NOTES: [
+    ...["live", "since-last-event", "book", "event"].map((f) => `lib/polaris/${f}-provenance.ts`),
+    ...["usd-receipt.ts", "holder-strip.ts", "economics-explanation.tsx"].map((f) => `lib/polaris/${f}`),
+    "components/protocol/polaris/polaris-markets-view.tsx",
+  ],
+  POLARIS_LIFE_NOTES: ["lib/polaris/event-provenance.ts"],
+  POLARIS_DEPOSIT_NOTES: SP_LOAN,
+  POLARIS_LOAN_NOTES: SP_LOAN,
+  POLARIS_PETH_NOTES: [
+    "lib/polaris/peth-provenance.ts",
+    "components/protocol/polaris/polaris-peth-sheet.ts",
+    "components/protocol/polaris/polaris-peth-event-card.tsx",
+  ],
+  POLARIS_EVENT_NOTES: ["lib/polaris/event-provenance.ts"],
+  POLARIS_TOUCH_NOTES: [
+    "lib/polaris/event-provenance.ts",
+    "lib/polaris/surplus-claim.ts",
+    "lib/polaris/sheet-usd.ts",
+    "lib/polaris/touch-runs.tsx",
+    "components/protocol/polaris/read-after.ts",
+    "components/protocol/polaris/polaris-sheet.ts",
+  ],
+  POLARIS_STRETCH_NOTES: [
+    "lib/polaris/market-note-provenance.ts",
+    "lib/polaris/flows-changes.ts",
+    "components/protocol/polaris/polaris-psm-gap-row.tsx",
+    "components/protocol/polaris/polaris-sheet.ts",
+  ],
+  POLARIS_DEPOSIT_EVENT_NOTES: SP_LOAN_EVENTS,
+  POLARIS_LOAN_EVENT_NOTES: [...SP_LOAN_EVENTS, "lib/polaris/sp-loan-provenance.ts"],
+  POLARIS_TABLE_NOTES: ["components/protocol/polaris/positions-table.tsx"],
   EVENT_NOTES: ["lib/liquity-v1/event-provenance.ts"],
   V2_EVENT_NOTES: [
     "lib/liquity/event-provenance.ts",
@@ -70,6 +108,48 @@ const USERS = {
       "delegate-adjust-run-card.tsx",
     ].map((f) => `components/protocol/liquity/${f}`),
   ],
+  FRANKENCOIN_POSITION_NOTES: [
+    ...["event", "live"].map((f) => `lib/frankencoin/${f}-provenance.ts`),
+    ...["position-card", "sheet"].map((f) => `components/protocol/frankencoin/frankencoin-${f}.tsx`),
+  ],
+  FRANKENCOIN_EVENT_NOTES: ["lib/frankencoin/event-provenance.ts"],
+  FRANKENCOIN_MINT_NOTES: ["lib/frankencoin/event-provenance.ts"],
+  FRANKENCOIN_SALE_NOTES: ["lib/frankencoin/event-provenance.ts"],
+  FRANKENCOIN_OPENING_NOTES: [
+    "lib/frankencoin/event-provenance.ts",
+    ...["cells", "sheet"].map((f) => `components/protocol/frankencoin/frankencoin-${f}.tsx`),
+  ],
+  FRANKENCOIN_SYSTEM_NOTES: [
+    "lib/frankencoin/system-provenance.ts",
+    "components/protocol/frankencoin/frankencoin-system-view.tsx",
+  ],
+  FRANKENCOIN_TABLE_NOTES: ["components/protocol/frankencoin/positions-table.tsx"],
+  SHELL_NOTES: [
+    "components/shared/event-price-row.tsx",
+    "components/shared/first-view/card-extras.tsx",
+    "components/shared/group-sheet.tsx",
+    "components/shared/timeline-run-card.tsx",
+    "lib/liquity-v2/event-notes.ts",
+  ],
+  FX_POSITION_NOTES: ["event-provenance", "life", "pool-moved", "usd-receipt"].map((f) => `lib/fx/${f}.ts`),
+  FX_REBALANCE_NOTES: ["lib/fx/event-provenance.ts"],
+  FX_EVENT_NOTES: [
+    ...["event-provenance", "usd-receipt", "ratio-log"].map((f) => `lib/fx/${f}.ts`),
+    "components/protocol/fx/fx-sheet.tsx",
+  ],
+  FX_POOL_NOTES: ["lib/fx/system-provenance.ts", "components/protocol/fx/fx-pool-stats-band.tsx"],
+  FX_TABLE_NOTES: ["components/protocol/fx/positions-table.tsx"],
+  MAKER_VAULT_NOTES: ["event-provenance", "life", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
+  MAKER_EVENT_NOTES: [
+    ...["event-provenance", "usd-receipt"].map((f) => `lib/makerdao/${f}.ts`),
+    "components/protocol/makerdao/makerdao-cells.tsx",
+    "components/protocol/makerdao/makerdao-sheet.tsx",
+  ],
+  MAKER_STRETCH_NOTES: ["market-note-provenance", "flows-changes", "feed-log"].map((f) => `lib/makerdao/${f}.ts`),
+  MAKER_TYPE_NOTES: ["event", "ilk", "system"].map((f) => `lib/makerdao/${f}-provenance.ts`),
+  MAKER_SYSTEM_NOTES: ["lib/makerdao/system-provenance.ts"],
+  MAKER_STUSDS_NOTES: ["lib/makerdao/ilk-provenance.ts"],
+  MAKER_TABLE_NOTES: ["components/protocol/makerdao/positions-table.tsx"],
   V1_STAKE_NOTES: ["lib/liquity-v1/staking-provenance.ts", "components/protocol/liquity/v1-staking-sheet.ts"],
 };
 
@@ -77,9 +157,22 @@ const USERS = {
 const SHARED = Object.keys(eventNotes("liquity"));
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
-  const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
-  const v2 = Object.fromEntries(Object.entries(V2).filter(([name]) => name.endsWith("_NOTES")));
-  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, FAMILY_NOTES, ...v1, ...v2 };
+  const setsOf = (m) => Object.fromEntries(Object.entries(m).filter(([name]) => name.endsWith("_NOTES")));
+  const [v1, v2, maker, fx, zchf] = [V1, V2, MAKER, FX, FRANKENCOIN].map(setsOf);
+  const sets = {
+    TROVE_NOTES,
+    TABLE_NOTES,
+    EVENT_NOTES,
+    V2_EVENT_NOTES,
+    FAMILY_NOTES,
+    ...v1,
+    ...v2,
+    SHELL_NOTES,
+    ...maker,
+    ...fx,
+    ...zchf,
+    ...POLARIS,
+  };
   assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());
   for (const [name, notes] of Object.entries(sets)) {
     const users = USERS[name]
@@ -113,7 +206,8 @@ test("the shared event words are full sentences in every family's nouns, and in 
   const nounsOf = (n) => [n.position, n.held, n.owed, n.pricedBy.match(/\b[A-Z]\w+/)?.[0] ?? n.pricedBy];
   for (const [family, nouns] of families) {
     const own = nounsOf(nouns);
-    const others = families.flatMap(([, n]) => nounsOf(n)).filter((w) => !own.includes(w));
+    // A word inside one of its own is its own: "vault" in "the vault's oracle".
+    const others = families.flatMap(([, n]) => nounsOf(n)).filter((w) => !own.some((o) => o.includes(w)));
     for (const [key, { says }] of Object.entries(eventSentences(nouns))) {
       const at = `${family}.${key}: ${says}`;
       assert.match(says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, at);
@@ -190,6 +284,9 @@ test("a listing whose headings carry notes draws the inspector that turns them o
       seen.add(g);
       return g.endsWith(".ts") || g.endsWith("/positions-table.tsx") ? screensOf(g, seen) : [g];
     });
+  // The layer is in the file that draws the table, or in every page that draws that file.
+  const armed = (f) =>
+    source.get(f).includes("<ProvInspectorLayer />") || (importers(f).length > 0 && importers(f).every(armed));
   const tables = files.filter((f) => /note: \w*TABLE_NOTES\./.test(source.get(f)));
   for (const f of USERS.TABLE_NOTES.concat(USERS.V1_TABLE_NOTES)) assert.ok(tables.includes(f), f);
   for (const table of tables) {
@@ -198,7 +295,7 @@ test("a listing whose headings carry notes draws the inspector that turns them o
     // Base and Arbitrum draw a shared table's notes only once their listings are taken up.
     for (const f of screens)
       if (!/^app\/\(app\)\/(base|arbitrum)\//.test(f))
-        assert.match(source.get(f), /<ProvInspectorLayer \/>/, `${f} draws ${table}`);
+        assert.ok(armed(f), `${f} draws ${table} with no inspector`);
   }
 });
 

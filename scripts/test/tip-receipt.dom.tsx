@@ -1,6 +1,6 @@
 // The browser entry tip-receipt.test.mjs bundles: a first view's tip that
 // names a figure with its receipt (`Tipped` with figures), a plain tip beside
-// it, the page's receipt inspector, and room to scroll.
+// it, a token's popover, the page's receipt inspector, and room to scroll.
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -9,6 +9,7 @@ import {
   PathParamsContext,
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import { AssetPopover } from "@/components/shared/asset-popover";
 import { Tipped } from "@/components/shared/first-view/first-view";
 import { ProvReceiptsScope, ReceiptRegistry, provInspector, type Provenance } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -45,6 +46,9 @@ flushSync(() =>
                     Block
                   </Tipped>
                 </p>
+                <p data-row="token">
+                  <AssetPopover symbol="USDC">USDC</AssetPopover>
+                </p>
                 <p data-row="elsewhere">Somewhere else on the page</p>
               </div>
               <ProvInspectorLayer />
@@ -59,6 +63,9 @@ flushSync(() =>
 (window as unknown as { probe: unknown }).probe = {
   arm() {
     provInspector.setArmed(true);
+  },
+  armed() {
+    return provInspector.getArmed();
   },
   pinned() {
     return provInspector.getPin() != null;

@@ -109,7 +109,15 @@ const D = {
 function depositBuckets(stable: string): FlowBucket[] {
   return [
     { key: D.deposited, label: "Deposited", event: "Deposit", side: "collateral", dir: "in" },
-    { key: D.yieldIn, label: `${stable} yield paid in`, event: "", side: "collateral", dir: "in", hatch: "dashes" },
+    {
+      key: D.yieldIn,
+      label: `${stable} yield paid in`,
+      event: "",
+      builds: true,
+      side: "collateral",
+      dir: "in",
+      hatch: "dashes",
+    },
     { key: D.withdrawn, label: "Withdrawn", event: "Withdrawal", side: "collateral", dir: "out" },
     {
       key: D.burned,
@@ -128,7 +136,7 @@ function depositBuckets(stable: string): FlowBucket[] {
       dir: "out",
       hatch: "vertical",
     },
-    { key: D.pethIn, label: "pETH paid in", event: "", side: "debt", dir: "in" },
+    { key: D.pethIn, label: "pETH paid in", event: "", builds: true, side: "debt", dir: "in" },
     { key: D.pethClaimed, label: "pETH claimed", event: "", side: "debt", dir: "out" },
   ];
 }
@@ -248,6 +256,7 @@ function depositTimeline(
       collateral: { symbol: s, scale: scale.collateral },
       debt: { symbol: PETH.symbol, scale: scale.debt },
     },
+    secondHeld: true,
     buckets,
     days,
     live: {
@@ -260,14 +269,20 @@ function depositTimeline(
     dailyPrices: sidePrices(firstDay, endDay, G),
     seriesCarry: true,
     today: o.open ? today : endDay,
-    labels: { collateral: `${s} deposit`, debt: "pETH paid in" },
+    labels: { collateral: `${s} deposit`, debt: "Pending pETH" },
     addresses: { [s]: d.contracts.markets[market].stable, [PETH.symbol]: d.contracts.tokens.peth },
     words: {
+      nouns: { position: "deposit", first: "balance", second: "collateral waiting to be claimed" },
       held: "Held",
       restBySide: {
         collateral: "Burned since the last deposit, withdrawal or claim",
         debt: "Paid in since the last deposit, withdrawal or claim",
       },
+      restNote: {
+        collateral: `the ${s} liquidations burned since the last deposit, withdrawal or claim`,
+        debt: "the pETH liquidations paid in since the last deposit, withdrawal or claim",
+      },
+      restMoves: { collateral: true, debt: true },
       basis: {
         collateral: `Every figure is in ${s}, the pool's stablecoin.`,
         debt: `Every figure is in pETH. Nothing prices pETH in ${s} here.`,
@@ -549,6 +564,7 @@ export function loanFlows(
     labels: { collateral: "Collateral at the floor", debt: "Debt" },
     addresses: { [FPETH.symbol]: d.contracts.tokens.fpeth, [POLARIS_WETH.symbol]: d.contracts.tokens.weth },
     words: {
+      nouns: { position: "loan" },
       restBySide: { collateral: "Floor rise", debt: "Fees since the last event" },
       restNote: {
         collateral: "the rise in the floor since each fpETH came in",

@@ -6,6 +6,7 @@
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { fxEndedLiquidated } from "@/lib/fx/loans";
+import { FX_TABLE_NOTES } from "@/lib/fx/receipt-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, NO_LIQUIDATIONS, NO_REDEMPTIONS, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
@@ -22,6 +23,7 @@ export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
     {
       label: CARD_VOCAB.collateral,
       word: "collateral",
+      note: FX_TABLE_NOTES.collateral,
       empty: "No collateral",
       held: (r) => held(r.normalizedSymbol, r.settled.colls),
       value: {
@@ -35,6 +37,7 @@ export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
     {
       label: CARD_VOCAB.debt,
       word: "debt",
+      note: FX_TABLE_NOTES.debt,
       empty: "No debt",
       held: (r) => held("fxUSD", r.settled.debts),
       value: { none: "fxUSD is not pinned to a dollar, so the debt has no dollar value.", standard: "S42" },
@@ -43,6 +46,7 @@ export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
   ],
   measure: {
     label: "LTV",
+    note: FX_TABLE_NOTES.ltv,
     of: (r) =>
       r.status !== "closed" && r.settled.debtRatio != null
         ? { text: `${(r.settled.debtRatio * 100).toFixed(1)}%` }

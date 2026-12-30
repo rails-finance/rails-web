@@ -273,7 +273,7 @@ export function PolarisFirstView({
                   {
                     label: W.yearly,
                     value: `~${formatCompact(live.recordedDebt * live.interestRate)} ${stable}`,
-                    info: polarisAnnualCostProv(market),
+                    info: polarisAnnualCostProv(market, { debt: live.recordedDebt, rate: live.interestRate }),
                   },
                 ]
               : []),
@@ -318,6 +318,7 @@ export function PolarisFirstView({
                       live.blockNumber,
                       live.price.xauState,
                       live.price.ethState,
+                      live.price,
                     ),
                   },
                   ...(then

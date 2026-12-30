@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { fetchDolomiteMarketRoster } from "@/lib/api/fetch-dolomite-market-roster";
 import type { DolomitePositionSummary } from "@/lib/sources/api/dolomite-positions";
 import { fetchDolomitePage, countDolomite } from "@/lib/dolomite/list-fetch";
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { DOLOMITE_POSITIONS_TABLE } from "@/components/protocol/dolomite/positions-table";
 import {
@@ -65,33 +66,36 @@ function useDolomiteRoster(): DolomiteRosterState {
 
 export function DolomiteListing({ initialItems, initialTotal, initialKey, initialSearch }: DolomiteListingProps) {
   return (
-    <ChainTruthListingPage<DolomitePositionSummary, DolomiteListFilters, DolomiteRosterState>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="Dolomite Accounts"
-      noun="accounts"
-      countLine={dolomiteCountLine}
-      basePath="/ethereum/dolomite"
-      defaults={DOLOMITE_LIST_DEFAULTS}
-      sortOptions={DOLOMITE_SORT_OPTIONS}
-      searchPlaceholder="Owner address or ENS"
-      table={DOLOMITE_POSITIONS_TABLE}
-      hrefFor={(p) => `/ethereum/dolomite/${p.owner}/${p.accountNumber}`}
-      keyFor={(p) => `${p.owner}-${p.accountNumber}`}
-      strategy={serverStrategy<DolomitePositionSummary, DolomiteListFilters, DolomiteRosterState>({
-        dimensions: (f, state) => dolomiteListDimensions(f, state),
-        useExternalState: useDolomiteRoster,
-        reconcile: reconcileDolomiteMarkets,
-        itemsPerPage: DOLOMITE_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) => fetchDolomitePage(filters, page),
-        countDraft: countDolomite,
-      })}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<DolomitePositionSummary, DolomiteListFilters, DolomiteRosterState>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="Dolomite Accounts"
+        noun="accounts"
+        countLine={dolomiteCountLine}
+        basePath="/ethereum/dolomite"
+        defaults={DOLOMITE_LIST_DEFAULTS}
+        sortOptions={DOLOMITE_SORT_OPTIONS}
+        searchPlaceholder="Owner address or ENS"
+        table={DOLOMITE_POSITIONS_TABLE}
+        hrefFor={(p) => `/ethereum/dolomite/${p.owner}/${p.accountNumber}`}
+        keyFor={(p) => `${p.owner}-${p.accountNumber}`}
+        strategy={serverStrategy<DolomitePositionSummary, DolomiteListFilters, DolomiteRosterState>({
+          dimensions: (f, state) => dolomiteListDimensions(f, state),
+          useExternalState: useDolomiteRoster,
+          reconcile: reconcileDolomiteMarkets,
+          itemsPerPage: DOLOMITE_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) => fetchDolomitePage(filters, page),
+          countDraft: countDolomite,
+        })}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

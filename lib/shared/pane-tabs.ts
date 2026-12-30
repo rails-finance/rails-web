@@ -3,6 +3,8 @@
 // whose part is still read, failed, or stands empty on this life keeps its
 // place and says why.
 
+import type { ReadWait } from "@/lib/shared/read-wait";
+
 export type PaneTab = "figures" | "chart" | "activity" | "map";
 
 /** What a tab has to draw: its part, a reason it is empty with what reads it
@@ -10,6 +12,8 @@ export type PaneTab = "figures" | "chart" | "activity" | "map";
 export interface PaneWhy {
   why: string;
   again?: () => void;
+  /** Its read is still to be answered. */
+  wait?: ReadWait;
 }
 export type PanePart = "drawn" | "none" | PaneWhy;
 
@@ -45,12 +49,13 @@ export const FLOWS_PARTS = {
 
 /** A failed read that the chart's tab can make again; `unread` what was not
  *  read ("the collateral's prices were"). */
-export function withRetry(parts: PaneParts, again: () => void, unread = HISTORY_WAS): PaneParts {
+export function withRetry(parts: PaneParts, again: () => void, unread = HISTORY_WAS, wait?: ReadWait): PaneParts {
   const { chart, flows } = parts;
   if (typeof chart === "string") return parts;
+  const not = wait ? "not read yet" : "not read";
   return {
-    chart: { why: `No chart is drawn, because ${unread} not read.`, again },
-    flows: typeof flows === "string" ? flows : { why: `No flows are drawn, because ${unread} not read.` },
+    chart: { why: `No chart is drawn, because ${unread} ${not}.`, again, wait },
+    flows: typeof flows === "string" ? flows : { why: `No flows are drawn, because ${unread} ${not}.` },
   };
 }
 

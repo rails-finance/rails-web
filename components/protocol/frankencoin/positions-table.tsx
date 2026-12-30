@@ -3,6 +3,7 @@
 
 import type { FrankencoinPositionSummary } from "@/lib/sources/api/frankencoin-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { FRANKENCOIN_TABLE_NOTES } from "@/lib/frankencoin/receipt-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { hubTag, listingTagId } from "@/lib/shared/position-name";
 import { NO_LATER_EVENT, NO_REDEMPTIONS, POSITION_STATUS, transactionCount } from "@/lib/shared/positions-table-words";
@@ -22,6 +23,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
     {
       label: CARD_VOCAB.collateral,
       word: "collateral",
+      note: FRANKENCOIN_TABLE_NOTES.collateral,
       empty: "No collateral",
       held: (r) => collateral(r, r.collateral),
       value: { none: "Frankencoin reads no price: each owner declares one, in ZCHF.", standard: "S41" },
@@ -33,6 +35,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
     {
       label: CARD_VOCAB.debt,
       word: "debt",
+      note: FRANKENCOIN_TABLE_NOTES.debt,
       empty: "No debt",
       held: (r) => zchf(r.minted),
       value: { none: "The debt is counted in ZCHF, which Frankencoin does not price.", standard: "S42" },
@@ -41,6 +44,7 @@ export const FRANKENCOIN_POSITIONS_TABLE: PositionsTableParts<FrankencoinPositio
   ],
   measure: {
     label: "Challenges",
+    note: FRANKENCOIN_TABLE_NOTES.challenges,
     isCount: true,
     of: (r) => ({ text: r.challengeCount.toLocaleString("en-US") }),
   },

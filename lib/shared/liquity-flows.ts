@@ -1099,6 +1099,7 @@ export function liquityFlowWords(
   daily = false,
 ): NonNullable<FlowTimeline["words"]> {
   return {
+    nouns: { position: "Trove" },
     held: "Still deposited",
     restBySide: { collateral: "Market move", debt: "Interest since the last event" },
     restNote: {
@@ -1135,6 +1136,7 @@ export function liquityFlowWords(
  *  LUSD at its face, no interest. `daily`: the page read ETH's daily price. */
 export function liquityV1FlowWords(daily = false): NonNullable<FlowTimeline["words"]> {
   return {
+    nouns: { position: "Trove" },
     held: "Still deposited",
     restBySide: { collateral: "Market move", debt: "Unrecorded change" },
     restNote: {

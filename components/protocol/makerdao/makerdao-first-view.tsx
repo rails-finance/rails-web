@@ -28,7 +28,7 @@ import {
 import { glanceShare, type FirstViewFigure } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
+import { ilkDebtSymbol, isLseIlk } from "@/lib/makerdao/asset-catalog";
 import { matProv } from "@/lib/makerdao/event-provenance";
 import { stampServerRead } from "@/lib/shared/server-head-read";
 import type { MakerReplayed } from "@/lib/makerdao/flows";
@@ -90,6 +90,7 @@ function closedFigures(
 ): FirstViewFigure[] {
   const debtSym = ilkDebtSymbol(v.ilk);
   const coll = v.collateralSymbol;
+  const relocked = isLseIlk(v.ilk);
   if (v.status !== "liquidated")
     return [
       life
@@ -100,7 +101,7 @@ function closedFigures(
           }
         : unread(W.fee),
     ];
-  if (!life) return [unread(W.seized), unread(W.cleared), unread(W.returned)];
+  if (!life) return [unread(W.seized), unread(W.cleared), unread(W.returned(relocked))];
   const said = (n: number, sym: string) => `${formatHeadlineAmount(n, sym)} ${sym}`;
   const sold = makerLifeAuctions(life, auctions);
   const read = sold != null && sold !== "unread" ? sold : null;
@@ -126,13 +127,20 @@ function closedFigures(
       ),
       tip: `${W.clearedTip(life.reopened)} ${sale} ${W.clearedFee(said(life.fee, debtSym))}`,
     },
-    ...(sold === "unread" ? [unread(W.returned, W.auctionUnread)] : []),
+    ...(sold === "unread" ? [unread(W.returned(relocked), W.auctionUnread)] : []),
     ...(read?.returned
       ? [
           {
-            label: W.returned,
-            value: amount(read.returned, coll, returnedProv(read.auctions, coll, life.reopened), read.digits.returned),
-            tip: takenAt ? `${W.returnedTip} ${W.returnedTaken(formatDate(Math.max(...takenAt)))}` : W.returnedTip,
+            label: W.returned(relocked),
+            value: amount(
+              read.returned,
+              coll,
+              returnedProv(read.auctions, coll, life.reopened, relocked),
+              read.digits.returned,
+            ),
+            tip: takenAt
+              ? `${W.returnedTip(relocked)} ${W.returnedTaken(formatDate(Math.max(...takenAt)))}`
+              : W.returnedTip(relocked),
           },
         ]
       : []),
@@ -258,7 +266,9 @@ export function MakerdaoFirstView({
           ilk: v.ilk,
           // A liquidated vault's sentence says how long it was open in its own words.
           ended: ((day: string) =>
-            v.status === "liquidated" ? day : endedOn(day, life, W.openForTip, life?.reopened && LAST_OPENING))(
+            v.status === "liquidated"
+              ? day
+              : endedOn(day, life, W.openForTip(life?.reopened === true), life?.reopened && LAST_OPENING))(
             ending ? formatDate(ending.at) : (ended ?? "—"),
           ),
           seized: ended ?? "—",
@@ -267,7 +277,12 @@ export function MakerdaoFirstView({
           drawn: debtSym,
           open: fillNodes(
             W.openSpan(life?.reopened === true),
-            { span: life?.to != null ? openSpan({ from: life.from, to: life.to }, W.openForTip) : "—" },
+            {
+              span:
+                life?.to != null
+                  ? openSpan({ from: life.from, to: life.to }, W.openForTip(life?.reopened === true))
+                  : "—",
+            },
             "the Maker overview's summary",
           ),
           minimum: W.minimum(minimum != null ? pct(minimum) : null),

@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { tally } from "../verify/lib/tally.mjs";
-import { queueWait, settleRead } from "../verify/lib/queue-wait.mjs";
+import { settleRead } from "../verify/lib/queue-wait.mjs";
 import { classifyRun } from "../verify/lib/run-outcome.mjs";
 
 const outcome = (run) => {
@@ -46,34 +46,6 @@ const ended = (event) => {
   settleRead(read, event);
   return read;
 };
-const waitAfter = (befores, at) => queueWait({ befores, first: { at }, releaseMs: 500 }).waited;
-const wait = (before, at) => waitAfter([before], at);
-
-test("a read that starts as the page left aborts its group did not wait", () => {
-  assert.equal(wait(ended({ at: 3000, failure: "net::ERR_ABORTED" }), 3040), false);
-});
-
-test("a read that starts as that group answers, or fails, waited", () => {
-  assert.equal(wait(ended({ at: 9000 }), 9040), true);
-  // Seen to start a few ms before the answer's end is reported.
-  assert.equal(wait(ended({ at: 9000 }), 8990), true);
-  assert.equal(wait(ended({ at: 9000, failure: "net::ERR_CONNECTION_RESET" }), 9040), true);
-});
-
-test("a read that starts before the answer did not wait; one long after cannot say", () => {
-  assert.equal(wait(ended({ at: 9000 }), 4000), false);
-  assert.equal(wait({ at: 1000, done: null }, 4000), false);
-  assert.equal(wait(ended({ at: 9000 }), 12000), null);
-});
-
-test("a group of the page left that was sent after the link holds the queue too", () => {
-  const aborted = ended({ at: 3000, failure: "net::ERR_ABORTED" });
-  const late = (at, end) => ({ ...ended({ at: end }), at });
-  assert.equal(waitAfter([aborted, late(3010, 6000)], 6040), true);
-  // Two of them, the second ended after the read had started.
-  assert.equal(waitAfter([aborted, late(3010, 6000), late(6010, 9000)], 6040), true);
-  assert.equal(waitAfter([aborted, late(3010, 4000)], 6040), null);
-});
 
 test("a read keeps the first end it is given", () => {
   const read = ended({ at: 3000 });

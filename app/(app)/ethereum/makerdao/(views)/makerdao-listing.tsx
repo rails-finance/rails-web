@@ -15,6 +15,7 @@
 // for its asset universe): the dimension registry is a function of it, and
 // `reconcile` prunes a selection the roster does not carry.
 
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { makerCountLine } from "@/lib/makerdao/listing-visibility";
 import { useEffect, useState } from "react";
 
@@ -90,48 +91,51 @@ export function MakerDAOListing({ initialItems, initialTotal, initialKey, initia
   const rosterMissing = roster.status === "unavailable" && makerSelectionNeedsRoster(filters);
 
   return (
-    <ChainTruthListingPage<MakerVaultSummary, MakerListFilters, MakerRosterState>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="MakerDAO Vaults"
-      // Sits here rather than inside the intro disclosure, which rests
-      // collapsed: a reader who cannot see what was left off has no way to tell
-      // a capped answer from a complete one.
-      headerExtra={
-        rosterMissing ? (
-          <p className="mb-4 text-sm text-rb-500">
-            The collateral-type roster is not reachable, so collateral types cannot be searched by name or filtered
-            here. A wallet address or a vault number still resolves.
-          </p>
-        ) : undefined
-      }
-      noun="vaults"
-      countLine={makerCountLine}
-      basePath="/ethereum/makerdao"
-      defaults={MAKER_LIST_DEFAULTS}
-      sortOptions={MAKER_SORT_OPTIONS}
-      searchPlaceholder="Wallet address, ENS, vault # or collateral type"
-      table={MAKER_POSITIONS_TABLE}
-      hrefFor={(v) => `/ethereum/makerdao/${v.cdpId ?? v.urn}`}
-      keyFor={(v) => v.urn}
-      strategy={serverStrategy<MakerVaultSummary, MakerListFilters, MakerRosterState>({
-        dimensions: (f, state) => makerListDimensions(f, state),
-        useExternalState: useMakerRoster,
-        reconcile: reconcileMakerIlks,
-        itemsPerPage: MAKER_ITEMS_PER_PAGE,
-        // Wait for the roster rather than read whatever has landed: a typed name
-        // maps onto `ilks` through it, and asking early would ask a different
-        // question than the chips show.
-        fetchPage: async (f, page) => fetchMakerVaultPage(f, page, await ensureRoster()),
-        countDraft: async (f) => countMakerVaults(f, await ensureRoster()),
-      })}
-      onFilters={setFilters}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<MakerVaultSummary, MakerListFilters, MakerRosterState>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="MakerDAO Vaults"
+        // Sits here rather than inside the intro disclosure, which rests
+        // collapsed: a reader who cannot see what was left off has no way to tell
+        // a capped answer from a complete one.
+        headerExtra={
+          rosterMissing ? (
+            <p className="mb-4 text-sm text-rb-500">
+              The collateral-type roster is not reachable, so collateral types cannot be searched by name or filtered
+              here. A wallet address or a vault number still resolves.
+            </p>
+          ) : undefined
+        }
+        noun="vaults"
+        countLine={makerCountLine}
+        basePath="/ethereum/makerdao"
+        defaults={MAKER_LIST_DEFAULTS}
+        sortOptions={MAKER_SORT_OPTIONS}
+        searchPlaceholder="Wallet address, ENS, vault # or collateral type"
+        table={MAKER_POSITIONS_TABLE}
+        hrefFor={(v) => `/ethereum/makerdao/${v.cdpId ?? v.urn}`}
+        keyFor={(v) => v.urn}
+        strategy={serverStrategy<MakerVaultSummary, MakerListFilters, MakerRosterState>({
+          dimensions: (f, state) => makerListDimensions(f, state),
+          useExternalState: useMakerRoster,
+          reconcile: reconcileMakerIlks,
+          itemsPerPage: MAKER_ITEMS_PER_PAGE,
+          // Wait for the roster rather than read whatever has landed: a typed name
+          // maps onto `ilks` through it, and asking early would ask a different
+          // question than the chips show.
+          fetchPage: async (f, page) => fetchMakerVaultPage(f, page, await ensureRoster()),
+          countDraft: async (f) => countMakerVaults(f, await ensureRoster()),
+        })}
+        onFilters={setFilters}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

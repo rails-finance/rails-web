@@ -10,6 +10,7 @@
 // their net, each on the touch's own receipt, the count of trades, and the
 // pro-rata sentence with the market's read-more.
 
+import { POLARIS_STRETCH_NOTES } from "@/lib/polaris/receipt-notes";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { CountChip } from "@/components/shared/count-chip";
@@ -19,7 +20,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
 import { ledgerFieldProv } from "@/lib/polaris/event-provenance";
 import { psmGapNetProv } from "@/lib/polaris/market-note-provenance";
-import { polarisModal, POLARIS_WORDS } from "@/lib/polaris/event-templates";
+import { pegDefenceSays, polarisModal, POLARIS_WORDS } from "@/lib/polaris/event-templates";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { formatPeth, spineTiny } from "@/lib/polaris/figure-format";
 import { formatExact, formatNumber } from "@/lib/utils/format";
@@ -51,7 +52,7 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
   // A run of touches' row sums its members' shares (ui-jobs 404).
   const sumProv = (side: "coll" | "debt"): Provenance => ({
     kind: "derived",
-    summary: `${side === "coll" ? "Collateral" : "Debt"} share over the run. The sum of the ${side === "coll" ? "pETH" : stable} each event in it wrote as the position's PSM share (${side === "coll" ? "_mintRedeemCollGain" : "_mintRedeemDebtGain"}).`,
+    summary: `${side === "coll" ? "Collateral" : "Debt"} share over the run. The sum of the ${side === "coll" ? "pETH" : stable} each event in it wrote as the position's peg stability module (PSM) share (${side === "coll" ? "_mintRedeemCollGain" : "_mintRedeemDebtGain"}).`,
     formula: `Σ ${side === "coll" ? "_mintRedeemCollGain" : "_mintRedeemDebtGain"}`,
     inputs: (note.members ?? []).map((g) => ({
       label: `event at block ${g.to.block.toLocaleString("en-US")}`,
@@ -93,23 +94,28 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
       side: "debt",
     });
 
+  // A run's row counts from before its first event to its last.
+  const tradesLabel = note.members ? W.psm_gap_trades_run : W.psm_gap_trades;
   const tradesProv: Provenance | null = note.ordinals
     ? {
         kind: "derived",
-        summary: `PSM mints and redemptions in the gap. The market's PrimaryRateSet count at the closing event less the count at the earlier event; the primary rate is re-set at every PSM mint and redemption.`,
-        formula: "PrimaryRateSet count at the closing event − count at the earlier event",
+        words: POLARIS_STRETCH_NOTES.trades,
+        summary: `${tradesLabel}. The market's PrimaryRateSet count at the closing event less the count at the earlier event; the primary rate is re-set at every swap at the peg stability module (PSM).`,
+        formula: "count at the later event − count at the earlier event",
         inputs: [
           {
-            label: `PrimaryRateSet count at block ${note.from.block.toLocaleString("en-US")}`,
+            label: "count at the earlier event",
             value: String(note.ordinals[0]),
             kind: "chain",
             pclass: "indexed",
+            note: `PrimaryRateSet logs to block ${note.from.block.toLocaleString("en-US")}`,
           },
           {
-            label: `PrimaryRateSet count at block ${note.to.block.toLocaleString("en-US")}`,
+            label: "count at the later event",
             value: String(note.ordinals[1]),
             kind: "chain",
             pclass: "indexed",
+            note: `PrimaryRateSet logs to block ${note.to.block.toLocaleString("en-US")}`,
           },
         ],
       }
@@ -125,7 +131,9 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
   );
 
   const tradesWords =
-    note.trades != null ? `${note.trades.toLocaleString("en-US")} ${W.psm_gap_trades_word}` : W.psm_gap_trades_word;
+    note.trades != null
+      ? `${note.trades.toLocaleString("en-US")} ${note.trades === 1 ? W.psm_gap_swap : W.psm_gap_swaps}`
+      : W.psm_gap_swaps;
 
   return (
     <NoteRowShell
@@ -184,7 +192,7 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
         {tradesProv &&
           note.trades != null &&
           line(
-            W.psm_gap_trades,
+            tradesLabel,
             W.tip_psm_gap_trades,
             <Prov info={tradesProv} value={String(note.trades)}>
               {note.trades.toLocaleString("en-US")}
@@ -192,7 +200,7 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
             "trades",
           )}
         <div className="flex items-start gap-2 pt-2 text-xs leading-relaxed text-ink-body">
-          <span className="min-w-0">{W.psm_gap_says}</span>
+          <span className="min-w-0">{pegDefenceSays(note.market)}</span>
           <span className="ml-auto shrink-0">
             <LearnMore inline content={polarisModal("market")} />
           </span>

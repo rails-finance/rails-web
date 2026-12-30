@@ -60,6 +60,7 @@ import type { AssetFlow, UnreadToken } from "@/lib/shared/types/event-shape";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { settledTransition } from "./fluid-cells";
 import { settledImpact } from "@/lib/fluid/liquidation-impact";
+import { FLUID_EVENT_NOTES } from "@/lib/fluid/receipt-notes";
 
 /** The vault's terms, from the page's live read at the latest block. */
 export interface FluidSheetTerms {
@@ -205,6 +206,7 @@ const pts = (f: number) => `${(f * 100).toFixed(2)} pts`;
 /** What a figure became since the previous event: after less after then. */
 const sinceProv = (what: string, after: string, before: string): Provenance => ({
   kind: "derived",
+  words: FLUID_EVENT_NOTES.since,
   summary: `${what} since the previous event. The figure once this event had run, less the figure once the previous event on this page had run.`,
   formula: "after − after the previous event",
   inputs: [
@@ -227,6 +229,7 @@ const ratioProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: FLUID_EVENT_NOTES.ratio,
   summary: `The position's ratio after this event. Its ${debtSym} debt over its ${colSym} collateral times the vault oracle's price at this block, the quantity Fluid's liquidation engine compares with the vault's risk lines.`,
   formula: "debt ÷ (collateral × oracle price)",
   inputs: [
@@ -523,6 +526,7 @@ export function fluidSheet({
         ? {
             kind: "chain-derived",
             pclass: "state",
+            words: FLUID_EVENT_NOTES.fall,
             summary: `Collateral can fall. How far the ${colSym} price in ${debtSym} can fall before the debt to collateral ratio after this event reaches the vault's liquidation threshold; one less the ratio over the threshold. The threshold is the vault's configuration as the page reads it at the latest block.`,
             formula: "1 − ratio ÷ liquidation threshold",
             inputs: [
@@ -584,6 +588,7 @@ export function fluidSheet({
                 info: {
                   kind: "chain-derived",
                   pclass: "state",
+                  words: FLUID_EVENT_NOTES.borrowable,
                   summary: `Still borrowable. The ${colSym} collateral after this event times the vault oracle's price at this block and the vault's collateral factor, less the ${debtSym} debt: what an operation could borrow before the vault refuses it. The collateral factor is the vault's configuration as the page reads it at the latest block.`,
                   formula: "collateral × oracle price × collateral factor − debt",
                   inputs: [

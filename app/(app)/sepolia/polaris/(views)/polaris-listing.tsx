@@ -28,6 +28,7 @@ import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { polarisPositionsTable } from "@/components/protocol/polaris/positions-table";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { countPolarisListing, fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
 import { polarisHolderStrip } from "@/lib/polaris/holder-strip";
@@ -149,86 +150,89 @@ export function PolarisListing({
   );
 
   return (
-    <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="Polaris positions"
-      noun="Positions"
-      countLine={polarisCountLine}
-      basePath={deployment.basePath}
-      defaults={POLARIS_LIST_DEFAULTS}
-      sortOptions={polarisSortOptions}
-      searchPlaceholder="Address, ENS, or position number (usdp:34)"
-      table={table}
-      hrefFor={(p) => polarisCdpHref(deployment, p)}
-      keyFor={polarisCdpKey}
-      strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>({
-        // The valuation is external state, so the Size panel's source line
-        // re-renders when the read lands. `u` is undefined when the driver
-        // builds the codec dims (server render included): no note then.
-        dimensions: (_f, u) => polarisListDimensions(marketOptions, polarisUsdSourceNote(u ?? null)),
-        useExternalState: () => usd,
-        itemsPerPage: POLARIS_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchPolarisListingPage(deployment, filters, page).then((r) => {
-            passedOn.current = r.passedOn;
-            if (r.usd) setUsd(r.usd);
-            return r;
-          }),
-        // A draft's total, one row asked, leaving `passedOn` to the applied page.
-        countDraft: (f) => countPolarisListing(deployment, f),
-      })}
-      onFilters={onFilters}
-      renderAbove={({ items, total, filters }) => {
-        // The strip is a statement about a WALLET, so it mounts only where the
-        // page IS that wallet's own set: the search names a holder, the status
-        // selection is the relaxed default the middle path gives a holder
-        // search, and no facet has narrowed the rows further. Tick a facet and
-        // the page becomes a subset of the wallet — the counts under it would
-        // then be counts of the subset, said as if they were the wallet's — so
-        // the band goes rather than misstate what it is about. It also needs
-        // the board read: without a price nothing here can be summed across
-        // the two markets, and a stale board is kept as no board at all. It
-        // waits for the deposits' and the loans' reads; a failed one leaves
-        // its kind unsaid.
-        const strip =
-          namesHolder(filters.q) &&
-          statusChoice(filters) === "all" &&
-          filters.market.length === 0 &&
-          filters.debt.length === 0 &&
-          filters.coll.length === 0 &&
-          filters.tx.length === 0 &&
-          markets &&
-          deposits !== undefined &&
-          loans !== undefined ? (
-            <HolderStrip
-              {...polarisHolderStrip(
-                deployment,
-                items,
-                total,
-                markets,
-                POLARIS_ITEMS_PER_PAGE,
-                passedOn.current,
-                (() => {
-                  const { ownerAddress, ownerEns } = parsePolarisSearch(filters.q);
-                  return ownerAddress ?? ownerEns;
-                })(),
-                {
-                  deposits: deposits === "failed" ? undefined : (deposits as HolderKindPage<PolarisDepositRow>),
-                  loans: loans === "failed" ? undefined : (loans as HolderKindPage<PolarisLoanRow>),
-                },
-              )}
-            />
-          ) : null;
-        return strip;
-      }}
-      renderBelow={() => <HolderKinds kinds={otherKinds} reads={reads} wallet={wallet} />}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="Polaris positions"
+        noun="Positions"
+        countLine={polarisCountLine}
+        basePath={deployment.basePath}
+        defaults={POLARIS_LIST_DEFAULTS}
+        sortOptions={polarisSortOptions}
+        searchPlaceholder="Address, ENS, or position number (usdp:34)"
+        table={table}
+        hrefFor={(p) => polarisCdpHref(deployment, p)}
+        keyFor={polarisCdpKey}
+        strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>({
+          // The valuation is external state, so the Size panel's source line
+          // re-renders when the read lands. `u` is undefined when the driver
+          // builds the codec dims (server render included): no note then.
+          dimensions: (_f, u) => polarisListDimensions(marketOptions, polarisUsdSourceNote(u ?? null)),
+          useExternalState: () => usd,
+          itemsPerPage: POLARIS_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) =>
+            fetchPolarisListingPage(deployment, filters, page).then((r) => {
+              passedOn.current = r.passedOn;
+              if (r.usd) setUsd(r.usd);
+              return r;
+            }),
+          // A draft's total, one row asked, leaving `passedOn` to the applied page.
+          countDraft: (f) => countPolarisListing(deployment, f),
+        })}
+        onFilters={onFilters}
+        renderAbove={({ items, total, filters }) => {
+          // The strip is a statement about a WALLET, so it mounts only where the
+          // page IS that wallet's own set: the search names a holder, the status
+          // selection is the relaxed default the middle path gives a holder
+          // search, and no facet has narrowed the rows further. Tick a facet and
+          // the page becomes a subset of the wallet — the counts under it would
+          // then be counts of the subset, said as if they were the wallet's — so
+          // the band goes rather than misstate what it is about. It also needs
+          // the board read: without a price nothing here can be summed across
+          // the two markets, and a stale board is kept as no board at all. It
+          // waits for the deposits' and the loans' reads; a failed one leaves
+          // its kind unsaid.
+          const strip =
+            namesHolder(filters.q) &&
+            statusChoice(filters) === "all" &&
+            filters.market.length === 0 &&
+            filters.debt.length === 0 &&
+            filters.coll.length === 0 &&
+            filters.tx.length === 0 &&
+            markets &&
+            deposits !== undefined &&
+            loans !== undefined ? (
+              <HolderStrip
+                {...polarisHolderStrip(
+                  deployment,
+                  items,
+                  total,
+                  markets,
+                  POLARIS_ITEMS_PER_PAGE,
+                  passedOn.current,
+                  (() => {
+                    const { ownerAddress, ownerEns } = parsePolarisSearch(filters.q);
+                    return ownerAddress ?? ownerEns;
+                  })(),
+                  {
+                    deposits: deposits === "failed" ? undefined : (deposits as HolderKindPage<PolarisDepositRow>),
+                    loans: loans === "failed" ? undefined : (loans as HolderKindPage<PolarisLoanRow>),
+                  },
+                )}
+              />
+            ) : null;
+          return strip;
+        }}
+        renderBelow={() => <HolderKinds kinds={otherKinds} reads={reads} wallet={wallet} />}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

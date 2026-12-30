@@ -16,6 +16,7 @@ import {
   POSITION_STATUS,
   transactionCount,
 } from "@/lib/shared/positions-table-words";
+import { FLUID_TABLE_NOTES } from "@/lib/fluid/receipt-notes";
 
 const held = (symbol: string | null, pool: [string, string] | null, exact: string, note?: string): HeldAsset[] =>
   fluidUnscaled(exact) || Number(exact) > 0
@@ -43,6 +44,7 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
   sides: [
     {
       label: CARD_VOCAB.collateral,
+      note: FLUID_TABLE_NOTES.collateral,
       word: "collateral",
       empty: "No collateral",
       held: (r) => supply(r, fluidHeldNow(r, "supply"), fluidNotReadSince(r)),
@@ -54,6 +56,7 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
     },
     {
       label: CARD_VOCAB.debt,
+      note: FLUID_TABLE_NOTES.debt,
       word: "debt",
       empty: "No debt",
       held: (r) => borrow(r, fluidHeldNow(r, "borrow"), fluidNotReadSince(r)),

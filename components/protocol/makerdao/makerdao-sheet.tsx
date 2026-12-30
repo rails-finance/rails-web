@@ -30,6 +30,7 @@ import {
   debtLastProv,
   dinkProv,
   eventInputs,
+  eventChangeProv,
   eventRatioProv,
   inkAfterProv,
   inkAtGiveProv,
@@ -52,7 +53,8 @@ import {
 import { priceText } from "@/lib/shared/shown-usd";
 import type { MakerIlkAt } from "@/lib/makerdao/chain-history-types";
 import type { BaseActivityEvent, MakerDAOContext } from "@/lib/shared/types/event-shape";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
+import { MAKER_EVENT_NOTES } from "@/lib/makerdao/receipt-notes";
 import { changeText } from "@/components/shared/change-swap-value";
 import {
   SHEET_WORDS,
@@ -109,19 +111,6 @@ const faceUsd = (sym: string, what: string, amount: number) =>
 /** A sheet cell from a receipt: its figure, signed where the amount is. */
 const usdCell = (r: { prov: Provenance; usd: number } | null, sign = 1) =>
   r ? { text: sheetUsd(sign < 0 ? -r.usd : r.usd), info: r.prov, cents: sign < 0 ? -r.usd : r.usd } : undefined;
-
-/** A figure's change over this event: the figure after less the figure before. */
-function changeProv(what: string, after: string, before: string): Provenance {
-  return {
-    kind: "derived",
-    summary: `${what}. The figure after this event less the figure just before it, at the OSM price of this block.`,
-    formula: "after − before",
-    inputs: [
-      { label: "after", value: after, kind: "derived" },
-      { label: "before", value: before, kind: "derived" },
-    ],
-  };
-}
 
 /** What an event's receipts name. */
 export const makerCoords = (event: BaseActivityEvent, ctx: MakerDAOContext): MakerCoords => ({
@@ -441,7 +430,7 @@ export function useMakerSheet(
           ratioAfter != null && ratioBefore != null
             ? {
                 text: changeText(ratioAfter - ratioBefore, pts),
-                info: changeProv(
+                info: eventChangeProv(
                   "Collateral ratio change over this event, in percentage points",
                   fmtRatio(ratioAfter),
                   fmtRatio(ratioBefore),
@@ -462,6 +451,9 @@ export function useMakerSheet(
                   liqAfterShown!.mat,
                   `${liqAfterShown!.ink} ${collSym}`,
                   priceText(liqAfter),
+                  undefined,
+                  undefined,
+                  MAKER_EVENT_NOTES.liquidationPrice,
                 ),
               }
             : { none: mat == null && owes ? "Minimum ratio not read at this block" : noDebt },
@@ -469,7 +461,12 @@ export function useMakerSheet(
           liqAfter != null && liqBefore != null
             ? {
                 text: changeText(liqAfter - liqBefore, usd2),
-                info: changeProv("Liquidation price change over this event", usd2(liqAfter), usd2(liqBefore)),
+                info: eventChangeProv(
+                  "Liquidation price change over this event",
+                  usd2(liqAfter),
+                  usd2(liqBefore),
+                  MAKER_EVENT_NOTES.change,
+                ),
               }
             : null,
       },
@@ -503,7 +500,7 @@ export function useMakerSheet(
           roomAfter != null && roomBefore != null
             ? {
                 text: changeText(roomAfter - roomBefore, (a) => `${fmtDai(a)} ${debtSym}`),
-                info: changeProv(
+                info: eventChangeProv(
                   `${debtSym} the collateral allows, change over this event`,
                   `${fmtDai(roomAfter)} ${debtSym}`,
                   `${fmtDai(roomBefore)} ${debtSym}`,
@@ -546,6 +543,7 @@ export function useMakerSheet(
                 info: {
                   kind: "chain",
                   pclass: "state",
+                  words: MAKER_EVENT_NOTES.minimumDebt,
                   summary: `The least ${debtSym} a ${ctx.ilk} vault may owe while it owes anything. The Vat's dust for the ilk, read by eth_call${atBlock(coords)}.`,
                   via: "Vat.ilks(ilk).dust at the event's block",
                   inputs: eventInputs(coords),

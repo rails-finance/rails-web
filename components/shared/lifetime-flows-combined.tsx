@@ -51,7 +51,7 @@ import { ReadAfterContext } from "@/components/shared/chart-after";
 import { isAt, sideAfter, type AfterSides } from "@/lib/shared/after-event";
 import { noneWords } from "@/lib/shared/after-totals";
 import { chartShows } from "@/lib/shared/place-line";
-import { FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
+import { FlowModelContext, FlowsAfterContext } from "@/components/shared/lifetime-flows-tip";
 import { Activity, ChartLine, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -124,6 +124,7 @@ import {
   lineUnitWords,
   shownNow,
   unitOf,
+  wordSide,
 } from "@/lib/shared/flows-timeline";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import {
@@ -168,6 +169,7 @@ import {
   nearestStop,
   type CombinedStop,
 } from "@/lib/shared/flows-combined";
+import { flowNotes, levelNote, priceNote, withNote } from "@/lib/shared/flow-notes";
 import { endStop, lastPointWords } from "@/lib/shared/flows-last-point";
 
 /** Tick hues: the side an event moved; a liquidation in the critical red; a
@@ -334,7 +336,7 @@ export function FlowPip({
 /** What a press on or beside a chart keeps for itself: links, buttons, fields
  *  and text to read. A mark on the bars is a button that scrubs. */
 const PRESS_OWN =
-  "a, button:not([data-flow-change-button]), input, select, textarea, p, [role=tooltip], [data-flow-price-tip], [data-price-heading], [data-flow-scale-label]";
+  "a, button:not([data-flow-change-button]), input, select, textarea, p, [role=tooltip], [data-flow-price-tip], [data-price-heading]";
 
 /** Keeps a drag from selecting the page's text, which Safari starts from
  *  unselectable ground too. A selection made before is let go, as a press on
@@ -625,8 +627,7 @@ function valueLineWords(model: FlowModel): string | undefined {
   if (model.words.valueLine) return model.words.valueLine;
   const u = model.sideUnits;
   if (!u) return undefined;
-  const lc = (w: string) => w.toLowerCase();
-  return `the ${lc(model.labels.collateral)} in ${u.collateral.symbol} and the ${lc(model.labels.debt)} in ${u.debt.symbol}, each on its own axis,`;
+  return `the ${viewWord(model.labels.collateral)} in ${u.collateral.symbol} and the ${viewWord(model.labels.debt)} in ${u.debt.symbol}, each on its own axis,`;
 }
 
 /** This position's Key, under the bars' how-to-read: provided by the panel,
@@ -1273,13 +1274,13 @@ export function CombinedFlows({
   const hues = useFlowHues();
   const barsHelp = useMemo(
     () =>
-      hues.debt.name === DEFAULT_HUES.debt.name
+      hues.debt.name === DEFAULT_HUES.debt.name && !model.secondHeld
         ? BARS_HELP
         : lifetimeFlowsBarsContent({
             collateral: { hue: hues.collateral.name, label: model.labels.collateral },
             debt: { hue: hues.debt.name, label: model.labels.debt },
           }),
-    [hues, model.labels],
+    [hues, model.labels, model.secondHeld],
   );
   const oldPrice = <OldPriceLabel note={readHead.isLive ? null : oldPriceAt(model, read.stop)} />;
   const bareHeadline = (side: "collateral" | "debt") => (
@@ -1473,9 +1474,16 @@ export function CombinedFlows({
         data-value-readout={side}
       >
         <Prov
+          className="block"
           info={
-            afterSides?.[side]?.prov ??
-            flowSegmentProv(st.bar[0], side, readWhen, readLive, model.daily, unit, (u) => formatFlowUsd(u, unit))
+            afterSides?.[side]
+              ? withNote(afterSides[side].prov, flowNotes(model).of(side).total("event"))
+              : withNote(
+                  flowSegmentProv(st.bar[0], wordSide(model, side), readWhen, readLive, model.daily, unit, (u) =>
+                    formatFlowUsd(u, unit),
+                  ),
+                  flowNotes(model).segment(st.bar[0], side, readWhen, readLive),
+                )
           }
         >
           <span className="sr-only">{model.labels[side]} </span>
@@ -1516,7 +1524,7 @@ export function CombinedFlows({
           data-anatomy="F4.3"
         >
           <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
-          At least this much {model.labels.debt.toLowerCase()}
+          At least this much {viewWord(model.labels.debt)}
         </p>
       )}
       {/* The same for a part of the collateral left out, on the days that leave one out. */}
@@ -2071,7 +2079,8 @@ export type LineScale = ReturnType<typeof flowLineScale>;
  *  press moves the cursor, a drag carries it (held by pointer capture off the
  *  chart until release), and hovering moves nothing. Where a press started
  *  tells a click or a tap (which freezes, where the page has `freeze`) from a
- *  drag (which scrubs). */
+ *  drag (which scrubs). A figure's tag keeps its click or tap, which opens its
+ *  receipt; a drag from it scrubs as one beside it does. */
 function StripSlider({
   stops,
   at,
@@ -2124,6 +2133,10 @@ function StripSlider({
   };
   const pressX = useRef<number | null>(null);
   const dragged = useRef(false);
+  /** The press began on a figure's tag, and has moved too far for a click. */
+  const onTag = useRef(false);
+  const strayed = useRef(false);
+  const pressY = useRef(0);
   const [grabbing, setGrabbing] = useState(false);
   // Fingers down: a second one is a pinch (the chart's zoom), which ends the
   // drag where it stands and freezes nothing.
@@ -2144,11 +2157,25 @@ function StripSlider({
     const t = setInterval(() => edgeStep.current(), 80);
     return () => clearInterval(t);
   }, [grabbing, edge]);
+  /** The press no longer moves the focus, so the arrow keys are given it. */
+  const focusSlider = (el: HTMLElement) => {
+    const slider = mirror ? el.closest("[data-pane-charts]")?.querySelector<HTMLElement>("[data-flow-strip]") : el;
+    if (!slider) return;
+    // A focus a press gave draws no ring until a key is used: a browser
+    // counts any focus given from code as the keyboard's.
+    slider.setAttribute("data-pressed", "");
+    slider.focus({ preventScroll: true });
+  };
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    // A finger's drag ends in no click, so each press starts from nothing.
+    onTag.current = false;
+    strayed.current = false;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // A press on the tip is the tip's (its asset list, its toggle, its
     // receipts), not the strip's.
-    if ((e.target as Element).closest?.("[data-flow-price-tip], [data-price-heading], [data-flow-scale-label]")) return;
+    const on = e.target as Element;
+    if (on.closest?.("[data-flow-price-tip], [data-price-heading]")) return;
+    onTag.current = on.closest?.("[data-flow-scale-label]") != null;
     if (e.pointerType === "touch") {
       fingers.current.add(e.pointerId);
       if (fingers.current.size > 1) {
@@ -2162,19 +2189,31 @@ function StripSlider({
     if (i == null) return;
     dragging.current = true;
     pressX.current = e.clientX;
+    pressY.current = e.clientY;
     dragged.current = false;
     if (hand === "read") return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    // Held by the tag until the press drags, so a click stays the tag's.
+    (onTag.current ? on : e.currentTarget).setPointerCapture?.(e.pointerId);
+    if (onTag.current) return;
     if (!freeze && !(hand && e.pointerType === "touch")) onPick(i);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!dragging.current || hand === "read") return;
+    if (!dragging.current) return;
+    // A finger tapping a small tag moves more than a pointer clicking it.
+    const slack = onTag.current ? (e.pointerType === "touch" ? 8 : 5) : freeze ? 5 : 0;
+    if (Math.hypot(e.clientX - (pressX.current ?? e.clientX), e.clientY - pressY.current) >= slack)
+      strayed.current = true;
+    if (hand === "read") return;
     if (hand && e.pointerType === "touch" && !dragged.current && Math.abs(e.clientX - (pressX.current ?? 0)) < 6)
       return;
     lastX.current = e.clientX;
     const i = nearest(e.clientX);
     if (i == null) return;
-    if (freeze && !dragged.current && Math.abs(e.clientX - (pressX.current ?? e.clientX)) < 5) return;
+    if (!dragged.current && Math.abs(e.clientX - (pressX.current ?? e.clientX)) < slack) return;
+    if (onTag.current && !dragged.current) {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      focusSlider(e.currentTarget);
+    }
     // The hand closes only once the press drags: at rest the strip shows a
     // crosshair (Miles, 1 Oct 2026).
     if (!dragged.current) setGrabbing(true);
@@ -2186,7 +2225,7 @@ function StripSlider({
     const wasPress = dragging.current && !dragged.current;
     dragging.current = false;
     setGrabbing(false);
-    if (!wasPress) return;
+    if (!wasPress || onTag.current) return;
     const i = nearest(e.clientX);
     if (i == null) return;
     if (freeze) freeze.onTap(i);
@@ -2247,20 +2286,25 @@ function StripSlider({
       className={`relative mt-0.5 ${grabbing ? "cursor-grabbing" : "cursor-crosshair"} ${hand ? "touch-pan-y" : "touch-none"} select-none rounded-md outline-none not-data-pressed:focus-visible:ring-2 focus-visible:ring-rb-400`}
       onMouseDown={(e) => {
         if (!holdSelection(e)) return;
-        // The press no longer moves the focus, so the arrow keys are given it.
-        const el = e.currentTarget;
-        const slider = mirror ? el.closest("[data-pane-charts]")?.querySelector<HTMLElement>("[data-flow-strip]") : el;
-        if (!slider) return;
-        // A focus a press gave draws no ring until a key is used: a browser
-        // counts any focus given from code as the keyboard's.
-        slider.setAttribute("data-pressed", "");
-        slider.focus({ preventScroll: true });
+        // A tag's figure keeps the focus its press gives, and Enter opens it again.
+        const figure = (e.target as Element).closest<HTMLElement>("[data-flow-scale-label] [data-prov-pickable]");
+        if (figure) figure.focus({ preventScroll: true });
+        else focusSlider(e.currentTarget);
       }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onCancel}
-      onLostPointerCapture={onCancel}
+      onLostPointerCapture={(e) => {
+        // A drag from a tag passes the pointer from the tag to the strip.
+        if (e.target === e.currentTarget) onCancel(e);
+      }}
+      onClickCapture={(e) => {
+        // The end of a drag from a tag is no click on it.
+        if (!onTag.current || !strayed.current || e.detail === 0) return;
+        e.stopPropagation();
+        e.preventDefault();
+      }}
       onKeyDownCapture={(e) => e.currentTarget.removeAttribute("data-pressed")}
       onBlur={(e) => e.currentTarget.removeAttribute("data-pressed")}
       onKeyDown={mirror ? undefined : onKey}
@@ -2375,6 +2419,7 @@ function bandProvOf(band: PriceBand, bv: BandPoint, dayWord: string): Provenance
   const here = bv[3] == null ? band.here.live : estimated && band.here.estimated ? band.here.estimated : band.here.read;
   return {
     ...(estimated ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "state" as const }),
+    words: band.note,
     summary: `${band.summary}. ${here
       .replace("{block}", bv[3]?.toLocaleString("en-US") ?? "")
       .replace("{day}", dayWord)}`,
@@ -2383,9 +2428,10 @@ function bandProvOf(band: PriceBand, bv: BandPoint, dayWord: string): Provenance
   };
 }
 
-function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Provenance {
+function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string, model: FlowModel | null): Provenance {
   return {
     kind: "derived",
+    words: levelNote(s, model),
     summary: levelReceiptText(s.level!, lv[2], dayWord),
     ...levelBasis(s.level!, lv[0]),
     ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
@@ -2399,6 +2445,8 @@ const scaleText = (s: FlowPriceSeries, v: number) => {
   return s.unitLabel && s.unitLabel !== "USD" ? text.replace(` ${s.unitLabel}`, "") : text;
 };
 
+/** A figure's tag on the chart's scale. The figure in it is a block, so the
+ *  whole tag takes the press that opens its receipt. */
 const SCALE_LABEL =
   "rounded-sm px-1 text-[11px] font-semibold leading-[18px] tabular-nums whitespace-nowrap text-white";
 
@@ -2414,6 +2462,7 @@ function PriceScaleLabel({
   gapDays: number;
   isLive: boolean;
 }) {
+  const model = useContext(FlowModelContext);
   const r = priceReadout(s, day, gapDays);
   if (!r) return null;
   const dayWord = isLive ? "today" : dayStamp(day * 86_400);
@@ -2427,7 +2476,11 @@ function PriceScaleLabel({
       data-anatomy="F19.2"
     >
       <Prov
-        info={s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)}
+        className="block"
+        info={withNote(
+          s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+          priceNote(s, r, model),
+        )}
         value={String(r.point[1])}
       >
         {scaleText(s, r.point[1])}
@@ -2438,6 +2491,7 @@ function PriceScaleLabel({
 
 /** The liquidation level at the cursor's day, a label on the price scale. */
 function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; isLive: boolean }) {
+  const model = useContext(FlowModelContext);
   const lv = s.level ? levelAt(s, day) : null;
   if (!lv) return null;
   return (
@@ -2449,7 +2503,11 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
       data-liq-value={lv[1]}
       data-anatomy="F19.3"
     >
-      <Prov info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400))} value={String(lv[1])}>
+      <Prov
+        className="block"
+        info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400), model)}
+        value={String(lv[1])}
+      >
         {scaleText(s, lv[1])}
       </Prov>
     </span>
@@ -2678,6 +2736,7 @@ export function PriceInWords({
   today: number | null;
   onPick: (key: string) => void;
 }) {
+  const model = useContext(FlowModelContext);
   const what = s.health ? viewWord(s.asset.symbol) : (s.name ?? `${s.asset.symbol} price`);
   const { day, why } = alone;
   const r = day == null ? null : priceReadout(s, day, 0);
@@ -2707,9 +2766,12 @@ export function PriceInWords({
           <>
             {isLive ? `Today's ${what} is ` : `On ${dayWord} the ${what} was `}
             <Prov
-              info={
-                s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)
-              }
+              info={withNote(
+                s.health
+                  ? healthProv(s, r, dayWord)
+                  : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+                priceNote(s, r, model),
+              )}
               value={String(r.point[1])}
             >
               {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}
@@ -2725,7 +2787,7 @@ export function PriceInWords({
         <p className="pt-1 leading-relaxed" data-liq-readout="">
           {limitWord}:{" "}
           {lv ? (
-            <Prov info={levelProvOf(s, lv, dayWord)} value={String(lv[1])}>
+            <Prov info={levelProvOf(s, lv, dayWord, model)} value={String(lv[1])}>
               {scaleText(s, lv[1])}
             </Prov>
           ) : bv && s.band ? (
@@ -2769,6 +2831,7 @@ function PriceFigures({
   /** The level's line, shown by the tip's triangle. */
   showLevel: boolean;
 }) {
+  const model = useContext(FlowModelContext);
   const r = priceReadout(s, day, gapDays);
   const dayWord = isLive ? "today" : dayStamp(day * 86_400);
   const lv = s.level ? levelAt(s, day) : null;
@@ -2779,11 +2842,12 @@ function PriceFigures({
   const bandPlace =
     !bv || !r ? null : r.point[1] < bv[2] ? "below" : r.point[1] <= bv[1] ? "inside" : s.band?.above ? "above" : null;
   const bandProv = bv && s.band ? bandProvOf(s.band, bv, dayWord) : null;
-  const levelProv = lv ? levelProvOf(s, lv, dayWord) : null;
+  const levelProv = lv ? levelProvOf(s, lv, dayWord, model) : null;
   const warnProv: Provenance | null =
     wv && s.warn
       ? {
           kind: "derived",
+          words: s.warn.note,
           summary: `${s.warn.summary}${
             s.warn.here
               ? ` ${(wv[2] == null ? s.warn.here.live : s.warn.here.read)
@@ -2811,9 +2875,10 @@ function PriceFigures({
           data-price-carried={r.carried ? r.ageDays : undefined}
         >
           <Prov
-            info={
-              s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)
-            }
+            info={withNote(
+              s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive),
+              priceNote(s, r, model),
+            )}
             value={String(r.point[1])}
           >
             {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}

@@ -66,7 +66,9 @@ test("a read of the opening that leaves its gap as it was is made once a press",
 
 test("where no step reads on, the last row held is the oldest and the opening is still further", opts, async () => {
   const { ctx, step } = await open({ reads: false });
-  for (const n of ["9 newest", "8", "7", "6 oldest"]) await step(-1, n);
+  // The list opens at 9.
+  for (const n of ["8", "7", "6 oldest"]) await step(-1, n);
+  assert.equal(await step(-1), "6 oldest");
   await ctx.close();
 });
 

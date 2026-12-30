@@ -18,7 +18,7 @@
 import { EventHeadChevron } from "@/components/shared/event-number-pill";
 import { EventCard } from "@/components/shared/event-card";
 import { EventCaptionContext } from "@/components/shared/mobile-spine";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { usdShown } from "@/lib/shared/usd-display";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -34,7 +34,15 @@ import {
   type FlowMoment,
   type MomentAsset,
 } from "@/lib/shared/flow-moment";
-import { unitOf, type FlowGrowth, type FlowModel, type FlowSegment, type FlowSide } from "@/lib/shared/flows-timeline";
+import {
+  unitOf,
+  wordSide,
+  type FlowGrowth,
+  type FlowModel,
+  type FlowSegment,
+  type FlowSide,
+} from "@/lib/shared/flows-timeline";
+import { FLOW_NOTES, flowNotes, oneToken, withNote } from "@/lib/shared/flow-notes";
 import { heldDayProv, withoutProv, withoutSentence } from "@/lib/shared/flows-timeline-provenance";
 import { centsOf, roundAway } from "@/lib/shared/shown-usd";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
@@ -105,7 +113,7 @@ const INDEX_CLAIM: Record<FlowGrowth["basis"], string> = {
   "aave-rows":
     "The index runs in a straight line between the two rows around the day, so this is the Pool's balance to within how the reserve's rate moved between them.",
   "polaris-rows":
-    "The line runs straight between the two rows around the day, so this is the CDP's entire figure to within how the rate and the PSM's mints and redemptions moved between them.",
+    "The line runs straight between the two rows around the day, so this is the CDP's entire figure to within the rate changes and peg stability module (PSM) swaps between them.",
 };
 /** Where a basis grows a balance by more than interest (a Polaris CDP: the
  *  interest, stability gains, reward pETH and PSM shares its next row writes
@@ -187,6 +195,12 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
   );
   const words = model.words.moment;
 
+  const heldWord = (side: FlowSide) => (wordSide(model, side) === "collateral" ? "Held" : "Owed");
+
+  const notes = flowNotes(model);
+  /** Whether the side holds one asset, whose figures are the side's. */
+  const oneAsset = (side: FlowSide) => moment.sides[side].assets.length === 1;
+
   // ── Receipts ──────────────────────────────────────────────────────────
   const indexInputs = (side: FlowSide, a: MomentAsset, g: FlowGrowth) => {
     const name = INDEX_NAME[g.basis][side];
@@ -217,7 +231,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     a.grown
       ? {
           kind: "chain-derived",
-          summary: `${a.symbol} ${side === "collateral" ? "held" : "owed"} at ${when}. The balance the last event recorded on ${dayStamp(a.grown.recordedDay * DAY_S)}, grown by ${ACCRUAL[a.grown.basis]?.by ?? "the interest"} since: ${INDEX_OWNER[a.grown.basis]} ${INDEX_NAME[a.grown.basis][side]} at the close of ${date} over its value at that event. ${INDEX_CLAIM[a.grown.basis]}`,
+          summary: `${a.symbol} ${heldWord(side).toLowerCase()} at ${when}. The balance the last event recorded on ${dayStamp(a.grown.recordedDay * DAY_S)}, grown by ${ACCRUAL[a.grown.basis]?.by ?? "the interest"} since: ${INDEX_OWNER[a.grown.basis]} ${INDEX_NAME[a.grown.basis][side]} at the close of ${date} over its value at that event. ${INDEX_CLAIM[a.grown.basis]}`,
           formula: "recorded balance × index at the close ÷ index at the event",
           inputs: indexInputs(side, a, a.grown),
         }
@@ -256,7 +270,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
             }
           : {
               kind: "chain",
-              summary: `${a.symbol} ${side === "collateral" ? "held" : "owed"} at ${when}. The balance the position's last event recorded on ${lastStamp}. No event changed it by then.`,
+              summary: `${a.symbol} ${heldWord(side).toLowerCase()} at ${when}. The balance the position's last event recorded on ${lastStamp}. No event changed it by then.`,
               inputs: [
                 { label: "recorded balance", value: `${fmtPositionAmount(a.recorded)} ${a.symbol}`, kind: "chain" },
               ],
@@ -265,7 +279,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     const g = a.grown as FlowGrowth;
     return {
       kind: "chain-derived",
-      summary: `${a.symbol} ${ACCRUAL[g.basis]?.what ?? `interest ${side === "collateral" ? "earned" : "owed"}`} to ${when}. From the event on ${dayStamp(g.recordedDay * DAY_S)}: the balance grown by ${INDEX_OWNER[g.basis]} ${INDEX_NAME[g.basis][side]}, less the balance that event recorded.`,
+      summary: `${a.symbol} ${ACCRUAL[g.basis]?.what ?? `interest ${wordSide(model, side) === "collateral" ? "earned" : "owed"}`} to ${when}. From the event on ${dayStamp(g.recordedDay * DAY_S)}: the balance grown by ${INDEX_OWNER[g.basis]} ${INDEX_NAME[g.basis][side]}, less the balance that event recorded.`,
       formula: "recorded × (index at the close ÷ index at the event − 1)",
       inputs: indexInputs(side, a, g),
     };
@@ -307,10 +321,10 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
   /** An asset's USD at the close: its balance × the day's price as shown,
    *  the price named with its day and block. */
   const usdProv = (side: FlowSide, a: MomentAsset): Provenance =>
-    heldDayProv(`${a.symbol} ${side === "collateral" ? "held" : "owed"}`, when, [a.row]);
+    heldDayProv(`${a.symbol} ${heldWord(side).toLowerCase()}`, when, [a.row]);
   const heldSeg = (side: FlowSide): FlowSegment => ({
     key: `${side}-held`,
-    label: side === "collateral" ? "Held" : "Owed",
+    label: heldWord(side),
     fill: "held",
     width: moment.sides[side].held,
     value: moment.sides[side].held,
@@ -358,7 +372,6 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     }
     return Math.max(0, ...Object.values(sums).map((v) => Math.abs(v)));
   };
-  const heldWord = (side: FlowSide) => (side === "collateral" ? "Held" : "Owed");
   /** The interest since the last event, in tokens: the index's growth, or on
    *  a side counted at its face the interest its rate built. */
   const interestOf = (side: FlowSide, a: MomentAsset): number | null =>
@@ -370,13 +383,13 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
   const sinceDay = (a: MomentAsset) => a.grown?.recordedDay ?? moment.lastDay;
   const heldProv = (side: FlowSide, a: MomentAsset): Provenance => ({
     kind: "chain",
-    summary: `${a.symbol} ${side === "collateral" ? "held" : "owed"}. As the position's last event left it on ${dayStamp(sinceDay(a) * DAY_S)}.`,
+    summary: `${a.symbol} ${heldWord(side).toLowerCase()}. As the position's last event left it on ${dayStamp(sinceDay(a) * DAY_S)}.`,
     inputs: [{ label: "recorded balance", value: `${fmtPositionAmount(a.recorded)} ${a.symbol}`, kind: "chain" }],
   });
   const heldUsdProv = (side: FlowSide, a: MomentAsset): Provenance =>
     a.interestUsd == null
       ? usdProv(side, a)
-      : heldDayProv(`${a.symbol} ${side === "collateral" ? "held" : "owed"} as its last event left it`, when, [
+      : heldDayProv(`${a.symbol} ${heldWord(side).toLowerCase()} as its last event left it`, when, [
           { ...a.row, amount: a.recorded, grown: undefined },
         ]);
   const faceInterestProv = (a: MomentAsset): Provenance =>
@@ -466,12 +479,19 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
       tokens: { before: null, after: fmtTokens(totalUnits / scale, decimals), units: totalUnits },
       usd: dollars != null ? { before: null, after: wholeUsd(dollars, unitOf(model, side)), dollars } : null,
     };
+    const n = notes.of(side);
+    const one = oneAsset(side) ? (x: ReceiptNote) => x : oneToken;
     const provs: LedgerProvs = {
       token: (r) =>
-        r.role === "interest" ? (a.grown ? interestProv(side, a) : faceInterestProv(a)) : heldProv(side, a),
-      usd: (r) => (r.role === "interest" ? interestUsdProv(side, a) : heldUsdProv(side, a)),
-      totalTokens: tokensProv(side, a),
-      totalUsd: a.usd != null ? usdProv(side, a) : undefined,
+        r.role === "interest"
+          ? withNote(a.grown ? interestProv(side, a) : faceInterestProv(a), FLOW_NOTES.grew)
+          : withNote(heldProv(side, a), one(n.last)),
+      usd: (r) =>
+        r.role === "interest"
+          ? withNote(interestUsdProv(side, a), FLOW_NOTES.grewUsd)
+          : withNote(heldUsdProv(side, a), one(a.interestUsd == null ? n.total("day") : n.lastUsd)),
+      totalTokens: withNote(tokensProv(side, a), one(interest != null ? n.day : n.dayKept)),
+      totalUsd: a.usd != null ? withNote(usdProv(side, a), one(n.total("day"))) : undefined,
     };
     return { ledger, provs };
   };
@@ -503,9 +523,12 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
     const summed = s.assets.map((a) => a.row).filter((r) => !r.without);
     const without = momentWithout(s);
     const dayProv = usd != null && summed.length > 0 ? heldDayProv(model.labels[side], when, summed) : null;
-    const totalProv = dayProv
-      ? { ...dayProv, summary: `${dayProv.summary}${without.length ? withoutSentence(without) : ""}` }
-      : momentHeldProv(model, moment, side, when);
+    const totalProv = withNote(
+      dayProv
+        ? { ...dayProv, summary: `${dayProv.summary}${without.length ? withoutSentence(without) : ""}` }
+        : momentHeldProv(model, moment, side, when),
+      s.unread ? FLOW_NOTES.noFigure : notes.of(side).total("day"),
+    );
     const carry: SheetSide["carry"] = built.map(({ a, ledger: l, provs }) => {
       const held = l.rows.find((r) => r.role === "flow");
       const interest = l.rows.find((r) => r.role === "interest");
@@ -530,7 +553,12 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
               ? // At a $1 face the dollars are the tokens: whole dollars under the amount's receipt, or in a unit
                 // the grains under the total's receipt (on a side of several assets, that asset's).
                 unit
-                ? usdFig(multi ? momentHeldProv(model, moment, side, when, a) : totalProv, momentFaceUnits(a, unit))
+                ? usdFig(
+                    multi
+                      ? withNote(momentHeldProv(model, moment, side, when, a), oneToken(notes.of(side).total("day")))
+                      : totalProv,
+                    momentFaceUnits(a, unit),
+                  )
                 : {
                     text: wholeUsd(centsOf(a.tokens)),
                     info: provs.totalTokens,
@@ -538,7 +566,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
                     symbol: a.symbol,
                   }
               : a.row.without
-                ? { text: NO_FIGURE, info: withoutProv(a.row, when) }
+                ? { text: NO_FIGURE, info: withNote(withoutProv(a.row, when), FLOW_NOTES.tooSmall) }
                 : undefined,
         sub: interest
           ? [
@@ -612,7 +640,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
    *  recorded them all, or since each one's own. */
   const grownWords = (side: FlowSide): string => {
     const days = new Set(moment.sides[side].assets.map((a) => a.grown?.recordedDay ?? null));
-    const verb = side === "collateral" ? "earned" : "owed";
+    const verb = wordSide(model, side) === "collateral" ? "earned" : "owed";
     const one = days.size === 1 ? [...days][0] : null;
     const g = moment.sides[side].assets.find((a) => a.grown)?.grown;
     if (g && ACCRUAL[g.basis])
@@ -652,7 +680,7 @@ function useMomentParts({ moment, model, prev, next, today, flash }: FlowMomentP
           const g = sides.flatMap((s) => moment.sides[s].assets).find((a) => a.grown)?.grown;
           if (!g) return null;
           return g.basis === "polaris-rows"
-            ? " Each side runs in a straight line from what the CDP's last event stated to what its next event wrote in before the holder's act: the interest, stability gains, reward pETH and PSM shares that built up between them (after the last event, to the live read's entire figures)."
+            ? " Each side runs in a straight line from what the CDP's last event stated to what its next event wrote in before the holder's act: the interest, stability gains, reward pETH and peg stability module (PSM) shares that built up between them (after the last event, to the live read's entire figures)."
             : g.basis === "aave-rows"
               ? " Each balance is grown by the interest since its last event: the balance that event recorded × the reserve's index at the close of the day ÷ its index at that event. The index runs in a straight line between the account's rows, so this is the Pool's balance to within how the rate moved between them."
               : g.basis === "ctoken-rows" || g.basis === "dolomite-rows"

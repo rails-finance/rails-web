@@ -25,6 +25,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
+import type { FlowNouns } from "./flow-notes";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { NEAR_DAYS, smallWithout } from "@/lib/shared/near-price";
 import type { LineSpan } from "@/lib/shared/sum-receipt";
@@ -57,6 +58,9 @@ export interface FlowBucket {
    *  (interest, a fee by time). Stated where `event` is empty; else a
    *  movement. */
   flow?: "movement" | "interest";
+  /** The line builds between the position's events, on a line the bars count
+   *  as a movement: its receipt says so. */
+  builds?: true;
   side: FlowSide;
   dir: "in" | "out";
   /** Outflows: the hatch. Default "exit". */
@@ -535,6 +539,25 @@ export interface FlowDayRow {
 export interface FlowUnit {
   symbol: string;
   scale: number;
+  /** The side holds and moves this token alone, one for one: its receipts
+   *  name no price (`FlowModel.alone`). */
+  alone?: true;
+}
+
+/** A unit whose side holds and moves no other token, each worth one of it. */
+function aloneUnit(
+  unit: FlowUnit | undefined,
+  held: readonly FlowAssetHeld[],
+  moved: readonly (string | null | undefined)[],
+): FlowUnit | null {
+  if (!unit) return null;
+  const rows = held.filter((h) => (h.amount ?? 0) > 0);
+  const one = 10 ** unit.scale;
+  return rows.length + moved.length > 0 &&
+    moved.every((x) => x === unit.symbol) &&
+    rows.every((h) => h.symbol === unit.symbol && Math.abs(h.usd / one / h.amount! - 1) < 1e-6)
+    ? { ...unit, alone: true }
+    : null;
 }
 
 type LastFrom = "event" | "estimated";
@@ -665,6 +688,8 @@ export interface FlowTimeline {
 /** Per-timeline words for the scrubber. Every field is optional and defaults
  *  to the words every lending family reads. */
 export interface FlowWords {
+  /** What the receipts' sentences call the position and its sides. */
+  nouns?: Partial<FlowNouns>;
   /** The solid segment of the supplied side ("Still supplied"). */
   held?: string;
   /** The date label at the last stop ("At the latest block's price"). */
@@ -685,6 +710,9 @@ export interface FlowWords {
   /** What each side's balancing item holds, the clause the segment panel
    *  and the receipt close its basis line with. */
   restNote?: Partial<Record<FlowSide, string>>;
+  /** Sides whose balancing item is tokens that moved, with no event of the
+   *  position's that says so: its receipt names no price. */
+  restMoves?: Partial<Record<FlowSide, true>>;
   /** The panel's basis line for a side, where it is not "Each flow is
    *  valued at the price on its own day." */
   basis?: Partial<Record<FlowSide, string>>;
@@ -804,6 +832,8 @@ export interface FlowModel {
    *  (`FlowTimeline.sideUnits`), and each bar's axis. */
   sideUnits?: Record<FlowSide, FlowUnit>;
   sideAxes?: Record<FlowSide, { max: number; ticks: number[] }>;
+  /** The unit of each side that holds and moves that token alone. */
+  alone?: Partial<Record<FlowSide, FlowUnit>>;
   secondHeld?: true;
   buckets: FlowBucket[];
   /** One per active day, ascending. */
@@ -932,6 +962,8 @@ export interface FlowSegment {
   signed?: boolean;
   /** A balancing item: what it holds, for the basis line and its receipt. */
   note?: string;
+  /** A balancing item of tokens that moved (`FlowWords.restMoves`). */
+  moves?: true;
   /** The basis line's opening sentence for the side, and (on the held
    *  segment) how the held figure is valued between events. */
   basis?: string;
@@ -1702,6 +1734,16 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     sidePeak.collateral = Math.max(sidePeak.collateral, coll);
     sidePeak.debt = Math.max(sidePeak.debt, owed);
   }
+  const alone: Partial<Record<FlowSide, FlowUnit>> = {};
+  for (const side of ["collateral", "debt"] as const) {
+    const keys = new Set(t.buckets.filter((b) => b.side === side).map((b) => b.key));
+    const unit = aloneUnit(
+      t.sideUnits?.[side] ?? t.unit,
+      [...heldAt.flat(), ...liveHeld].filter((h) => h.side === side),
+      days.flatMap((d) => (d.legs ?? []).filter((l) => keys.has(l.bucket)).map((l) => l.symbol)),
+    );
+    if (unit) alone[side] = unit;
+  }
   // An exact inflow can exceed its bar where a price fell; the drill-down
   // strip clamps to the bar, so the axis follows the bars alone.
   return {
@@ -1714,6 +1756,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
           sideAxes: { collateral: axisFor(sidePeak.collateral), debt: axisFor(sidePeak.debt) },
         }
       : {}),
+    ...(alone.collateral || alone.debt ? { alone } : {}),
     ...(t.secondHeld ? { secondHeld: true as const } : {}),
     buckets: t.buckets,
     rows,
@@ -1954,6 +1997,11 @@ function liveFromRows(
   };
 }
 
+/** The side a figure's words follow: a second side that is held (`secondHeld`)
+ *  is "held", as the first is, and never "owed". */
+export const wordSide = (m: { secondHeld?: true } | null | undefined, side: FlowSide): FlowSide =>
+  m?.secondHeld ? "collateral" : side;
+
 /** Whether anything is held or owed after the last day's events, collateral
  *  its figure stands without included. */
 export function holdsAtEnd(m: FlowModel): boolean {
@@ -2015,7 +2063,7 @@ function rowAt(m: FlowModel, stop: number): number {
 function sourcesFor(
   exact: FlowSegment[],
   total: number,
-  balancing: { key: string; label: string; value: number; signed?: boolean; note?: string; basis?: string },
+  balancing: Pick<FlowSegment, "key" | "label" | "value" | "signed" | "note" | "moves" | "basis">,
 ): FlowSegment[] {
   let left = Math.max(0, total);
   const out: FlowSegment[] = [];
@@ -2263,7 +2311,7 @@ function sideState(
   const bar: FlowSegment[] = [
     {
       key: `${side}-held`,
-      label: side === "collateral" ? (m.words.held ?? "Still supplied") : "Still owed",
+      label: side === "collateral" ? (m.words.held ?? "Still supplied") : m.secondHeld ? "Held" : "Still owed",
       fill: "held",
       // An asset held with no price: the track stays empty beside the "—".
       width: held?.unpriced.length ? 0 : heldNow,
@@ -2328,6 +2376,7 @@ function sideState(
   const named = m.words.restBySide?.[side];
   const words = {
     ...(m.words.restNote?.[side] ? { note: m.words.restNote[side] } : {}),
+    ...(m.words.restMoves?.[side] ? { moves: true as const } : {}),
     ...(m.words.basis?.[side] ? { basis: m.words.basis[side] } : {}),
   };
   const balancing = oneRest
@@ -2743,8 +2792,8 @@ export function spokenUsd(v: number, unit?: FlowUnit): string {
 export const lineUnitWords = (m: Pick<FlowModel, "unit" | "sideUnits"> | null | undefined): string =>
   m?.sideUnits ? `${m.sideUnits.collateral.symbol} and ${m.sideUnits.debt.symbol}` : (m?.unit?.symbol ?? "USD");
 
-export const unitOf = (m: Pick<FlowModel, "unit" | "sideUnits">, side: FlowSide): FlowUnit | undefined =>
-  m.sideUnits?.[side] ?? m.unit;
+export const unitOf = (m: Pick<FlowModel, "unit" | "sideUnits" | "alone">, side: FlowSide): FlowUnit | undefined =>
+  m.alone?.[side] ?? m.sideUnits?.[side] ?? m.unit;
 
 /** A side's bar axis: its own where the sides have no common unit, else the
  *  shared one. */

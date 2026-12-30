@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
+import { globSync, readFileSync } from "node:fs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOT = pathToFileURL(REPO + "/").href;
@@ -118,6 +119,34 @@ test("a wait of hours stands as the answer, asked once", async () => {
     return new Response("{}", { status: 429, headers: { "Retry-After": "30000" } });
   });
   assert.deepEqual([res.status, asks], [429, 1]);
+});
+
+test("a wait or a server's fault never arrives as a refusal of the group", async (t) => {
+  const answers = [
+    [Response.json({ error: "Too many" }, { status: 429, headers: { "Retry-After": "7" } }), "ReadLater"],
+    [Response.json({ error: "Too many" }, { status: 429 }), "Error"],
+    [Response.json({ error: "read_ceiling" }, { status: 503, headers: { "Retry-After": "7200" } }), "ReadLater"],
+    [new Response("", { status: 502 }), "Error"],
+    [Response.json({ code: "UNKNOWN_FOLDER", message: "No such group." }, { status: 404 }), "FolderRefusal"],
+  ];
+  for (const [from, name] of answers) {
+    const { status, body, headers } = await folderRefusal(from);
+    t.mock.method(globalThis, "fetch", async () => Response.json(body, { status, headers }));
+    const asking = { tries: 1 };
+    await assert.rejects(fetchTimelineFolderMembers({ path: "/x", params: {}, folder: "f", asking }), (e) => {
+      assert.equal(e.name, name, `${status}`);
+      if (status === 503) assert.equal(e.long, true);
+      return true;
+    });
+  }
+});
+
+test("each Ethereum route of a group's members passes a refusal on the one way", () => {
+  const routes = globSync("app/api/**/timeline/folder/route.ts").filter(
+    (f) => !/^app\/api\/(chain|basedollar)\//.test(f),
+  );
+  assert.ok(routes.length >= 9, `${routes.length} routes`);
+  for (const f of routes) assert.match(readFileSync(f, "utf8"), /folderRefusal\(response\)/, f);
 });
 
 test("a refused cursor keeps its code, and the reader is not shown the server's word for it", async (t) => {

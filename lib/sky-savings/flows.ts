@@ -170,6 +170,7 @@ export function skyFlowTimeline(
     // is the PSM rate: Sky runs no USDS price feed.
     labels: { collateral: "Balance", debt: "Debt" },
     words: {
+      nouns: { position: "wallet", first: "balance" },
       held: "Still saved",
       valueLine: "the balance's value in USD",
       live: `At block ${asOf.block.toLocaleString("en-US")}`,

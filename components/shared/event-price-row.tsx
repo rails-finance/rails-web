@@ -11,6 +11,7 @@ import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import type { ChainId } from "@/lib/shared/chains";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
+import { SHELL_NOTES } from "@/lib/shared/shell-notes";
 import { gasWorking } from "@/lib/shared/gas-working";
 import type { ReactNode } from "react";
 import { Fuel } from "lucide-react";
@@ -49,6 +50,7 @@ export function gasReceipt(gas: EventGas, chainId?: ChainId): Provenance {
   const run = gas.run != null && gas.run > 1;
   const info: Provenance = {
     kind: "chain-derived",
+    words: run ? SHELL_NOTES.gasOfRun : SHELL_NOTES.gas,
     pclass: "emitted",
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`

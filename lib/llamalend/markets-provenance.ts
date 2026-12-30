@@ -34,6 +34,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { LLAMALEND_ADDRESSES, SECONDS_PER_YEAR } from "@/lib/llamalend/asset-catalog";
+import { LLAMALEND_MARKET_NOTES } from "@/lib/llamalend/receipt-notes";
 
 const LANE = "live LlamaLend reads (/llamalend/markets)";
 
@@ -59,6 +60,8 @@ export interface LlamalendMarketCoords {
   /** What the utilisation is OF — a mint market meters against a crvUSD debt
    *  ceiling, a lend/V2 market against lender-funded liquidity. */
   utilisationBasis?: "lender deposits" | "crvUSD debt ceiling" | null;
+  /** The market's reads as the receipts' rows state them. */
+  amounts?: Readonly<Partial<Record<"debt" | "available" | "ceiling" | "utilisation" | "minRate" | "maxRate", string>>>;
 }
 
 /** A builder's receipt, stamped with the rails-server read its coordinates
@@ -104,6 +107,7 @@ export const llamaDebtProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("Controller.total_debt", c),
+    words: LLAMALEND_MARKET_NOTES.debt,
     summary: c.borrowedIsCrvusd
       ? `${pair(c)} debt — the market's own \`total_debt\`${atBlock(c)}, in crvUSD. crvUSD is $-pegged, so this reads as dollars taken AT PAR (~$1, the market's own denomination) — not an oracle conversion. Interest is already in the slot; this is what the Controller records as borrowed.`
       : `${pair(c)} debt — the market's own \`total_debt\`${atBlock(c)}, in ${c.borrowedSymbol ?? "the borrowed token"}, its own borrowed token. No dollar is asserted: this market does not borrow crvUSD, so the figure stays in its own unit. Interest is already in the slot, read straight from the Controller.`,
@@ -122,6 +126,7 @@ export const llamaAmplificationProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("AMM.A", c),
+    words: LLAMALEND_MARKET_NOTES.amplification,
     summary: `${pair(c)} amplification A — the market AMM's own \`A()\`${atBlock(c)}: band density, how many bands the LLAMMA packs per price doubling and so how GRADUAL soft-liquidation is. Immutable per market (10…500 on the live roster), read straight from the AMM.`,
     contract: ammContract(c),
     via: `${LANE} · AMM.A() @ head`,
@@ -141,6 +146,7 @@ export const llamaDiscountProv = stamped((which: "loan" | "liquidation", c: Llam
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute(`Controller.${method}`, c),
+    words: which === "loan" ? LLAMALEND_MARKET_NOTES.loanDiscount : LLAMALEND_MARKET_NOTES.liquidationDiscount,
     summary: `${pair(c)} ${which} discount — the market's own \`${method}\`${atBlock(c)} (1e18 fraction): ${gloss}. A governance-set slot, read straight from the Controller.`,
     contract: controllerContract(c),
     via: `${LANE} · Controller.${method} @ head`,
@@ -156,6 +162,7 @@ export const llamaBorrowRateProv = stamped(
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.borrowRate,
     summary: `${pair(c)} borrow APR — the market's OWN monetary policy \`rate\`${atBlock(c)} (a per-second rate at 1e18) annualized by simple multiplication (× ${SECONDS_PER_YEAR.toLocaleString("en-US")} seconds/year, the same reading Curve's own UI leads with). Lend-market policies take the controller as argument, mint-market policies take none — whichever the policy answers. The rate the contract itself applies this block.`,
     contract: policyContract(c),
     via: `${LANE} · monetary_policy.rate() × seconds/year @ head`,
@@ -171,6 +178,7 @@ export const llamaOpenLoansProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("Controller.n_loans", c),
+    words: LLAMALEND_MARKET_NOTES.loans,
     summary: `${pair(c)} open loans — the market's own \`n_loans\`${atBlock(c)}: how many positions the Controller currently carries. A live counter slot, read straight.`,
     contract: controllerContract(c),
     via: `${LANE} · Controller.n_loans @ head`,
@@ -186,6 +194,7 @@ export const llamaUtilisationProv = stamped((c: LlamalendMarketCoords): Provenan
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: ceiling ? LLAMALEND_MARKET_NOTES.utilisationOfCeiling : LLAMALEND_MARKET_NOTES.utilisation,
     summary: ceiling
       ? `${pair(c)} utilisation — the market's \`total_debt\` ÷ the crvUSD ControllerFactory's own \`debt_ceiling(controller)\`${atBlock(c)}. A mint market borrows against a governance debt ceiling, not lender deposits, so THAT is the denominator — stated, never blended with a lend market's.`
       : `${pair(c)} utilisation — the market's \`total_debt\` ÷ (debt + the borrowed token still sitting on the Controller)${atBlock(c)}: the share of lender-funded liquidity that is borrowed. Both legs live reads; the available leg is the borrowed token's own \`balanceOf(controller)\`.`,
@@ -198,6 +207,7 @@ export const llamaUtilisationProv = stamped((c: LlamalendMarketCoords): Provenan
       ? [
           {
             label: "debt",
+            value: c.amounts?.debt,
             kind: "chain",
             pclass: "state",
             note: "Controller.total_debt @ head",
@@ -205,6 +215,7 @@ export const llamaUtilisationProv = stamped((c: LlamalendMarketCoords): Provenan
           },
           {
             label: "debt ceiling",
+            value: c.amounts?.ceiling,
             kind: "chain",
             pclass: "state",
             note: "ControllerFactory.debt_ceiling(controller) @ head",
@@ -214,6 +225,7 @@ export const llamaUtilisationProv = stamped((c: LlamalendMarketCoords): Provenan
       : [
           {
             label: "debt",
+            value: c.amounts?.debt,
             kind: "chain",
             pclass: "state",
             note: "Controller.total_debt @ head",
@@ -221,6 +233,7 @@ export const llamaUtilisationProv = stamped((c: LlamalendMarketCoords): Provenan
           },
           {
             label: "available liquidity",
+            value: c.amounts?.available,
             kind: "chain",
             pclass: "state",
             note: "borrowedToken.balanceOf(controller) @ head",
@@ -239,6 +252,7 @@ export const llamaPriceOracleProv = stamped(
     pclass: "oracle",
     source: { block: c.blockNumber },
     verify: recompute("AMM.price_oracle", c),
+    words: LLAMALEND_MARKET_NOTES.oraclePrice,
     summary: `${pair(c)} oracle price — the market AMM's own \`price_oracle()\`${atBlock(c)} (1e18): the collateral priced in the borrowed token, the price the LLAMMA itself converts collateral against inside its bands. Read straight from the AMM${c.borrowedIsCrvusd ? "; the borrowed token is crvUSD (~$1), so this reads as dollars at par" : `, in ${c.borrowedSymbol ?? "the borrowed token"} — no dollar asserted`}.`,
     contract: ammContract(c),
     via: `${LANE} · AMM.price_oracle() @ head`,
@@ -253,9 +267,10 @@ export const llamaSummaryLoansProv = stamped(
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.loansInAll,
     summary: `Open loans across the roster — Σ over every listed market of its own \`n_loans\`${atBlock(c)}. Each leg a live Controller counter read; the sum is ours.`,
     via: `${LANE} · Σ Controller.n_loans over the roster @ head`,
-    formula: "Σ n_loans over the roster",
+    rule: "the open loans of each market, added up",
   }),
 );
 
@@ -266,9 +281,10 @@ export const llamaSummaryDebtProv = stamped(
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.debtInAll,
     summary: `Borrowed on the crvUSD markets — Σ \`total_debt\` over ONLY the markets whose borrowed token is crvUSD${atBlock(c)}. crvUSD is $-pegged, so the sum reads as dollars at par (~$1 the unit); the markets that borrow WETH / tBTC / ynETH / CRV are excluded, never converted. Each leg a live Controller read; the sum is ours.`,
     via: `${LANE} · Σ Controller.total_debt over the crvUSD markets @ head`,
-    formula: "Σ total_debt over the crvUSD markets",
+    rule: "the debt of each market that lends crvUSD, added up",
   }),
 );
 
@@ -281,6 +297,7 @@ export const llamaMarketIdentityProv = stamped(
     kind: "chain",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.market,
     summary: `${pair(c)} — one isolated LlamaLend market, keyed by its Controller. Its AMM (LLAMMA) holds the collateral in bands; its monetary policy sets the rate. Listed by its factory's own roster${atBlock(c)}.`,
     contract: controllerContract(c),
     via: `${LANE} · factory roster → Controller.amm(), Controller.monetary_policy() @ head`,
@@ -298,9 +315,10 @@ export const llamaGroupDebtProv = stamped(
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.debtInGroup,
     summary: `Borrowed on the ${group} markets — Σ \`total_debt\` over the group's markets${atBlock(c)}, every one lending crvUSD, so the sum is in crvUSD. Each leg a live Controller read; the sum is ours.`,
     via: `${LANE} · Σ Controller.total_debt over the group @ head`,
-    formula: "Σ total_debt over the group",
+    rule: "the debt of each market in the group, added up",
   }),
 );
 
@@ -310,9 +328,10 @@ export const llamaGroupLoansProv = stamped(
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.loansInGroup,
     summary: `Open loans on the ${group} markets — Σ \`n_loans\` over the group's markets${atBlock(c)}.`,
     via: `${LANE} · Σ Controller.n_loans over the group @ head`,
-    formula: "Σ n_loans over the group",
+    rule: "the open loans of each market in the group, added up",
   }),
 );
 
@@ -323,6 +342,7 @@ export const llamaAvailableProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("borrowedToken.balanceOf(controller)", c),
+    words: LLAMALEND_MARKET_NOTES.available,
     summary: `${pair(c)} available — the borrowed token's own \`balanceOf(controller)\`${atBlock(c)}: what a new loan can draw. ${c.utilisationBasis === "crvUSD debt ceiling" ? "On a mint market the factory mints crvUSD onto the Controller up to the debt ceiling, so this is the room left under it." : "On a lend market it is the lenders' deposits not lent."}`,
     contract: controllerContract(c),
     via: `${LANE} · borrowedToken.balanceOf(controller) @ head`,
@@ -335,10 +355,21 @@ export const llamaSuppliedProv = stamped(
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.supplied,
     summary: `${pair(c)} supplied — lenders' deposits: the market's \`total_debt\` plus the borrowed token still on the Controller${atBlock(c)}. The utilisation's denominator.`,
     contract: controllerContract(c),
     via: `${LANE} · Controller.total_debt + borrowedToken.balanceOf(controller) @ head`,
-    formula: "total_debt + balanceOf(controller)",
+    formula: "debt + available",
+    inputs: [
+      { label: "debt", value: c.amounts?.debt, kind: "chain", pclass: "state", note: "Controller.total_debt @ head" },
+      {
+        label: "available",
+        value: c.amounts?.available,
+        kind: "chain",
+        pclass: "state",
+        note: "borrowedToken.balanceOf(controller) @ head",
+      },
+    ],
   }),
 );
 
@@ -349,6 +380,7 @@ export const llamaCeilingProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("ControllerFactory.debt_ceiling(controller)", c),
+    words: LLAMALEND_MARKET_NOTES.ceiling,
     summary: `${pair(c)} debt ceiling — the crvUSD ControllerFactory's \`debt_ceiling(controller)\`${atBlock(c)}: the most crvUSD this mint market may have out. Set by Curve's governance.`,
     contract: { name: "crvUSD ControllerFactory", address: LLAMALEND_ADDRESSES.CRVUSD_FACTORY },
     via: `${LANE} · ControllerFactory.debt_ceiling(controller) @ head`,
@@ -362,6 +394,7 @@ export const llamaSupplyRateProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("Vault.lend_apr", c),
+    words: LLAMALEND_MARKET_NOTES.supplyRate,
     summary: `${pair(c)} supply rate — the market's ERC-4626 vault's own \`lend_apr()\`${atBlock(c)} (1e18 fraction a year, an APR): the interest borrowers are charged now, spread over every lender's deposit, less any fee the market takes.`,
     contract: { name: `${pair(c)} vault`, address: vault ?? undefined },
     via: `${LANE} · Vault.lend_apr() @ head`,
@@ -375,6 +408,7 @@ export const llamaChargedRateProv = stamped(
     pclass: "state",
     source: { block: c.blockNumber },
     verify: recompute("AMM.rate", c),
+    words: LLAMALEND_MARKET_NOTES.chargedRate,
     summary: `${pair(c)} rate charged now — the AMM's stored \`rate()\`${atBlock(c)} (per second at 1e18) × ${SECONDS_PER_YEAR.toLocaleString("en-US")} seconds a year. Interest accrues at this rate until the next loan action, when the Controller writes the monetary policy's rate in its place.`,
     contract: ammContract(c),
     via: `${LANE} · AMM.rate() × seconds/year @ head`,
@@ -387,9 +421,33 @@ export const llamaCurveProv = stamped(
     kind: "chain-derived",
     pclass: "state",
     source: { block: c.blockNumber },
+    words: LLAMALEND_MARKET_NOTES.curve,
     summary: `${pair(c)} rate curve — the monetary policy's \`min_rate()\` and \`max_rate()\`${atBlock(c)} (per second at 1e18, × ${SECONDS_PER_YEAR.toLocaleString("en-US")} a year). The policy sets the borrow rate at utilisation U to min × (max ÷ min)^U; Rails draws the curve only where that formula gives back the policy's own \`rate(controller)\` at this block.`,
     contract: policyContract(c),
     via: `${LANE} · monetary_policy.min_rate(), max_rate() @ head`,
-    formula: "rate(U) = min_rate × (max_rate ÷ min_rate)^U",
+    formula: "minimum rate × (maximum rate ÷ minimum rate)^utilisation",
+    inputs: [
+      {
+        label: "minimum rate",
+        value: c.amounts?.minRate,
+        kind: "chain",
+        pclass: "state",
+        note: "min_rate(), a second",
+      },
+      {
+        label: "maximum rate",
+        value: c.amounts?.maxRate,
+        kind: "chain",
+        pclass: "state",
+        note: "max_rate(), a second",
+      },
+      {
+        label: "utilisation",
+        value: c.amounts?.utilisation,
+        kind: "chain-derived",
+        pclass: "state",
+        note: "debt ÷ (debt + available)",
+      },
+    ],
   }),
 );

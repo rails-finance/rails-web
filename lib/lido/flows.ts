@@ -211,6 +211,7 @@ export function lidoFlowTimeline(o: LidoFlowInput, only?: ReadonlySet<string>): 
     totalEvents: only ? events.length : read.rows.length,
     labels: { collateral: CARD_WORDS.stake, debt: "Debt" },
     words: {
+      nouns: { position: "wallet", first: "stake" },
       held: FLOWS.held,
       live: `At block ${r.head.block.toLocaleString("en-US")}`,
       rest: FLOWS.rewards,

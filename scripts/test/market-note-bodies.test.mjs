@@ -56,17 +56,33 @@ test("a deposit's event that no liquidation accounts for", { skip }, async () =>
   );
 });
 
-test("psm: two sentences under the share's figures", { skip }, async () => {
-  assert.equal(
-    await body("psm", "[data-psm-gap] > :last-child"),
-    "Each PSM mint or redemption changes the collateral and debt of every open position, each by its share. This position's share is recorded at its next event.",
-  );
+const PEG = (stable, peg) =>
+  `Peg defence keeps ${stable} near ${peg}. Anyone can swap pETH for new ${stable}, or ${stable} back for pETH, and each swap changes every open position's collateral and debt by its share. This position's share is recorded at its next event.`;
+test("psm: what peg defence is, under the share's figures", { skip }, async () => {
+  assert.equal(await body("psm", "[data-psm-gap] > :last-child"), PEG("USDp", "$1"));
   assert.deepEqual(await page.locator("#psm [data-psm-gap-line] > .tabular-nums").allInnerTexts(), [
     "+0.5 pETH",
     "+900 USDp",
     "+100 USDp",
     "12",
   ]);
+});
+
+test("psm: the gold market names its token and its target", { skip }, async () => {
+  assert.equal(
+    await body("psmGold", "[data-psm-gap] > :last-child"),
+    PEG("GOLDp", "the price of a troy ounce of gold"),
+  );
+});
+
+test("psm: the swaps are between the two events, and across the events of a run", { skip }, async () => {
+  for (const [id, label] of [
+    ["psm", "Swaps between the two events"],
+    ["psmRun", "Swaps across these events"],
+  ]) {
+    if ((await page.locator(`#${id} [data-psm-gap]`).count()) === 0) await body(id, "[data-psm-gap]");
+    assert.match(await page.locator(`#${id} [data-psm-gap-line=trades]`).innerText(), new RegExp(`^${label}`));
+  }
 });
 
 const VALUED = "Each gain is valued in BOLD at the price when its liquidation happened.";

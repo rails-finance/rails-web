@@ -201,20 +201,21 @@ export function polarisPethSlots(
     unavailable: raw == null ? (headRead ? true : PETH_UNREAD.head) : undefined,
   });
 
+  const at = { held: f.pethHeld, spot: f.spot, floor: f.floor };
   const gap = f.atSpot != null && f.atFloor != null ? f.atSpot - f.atFloor : null;
   const left: PositionPanelRow[] = [
     ethRow(
       "at-spot",
       "pETH held at spot",
       f.atSpot,
-      pethValuedProv(d, "pethSpot", headBlock),
+      pethValuedProv(d, "pethSpot", headBlock, at),
       "The pETH held, at the bonding curve's price now.",
     ),
     ethRow(
       "at-floor",
       "pETH held at the floor",
       f.atFloor,
-      pethValuedProv(d, "pethFloor", headBlock),
+      pethValuedProv(d, "pethFloor", headBlock, at),
       "The pETH held, at the floor price the protocol only raises.",
     ),
     {
@@ -224,14 +225,7 @@ export function polarisPethSlots(
       asset: gap != null ? { ...NATIVE_ETH, figure: `${exactUnits(gap)} ${ETH}` } : undefined,
       value:
         gap != null ? (
-          <Prov
-            info={{
-              ...pethValuedProv(d, "pethSpot", headBlock),
-              summary:
-                "Spot over the floor — pETH held at spot less pETH held at the floor, both at the head block, in ETH.",
-              formula: "balanceOf(address) × (currentPrice() − floorPrice()) ÷ 10¹⁸",
-            }}
-          >
+          <Prov info={pethValuedProv(d, "pethGap", headBlock, at)}>
             <RawFigure raw={gap} symbol={ETH} />
           </Prov>
         ) : null,

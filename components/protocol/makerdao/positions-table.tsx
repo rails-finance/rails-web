@@ -7,6 +7,7 @@ import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { ilkVaultShare, shareText } from "@/lib/makerdao/ilk-page";
+import { MAKER_TABLE_NOTES } from "@/lib/makerdao/receipt-notes";
 import { listingTagId } from "@/lib/shared/position-name";
 import { TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 import {
@@ -43,6 +44,7 @@ export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
     {
       label: CARD_VOCAB.collateral,
       word: "collateral",
+      note: MAKER_TABLE_NOTES.collateral,
       empty: "No collateral",
       held: (r) => collateral(r, r.collateral.amount),
       value: {
@@ -55,6 +57,7 @@ export const MAKER_POSITIONS_TABLE: PositionsTableParts<MakerVaultSummary> = {
     {
       label: CARD_VOCAB.debt,
       word: "debt",
+      note: MAKER_TABLE_NOTES.debt,
       empty: "No debt",
       held: (r) => debt(r, owed(r)),
       value: {
@@ -84,6 +87,7 @@ export const makerIlkPositionsTable = (ilkArt: string | null): PositionsTablePar
   measure: {
     label: "Share of collateral type debt",
     short: "Share of debt",
+    note: MAKER_TABLE_NOTES.share,
     of: (r) => {
       const share = r.status === "open" ? ilkVaultShare(r.debt.artRaw, ilkArt) : null;
       if (share == null) return null;

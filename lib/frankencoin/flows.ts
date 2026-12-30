@@ -658,6 +658,7 @@ export function frankencoinDeclaredLine(
     unit: `zchf-per-${c.toLowerCase()}`,
     grain: "event",
     source: "the owner-declared price on each MintingUpdate",
+    note: { says: "The liquidation price the position's owner declared. It holds until the owner moves it." },
     points,
     here: {
       live: `Liquidation price — declared by the position's owner, in ZCHF per ${c}: the position's price() at the latest block, the card's figure. A challenge auction tests it.`,
@@ -679,6 +680,7 @@ export function frankencoinFlowWords(collSymbol: string): NonNullable<FlowTimeli
       collateral: `${collSymbol} the position's balance gained or lost with no MintingUpdate recording it`,
       debt: "a change in the debt no MintingUpdate records",
     },
+    restMoves: { collateral: true, debt: true },
     basis: {
       collateral: `Every figure is in ${collSymbol}, the position's collateral; Frankencoin has no price oracle, so nothing values it in ZCHF.`,
       debt: "Every figure is in ZCHF, the debt's gross amount.",

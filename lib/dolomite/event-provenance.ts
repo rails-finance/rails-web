@@ -25,6 +25,7 @@ import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/prov
 import { DOLOMITE_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { DOLOMITE_EVENT_NOTES, DOLOMITE_POSITION_NOTES } from "./receipt-notes";
 
 // Custody, not origin — the via line's leading segment only.
 const DOLOMITE_VIA = "captured DolomiteMargin events (dolomite_*)";
@@ -105,6 +106,7 @@ export const weiDeltaProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: DOLOMITE_EVENT_NOTES.heldMoved,
   summary: `The ${sym} this leg moved — the BalanceUpdate's own \`deltaWei\`, exactly as the margin core emitted it${atBlock(coords)}, scaled by the token's decimals. One ${LEG_ORIGIN[eventType] ?? "action"} log carries a BalanceUpdate per touched balance (a liquidation touches four); this is this leg's. Decoded from the log, never recomputed.`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · ${LEG_ORIGIN[eventType] ?? "action"} log · ${fieldSeg("deltaWei", raw)}`,
@@ -124,6 +126,7 @@ export const parAfterProv = (sym: string, coords: DolomiteCoords, raw?: string |
         ? `Re-run the core's getAccountPar eth_call at block ${coords.blockNumber} against an archive node — the emitted newPar IS the stored slot, so the read reproduces this figure exactly. Both of this explorer's lanes are state-class: unusual on this roster, where a balance lane is normally an indexed replay.`
         : "Re-run the core's getAccountPar eth_call — the emitted newPar IS the stored slot, so the read reproduces this figure exactly. Both of this explorer's lanes are state-class: unusual on this roster, where a balance lane is normally an indexed replay.",
   },
+  words: DOLOMITE_EVENT_NOTES.storedAfter,
   summary: `${sym} PAR balance this account held AFTER this event — the BalanceUpdate's \`newPar\`, the account's absolute after-state emitted by the core itself${atBlock(coords)}. Dolomite emits the scaled balance, so the index's replay is last-write-wins over slot values, not a running sum — there is nothing to drift. Par is the SCALED balance: multiply by the market's interest index (per-second, accrues on read) for tokens; a negative par IS debt (the core has no Borrow action).`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · ${fieldSeg("newPar", raw)} (the emitted absolute = the getAccountPar slot)`,
@@ -142,6 +145,7 @@ export const parBeforeProv = (sym: string, coords: DolomiteCoords, raw?: string 
         ? `Re-run the core's getAccountPar eth_call at block ${coords.blockNumber - 1} against an archive node`
         : "Re-run the core's getAccountPar eth_call just before this event",
   },
+  words: DOLOMITE_EVENT_NOTES.storedBefore,
   summary: `${sym} PAR balance this account held BEFORE this event — the previous event's own emitted \`newPar\` at the same (owner, account number, market) grain: a lag of the emitted absolutes, never a running sum, so every before-value is anchored to a figure the core itself emitted (and the getAccountPar slot stored).`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · lag(newPar) at the same balance grain${raw ? ` = ${raw}` : ""}`,
@@ -161,6 +165,7 @@ export const parDeltaProv = (
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
+  words: DOLOMITE_EVENT_NOTES.storedChange,
   summary: `The ${sym} PAR change this event made — this event's emitted \`newPar\` minus the previous event's, a difference of two emitted absolutes (each equal to the getAccountPar slot at its block). This is the PAR axis: it differs from the leg's emitted \`deltaWei\` (the token amount) by the market's interest index factor, which is why the two figures are traced separately.`,
   contract: MARGIN,
   via: "newPar − previous newPar (two emitted absolutes)",
@@ -188,6 +193,7 @@ export const balanceAfterProv = (sym: string, coords: DolomiteCoords): Provenanc
         ? `Re-run the core's getAccountWei eth_call at block ${coords.blockNumber} against an archive node`
         : "Re-run the core's getAccountWei eth_call at the event's block",
   },
+  words: DOLOMITE_EVENT_NOTES.balanceAfter,
   summary: `${sym} this account held AFTER this event${atBlock(coords)}, interest included — the emitted \`newPar\` times the market's index at the block (the supply index on a positive balance, the borrow index on a debt, rounded half-up), from the block's LogIndexUpdate. That is the core's parToWei, so it equals getAccountWei read at the block; a negative balance IS debt.`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · newPar × LogIndexUpdate index at the block`,
@@ -203,6 +209,7 @@ export const balanceBeforeProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: DOLOMITE_EVENT_NOTES.balanceBefore,
   summary: `${sym} this account held just BEFORE this event — the previous event's emitted \`newPar\` times this block's index. It includes the interest accrued since the previous row.`,
   contract: MARGIN,
   via: "previous newPar × LogIndexUpdate index at this block",
@@ -232,6 +239,7 @@ export const balanceChangeProv = (
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
+  words: DOLOMITE_EVENT_NOTES.change,
   summary: `The ${sym} balance change this event made — the balance after less the balance before, both at this block's index. It matches the leg's emitted \`deltaWei\` up to the core's rounding.`,
   contract: MARGIN,
   via: "(newPar − previous newPar) × index at the block",
@@ -246,6 +254,7 @@ export const balanceChangeProv = (
 export const dolomiteInterestSincePreviousProv = (sym: string, coords: DolomiteCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: DOLOMITE_EVENT_NOTES.interestSince,
   summary: `${sym} interest this balance accrued since the account's previous event on this market, up to this one${atBlock(coords)} — the balance just before this event less the balance just after the previous one. Par did not move between them, so this is par × (the index at this block − the index at the previous row's block), both from LogIndexUpdate.`,
   contract: MARGIN,
   via: "par before × (index at this block − index at the previous row)",
@@ -289,6 +298,7 @@ export const liquidationDebtProv = (sym: string, coords: DolomiteCoords, raw?: s
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: DOLOMITE_EVENT_NOTES.cleared,
   summary: `${sym} debt cleared from this account in a liquidation — the liquid account's owed-market BalanceUpdate the LogLiquidate itself carries${atBlock(coords)}. ⚠️ The log's INDEXED owner is the LIQUIDATOR; this account is the unindexed liquidAccountOwner — a seizure is not something the borrower did, and this row renders it as debt being cleared, not a repayment the borrower made.`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · LogLiquidate · liquid account's owed leg · ${fieldSeg("deltaWei", raw)}`,
@@ -307,6 +317,12 @@ export const liquidationLegProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words:
+    leg === "seize_out"
+      ? DOLOMITE_EVENT_NOTES.seized
+      : leg === "seize_in"
+        ? DOLOMITE_EVENT_NOTES.liquidatorTook
+        : DOLOMITE_EVENT_NOTES.liquidatorPaid,
   summary:
     leg === "seize_out"
       ? `${sym} collateral TAKEN from this account in a liquidation — the liquid account's held-market BalanceUpdate the LogLiquidate itself carries${atBlock(coords)}, worth the cleared debt plus the liquidation spread. Rendered as a seizure, never a send: the log's indexed owner is the liquidator, and this account is the unindexed borrower.`
@@ -346,6 +362,7 @@ export const dolomiteEventPriceProv = (sym: string, coords: DolomiteCoords, pric
         ? `Re-run the core's getMarketPrice eth_call at block ${coords.blockNumber} against an archive node.`
         : "Re-run the core's getMarketPrice eth_call at the event's block against an archive node.",
   },
+  words: DOLOMITE_EVENT_NOTES.price,
   summary: `${sym}'s USD price at this event — the margin core's oracle price for the market as its LogOraclePrice recorded it at or before the event's block, per whole token (scale 1e(36 − decimals)). The Lifetime flows panel values this event's balances at the same price.`,
   contract: MARGIN,
   via: `LogOraclePrice at or before the event block${priceRaw ? ` · raw: ${priceRaw}` : ""}`,
@@ -389,6 +406,7 @@ export const dolomiteLiqAtBlockPriceProv = (
       kind: "chain",
       pclass: "oracle",
       verify: txVerify(coords),
+      words: DOLOMITE_EVENT_NOTES.liquidationPrice,
       summary: `${sym}'s USD price in this liquidation — the price Dolomite's core logged in this transaction before it ran the liquidation, per whole token (scale 1e(36 − decimals)). The core values the margin check and the seizure in this operation at that price, so valuing the legs at it reproduces the engine's arithmetic.`,
       contract: MARGIN,
       via: `the margin core · LogOraclePrice in the liquidation's transaction${raw}`,
@@ -399,6 +417,7 @@ export const dolomiteLiqAtBlockPriceProv = (
       kind: "chain",
       pclass: "oracle",
       verify: txVerify(coords),
+      words: DOLOMITE_EVENT_NOTES.liquidationPrice,
       summary: `${sym}'s USD price in this liquidation, per whole token (scale 1e(36 − decimals)). Of the two legs' prices, one is the price Dolomite's core logged in this transaction and the other is getMarketPrice at ${blockOf(coords)}; the answer does not say which leg is which.`,
       contract: MARGIN,
       via: `the margin core · LogOraclePrice in the transaction, or getMarketPrice ${viaBlock(coords)}${raw}`,
@@ -414,6 +433,7 @@ export const dolomiteLiqAtBlockPriceProv = (
           ? `Re-run the core's getMarketPrice eth_call at block ${coords.blockNumber} against an archive node — the same read the risk engine valued accounts with in that block.`
           : "Re-run the core's getMarketPrice eth_call at the event's block against an archive node.",
     },
+    words: DOLOMITE_EVENT_NOTES.liquidationPrice,
     summary: `${sym}'s USD price AT the block this liquidation fired — the margin core's own \`getMarketPrice\` read back at that block (scale 1e(36 − decimals)). This is the figure the risk engine judged the account with when it fired: the core routes every margin check and every seizure through this oracle read, so valuing the legs at it reproduces the engine's own arithmetic.`,
     contract: MARGIN,
     via: `archive eth_call · getMarketPrice ${viaBlock(coords)}${raw}`,
@@ -433,6 +453,7 @@ export const dolomiteLiqLegValueProv = (
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: leg === "seized collateral" ? DOLOMITE_EVENT_NOTES.seizedWorth : DOLOMITE_EVENT_NOTES.clearedWorth,
   summary:
     src === "chain"
       ? `What the ${leg} was worth when the liquidation fired — the LogLiquidate's own emitted \`deltaWei\` for this leg (${vals.amount}) × the core's \`getMarketPrice\` for ${sym} read back at the same block ($${vals.price}). Amount from the log, price from the block's own archive read: the product is the value the risk engine itself was seeing.`
@@ -471,6 +492,7 @@ export const dolomiteLiqPremiumProv = (
   kind: "chain-derived",
   pclass: "oracle",
   verify: txVerify(coords),
+  words: DOLOMITE_EVENT_NOTES.premium,
   summary: `The margin this seizure realized over the debt it cleared — seized value (${vals.seizedUsd}) ÷ cleared value (${vals.clearedUsd}) − 1, both legs valued at the core's own oracle reads from the event's block. The engine SIZES the seizure from the pair's liquidation spread, so a liquidation with collateral to spare lands on that constant exactly; one that exhausted the collateral lands under it (the shortfall then vaporizes).`,
   contract: MARGIN,
   via: "seized value ÷ cleared value − 1 · both at the event block's own prices",
@@ -508,6 +530,7 @@ export const dolomiteLiqSpreadRefProv = (
         ? `Re-run getLiquidationSpreadForAccountAndPair(liquidated account, held, owed) at block ${coords.blockNumber} against an archive node — on an account with no risk override it rebuilds as the global getLiquidationSpread × (1 + each market's getMarketSpreadPremium).`
         : "Re-run getLiquidationSpreadForAccountAndPair(liquidated account, held, owed) at the event's block against an archive node.",
   },
+  words: DOLOMITE_EVENT_NOTES.spreadSet,
   summary: `The liquidation spread the core set for the seized account on this exact pair (${pair.heldSym} held, ${pair.owedSym} owed) at the block the liquidation fired — the core's own \`getLiquidationSpreadForAccountAndPair\`: the global base spread multiplied up by each market's own premium, unless the account carries a risk override (the LST/ETH and BTC categories), which seizes at the override's own spread with premiums skipped. The engine sized the seizure from this constant, so the realized premium beside it is a check against the protocol's own parameter, never a restatement of it.`,
   contract: MARGIN,
   via: `archive eth_call · getLiquidationSpreadForAccountAndPair(account, held, owed) ${viaBlock(coords)}`,
@@ -526,6 +549,7 @@ export const tradeLegProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: leg === "trade_taker" ? DOLOMITE_EVENT_NOTES.tradedOut : DOLOMITE_EVENT_NOTES.tradedIn,
   summary: `${sym} this account ${leg === "trade_taker" ? "put into" : "received from"} a trade — the ${
     leg === "trade_taker" ? "taker" : "maker"
   }-market BalanceUpdate of one LogSell${atBlock(coords)}: one trade moves two of the account's balances in one log, and each leg is its own row. A trade can move a balance through zero — a negative after-state IS debt (selling borrowed funds is how leverage opens here).`,
@@ -545,6 +569,7 @@ export const transferLegProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: direction === "in" ? DOLOMITE_EVENT_NOTES.transferIn : DOLOMITE_EVENT_NOTES.transferOut,
   summary: `${sym} this transfer moved ${direction === "in" ? "into" : "out of"} this account — this account's own BalanceUpdate of a LogTransfer between two Account.Infos${atBlock(coords)}. Transfers move balances between account numbers (commonly the owner's Dolomite Balance and an isolated Borrow Position) without touching the outside world; opening a Borrow Position IS such a transfer.`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · LogTransfer · this account's leg · ${fieldSeg("deltaWei", raw)}`,
@@ -562,6 +587,7 @@ export const externalActorProv = (
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: DOLOMITE_EVENT_NOTES.thirdParty,
   summary: `This ${args.eventType.replace(/_/g, " ")} was executed by a third party. The account owner neither signed the transaction nor was the event's own party. Both facts are chain values${atBlock(coords)}; each is compared against the owner. Dolomite owners are often Gnosis Safes or smart wallets whose operators act through modules — the owner rendered is Account.Info.owner, the contract's own key, with no hop.`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · tx envelope from + the event's own party vs owner`,
@@ -586,6 +612,7 @@ export const positionCurrentProv = (sym: string, side: "supply" | "debt", readBy
         kind: "recompute",
         text: "Re-run the core's getAccountWei eth_call (or getAccountPar × getMarketCurrentIndex ÷ 1e18) — both legs are contract slots read at head, and the product reproduces this figure. Both of this explorer's lanes are state-class: unusual on this roster.",
       },
+      words: side === "supply" ? DOLOMITE_POSITION_NOTES.supplied : DOLOMITE_POSITION_NOTES.owed,
       summary: `${sym} this account's ${side === "supply" ? "balance is worth" : "debt stands at"} NOW — the replayed par (the emitted absolute, = the getAccountPar slot) × the market's CURRENT interest index (getMarketCurrentIndex, which accrues ON READ: interest here is per-second, so no stored figure is current). This is what the core's own getAccountWei returns. Both legs are chain state, so the product is chain-derived — not an oracle figure.`,
       contract: MARGIN,
       via: "par × getMarketCurrentIndex ÷ 1e18 (eth_call at head) — = getAccountWei",
@@ -604,21 +631,38 @@ export const positionCurrentProv = (sym: string, side: "supply" | "debt", readBy
   );
 
 /** Position-card balance whose market index was not read. */
-export const positionIndexUnreadProv = (sym: string, side: "supply" | "debt"): Provenance => ({
+export const positionIndexUnreadProv = (sym: string, side: "supply" | "debt", par: string): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: DOLOMITE_POSITION_NOTES.balanceUnread,
   summary: `The ${sym} ${side === "supply" ? "balance" : "debt"} is not known now. The ${sym} market's interest index was not read, and the ${side === "supply" ? "balance" : "debt"} is the account's par × that index.`,
   contract: MARGIN,
   via: "getMarketCurrentIndex (eth_call at head): no answer",
   formula: "par × current index",
+  inputs: [
+    {
+      label: "par",
+      value: `${par} ${sym}`,
+      kind: "chain",
+      pclass: "state",
+      note: "the emitted absolute (= getAccountPar)",
+    },
+    { label: "current index", value: "—", kind: "chain", pclass: "state", note: "getMarketCurrentIndex: not read" },
+  ],
 });
 
 /** Oracle USD for a card/tower total — balance × getMarketPrice. `oracle`. */
-export const dolomiteUsdProv = (what: string, legs: readonly PricedLeg[], readBy?: ServerRead | null): Provenance =>
+export const dolomiteUsdProv = (
+  what: string,
+  owed: boolean,
+  legs: readonly PricedLeg[],
+  readBy?: ServerRead | null,
+): Provenance =>
   stampServerRead(
     {
       kind: "chain-derived",
       pclass: "oracle",
+      words: owed ? DOLOMITE_POSITION_NOTES.owedWorth : DOLOMITE_POSITION_NOTES.suppliedWorth,
       summary: `${what} valued in USD from Dolomite's own on-chain oracle — the balance multiplied by the same \`getMarketPrice\` the core's risk engine values accounts with (scale 1e(36 − decimals)). All 21 feeds are live (anti-pin proven: USDC's price is not exactly 1e30); one nuance — wsrUSD reuses srUSD's price to the wei, a shared-oracle alias, live but not independent.`,
       contract: MARGIN,
       via: "chain balance × getMarketPrice (eth_call at head)",
@@ -641,6 +685,7 @@ export const borrowRateProv = (sym?: string, readBy?: ServerRead | null): Proven
         kind: "recompute",
         text: "Re-run the core's getMarketInterestRate eth_call and multiply by 31,536,000 (seconds per year)",
       },
+      words: DOLOMITE_POSITION_NOTES.borrowRate,
       summary: `The current borrow rate${sym ? ` on the ${sym} market` : ""} — the core's \`getMarketInterestRate\` read at head (a PER-SECOND rate: Dolomite accrues per timestamp, and the index settles on read), annualized by simple multiplication with seconds-per-year. Any live rate figure must come from this read — no stored value is current.`,
       contract: MARGIN,
       via: "getMarketInterestRate (eth_call at head) × 31,536,000",
@@ -656,6 +701,7 @@ export const avgBorrowRateProv = (legs: readonly WeightedLeg[], readBy?: ServerR
     {
       kind: "chain-derived",
       pclass: "state",
+      words: DOLOMITE_POSITION_NOTES.borrowRateAverage,
       summary:
         "Debt-weighted average of the markets' current borrow rates — averaged across the markets this account borrows: each market's getMarketInterestRate (per second, annualized by simple multiplication) weighted by that debt's USD value at the core's own getMarketPrice. All legs are chain reads at head.",
       contract: MARGIN,
@@ -670,6 +716,7 @@ export const avgBorrowRateProv = (legs: readonly WeightedLeg[], readBy?: ServerR
 export const dolomitePeakParProv = (sym: string, side: "supply" | "debt"): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: side === "supply" ? DOLOMITE_POSITION_NOTES.peakSuppliedStored : DOLOMITE_POSITION_NOTES.peakOwedStored,
   summary: `The most ${sym} this account ever ${side === "supply" ? "held" : "owed"} on this market, in PAR — the maximum over its own emitted \`newPar\` absolutes (each equal to the getAccountPar slot at its block), replayed over the account's whole life. A closed account's latest absolutes are back at zero, so its headline states each lane's height instead. Par is the SCALED balance — multiply by the market's index at the peak's block for tokens — and no USD is stated: the oracle prices the present, not history.`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · max(|newPar|) over this lane's own legs`,
@@ -681,6 +728,7 @@ export const dolomitePeakParProv = (sym: string, side: "supply" | "debt"): Prove
 export const dolomitePeakTokenProv = (sym: string, side: "supply" | "debt"): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: side === "supply" ? DOLOMITE_POSITION_NOTES.peakSupplied : DOLOMITE_POSITION_NOTES.peakOwed,
   summary: `The most ${sym} this account ever ${side === "supply" ? "held" : "owed"} on this market, in tokens. The highest balance just before or just after any of its events, each the row's par × the market's ${side === "supply" ? "supply" : "borrow"} index at that row's block (what getAccountWei reads there), interest included. No USD is stated: the oracle prices the present, not history.`,
   contract: MARGIN,
   via: `${DOLOMITE_VIA} · max(|par × index|) before and after each of this lane's legs`,

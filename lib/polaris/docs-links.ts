@@ -10,5 +10,8 @@ export const POLARIS_DOC_LINKS = {
   liquidations: { label: "How liquidations work", url: `${POLARIS_DOCS}/design/liquidations` },
   // The PSM is the docs' "Adaptive Peg Defense"; their "Conversions" page is
   // the one-way pETH-to-POLAR auction, a different mechanism.
-  pegDefence: { label: "The PSM (Adaptive Peg Defense)", url: `${POLARIS_DOCS}/design/adaptive-peg-defence` },
+  pegDefence: {
+    label: "The peg stability module (Adaptive Peg Defense)",
+    url: `${POLARIS_DOCS}/design/adaptive-peg-defence`,
+  },
 } as const;

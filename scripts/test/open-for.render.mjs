@@ -7,7 +7,7 @@ const { LAST_OPENING, endedOn, openSpan } = await import("@/components/shared/fi
 const tip = "From the event that last opened it to the one that emptied it.";
 const day = (d) => Date.parse(d) / 1000;
 const life = { from: day("2024-01-24"), to: day("2025-11-17") };
-const { summary, inputs } = openSpan(life, tip).props.info;
+const { summary, inputs, words } = openSpan(life, tip).props.info;
 const say = (l, last) => renderToStaticMarkup(endedOn("17 Nov 2025", l, tip, last)).replace(/<[^>]+>/g, "");
 // Liquity's deposits and stake, closed: over one life, and over a second one.
 const { depositOverviewSlots, stakeOverviewSlots } = await import("@/components/protocol/liquity/v1-pool-first-view");
@@ -55,6 +55,7 @@ const out = {
   pools: pools(false),
   poolsAgain: pools(true),
   summary,
+  words: words.says,
   inputs: inputs.map((i) => [i.label, i.value]),
 };
 process.stdout.write(`${JSON.stringify(out)}\n`, () => process.exit(0));

@@ -15,6 +15,7 @@ import type { FlowUnit } from "@/lib/shared/flows-timeline";
 import { priceOperand } from "@/lib/shared/price-operand";
 import { isFluidEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { fluidAfterOf, isNftMove } from "./fluid-sheet";
+import { FLUID_EVENT_NOTES } from "@/lib/fluid/receipt-notes";
 
 /** The chart's unit: the debt token for a position that ever borrowed, else
  *  its collateral token. */
@@ -68,6 +69,7 @@ export function fluidAfter(event: BaseActivityEvent, { unit, borrower }: FluidCh
       collateral: side(coll, held, price.debtPerCol, {
         kind: "chain-derived",
         pclass: "oracle",
+        words: FLUID_EVENT_NOTES.collateralWorth,
         summary: `Collateral in ${debt} after this event. The ${coll} held times the vault oracle's price at block ${block}, the price the event's Figures take.`,
         formula: "collateral × oracle price",
         inputs: [

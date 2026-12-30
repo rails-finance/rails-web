@@ -798,6 +798,10 @@ export interface AaveV3Context {
    *  true counterparty of the event, not a verdict about who acted (renders
    *  as the neutral to/from chip, not the external-actor pink). */
   counterparty?: string;
+  /** transfer_out to the treasury, read with `fees=1`: whether the index files
+   *  it as a liquidation's fee. Absent from an api that predates the parameter
+   *  and on every other row. */
+  liquidationFee?: boolean;
   supplyBefore?: string;
   supplyAfter?: string;
   debtBefore?: string;
@@ -1411,6 +1415,10 @@ export interface SparkContext {
    *  true counterparty of the event, not a verdict about who acted (renders
    *  as the neutral to/from chip, not the external-actor pink). */
   counterparty?: string;
+  /** transfer_out to the treasury, read with `fees=1`: whether the index files
+   *  it as a liquidation's fee. Absent from an api that predates the parameter
+   *  and on every other row. */
+  liquidationFee?: boolean;
   /** Touched reserve's SUPPLIED balance before/after this event (human-readable):
    *  with `balanceBasis: "chain"` what the spToken held (scaled × liquidity
    *  index), otherwise Σ supply deltas. */

@@ -14,6 +14,7 @@ import {
   storedValue,
   transactionCount,
 } from "@/lib/shared/positions-table-words";
+import { LLAMALEND_TABLE_NOTES } from "@/lib/llamalend/receipt-notes";
 
 const AT_LAST_EVENT = "As of the loan's last event.";
 const COLLATERAL_NOTE = `${AT_LAST_EVENT} Collateral the AMM has converted since then shows on the loan's page.`;
@@ -30,6 +31,7 @@ export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSum
   sides: [
     {
       label: CARD_VOCAB.collateral,
+      note: LLAMALEND_TABLE_NOTES.collateral,
       word: "collateral",
       empty: "No collateral",
       // Null is a balance the event did not state, drawn "— wstETH".
@@ -55,6 +57,7 @@ export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSum
     },
     {
       label: CARD_VOCAB.debt,
+      note: LLAMALEND_TABLE_NOTES.debt,
       word: "debt",
       empty: "No debt",
       held: (r) =>

@@ -10,6 +10,7 @@
 // off the page: the position's holder at its open, then each NFT transfer's
 // recipient (`polarisHoldersAt`).
 
+import { POLARIS_TOUCH_NOTES } from "@/lib/polaris/receipt-notes";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { ReactNode } from "react";
 import { isPolarisEvent, type BaseActivityEvent, type PolarisContext } from "@/lib/shared/types/event-shape";
@@ -72,7 +73,7 @@ function sumProv(what: string, field: string, members: PolarisRow[], pick: (d: P
   return {
     kind: "derived",
     summary: `${what} — the sum over the run of what each update's CDPUpdated log wrote (${field}).`,
-    formula: `Σ ${field}`,
+    words: POLARIS_TOUCH_NOTES.runSum,
     inputs: members.map((e) => ({
       label: `update at block ${e.blockNumber.toLocaleString("en-US")}`,
       value: formatExact(pick(e.context.data)),
@@ -119,8 +120,11 @@ function touchRunLines(d: PolarisDeployment, events: readonly BaseActivityEvent[
       <>
         {W.touch_run_psm}{" "}
         <Prov
-          info={sumProv("PSM collateral share over the run", "_mintRedeemCollGain", members, (d) =>
-            num(d.mintRedeemCollGain),
+          info={sumProv(
+            "Peg stability module (PSM) collateral share over the run",
+            "_mintRedeemCollGain",
+            members,
+            (d) => num(d.mintRedeemCollGain),
           )}
           value={formatExact(psmColl)}
           symbol={PETH.symbol}
@@ -129,7 +133,7 @@ function touchRunLines(d: PolarisDeployment, events: readonly BaseActivityEvent[
         </Prov>{" "}
         {PETH.symbol} {W.touch_run_psm_coll}{" "}
         <Prov
-          info={sumProv("PSM debt share over the run", "_mintRedeemDebtGain", members, (d) =>
+          info={sumProv("Peg stability module (PSM) debt share over the run", "_mintRedeemDebtGain", members, (d) =>
             num(d.mintRedeemDebtGain),
           )}
           value={formatExact(psmDebt)}
@@ -151,7 +155,13 @@ function touchRunLines(d: PolarisDeployment, events: readonly BaseActivityEvent[
       <>
         {side === "coll" ? W.touch_run_coll : W.touch_run_debt}{" "}
         <Prov
-          info={beforeProv(d, side, firstCoords, side === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore)}
+          info={beforeProv(
+            d,
+            side,
+            firstCoords,
+            side === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore,
+            fd.eventType === "open",
+          )}
           value={formatExact(before)}
           symbol={symbol}
         >
@@ -256,7 +266,13 @@ function touchRunSheet(d: PolarisDeployment, events: readonly BaseActivityEvent[
           W.touch_sheet_before,
           s,
           before,
-          beforeProv(d, s, firstCoords, s === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore),
+          beforeProv(
+            d,
+            s,
+            firstCoords,
+            s === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore,
+            fd.eventType === "open",
+          ),
           W.tip_touch_sheet_before,
           false,
         ),

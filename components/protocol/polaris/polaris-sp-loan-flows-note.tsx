@@ -33,7 +33,7 @@ export function PolarisDepositFlowsNote({ stable }: { stable: string }): ReactNo
 export function polarisDepositFlowsContent(stable: string): LearnMoreContent {
   return {
     title: "About the lifetime flows",
-    intro: `The bars add up the deposit's events, the deposit in ${stable} and the pETH paid in, and the line under them draws each at the end of each day.`,
+    intro: `The bars add up the deposit's events, the deposit in ${stable} and the pETH pending, and the line under them draws each at the end of each day.`,
     stepsHeading: "How it's built:",
     steps: [
       `${stable}: deposited, plus the yield paid in, less withdrawn, burned by liquidations and the yield claimed, is the deposit.`,

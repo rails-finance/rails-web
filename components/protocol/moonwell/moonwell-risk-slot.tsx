@@ -22,6 +22,7 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
 import type { PositionCardHead, PositionPanelRow } from "@/components/shared/position-card";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
+import { gapShort } from "@/lib/moonwell/credit-gap";
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
 import { moonwellCapacityProv, comptrollerVerdictProv, type MoonwellLane } from "@/lib/moonwell/position-provenance";
 import { useMoonwellDeployment } from "@/lib/moonwell/deployment-context";
@@ -36,7 +37,17 @@ function useLane(): MoonwellLane {
   return { comptroller: dep.comptroller, positionRoute: dep.positionRoute };
 }
 
-function CreditShareValue({ share, chain }: { share: number; chain: MoonwellChainResponse }) {
+function CreditShareValue({
+  share,
+  limit,
+  debt,
+  chain,
+}: {
+  share: number;
+  limit: number;
+  debt: number;
+  chain: MoonwellChainResponse;
+}) {
   const lane = useLane();
   return (
     <Prov
@@ -45,8 +56,8 @@ function CreditShareValue({ share, chain }: { share: number; chain: MoonwellChai
         "Credit remaining",
         "(credit limit − debt value) ÷ credit limit",
         [
-          usdRow("credit limit", chain.collateralCapacityUsd, "Σ entered supply × price × collateral factor", true),
-          usdRow("debt value", chain.debtValueUsd, "Σ borrow × oracle price", true),
+          usdRow("credit limit", limit, "Σ entered supply × price × collateral factor", true),
+          usdRow("debt value", debt, "Σ borrow × oracle price", true),
         ],
         lane,
         serverReadOf(chain),
@@ -57,7 +68,7 @@ function CreditShareValue({ share, chain }: { share: number; chain: MoonwellChai
   );
 }
 
-function LimitValue({ chain }: { chain: MoonwellChainResponse }) {
+function LimitValue({ limit, chain }: { limit: number; chain: MoonwellChainResponse }) {
   const lane = useLane();
   return (
     <Prov
@@ -70,17 +81,24 @@ function LimitValue({ chain }: { chain: MoonwellChainResponse }) {
         serverReadOf(chain),
       )}
     >
-      {formatCompactUsd(chain.collateralCapacityUsd)}
+      {formatCompactUsd(limit)}
     </Prov>
   );
 }
 
-function RemainingValue({ chain }: { chain: MoonwellChainResponse }) {
+function RemainingValue({
+  liquidity,
+  shortfall,
+  chain,
+}: {
+  liquidity: number;
+  shortfall: number;
+  chain: MoonwellChainResponse;
+}) {
   const lane = useLane();
-  const short = chain.shortfallUsd > 0;
   return (
-    <Prov info={comptrollerVerdictProv("Credit remaining", short, lane, serverReadOf(chain))}>
-      {short ? `−${formatCompactUsd(chain.shortfallUsd)}` : formatCompactUsd(chain.liquidityUsd)}
+    <Prov info={comptrollerVerdictProv("Credit remaining", shortfall > 0, lane, serverReadOf(chain))}>
+      {shortfall > 0 ? `−${formatCompactUsd(shortfall)}` : formatCompactUsd(liquidity)}
     </Prov>
   );
 }
@@ -100,16 +118,18 @@ const REMAINING_USD_TIP =
 
 /** The Credit remaining headline for an account with debt; null without debt.
  *  Pending while the read is out, a dash where it failed or the credit limit
- *  is zero. */
+ *  is zero, the reason where the limit cannot be worked out. */
 export function moonwellCreditHead(live: MoonwellLiveRead, hasDebt: boolean): PositionCardHead | null {
   if (!hasDebt) return null;
   const base = { id: "credit-remaining", label: "Credit remaining", labelTip: CREDIT_REMAINING_TIP };
   if (live === null) return { ...base, value: null, pending: true };
   const chain = moonwellLiveAnswer(live);
   if (!chain) return { ...base, value: null };
-  const share = chain.debtValueUsd > 0 ? creditRemainingShare(chain.collateralCapacityUsd, chain.debtValueUsd) : null;
-  if (share == null) return { ...base, value: null };
-  return { ...base, value: <CreditShareValue share={share} chain={chain} /> };
+  if (chain.gap) return { ...base, value: null, unavailable: gapShort(chain.gap) };
+  const { collateralCapacityUsd: limit, debtValueUsd: debt } = chain;
+  const share = debt != null && debt > 0 ? creditRemainingShare(limit, debt) : null;
+  if (share == null || limit == null || debt == null) return { ...base, value: null };
+  return { ...base, value: <CreditShareValue share={share} limit={limit} debt={debt} chain={chain} /> };
 }
 
 /** The panel rows the read adds on the debt side: the credit limit and the
@@ -123,14 +143,25 @@ export function moonwellRiskRows(live: MoonwellLiveRead, held: boolean): Positio
   ];
   const chain = moonwellLiveAnswer(live);
   if (!chain) return !held ? [] : live === null ? cells({ value: null, pending: true }) : cells({ value: "—" });
-  if (!(chain.debtValueUsd > 0)) return [];
+  // Null is a debt with no price: its rows say why.
+  if (chain.debtValueUsd != null && !(chain.debtValueUsd > 0)) return [];
+  const { collateralCapacityUsd: limit, liquidityUsd: liquidity, shortfallUsd: shortfall } = chain;
+  // The Comptroller's verdict can stand where the page's prices were not read.
+  const missing = { value: "—", ...(chain.gap ? { unavailable: gapShort(chain.gap) } : {}) };
   return [
-    { id: "credit-limit", label: "Credit limit", tip: LIMIT_TIP, value: <LimitValue chain={chain} /> },
+    {
+      id: "credit-limit",
+      label: "Credit limit",
+      tip: LIMIT_TIP,
+      ...(limit != null ? { value: <LimitValue limit={limit} chain={chain} /> } : missing),
+    },
     {
       id: "credit-remaining-usd",
       label: "Credit remaining",
       tip: REMAINING_USD_TIP,
-      value: <RemainingValue chain={chain} />,
+      ...(liquidity != null && shortfall != null
+        ? { value: <RemainingValue liquidity={liquidity} shortfall={shortfall} chain={chain} /> }
+        : missing),
     },
   ];
 }

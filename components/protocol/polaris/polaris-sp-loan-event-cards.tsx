@@ -7,6 +7,8 @@
 // (the holder's gas), T3 the row in words (lib/polaris/sp-event-prose.ts,
 // lib/polaris/loan-event-prose.ts).
 
+import type { ReceiptNote } from "@/components/shared/provenance";
+import { POLARIS_DEPOSIT_EVENT_NOTES, POLARIS_LOAN_EVENT_NOTES } from "@/lib/polaris/receipt-notes";
 import { usePolarisDeployment } from "@/components/protocol/polaris/polaris-deployment";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
@@ -87,7 +89,8 @@ export function PolarisDepositEventCard({
   const deployment = usePolarisDeployment();
   const cfg = POLARIS_MARKET_CONFIG[row.market];
   const s = cfg.stable.symbol;
-  const coord = (summary: string) => touchProv(deployment, summary, row.tx_hash, row.block_number, "pool", row.market);
+  const coord = (summary: string, words?: ReceiptNote) =>
+    touchProv(deployment, summary, row.tx_hash, row.block_number, "pool", row.market, words);
   const change = big(row.top_up_or_withdrawal);
   const bcClaimed = big(row.bc_gain_claimed);
   const gainClaimed = big(row.stable_gain_claimed);
@@ -148,7 +151,10 @@ export function PolarisDepositEventCard({
             big(row.new_deposit),
             s,
             deployment.contracts.markets[row.market].stable,
-            coord("Deposit after — the DepositUpdated's newDeposit, logged after this operation."),
+            coord(
+              "Deposit after — the DepositUpdated's newDeposit, logged after this operation.",
+              POLARIS_DEPOSIT_EVENT_NOTES.after,
+            ),
           ),
           ...(big(row.deposit_loss) > ZERO
             ? [
@@ -158,7 +164,10 @@ export function PolarisDepositEventCard({
                   big(row.deposit_loss),
                   s,
                   deployment.contracts.markets[row.market].stable,
-                  coord("Burned since previous event — the DepositOperation's depositLossSinceLastOperation."),
+                  coord(
+                    "Burned since previous event — the DepositOperation's depositLossSinceLastOperation.",
+                    POLARIS_DEPOSIT_EVENT_NOTES.used,
+                  ),
                 ),
               ]
             : []),
@@ -171,7 +180,10 @@ export function PolarisDepositEventCard({
                     big(row.stable_gain_since),
                     s,
                     deployment.contracts.markets[row.market].stable,
-                    coord(`${s} gain paid — the DepositOperation's stableTokenGainSinceLastOperation.`),
+                    coord(
+                      `${s} gain paid — the DepositOperation's stableTokenGainSinceLastOperation.`,
+                      POLARIS_DEPOSIT_EVENT_NOTES.yield,
+                    ),
                   ),
                   sub: [{ content: `${formatCompact(units(gainClaimed))} claimed` }],
                 },
@@ -186,7 +198,10 @@ export function PolarisDepositEventCard({
                     big(row.bc_gain_since),
                     PETH.symbol,
                     deployment.contracts.tokens.peth,
-                    coord("pETH paid — the DepositOperation's bcTokenGainSinceLastOperation."),
+                    coord(
+                      "pETH paid — the DepositOperation's bcTokenGainSinceLastOperation.",
+                      POLARIS_DEPOSIT_EVENT_NOTES.pethPaid,
+                    ),
                   ),
                   sub: [{ content: `${formatCompact(units(bcClaimed))} claimed` }],
                 },
@@ -242,7 +257,8 @@ export function PolarisLoanEventCard({
   holder: string | null;
 }) {
   const deployment = usePolarisDeployment();
-  const coord = (summary: string) => touchProv(deployment, summary, row.tx_hash, row.block_number, "loans");
+  const coord = (summary: string, words?: ReceiptNote) =>
+    touchProv(deployment, summary, row.tx_hash, row.block_number, "loans", undefined, words);
   const c = big(row.coll_change);
   const d = big(row.debt_change);
   // The fpETH collateral's move with the borrower's wallet links the
@@ -292,7 +308,10 @@ export function PolarisLoanEventCard({
             big(row.coll_after),
             FPETH.symbol,
             deployment.contracts.tokens.fpeth,
-            coord("Collateral after — the collateral before this event plus its signed fpETH change."),
+            coord(
+              "Collateral after — the collateral before this event plus its signed fpETH change.",
+              POLARIS_LOAN_EVENT_NOTES.heldAfter,
+            ),
             c !== ZERO,
           ),
           amountCell(
@@ -301,7 +320,10 @@ export function PolarisLoanEventCard({
             big(row.debt_after),
             POLARIS_WETH.symbol,
             deployment.contracts.tokens.weth,
-            coord("Debt after — the loan's shares after this event at the debt per share in force, rounded up."),
+            coord(
+              "Debt after — the loan's shares after this event at the debt per share in force, rounded up.",
+              POLARIS_LOAN_EVENT_NOTES.owedAfter,
+            ),
           ),
           ...(fee != null && fee > ZERO
             ? [
@@ -313,6 +335,7 @@ export function PolarisLoanEventCard({
                   deployment.contracts.tokens.weth,
                   coord(
                     "Fees since previous event — the shares before this event at its index, less the debt after the previous event.",
+                    POLARIS_LOAN_EVENT_NOTES.fees,
                   ),
                 ),
               ]

@@ -48,6 +48,7 @@ import {
   fillStyle,
   FlowCursorContext,
   FlowPanelShell,
+  FlowModelContext,
   FlowUnitContext,
   FlowSideUnitsContext,
   useFlowUnit,
@@ -78,6 +79,7 @@ import {
   stateAt,
   withUnseenDebt,
   unitOf,
+  wordSide,
   type FlowAssetHeld,
   type FlowModel,
   type FlowSegment,
@@ -447,7 +449,7 @@ function SideBlock({
   const word = coll ? model.labels.collateral : model.labels.debt;
   const u = unitOf(model, side);
   const axis = sideAxis(model, side);
-  const label = spokenSide(st, side, word, model.words.held, u);
+  const label = spokenSide(st, wordSide(model, side), word, model.words.held ?? (model.secondHeld && "Held"), u);
   // Each segment's assets: held from the stop's balances, flows from the
   // day rows' per-asset totals.
   const sideHeld = assets.held.filter((h) => h.side === side);
@@ -763,41 +765,45 @@ export function LifetimeFlowsScrubber({
   if (!model || !bars || !words || life === "none") return null;
   if (!lined && !timeline.daysOnly)
     return (
-      <FlowUnitContext.Provider value={model.unit ?? null}>
-        <FlowSideUnitsContext.Provider value={model.sideUnits ?? null}>
-          {busy ? <BusyFlows model={bars} /> : <ScrubberBody model={bars} onKey={setHatches} />}
-        </FlowSideUnitsContext.Provider>
-      </FlowUnitContext.Provider>
+      <FlowModelContext.Provider value={model}>
+        <FlowUnitContext.Provider value={model.unit ?? null}>
+          <FlowSideUnitsContext.Provider value={model.sideUnits ?? null}>
+            {busy ? <BusyFlows model={bars} /> : <ScrubberBody model={bars} onKey={setHatches} />}
+          </FlowSideUnitsContext.Provider>
+        </FlowUnitContext.Provider>
+      </FlowModelContext.Provider>
     );
   return (
-    <FlowUnitContext.Provider value={model.unit ?? null}>
-      <FlowSideUnitsContext.Provider value={model.sideUnits ?? null}>
-        <FlowsLevelReadsContext.Provider value={timeline.levelReads ?? null}>
-          <CombinedFlows
-            model={model}
-            bars={bars}
-            from={from}
-            busy={busy}
-            series={lifetime?.series ?? null}
-            prices={prices}
-            failed={lifetime?.failed ?? false}
-            priceOnly={life === "price"}
-            chartAlone={life === "full" && timeline.chartAlone === true}
-            renderBars={(shown, stop, when, isLive, atLive) => (
-              <PlainBars
-                model={shown}
-                keyOf={bars}
-                stop={stop}
-                when={when}
-                isLive={isLive}
-                atLive={atLive}
-                onKey={setHatches}
-              />
-            )}
-          />
-        </FlowsLevelReadsContext.Provider>
-      </FlowSideUnitsContext.Provider>
-    </FlowUnitContext.Provider>
+    <FlowModelContext.Provider value={model}>
+      <FlowUnitContext.Provider value={model.unit ?? null}>
+        <FlowSideUnitsContext.Provider value={model.sideUnits ?? null}>
+          <FlowsLevelReadsContext.Provider value={timeline.levelReads ?? null}>
+            <CombinedFlows
+              model={model}
+              bars={bars}
+              from={from}
+              busy={busy}
+              series={lifetime?.series ?? null}
+              prices={prices}
+              failed={lifetime?.failed ?? false}
+              priceOnly={life === "price"}
+              chartAlone={life === "full" && timeline.chartAlone === true}
+              renderBars={(shown, stop, when, isLive, atLive) => (
+                <PlainBars
+                  model={shown}
+                  keyOf={bars}
+                  stop={stop}
+                  when={when}
+                  isLive={isLive}
+                  atLive={atLive}
+                  onKey={setHatches}
+                />
+              )}
+            />
+          </FlowsLevelReadsContext.Provider>
+        </FlowSideUnitsContext.Provider>
+      </FlowUnitContext.Provider>
+    </FlowModelContext.Provider>
   );
 }
 

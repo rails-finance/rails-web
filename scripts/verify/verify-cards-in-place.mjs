@@ -2,40 +2,36 @@
 // ---------------------------------------------------------------------------
 // Moved out of verify-disclosure-grammar.mjs when the Aave vault holder's page
 // moved onto PositionPage: beside a pane no card opens in place, and no row
-// draws its number, chevron or tools. These checks need a page whose cards
-// open in place on a shown chain. Every Ethereum position page stands a pane;
-// the Base pages have none (no PositionPage), so this script waits for Base to
-// come back from PAUSED_CHAINS and for its subject to be repointed to a Base
-// page. Until then it is out of the daily pass and run-all (`SKIPS` in
-// run-all.mjs; its name holds no `disclosure-grammar`, so `ONLY=` for that
-// script does not pick it up). Run by hand, a page whose rows stand beside a
-// pane reports each part NOT CHECKED and the run ends INCOMPLETE.
+// draws its number, chevron or tools. The subject is a Liquity V2 redeemer's
+// sample page, which has a timeline and no pane, so the run makes no live read.
+// No vault holder's card opens in place on a shown chain: Ethereum's holder
+// pages stand a pane, and Base's are paused. A redeemer's card draws no sheet and
+// no Learn more, so the sheet's breakdown switch on the strip and the "?" under
+// the explanation have no example here; verify-card-tabs.mjs reads the pane's.
 //
 // What it reads, at 1280 with a pointer that hovers:
 // 2d to 2h  the card: the chevron in the header's row tools after the ⋮, the
 //           number in the number column, the tools hidden until the row is
 //           hovered, the opened card's Explanation | Figures strip open on
-//           Explanation, the sheet's breakdown switch at the strip's right end.
-// 4a to 4e  the event ⋮ in the header; a press or Enter on it opens Open event
-//           page, Copy transaction hash and leaves the card closed; T6 holds
-//           the "?" and no ⋮.
+//           Explanation.
+// 4a to 4d  the event ⋮ in the header; a press or Enter on it opens its menu
+//           (the Trove's timeline, the chart, the event page, the hash) and
+//           leaves the card closed.
 // 5l, 5m    every head: no icon without its amount, the chevron last.
 // 5o, 5q    the row's tools hidden at rest, shown on hover, hidden on leave;
 //           shown at once on keyboard focus.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-cards-in-place.mjs
+//       against a dev server or preview: production serves no sample page.
 
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
-import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import { rowCensus } from "./lib/row-numbers.mjs";
 import { notChecked, passExit } from "./lib/shown-chains.mjs";
 import { allHeads, waitHeads } from "./lib/t1-heads.mjs";
 
-/** The subject, to be repointed to a Base page whose cards open in place. */
-const HOLDER =
-  "/ethereum/aave-v3/vaults/0x7bc3485026ac48b6cf9baf0a377477fff5703af8/0x634826fb67d4eb9633f0011fae8e23cf99acd6f0";
-const HOLDER_EVENT = "0x386ee149ce06cce688af210acd99d1b222f6bd4606e7702ca170b4b5eac5e423:77";
+/** A redeemer's sample page (lib/liquity-v2/redeemer-fixture.ts). */
+const REDEEMER = "/ethereum/liquity-v2/redeemer/0x9630000000000000000000000000000000000002?fixture=sample";
 
 let checked = 0;
 let failures = 0;
@@ -123,15 +119,9 @@ const headerLayout = (card) =>
 
 // ── 2. A card opened in place ────────────────────────────────────────────────
 {
-  const { ctx, page, errors } = await open(1280, HOLDER);
-  if (await opensInPlace(page, "a vault holder's card opened in place (2d to 2h)")) {
-    const row = page.locator(`[data-event-id="${HOLDER_EVENT}"]`).first();
-    const card = row.locator('[data-skel-section="detail-event"]').first();
-    await row
-      .locator("[data-event-number]")
-      .first()
-      .waitFor({ timeout: 120000 })
-      .catch(() => {});
+  const { ctx, page, errors } = await open(1280, REDEEMER);
+  if (await opensInPlace(page, "a redeemer's card opened in place (2d to 2h)")) {
+    const { card } = await firstCard(page);
     await card.scrollIntoViewIfNeeded().catch(() => {});
     const layout = await headerLayout(card).catch(() => null);
     // Repointed (ui-jobs 309 step 11): since ui-jobs 250 the number stands in
@@ -175,7 +165,8 @@ const headerLayout = (card) =>
       restOp === 0 && hoverOp === 1,
       `${restOp} → ${hoverOp}`,
     );
-    await head.click({ position: { x: 200, y: 20 } });
+    // On the action word: the Trove named after it is a link.
+    await head.locator("[data-t1-word]").first().click();
     // 2h (ui-jobs 370, replacing T3's row with the chevron after its words): the
     // opened card's explanation and figures are the strip's two tabs, and it
     // opens on Explanation.
@@ -207,27 +198,6 @@ const headerLayout = (card) =>
         ]) && strip.open === "explanation",
       JSON.stringify(strip),
     );
-    // 2g (ui-jobs 330): the opened card's T2 is the event sheet, which draws no
-    // ledger cell, so the Collateral and Debt rows' chevrons are gone with it;
-    // its one disclosure is the breakdown switch, on the Figures tab at the
-    // right end of the tab strip (decision 0044), measured to the strip's
-    // content edge.
-    await waitOnFigures(card, "[data-sheet-switch]", 60000);
-    const switchPlace = await card
-      .locator('[role="tablist"]')
-      .first()
-      .evaluate((row) => {
-        const b = row.querySelector("[data-sheet-switch]");
-        if (!b) return null;
-        const edge = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
-        return { rightGap: Math.round(edge - b.getBoundingClientRect().right) };
-      })
-      .catch(() => null);
-    check(
-      "2g. the card: the sheet's breakdown switch stands at the right end of the tab strip",
-      !!switchPlace && switchPlace.rightGap >= 0 && switchPlace.rightGap <= 2,
-      JSON.stringify(switchPlace),
-    );
   }
   check("2j. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
@@ -235,8 +205,8 @@ const headerLayout = (card) =>
 
 // ── 4. The event ⋮ in the header ─────────────────────────────────────────────
 {
-  const { ctx, page, errors } = await open(1280, HOLDER);
-  if (await opensInPlace(page, "a vault holder's event ⋮ and T6 (4a to 4e)")) {
+  const { ctx, page, errors } = await open(1280, REDEEMER);
+  if (await opensInPlace(page, "a redeemer's event ⋮ (4a to 4d)")) {
     const pill = page.locator("[data-event-id] [data-event-number]").first();
     await pill.waitFor({ timeout: 120000 }).catch(() => {});
     await page.waitForTimeout(1500);
@@ -266,16 +236,11 @@ const headerLayout = (card) =>
       .locator('[data-event-menu] [role="menu"] [data-menu-item]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item")))
       .catch(() => []);
-    // ui-jobs 535, 1184: Open event page, Copy transaction hash, and no row that
-    // hides the type of event.
-    const after = items.slice(1);
-    const order = ["copy-hash", "hide-group"];
+    // ui-jobs 535, 1184: no row hides the type of event. A redeemer's event
+    // stands on a Trove's page too, so its menu leads there first.
     check(
-      "4b. a press on it opens the menu: Open event page, Copy transaction hash",
-      items[0] === "view-page" &&
-        items[1] === "copy-hash" &&
-        after.every((i) => order.includes(i)) &&
-        after.every((i, k) => k === 0 || order.indexOf(after[k - 1]) < order.indexOf(i)),
+      "4b. a press on it opens the menu: the Trove's timeline, the chart, the event page, the transaction hash",
+      JSON.stringify(items) === JSON.stringify(["view-timeline", "view-chart", "view-page", "copy-hash"]),
       JSON.stringify(items),
     );
     const closed = await card.locator('[data-anatomy="T2"]').count();
@@ -294,29 +259,6 @@ const headerLayout = (card) =>
       .catch(() => false);
     const closedKey = await card.locator('[data-anatomy="T2"]').count();
     check("4d. Enter on the ⋮ opens the menu and leaves the card closed", byKey && closedKey === 0, `${closedKey} T2`);
-    await page.keyboard.press("Escape");
-    await card
-      .locator('[data-anatomy="T1"] > div')
-      .first()
-      .click({ position: { x: 100, y: 20 } });
-    // T6 ends the explanation, on the opened card's Explanation tab (ui-jobs 370).
-    await card
-      .locator('[data-anatomy~="T2"]')
-      .first()
-      .waitFor({ state: "attached", timeout: 30000 })
-      .catch(() => {});
-    await showCardTab(card, "explanation");
-    await card
-      .locator('[data-anatomy="T6"]')
-      .first()
-      .waitFor({ state: "attached", timeout: 30000 })
-      .catch(() => {});
-    const t6 = await card
-      .locator('[data-anatomy="T6"]')
-      .first()
-      .evaluate((el) => ({ menu: !!el.querySelector("[data-event-menu]"), help: el.querySelectorAll("button").length }))
-      .catch(() => null);
-    check("4e. T6 holds the ? and no ⋮", !!t6 && !t6.menu && t6.help >= 1, JSON.stringify(t6));
   }
   check("4g. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
@@ -324,7 +266,7 @@ const headerLayout = (card) =>
 
 // 5d. Chain-truth families at 1280, values on: no icon beside a hidden amount,
 // the chevron last.
-for (const [name, path, strict] of [["A vault holder", HOLDER, false]]) {
+for (const [name, path, strict] of [["A redeemer", REDEEMER, false]]) {
   const { ctx, page, errors } = await open(1280, path);
   await waitHeads(page);
   if (!(await opensInPlace(page, `${name}'s heads, values on (5l, 5m)`))) {
@@ -356,7 +298,7 @@ for (const [name, path, strict] of [["A vault holder", HOLDER, false]]) {
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
 {
-  const { ctx, page, errors } = await open(1280, HOLDER);
+  const { ctx, page, errors } = await open(1280, REDEEMER);
   await waitHeads(page);
   if (await opensInPlace(page, "the row tools' reveal (5o, 5q)")) {
     const { card } = await firstCard(page);

@@ -562,6 +562,7 @@ export function maplePoolRateLine(
 /** The panel's words for a Maple pool: everything in its funds asset. */
 export function mapleFlowWords(assetSymbol: string, poolSymbol: string): NonNullable<FlowTimeline["words"]> {
   return {
+    nouns: { position: "wallet", first: "pool claim" },
     held: "Still in the pool",
     valueLine: `the pool claim's value in ${assetSymbol}`,
     restBySide: { collateral: "Interest since the last event" },

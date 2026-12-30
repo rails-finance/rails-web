@@ -36,6 +36,7 @@ import {
   interestSincePreviousProv,
   eventPriceProv,
   atBlockPriceProv,
+  eventChangeProv,
   eventRatioProv,
   matAtBlockProv,
   roomAtBlockProv,
@@ -46,7 +47,9 @@ import {
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
 import { formatExactDecimal, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
-import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
+import { ilkDebtSymbol, isLseIlk } from "@/lib/makerdao/asset-catalog";
+import { MAKER_LEFTOVER } from "@/lib/makerdao/first-view-words";
+import { MAKER_EVENT_NOTES } from "@/lib/makerdao/receipt-notes";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useMakerLedgerCells } from "./makerdao-ledger";
@@ -326,10 +329,12 @@ export function useMakerOpened(
               }),
               change: a == null ? "debt cleared" : `${a >= b ? "+" : "−"}${(Math.abs(a - b) * 100).toFixed(2)} pts`,
               changeExact: a == null ? "debt cleared" : `${a >= b ? "+" : "−"}${Math.abs(a - b) * 100}`,
-              changeProv: eventRatioProv("after", coords, {
-                collateralUsd: formatUsdValue(ratios.collUsdAfter),
-                debt: `${fmtDai(ratios.debtAfter)} ${debtSym}`,
-              }),
+              changeProv: eventChangeProv(
+                "Collateral ratio change over this event, in percentage points",
+                a != null ? fmtRatio(a) : "no debt",
+                fmtRatio(b),
+                a != null ? undefined : MAKER_EVENT_NOTES.ratioGone,
+              ),
               shownAsIs: true,
             }
           : undefined,
@@ -567,14 +572,24 @@ function MakerAuctionNotes({
         </NoteLine>,
       );
       const left = Number(a.leftoverInk);
+      const relocked = isLseIlk(ctx.ilk);
       const short = Number(a.shortfallDai);
       if (left > 0)
         lines.push(
-          <NoteLine key="left" label="Returned to the vault">
-            <Prov info={auctionProv("leftover", coords, { ...vals, value: a.leftoverInk })} value={formatNumber(left)}>
+          <NoteLine key="left" label={relocked ? MAKER_LEFTOVER.relocked : MAKER_LEFTOVER.credited}>
+            <Prov
+              info={auctionProv(relocked ? "leftover relocked" : "leftover", coords, {
+                ...vals,
+                value: a.leftoverInk,
+              })}
+              value={formatNumber(left)}
+            >
               {formatNumber(left)} {collSym}
             </Prov>
-            <span className="font-normal text-rb-500"> collateral left once the debt and penalty were covered</span>
+            <span className="font-normal text-rb-500">
+              {" "}
+              {relocked ? MAKER_LEFTOVER.relockedTail : MAKER_LEFTOVER.creditedTail}
+            </span>
           </NoteLine>,
         );
       else if (short > 0)

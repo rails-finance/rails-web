@@ -5,6 +5,7 @@
 import type { InfoDocsAndChain } from "@/components/shared/protocol-info-page";
 import type { Provenance } from "@/components/shared/provenance";
 import { FLUID_ADDRESSES } from "@/lib/fluid/asset-catalog";
+import { FLUID_VAULT_NOTES } from "./receipt-notes";
 
 const REGISTER_BLOCK = 26_402_592;
 const VAULT_1 = "0xeAbBfca72F8a8bf14C4ac59e69ECB2eB69F0811C";
@@ -16,6 +17,7 @@ const totalPositionsProv: Provenance = {
   pclass: "state",
   source: { block: REGISTER_BLOCK },
   contract: RESOLVER,
+  words: FLUID_VAULT_NOTES.opened,
   summary:
     "Vault 1's totalPositions — VaultResolver.getVaultEntireData for vault 1 (ETH / USDC) at block 26,402,592, read 13 Nov 2026: vaultState.totalPositions is 129. Rails's index holds 129 position NFTs for the vault, and on all 182 vaults the resolver's count equals the NFTs Rails has indexed.",
   via: "VaultResolver.getVaultEntireData(vault 1) · vaultState.totalPositions @ block 26,402,592",
@@ -30,6 +32,7 @@ const heldProv: Provenance = {
   pclass: "state",
   source: { block: REGISTER_BLOCK },
   contract: RESOLVER,
+  words: FLUID_VAULT_NOTES.holding,
   summary:
     "Vault 1's positions that hold anything — VaultResolver.positionByNftId for each of the vault's 129 position NFTs at block 26,402,592, read 13 Nov 2026: 14 hold collateral or debt (6 with debt, 8 with collateral only) and 115 hold neither.",
   via: "VaultResolver.positionByNftId(nftId) for each of vault 1's 129 NFTs @ block 26,402,592",

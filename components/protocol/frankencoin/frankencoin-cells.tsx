@@ -68,6 +68,8 @@ import { frankencoinPhases } from "@/lib/frankencoin/challenges";
 import { dateTimeText, phaseText, spanText, useFrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import { formatDate } from "@/lib/date";
 import type { FrankencoinOpeningRead } from "@/lib/sources/chain/frankencoin-event";
+import { FRANKENCOIN_OPENING_NOTES as NOTES } from "@/lib/frankencoin/receipt-notes";
+import type { ReceiptNote } from "@/components/shared/provenance";
 
 export interface FrankencoinCellsProps {
   ctx: FrankencoinContext;
@@ -723,7 +725,7 @@ function openingNotes(
       value: groupExact(minimum),
       display: fmtFcColl(num(minimum)),
       symbol: sym,
-      prov: challengeReceiptProv("openTerms", sym, coords, o.minimumCollateralRaw),
+      prov: challengeReceiptProv("openTerms", sym, coords, o.minimumCollateralRaw, NOTES.minimumCollateral),
     },
     ...rest,
   ];
@@ -808,7 +810,7 @@ function openingStats(
   const sym = ctx.collateralSymbol;
   const dec = ctx.collateralDecimals;
   const out: ChainTruthStat[] = [];
-  const term = (value: string) => challengeReceiptProv("openTerms", sym, coords, value);
+  const term = (value: string, words: ReceiptNote) => challengeReceiptProv("openTerms", sym, coords, value, words);
   const deposited = scaled(o.depositedRaw, dec);
   const minimum = o.minimumCollateralRaw != null ? scaled(o.minimumCollateralRaw, dec) : null;
   if (deposited > 0)
@@ -835,7 +837,7 @@ function openingStats(
       value: fmtFcPrice(scaled(o.priceRaw, 36 - dec)),
       display: fmtFcPrice(scaled(o.priceRaw, 36 - dec)),
       symbol: "",
-      prov: term(o.priceRaw),
+      prov: term(o.priceRaw, NOTES.price),
     });
   const fee = Number(o.fee);
   if (fee > 0)
@@ -853,7 +855,7 @@ function openingStats(
       value: groupExact(o.limit),
       display: fmtZchf(Number(o.limit)),
       symbol: "ZCHF",
-      prov: term(o.limit),
+      prov: term(o.limit, NOTES.limit),
       sub: <>for this original and its clones together</>,
     });
   if (o.start != null && openedAt != null && o.start > openedAt)
@@ -862,7 +864,7 @@ function openingStats(
       value: `${dateTimeText(openedAt)} → ${dateTimeText(o.start)}`,
       display: `${formatDate(openedAt)} → ${formatDate(o.start)}`,
       symbol: "",
-      prov: term(String(o.start)),
+      prov: term(String(o.start), NOTES.vetoWindow),
       sub: <>{deniedAt != null && deniedAt < o.start ? `denied ${formatDate(deniedAt)}` : "not vetoed"}</>,
     });
   if (o.expiration != null)
@@ -871,7 +873,7 @@ function openingStats(
       value: dateTimeText(o.expiration),
       display: formatDate(o.expiration),
       symbol: "",
-      prov: term(String(o.expiration)),
+      prov: term(String(o.expiration), NOTES.expiry),
       sub:
         o.start != null && o.expiration > o.start ? (
           <>{Math.round((o.expiration - o.start) / 86400).toLocaleString("en-US")} days after the veto window</>
@@ -883,7 +885,7 @@ function openingStats(
       value: phaseText(o.challengePeriod),
       display: phaseText(o.challengePeriod),
       symbol: "",
-      prov: term(String(o.challengePeriod)),
+      prov: term(String(o.challengePeriod), NOTES.challengePhase),
       sub: <>the length of each of a challenge&rsquo;s two phases</>,
     });
   if (o.reservePPM != null)
@@ -892,7 +894,7 @@ function openingStats(
       value: fmtFcPct(o.reservePPM / 1_000_000),
       display: fmtFcPct(o.reservePPM / 1_000_000),
       symbol: "",
-      prov: term(String(o.reservePPM)),
+      prov: term(String(o.reservePPM), NOTES.reserveShare),
       sub: <>of each mint, held in the system reserve</>,
     });
   if (o.annualInterestPPM != null)
@@ -901,7 +903,7 @@ function openingStats(
       value: `${(o.annualInterestPPM / 10_000).toFixed(2)}% a year`,
       display: `${(o.annualInterestPPM / 10_000).toFixed(2)}% a year`,
       symbol: "",
-      prov: term(String(o.annualInterestPPM)),
+      prov: term(String(o.annualInterestPPM), NOTES.interest),
       sub:
         o.riskPremiumPPM != null ? (
           <>

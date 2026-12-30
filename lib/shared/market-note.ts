@@ -1312,8 +1312,8 @@ export function psmGapSentence(note: PsmGapNote): string {
   const stable = note.marketSymbol;
   const trades =
     note.trades != null
-      ? `${note.trades.toLocaleString("en-US")} PSM mints and redemptions`
-      : "PSM mints and redemptions";
+      ? `${note.trades.toLocaleString("en-US")} swap${note.trades === 1 ? "" : "s"} at the peg stability module (PSM)`
+      : "swaps at the peg stability module (PSM)";
   const share = `${signedShare(note.collShare, 4)} pETH to the collateral and ${signedShare(note.debtShare, 2)} ${stable} to the debt`;
   const writers =
     note.members && note.members.length > 1
@@ -1356,6 +1356,12 @@ export function spLiquidationsSentence(note: SpLiquidationsNote): string {
     `${net < 0 ? "−" : "+"}${tokenAmount(Math.abs(net))} ${note.unitLabel} net`
   );
 }
+
+/** How often Polaris's market re-set its primary rate, each time at a swap. */
+const primaryRateSets = (sets: string, when: "since" | "in between") =>
+  sets === "1"
+    ? `; the market re-set the primary rate once ${when}, at a peg defence swap.`
+    : `; the market re-set the primary rate ${sets} times ${when}, once per peg defence swap.`;
 
 /** The note as one plain sentence — the markdown export's paragraph, and the
  *  wording the row renders figure by figure. */
@@ -1413,9 +1419,7 @@ export function marketNoteSentence(note: MarketNote): string {
     let sentence =
       `Since this position's ${polarisEndLabel(note.from)} at block ${f.fromBlock} the ${note.marketSymbol} market's ` +
       `primary rate has moved ${f.fromRate} → ${f.toRate} per year, ${f.delta}, at the latest block ${f.toBlock}`;
-    sentence += f.sets
-      ? `; the market re-set the primary rate ${f.sets} times since, once per PSM mint or redemption.`
-      : `.`;
+    sentence += f.sets ? primaryRateSets(f.sets, "since") : `.`;
     if (note.interest && f.debt && f.before && f.after) {
       sentence +=
         ` On the ${f.debt} of debt recorded at block ${f.fromBlock} that is ${f.before} a year of interest before ` +
@@ -1434,9 +1438,7 @@ export function marketNoteSentence(note: MarketNote): string {
     : `The ${note.marketSymbol} market's primary rate moved ${f.fromRate} → ${f.toRate} per year, ${f.delta}, ` +
       `between this position's ${polarisEndLabel(note.from)} at block ${f.fromBlock} and its ` +
       `${polarisEndLabel(note.to)} at block ${f.toBlock}`;
-  sentence += f.sets
-    ? `; the market re-set the primary rate ${f.sets} times in between, once per PSM mint or redemption.`
-    : `.`;
+  sentence += f.sets ? primaryRateSets(f.sets, "in between") : `.`;
   if (note.interest && f.debt && f.before && f.after) {
     sentence +=
       ` On the ${f.debt} of debt recorded at block ${f.fromBlock} that is ${f.before} a year of interest before ` +
@@ -1485,7 +1487,7 @@ export function marketNoteRowAnnotation(note: MarketNote): string {
   // sentence, so the row points there.
   if (note.kind === "psm-gap")
     return note.trades != null
-      ? `PSM note: ${note.trades.toLocaleString("en-US")} PSM mints and redemptions since the previous event (see Market notes)`
+      ? `PSM note: ${note.trades.toLocaleString("en-US")} swap${note.trades === 1 ? "" : "s"} since the previous event (see Market notes)`
       : "PSM note: see Market notes";
   if (note.kind === "sp-liquidations") return `liquidations note: ${spLiquidationsSentence(note)}`;
   const f = rateStepFigures(note);

@@ -42,6 +42,7 @@ import type { FrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import type { FrankencoinEventRead, FrankencoinOpeningRead } from "@/lib/sources/chain/frankencoin-event";
 import { formatUnitsExact } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
+import { FRANKENCOIN_OPENING_NOTES, FRANKENCOIN_POSITION_NOTES } from "@/lib/frankencoin/receipt-notes";
 
 const UNREAD = "Not read on this page";
 const CLOSED = "Closed";
@@ -285,6 +286,7 @@ export function frankencoinSheet({
           text: `${fmtFcColl(challenged)} ${sym}${period != null && period > 0 ? ` · ${phaseText(period)} a phase` : ""}`,
           info: liveTermProv(
             "challengedAmount()",
+            FRANKENCOIN_POSITION_NOTES.challenged,
             `${sym} in a challenge auction now: the position's challengedAmount() at the latest block, with the length of each of the challenge's two phases.`,
             ctx.position,
             terms?.readBy,
@@ -305,6 +307,7 @@ export function frankencoinSheet({
           ? challengeReceiptProv("rate", sym, coords, String(rate.annualInterestPPM / 10_000))
           : liveTermProv(
               "annualInterestPPM()",
+              FRANKENCOIN_POSITION_NOTES.interest,
               "The position's yearly interest rate at the latest block: annualInterestPPM(), parts per million ÷ 10,000 for a percent. Each mint pays the rate in force at its block.",
               ctx.position,
               terms?.readBy,
@@ -320,6 +323,7 @@ export function frankencoinSheet({
                 text: formatDate(expiration),
                 info: liveTermProv(
                   "expiration()",
+                  FRANKENCOIN_POSITION_NOTES.expiry,
                   "When the position expires: its expiration() at the latest block, which is fixed for the life of the position. After it, anyone can buy the collateral in a forced sale.",
                   ctx.position,
                   terms?.readBy,
@@ -351,6 +355,7 @@ export function frankencoinSheet({
                 text: fmtFcPct(reserve / 1_000_000),
                 info: liveTermProv(
                   "reserveContribution()",
+                  FRANKENCOIN_POSITION_NOTES.reserveShare,
                   "The share of each mint held back in the system reserve: the position's reserveContribution() at the latest block, parts per million. Repaying returns it.",
                   ctx.position,
                   terms?.readBy,
@@ -369,6 +374,7 @@ export function frankencoinSheet({
                 text: phaseText(period),
                 info: liveTermProv(
                   "challengePeriod()",
+                  FRANKENCOIN_POSITION_NOTES.challengePhase,
                   "The length of each of a challenge's two phases: the position's challengePeriod() at the latest block, in seconds.",
                   ctx.position,
                   terms?.readBy,
@@ -439,7 +445,13 @@ export function frankencoinOpeningSheet({
                     tip: FRANKENCOIN_WORDS.tip_liq_price_open,
                     value: {
                       text: `${fmtFcPrice(num(price))} ZCHF`,
-                      info: challengeReceiptProv("openTerms", sym, coords, opening.priceRaw!),
+                      info: challengeReceiptProv(
+                        "openTerms",
+                        sym,
+                        coords,
+                        opening.priceRaw!,
+                        FRANKENCOIN_OPENING_NOTES.price,
+                      ),
                       value: groupExact(price),
                     },
                   },

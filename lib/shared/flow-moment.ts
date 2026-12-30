@@ -22,6 +22,7 @@
 import {
   DAY_MS,
   unitOf,
+  wordSide,
   type FlowAssetHeld,
   type FlowGrowth,
   type FlowModel,
@@ -130,7 +131,7 @@ export function momentHeldProv(
 ): Provenance {
   const unit = unitOf(model, side);
   const basis = moment.sides[side].face ? (model.words.heldBasis?.[side] ?? model.words.basis?.[side]) : undefined;
-  const held = side === "collateral" ? "Held" : "Owed";
+  const held = wordSide(model, side) === "collateral" ? "Held" : "Owed";
   const without = asset ? [] : momentWithout(moment.sides[side]);
   const value = asset ? momentFaceUnits(asset, unit) : moment.sides[side].held;
   const seg: FlowSegment = {
@@ -142,7 +143,7 @@ export function momentHeldProv(
     ...(basis ? { basis } : {}),
     ...(without.length ? { without } : {}),
   };
-  return flowSegmentProv(seg, side, when, false, model.daily, unit);
+  return flowSegmentProv(seg, wordSide(model, side), when, false, model.daily, unit);
 }
 
 /** The position at the close of the day `endTs` falls in, where that day has

@@ -70,6 +70,8 @@ import { formatDate } from "@/lib/date";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 import { serverReadOf, stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { positionLink } from "@/lib/shared/position-link";
+import { FRANKENCOIN_POSITION_NOTES } from "@/lib/frankencoin/receipt-notes";
+import type { ReceiptNote } from "@/components/shared/provenance";
 
 export interface FrankencoinPositionView {
   /** Lowercased Position contract address — the identity. */
@@ -153,6 +155,7 @@ const liqPriceProv = (v: FrankencoinPositionView): Provenance =>
  *  MintingUpdate on the indexed lane. */
 const derivedProv = (
   v: FrankencoinPositionView,
+  words: ReceiptNote,
   summary: string,
   formula: string,
   inputs: { label: string; value: string; note: string }[],
@@ -160,6 +163,7 @@ const derivedProv = (
   stampServerRead(
     {
       kind: "chain-derived",
+      words,
       pclass: "state",
       summary,
       contract: { name: "Frankencoin Position", address: v.position },
@@ -563,6 +567,7 @@ export function useFrankencoinCardSlots({
           <Prov
             info={derivedProv(
               v,
+              FRANKENCOIN_POSITION_NOTES.headroom,
               "Headroom — the ZCHF more debt the collateral backs at the owner-declared liquidation price: the collateral times that price, less the minted debt.",
               "collateral × price − minted",
               [
@@ -634,6 +639,7 @@ export function useFrankencoinCardSlots({
           <Prov
             info={derivedProv(
               v,
+              FRANKENCOIN_POSITION_NOTES.toRepay,
               "Repays in full — the ZCHF that repays the debt: the minted debt less the reserve share held back at minting (minted × reserveContribution() ÷ 1,000,000), which repaying returns.",
               "minted − minted × reserveContribution ÷ 1e6",
               [

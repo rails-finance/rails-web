@@ -78,6 +78,3 @@ export const POLARIS_USDP_FACE = "$1 a USDp, by construction of the market's fee
 /** The market's feed price for pETH in its debt unit. */
 export const polarisFeedPriceNote = (stable: string, block: number | null | undefined): string =>
   `pETH in ${stable}, the market's PriceFeed previewPrice(), ${blockText(block)}`;
-
-/** Every Polaris dollar is Sepolia's. */
-export const POLARIS_TEST_DOLLAR = "Sepolia testnet figures: a test dollar, not a real one.";

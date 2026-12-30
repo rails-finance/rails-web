@@ -683,7 +683,7 @@
   "psm-cdps:usdp": {
    "id": "psm-cdps",
    "touched": true,
-   "note": "A PSM mint adds the swapped pETH to every USDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
+   "note": "A mint at the peg stability module (PSM) adds the swapped pETH to every USDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
    "part": "This transaction’s USDp peg swap touched it.",
    "amounts": [],
    "faded": false
@@ -731,7 +731,7 @@
   "psm-cdps:goldp": {
    "id": "psm-cdps",
    "touched": null,
-   "note": "A PSM mint adds the swapped pETH to every GOLDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
+   "note": "A mint at the peg stability module (PSM) adds the swapped pETH to every GOLDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
    "part": "Rails’ ledger does not record a CDP change that moves only debt, so the map can’t say whether this transaction touched this flow.",
    "amounts": [],
    "faded": false
@@ -836,7 +836,7 @@
   "psm:usdp": {
    "id": "psm",
    "name": "USDp PSM",
-   "blurb": "Swaps pETH for USDp and back. Each swap moves the market’s base rate."
+   "blurb": "The peg stability module (PSM) swaps pETH for USDp and back. Each swap moves the market’s base rate."
   },
   "cdps:usdp": {
    "id": "cdps",
@@ -861,7 +861,7 @@
   "psm:goldp": {
    "id": "psm",
    "name": "GOLDp PSM",
-   "blurb": "Swaps pETH for GOLDp and back. Each swap moves the market’s base rate."
+   "blurb": "The peg stability module (PSM) swaps pETH for GOLDp and back. Each swap moves the market’s base rate."
   },
   "cdps:goldp": {
    "id": "cdps",
@@ -910,7 +910,9 @@
        "name": "Polaris BondingCurve (pETH)",
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e"
       },
-      "formula": "balanceOf(address)",
+      "words": {
+       "says": "The pETH in this address's wallet now."
+      },
       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
       "source": {
        "block": "12229142"
@@ -935,7 +937,9 @@
        "name": "Polaris fpETH token (splitter)",
        "address": "0x94220c1c340336527c719bcf06067ca7769ac185"
       },
-      "formula": "balanceOf(address)",
+      "words": {
+       "says": "The fpETH in this address's wallet now. fpETH is the floor part of pETH."
+      },
       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
       "source": {
        "block": "12229142"
@@ -960,7 +964,9 @@
        "name": "Polaris vpETH token",
        "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e"
       },
-      "formula": "balanceOf(address)",
+      "words": {
+       "says": "The vpETH in this address's wallet now. vpETH is the part of pETH above the floor."
+      },
       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
       "source": {
        "block": "12229142"
@@ -985,7 +991,9 @@
        "name": "Polaris svpETH vault",
        "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539"
       },
-      "formula": "balanceOf(address)",
+      "words": {
+       "says": "The svpETH in this address's wallet now. Each svpETH is a share of the vault its vpETH was deposited in."
+      },
       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
       "source": {
        "block": "12229142"
@@ -1014,7 +1022,9 @@
        "name": "Polaris BondingCurve (pETH)",
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e"
       },
-      "formula": "currentPrice()",
+      "words": {
+       "says": "The price of one pETH on Polaris's bonding curve now, in ETH."
+      },
       "via": "GET /api/polaris/peth/<address> · currentPrice() @ head",
       "source": {
        "block": "12229142"
@@ -1043,7 +1053,9 @@
        "name": "Polaris BondingCurve (pETH)",
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e"
       },
-      "formula": "floorPrice()",
+      "words": {
+       "says": "The lowest price Polaris's bonding curve puts on one pETH, in ETH. It can only rise."
+      },
       "via": "GET /api/polaris/peth/<address> · floorPrice() @ head",
       "source": {
        "block": "12229142"

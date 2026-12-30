@@ -5,6 +5,7 @@
 // sees are those in force at one of the CDP's touches; a set replaced before
 // the next touch is counted by the ordinals and named in the receipt.
 
+import { POLARIS_STRETCH_NOTES } from "@/lib/polaris/receipt-notes";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
@@ -44,9 +45,10 @@ export function polarisFlowChanges(
       prov: {
         kind: "chain",
         pclass: "emitted",
+        words: POLARIS_STRETCH_NOTES.set,
         summary:
           `The ${stable} market's primary rate, set to ${pctWords(rate * 100)} by the cdpManager's PrimaryRateSet at block ${set.block.toLocaleString("en-US")} (log ${set.logIndex}), newPrimaryRate ÷ 10¹⁸. ` +
-          `The market sets it on the PSM's mints and redemptions, for every CDP; the wallet that fired it did nothing to this position. ` +
+          `The market sets it on mints and redemptions at the peg stability module (PSM), for every CDP; the wallet that fired it did nothing to this position. ` +
           (before
             ? `The rate before it, ${pctWords(before.rate * 100)}, is the set at block ${before.set.block.toLocaleString("en-US")}.`
             : prev

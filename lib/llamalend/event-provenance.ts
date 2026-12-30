@@ -20,12 +20,13 @@
 // The `contract` on every lane is the position's own Controller — the
 // isolated-market key.
 
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import { formatExact, formatNumber } from "@/lib/utils/format";
 import { convertedAgainstDebt } from "./event-figures";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { LLAMALEND_EVENT_NOTES, LLAMALEND_POSITION_NOTES } from "./receipt-notes";
 
 // Custody, not origin — the via line's leading segment only.
 const LLAMALEND_VIA = "captured Controller events (llamalend_*)";
@@ -98,6 +99,7 @@ export const collateralDeltaProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: LLAMALEND_EVENT_NOTES.heldMoved,
   summary: `The ${sym} collateral this event moved — the ${EVENT_ORIGIN[eventType] ?? "action"} log's own collateral field, exactly as the Controller emitted it${atBlock(coords)}, scaled by the token's own decimals() answer (never a defaulted 18 — this roster carries 8- and 6-decimal collaterals). Decoded from the log, never recomputed.`,
   contract: controllerOf(coords),
   via: `${LLAMALEND_VIA} · ${EVENT_ORIGIN[eventType] ?? "action"} log · ${fieldSeg("collateral amount", raw)}`,
@@ -114,6 +116,7 @@ export const debtDeltaProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: LLAMALEND_EVENT_NOTES.owedMoved,
   summary: `The ${sym} debt this event moved — the ${EVENT_ORIGIN[eventType] ?? "action"} log's own loan field, exactly as the Controller emitted it${atBlock(coords)}, in the market's BORROWED token. Decoded from the log, never recomputed.`,
   contract: controllerOf(coords),
   via: `${LLAMALEND_VIA} · ${EVENT_ORIGIN[eventType] ?? "action"} log · ${fieldSeg("loan amount", raw)}`,
@@ -139,6 +142,7 @@ export const afterImageProv = (
         ? `Re-run the Controller's user_state eth_call at block ${coords.blockNumber} against an archive node — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly. The replay is a LAG over these absolutes, never a running sum: there is nothing to drift.`
         : "Re-run the Controller's user_state eth_call — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly.",
   },
+  words: which === "collateral" ? LLAMALEND_EVENT_NOTES.collateralAfter : LLAMALEND_EVENT_NOTES.debtAfter,
   summary: `${sym} ${which} this position held AFTER this event — the same-tx UserState after-image, the Controller's own emitted ABSOLUTE${atBlock(coords)}. The position replay is last-write-wins over these absolutes (a lag). ⚠️ What this event does NOT carry: the converted/soft-liquidation amount — that is a state-only figure (user_state.stablecoin), read live on the position page.`,
   contract: controllerOf(coords),
   via: `${LLAMALEND_VIA} · UserState after-image · ${fieldSeg(which, raw)} (= the user_state read at this block)`,
@@ -154,6 +158,7 @@ export const tickPairProv = (coords: LlamalendCoords, n1?: string, n2?: string):
     kind: "recompute",
     text: "Re-run the AMM's read_user_tick_numbers eth_call at this block — the emitted pair equals the stored one. n1/n2 are SIGNED int256 (negative bands are valid and occur live).",
   },
+  words: LLAMALEND_EVENT_NOTES.bands,
   summary: `The band ticks (n1, n2) this position occupied after this event — the UserState after-image's own SIGNED pair${atBlock(coords)}. The ticks place the position's collateral across the AMM's price grid: p_oracle_up(n1) is the soft-liquidation onset, p_oracle_down(n2) full conversion. ⚠️ On a CLOSED position the stored ticks go STALE (user_state reads [0,0,0,N]) — they are rendered only alongside a live loan.`,
   contract: controllerOf(coords),
   via: `${LLAMALEND_VIA} · UserState after-image · n1: ${n1 ?? "—"}, n2: ${n2 ?? "—"}`,
@@ -161,6 +166,12 @@ export const tickPairProv = (coords: LlamalendCoords, n1?: string, n2?: string):
 });
 
 // ── hard-liquidation lanes ───────────────────────────────────────────────────
+
+const LIQUIDATION_NOTES = {
+  borrower: { debt: LLAMALEND_EVENT_NOTES.cleared, collateral: LLAMALEND_EVENT_NOTES.seized },
+  self: { debt: LLAMALEND_EVENT_NOTES.selfCleared, collateral: LLAMALEND_EVENT_NOTES.selfTaken },
+  liquidator: { debt: LLAMALEND_EVENT_NOTES.liquidatorCleared, collateral: LLAMALEND_EVENT_NOTES.liquidatorTook },
+};
 
 /** A Liquidate row, by LEG: the borrower's side (debt written off / balances
  *  taken), the LIQUIDATOR's side (the subject's own act on someone else's
@@ -175,6 +186,7 @@ export const liquidationProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: LIQUIDATION_NOTES[role][what],
   summary:
     role === "self"
       ? `${sym} ${what === "debt" ? "debt cleared" : "collateral withdrawn"} in a SELF-liquidation — the Liquidate log's own field${atBlock(coords)}. The log's indexed liquidator equals the borrower: the owner cleared the debt themselves, in full or in part, and the collateral taken out went to them. ⚠️ The Controller also emits a paired Repay with identical amounts inside _liquidate — the index claims that pair by leg, so this row is the ONE record of the event.`
@@ -203,6 +215,7 @@ export const positionStateProv = (
         kind: "recompute",
         text: "Re-run the Controller's user_state eth_call against any node — the leg reproduces this figure exactly.",
       },
+      words: which === "collateral" ? LLAMALEND_POSITION_NOTES.collateral : LLAMALEND_POSITION_NOTES.debt,
       summary: `${sym} ${which} NOW — the ${which === "collateral" ? "collateral" : "debt"} leg of the Controller's own user_state(user) at the latest block. Debt accrues per second through the market's rate, so no stored figure is current — this is the live read.`,
       contract: { name: "LlamaLend Controller", address: controller ?? "" },
       via: "GET /api/chain/llamalend/position · user_state @ head",
@@ -219,6 +232,7 @@ export const positionIndexProv = (sym: string, which: "collateral" | "debt", con
     kind: "recompute",
     text: "Re-run the Controller's user_state eth_call at the position's last event block — the emitted absolute equals the read there. The figure at HEAD differs by accrued interest (and any soft-liq conversion since); the live lane replaces this one when its read lands.",
   },
+  words: which === "collateral" ? LLAMALEND_POSITION_NOTES.collateralLast : LLAMALEND_POSITION_NOTES.debtLast,
   summary: `${sym} ${which} at the position's LAST event — the Controller's own emitted UserState absolute, the latest the captured history carries. Interest accrued since (and any soft-liquidation conversion) is NOT in this figure; the live user_state read replaces it on the page when it lands.`,
   contract: { name: "LlamaLend Controller", address: controller ?? "" },
   via: `${LLAMALEND_VIA} · latest UserState after-image at this position grain`,
@@ -230,6 +244,7 @@ export const positionIndexProv = (sym: string, which: "collateral" | "debt", con
 export const positionClosedCollateralProv = (sym: string, controller?: string): Provenance => ({
   kind: "derived",
   pclass: "state",
+  words: LLAMALEND_POSITION_NOTES.collateralEnded,
   summary: `${sym} collateral at the loan's end — the last UserState log carried the Controller's sentinel in place of a figure, and an ended loan holds none: the Controller returns the collateral when the debt reaches 0, and a liquidation removes the loan with its collateral.`,
   contract: { name: "LlamaLend Controller", address: controller ?? "" },
   via: `${LLAMALEND_VIA} · latest UserState after-image (collateral unstated) · loan ended`,
@@ -239,6 +254,7 @@ export const positionClosedCollateralProv = (sym: string, controller?: string): 
 export const llamalendUsdProv = (what: string, borrowedSymbol: string, amm?: string): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
+  words: LLAMALEND_POSITION_NOTES.worth,
   summary: `${what} in USD — valued through the market's own AMM oracle (price_oracle: collateral priced in the market's borrowed token, 1e18). The borrowed token here IS crvUSD, a $-pegged stable, so the crvUSD figure is presented as USD — unit: crvUSD (~$1), the protocol's own denomination. ⚠️ Markets that borrow anything other than crvUSD never get this treatment: they present in their own borrowed token.`,
   contract: { name: "LLAMMA AMM", address: amm ?? "" },
   via: "amount × AMM.price_oracle (eth_call at head) · unit: crvUSD (~$1)",
@@ -283,6 +299,7 @@ export const llamaAtBlockPriceProv = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node for the AMM's price_oracle() at block ${coords.blockNumber ?? "?"}.`,
   },
+  words: LLAMALEND_EVENT_NOTES.price,
   summary: `${collateralSymbol} priced in ${borrowedSymbol}${atBlock(coords)} — the market's LLAMMA oracle at the end of the liquidation's block: the price the protocol judged the position with when the liquidation landed.`,
   contract: { name: "LLAMMA AMM", address: amm ?? "" },
   via: `${PRICE_SOURCE_VIA[source]} · AMM.price_oracle() stored at block ${coords.blockNumber ?? "?"} · raw: ${priceRaw} · ÷10^18`,
@@ -297,6 +314,7 @@ export const llamaLiqSeizedValueProv = (
   parts: { collateral: string; price?: string; converted: string },
 ): Provenance => ({
   kind: "chain-derived",
+  words: LLAMALEND_EVENT_NOTES.seizedWorth,
   summary: `Everything the liquidation took from the position's AMM holding, valued in ${borrowedSymbol}. The unconverted ${collateralSymbol} leg at the AMM's own oracle price at this block, plus the ${borrowedSymbol} soft-liquidation had already converted, at face. Both legs are the Liquidate log's own fields — collateral_received and stablecoin_received; the converted leg is a taking of ${borrowedSymbol} the position already held, never part of the debt.`,
   formula: "collateral × price + converted",
   inputs: [
@@ -338,6 +356,7 @@ export const llamaLiqClearedValueProv = (
   kind: "chain",
   pclass: "emitted",
   verify: txVerify(coords),
+  words: LIQUIDATION_NOTES[role].debt,
   summary: `The ${borrowedSymbol} debt this liquidation cleared — the Liquidate log's own debt field${atBlock(coords)}. ${role === "self" ? "The borrower cleared it themselves, in a self-liquidation." : "What the AMM had converted goes toward it first, and the liquidator pays the rest."} The paired Repay the Controller emits inside _liquidate is claimed by this row in the index — the debt clears once.`,
   contract: controllerOf(coords),
   via: `${LLAMALEND_VIA} · Liquidate log · ${fieldSeg("debt", raw)}`,
@@ -352,6 +371,7 @@ export const llamaLiqPremiumProv = (
   parts: { seized: string; cleared: string },
 ): Provenance => ({
   kind: "derived",
+  words: role === "self" ? LLAMALEND_EVENT_NOTES.selfPremium : LLAMALEND_EVENT_NOTES.premium,
   summary:
     role === "self"
       ? `What the self-liquidation returned over the debt it cleared — the position's own holding (valued at the block) against the debt cleared. A self-liquidation is the owner settling and taking the remainder back, so this margin went to the owner, a recovery rather than a bonus.`
@@ -374,6 +394,19 @@ const EVENT_STATE_VIA = "GET /api/chain/llamalend/event-state";
 /** Where a read's block is not in hand (ui-jobs 743). */
 const NO_BLOCK = "a block this read does not name";
 
+/** Each read's words, before the event and after it. */
+const STATE_NOTES: Readonly<Record<string, readonly [before: ReceiptNote, after: ReceiptNote]>> = {
+  "Controller.user_state(user)[0]": [LLAMALEND_EVENT_NOTES.collateralBefore, LLAMALEND_EVENT_NOTES.collateralAfter],
+  "Controller.user_state(user)[1]": [LLAMALEND_EVENT_NOTES.convertedBefore, LLAMALEND_EVENT_NOTES.convertedAfter],
+  "Controller.user_state(user)[2]": [LLAMALEND_EVENT_NOTES.debtBefore, LLAMALEND_EVENT_NOTES.debtAfter],
+  "Controller.health(user, true)": [LLAMALEND_EVENT_NOTES.healthBefore, LLAMALEND_EVENT_NOTES.healthAfter],
+  "Controller.user_prices(user)[0]": [LLAMALEND_EVENT_NOTES.firstBand, LLAMALEND_EVENT_NOTES.firstBand],
+  "Controller.user_prices(user)": [LLAMALEND_EVENT_NOTES.bandPricesBefore, LLAMALEND_EVENT_NOTES.bandPrices],
+  "AMM.read_user_tick_numbers(user)": [LLAMALEND_EVENT_NOTES.bandsBefore, LLAMALEND_EVENT_NOTES.bands],
+  "Controller.liquidation_discounts(user)": [LLAMALEND_EVENT_NOTES.discountBefore, LLAMALEND_EVENT_NOTES.discount],
+};
+const stateNote = (getter: string, before: boolean): ReceiptNote | undefined => STATE_NOTES[getter]?.[before ? 0 : 1];
+
 /** One figure of the position read at one block. */
 export const stateAtBlockProv = (
   figure: string,
@@ -389,6 +422,7 @@ export const stateAtBlockProv = (
     kind: "recompute",
     text: `Re-run the ${getter} eth_call at ${block != null ? `block ${block}` : NO_BLOCK} against an archive node; it reproduces this figure exactly.`,
   },
+  words: stateNote(getter, block != null && coords.blockNumber != null && block < coords.blockNumber),
   summary:
     block != null
       ? `${figure} at block ${block} — ${getter}, read at ${
@@ -411,6 +445,7 @@ export const stateChangeProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: LLAMALEND_EVENT_NOTES.change,
   summary: `Change in ${figure} across this event — the read at this event's block less the read at the block before.`,
   formula: "after − before",
   contract: controllerOf(coords),
@@ -442,6 +477,7 @@ export const liquidationConvertedProv = (
     kind: "chain",
     pclass: "emitted",
     verify: txVerify(coords),
+    words: LLAMALEND_EVENT_NOTES.convertedTaken,
     summary: `${sym} the AMM had converted from this position's collateral, ${self ? "taken out in the self-liquidation" : "taken in the hard liquidation"} — the Liquidate log's stablecoin_received field${atBlock(coords)}. ${convertedWent(sym, self, convertedAgainstDebt(ctx))}`,
     contract: controllerOf(coords),
     via: `${LLAMALEND_VIA} · Liquidate log · ${fieldSeg("stablecoin_received", ctx.raw?.convertedTaken)}`,
@@ -462,6 +498,7 @@ export interface LlamalendSoftParts {
  *  or, on a page without the history that tells its loans apart, of the
  *  position's: deposited − withdrawn − held now. */
 const softLiqProv = (
+  words: ReceiptNote,
   summary: string,
   sym: string,
   over: keyof typeof SOFT_SCOPE,
@@ -470,6 +507,7 @@ const softLiqProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words,
   summary: `${summary} Everything deposited over ${SOFT_SCOPE[over]}, less everything withdrawn, less what the position holds now. Nothing was liquidated in that time.`,
   formula: "deposited − withdrawn − held now",
   contract: { name: "LlamaLend Controller", address: controller ?? "" },
@@ -507,6 +545,7 @@ export const llamalendLostProv = (
   controller?: string,
 ): Provenance =>
   softLiqProv(
+    LLAMALEND_POSITION_NOTES.lost,
     `Lost to soft liquidation. ${sym} the AMM sold while the price was in the bands and did not buy back; it holds nothing converted now.`,
     sym,
     over,
@@ -523,6 +562,7 @@ export const llamalendSoldProv = (
   controller?: string,
 ): Provenance =>
   softLiqProv(
+    LLAMALEND_POSITION_NOTES.sold,
     `Sold by the AMM, net. ${sym} the AMM has sold and not bought back; the converted balance is what it holds for it.`,
     sym,
     over,

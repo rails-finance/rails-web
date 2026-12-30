@@ -32,6 +32,7 @@ import {
 } from "@/components/shared/group-list";
 import { noteCards, samePlace } from "@/components/shared/note-cards";
 import type { NearRowsHandle } from "@/components/shared/near-rows";
+import { stillOut } from "@/lib/shared/waited-read";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { gapAt, type PlaceGap } from "@/lib/shared/timeline-place";
 import type { RowAnchor } from "@/components/shared/pane-scroll";
@@ -460,6 +461,23 @@ export function usePaneSelect<R>({
       const { placed } = live.current;
       return placed ? gapAt(placed.gaps, placed.total, (day + 1) * 86_400 - 1) : null;
     };
+    /** Whether the events in the way (`unread`) are still being read, or that
+     *  has ended; null where neither is known. */
+    const standing = (): "reading" | "failed" | null => {
+      const part = unread == null ? null : groupPart(unread)?.dataset.groupPage;
+      if (part) return part === "idle" ? null : part === "reading" || part === "waiting" ? "reading" : "failed";
+      const { placed } = live.current;
+      const gap = placed?.gaps.find((g) => gapName(g) === unread);
+      const is = gap ? placed!.statusOf(gap) : "idle";
+      return is === "failed" && stillOut(placed!.waitOf(gap!)) ? "reading" : is === "idle" ? null : is;
+    };
+    /** The pane follows that read once a step has let it go. */
+    const restate = () => {
+      const { before: said } = pane.get();
+      const is = said === "reading" || said === "failed" ? standing() : null;
+      if (is && is !== said) pane.set({ before: is });
+    };
+    const unplace = live.current.placed?.subscribe(restate);
     /** The strip and the charts go to a day the list does not hold, and the
      *  list follows once its rows are read (`changed`). A drag waits until it
      *  is let go. */
@@ -474,8 +492,8 @@ export function usePaneSelect<R>({
       void live.current.placed?.readDay(gap, day).then((ok) => {
         if (ok || before !== day || !gapOf(day)) return;
         const now = gapOf(day)!;
-        unread = `${now.lo}-${now.hi}`;
-        pane.set({ before: "failed" });
+        unread = gapName(now);
+        pane.set({ before: standing() ?? "failed" });
         reveal();
       });
     };
@@ -559,7 +577,7 @@ export function usePaneSelect<R>({
           grouped = false;
           if (name === null) return reach();
           unread = name || null;
-          pane.set({ before: "failed" });
+          pane.set({ before: standing() ?? "failed" });
           reveal();
         });
       };
@@ -591,7 +609,7 @@ export function usePaneSelect<R>({
           grouped = false;
           if (name === null) return go();
           unread = name || null;
-          pane.set({ before: "failed" });
+          pane.set({ before: standing() ?? "failed" });
           if (show) reveal();
         });
       };
@@ -858,6 +876,7 @@ export function usePaneSelect<R>({
 
     // A member that left the rows drawn and came back is a new element.
     const onGroup = () => {
+      restate();
       if (!waiting && chosen != null && ahead == null && before == null && !at?.isConnected) changed.current();
     };
     document.addEventListener(GROUP_LIST_EVENT, onGroup);
@@ -943,6 +962,7 @@ export function usePaneSelect<R>({
       cancelAnimationFrame(showing);
       ro.disconnect();
       document.removeEventListener(GROUP_LIST_EVENT, onGroup);
+      unplace?.();
       unopen();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onHand);

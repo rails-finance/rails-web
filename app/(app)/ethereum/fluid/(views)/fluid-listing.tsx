@@ -10,6 +10,7 @@ import { oneTokenSortNote } from "@/lib/shared/one-token-sorts";
 import { fluidCountLine } from "@/lib/fluid/listing-visibility";
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import { fetchFluidPage, countFluid, readFluidTokens } from "@/lib/fluid/list-fetch";
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { FLUID_POSITIONS_TABLE } from "@/components/protocol/fluid/positions-table";
 import {
@@ -57,36 +58,39 @@ function useFluidTokens(): FluidTokensState {
 
 export function FluidListing({ initialItems, initialTotal, initialKey, initialSearch }: FluidListingProps) {
   return (
-    <ChainTruthListingPage<FluidPositionSummary, FluidListFilters, FluidTokensState>
-      walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet.",
-        standard: "S11",
-      }}
-      title="Fluid Positions"
-      noun="positions"
-      countLine={fluidCountLine}
-      basePath="/ethereum/fluid"
-      defaults={FLUID_LIST_DEFAULTS}
-      sortOptions={fluidSortOptions}
-      // Without the tokens there is no filter to send a reader to.
-      sortNote={(f, tokens) => (tokens.status === "unavailable" ? null : oneTokenSortNote(fluidOneToken(f, tokens)))}
-      searchPlaceholder="Owner address, ENS or NFT id"
-      table={FLUID_POSITIONS_TABLE}
-      hrefFor={(p) => `/ethereum/fluid/${p.nftId}`}
-      keyFor={(p) => p.nftId}
-      strategy={serverStrategy<FluidPositionSummary, FluidListFilters, FluidTokensState>({
-        dimensions: fluidListDimensions,
-        useExternalState: useFluidTokens,
-        reconcile: settleFluidSort,
-        itemsPerPage: FLUID_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) => fetchFluidPage(filters, page, undefined, undefined, undefined, ensureTokens),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: countFluid,
-      })}
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKey={initialKey}
-      initialSearch={initialSearch}
-    />
+    <>
+      <ChainTruthListingPage<FluidPositionSummary, FluidListFilters, FluidTokensState>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
+        title="Fluid Positions"
+        noun="positions"
+        countLine={fluidCountLine}
+        basePath="/ethereum/fluid"
+        defaults={FLUID_LIST_DEFAULTS}
+        sortOptions={fluidSortOptions}
+        // Without the tokens there is no filter to send a reader to.
+        sortNote={(f, tokens) => (tokens.status === "unavailable" ? null : oneTokenSortNote(fluidOneToken(f, tokens)))}
+        searchPlaceholder="Owner address, ENS or NFT id"
+        table={FLUID_POSITIONS_TABLE}
+        hrefFor={(p) => `/ethereum/fluid/${p.nftId}`}
+        keyFor={(p) => p.nftId}
+        strategy={serverStrategy<FluidPositionSummary, FluidListFilters, FluidTokensState>({
+          dimensions: fluidListDimensions,
+          useExternalState: useFluidTokens,
+          reconcile: settleFluidSort,
+          itemsPerPage: FLUID_ITEMS_PER_PAGE,
+          fetchPage: (filters, page) => fetchFluidPage(filters, page, undefined, undefined, undefined, ensureTokens),
+          // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
+          countDraft: countFluid,
+        })}
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKey={initialKey}
+        initialSearch={initialSearch}
+      />
+      <ProvInspectorLayer />
+    </>
   );
 }

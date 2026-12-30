@@ -73,7 +73,7 @@ const FIGURES: CardFigure[] = [
 ];
 
 type Told = Pick<CompoundV2Told, "read" | "life" | "endedInLiquidation" | "peaks" | "lastPeaks"> &
-  Partial<Pick<CompoundV2Told, "ask" | "asked" | "waited">>;
+  Partial<Pick<CompoundV2Told, "ask" | "asked" | "waited" | "wait">>;
 
 /** What the overview reads of the life, from the history where the page has
  *  not worked it out. */
@@ -344,5 +344,5 @@ export function CompoundV2FirstView({
           release();
           told.ask?.();
         };
-  return <FirstViewWithReceipts slots={withAgain(overview, again)} />;
+  return <FirstViewWithReceipts slots={withAgain(overview, again, landed.wait)} />;
 }

@@ -32,6 +32,7 @@ import {
   useAssetScope,
   type AssetPick,
 } from "@/lib/shared/asset-scope";
+import { pausedChainOfPath } from "@/lib/shared/chain-pause";
 import { CHAINS } from "@/lib/shared/chains";
 import { protocolForPathname } from "@/lib/shared/protocols";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
@@ -149,10 +150,12 @@ const BY_SLUG = new Map(Object.values(CHAINS).map((c) => [c.slug, c.id as number
 
 /** What a route belongs to: its explorer and chain, and on an asset's page
  *  under it (`/<chain>/<slug>/assets/<address>`, decision 0069) the token;
- *  else its first segment's chain. */
+ *  else its first segment's chain. Null on a paused chain, whose page no gate stands
+ *  over: the server draws it by another path (lib/shared/chain-pause.ts). */
 function routeOf(
   pathname: string | null,
 ): { chain: number; explorer: ReturnType<typeof protocolForPathname>; token: string | null } | null {
+  if (pathname && pausedChainOfPath(pathname)) return null;
   const seg = pathname?.split("/") ?? [];
   const entry = protocolForPathname(pathname);
   if (entry) {

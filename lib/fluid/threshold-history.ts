@@ -18,6 +18,7 @@
 
 import type { FactorRead } from "@/lib/shared/flows-health";
 import { flowChange, pctWords, type FlowChange } from "@/lib/shared/flows-changes";
+import { FLUID_LIMIT_NOTES } from "@/lib/fluid/receipt-notes";
 
 const DAY_S = 86_400;
 
@@ -116,6 +117,7 @@ export function fluidThresholdChanges(h: FluidThresholdHistory | null): FlowChan
         prov: {
           kind: "chain",
           pclass: "emitted",
+          words: FLUID_LIMIT_NOTES.thresholdSet,
           summary: `The ${h.pair} vault's liquidation threshold, set to ${to} by its ${r.event} log at block ${block.toLocaleString("en-US")}. Before it, ${from}.${cfMoved ? ` The same log moved the collateral factor from ${thresholdWords(cf.before! / h.scale)} to ${thresholdWords(cf.after / h.scale)}.` : ""} Above the threshold a position of the vault can be liquidated; the change applies to every position of the vault.`,
           contract: { name: `Fluid vault ${h.pair}`, address: h.vault },
           via: "rails-server fluid_vault_config_change · /api/fluid/threshold-history",

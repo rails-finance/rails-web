@@ -37,12 +37,12 @@ export const infoPage = (record: PolarisDeployment | null) =>
             more ETH goes in.
           </li>
           <li>
-            No holder chooses an interest rate. The primary rate moves with the PSM&apos;s mints and redemptions, and
-            Polaris governance sets how strongly it reacts. A secondary rate rises as the market&apos;s debt-to-reserve
-            ratio climbs.
+            No holder chooses an interest rate. The primary rate moves with mints and redemptions at the peg stability
+            module (PSM), and Polaris governance sets how strongly it reacts. A secondary rate rises as the
+            market&apos;s debt-to-reserve ratio climbs.
           </li>
           <li>
-            The PSM is the peg module: anyone can mint USDp or GOLDp directly against pETH, or redeem them for pETH.
+            The PSM defends the peg: anyone can mint USDp or GOLDp directly against pETH, or redeem them for pETH.
             Nobody picks a position, so every open position takes a share.
           </li>
           <li>A position is an NFT, so it can change hands without being closed.</li>

@@ -30,6 +30,7 @@ import {
 } from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
+import { SHELL_NOTES, spanNote } from "@/lib/shared/shell-notes";
 import { pricedAtText } from "@/lib/shared/against-holding";
 import type { LiquidationWords } from "@/lib/shared/liquidation-words";
 
@@ -167,6 +168,7 @@ export const LAST_OPENING = "it was last opened";
 export function openSpan({ from, to }: { from: number; to: number }, tip: string): ReactNode {
   const info: Provenance = {
     kind: "derived",
+    words: spanNote(tip),
     via: "from the dates of two of the position's events",
     summary: `How long it was open. ${tip} ${SPAN_NOTE}`,
     formula: "emptied − opened",
@@ -212,6 +214,7 @@ export function endedOn(
 
 const firstToLastProv = (span: { from: number; to: number }): Provenance => ({
   kind: "derived",
+  words: SHELL_NOTES.firstToLast,
   via: "from the dates of the position's first and last events",
   summary: `First to last event. The time from the position's first event to its last. Any time it stood empty in between is included. ${SPAN_NOTE}`,
   formula: "last event − first event",

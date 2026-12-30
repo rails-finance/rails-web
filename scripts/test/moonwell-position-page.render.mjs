@@ -34,6 +34,7 @@ const unpriced = (...symbols) => ({
     Object.entries(view.priceByAddress).filter(([a]) => !symbols.includes(symbolAt[a])),
   ),
 });
+const noPriceAt = (...symbols) => each((m) => (symbols.includes(m.symbol) ? { priceUsd: null } : {}));
 const past = JSON.parse(
   readFileSync(new URL("../fixtures/moonwell-position-page/shortfall.json", import.meta.url), "utf8"),
 );
@@ -50,8 +51,10 @@ process.stdout.write(
     unentered: render(each((m) => (m.market === "cbbtc" ? { entered: false } : {}))),
     noFactor: render(each((m) => (m.market === "cbbtc" ? { collateralFactor: 0 } : {}))),
     earnsNothing: render(each(() => ({ supplyApr: 0 }))),
-    oneUnpriced: render(chain, unpriced("WETH")),
-    twoUnpriced: render(chain, unpriced("WETH", "USDC")),
+    oneUnpriced: render(noPriceAt("WETH"), unpriced("WETH")),
+    twoUnpriced: render(noPriceAt("WETH", "USDC"), unpriced("WETH", "USDC")),
+    // The account's read has the price the listing's read lacks.
+    priceElsewhere: render(chain, unpriced("WETH")),
     closed: render("failed", { ...view, status: "liquidated" }),
   }),
 );

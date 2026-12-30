@@ -14,16 +14,16 @@ import { indefiniteArticle, viewWord } from "@/lib/utils/format";
  *  One text on every explorer (ui-jobs §264). */
 export function lifetimeFlowsBarsContent(
   /** Each bar's hue and name, where the second bar is not a debt in green
-   *  (a Polaris deposit's pETH paid in, in violet). */
+   *  (the collateral a pool deposit has to claim). */
   sides?: { collateral: { hue: string; label: string }; debt: { hue: string; label: string } },
 ): LearnMoreContent {
   // The hue words are cased; the labels are the bars' own ("USDp deposit").
   const which = sides
-    ? `${sides.collateral.hue} is the ${sides.collateral.label}, ${sides.debt.hue.toLowerCase()} the ${sides.debt.label}.`
+    ? `${sides.collateral.hue} is the ${viewWord(sides.collateral.label)}, ${sides.debt.hue.toLowerCase()} the ${viewWord(sides.debt.label)}.`
     : "Blue is the collateral, green the debt.";
   return {
     title: "How to read the bars",
-    intro: `${which} The solid part is what is held or owed on the cursor's day; the hatched parts are what left. Tap a part for its name, value and share.`,
+    intro: `${which} The solid part is what is ${sides ? "held" : "held or owed"} on the cursor's day; the hatched parts are what left. Tap a part for its name, value and share.`,
   };
 }
 
@@ -1763,6 +1763,20 @@ export function cooldownFeeWords(t: LiquityFamilyTerms): { fee: string; size: st
   return {
     fee: `${indefiniteArticle(t.upfrontFeeText).toLowerCase()} ${t.upfrontFeeText}`,
     size: /^7-day/.test(t.upfrontFeeText) ? "" : ": 7 days of average interest",
+  };
+}
+
+/** The cooldown row's sentences in a deployment's words (`terms`: Liquity V2's, or a
+ *  fork's), so the row names the fee as the Learn more does. */
+export function rateCooldownWords(batched: boolean, terms: LiquityFamilyTerms) {
+  const { fee, size } = cooldownFeeWords(terms);
+  return {
+    fee,
+    rule: batched
+      ? `Until then, leaving the batch at any other rate adds ${fee} to the debt${size}.`
+      : `Until then, a rate change adds ${fee} to the debt${size}.`,
+    same: batched ? "Leaving at the batch's rate adds no fee." : "A change to the same rate adds no fee.",
+    batchRule: `A batch rate change before then adds ${fee} to the batch's debt, shared across its Troves.`,
   };
 }
 

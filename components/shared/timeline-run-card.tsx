@@ -1,5 +1,7 @@
 "use client";
 
+import { AskAgain, WaitWords } from "@/components/shared/ask-again";
+import { notYet, waitHook, type ReadWait } from "@/lib/shared/read-wait";
 import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
 import { isDollarStable } from "@/lib/shared/usd-display";
 import {
@@ -62,6 +64,7 @@ import { formatDate, formatDaySpan } from "@/lib/date";
 import { groupName, pluralNoun, type GroupCounts } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
+import { SHELL_NOTES } from "@/lib/shared/shell-notes";
 
 /**
  * Timeline run card — one row standing in for a stretch of consecutive
@@ -242,7 +245,10 @@ export interface TimelineRunCardProps {
    *  sentence, drawn in the members' place — a refusal is a stated fact, never
    *  an empty area. */
   error?: string | null;
-  /** Asks for the members again, where their read failed. */
+  /** Why the members are not here, where they can be asked for again: said
+   *  over their place, which keeps its height. */
+  wait?: ReadWait;
+  /** Asks for the members again. */
   onRetry?: () => void;
   /** A step or a jump gave up waiting for the members. */
   onLate?: () => void;
@@ -309,6 +315,7 @@ export function TimelineRunCard({
   ends,
   endCards,
   error,
+  wait,
   onRetry,
   onLate,
   stale,
@@ -394,6 +401,7 @@ export function TimelineRunCard({
     const summed = overRows ? `${rows} events` : named?.also ? countText : `${count} ${memberPlural}`;
     return {
       kind: "chain-derived",
+      words: SHELL_NOTES.groupSum,
       summary: `${
         folder
           ? `${what} across this folder. The total over the ${summed} it holds.`
@@ -690,7 +698,10 @@ export function TimelineRunCard({
     <div data-group-summary="">
       {collector}
       {asks && <AskMembers onOpen={onOpen} />}
-      <SheetSkeleton />
+      <div className="relative">
+        <SheetSkeleton />
+        {wait && <WaitNote wait={wait} ask={onRetry} />}
+      </div>
     </div>
   ) : sheetMembers === null ? (
     <div data-group-summary="">
@@ -773,22 +784,17 @@ export function TimelineRunCard({
         >
           <span className="text-foreground">These events could not be loaded.</span> {error} The figures above are
           unchanged.
-          {onRetry && (
-            <>
-              {" "}
-              <button
-                type="button"
-                onClick={onRetry}
-                className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
-              >
-                Try again
-              </button>
-            </>
-          )}
         </p>
       );
     } else if (members) {
       body = members;
+    } else if (wait) {
+      body = (
+        <div key="reading" className="relative" {...reading} data-group-page={waitHook(wait)}>
+          <SkeletonBlock height={MEMBERS_SKELETON_HEIGHT} bars={null} />
+          <WaitNote wait={wait} ask={onRetry} />
+        </div>
+      );
     } else {
       // Undefined members and no error means the read is still out. There is
       // no spinner: a spinner implies a fast answer is coming, and a first
@@ -879,6 +885,27 @@ export function TimelineRunCard({
       members={body}
       membersLead={onOpen && !error && members ? (membersNote ?? staleLine) : undefined}
     />
+  );
+}
+
+/** Over the place of members not read: why, and the way to ask again. */
+function WaitNote({ wait, ask }: { wait: ReadWait; ask?: () => void }) {
+  return (
+    <p
+      className="absolute inset-x-0 top-5 z-10 px-5 text-center text-xs text-rb-500"
+      data-prov-exempt=""
+      data-group-wait-note=""
+    >
+      <span className="rounded bg-[var(--event-cell,var(--background))] px-2 py-1">
+        <span role="status">
+          <span className="text-foreground">
+            {notYet(wait) ? "These events are not read yet." : "These events could not be loaded."}
+          </span>{" "}
+          <WaitWords wait={wait} />
+        </span>{" "}
+        {ask && <AskAgain wait={wait} ask={ask} />}
+      </span>
+    </p>
   );
 }
 
@@ -1032,6 +1059,7 @@ function priceProv(debt: RunAggregate, coll: RunAggregate, count: number, plural
   const c = coll.provWhat.toLowerCase();
   return {
     kind: "chain-derived",
+    words: SHELL_NOTES.groupPrice,
     summary: `Effective price across this group. The ${d} divided by the ${c}, each summed over the ${count} ${plural}. ${DIFFERENCE_NOTE}`,
     formula: `Σ ${d} ÷ Σ ${c}`,
     inputs: [

@@ -40,6 +40,7 @@ import {
   spPendingLossProv,
   spSumProv,
 } from "@/lib/polaris/sp-loan-provenance";
+import { POLARIS_DEPOSIT_NOTES, POLARIS_LOAN_NOTES } from "@/lib/polaris/receipt-notes";
 import type { PolarisLoanEventRow } from "@/lib/sources/api/polaris-sp-loans";
 
 const ZERO = BigInt(0);
@@ -195,6 +196,7 @@ export function PolarisDepositSinceTouchRow({
           kind: "chain-derived",
           pclass: "oracle",
           summary: `pETH paid in, at the feed — the pETH liquidations have paid the deposit since its last ${act}, times the market's price feed for pETH in ${s} ${atHead}.`,
+          words: POLARIS_DEPOSIT_NOTES.pethSinceValued,
           formula: `pETH paid in × pETH in ${s}`,
           inputs: [
             { label: `pETH paid in since the last ${act}`, value: exactUnits(paidIn), kind: "chain", pclass: "state" },
@@ -208,6 +210,7 @@ export function PolarisDepositSinceTouchRow({
           kind: "chain-derived",
           pclass: "oracle",
           summary: `Change at the feed since the last ${act} — the pETH paid in since then valued at the market's price feed, plus the ${s} gain pending, less the ${s} burned, ${atHead}. The holder did nothing inside this window.`,
+          words: POLARIS_DEPOSIT_NOTES.changeSince,
           formula: "pETH paid in, at the feed + gain − burned",
           inputs: [
             { label: "pETH paid in, at the feed", value: String(pethValue), kind: "chain-derived", pclass: "oracle" },
@@ -227,6 +230,7 @@ export function PolarisDepositSinceTouchRow({
     kind: "chain-derived",
     pclass: "state",
     summary: `Deposit before the next deposit, withdrawal or claim — the deposit now, getCompoundedStableTokenDeposit(id), plus the ${s} gain pending, getDepositorStableTokenGainWithPending(id), ${atHead}: what the next deposit, withdrawal or claim starts from.`,
+    words: POLARIS_DEPOSIT_NOTES.beforeNext,
     formula: "deposit now + gain",
     inputs: [
       { label: "deposit now", value: exactUnits(now), kind: "chain", pclass: "state" },
@@ -283,8 +287,8 @@ export function PolarisDepositSinceTouchRow({
       {
         side: "debt",
         id: "peth-gains",
-        name: "pETH paid in",
-        tip: `The pETH liquidations paid in to the deposit: what was stashed at its last ${act}, and what they have paid since.`,
+        name: "Pending pETH",
+        tip: `The pETH waiting to be claimed: what was stashed at the last ${act}, and what liquidations have paid since.`,
         icons: [PETH.symbol],
         carry: [],
         rows: [
@@ -424,6 +428,7 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
     kind: "chain-derived",
     pclass: "oracle",
     summary: `Collateral's move at the floor — the loan's ${FPETH.symbol} at the bonding curve's floor price ${atHead}, less the same collateral at the floor its last event logged.`,
+    words: POLARIS_LOAN_NOTES.collateralMove,
     formula: "collateral × (floor now − floor at the last event)",
     inputs: [
       { label: "collateral", value: exactUnits(coll), kind: "chain", pclass: "state" },
@@ -435,6 +440,7 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
     kind: "chain-derived",
     pclass: "oracle",
     summary: `Change at the floor since the last event — the collateral's move at the bonding curve's floor, less the fees the reserve has charged since the last event, ${atHead}. The holder did nothing inside this window.`,
+    words: POLARIS_LOAN_NOTES.changeSince,
     formula: "collateral's move at the floor − fees since last event",
     inputs: [
       { label: "collateral's move at the floor", value: exactUnits(move), kind: "chain-derived", pclass: "oracle" },
@@ -446,6 +452,7 @@ export function PolarisLoanSinceTouchRow({ last, chain }: { last: PolarisLoanEve
     kind: "chain-derived",
     pclass: "oracle",
     summary: `Floor's move since the last event — the bonding curve's floorPrice() ${atHead}, less the floor price the last event logged with its FeesAccrued index.`,
+    words: POLARIS_LOAN_NOTES.floorMove,
     formula: "floor now − floor at the last event",
     inputs: [
       { label: "floor now", value: exactUnits(floorNow), kind: "chain", pclass: "oracle" },

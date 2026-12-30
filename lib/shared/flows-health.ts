@@ -49,7 +49,7 @@
 // Pure: tested offline in scripts/verify/verify-lifetime-flows-state.ts.
 
 import { grownBalance, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
-import type { ProvInput } from "@/components/shared/provenance";
+import type { ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import type { DayObs, PriceLevel, PriceMarks, PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import { smallWithout } from "@/lib/shared/near-price";
 import { listWords, smallAmountText } from "@/lib/shared/flows-sum";
@@ -196,7 +196,8 @@ export interface HealthSource {
       verb: string;
       rule: string;
       summary: string;
-      level: { formula: string; summary: string; here: { live: string; read: string } };
+      note: ReceiptNote;
+      level: { formula: string; summary: string; here: { live: string; read: string }; note: ReceiptNote };
     };
   };
 }
@@ -590,6 +591,7 @@ export function healthView(
             summary: ratio.warn.summary,
             end: endWord,
             verb: ratio.warn.verb,
+            note: ratio.warn.note,
           },
         }
       : {}),

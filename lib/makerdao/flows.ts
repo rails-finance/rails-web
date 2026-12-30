@@ -796,6 +796,7 @@ export function makerFlowWords(
   daily: boolean,
 ): NonNullable<FlowTimeline["words"]> {
   return {
+    nouns: { position: "vault" },
     held: "Still deposited",
     restBySide: { collateral: "Market move", debt: "Stability fee since the last event" },
     // A flow at the latest read's price stands on another basis (makerLeg).

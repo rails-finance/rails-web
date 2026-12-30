@@ -45,7 +45,7 @@ import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import type { AssetBreakdown } from "@/components/shared/asset-donut";
 import { TokenAmountNotLoaded, loadedMarks } from "@/components/shared/not-loaded";
 import { WalletPill } from "@/components/shared/wallet-pill";
-import { formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
   positionCurrentProv,
@@ -153,7 +153,9 @@ function totalUsd(v: DolomitePositionView, lines: DolomiteBalanceAmount[]): numb
 }
 
 const legProv = (r: DolomiteBalanceAmount, side: "supply" | "debt") =>
-  r.indexUnread ? positionIndexUnreadProv(r.symbol, side) : positionCurrentProv(r.symbol, side, r.readBy);
+  r.indexUnread
+    ? positionIndexUnreadProv(r.symbol, side, formatExact(Math.abs(r.par)))
+    : positionCurrentProv(r.symbol, side, r.readBy);
 
 /** The exact hover figure — the lane the line's provenance asserts. */
 const legExact = (r: DolomiteBalanceAmount): string =>
@@ -405,13 +407,16 @@ export function useDolomiteCardSlots({
         label: CARD_VOCAB.collateral,
         value:
           collUsd != null ? (
-            <UsdFigure usd={collUsd} info={dolomiteUsdProv("Collateral", pricedOf(v, v.supplies), v.marketReadBy)} />
+            <UsdFigure
+              usd={collUsd}
+              info={dolomiteUsdProv("Collateral", false, pricedOf(v, v.supplies), v.marketReadBy)}
+            />
           ) : v.supplies.length > 0 ? (
             <LegLines lines={supplyLines.lines} side="supply" />
           ) : null,
         total:
           collUsd != null
-            ? { usd: collUsd, info: dolomiteUsdProv("Collateral", pricedOf(v, v.supplies), v.marketReadBy) }
+            ? { usd: collUsd, info: dolomiteUsdProv("Collateral", false, pricedOf(v, v.supplies), v.marketReadBy) }
             : undefined,
         assets:
           v.supplies.length > 0 ? (
@@ -423,13 +428,13 @@ export function useDolomiteCardSlots({
         label: CARD_VOCAB.debt,
         value:
           debtUsd != null ? (
-            <UsdFigure usd={debtUsd} info={dolomiteUsdProv("Borrowed", pricedOf(v, v.borrows), v.marketReadBy)} />
+            <UsdFigure usd={debtUsd} info={dolomiteUsdProv("Borrowed", true, pricedOf(v, v.borrows), v.marketReadBy)} />
           ) : v.borrows.length > 0 ? (
             <LegLines lines={borrowLines.lines} side="debt" />
           ) : null,
         total:
           debtUsd != null
-            ? { usd: debtUsd, info: dolomiteUsdProv("Borrowed", pricedOf(v, v.borrows), v.marketReadBy) }
+            ? { usd: debtUsd, info: dolomiteUsdProv("Borrowed", true, pricedOf(v, v.borrows), v.marketReadBy) }
             : undefined,
         assets:
           v.borrows.length > 0 ? <InlineAssetCluster assets={loadedMarks(borrowsShown.map(withAddress))} /> : undefined,
@@ -447,7 +452,12 @@ export function useDolomiteCardSlots({
         usd:
           usd != null ? (
             <Prov
-              info={dolomiteUsdProv(side === "supply" ? "Collateral" : "Borrowed", pricedOf(v, [r]), v.marketReadBy)}
+              info={dolomiteUsdProv(
+                side === "supply" ? "Collateral" : "Borrowed",
+                side === "debt",
+                pricedOf(v, [r]),
+                v.marketReadBy,
+              )}
             >
               <span className="font-bold text-green-400">{formatUsdValue(usd)}</span>
             </Prov>
@@ -584,6 +594,7 @@ function marketBreakdown(
             <Prov
               info={dolomiteUsdProv(
                 `${r.symbol} ${side === "supply" ? "supplied" : "borrowed"}`,
+                side === "debt",
                 pricedOf(v, [r]),
                 v.marketReadBy,
               )}

@@ -11,6 +11,7 @@
 // the block the pool has been read to (`scanned_to_block`). A null claim means
 // "unclaimed" only where that block reaches the liquidation.
 
+import { POLARIS_TOUCH_NOTES } from "./receipt-notes";
 import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
@@ -71,6 +72,7 @@ export function polarisSurplusCreditProv(
   return {
     kind: "chain",
     pclass: "indexed",
+    words: POLARIS_TOUCH_NOTES.surplus,
     summary: `The pETH the liquidation credited to the owner in the market's CollSurplusPool${blockPart}. The SurplusAccounted log's amount, equal to the Liquidation log's \`_collSurplus\`. The index serves it as \`credit_amount\`.`,
     contract: poolOf(d, coords.market),
     via: `${API} · surplus.liquidations[].credit_amount (SurplusAccounted, owner ${s.owner})`,
@@ -121,6 +123,7 @@ export function polarisSurplusClaimProv(
   return {
     kind: "chain",
     pclass: "indexed",
+    words: POLARIS_TOUCH_NOTES.surplusClaimed,
     summary: `When the owner claimed. The block time of the pool's CollSurplusClaimed log at block ${c.block.toLocaleString("en-US")}, the owner's first claim after the credit. A claim pays the owner's whole balance in the pool. The index serves it as \`claim_timestamp\`.`,
     contract: poolOf(d, coords.market),
     via: `${API} · surplus.liquidations[].claim_timestamp, claim_tx_hash, claim_amount (CollSurplusClaimed)`,
@@ -147,6 +150,7 @@ export function polarisSurplusUnreadProv(
   return {
     kind: "chain",
     pclass: "indexed",
+    words: POLARIS_TOUCH_NOTES.surplusUnread,
     summary:
       "Claim state not read yet. The pool's claims have been read only to a block before this liquidation. The index serves that block as `scanned_to_block`.",
     contract: poolOf(d, coords.market),
