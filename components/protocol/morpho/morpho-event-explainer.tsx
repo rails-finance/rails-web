@@ -76,7 +76,7 @@ function echoFor(
       return {
         info: liqSeizedValueProv(collSym, loanSym, coords, { amount: formatNumber(seized), price }),
         value: `${formatNumber(value)} ${loanSym}`,
-        symbol: collSym,
+        symbol: loanSym,
       };
     }
     case "cleared_value": {

@@ -641,6 +641,12 @@ test("a Fluid liquidation's valued legs state Seized and Cleared as the head doe
     const [clearedBefore, clearedAfter] = [rows(CLEARED, "before"), rows(CLEARED, "after")];
     // The forensics and the explanation's valued sentence each register the leg.
     assert.ok(seized.length >= 2, `seized rows: ${seized.join(" | ")}`);
+    // Each names the worth's unit, USDC; the token seized is no part of it.
+    const worth = r.entries.filter((e) => /^What the seized collateral was worth/.test(e.label));
+    for (const e of worth) {
+      assert.match(e.display, / USDC$/);
+      assert.ok(e.symbol == null || e.symbol === "USDC", `${e.display} ${e.symbol}`);
+    }
     assert.ok(clearedBefore.length >= 2, `cleared rows: ${clearedBefore.join(" | ")}`);
     assert.equal(clearedAfter.length, clearedBefore.length);
     for (const s of seized) assert.match(s, / = 0\.2 WETH$/);

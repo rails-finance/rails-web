@@ -209,17 +209,20 @@ function LegStat({
         <NotRead info={leg.usdProv} />
       </StatCard>
     );
+  const worth = formatValue(leg.usd);
+  // The worth names its unit ("$500", "500 USDC"). The leg's token goes on the
+  // receipt only where it is that unit.
+  const unit = leg.symbol && worth.endsWith(` ${leg.symbol}`) ? leg.symbol : undefined;
   return (
     <StatCard label={label}>
       <StateTransition>
-        <Prov info={leg.usdProv} value={leg.value ?? formatValue(leg.usd)} symbol={leg.symbol}>
+        <Prov info={leg.usdProv} value={leg.value ?? worth} symbol={unit}>
           {leg.amount ? (
             <span className="text-sm tabular-nums">
-              <span className="font-semibold">{leg.amount}</span>{" "}
-              <span className="text-rb-500">≈ {formatValue(leg.usd)}</span>
+              <span className="font-semibold">{leg.amount}</span> <span className="text-rb-500">≈ {worth}</span>
             </span>
           ) : (
-            <span className="text-sm font-semibold tabular-nums">{formatValue(leg.usd)}</span>
+            <span className="text-sm font-semibold tabular-nums">{worth}</span>
           )}
         </Prov>
       </StateTransition>
