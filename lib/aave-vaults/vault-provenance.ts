@@ -708,7 +708,7 @@ const aaveVaultCensusFractionProv_ = (c: AaveVaultCoords, held: string): Provena
   formula: "shares held ÷ all shares",
   inputs: [
     shareRow("shares held", held, "balanceOf(holder) at the census block"),
-    shareRow("all shares", "not recorded", "totalSupply() when the holders were last counted; only the ratio is given"),
+    shareRow("all shares", "not given", "totalSupply() when the holders were last counted; only the ratio is given"),
   ],
 });
 
@@ -786,9 +786,9 @@ const usdOf = (e8: string): string => {
   return `${e8.startsWith("-") ? "-" : ""}${Number(whole).toLocaleString("en-US")}.${frac}`;
 };
 
-/** A one-share or one-token conversion as a row prints it: raw where its decimals were not recorded. */
+/** A one-share or one-token conversion as a row prints it: raw where its decimals were not given. */
 const unitText = (raw: string | null, decimals: number | null, unit: string): string =>
-  raw == null ? "not recorded" : decimals == null ? `${raw} raw units` : `${formatUnitsExact(raw, decimals)} ${unit}`;
+  raw == null ? "not given" : decimals == null ? `${raw} raw units` : `${formatUnitsExact(raw, decimals)} ${unit}`;
 
 /** The position's value in USD at the census block — the balance through the
  *  vault's own conversion and the named oracle, every input at one block. */
@@ -839,7 +839,7 @@ const aaveVaultValueUsdProv_ = (
         : []),
       {
         label: "asset price",
-        value: v.oraclePriceE8 != null ? `$${usdOf(v.oraclePriceE8)}` : "not recorded",
+        value: v.oraclePriceE8 != null ? `$${usdOf(v.oraclePriceE8)}` : "not given",
         kind: "chain",
         pclass: "oracle",
         note: `getAssetPrice(${v.pricedAsset ?? "the asset"})`,

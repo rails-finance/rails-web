@@ -1168,7 +1168,7 @@ export const auctionProv = (
       formula: "lot − lot left",
     },
     raised: {
-      summary: `DAI the buyers paid, over every purchase in the auction${where}.`,
+      summary: `DAI raised. What the buyers paid, over every purchase in the auction${where}.`,
       via: "Σ Take.owe ÷ 10^45",
       formula: "Σ owe",
     },

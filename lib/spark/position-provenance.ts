@@ -10,7 +10,8 @@ import { serverReadVia } from "@/lib/aave-v3/position-provenance";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { SPARK_ADDRESSES } from "@/lib/spark/asset-catalog";
 import { APY_FORMULA } from "@/lib/aave-family/apy";
-import { ACCOUNT_WORDS, AAVE_POSITION_NOTES as POSITION } from "@/lib/aave-family/receipt-notes";
+import { ACCOUNT_WORDS, AAVE_POSITION_NOTES as POSITION, inModeTerm } from "@/lib/aave-family/receipt-notes";
+import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 
 const POOL_CONTRACT: Provenance["contract"] = { name: "SparkLend Pool", address: SPARK_ADDRESSES.POOL };
 
@@ -39,7 +40,7 @@ export function accountDataProv(
     kind: "chain",
     pclass: "state",
     verify: STATE_VERIFY,
-    words: ACCOUNT_WORDS[field],
+    words: inModeTerm(ACCOUNT_WORDS[field], AAVE_FAMILY_TERMS.spark.emode),
     summary: `${what} — read from SparkLend's Pool.getUserAccountData for this wallet, at the latest block. The protocol's own oracle-priced account state, not an event-replay approximation.`,
     contract: POOL_CONTRACT,
     via,

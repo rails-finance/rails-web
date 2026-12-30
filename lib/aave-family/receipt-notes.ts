@@ -88,6 +88,11 @@ export const AAVE_EVENT_NOTES = {
   }),
 };
 
+/** A note as the figure's protocol spells the mode: "E-Mode" on Aave, as
+ *  written here, "E-mode" on SparkLend (lib/aave-family/terms.ts). */
+export const inModeTerm = <N extends ReceiptNote | undefined>(n: N, emode: string): N =>
+  n && n.says.includes("E-Mode") && emode !== "E-Mode" ? { ...n, says: n.says.replaceAll("E-Mode", emode) } : n;
+
 /** The account's figures at an event: the Pool's arithmetic over every reserve. */
 export const AAVE_ACCOUNT_NOTES = note({
   collateralTotal: {
@@ -112,10 +117,10 @@ export const AAVE_ACCOUNT_NOTES = note({
   },
   borrowable: BORROWABLE_NOTE,
   maxLtv: {
-    says: "The most the position could borrow, as a share of its collateral's value: the limit on each asset it used as collateral, averaged by what each was worth. An asset in the position's E-mode category takes that category's figure.",
+    says: "The most the position could borrow, as a share of its collateral's value: the limit on each asset it used as collateral, averaged by what each was worth. An asset in the position's E-Mode category takes that category's figure.",
   },
   threshold: {
-    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it used as collateral, averaged by what each was worth. An asset in the position's E-mode category takes that category's figure.",
+    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it used as collateral, averaged by what each was worth. An asset in the position's E-Mode category takes that category's figure.",
   },
   health: {
     says: "How far the collateral covered the debt, with each asset counted only up to its liquidation threshold. Below one, the position can be liquidated.",
@@ -136,10 +141,10 @@ export const AAVE_ACCOUNT_NOTES = note({
     says: "Whether the position was using this supply as collateral. A supply switched off earns interest but backs no debt.",
   },
   efficiencyMode: {
-    says: "The E-mode category the position had chosen, if it had one. The assets in a category are borrowed against at its limits in place of their usual ones.",
+    says: "The E-Mode category the position had chosen, if it had one. The assets in a category are borrowed against at its limits in place of their usual ones.",
   },
   efficiencyModeSwitch: {
-    says: "The E-mode category the position left, and the one it chose, in this transaction.",
+    says: "The E-Mode category the position left, and the one it chose, in this transaction.",
   },
 });
 
@@ -175,13 +180,13 @@ export const AAVE_POSITION_NOTES = note({
   },
   owedAll: { says: "What the position owes in all, at the prices the Pool's oracle gives." },
   maxLtv: {
-    says: "The most the position can borrow, as a share of its collateral's value: the limit on each asset it uses as collateral, averaged by what each is worth. An asset in the position's E-mode category takes that category's figure.",
+    says: "The most the position can borrow, as a share of its collateral's value: the limit on each asset it uses as collateral, averaged by what each is worth. An asset in the position's E-Mode category takes that category's figure.",
   },
   room: {
     says: "How much more the position can borrow now, by the limits on the collateral it holds, less what it owes.",
   },
   threshold: {
-    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it uses as collateral, averaged by what each is worth. An asset in the position's E-mode category takes that category's figure.",
+    says: "The share of the collateral's value the debt has to pass for the position to be liquidated: the threshold on each asset it uses as collateral, averaged by what each is worth. An asset in the position's E-Mode category takes that category's figure.",
   },
   liquidationPrice: {
     says: "Nearly all the collateral is this one asset, so its price alone decides. The debt's value is held where it is.",
@@ -197,7 +202,7 @@ export const AAVE_POSITION_NOTES = note({
     says: "What the position pays a year on all its debt: the rate on each asset, averaged by how much of the debt it is.",
   },
   efficiencyMode: {
-    says: "The E-mode category the wallet has chosen. The assets in it are borrowed against at its limits in place of their usual ones.",
+    says: "The E-Mode category the wallet has chosen. The assets in it are borrowed against at its limits in place of their usual ones.",
   },
 });
 
@@ -235,7 +240,7 @@ export const AAVE_RESERVE_NOTES = note({
     says: "How much of this asset's value a debt can reach before the position is liquidated. At zero, the asset backs no debt by itself.",
   },
   modeThreshold: {
-    says: "The liquidation threshold that applies to this asset for a wallet in an E-mode category.",
+    says: "The liquidation threshold that applies to this asset for a wallet in an E-Mode category.",
   },
   price: { says: "The price the Pool uses to value this asset, and to decide when a position can be liquidated." },
   rate: { says: "The yearly rate on this asset at the moment, the same for everyone. It can change with every block." },
