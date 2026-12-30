@@ -47,7 +47,7 @@ export function liquityV1HasRisk(chain: LiquityV1PositionChainResponse): boolean
 export function LiquityV1RiskHeadline({ chain }: { chain: LiquityV1PositionChainResponse }) {
   if (chain.icr == null) return null;
   return (
-    <Prov info={stampServerRead(icrProv(), serverReadOf(chain))}>
+    <Prov info={stampServerRead(icrProv({ ...chain, stale: chain.priceStale }), serverReadOf(chain))}>
       <FadeNumber value={chain.icr * 100} decimals={1} />%
     </Prov>
   );
@@ -141,6 +141,7 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
                       liquidationPriceProv({
                         debt: chain.debt,
                         coll: chain.coll,
+                        recoveryMode: chain.recoveryMode,
                         ...(fall
                           ? { fall: { price: fmtPrice(chain.price), drop: fall, stale: chain.priceStale ?? false } }
                           : {}),
@@ -168,6 +169,7 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
                   price: chain.price,
                   debt: chain.debt,
                   stale: chain.priceStale ?? false,
+                  recoveryMode: chain.recoveryMode,
                 }),
                 serverReadOf(chain),
               ),

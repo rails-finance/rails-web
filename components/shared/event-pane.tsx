@@ -642,6 +642,24 @@ function PaneTabs({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
   );
 }
 
+/** The height the row's figures last stood at, which the line in their place
+ *  keeps while a day's events load: the chart over them stays where the
+ *  reader's hand is. */
+function useFiguresHeight(pane: EventPane): number {
+  const figures = useEventPaneState((s) => s.slots.figures);
+  const explanation = useEventPaneState((s) => s.slots.explanation);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const parts = [figures, explanation].flatMap((el) => el ?? []);
+    const ro = new ResizeObserver(() => {
+      if (pane.get().before === false) setHeight(parts.reduce((sum, el) => sum + el.offsetHeight, 0));
+    });
+    parts.forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, [pane, figures, explanation]);
+  return height;
+}
+
 /** The selected event's parts, for the pane beside the timeline and the one
  *  over it: the row's own tabs, its figures, and why a part is not drawn. */
 function useFiguresCard(pane: EventPane) {
@@ -653,35 +671,42 @@ function useFiguresCard(pane: EventPane) {
   const riskChart = useEventPaneState((s) => s.riskChart);
   const riskAsked = useEventPaneState((s) => s.riskAsked);
   const figureTab = useFigureTab() ?? "overview";
+  const height = useFiguresHeight(pane);
+  // The price chart is the position's, and stands whatever day's events load.
+  const tabbed = !before || riskChart;
   const held = figureTabsOf((figureParts ?? []).filter((p) => figureHeld?.includes(p) ?? true));
   const why = (t: PaneTab) => {
     const none: PaneWhy | null =
       paneWhy(t, parts) ?? (t !== "figures" ? null : before ? { why: BEFORE_LIST[before] } : figuresWhy);
     return (
       none && (
-        <p className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`} data-pane-none="">
+        <p
+          className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`}
+          style={t === "figures" && before && riskChart ? { minHeight: height } : undefined}
+          data-pane-none=""
+        >
           <WhyNone {...none} />
         </p>
       )
     );
   };
-  /** `tabbed`: the row's tabs stand over them. */
-  const figures = (tabbed: boolean) => (
+  /** `under`: the row's tabs stand over them. */
+  const figures = (under: boolean) => (
     <>
+      <Slot name="risk" pane={pane} hidden={figureTab !== "risk"} />
+      {riskChart && figureTab === "risk" && riskAsked && why("chart")}
       {why("figures")}
-      <Slot name="risk" pane={pane} hidden={!!before || figureTab !== "risk"} />
-      {riskChart && !before && figureTab === "risk" && riskAsked && why("chart")}
       <Slot
         name="figures"
         pane={pane}
-        {...(tabbed
+        {...(under
           ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
           : {})}
       />
       <Slot name="explanation" pane={pane} hidden={!!before || (figureParts != null && figureTab !== "overview")} />
     </>
   );
-  return { held, figureTab, before, why, figures };
+  return { held, tabbed, figureTab, before, why, figures };
 }
 
 /** What the whole market did, or where its read is. */
@@ -704,9 +729,9 @@ function ActivityCard({ pane, activity, seen }: { pane: EventPane; activity: Pan
 function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
   const tab = useEventPaneState((s) => s.tab);
   const card = useEventPaneState((s) => s.card);
-  const { held, figureTab, before, why, figures } = useFiguresCard(pane);
+  const { held, tabbed, figureTab, before, why, figures } = useFiguresCard(pane);
   // A row with nothing but its overview draws no tabs.
-  const strip = held.length > 1 && !before;
+  const strip = held.length > 1 && tabbed;
   const openActivity = activity?.onOpen;
   useEffect(() => {
     if (tab === "activity") openActivity?.();
@@ -903,9 +928,9 @@ function PaneOver({ pane, map, activity }: { pane: EventPane; map?: ReactNode; a
   const card = useEventPaneState((s) => s.card);
   const back = useEventPaneState((s) => !s.oldest && s.before === false);
   const on = useEventPaneState((s) => !s.newest && !s.stopped && s.before !== "reading" && s.before !== "failed");
-  const { held, figureTab, before, why, figures } = useFiguresCard(pane);
+  const { held, tabbed, figureTab, before, why, figures } = useFiguresCard(pane);
   const shown = tab === "activity" || (tab === "map" && map != null) ? tab : "figures";
-  const own = before ? [] : held.length ? held : [{ key: "overview" as const, label: "Overview" }];
+  const own = !tabbed ? [] : held.length ? held : [{ key: "overview" as const, label: "Overview" }];
   const tabs = [
     ...own,
     ...(activity ? [{ key: "activity", label: activity.label }] : []),

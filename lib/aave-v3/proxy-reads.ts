@@ -216,7 +216,10 @@ export async function readAaveV3Timeline(sp: URLSearchParams, hop: SsrHop): Prom
     const spanParam = (from ? `&from=${encodeURIComponent(from)}` : "") + (to ? `&to=${encodeURIComponent(to)}` : "");
     // `swaps=1`: both legs of a paired position swap arrive marked, and the
     // transform draws them as one card (rails-ops TO-DO-ui-jobs §15).
-    const url = `${hop.baseUrl}/api/aave-v3/timeline?wallet=${encodeURIComponent(wallet)}${marketParam}${spanParam}&group=1&swaps=1`;
+    // `fees=1`, on every read of the timeline: a liquidation's fee is marked and
+    // counted apart from the transfers (ui-jobs 1326). An api that predates it
+    // ignores it.
+    const url = `${hop.baseUrl}/api/aave-v3/timeline?wallet=${encodeURIComponent(wallet)}${marketParam}${spanParam}&group=1&swaps=1&fees=1`;
     const response = await fetch(url, { headers: hop.headers });
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);
@@ -282,7 +285,7 @@ export async function readAaveV3Timeline(sp: URLSearchParams, hop: SsrHop): Prom
   // gets upstream's own "from and to are given together or not at all"
   // rather than being silently completed or silently dropped here.
   const spanQs = (from ? `&from=${encodeURIComponent(from)}` : "") + (to ? `&to=${encodeURIComponent(to)}` : "");
-  const url = `${hop.baseUrl}/api/aave-v3/timeline?wallet=${encodeURIComponent(wallet)}${marketQs}${recentQs}${spanQs}&swaps=1`;
+  const url = `${hop.baseUrl}/api/aave-v3/timeline?wallet=${encodeURIComponent(wallet)}${marketQs}${recentQs}${spanQs}&swaps=1&fees=1`;
   const response = await fetch(url, { headers: hop.headers });
   if (!response.ok) {
     console.error(`Backend API error: ${response.status} ${response.statusText}`);
@@ -320,7 +323,7 @@ export async function readAaveV3Place(
   return readAaveFamilyPlace<MvRow, V3TokenMeta>(
     {
       path: "/api/aave-v3/timeline/place",
-      key: { market: asV3Market(sp.get("market")) },
+      key: { market: asV3Market(sp.get("market")), fees: "1" },
       hidden: () => hidden,
       rowTokens: aaveV3RowTokens,
       resolve: (addresses) => resolveV3Tokens(addresses),
@@ -341,7 +344,7 @@ export async function readAaveV3OpeningBalance(sp: URLSearchParams, hop: SsrHop)
   const market = sp.get("market");
 
   // `swaps=1` as on /timeline: a paired swap is one event below the cut too.
-  const qs = new URLSearchParams({ wallet, cutoffBlock, swaps: "1" });
+  const qs = new URLSearchParams({ wallet, cutoffBlock, swaps: "1", fees: "1" });
   if (market) qs.set("market", market);
   const url = `${hop.baseUrl}/api/aave-v3/timeline/summary?${qs.toString()}`;
   const response = await fetch(url, { headers: hop.headers });

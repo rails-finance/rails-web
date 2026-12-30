@@ -334,7 +334,7 @@ const CHAIN_COLUMNS = [
   "debt_index",
   "debt_interest",
 ];
-const AAVE_OPTIONAL = [...CHAIN_COLUMNS, "swap"];
+const AAVE_OPTIONAL = [...CHAIN_COLUMNS, "swap", "liquidation_fee"];
 const MAPLE_OPTIONAL = [
   "rate_assets",
   "rate_shares",
@@ -351,7 +351,7 @@ const FIXTURES = [
     id: "aave-v3 deep 0xee7c…2954",
     protocol: "aave-v3",
     params: { wallet: "0xee7ca610d896c53ffe716b801c05748efd902954", market: "core" },
-    route: "/api/aave-v3/timeline?wallet=0xee7ca610d896c53ffe716b801c05748efd902954&market=core&swaps=1",
+    route: "/api/aave-v3/timeline?wallet=0xee7ca610d896c53ffe716b801c05748efd902954&market=core&swaps=1&fees=1",
     pager: "span",
     optional: AAVE_OPTIONAL,
     viaWeb: true,
@@ -360,7 +360,7 @@ const FIXTURES = [
     id: "aave-v3 capped 0xd016…5722",
     protocol: "aave-v3",
     params: { wallet: "0xd01607c3c5ecaba394d8be377a08590149325722", market: "core" },
-    route: "/api/aave-v3/timeline?wallet=0xd01607c3c5ecaba394d8be377a08590149325722&market=core&swaps=1",
+    route: "/api/aave-v3/timeline?wallet=0xd01607c3c5ecaba394d8be377a08590149325722&market=core&swaps=1&fees=1",
     pager: "span",
     optional: AAVE_OPTIONAL,
   },
@@ -382,8 +382,8 @@ const FIXTURES = [
     id: "spark deep 0xed0c…4312",
     protocol: "spark",
     params: { wallet: "0xed0c6079229e2d407672a117c22b62064f4a4312" },
-    route: "/api/spark/timeline?wallet=0xed0c6079229e2d407672a117c22b62064f4a4312",
-    optional: CHAIN_COLUMNS,
+    route: "/api/spark/timeline?wallet=0xed0c6079229e2d407672a117c22b62064f4a4312&fees=1",
+    optional: [...CHAIN_COLUMNS, "liquidation_fee"],
   },
   {
     id: "compound-v3 deep 0xe7f5…e110 usdc",

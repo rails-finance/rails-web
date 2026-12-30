@@ -4,6 +4,7 @@
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
+import { V1_TABLE_NOTES } from "@/lib/liquity-v1/receipt-notes";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
   NO_MEASURE,
@@ -26,6 +27,7 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
   sides: [
     {
       label: CARD_VOCAB.collateral,
+      note: V1_TABLE_NOTES.collateral,
       word: "collateral",
       empty: "No collateral",
       held: (r) => eth(r.collateral),
@@ -38,6 +40,7 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
     },
     {
       label: CARD_VOCAB.debt,
+      note: V1_TABLE_NOTES.debt,
       word: "debt",
       empty: "No debt",
       held: (r) => held("LUSD", r.debt),
