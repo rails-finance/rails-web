@@ -63,19 +63,22 @@ function PositionsLine({ t }: { t: WalletTrail }) {
   );
 }
 
-/** What the wallet holds outside those protocols, once they are read. */
+/** What the wallet holds outside those protocols, once their read has answered or
+ *  failed: a failure there is its line's to name, and hides none of these. */
 const elsewhere = (t: WalletTrail, close: () => void, large: boolean) =>
-  t.settled &&
-  !t.unread && (
+  t.settled && (
     <ElsewhereRows
       address={t.address}
       close={close}
       large={large}
-      missing={t.partial}
+      missing={t.unread ? NONE_MISSING : t.partial}
       askMissing={t.askAgain}
-      alone={!t.menu}
+      alone={!t.menu && !t.unread}
+      nothing={t.nothing}
     />
   );
+
+const NONE_MISSING: string[] = [];
 
 /** The most protocols a column of the panel holds. */
 const PANEL_COLUMN = 6;
@@ -125,13 +128,12 @@ function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
         <div className={HEADING_PROTOCOL.menuSection} aria-hidden="true">
           {HEADING_PROTOCOL.menuSectionWord}
         </div>
-        {t.settled && !t.unread ? (
-          elsewhere(t, close, false)
-        ) : (
+        {(!t.settled || t.unread) && (
           <div className={HEADING_PROTOCOL.menuLine}>
             <PositionsLine t={t} />
           </div>
         )}
+        {elsewhere(t, close, false)}
       </section>
     );
   return (

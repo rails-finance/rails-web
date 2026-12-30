@@ -79,6 +79,15 @@ test("a read that did not answer is named, whatever stopped it", () => {
   ]);
 });
 
+test("an answer cut short with nothing in it is named apart from the failures", () => {
+  const of = (...sources) => walletElsewhere(A, { ms: 1, positions: [], sources }, none, []);
+  const short = of(src({ truncated: true }), balancer({ foundThrough: 5 }));
+  assert.deepEqual(short.cut, ["Uniswap V3 and V4 on Ethereum", "Balancer V3 on Ethereum"]);
+  assert.deepEqual(short.unread, []);
+  for (const whole of [of(src(), balancer()), of(balancer({ foundThrough: 5, held: 1 }))])
+    assert.equal(whole.cut, undefined);
+});
+
 test("Pendle has a row where the wallet holds a position there, and none otherwise", () => {
   const row = (o) => pendleRow(A.toUpperCase().replace("0X", "0x"), { open: 0, failed: false, ...o });
   assert.deepEqual(row({ open: 2 }), {

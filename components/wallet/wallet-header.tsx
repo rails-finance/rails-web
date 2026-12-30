@@ -30,19 +30,33 @@ import { HEADER_GROUP, HEADING_PROTOCOL, NEW_HEADING, WALLET_ROWS } from "@/lib/
 function WalletName({
   address,
   positions,
+  partial,
+  failed,
+  nothing,
   ...menu
 }: {
   address: string;
   positions: WalletCountsPosition[];
+  partial?: string[];
+  failed?: boolean;
+  nothing?: string;
   ensName: string | null;
   searchedName: string | null;
   searchedTag: Promise<string | null> | null;
   view: boolean;
 }) {
-  const t = useWalletTrail({ wallet: address, page: "wallet", searchedName: menu.searchedName, positions });
-  return (
-    <WalletMenu wallet={address} heading extraRows={positions.length > 0 ? positionsRows(t) : undefined} {...menu} />
-  );
+  const router = useRouter();
+  const t = useWalletTrail({
+    wallet: address,
+    page: "wallet",
+    searchedName: menu.searchedName,
+    positions,
+    partial,
+    failed,
+    nothing,
+    onAskAgain: router.refresh,
+  });
+  return <WalletMenu wallet={address} heading extraRows={positionsRows(t)} {...menu} />;
 }
 
 export function WalletHeader({
@@ -51,6 +65,9 @@ export function WalletHeader({
   searchedName = null,
   searchedTag = null,
   positions = [],
+  partial,
+  failed,
+  nothing,
   lines,
   end,
   narrowed = false,
@@ -66,6 +83,12 @@ export function WalletHeader({
   searchedTag?: Promise<string | null> | null;
   /** The wallet's positions, as the page's trail counts them. */
   positions?: WalletCountsPosition[];
+  /** The reads those are without. */
+  partial?: string[];
+  /** Their read failed. */
+  failed?: boolean;
+  /** What the panel says where the wallet holds nothing, in place of its words. */
+  nothing?: string;
   /** The view is narrowed to one protocol: the facehash and the address
    *  menu's Wallet dashboard open the whole view. */
   narrowed?: boolean;
@@ -88,6 +111,9 @@ export function WalletHeader({
             <WalletName
               address={address}
               positions={positions}
+              partial={partial}
+              failed={failed}
+              nothing={nothing}
               ensName={ensName}
               searchedName={searchedName}
               searchedTag={searchedTag}
@@ -119,6 +145,7 @@ export function WalletProtocolHeader({
   searchedTag,
   positions,
   partial,
+  failed,
   protocol,
   counted,
   path,
@@ -134,6 +161,8 @@ export function WalletProtocolHeader({
   positions: WalletCountsPosition[];
   /** The reads those are without. */
   partial?: string[];
+  /** Their read failed. */
+  failed?: boolean;
   protocol: { name: string; icon: string | null; mark?: ReactNode };
   /** The protocol's own positions; null where their read failed. */
   counted: Pick<WalletCountsPosition, "status" | "noLifecycle">[] | null;
@@ -153,6 +182,7 @@ export function WalletProtocolHeader({
     searchedName,
     positions,
     partial,
+    failed,
     onAskAgain: router.refresh,
   });
   // The panel reads its other rows as it opens. They are read once the page has
