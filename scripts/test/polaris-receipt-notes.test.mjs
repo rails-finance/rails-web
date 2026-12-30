@@ -172,6 +172,25 @@ test("a trade's price lists its amounts only where they give the price", () => {
       ["6", "2"],
     );
   }
+  // A sell from the chain (block 11,507,407): the log's bcTokenIn is what the
+  // address gave, the burn line is that less the fee, and the fee has its own line.
+  const [bcTokenIn, feeAmount, reserveOut] = [206665665394557916n, 104755172158184n, 312927934490430953n];
+  const real = peth.pethRowPriceProv(D, {
+    ...trades[0],
+    zap: null,
+    event_price_source: "BcTokensSold: reserveOut / (bcTokenIn - feeAmount)",
+    event_price_raw: String((reserveOut * E18) / (bcTokenIn - feeAmount)),
+    eth_out_raw: String(reserveOut),
+    lines: [
+      { rule: "curve_sell", token: "peth", amount_raw: "206560910222399732" },
+      { rule: "curve_sell_fee", token: "peth", amount_raw: "104755172158184" },
+    ],
+  });
+  whole(real);
+  assert.deepEqual(
+    real.inputs.map((x) => x.value),
+    ["0.312927934490430953", "0.206560910222399732"],
+  );
 });
 
 test("an amount the page does not have says why", () => {
@@ -274,4 +293,5 @@ test("a position's figures before and after an event have every protocol's words
   }
   assert.equal(event.crAtEventProv(D, at, { ...ratio, unread: "debt" }).words, E.noDebt);
   assert.equal(event.crAtEventProv(D, at, { ...ratio, unread: "price" }).words, E.noPrice);
+  assert.equal(event.crAtEventProv(D, at, { ...ratio, unread: "figures" }).words, E.noFigures);
 });
