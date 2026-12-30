@@ -52,6 +52,7 @@ import {
 import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
 import type { AaveRailAnswer, AaveRailHit, AaveRailRow } from "./rail-map";
 import type { AaveRailDeployment, AaveRailReserve } from "./rail-map-layout";
+import { timesInWords } from "../shared/times-in-words.ts";
 
 // ── The answer split by who acted ───────────────────────────────────────────
 
@@ -720,7 +721,7 @@ export function aaveOneMapView(
               glyph: "bolt" as const,
               text: e.text,
               select: `mark:emode:${m.key}`,
-              label: `${e.text} in ${m.name}${e.n > 0 ? `, switched ${e.n.toLocaleString("en-US")} time${e.n === 1 ? "" : "s"}` : ""}`,
+              label: `${e.text} in ${m.name}${e.n > 0 ? `, switched ${timesInWords(e.n)}` : ""}`,
             },
           }
         : state.gap
