@@ -846,29 +846,31 @@ function closedSlots({
     ? troveNodes("first_view_history_closed", { closed: closedOn })
     : !liquidation
       ? null
-      : surplus > 0 && endEvent
-        ? troveNodes("first_view_history_liquidated_surplus", {
-            closed: closedOn,
-            debt_cleared: liqDebt,
-            coll_seized: liqSeized,
-            surplus: (
-              <Prov
-                {...figureReceipt(
-                  liquidationSurplusProv(endEvent.context.data, endCoords ?? undefined),
-                  surplus,
-                  digits.surplus,
-                )}
-                symbol={collSymbol}
-              >
-                {formatHeadlineAmount(surplus, collSymbol)} {collSymbol}
-              </Prov>
-            ),
-          })
-        : troveNodes("first_view_history_liquidated", {
-            closed: closedOn,
-            debt_cleared: liqDebt,
-            coll_seized: liqSeized,
-          });
+      : seized == null
+        ? troveNodes("first_view_history_liquidated_unread", { closed: closedOn, debt_cleared: liqDebt })
+        : surplus > 0 && endEvent
+          ? troveNodes("first_view_history_liquidated_surplus", {
+              closed: closedOn,
+              debt_cleared: liqDebt,
+              coll_seized: liqSeized,
+              surplus: (
+                <Prov
+                  {...figureReceipt(
+                    liquidationSurplusProv(endEvent.context.data, endCoords ?? undefined),
+                    surplus,
+                    digits.surplus,
+                  )}
+                  symbol={collSymbol}
+                >
+                  {formatHeadlineAmount(surplus, collSymbol)} {collSymbol}
+                </Prov>
+              ),
+            })
+          : troveNodes("first_view_history_liquidated", {
+              closed: closedOn,
+              debt_cleared: liqDebt,
+              coll_seized: liqSeized,
+            });
   const slots: Pick<FirstViewSlots, "glance" | "outcome" | "headlines" | "figures" | "summary"> = {
     glance: null,
     outcome: {
@@ -938,9 +940,11 @@ function closedSlots({
               ),
             tip: !whole
               ? unread
-              : surplus > 0
-                ? troveWords("first_view_tip_seized_surplus", { surplus: amount(surplus), coll_symbol: collSymbol })
-                : troveWords("first_view_tip_seized"),
+              : liquidation && seized == null
+                ? troveWords("first_view_tip_seized_unread")
+                : surplus > 0
+                  ? troveWords("first_view_tip_seized_surplus", { surplus: amount(surplus), coll_symbol: collSymbol })
+                  : troveWords("first_view_tip_seized"),
           }
         : {
             label: troveWords("first_view_redemptions"),

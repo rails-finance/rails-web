@@ -9,6 +9,11 @@ import { isNoChangeAdjust } from "@/lib/liquity/trove-ops";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { collChangeProv, debtChangeProv, rateAfterProv, LIQUITY_V2_GAS_ESCROW } from "@/lib/liquity/event-provenance";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
+import {
+  LIQUIDATION_LEFT_WORDS,
+  LIQUIDATION_SURPLUS_WORD,
+  liquityV2LiquidationSplit,
+} from "@/lib/shared/trove-liquidation";
 
 export type LiquitySpineEvent = BaseActivityEvent & {
   context: { protocol: "liquity-v2-troves"; data: LiquityContext };
@@ -60,8 +65,9 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
 
   const isRedemption = ctx.operation === "redeemCollateral";
   const isLiquidation = ctx.operation === "liquidate";
-  // A redemption's or a liquidation's legs, drawn as two nodes on the spine:
-  // the collateral that left the Trove below the debt it cleared. The same
+  // A redemption's or a liquidation's legs, drawn as nodes on the spine:
+  // the collateral that left the Trove below the debt it cleared, a
+  // liquidation's surplus for the owner on a leg of its own. The same
   // change receipts the header's figures trace.
   // A pending debt applied draws one leg: the debt the event added, on the
   // BOLD node in the caution tone, its figure on the flank.
@@ -84,14 +90,21 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
         });
       return legs;
     }
-    if (collCp && Math.abs(collCp.change) >= 0.01)
-      legs.push({
-        label: isRedemption ? L1_WORDS.reduced : L1_WORDS.liquidated,
-        direction: "left",
-        value: Math.abs(collCp.change),
-        symbol: ctx.collateralType,
-        address: soleFlowAddress(event.flows, ctx.collateralType),
-      });
+    const collLeg = (label: string, value: number, least = 0.01) => {
+      if (value >= least)
+        legs.push({
+          label,
+          direction: "left",
+          value,
+          symbol: ctx.collateralType,
+          address: soleFlowAddress(event.flows, ctx.collateralType),
+        });
+    };
+    const liq = liquityV2LiquidationSplit(ctx);
+    if (liq) {
+      collLeg(liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : L1_WORDS.liquidated, liq.taken);
+      collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus, 0.0001);
+    } else if (collCp) collLeg(L1_WORDS.reduced, Math.abs(collCp.change));
     if (debtCp && Math.abs(debtCp.change) >= 0.01)
       legs.push({
         label: L1_WORDS.cleared,

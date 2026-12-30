@@ -75,9 +75,9 @@ test("a note follows the case its figure is in", () => {
     [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "redemption" }), EVENT_NOTES.redemptionNet],
     [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "today" }), EVENT_NOTES.redemptionNetNow],
     [E.redemptionNetProv({}, { debt: 1, eth: 1, priceUsd: 1, when: "today", stale: true }), V1E.redemptionNetStored],
-    [E.liqPremiumProv({}, { seizedUsd: "$108", clearedUsd: "$100", aboveMinimum: false }), V1E.overDebt],
-    // Recovery Mode: 130% of the debt in collateral, of which 110% is taken.
-    [E.liqPremiumProv({}, { seizedUsd: "$130", clearedUsd: "$100", aboveMinimum: true }), V1E.overDebtCapped],
+    [E.liqPremiumProv({}, { seizedUsd: "$108", clearedUsd: "$100", capped: false }), V1E.overDebt],
+    // Recovery Mode took 110% of the debt and set the rest aside.
+    [E.liqPremiumProv({}, { seizedUsd: "$110", clearedUsd: "$100", capped: true }), V1E.overDebtCapped],
     ...["1", null].flatMap((surplus) => {
       const vals = { debt: 1, priceUsd: 1, coll: "2", taken: 1, surplus };
       return [

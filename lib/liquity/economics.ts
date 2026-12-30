@@ -3,6 +3,7 @@
 // interest between them. The Lifetime flows explanation
 // (lib/liquity/economics-explanation.tsx) and the overview read them.
 
+import { liquityV2LiquidationSplit } from "@/lib/shared/trove-liquidation";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { TroveEconomics as TroveEconomicsType } from "@/types/api/trove";
@@ -108,6 +109,7 @@ export function calculateEconomicsFromEvents(
   // Liquidation metrics
   let liquidationDebtCleared = 0;
   let liquidationCollSurplus = 0;
+  let surplusUnread = false;
   let hasLiquidations = false;
 
   // Each Trove's previous event: a wallet-scoped feed interleaves its Troves.
@@ -148,6 +150,7 @@ export function calculateEconomicsFromEvents(
       if (c.troveOperation) {
         liquidationDebtCleared += Math.abs(exactDebtChange(c));
       }
+      if (liquityV2LiquidationSplit(c)?.state === "unread") surplusUnread = true;
       if (c.liquidation) {
         liquidationCollSurplus += c.liquidation.collSurplus;
       }
@@ -211,8 +214,8 @@ export function calculateEconomicsFromEvents(
     liquidation: hasLiquidations
       ? {
           totalDebtCleared: liquidationDebtCleared,
-          totalCollateralSeized: liquidatedCollSeized,
-          totalCollateralSurplus: liquidationCollSurplus,
+          totalCollateralSeized: surplusUnread ? null : liquidatedCollSeized,
+          totalCollateralSurplus: surplusUnread ? null : liquidationCollSurplus,
         }
       : null,
     gas: {

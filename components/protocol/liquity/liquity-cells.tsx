@@ -9,7 +9,19 @@ import { collUsdAfterProv, debtFaceProv, priceNoteAt, productRow } from "@/compo
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
-import { DIFFERENCE_NOTE, differenceValue, formatExact, formatUsdValue, numberText } from "@/lib/utils/format";
+import {
+  LIQUIDATION_LEFT_WORDS,
+  LIQUIDATION_SURPLUS_WORD,
+  liquityV2LiquidationSplit,
+} from "@/lib/shared/trove-liquidation";
+import {
+  DIFFERENCE_NOTE,
+  differenceValue,
+  exactAbs,
+  formatExact,
+  formatUsdValue,
+  numberText,
+} from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
@@ -39,6 +51,8 @@ import {
   originSeg,
   scalingOf,
   collChangeProv,
+  liquidationSurplusProv,
+  liquidationTakenProv,
   rateAfterProv,
   upfrontFeeProv,
   TROVE_MANAGER,
@@ -174,6 +188,7 @@ export function useLiquityCells({
   const opCollChange = troveOperation ? Math.abs(troveOperation.collChangeFromOperation) : 0;
   const opDebtChange = troveOperation ? Math.abs(troveOperation.debtChangeFromOperation) : 0;
   const redistributed = Math.max(0, troveOperation?.debtIncreaseFromRedist ?? 0);
+  const waitingColl = isLiquidation ? Math.max(0, troveOperation?.collIncreaseFromRedist ?? 0) : 0;
   const isCloseRecon = isClose && !!troveOperation && stateBefore.debt === 0 && stateBefore.coll === 0;
 
   // The collateral's delta toggle's `after − before` figure usually IS the
@@ -290,21 +305,23 @@ export function useLiquityCells({
         ? {
             kind: "derived",
             words: V2_EVENT_NOTES.heldLast,
-            summary:
-              "Collateral before liquidation. The sum of where the liquidation sent it: the Stability Pool, other troves, the surplus the owner can claim, and the liquidator's gas compensation.",
-            formula: "to the Stability Pool + to other Troves + left for the owner + to the liquidator",
+            summary: `Collateral before liquidation. The sum of where the liquidation sent it: the Stability Pool, other troves, the surplus the owner can claim, and the liquidator's gas compensation${waitingColl > 0 ? "; less the collateral redistributed to the trove, which the liquidation applied first" : ""}.`,
+            formula: `to the Stability Pool + to other Troves + left for the owner + to the liquidator${waitingColl > 0 ? " − redistributed collateral" : ""}`,
             inputs: (
               [
                 ["to the Stability Pool", liquidation.collSentToSP, "_collSentToSP"],
                 ["to other Troves", liquidation.collRedistributed, "_collRedistributed"],
                 ["left for the owner", liquidation.collSurplus, "_collSurplus"],
                 ["to the liquidator", liquidation.collGasCompensation, "_collGasCompensation"],
+                ...(waitingColl > 0
+                  ? [["redistributed collateral", waitingColl, "_collIncreaseFromRedist"] as const]
+                  : []),
               ] as const
             ).map(([label, n, field]) => ({
               label,
               value: `${formatExact(n)} ${collSym}`,
               kind: "chain" as const,
-              note: `Liquidation · ${field}`,
+              note: `${field === "_collIncreaseFromRedist" ? "TroveOperation" : "Liquidation"} · ${field}`,
             })),
             contract: tmContract,
             via: "Liquidation event",
@@ -949,6 +966,9 @@ export function useLiquityCells({
       collMarket: fillText(L2_WORDS.tip_coll_market, { coll_symbol: collSym }),
       collBefore: fillText(L2_WORDS.tip_coll_before, { coll_symbol: collSym }),
       collEvent: fillText(L2_WORDS.tip_coll_event, { coll_symbol: collSym }),
+      collLiquidated: fillText(L2_WORDS.tip_coll_liquidated, { coll_symbol: collSym }),
+      collLeftUnread: fillText(L2_WORDS.tip_coll_left_unread, { coll_symbol: collSym }),
+      collSurplus: fillText(L2_WORDS.tip_coll_surplus, { coll_symbol: collSym }),
       collRedist: fillText(L2_WORDS.tip_coll_redistribution, { coll_symbol: collSym }),
       collTotal: fillText(L2_WORDS.tip_coll_total, { coll_symbol: collSym }),
       debtLast: fillText(L2_WORDS.tip_debt_last, { debt_symbol: debtSym }),
@@ -992,7 +1012,61 @@ export function useLiquityCells({
       info: { kind: "derived" as const, summary: `${what}. No dollar figure: ${noPriceWords([collSym])}.` },
     });
     const collRows: SheetRow[] = [];
-    if (Math.abs(opColl) >= DUST_COLL)
+    // A liquidation's row is what it took, and the owner's surplus the next.
+    const liq = liquityV2LiquidationSplit(ctx);
+    const surplusUsd = liq?.state === "split" && priceNow > 0 ? shownUsd(liq.surplus, priceNow) : 0;
+    const takenUsd = Math.round((eventUsd + surplusUsd) * 100) / 100;
+    if (liq && Math.abs(opColl) >= DUST_COLL)
+      collRows.push({
+        key: "event",
+        label: liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : sideWord("coll"),
+        amount: {
+          text: `−${formatColl(liq.taken)}`,
+          symbol: collSym,
+          info: liquidationTakenProv(ctx, liq, coords) ?? aboutProv(collDeltaProv),
+          value: exactAbs(liq.takenExact, liq.taken),
+        },
+        usd:
+          priceNow > 0
+            ? {
+                ...centsParts(takenUsd),
+                info: eventMoveUsdProv(
+                  collSym,
+                  afterCollInUsd,
+                  beforeCollAtEventUsd,
+                  redistUsd,
+                  takenUsd,
+                  Boolean(liquidation),
+                  surplusUsd,
+                ),
+              }
+            : collNoFigure("The collateral this event moved, in USD"),
+        tip: liq.state === "split" ? TIP.collLiquidated : liq.state === "unread" ? TIP.collLeftUnread : TIP.collEvent,
+      });
+    if (liq?.state === "split")
+      collRows.push({
+        key: "surplus",
+        label: LIQUIDATION_SURPLUS_WORD,
+        amount: {
+          text: `−${formatColl(liq.surplus)}`,
+          symbol: collSym,
+          info: liquidationSurplusProv(ctx, coords),
+          value: exactAbs(liq.surplusExact, liq.surplus),
+        },
+        usd:
+          priceNow > 0
+            ? {
+                ...centsParts(-surplusUsd),
+                info: {
+                  ...usdMoveProv(collSym, liq.surplus, priceNow, priceNote),
+                  words: V2_EVENT_NOTES.heldUsdSurplus,
+                  summary: `${collSym} set aside for the owner, in US dollars. The amount times the price the liquidation used, as the rows show them.`,
+                },
+              }
+            : collNoFigure("The surplus, in USD"),
+        tip: TIP.collSurplus,
+      });
+    if (!liq && Math.abs(opColl) >= DUST_COLL)
       collRows.push({
         key: "event",
         label: sideWord("coll"),
@@ -1009,14 +1083,7 @@ export function useLiquityCells({
           priceNow > 0
             ? {
                 ...centsParts(eventUsd),
-                info: eventMoveUsdProv(
-                  collSym,
-                  afterCollInUsd,
-                  beforeCollAtEventUsd,
-                  redistUsd,
-                  eventUsd,
-                  Boolean(isLiquidation && liquidation),
-                ),
+                info: eventMoveUsdProv(collSym, afterCollInUsd, beforeCollAtEventUsd, redistUsd, eventUsd),
               }
             : collNoFigure("The collateral this event moved, in USD"),
         tip: TIP.collEvent,
@@ -1491,20 +1558,28 @@ function eventMoveUsdProv(
   redist: number,
   moved: number,
   liquidation = false,
+  /** The part of a liquidation's that is the owner's, on a row of its own. */
+  surplus = 0,
 ): Provenance {
-  const formula = redist !== 0 ? "total − before − redistribution" : "total − before";
+  const formula = `total − before${redist !== 0 ? " − redistribution" : ""}${surplus !== 0 ? " + surplus" : ""}`;
   return {
     kind: "derived",
-    words: V2_EVENT_NOTES.heldUsdMoved,
-    summary: liquidation
-      ? `${sym} this liquidation moved, in US dollars. The balance after at Liquity's price for ${sym} at this block, less the balance before and any redistribution at the price the liquidation used.`
-      : `${sym} this event moved, in US dollars. The balance after less the balance before and any redistribution, each at Liquity's price for ${sym} at this block.`,
+    words: surplus !== 0 ? V2_EVENT_NOTES.heldUsdTaken : V2_EVENT_NOTES.heldUsdMoved,
+    summary:
+      surplus !== 0
+        ? `${sym} this liquidation took, in US dollars. The balance after less the balance before and any redistribution, with the owner's surplus added back, at the price the liquidation used.`
+        : liquidation
+          ? `${sym} this liquidation moved, in US dollars. The balance after at Liquity's price for ${sym} at this block, less the balance before and any redistribution at the price the liquidation used.`
+          : `${sym} this event moved, in US dollars. The balance after less the balance before and any redistribution, each at Liquity's price for ${sym} at this block.`,
     formula,
     inputs: [
       { label: "total", value: formatUsdValue(total), kind: "derived", step: true },
       { label: "before", value: formatUsdValue(before), kind: "derived", step: true },
       ...(redist !== 0
         ? [{ label: "redistribution", value: formatUsdValue(redist), kind: "derived" as const, step: true as const }]
+        : []),
+      ...(surplus !== 0
+        ? [{ label: "surplus", value: formatUsdValue(surplus), kind: "derived" as const, step: true as const }]
         : []),
       {
         label: formula,

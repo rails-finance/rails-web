@@ -9,6 +9,7 @@
 // got it: a delivery phrase + via, and copyable block / tx / asset chips
 // threaded from the event.
 
+import type { TroveLiquidationSplit } from "@/lib/shared/trove-liquidation";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import { gasWorking } from "@/lib/shared/gas-working";
 import { V2_EVENT_NOTES } from "@/lib/liquity-v2/event-notes";
@@ -615,6 +616,36 @@ export function transferPartyProv(dir: "to" | "from", coords?: EventCoords): Pro
     via: `${streamVia()} · Transfer.${dir}`,
     inputs: eventInputs(coords),
   };
+}
+
+/** What a liquidation took of the Trove's collateral (`liquityV2LiquidationSplit`),
+ *  or all that left it where the surplus was not read. */
+export function liquidationTakenProv(
+  ctx: LiquityContext,
+  split: TroveLiquidationSplit,
+  coords?: EventCoords,
+): Provenance | undefined {
+  const moved = collChangeProv(ctx, coords, { actOnly: true })?.info;
+  if (split.state === "whole") return moved;
+  if (split.state === "unread") return moved && { ...moved, words: V2_EVENT_NOTES.liquidationLeftUnread };
+  const coll = ctx.collateralType;
+  return approximateReceipt({
+    kind: "derived",
+    verify: changeVerify(coords),
+    words: V2_EVENT_NOTES.liquidationTaken,
+    summary: `Collateral (${coll}) the liquidation took. The Trove's collateral less the surplus set aside for the owner.`,
+    formula: "collateral − surplus",
+    inputs: [
+      {
+        label: "collateral",
+        value: `${formatExact(split.taken + split.surplus)} ${coll}`,
+        kind: "chain",
+        note: "all that left the Trove",
+      },
+      { label: "surplus", value: `${split.surplusExact} ${coll}`, kind: "chain", note: "Liquidation · _collSurplus" },
+      ...eventInputs(coords),
+    ],
+  });
 }
 
 /** A liquidation's collateral surplus: what the liquidation left over the
