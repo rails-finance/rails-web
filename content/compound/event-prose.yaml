@@ -408,6 +408,8 @@ position_words:
     Of the {total} events here, {external} were executed by an address other than the owner's.
   operators_one: |-
     Of the {total} events here, {external} was executed by an address other than the owner's.
+  operators_only: |-
+    The one event here was executed by an address other than the owner's.
   operators_one_named: |-
     That one ran through {lead_name}.
   operators_all_named: |-

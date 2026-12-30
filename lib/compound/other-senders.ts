@@ -26,11 +26,10 @@ export function compoundSendersText(
     unsaid: (r) => !r.txFrom || !r.poolCaller,
     unsaidKind: (kind) => !said(kind),
   });
-  return (
-    s &&
-    positionWords(s.external === 1 ? "operators_one" : "operators", {
-      external: sendersCount(s),
-      total: sendersTotal(s),
-    })
-  );
+  if (!s) return null;
+  if (s.total === 1) return positionWords("operators_only");
+  return positionWords(s.external === 1 ? "operators_one" : "operators", {
+    external: sendersCount(s),
+    total: sendersTotal(s),
+  });
 }

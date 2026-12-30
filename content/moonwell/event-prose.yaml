@@ -327,6 +327,8 @@ position_words:
     It has been liquidated {liq_count} {time_word} and remains open.
   operators: |-
     {lead}{external} {were} executed by an address other than the owner's.
+  operators_only: |-
+    The one event on this account's timeline was executed by an address other than the owner's.
   # ── A closed account ──
   closed_lead: |-
     This account ran its course and closed, with nothing left supplied or borrowed.

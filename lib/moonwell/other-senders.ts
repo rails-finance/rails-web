@@ -23,12 +23,11 @@ export function moonwellSendersText(
     // Moonwell's timeline is served in no folders.
     unsaidKind: () => true,
   });
-  return (
-    s &&
-    positionWords("operators", {
-      lead: operatorLead(s, null, MOONWELL_WORDS.operator_where),
-      external: sendersCount(s),
-      were: s.external === 1 ? MOONWELL_WORDS.was : MOONWELL_WORDS.were,
-    })
-  );
+  if (!s) return null;
+  if (s.total === 1) return positionWords("operators_only");
+  return positionWords("operators", {
+    lead: operatorLead(s, null, MOONWELL_WORDS.operator_where),
+    external: sendersCount(s),
+    were: s.external === 1 ? MOONWELL_WORDS.was : MOONWELL_WORDS.were,
+  });
 }

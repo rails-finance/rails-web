@@ -33,6 +33,8 @@ process.stdout.write(
   JSON.stringify({
     aave: {
       none: aave(own("supply", 4)),
+      only: aave(by("supply", BOT)),
+      onlyFolder: aave([], scope(1, 1), [folder(1, 1)]),
       one: aave([...own("supply", 4), ...by("repay", BOT)]),
       oneSender: aave([...own("supply", 4), ...by("repay", BOT, 3)]),
       senders: aave([...own("supply", 4), ...by("repay", BOT, 2), ...by("supply", OTHER)]),
@@ -47,6 +49,7 @@ process.stdout.write(
     },
     compound: {
       none: compound([["withdraw"], ["absorb_debt"], ...own("supply", 2)]),
+      only: compound(by("supply", BOT)),
       one: compound([...own("supply", 2), ...by("supply", BOT)]),
       many: compound([...own("supply", 2), ...by("supply_collateral", BOT, 2)]),
       withdrew: compound([...own("supply", 2), ["withdraw"], ...by("supply", BOT)]),
@@ -56,6 +59,8 @@ process.stdout.write(
     },
     moonwell: {
       none: moonwell(own("mint", 3)),
+      only: moonwell(by("mint", BOT)),
+      liquidated: moonwell([...own("mint", 3), ...by("liquidation", BOT)]),
       one: moonwell([...own("mint", 3), ...by("repay", BOT)]),
       many: moonwell([...own("mint", 3), ...by("repay", BOT, 2)]),
       borrowed: moonwell([["borrow", BOT], ...by("repay", BOT, 2)]),

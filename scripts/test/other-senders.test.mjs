@@ -17,6 +17,8 @@ const BOT = "0x8888…8888";
 test("Aave V3: how many, by whom where it is one account", () => {
   const { aave } = said;
   assert.equal(aave.none, null);
+  assert.equal(aave.only, `The one event was sent by ${BOT} on the owner's behalf.`);
+  assert.equal(aave.onlyFolder, aave.only);
   assert.equal(aave.one, `1 of the 5 events was sent by ${BOT} on the owner's behalf.`);
   assert.equal(aave.oneSender, `3 of the 7 events were sent by ${BOT} on the owner's behalf.`);
   assert.equal(aave.senders, "3 of the 7 events were sent by other accounts on the owner's behalf.");
@@ -39,6 +41,7 @@ test("Aave V3: older events not loaded, and folders", () => {
 test("Compound V3: a withdrawal, a transfer and an absorb leave their sender open", () => {
   const { compound } = said;
   assert.equal(compound.none, null);
+  assert.equal(compound.only, "The one event here was executed by an address other than the owner's.");
   assert.equal(compound.one, "Of the 3 events here, 1 was executed by an address other than the owner's.");
   assert.equal(compound.many, "Of the 4 events here, 2 were executed by an address other than the owner's.");
   assert.equal(
@@ -50,10 +53,17 @@ test("Compound V3: a withdrawal, a transfer and an absorb leave their sender ope
   assert.match(compound.folderOther, /at least 4 were/);
 });
 
-test("Moonwell: a borrow is the account's", () => {
+test("Moonwell: a borrow is the account's, and a liquidation another address's", () => {
   const { moonwell } = said;
   const on = "events on this account's timeline";
   assert.equal(moonwell.none, null);
+  assert.equal(
+    moonwell.only,
+    "The one event on this account's timeline was executed by an address other than the owner's.",
+  );
+  // It counts a liquidation, so it never says it was on the owner's behalf.
+  assert.equal(moonwell.liquidated, moonwell.one);
+  assert.ok(Object.values(moonwell).every((s) => !s?.includes("behalf")));
   assert.equal(moonwell.one, `Of the 4 ${on}, 1 was executed by an address other than the owner's.`);
   assert.equal(moonwell.many, `Of the 5 ${on}, 2 were executed by an address other than the owner's.`);
   assert.match(moonwell.borrowed, /^Of the 3 .*, 2 were /);

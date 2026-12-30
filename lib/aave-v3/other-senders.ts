@@ -29,6 +29,7 @@ export function aaveV3SendersText(
   const total = sendersTotal(s);
   const [one, more] = s.actors;
   const actor = one && !more ? `${one.address.slice(0, 6)}…${one.address.slice(-4)}` : null;
+  if (s.total === 1 && actor) return positionWords("operators_only", { actor });
   const text = actor
     ? positionWords(s.external === 1 ? "operators_single" : "operators_one", { external, total, actor })
     : positionWords("operators", { external, total });
