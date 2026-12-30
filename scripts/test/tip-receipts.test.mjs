@@ -1,6 +1,6 @@
 // The receipts the overview tips list under their words: each names its own
 // deployment's contracts, Moonwell's collateral factor reads as it did before
-// Compound V2 shared its builder, and a figure whose value has no recorded
+// Compound V2 shared its builder, with its words added, and a figure whose value has no recorded
 // source gets no receipt. Built in scripts/test/tip-receipts.render.mjs, run
 // through tsx because the builders import through `@/`.
 // Run: npm test
@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { COMPTROLLER_POSITION_NOTES } from "../../lib/comptroller/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const got = JSON.parse(
@@ -25,7 +26,9 @@ const got = JSON.parse(
 );
 
 test("Moonwell's collateral factor receipt reads as it did before the shared builder", () => {
-  assert.deepEqual(got.moonwell, {
+  const { words, ...receipt } = got.moonwell;
+  assert.equal(words.says, COMPTROLLER_POSITION_NOTES.factor.says);
+  assert.deepEqual(receipt, {
     kind: "chain",
     pclass: "state",
     verify: { kind: "recompute", text: "Re-run the Comptroller.markets eth_call against any node" },
