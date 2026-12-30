@@ -287,11 +287,26 @@ test("typing, and a wheel over a scroller of its own, are no scroll of the page"
   was = await listTop(page);
   await page.evaluate((w) => window.t.wait(w), SLOW);
   assert.ok((await listTop(page)) > was + 10, "after the wheel the rows make room");
-  // The keyboard's own scroll.
+  // The page scrolling by itself soon after the same wheel.
   await page.evaluate(() => {
     window.t.wait(null);
     window.t.filter("borrow");
-    document.activeElement.blur();
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator("#own").hover();
+  const held = await page.evaluate(() => document.querySelector("#own").scrollTop);
+  await page.mouse.wheel(0, 100);
+  await page.waitForFunction((top) => document.querySelector("#own").scrollTop > top, held);
+  await page.evaluate(() => window.scrollTo(0, 80));
+  await page.waitForTimeout(100);
+  was = await listTop(page);
+  await page.evaluate((w) => window.t.wait(w), SLOW);
+  assert.ok((await listTop(page)) > was + 10, "a wheel inside the scroller reaches for no page scroll");
+  // The keyboard's own scroll.
+  await page.evaluate(() => {
+    window.t.wait(null);
+    window.t.filter("supply");
+    document.querySelector("button").focus({ preventScroll: true });
   });
   await page.keyboard.press("PageDown");
   await page.waitForTimeout(500);
@@ -315,4 +330,25 @@ test("a page opened part-way down its rows keeps them as the first wait begins",
   await page.evaluate((w) => window.t.eventWait(w), SLOW);
   assert.ok(Math.abs((await listTop(page)) - landed) <= 1);
   await ctx.close();
+});
+
+test("a filter that comes back before any press leaves the page as it opened", { skip: !browser }, async () => {
+  for (const press of [false, true]) {
+    const { page, ctx } = await openPage(browser, { html, js, viewport: { width: 390, height: 900 } });
+    await page.evaluate(() => window.t.mount(false, false));
+    await page.waitForSelector("[data-event-id]");
+    // The browser's own hold on what is in view, off: WebKit has none.
+    await page.addStyleTag({ content: "* { overflow-anchor: none; }" });
+    if (press) await page.keyboard.press("Shift");
+    await page.evaluate(() => window.t.filter("borrow"));
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await page.waitForTimeout(300);
+    const was = await listTop(page);
+    assert.ok(was < 0);
+    await page.evaluate((w) => window.t.wait(w), SLOW);
+    const moved = (await listTop(page)) - was;
+    if (press) assert.ok(moved > 10, "a filter the reader chose makes room");
+    else assert.ok(Math.abs(moved) <= 1, `the rows stand, moved ${moved}`);
+    await ctx.close();
+  }
 });

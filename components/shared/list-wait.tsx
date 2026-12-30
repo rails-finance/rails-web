@@ -25,17 +25,30 @@ const LONGEST_EXPLORER = Object.values(CHAINS).reduce(
 
 const SCROLLS = ["wheel", "touchmove", "keydown", "mousedown", "scroll"] as const;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
-/** What takes those keys for itself. */
-const TAKES_KEYS = "input, textarea, select, button, [contenteditable], [role=menu], [role=listbox], [role=slider]";
+/** What takes those keys for itself; a button takes the space alone. */
+const TAKES_KEYS = "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=slider]";
 /** How soon the page moves after the reader reaches for a scroll. */
 const SOON_MS = 1000;
+
+/** Something in the page takes the wheel: it has room left that way. */
+function scrollsInside(e: WheelEvent): boolean {
+  if (!e.deltaY) return true;
+  for (let el = e.target as Element | null; el && el !== document.documentElement; el = el.parentElement) {
+    const room = el.scrollHeight - el.clientHeight;
+    if (room < 1 || el === document.body || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+    if (e.deltaY < 0 ? el.scrollTop > 0 : el.scrollTop < room - 1) return true;
+  }
+  return false;
+}
 
 /** Until when a scroll counts as the reader's own after this; null where it is no reach for one. */
 function reachedUntil(e: Event): number | null {
   if (e.type === "keydown") {
-    const taken = e.target instanceof Element && e.target.closest(TAKES_KEYS);
-    if (taken || !SCROLL_KEYS.has((e as KeyboardEvent).key)) return null;
+    const { key } = e as KeyboardEvent;
+    const takers = key === " " ? `${TAKES_KEYS}, button, summary, [role=button]` : TAKES_KEYS;
+    if (!SCROLL_KEYS.has(key) || (e.target instanceof Element && e.target.closest(takers))) return null;
   }
+  if (e.type === "wheel" && scrollsInside(e as WheelEvent)) return null;
   // A press on the page's scroll bar is a `mousedown` on its root, and may be held.
   if (e.type === "mousedown") return e.target === document.documentElement ? Infinity : null;
   return e.timeStamp + SOON_MS;
@@ -102,7 +115,19 @@ export function ListWait({
   // The reader has scrolled since asking. The page scrolls by itself too, as a
   // filter changes beside a pane, so a scroll counts once they have reached for one.
   const scrolled = useRef(false);
-  const [first] = useState(asked);
+  // A saved filter comes back after the page opens, before the reader presses
+  // anything: that is still what the page opened on.
+  const [pressed, setPressed] = useState(false);
+  const [first, setFirst] = useState(asked);
+  if (!pressed && first !== asked) setFirst(asked);
+  useLayoutEffect(() => {
+    const press = () => setPressed(true);
+    const types = ["pointerdown", "keydown"] as const;
+    for (const type of types) window.addEventListener(type, press, { capture: true, once: true });
+    return () => {
+      for (const type of types) window.removeEventListener(type, press, { capture: true });
+    };
+  }, []);
   useLayoutEffect(() => {
     let until = 0;
     scrolled.current = false;

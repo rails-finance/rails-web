@@ -3311,6 +3311,7 @@ function ChainTruthTimelineBody({
         wait={pinWait && stillOut(pinWait) ? pinWait : null}
         ask={() => placed?.pressEvent(pinnedId)}
         asked={pinnedId}
+        event
         notice={
           pinnedEvent || pinnedPending ? null : pinFailed || pinnedRead === "failed" ? (
             <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} wait={pinWait} />
