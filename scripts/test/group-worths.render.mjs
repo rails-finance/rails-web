@@ -96,7 +96,22 @@ const unpriced = (at) =>
     return { ...e, context: { ...e.context, data: { ...e.context.data, priceAtBlock } } };
   });
 // The first is there for the second's sheet to read its prices from.
-const goldp = { whole: grouped(polaris(touches).slice(1)), one: grouped(polaris(unpriced(3)).slice(1)) };
+const goldp = {
+  whole: grouped(polaris(touches).slice(1)),
+  one: grouped(polaris(unpriced(3)).slice(1)),
+  // The event itself, and the one after it.
+  alone: polaris(unpriced(3))
+    .slice(3)
+    .map((s) => [...said(s).flatMap((x) => x.rows), ...carried(s).flat()]),
+  // Its feed was not read at all.
+  noFeed: said(
+    polaris(
+      touches.map((e, i) =>
+        i === 3 ? { ...e, context: { ...e.context, data: { ...e.context.data, priceAtBlock: undefined } } } : e,
+      ),
+    )[3],
+  ).flatMap((x) => x.rows),
+};
 
 const prov = { kind: "chain", summary: "A saved figure." };
 const lane = (side, change, before, after, price) => ({
@@ -123,7 +138,9 @@ const lanes = (rows, edit = (l) => l) =>
 const [a, b] = [lane("supply", "1", "1", "2", 2000), lane("supply", "2", "2.1", "4.1", 2100)];
 const aave = {
   whole: lanes([[a], [b]]),
+  // The second's price was not read; then the oracle gave none.
   one: lanes([[a], [{ ...b, price: undefined }]]),
+  zero: lanes([[a], [{ ...b, price: 0 }]]),
   none: lanes([[{ ...a, price: undefined }], [{ ...b, price: undefined }]]),
   // One more event that states the balance and moves none of it.
   still: lanes([[a], [b], [lane("supply", "0", "4.1", "4.1", 2100)]]),

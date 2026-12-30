@@ -52,8 +52,8 @@ import { formatExact, formatNumber, numberText } from "@/lib/utils/format";
 import { formatPeth } from "@/lib/polaris/figure-format";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 import { polarisSheetUsd, shownPricesOf } from "@/lib/polaris/sheet-usd";
-import { cellOf, centsParts, noFigureCell } from "@/lib/shared/sheet-usd-rows";
-import { NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
+import { centsParts } from "@/lib/shared/sheet-usd-rows";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 
 const W = POLARIS_WORDS;
 
@@ -160,6 +160,13 @@ export function polarisSheet(
         contract: { name: `Polaris ${stable} price feed`, address: d.contracts.markets[ctx.market].priceFeed },
       }
     : null;
+  /** Which price a missing dollar figure waits on; none of an event's prices
+   *  where its feed was not read. */
+  const unreadWords = (token: "coll" | "debt", at: ("this" | "prev")[]): string => {
+    const events = at.map((x) => (x === "this" ? "at this event" : "at the previous event"));
+    const none = at.every((x) => (x === "this" ? prices : prevPrices) == null);
+    return `the ${none ? "prices" : `${token === "coll" ? PETH.symbol : stable} price`} ${events.join(" and ")} ${none ? "were" : "was"} not read`;
+  };
   /** The change the prices made to a balance held between the two events. */
   const marketRow = (
     token: "coll" | "debt",
@@ -181,7 +188,7 @@ export function polarisSheet(
           info: {
             kind: "derived",
             words: POLARIS_TOUCH_NOTES.marketMoveUnread,
-            summary: `Market move on the ${what} since the last event. No dollar figure: ${noPriceWords([token === "coll" ? "pETH" : stable])}.`,
+            summary: `Market move on the ${what} since the last event. No dollar figure: ${unreadWords(token, [...(now == null ? (["this"] as const) : []), ...(then == null ? (["prev"] as const) : [])])}.`,
           },
         },
         tip,
@@ -225,19 +232,13 @@ export function polarisSheet(
       }
     : null;
 
-  /** The same on a row: "—" with the reason where the price is missing, so a
+  /** The same on a row: "—" with the reason where the price was not read, so a
    *  group's sum is blocked (ui-jobs 1368). */
   const rowUsd = (what: string, token: "coll" | "debt", n: number, at: "this" | "prev" = "this"): SheetRow["usd"] =>
-    usdOf(what, token, n, at) ??
-    (at === "this"
-      ? cellOf(noFigureCell(what, [token === "coll" ? PETH.symbol : stable]))
-      : {
-          text: NO_FIGURE,
-          info: {
-            kind: "derived",
-            summary: `${what}. No dollar figure: the ${token === "coll" ? PETH.symbol : stable} price at the previous event was not read.`,
-          },
-        });
+    usdOf(what, token, n, at) ?? {
+      text: NO_FIGURE,
+      info: { kind: "derived", summary: `${what}. No dollar figure: ${unreadWords(token, [at])}.` },
+    };
 
   // The event's word on each side.
   const collWord = isLiq
