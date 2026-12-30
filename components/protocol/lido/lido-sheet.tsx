@@ -23,6 +23,7 @@ import {
 } from "@/lib/lido/history";
 import { groupWorthProv, othersProv, transferProv, worthUnratedProv } from "@/lib/lido/provenance";
 import { NATIVE } from "@/lib/shared/asset-roster";
+import { LIDO_TRANSFER_NOTES } from "@/lib/lido/receipt-notes";
 import type { RowStake, StakeAt } from "@/lib/lido/stake-after";
 import { rewardsProv, rowRateProv, sharesAtProv, stakeAtProv } from "@/lib/lido/stake-provenance";
 import { STETH, WSTETH } from "@/lib/lido/types";
@@ -71,8 +72,8 @@ function movedRows(
       tip: own ? SHEET.tips.moved : SHEET.tips.others,
     },
   ];
-  // The worth of those an oracle report rates, saying how many it leaves out;
-  // "—" where it rates none, which a group's sum leaves out and says so.
+  // The worth of those an oracle report rates, saying how many are left out;
+  // "—" with the reason where it rates none, which a group's sum leaves out and says so.
   const rated = rows.filter((r) => r.eth != null);
   if (row.token === "wsteth" && rated.length > 0) {
     const eth = sum(rated.map((r) => r.eth!));
@@ -101,7 +102,7 @@ function movedRows(
       label: SHEET.worth,
       move: { word: `${word}, in ETH`, amount: 0, own },
       amount: { text: "—", ...ETH, info: worthUnratedProv(rows, read, own) },
-      tip: own ? SHEET.tips.worth : SHEET.tips.othersWorth,
+      tip: (own ? LIDO_TRANSFER_NOTES.worthUnrated : LIDO_TRANSFER_NOTES.othersWorthUnrated).says,
     });
   return out;
 }

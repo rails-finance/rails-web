@@ -41,6 +41,8 @@ export function UnknownTokenSvg({ size = 16, symbol, clickProps, clickClass, unt
       aria-label={label}
       title={untitled ? undefined : label}
       {...(clickProps ?? {})}
+      // Pressable, the letter's role is a button's, so it is marked as decoration beside a figure.
+      data-prov-hidden={clickProps?.role ? "" : undefined}
     >
       {initial}
     </span>
