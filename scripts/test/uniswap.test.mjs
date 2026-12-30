@@ -631,9 +631,11 @@ test("a position's number is printed as its name, with no commas, at any length"
   assert.equal(POSITION_PAGE.unnamed("90071992547409931"), "Position #90071992547409931");
 });
 
-test("a position whose NFT is gone is not called missing: it may have been burned (ui-jobs 1230)", () => {
-  assert.equal(POSITION_PAGE.notFound.heading("v4"), "This Uniswap V4 position is closed or never existed");
-  assert.match(POSITION_PAGE.notFound.body, /burned when its owner closes the position/);
-  // It holds whether or not the api answers a burned position (ui-jobs 1321).
-  assert.match(POSITION_PAGE.notFound.body, /If this one was burned, Rails cannot show its history yet\.$/);
+test("a number with no NFT and no history held says so, and allows for a burn not held yet (ui-jobs 1230, 1321)", () => {
+  assert.equal(POSITION_PAGE.notFound.heading("v3"), "No Uniswap V3 position has this number");
+  assert.equal(POSITION_PAGE.notFound.heading("v4"), "No Uniswap V4 position has this number");
+  assert.equal(
+    POSITION_PAGE.notFound.body,
+    "Rails found no history for this number. A position burned in the last few minutes may not show here yet.",
+  );
 });

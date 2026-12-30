@@ -55,7 +55,7 @@ for (const [page, heading] of Object.entries(HEADING))
       assert.ok(burned.all.includes(heading), burned.all);
       assert.match(burned.all, /No position NFT has this number now, and Rails could not read whether it was burned\./);
       assert.ok(burned.again);
-      assert.doesNotMatch(burned.all, /closed or never existed|figures could not be read/);
+      assert.doesNotMatch(burned.all, /No Uniswap V. position|figures could not be read/);
     }
     assert.ok(read.asked);
     assert.ok(read.bounded);
