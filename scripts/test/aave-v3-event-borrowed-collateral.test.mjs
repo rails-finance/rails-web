@@ -23,6 +23,8 @@ try {
         'export { aaveV3EventProse } from "@/lib/aave-v3/event-prose";',
         'export { v3StateRead } from "@/lib/aave-v3/event-state";',
         'export { aaveFamilySheet } from "@/components/protocol/aave-v3/aave-family-sheet";',
+        'export { wholeTransaction } from "@/components/shared/event-sheet";',
+        'export { sheetMarkdown } from "@/lib/shared/sheet-markdown";',
       ].join("\n"),
       resolveDir: ROOT,
       loader: "ts",
@@ -252,4 +254,36 @@ test("an event's words name what else its transaction did, once each, and never 
 test("a health factor in the words is named", () => {
   for (const f of ["aave-v3", "aave-v4"])
     assert.doesNotMatch(readFileSync(join(ROOT, `content/${f}/event-prose.yaml`), "utf8"), /^\s*At \{hf/m);
+});
+
+test("figures around a transaction of several events are named by the transaction, page and copy", () => {
+  const events = (n) => [
+    { id: "a", ts: 1, tx: n > 1 ? "0xaa" : "0x9", legs: [] },
+    { id: "b", ts: 1, tx: "0xaa", legs: [] },
+  ];
+  const sheet = (n) =>
+    P.aaveFamilySheet({
+      state: stateOf({ WETH: { supplied: 10 }, USDC: { owed: 20_000 } }, 1.4),
+      prev: undefined,
+      coords: { txHash: "0xaa", blockNumber: 100 },
+      label: "Borrow",
+      focus: { model: null, events: events(n), kinds: [] },
+      eventId: "b",
+    });
+  const one = sheet(1);
+  assert.equal(one.txEvents, undefined);
+  assert.ok(one.sides.every((s) => s.after === undefined && s.untouched === undefined));
+  assert.match(P.sheetMarkdown(one).join("\n"), /After this event/);
+  const two = sheet(2);
+  assert.equal(two.txEvents, 2);
+  assert.ok(two.sides.every((s) => s.untouched === "Not changed by this transaction"));
+  const copy = P.sheetMarkdown(two).join("\n");
+  assert.match(copy, /After this transaction/);
+  assert.match(copy, /stand after this transaction\./);
+  assert.doesNotMatch(copy, /(Before|After) this event/);
+  const before = P.wholeTransaction(
+    { ...one, sides: [{ ...one.sides[0], before: { key: "before", label: "Before this event" } }] },
+    2,
+  );
+  assert.equal(before.sides[0].before.label, "Before this transaction");
 });

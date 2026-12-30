@@ -26,6 +26,7 @@ import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_WORDS,
+  wholeTransaction,
   debtUnseen,
   type EventSheet,
   type SheetRow,
@@ -496,13 +497,16 @@ export function useDolomiteSheet({
         value: unread,
       })),
     ];
-    return {
-      sides,
-      tx: tx?.events[0].tx,
-      panels: [
-        { panel: "risk", rows: risk },
-        { panel: "limits", rows: limits, breakdown: params },
-      ],
-    };
+    return wholeTransaction(
+      {
+        sides,
+        tx: tx?.events[0].tx,
+        panels: [
+          { panel: "risk", rows: risk },
+          { panel: "limits", rows: limits, breakdown: params },
+        ],
+      },
+      tx?.events.length,
+    );
   });
 }

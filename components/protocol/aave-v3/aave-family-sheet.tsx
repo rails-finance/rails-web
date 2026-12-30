@@ -30,6 +30,7 @@ import {
   type SheetStat,
   debtUnseen,
   restsOnUnseen,
+  wholeTransaction,
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
@@ -716,11 +717,7 @@ export function aaveFamilySheet({
   // The read is the block's, which here holds more than this transaction.
   if (balancesOnly) return { sides, tx: String(state.block), txIs: "block", panels: [] };
   if (!acc)
-    return {
-      sides,
-      tx,
-      panels: accountUnread(onDebt({ none: WORDS.unread })),
-    };
+    return wholeTransaction({ sides, tx, panels: accountUnread(onDebt({ none: WORDS.unread })) }, events.length);
   const a = acc.after;
   const hf = a.healthFactor != null ? wadToNumber(a.healthFactor) : null;
   const hfPrev = prevAcc?.after.healthFactor != null ? wadToNumber(prevAcc.after.healthFactor) : null;
@@ -895,14 +892,17 @@ export function aaveFamilySheet({
           : []),
       ]
     : [];
-  return {
-    sides,
-    tx,
-    panels: [
-      { panel: "risk", rows: risk, caption: drop != null && !unseen ? WORDS.fall_caption : undefined },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+  return wholeTransaction(
+    {
+      sides,
+      tx,
+      panels: [
+        { panel: "risk", rows: risk, caption: drop != null && !unseen ? WORDS.fall_caption : undefined },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    },
+    events.length,
+  );
 }
 
 /** One balance a row with no position read states: the reserve, the row's

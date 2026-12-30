@@ -32,6 +32,7 @@ import {
   debtUnseen,
   restsOnUnseen,
   SHEET_WORDS,
+  wholeTransaction,
   type EventSheet,
   type SheetRow,
   type SheetSide,
@@ -520,13 +521,16 @@ export function useCompoundV2Sheet({
         tip: fillText(COMPOUND_V2_WORDS.tip_collateral_factor, { market_symbol: b.symbol }),
         value: unread,
       }));
-    return {
-      sides,
-      tx: tx?.events[0].tx,
-      panels: [
-        { panel: "risk", rows: risk },
-        { panel: "limits", rows: limits, breakdown: params },
-      ],
-    };
+    return wholeTransaction(
+      {
+        sides,
+        tx: tx?.events[0].tx,
+        panels: [
+          { panel: "risk", rows: risk },
+          { panel: "limits", rows: limits, breakdown: params },
+        ],
+      },
+      tx?.events.length,
+    );
   });
 }

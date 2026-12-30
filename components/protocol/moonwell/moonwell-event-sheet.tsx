@@ -28,6 +28,7 @@ import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import {
   debtUnseen,
   SHEET_WORDS,
+  wholeTransaction,
   type EventSheet,
   type SheetRow,
   type SheetSide,
@@ -460,6 +461,6 @@ export function useMoonwellSheet({
 
     // Risk and Limits need the Comptroller at the event's block, which the page
     // does not read: the sheet states the two sides alone.
-    return { sides, tx: tx?.events[0].tx, panels: [] };
+    return wholeTransaction({ sides, tx: tx?.events[0].tx, panels: [] }, tx?.events.length);
   });
 }
