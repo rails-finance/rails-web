@@ -44,14 +44,16 @@ export const MORPHO_EVENT_NOTES = {
     priceBefore: {
       says: "The price the market's oracle put on the collateral just before this event, in the loan asset.",
     },
-    priceAt: { says: "The price the market's oracle put on the collateral at this event's block, in the loan asset." },
+    priceAt: { says: "The price the market's oracle put on the collateral at this event, in the loan asset." },
     priceUsed: {
-      says: "The price the market's oracle put on the collateral when this liquidation ran, in the loan asset.",
+      says: "The price from the market's oracle that this liquidation is valued at, in the loan asset.",
     },
     heldWorth: {
-      says: "What the collateral was worth once this event was done, in the loan asset, at the oracle price in its row.",
+      says: "What the collateral was worth once this event was done, in the loan asset, at the price from the market's oracle that this event uses.",
     },
-    seizedWorth: { says: "What the collateral taken was worth in the loan asset, at the oracle price in its row." },
+    seizedWorth: {
+      says: "What the collateral taken was worth in the loan asset, at the price from the market's oracle that this event uses.",
+    },
     premium: {
       says: "How much more the collateral taken was worth than the debt cleared, as a share of that debt. Below zero, the collateral did not cover the debt.",
     },
@@ -63,26 +65,25 @@ export const MORPHO_EVENT_NOTES = {
     },
     borrowable: BORROWABLE_NOTE,
     borrowRate: {
-      says: "What a year of this debt cost at the market's rate at the end of this event's block, with interest charged on the interest.",
+      says: "What borrowing here cost over a year at the rate at the end of this event's block, with interest charged on the interest.",
     },
   }),
 };
 
 const PEAKS = peakNotes("position");
-const TO_READ = "Interest since then is not in it.";
 
 export const MORPHO_POSITION_NOTES = note({
   collateral: { says: "The collateral the position holds in this market. It earns no interest." },
   owed: { says: "What the position owes the market, with the interest charged so far." },
   owedToRead: {
-    says: `What the position owes the market, with the interest charged up to when Rails last read the market. ${TO_READ}`,
+    says: "What the position owes the market, with the interest charged up to when Rails last read the market.",
   },
   borrowed: {
     says: "What the position borrowed, less what has been repaid or cleared by a liquidation. Interest is not in it.",
   },
   supplied: { says: "What the position lends to the market, with the interest earned so far." },
   suppliedToRead: {
-    says: `What the position lends to the market, with the interest earned up to when Rails last read the market. ${TO_READ}`,
+    says: "What the position lends to the market, with the interest earned up to when Rails last read the market.",
   },
   peakCollateral: { says: "The most collateral the position held, taken after each of its events." },
   peakOwed: PEAKS.owed,
@@ -97,7 +98,7 @@ export const MORPHO_POSITION_NOTES = note({
     says: "How far the collateral covers the debt, with the collateral counted only up to the market's LLTV. Below one, the position can be liquidated.",
   },
   room: {
-    says: "How much more the position can borrow now, at the price the market's oracle gives. It is zero where the debt is already at the limit or past it.",
+    says: "How much more the position can borrow now, at the price the market's oracle gives. It is zero where the debt is at the limit or past it.",
   },
   roomNoDebt: {
     says: "The most the position can borrow now, at the price the market's oracle gives. It owes nothing at present.",
@@ -111,7 +112,7 @@ export const MORPHO_POSITION_NOTES = note({
   yearlyCost: { says: "What a year of interest comes to if the debt and the rate stay as they are." },
 });
 
-const AS_USED = "Interest since the market was last used is not in it.";
+const AS_SETTLED = "Interest since the market last settled is not in it.";
 
 /** The figures of a market, or of several together. */
 export const MORPHO_MARKET_NOTES = note({
@@ -119,25 +120,25 @@ export const MORPHO_MARKET_NOTES = note({
     says: "The most a position can borrow, as a share of what its collateral is worth, and the point past which it can be liquidated. It was fixed when the market was created.",
   },
   incentive: {
-    says: "How much collateral, by worth, a liquidator takes for each unit of debt they repay. It follows from the market's LLTV, so it never changes.",
+    says: "How many times the worth of the debt it repays a liquidation takes in collateral. It follows from the market's LLTV, so it never changes.",
   },
   price: {
     says: "The price the market's oracle gives for the collateral, in the loan asset. It decides when a position can be liquidated.",
   },
   priceAge: { says: "When the price the market's oracle reads was published." },
   priceAgeOldest: { says: "When the oldest of the prices the market's oracle reads was published." },
-  supplied: { says: `What everyone has lent to this market, interest included. ${AS_USED}` },
-  borrowed: { says: `What everyone owes this market, interest included. ${AS_USED}` },
+  supplied: { says: `What everyone has lent to this market, interest included. ${AS_SETTLED}` },
+  borrowed: { says: `What everyone owes this market, interest included. ${AS_SETTLED}` },
   liquidity: {
     says: "What was lent to the market and is not borrowed: the most that can be borrowed or withdrawn at once.",
   },
   settled: {
-    says: "When interest was last added to this market's balances. That happens each time someone supplies, borrows, repays, withdraws or is liquidated.",
+    says: "When interest was last added to this market's balances. It happens when someone lends, borrows, repays, withdraws or is liquidated.",
   },
   tokenSupply: {
-    says: "How much of the loan asset exists anywhere. Interest is added to a market's balances without any token moving, so they can add up to more than this.",
+    says: "How much of the loan asset exists on this chain. Interest is added to a market's balances without any token moving, so they can add up to more than this.",
   },
-  utilization: { says: "How much of what was lent to the market is borrowed. Its rates follow from this." },
+  utilization: { says: "How much of what was lent to the market is borrowed." },
   utilizationAll: { says: "How much of what was lent to these markets, taken together, is borrowed." },
   supplyRate: {
     says: "What lending here pays over a year at the present rate, with interest added to the interest. It can change with every block.",
@@ -145,9 +146,9 @@ export const MORPHO_MARKET_NOTES = note({
   borrowRate: {
     says: "What borrowing here costs over a year at the present rate, with interest charged on the interest. It can change with every block.",
   },
-  fee: { says: "The part of the interest borrowers pay that the protocol keeps. The lenders get the rest." },
+  fee: { says: "The part of the borrowers' interest the protocol keeps. The rest goes to the lenders." },
   priceSource: {
-    says: "The price feeds this market's oracle reads. They tell this market apart from others with the same assets and LLTV.",
+    says: "The price feeds this market's oracle reads.",
   },
   priceSourceUnnamed: {
     says: "This market's oracle names no price feed Rails can read. The page calls it a separate price source to tell the market apart from others like it.",
@@ -156,7 +157,7 @@ export const MORPHO_MARKET_NOTES = note({
     says: "Almost everything lent here is borrowed, and the rate model is at its highest. Lenders may have to wait for a repayment before they can withdraw.",
   },
   rateAtTarget: {
-    says: "The borrow rate the model sets when borrowing is at its target. It climbs while more than the target is borrowed, and falls while less is.",
+    says: "The borrow rate the model sets when borrowing is at its target. Within set limits, it climbs while more than the target is borrowed, and falls while less is.",
   },
   curve: {
     says: "The borrow rate the model gives at each level of utilization. It climbs faster past the target.",
@@ -174,15 +175,15 @@ const BOOKS = {
 
 /** What several markets hold together. */
 export const morphoBookNote = (side: "supplied" | "borrowed", of: keyof typeof BOOKS): ReceiptNote => ({
-  says: `What everyone ${side === "supplied" ? "has lent to" : "owes"} ${BOOKS[of]}, added up. Interest since each was last used is not in it.`,
+  says: `What everyone ${side === "supplied" ? "has lent to" : "owes"} ${BOOKS[of]}, added up. Interest since each last settled is not in it.`,
 });
 
 /** The columns of the listing, and of the wallet page's table. */
 export const MORPHO_TABLE_NOTES = note({
   collateral: {
-    says: "The collateral the position held after its last event. For a position that has ended, the most it held.",
+    says: "The collateral the position held after its last event, or the most it held if the position has ended. A position that only lends shows what it lends.",
   },
   debt: {
-    says: "What the position owes, with the interest charged up to when Rails last read its market. For a position that has ended, the most it had borrowed, interest left out.",
+    says: "What the position owes, with the interest charged up to when Rails last read its market, or without it where the row says so. For a position that has ended, the most it had borrowed, interest left out.",
   },
 });

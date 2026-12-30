@@ -412,6 +412,7 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
                         info={morphoVaultAllocationLegShareProv(coords, {
                           attributed: String(attributed),
                           total: String(total),
+                          unread: legs.filter((l) => l.attributed == null).length,
                         })}
                       >
                         {pctText(f)}

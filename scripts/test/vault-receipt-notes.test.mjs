@@ -137,6 +137,10 @@ test("a holder's part of a market says what was not read", async () => {
     ["3", "5", "not read", "10", "not read"],
   );
   assert.equal(P.morphoVaultAllocationCollectedProv(c, 1, [leg]).inputs[0].value, "not read");
+  const part = (unread) => P.morphoVaultAllocationLegShareProv(c, { attributed: "1", total: "4", unread });
+  assert.equal(part(0).words, NOTES.ALLOCATION_NOTES.partShare);
+  assert.equal(part(1).words, NOTES.ALLOCATION_NOTES.partShareUnread);
+  assert.match(part(2).inputs[1].note, /2 markets were not read and are left out/);
 });
 
 test("an amount withheld for its decimals says why, and a health line keeps its words", async () => {
@@ -187,6 +191,9 @@ test("an amount withheld for its decimals says why, and a health line keeps its 
   assert.equal(out({ paused: true }), W.shut);
   assert.equal(out({ exit: { kind: "idle", block: 1, idle: "1", total: "2" } }), W.idle);
   assert.equal(out({ holder: { block: 1, claim: "1", maxWithdraw: "1" } }), W.holder);
+  // A shut down vault still pays out, and its line leads with what it pays.
+  assert.equal(out({ shutdown: true }), W.shut);
+  assert.equal(out({ shutdown: true, holder: { block: 1, claim: "1", maxWithdraw: "1" } }), W.holder);
 });
 
 test("a holding's share, profit and its part of what was put in carry their amounts", async () => {
@@ -209,6 +216,7 @@ test("a holding's share, profit and its part of what was put in carry their amou
     earnedRaw: "50",
     legs: [],
     legsOmitted: 0,
+    nearSides: [],
     unpriced: [],
   };
   const values = (p) => p.inputs.map((i) => `${i.label}: ${i.value}`);
@@ -225,6 +233,24 @@ test("a holding's share, profit and its part of what was put in carry their amou
   const short = { ...e, unpriced: [{ kind: "transfer-in", dir: "in", block: 3 }] };
   assert.match(P.holdingFlowSideProv(c, short, "in").words.says, /left out/);
   assert.doesNotMatch(P.holdingFlowSideProv(c, short, "out").words.says, /left out/);
+  const near = { ...e, nearSides: ["in"] };
+  assert.match(P.holdingFlowSideProv(c, near, "in").words.says, /at or near the time/);
+  assert.match(P.holdingFlowSideProv(c, near, "out").words.says, /priced at the time/);
   for (const status of ["carried", "unreplayed", "unread"])
     assert.equal(P.holdingNoSumProv(c, { status, block: 3 }).words, NOTES.HOLDING_NOTES[status]);
+});
+
+test("a cap that was only proposed is not called a change", async () => {
+  const { configChangeProv } = await import("../../lib/vaults/config-changes-provenance.ts");
+  const C = NOTES.VAULT_CHANGE_NOTES;
+  const tx = `0x${"a".repeat(64)}`;
+  const log = (event) => ({ event, args: {}, blockNumber: 1, blockTime: 1, txHash: tx, logIndex: 0 });
+  const coverage = { fromBlock: 0, toBlock: 9, checkpoint: 9, truncated: false };
+  const says = (event, w) =>
+    configChangeProv(1, { name: "V", address: "0x1" }, log(event), { text: "", previous: null, ...w }, coverage).words;
+  assert.equal(says("SubmitCap", {}), C.waits);
+  assert.equal(says("SubmitCap", { waiting: { validAt: 2, timelock: 1, acceptedBy: null } }), C.waits);
+  assert.equal(says("SubmitCap", { accepted: log("SetCap") }), C.accepted);
+  assert.equal(says("SetCap", {}), C.change);
+  assert.equal(says("SetCap", { previous: log("SetCap") }), C.from);
 });

@@ -17,6 +17,7 @@
 // of the vault). A row with no previous event in the list, or a price that was
 // not read, leaves out the rows that need it.
 
+import { VAULT_EVENT_NOTES } from "@/lib/aave-vaults/receipt-notes";
 import { HOLDER_EVENT_NOTES } from "@/lib/vaults/receipt-notes";
 import { SHEET_NO_USD, SHEET_WORDS, type EventSheet, type SheetRow } from "@/components/shared/event-sheet";
 import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
@@ -274,7 +275,22 @@ export function vaultSheet({
       label: SHEET_WORDS.before,
       amount: shares(
         sharesText(beforeBal),
-        prov.balanceBefore ? prov.balanceBefore(coords, event) : prov.balanceAfter(coords),
+        prov.balanceBefore
+          ? prov.balanceBefore(coords, event)
+          : {
+              ...prov.balanceAfter(coords),
+              words: VAULT_EVENT_NOTES.before,
+              summary: "Shares before. The shares held after this event, less the shares it moved.",
+              formula: "shares after − shares moved",
+              inputs: [
+                { ...heldInput("shares after", after), value: formatUnitsExact(event.balanceAfter, sd) },
+                {
+                  ...heldInput("shares moved", moved),
+                  value: formatUnitsExact(event.sharesDelta, sd),
+                  note: "this event's transfer, with its sign",
+                },
+              ],
+            },
         beforeBal.toString(),
       ),
       tip: TIPS.beforeShares,

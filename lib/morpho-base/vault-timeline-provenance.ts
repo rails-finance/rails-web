@@ -388,10 +388,11 @@ export const morphoVaultAllocationSuppliedProv = (c: VaultTimelineCoords, leg: V
  *  segment's own width, said as a number. */
 export const morphoVaultAllocationLegShareProv = (
   c: VaultTimelineCoords,
-  r: { attributed: string; total: string },
+  /** `unread`: markets whose amount was not read, which the total leaves out. */
+  r: { attributed: string; total: string; unread?: number },
 ): Provenance => ({
   kind: "chain-derived",
-  words: ALLOCATION_NOTES.partShare,
+  words: r.unread ? ALLOCATION_NOTES.partShareUnread : ALLOCATION_NOTES.partShare,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `This market's share of what this address's claim sat in${atBlock(c)} — the attributed figure beside it over the sum of every attributed figure at this same block. It is the width of this market's segment on the band above: a proportion within one block's reading, not comparable across rows, because the sum differs on every row. The markets in the queue that held nothing are in that sum as the zeros they are.`,
@@ -405,7 +406,7 @@ export const morphoVaultAllocationLegShareProv = (
       value: r.total,
       kind: "chain-derived",
       pclass: "state",
-      note: "Σ of this block's slices",
+      note: `Σ of this block's slices${r.unread ? `; ${r.unread} ${r.unread === 1 ? "market was" : "markets were"} not read and ${r.unread === 1 ? "is" : "are"} left out` : ""}`,
     },
   ],
 });

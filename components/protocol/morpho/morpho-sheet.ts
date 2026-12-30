@@ -253,7 +253,11 @@ export function morphoSheet({
               text: fmtMorphoAmount(collBefore),
               symbol: collSym,
               address: collAddr,
-              info: collateralBeforeProv(collSym, coords, { after: ctx.collateralAfter, change: ctx.assetsDelta }),
+              info: collateralBeforeProv(collSym, coords, {
+                after: ctx.collateralAfter,
+                // On a borrow or a repay the event's amount is the loan asset's.
+                change: collMoved ? ctx.assetsDelta : "0",
+              }),
               value: collBefore,
             },
             tip: fillText(MORPHO_WORDS.tip_coll_before, { symbol: collSym }),

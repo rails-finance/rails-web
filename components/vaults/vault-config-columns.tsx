@@ -27,6 +27,7 @@ import {
   type ConfigCoords,
   type VaultCreation,
 } from "@/lib/vaults/config-provenance";
+import { CONFIG_CALL_NOTES } from "@/lib/vaults/receipt-notes";
 import {
   aaveUmbrellaOwnerProv,
   aaveVaultATokenProv,
@@ -232,7 +233,7 @@ export function metaMorphoConfigTile({
                     label: "Vault",
                     call: "name()",
                     answer: vaultName,
-                    what: "The contract every figure on this page is read from.",
+                    what: "The contract this page is about.",
                   }),
           },
           {
@@ -368,7 +369,7 @@ export function aaveConfigTile({
             tip: "The contract that holds the deposits and issues the shares.",
             sub: vaultName,
             address: vault.address,
-            prov: call("Vault", "name()", "The contract every figure on this page is read from."),
+            prov: call("Vault", "name()", "The contract this page is about."),
           },
           {
             kind: "address",
@@ -518,7 +519,7 @@ export function yearnConfigTile({
                     label: "Vault",
                     call: "name()",
                     answer: vaultName,
-                    what: "The contract every figure on this page is read from.",
+                    what: "The contract this page is about.",
                   }),
           },
           {
@@ -539,7 +540,7 @@ export function yearnConfigTile({
                   tip: "The Yearn V3 factory that deployed the vault.",
                   sub: release,
                   address: y.factory,
-                  prov: () => configReleaseProv(created),
+                  prov: () => ({ ...configReleaseProv(created), words: CONFIG_CALL_NOTES.Factory }),
                 },
               ]
             : []),
@@ -683,7 +684,7 @@ export function iporFusionConfigTile({
                   tip: "The IPOR Fusion factory proxy whose creation event names the vault.",
                   sub: release,
                   address: y.factory,
-                  prov: () => configReleaseProv(created),
+                  prov: () => ({ ...configReleaseProv(created), words: CONFIG_CALL_NOTES.Factory }),
                 },
               ]
             : []),

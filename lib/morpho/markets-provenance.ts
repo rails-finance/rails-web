@@ -386,7 +386,8 @@ export const morphoFeeProv = (coords: MorphoMarketCoords): Provenance => ({
  *  the whole group; still no oracle, still not a loan-to-value. */
 export const morphoGroupUtilizationProv = (
   coords: MorphoMarketCoords,
-  of: MorphoMarketAmounts,
+  /** Null where the loan asset's decimals are not known: the page states no amount of it. */
+  of: MorphoMarketAmounts | null,
   lentOnly?: number,
 ): Provenance => ({
   kind: "chain-derived",
@@ -400,17 +401,17 @@ export const morphoGroupUtilizationProv = (
   inputs: [
     {
       label: "totalBorrowAssets",
-      value: `${formatExact(of.totalBorrow)} ${coords.loanSymbol ?? ""}`.trim(),
+      value: of ? `${formatExact(of.totalBorrow)} ${coords.loanSymbol ?? ""}`.trim() : "—",
       kind: "chain",
       pclass: "state",
-      note: `added up over the markets, Morpho.market(id) ${stateAt(coords)}`,
+      note: `added up over the markets, Morpho.market(id) ${stateAt(coords)}${of ? "" : "; not stated, since the loan asset's decimals are not known"}`,
     },
     {
       label: "totalSupplyAssets",
-      value: `${formatExact(of.totalSupply)} ${coords.loanSymbol ?? ""}`.trim(),
+      value: of ? `${formatExact(of.totalSupply)} ${coords.loanSymbol ?? ""}`.trim() : "—",
       kind: "chain",
       pclass: "state",
-      note: `added up over the markets, Morpho.market(id) ${stateAt(coords)}`,
+      note: `added up over the markets, Morpho.market(id) ${stateAt(coords)}${of ? "" : "; not stated, since the loan asset's decimals are not known"}`,
     },
   ],
 });

@@ -93,9 +93,11 @@ export const configChangeProv = (
   return {
     kind: "chain",
     words:
-      w.waiting && !w.waiting.acceptedBy
-        ? VAULT_CHANGE_NOTES.waits
-        : w.waiting || w.accepted
+      c.event === "SubmitCap"
+        ? w.waiting?.acceptedBy || w.accepted
+          ? VAULT_CHANGE_NOTES.accepted
+          : VAULT_CHANGE_NOTES.waits
+        : w.accepted
           ? VAULT_CHANGE_NOTES.accepted
           : w.previous
             ? VAULT_CHANGE_NOTES.from

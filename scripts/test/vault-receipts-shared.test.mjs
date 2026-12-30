@@ -145,6 +145,7 @@ const others = () => {
     outRaw: "1000000",
     legs: [leg("deposit", "in", "stated"), leg("transfer-out", "out", "read")],
     legsOmitted: 3,
+    nearSides: [],
     unpriced: [{ kind: "transfer-in", dir: "in", block: 23_000_000 }],
   };
   return [

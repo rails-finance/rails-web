@@ -58,7 +58,7 @@ export const eventSentences = ({ position, held, owed, pricedBy }: EventNouns) =
 
 /** What more a position could borrow, where the figure stops at zero. */
 export const BORROWABLE_NOTE = says(
-  "How much more the position could borrow after this event. It is zero where the debt is already at the limit or past it.",
+  "How much more the position could borrow after this event. It is zero where the debt is at the limit or past it.",
 );
 
 /** The sentences in a family's nouns. */

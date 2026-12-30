@@ -82,13 +82,16 @@ export function healthLineProv(
 }
 
 const withdrawalNote = (b: Extract<Health["withdrawals"], { kind: "withdrawals" }>) =>
-  b.paused || b.shutdown
+  // The line's order (health-words.ts withdrawalsLine).
+  b.paused
     ? WITHDRAWAL_NOTES.shut
-    : b.holder
+    : b.holder && BigInt(b.holder.claim) > BigInt(0)
       ? WITHDRAWAL_NOTES.holder
       : b.exit
         ? WITHDRAWAL_NOTES[b.exit.kind]
-        : WITHDRAWAL_NOTES.read;
+        : b.shutdown
+          ? WITHDRAWAL_NOTES.shut
+          : WITHDRAWAL_NOTES.read;
 
 function lineProv(key: HealthKey, health: Health, v: HealthReceiptVault, chainBlock: number): Provenance | null {
   const contract = { name: v.name, address: v.address };

@@ -21,7 +21,7 @@ export const VAULT_BOOK_NOTES = note({
     says: "What the vault's markets have lost without the share price falling. Nothing the vault holds backs it.",
   },
   held: {
-    says: "What the vault's markets still hold.",
+    says: "What the vault still has in its markets.",
     working: "total assets − lost assets",
   },
   supplied: {
@@ -37,17 +37,17 @@ export const VAULT_BOOK_NOTES = note({
     working: "the vault's supply in each market, added up",
   },
   catalogued: {
-    says: "Every vault that Morpho's two vault factories had created when the list was last made. A vault created later, or without a factory, is missing.",
+    says: "Every vault the two MetaMorpho factories had created when the list was last made. One created later, by another factory or by none, is missing.",
   },
   capacity: {
     says: "What could leave the vault at once: from each market, what the vault has there or what is not lent out, whichever is less.",
     working: "the smaller amount in each market, added up",
   },
-  marketUsed: { says: "How much of what is supplied to this market is lent out." },
-  marketRate: { says: "What borrowers in this market are charged for a year, before compounding." },
+  marketUsed: { says: "How much of what was lent to this market is borrowed." },
+  marketRate: { says: "What borrowing here costs over a year, with no interest on the interest." },
 });
 
-const GAP = "Interest the vault already counts and its markets have not settled yet.";
+const GAP = "Interest the vault counts that its markets have not settled yet.";
 
 /** Unaccrued interest, by what it did with lost assets (lib/morpho-base/vault-gap.ts). */
 export const VAULT_GAP_NOTES = note({
@@ -77,7 +77,7 @@ export const VAULT_ROW_NOTES = note({
     working: GROWTH_WORKING,
   },
   assetGrowth: {
-    says: "How much the asset gained over the same days in the token it wraps. The vault's share price does not show it.",
+    says: "How much the asset changed over the same days in the token it wraps. The vault's share price does not show it.",
     working: "latest price ÷ earlier price − one",
   },
   holders: {
@@ -122,7 +122,7 @@ export const VAULT_CENSUS_NOTES = note({
   notWhole: {
     says: "The counted vaults where the balances found did not add up to all the shares, so some holders may be missing.",
   },
-  unpriced: { says: "The vaults that have been held and whose asset Aave's oracle gives no price for." },
+  unpriced: { says: "The vaults some address has held whose asset has no price from Aave's oracle." },
   unpricedHoldings: {
     says: "Addresses holding shares of a vault whose asset has no price. An address in two such vaults is counted twice.",
   },
@@ -131,7 +131,7 @@ export const VAULT_CENSUS_NOTES = note({
 export const VAULT_ROSTER_NOTES = note({
   funded: { says: "How many of the listed vaults hold assets." },
   shown: {
-    says: "How many of the vaults that hold assets match what you chose.",
+    says: "How many of the vaults that hold assets match the filters and search set here.",
     working: "vaults holding assets − those left out",
   },
   listed: { says: "How many vaults are on this list, the ones holding nothing included." },
@@ -143,12 +143,12 @@ export const VAULT_ROSTER_NOTES = note({
 
 /** What a holder has now, and what went in and came out. */
 const LEFT_OUT = "A transfer with no share price read near it is left out.";
-const side = (dir: "in" | "out", leftOut: boolean): ReceiptNote => ({
+const side = (dir: "in" | "out", leftOut: boolean, near = false): ReceiptNote => ({
   says: `${
     dir === "in"
-      ? "Everything this address deposited, and the shares it was sent, each at the share price then."
-      : "Everything this address withdrew, and the shares it sent away, each at the share price then."
-  }${leftOut ? ` ${LEFT_OUT}` : ""}`,
+      ? "Everything this address deposited, and the shares it was sent"
+      : "Everything this address withdrew, and the shares it sent away"
+  }, priced ${near ? "at or near" : "at"} the time of each transfer.${leftOut ? ` ${LEFT_OUT}` : ""}`,
   working: dir === "in" ? "deposits + shares received × share price" : "withdrawals + shares sent × share price",
 });
 export const holdingSideNote = side;
@@ -162,7 +162,7 @@ export const HOLDING_NOTES = note({
     working: "worth now + taken out − put in",
   },
   profitShare: {
-    says: "The profit or loss as a part of everything put in. It covers the whole life of the holding, with no yearly rate.",
+    says: "The profit or loss as a part of everything put in. It covers the whole life of the holding.",
     working: "profit or loss ÷ put in",
   },
   carried: {
@@ -190,7 +190,7 @@ export const HOLDER_EVENT_NOTES = note({
     working: "shares held × share price then",
   },
   interest: {
-    says: "How much the shares held between the two events gained or lost as the share price moved.",
+    says: "How much the shares held between the event before this one and this one gained or lost as the share price moved.",
     working: "shares held × (share price now − share price then)",
   },
   before: {
@@ -210,7 +210,7 @@ export const HOLDER_EVENT_NOTES = note({
     working: "shares held after ÷ all shares",
   },
   withheldRows: {
-    says: "How many times shares moved to or from this address. Its events are not drawn, because the whole history could not be drawn and checked together.",
+    says: "How many transfers of shares to or from this address were counted. Its events are not drawn, because the whole history could not be drawn and checked together.",
   },
   building: {
     says: "How much of this address's history has been read so far. Its events are drawn once all of it has been.",
@@ -238,6 +238,10 @@ export const ALLOCATION_NOTES = note({
   collected: {
     says: "The smallest of this address's parts at this event, added up because the band has no room for each.",
   },
+  partShareUnread: {
+    says: "How much of what this address's shares stood for at this event was in this market. A market that was not read is left out, so this may be too high.",
+    working: "its part here ÷ its parts in the markets read",
+  },
   partShare: {
     says: "How much of what this address's shares stood for at this event was in this market.",
     working: "its part here ÷ its parts in all the markets",
@@ -245,7 +249,7 @@ export const ALLOCATION_NOTES = note({
 });
 
 export const VAULT_CONFIG_NOTES = note({
-  fee: { says: "How much of the interest the vault earns is kept as a fee. It is paid in new shares." },
+  fee: { says: "How much of the interest the vault earns is kept as a fee. Any fee is paid in new shares." },
   feeCompared: { says: "How much of the interest the vault earns is kept as a fee." },
   feesCompared: {
     says: "The fees set for this vault: one on what it earns, and one each year on everything it holds.",
@@ -257,15 +261,15 @@ export const VAULT_CONFIG_NOTES = note({
 
 /** An address or a word the vault answers, by the label it is drawn under. */
 export const CONFIG_CALL_NOTES: Record<string, ReceiptNote> = note({
-  Vault: { says: "The contract every figure on this page is read from." },
+  Vault: { says: "The contract this page is about." },
   Asset: { says: "The token the vault takes in deposits." },
   "Fee recipient": { says: "The address the vault's fee is paid to." },
-  Owner: { says: "The address with the last word over the vault's settings." },
+  Owner: { says: "The address that owns the vault, and can change how it is run." },
   Curator: { says: "The address that chooses which markets the vault may use, and how much may go into each." },
   Guardian: { says: "The address that can cancel a change while it waits to take effect." },
   "Morpho Blue": { says: "The lending contract this vault supplies its assets to." },
   "Reward tokens": { says: "How many tokens the vault collects as rewards for its holders." },
-  aToken: { says: "The interest-earning token the vault holds for its shareholders." },
+  aToken: { says: "The interest-earning token the vault holds for its holders." },
   "Aave V3 Pool": { says: "The Aave lending contract this vault supplies its assets to." },
   "Reserve covered": { says: "The asset on Aave whose bad debt this stake protects against." },
   "Role manager": { says: "The address that decides who may do what with the vault." },
@@ -285,11 +289,11 @@ export const VAULT_CHANGE_NOTES = note({
     says: "A change to the vault's settings, as the vault recorded it. The earlier value is from the change before.",
   },
   waits: {
-    says: "A change that was proposed, and has to wait before anyone can accept it. Whether it was called off since is not read.",
+    says: "A change that was proposed and, by the vault's record, not accepted. Whether it was called off since is not read.",
   },
   accepted: { says: "A change that was proposed, and was accepted later." },
   count: {
-    says: "How many times the vault's settings changed in the last thirty days. Moves of assets between its markets are not counted.",
+    says: "Changes to the vault's settings in the last thirty days, proposed market limits included. Fee changes and moves between its markets are not counted.",
   },
   since: { says: "The day this address was given the role. No other address has been given it since." },
   before: { says: "When this address held the role, from the day it was given to the day it passed on." },
@@ -332,21 +336,16 @@ export const BAD_DEBT_NOTES = note({
 
 export const HEALTH_NOTES = note({
   tooSmall: { says: "The vault holds so little that rounding alone would move its share price." },
-  yield: {
-    says: "How much one share's price changed over the days measured, stated as a yearly figure without compounding.",
-    working: GROWTH_WORKING,
-  },
+  yield: VAULT_ROW_NOTES.yield,
   falls: { says: "How often the share price was lower than at the daily read before, since the first read." },
   lost: { says: "What the vault's markets have lost without the share price falling, by the vault's record." },
   noRecord: { says: "This vault keeps no record of what its markets have lost." },
-  steward: {
-    says: "The address the vault names as in charge of it. The chain does not record who is behind the address.",
-  },
+  steward: VAULT_ROW_NOTES.steward,
 });
 
 /** What a holder, or everyone, could take out now. */
 export const WITHDRAWAL_NOTES = note({
-  shut: { says: "Whether the vault is letting assets out, as it answers now. It says it is paused or shut down." },
+  shut: { says: "The vault says it is paused or shut down." },
   holder: { says: "The most the vault would pay this address now, against what its shares are worth." },
   queue: {
     says: "How much of the vault's assets could leave at once. In each market that is what the vault has there or what is not lent out, whichever is less.",
@@ -362,7 +361,7 @@ export const PROTECTS_NOTES = note({
     says: "How long a riskier change to the vault has to wait, and who can call it off in that time.",
   },
   "yearn-v3": {
-    says: "How long the vault takes to add a profit to its share price. A change to its settings takes effect at once.",
+    says: "How long the vault takes to add a profit to its share price. No change to its settings has to wait out a delay.",
   },
   "aave-gov": {
     says: "How long an Aave governance decision takes to reach this vault, from the vote to the last wait before it takes effect.",
@@ -383,7 +382,7 @@ export const UNDERNEATH_UNDATED_NOTE: ReceiptNote = {
   says: `${REPLACEABLE} The day it was created could not be confirmed, so none is given.`,
 };
 
-const AS_REPORTED = "It is the vault's record, so what a strategy gained since its last report is not in it.";
+const AS_REPORTED = "It is the vault's record, so what a strategy gained or lost since its last report is not in it.";
 
 /** A Yearn V3 vault's own figures. */
 export const YEARN_VAULT_NOTES = note({
@@ -405,7 +404,7 @@ export const YEARN_VAULT_NOTES = note({
     says: "The Yearn factories that an older list of factories leaves out. The vaults they made are counted here.",
   },
   assets: { says: "How many different tokens the listed vaults take. Two tokens with the same symbol count as two." },
-  idle: { says: "What sits in the vault itself. A withdrawal is paid from it first." },
+  idle: { says: "What sits in the vault, lent to no strategy. A withdrawal is paid from it first." },
   lent: { says: `What the vault has lent to all its strategies. ${AS_REPORTED}` },
   queue: {
     says: "How many strategies a withdrawal draws on, in this order, once what is idle runs out. One taken off this list can still hold assets.",
@@ -415,29 +414,29 @@ export const YEARN_VAULT_NOTES = note({
   unlock: { says: "How long a gain takes to reach the share price once a strategy reports it. A loss lands at once." },
   unlockNone: { says: "A gain reaches the share price at once when a strategy reports it, and so does a loss." },
   noReports: {
-    says: "The share price moves when a strategy reports a gain or a loss. Those reports are the vault's events, so none is drawn among this address's.",
+    says: "The share price takes in what the strategies report. Those reports are the vault's events, so none is drawn among this address's.",
   },
 });
 
 /** An IPOR Fusion vault's own figures. */
 export const IPOR_VAULT_NOTES = note({
   catalogued: {
-    says: "Every vault IPOR's factory had made when the list was last made. Anyone can use the factory, and a vault made without it is missing.",
+    says: "Every vault IPOR's factory had created when the list was last made. One created later, or without the factory, is missing.",
   },
   empty: {
     says: "The listed vaults that hold nothing.",
     working: "vaults listed − vaults holding assets",
   },
   emptyUnread: {
-    says: "The listed vaults that hold nothing. Those that did not answer are not counted.",
+    says: "The listed vaults that hold nothing. One whose balance was not read is not counted.",
     working: "vaults listed − vaults holding assets − vaults that did not answer",
   },
   totalAssets: {
-    says: "What the vault holds in itself and in its markets, by its record. The record can trail the markets.",
+    says: "What sits in the vault, what it has in its markets by its record, and rewards not yet put to work. The record can trail the markets.",
   },
   cap: { says: "The most shares the vault may issue. A deposit that would go past it is refused." },
-  performanceFee: { says: "How much of a gain in the share price is kept as a fee. It is paid in new shares." },
-  managementFee: { says: "What is charged each year on everything the vault holds. It is paid in new shares." },
+  performanceFee: { says: "How much of a gain in the share price is kept as a fee. Any fee is paid in new shares." },
+  managementFee: { says: "What is charged each year on everything the vault holds. Any fee is paid in new shares." },
   fuse: {
     says: "A contract the vault can act through, as IPOR's register lists it. The vault does not have to follow the register.",
   },
@@ -448,17 +447,17 @@ export const IPOR_VAULT_NOTES = note({
   roleNone: { says: "No address holds this role over the vault now." },
   market: { says: "What the vault has in this market, by its record. It can trail the market." },
   grants: { says: "What the vault is permitted to act on in this market." },
-  inVault: { says: "What sits in the vault itself, outside every market." },
+  inVault: { says: "What sits in the vault, outside every market." },
   rewards: { says: "Rewards collected for the vault and not yet put to work. The vault's total assets count them." },
   feeNotTaken: {
-    says: "The yearly fee that has built up since the vault last took it. The vault's total assets leave it out.",
+    says: "The yearly fee that has built up since the vault last took it. The vault's total assets are lower by it.",
   },
   feeNotTakenCapped: {
-    says: "The yearly fee that has built up since the vault last took it, up to what its total assets fall short of the rows here.",
+    says: "The yearly fee that has built up since the vault last took it, counted only up to the gap between the rows here and its total assets.",
     working: "the fee answered or the shortfall, whichever is less",
   },
   share: { says: "This row as a part of all the rows added up.", working: "this row ÷ the rows' sum" },
-  shareOfNothing: { says: "The vault holds nothing, so each row is none of it." },
+  shareOfNothing: { says: "The vault holds nothing, so every row's share is zero." },
   shareUnread: { says: "No share is stated, because an amount it needs was not read." },
   shareFee: {
     says: "No share is stated, because this fee is taken off the rows and is no part of what the vault holds.",

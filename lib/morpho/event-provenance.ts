@@ -130,7 +130,7 @@ export const assetsDeltaProv = (
   const log = eventType ? MORPHO_LOG[eventType] : undefined;
   return {
     kind: "chain",
-    // A lender's own rows are Base's, whose words are not written.
+    // Lenders' rows are on Base, whose notes are not written yet.
     words: isLiq
       ? MORPHO_EVENT_NOTES.seized
       : side === "collateral"

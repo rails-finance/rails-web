@@ -149,7 +149,7 @@ const leftOutWords = (count: number): string =>
 
 /** How the legs were priced. */
 const legPriceWords = (e: VaultSums): string =>
-  e.legs.some((l) => l.near)
+  e.nearSides.length > 0
     ? "A transfer whose block's share price was not read takes the nearest one read within 7 days."
     : "Every leg's share price was read at that leg's block.";
 
@@ -191,6 +191,7 @@ function holdingFlowSideProv_(c: HoldingCoords, e: VaultSums, dir: "in" | "out")
     words: holdingSideNote(
       dir,
       e.unpriced.some((l) => l.dir === dir),
+      e.nearSides.includes(dir),
     ),
     pclass: "emitted",
     source: { block: c.blockNumber },
@@ -198,7 +199,7 @@ function holdingFlowSideProv_(c: HoldingCoords, e: VaultSums, dir: "in" | "out")
       kind: "recompute",
       text: `To check: ask any ${chainWord(c)} archive node for this address's ${dir === "in" ? "Deposit logs and incoming Transfer logs" : "Withdraw logs and outgoing Transfer logs"} on the vault up to block ${n(c.blockNumber)}, and add them up, valuing each transfer at convertToAssets at its block.`,
     },
-    summary: `${label}. ${unitsText(c, total)} ${c.assetSymbol}: every amount that ${dir === "in" ? "came into" : "left"} the vault ${dir === "in" ? "from" : "to"} this address to block ${n(c.blockNumber)}. A ${dir === "in" ? "deposit" : "withdrawal"} is the asset amount of its ERC-4626 event; shares ${dir === "in" ? "received" : "sent"} by transfer are valued at the share price read at that block${e.legs.some((l) => l.near) ? ", or the nearest one read within 7 days" : ""}.${leftOutWords(e.unpriced.filter((l) => l.dir === dir).length)}`,
+    summary: `${label}. ${unitsText(c, total)} ${c.assetSymbol}: every amount that ${dir === "in" ? "came into" : "left"} the vault ${dir === "in" ? "from" : "to"} this address to block ${n(c.blockNumber)}. A ${dir === "in" ? "deposit" : "withdrawal"} is the asset amount of its ERC-4626 event; shares ${dir === "in" ? "received" : "sent"} by transfer are valued at the share price read at that block${e.nearSides.includes(dir) ? ", or the nearest one read within 7 days" : ""}.${leftOutWords(e.unpriced.filter((l) => l.dir === dir).length)}`,
     contract: vaultContract(c),
     via: `${lane(c)} · the Lifetime flows replay to the pinned block`,
     formula:

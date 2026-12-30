@@ -1334,7 +1334,11 @@ function LoanTokenBody({ g, block, fromLogs, chainId }: LoanTokenProps) {
         tip: "Borrowed ÷ supplied across these markets",
         value:
           util != null ? (
-            <Prov {...readReceipt(morphoGroupUtilizationProv(c, g), util, undefined, { percent: true })}>
+            <Prov
+              {...readReceipt(morphoGroupUtilizationProv(c, g.amountsTrusted ? g : null), util, undefined, {
+                percent: true,
+              })}
+            >
               {pctText(util)}
             </Prov>
           ) : (
