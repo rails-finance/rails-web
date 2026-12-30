@@ -155,7 +155,13 @@ function touchRunLines(d: PolarisDeployment, events: readonly BaseActivityEvent[
       <>
         {side === "coll" ? W.touch_run_coll : W.touch_run_debt}{" "}
         <Prov
-          info={beforeProv(d, side, firstCoords, side === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore)}
+          info={beforeProv(
+            d,
+            side,
+            firstCoords,
+            side === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore,
+            fd.eventType === "open",
+          )}
           value={formatExact(before)}
           symbol={symbol}
         >
@@ -260,7 +266,13 @@ function touchRunSheet(d: PolarisDeployment, events: readonly BaseActivityEvent[
           W.touch_sheet_before,
           s,
           before,
-          beforeProv(d, s, firstCoords, s === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore),
+          beforeProv(
+            d,
+            s,
+            firstCoords,
+            s === "coll" ? fd.raw?.collBefore : fd.raw?.debtBefore,
+            fd.eventType === "open",
+          ),
           W.tip_touch_sheet_before,
           false,
         ),

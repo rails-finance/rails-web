@@ -38,7 +38,7 @@ import {
   type PolarisCoords,
   type PolarisLedgerField,
 } from "@/lib/polaris/event-provenance";
-import { crPct1, polarisCrAtEvent, polarisCrReceipt, POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
+import { crPct1, crPct2, polarisCrAtEvent, polarisCrReceipt, POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { POLARIS_STRETCH_NOTES, POLARIS_TOUCH_NOTES } from "@/lib/polaris/receipt-notes";
 import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
@@ -535,7 +535,7 @@ export function polarisSheet(
     cr && crReceipt && cr.source === "formula" && cr.beforePct != null
       ? {
           text: changeText(cr.pct - cr.beforePct, pts),
-          info: crChangeAtEventProv(d, coords),
+          info: crChangeAtEventProv(d, coords, { after: crPct2(cr.pct), before: crPct2(cr.beforePct) }),
         }
       : null;
   const liqPrice = open ? (debtAfter * mcr.fraction) / collAfter : null;

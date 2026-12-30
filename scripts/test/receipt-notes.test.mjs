@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 import * as POLARIS from "../../lib/polaris/receipt-notes.ts";
+import { eventNotes } from "../../lib/shared/event-notes.ts";
 import { V1_TABLE_NOTES, V1_TROVE_NOTES } from "../../lib/liquity-v1/receipt-notes.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -41,6 +42,7 @@ const USERS = {
     "components/protocol/polaris/polaris-peth-sheet.ts",
     "components/protocol/polaris/polaris-peth-event-card.tsx",
   ],
+  POLARIS_EVENT_NOTES: ["lib/polaris/event-provenance.ts"],
   POLARIS_TOUCH_NOTES: [
     "lib/polaris/event-provenance.ts",
     "lib/polaris/surplus-claim.ts",
@@ -59,6 +61,8 @@ const USERS = {
   POLARIS_LOAN_EVENT_NOTES: [...SP_LOAN_EVENTS, "lib/polaris/sp-loan-provenance.ts"],
   POLARIS_TABLE_NOTES: ["components/protocol/polaris/positions-table.tsx"],
 };
+/** The keys of the sentences every family shares (lib/shared/event-notes.ts). */
+const SHARED = Object.keys(eventNotes("liquity"));
 const SETS = { TROVE_NOTES, TABLE_NOTES, V1_TROVE_NOTES, V1_TABLE_NOTES, ...POLARIS };
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
@@ -69,6 +73,8 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
       assert.match(says, /^[A-Z].*\.$/, at);
       assert.doesNotMatch(`${says} ${working ?? ""}`, /[\d$Σ]|\w\(/, `${at} holds a value or a function's name`);
       if (working) assert.doesNotMatch(working, /\.$/, at);
+      // A family need not use every shared sentence: some family does.
+      if (name.endsWith("EVENT_NOTES") && SHARED.includes(key)) continue;
       assert.match(users, new RegExp(`\\b${at.replace(".", "\\.")}\\b`), `${at} is used by no figure`);
     }
   }

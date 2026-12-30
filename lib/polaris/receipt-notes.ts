@@ -5,6 +5,7 @@
 // picks the note by the condition the figure is read under.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
+import { eventNotes } from "../shared/event-notes.ts";
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
@@ -411,6 +412,22 @@ export const POLARIS_TOUCH_NOTES = note({
   },
 });
 
+/** A position's figures before and after an event: every protocol's words, and the ratio in Polaris's. */
+export const POLARIS_EVENT_NOTES = note({
+  ...eventNotes("polaris"),
+  opened: { says: "The position held nothing and owed nothing before this event opened it." },
+  ratio: {
+    says: "What the collateral was worth once this event was done, as a share of the debt, at the price at its block.",
+    working: "collateral × price ÷ debt",
+  },
+  ratioBefore: {
+    says: "What the collateral was worth just before this event, as a share of the debt, at the price at this event's block.",
+    working: "collateral × price ÷ debt",
+  },
+  noDebt: { says: "There is no ratio here, because the position owed nothing once this event was done." },
+  noPrice: { says: "There is no ratio here, because the price at this event's block was not read." },
+});
+
 /** What the market's rate did between a position's two events. */
 export const POLARIS_STRETCH_NOTES = note({
   rates: {
@@ -460,6 +477,7 @@ export const POLARIS_DEPOSIT_EVENT_NOTES = note({
 
 /** What one event of a Floor Loan did, where the sentence is a loan's own. */
 export const POLARIS_LOAN_EVENT_NOTES = note({
+  ...eventNotes("polarisLoan"),
   fees: { says: "The fees the loan was charged between the event before this one and this one." },
   debtJustBefore: { says: "What the loan owed just before this event, with the fees up to then." },
   floor: { says: "What one fpETH was worth in WETH at the floor, at this event." },

@@ -114,7 +114,7 @@ const RECEIPT: Partial<Record<keyof typeof TIPS, string>> = {
   yieldPaid: "Gain since the previous event",
 };
 
-/** Each receipt's words. A loan's collateral and debt take every protocol's, and wait for them. */
+/** Each receipt's words. */
 const NOTES: Partial<Record<keyof typeof TIPS, ReceiptNote>> = {
   depositLast: POLARIS_DEPOSIT_EVENT_NOTES.last,
   burned: POLARIS_DEPOSIT_EVENT_NOTES.used,
@@ -128,6 +128,12 @@ const NOTES: Partial<Record<keyof typeof TIPS, ReceiptNote>> = {
   stashBefore: POLARIS_DEPOSIT_EVENT_NOTES.pethBefore,
   pethClaimed: POLARIS_DEPOSIT_EVENT_NOTES.pethClaimed,
   stashTotal: POLARIS_DEPOSIT_EVENT_NOTES.pethAfter,
+  coll: POLARIS_LOAN_EVENT_NOTES.heldMoved,
+  collLast: POLARIS_LOAN_EVENT_NOTES.heldLast,
+  collTotal: POLARIS_LOAN_EVENT_NOTES.heldAfter,
+  debt: POLARIS_LOAN_EVENT_NOTES.owedMoved,
+  debtLast: POLARIS_LOAN_EVENT_NOTES.owedLast,
+  debtTotal: POLARIS_LOAN_EVENT_NOTES.owedAfter,
   fees: POLARIS_LOAN_EVENT_NOTES.fees,
   debtBefore: POLARIS_LOAN_EVENT_NOTES.debtJustBefore,
   floor: POLARIS_LOAN_EVENT_NOTES.floor,

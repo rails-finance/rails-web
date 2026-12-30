@@ -222,3 +222,36 @@ test("a rate's move and a stretch's time list both ends", async () => {
   assert.equal(rateStepProv({ ...step, live: true }, "elapsed").words, S.elapsedNow);
   assert.equal(rateStepInterestProv({ ...step, live: true }, "after").words, S.yearNow);
 });
+
+test("a position's figures before and after an event have every protocol's words and their amounts", async () => {
+  const event = await import("../../lib/polaris/event-provenance.ts");
+  const E = notes.POLARIS_EVENT_NOTES;
+  const at = { market: "usdp", cdpId: "1", blockNumber: 5, txHash: "0x1" };
+  const raw = "1500000000000000000";
+  assert.equal(event.ledgerFieldProv(D, "newColl", at).words, E.heldAfter);
+  assert.equal(event.ledgerFieldProv(D, "newDebt", at).words, E.owedAfter);
+  const before = event.beforeProv(D, "debt", at, raw);
+  assert.equal(before.words, E.owedLast);
+  assert.equal(before.inputs[0].value, "1.5");
+  assert.equal(event.beforeProv(D, "coll", at, raw).words, E.heldLast);
+  const opened = event.beforeProv(D, "coll", at, null, true);
+  assert.equal(opened.words, E.opened);
+  assert.equal(opened.inputs[0].value, "0");
+  const unread = event.beforeProv(D, "coll", at).inputs[0];
+  assert.equal(unread.value, "—");
+  assert.ok(unread.note);
+
+  const ends = { after: "3", before: "2" };
+  const ratio = { newColl: "1", priceInDebt: "2", newDebt: "1", mcrPct: "115%" };
+  for (const [prov, words] of [
+    [event.netChangeProv(D, "coll", at, ends), E.change],
+    [event.crChangeAtEventProv(D, at, ends), E.changeAtPrice],
+    [event.crAtEventProv(D, at, ratio), E.ratio],
+    [event.crBeforeAtEventProv(D, at, { collBefore: "1", priceInDebt: "2", debtBefore: "1" }), E.ratioBefore],
+  ]) {
+    whole(prov);
+    assert.equal(prov.words, words);
+  }
+  assert.equal(event.crAtEventProv(D, at, { ...ratio, unread: "debt" }).words, E.noDebt);
+  assert.equal(event.crAtEventProv(D, at, { ...ratio, unread: "price" }).words, E.noPrice);
+});

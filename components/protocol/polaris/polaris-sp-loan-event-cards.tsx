@@ -311,7 +311,10 @@ export function PolarisLoanEventCard({
             big(row.coll_after),
             FPETH.symbol,
             deployment.contracts.tokens.fpeth,
-            coord("Collateral after — the collateral before this event plus its signed fpETH change."),
+            coord(
+              "Collateral after — the collateral before this event plus its signed fpETH change.",
+              POLARIS_LOAN_EVENT_NOTES.heldAfter,
+            ),
             c !== ZERO,
           ),
           amountCell(
@@ -320,7 +323,10 @@ export function PolarisLoanEventCard({
             big(row.debt_after),
             POLARIS_WETH.symbol,
             deployment.contracts.tokens.weth,
-            coord("Debt after — the loan's shares after this event at the debt per share in force, rounded up."),
+            coord(
+              "Debt after — the loan's shares after this event at the debt per share in force, rounded up.",
+              POLARIS_LOAN_EVENT_NOTES.owedAfter,
+            ),
           ),
           ...(fee != null && fee > ZERO
             ? [
