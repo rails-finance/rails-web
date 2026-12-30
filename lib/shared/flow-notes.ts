@@ -157,7 +157,10 @@ export function flowNotes(m: FlowModel) {
   const segment = (s: FlowSegment, side: FlowSide, when: string, isLive: boolean): ReceiptNote => {
     const n = of(side);
     if (s.unseen || s.unpriced?.length || (s.market && "none" in s.market)) return FLOW_NOTES.noFigure;
-    if (s.fill === "held") return n.total(then(when, isLive));
+    if (s.fill === "held") {
+      const total = n.total(then(when, isLive));
+      return s.atLeast ? leastNote(total) : total;
+    }
     if (s.fill === "estimate")
       return s.key.endsWith("-interest") ? n.built : s.market ? n.priceMove : n.remainder(then(when, isLive));
     if (s.key.endsWith("-opening")) return n.opening;

@@ -10,6 +10,7 @@ const SAID: Partial<Record<SessionProtocol, string>> = {
   "compound-v2": "account",
   moonwell: "account",
   "moonwell-base": "account",
+  cow: "trade",
 };
 
 /** The pages of an explorer that are about something else than its positions. */

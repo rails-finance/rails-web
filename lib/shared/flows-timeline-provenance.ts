@@ -6,6 +6,7 @@ import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import {
   atFace,
   legsUsd,
+  whySentence,
   type FlowAssetHeld,
   type FlowLeg,
   type FlowSegment,
@@ -476,7 +477,7 @@ export function flowSegmentProv(
   const p = segmentProv(s, side, when, isLive, daily, unit, shownAs);
   if (s.without?.length) p.summary += withoutSentence(s.without);
   if (s.today) p.summary += ` ${s.today}`;
-  if (s.atLeast) p.summary += ` It is the least it can be: ${s.atLeast}.`;
+  if (s.atLeast) p.summary += ` ${whySentence(s.atLeast)}`;
   if (s.leaves) p.summary += ` Without ${s.leaves.what}: ${s.leaves.why[0].toLowerCase()}${s.leaves.why.slice(1)}`;
   return p;
 }

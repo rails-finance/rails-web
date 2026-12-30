@@ -23,6 +23,7 @@ test("each page's receipts name what it is about", () => {
     "/ethereum/compound-v2/0x1": "account",
     "/ethereum/moonwell/0x1": "account",
     "/ethereum/aave-v3/0x1": "position",
+    "/ethereum/cow/0x1": "trade",
   };
   for (const [path, noun] of Object.entries(said)) assert.equal(pageNoun(path), noun, path);
   assert.equal(pageNoun(null), "position");
