@@ -154,7 +154,7 @@ function otherKinds(
           : {}),
         prov: sumProv(
           POLARIS_CDP_NOTES.walletDeposits,
-          "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last event, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last event burn part of it; a deposit's page reads its pool at the latest block.",
+          "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last event. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last event burn part of it; a deposit's page reads its pool at the latest block.",
           "GET /api/polaris/stability-pool?wallet=… · Σ deposit over the open rows, per pool",
           one
             ? { name: `Polaris ${one.symbol} StabilityPool`, address: d.contracts.markets[one.m].stabilityPool }
@@ -183,7 +183,7 @@ function otherKinds(
         },
         prov: sumProv(
           POLARIS_CDP_NOTES.walletLoans,
-          "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed, from the index. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
+          "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
           "GET /api/polaris/reserve-loans?wallet=… · Σ debt_at_index over the open rows",
           { name: "Polaris ReserveLoansManager", address: d.contracts.core.reserveLoansManager },
           "Σ ceil(shares × debt per share ÷ 1e27) over the wallet's open loans",
@@ -401,7 +401,12 @@ export function polarisHolderStrip(
           amount,
           tokens: [{ symbol: POLARIS_MARKET_CONFIG[market].stable.symbol }],
           usd: receipt?.usd ?? null,
-          usdProv: receipt ? { ...receipt.prov, words: POLARIS_CDP_NOTES.walletDebtUsd } : undefined,
+          usdProv: receipt
+            ? {
+                ...receipt.prov,
+                words: market === "usdp" ? POLARIS_CDP_NOTES.walletDebtUsdp : POLARIS_CDP_NOTES.walletDebtGoldp,
+              }
+            : undefined,
         };
       })(),
     });

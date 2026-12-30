@@ -66,7 +66,7 @@ export const POLARIS_CDP_NOTES = note({
     says: "The part of the yearly interest that moves with mints and redemptions at the peg stability module (PSM).",
   },
   secondaryRate: {
-    says: "The part of the yearly interest that rises as the market's debt grows against its reserve. Polaris calls it the Health Rate.",
+    says: "The part of the yearly interest that rises with the market's debt-to-reserve ratio. Polaris calls it the Health Rate.",
   },
   yearlyInterest: {
     says: "What the debt would cost over a year if the rate and the debt recorded at the last event stayed as they are.",
@@ -78,7 +78,7 @@ export const POLARIS_CDP_NOTES = note({
     says: "The pETH price at which the position's collateral ratio reaches the minimum. Interest raises it as the debt grows.",
   },
   mode: {
-    says: "Whether the market is in defensive mode, which is on while its reserve is too small for its debt. Borrowing, withdrawing, and closing with debt are blocked until it ends.",
+    says: "Whether the market is in defensive mode, which is on while its reserve is too small for its debt. Borrowing, withdrawing and closing with debt are blocked until it ends.",
   },
   reserveRatio: {
     says: "The market's reserve against the debt it backs. When this falls too low, the market enters defensive mode.",
@@ -174,6 +174,12 @@ export const POLARIS_CDP_NOTES = note({
     says: `What the pETH in the wallet's open positions is worth in dollars. ${TEST_WORTH}`,
   },
   walletDebt: { says: "What the wallet's open positions owe, each as its last event left it." },
+  walletDebtUsdp: {
+    says: "The debt of the wallet's open positions in dollars, with each USDp counted at one dollar. Test tokens have no market value.",
+  },
+  walletDebtGoldp: {
+    says: "The debt of the wallet's open positions in dollars, with each GOLDp as a troy ounce of gold at the testnet's price. Test tokens have no market value.",
+  },
   walletDebtUsd: {
     says: "The debt of the wallet's open positions in dollars, with each USDp counted at one dollar and each GOLDp as a troy ounce of gold at the testnet's price. Test tokens have no market value.",
   },
@@ -341,7 +347,7 @@ export const POLARIS_TOUCH_NOTES = note({
   },
   interest: { says: "The interest built up since the event before this one, added to the debt by this event." },
   stabilityGain: {
-    says: "The position's share of the interest the market charged since the event before this one, taken off its debt by this event.",
+    says: "The position's share of the market's secondary-rate interest since the event before this one, taken off its debt by this event.",
   },
   mintedToHolder: {
     says: "What this event paid the holder. The position's debt had fallen below zero, and the event paid out the difference and set the debt to zero.",
@@ -437,7 +443,7 @@ export const POLARIS_STRETCH_NOTES = note({
     says: "The market's primary rate at the position's last event, and now. Mints and redemptions at the peg stability module (PSM) move it.",
   },
   set: {
-    says: "The market's primary rate, as a mint or redemption at the peg stability module (PSM) set it. The rate is the market's, the same for every position in it.",
+    says: "The market's primary rate as a swap at the peg stability module (PSM) set it, the same for every position in the market.",
   },
   move: { says: "How far the market's primary rate moved between the position's two events." },
   moveNow: { says: "How far the market's primary rate has moved since the position's last event." },
@@ -446,7 +452,7 @@ export const POLARIS_STRETCH_NOTES = note({
   },
   resets: { says: "How many times the market changed its primary rate between the position's two events." },
   trades: {
-    says: "How many mints and redemptions were made at the peg stability module (PSM) between the position's two events. Each one changes the market's primary rate, so the changes are counted.",
+    says: "How many swaps were made at the peg stability module (PSM) between the position's two events. Each one re-sets the market's primary rate.",
   },
   elapsed: { says: "The time between the position's two events." },
   elapsedNow: { says: "The time since the position's last event." },
@@ -461,7 +467,7 @@ export const POLARIS_DEPOSIT_EVENT_NOTES = note({
   last: { says: "What was in the deposit after the event before this one." },
   used: { says: "What liquidations used from the deposit between the event before this one and this one." },
   yield: { says: "The yield the deposit earned between the event before this one and this one." },
-  before: { says: "What was in the deposit just before this event's own change." },
+  before: { says: "What was in the deposit just before this event's change." },
   moved: { says: "How much this event put into the deposit, or took out of it." },
   yieldClaimed: { says: "The yield this event paid out to the holder. The rest stays in the deposit." },
   after: { says: "What was in the deposit once this event was done." },
@@ -472,7 +478,6 @@ export const POLARIS_DEPOSIT_EVENT_NOTES = note({
   pethBefore: { says: "The pETH the holder could claim just before this event." },
   pethClaimed: { says: "The pETH this event paid out to the holder." },
   pethAfter: { says: "The pETH left unclaimed once this event was done." },
-  block: { says: "The block this event is in." },
 });
 
 /** What one event of a Floor Loan did, where the sentence is a loan's own. */
@@ -485,7 +490,6 @@ export const POLARIS_LOAN_EVENT_NOTES = note({
   debtPerShare: {
     says: "How much WETH one share of the debt stood for at this event. A loan's debt is a number of shares, and fees raise what each one stands for.",
   },
-  block: { says: "The block this event is in." },
 });
 
 /** A pETH account's figures and its events'. The floor is the lowest price the bonding curve puts on pETH. */
@@ -568,14 +572,6 @@ export const POLARIS_PETH_NOTES = note({
     says: "What the GOLDp from this mint at the peg stability module (PSM) was worth in ETH, at the protocol's gold and ETH prices at this block. ETH out does not count it.",
     working: "(GOLDp received + fee) × gold price ÷ ETH price",
   },
-  psmMintSpot: {
-    says: "What the pETH given up in this mint at the peg stability module (PSM) was worth in ETH, at the bonding curve's price at this block.",
-    working: "pETH × the curve's price",
-  },
-  psmMintFloor: {
-    says: "What the pETH given up in this mint at the peg stability module (PSM) was worth in ETH, at the floor at this block.",
-    working: "pETH × floor price",
-  },
   polarAtFloor: {
     says: "What the pETH burned for POLAR was worth in ETH, at the floor at this block. ETH out does not count it.",
     working: "pETH × floor price",
@@ -588,7 +584,6 @@ export const POLARIS_PETH_NOTES = note({
     says: "What the pETH that arrived was worth in ETH, at the floor at this block. No ETH was paid for it.",
     working: "pETH × floor price",
   },
-  block: { says: "The block this transaction is in." },
   before: {
     says: "How much of this token the address held just before this transaction.",
     working: "each amount in − each amount out, added up",

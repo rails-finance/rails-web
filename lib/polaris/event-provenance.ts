@@ -230,7 +230,7 @@ export const beforeProv = (
       ? POLARIS_EVENT_NOTES.heldLast
       : POLARIS_EVENT_NOTES.owedLast,
   verify: { kind: "rollup", text: "Rolls up to the previous CDPUpdated's own emitted resulting figure" },
-  summary: `${what === "coll" ? "Collateral" : "Debt"} before this event — the previous CDPUpdated's own \`${what === "coll" ? "_newColl" : "_newDebt"}\` at this position, carried forward by the index as a lag over the ledger (0 on the open). Anchored to a figure the cdpManager itself emitted.`,
+  summary: `${what === "coll" ? "Collateral" : "Debt"} before this event — the previous CDPUpdated's own \`${what === "coll" ? "_newColl" : "_newDebt"}\` at this position, 0 on the open.`,
   contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · lag(${what === "coll" ? "_newColl" : "_newDebt"}) at this position${raw ? ` = ${raw}` : ""}`,
   inputs: eventInputs(coords, [
@@ -379,7 +379,7 @@ export const liqPoolLegProv = (
   formula: "seized − surplus − collateral compensation",
   verify: txVerify(coords),
   words: POLARIS_TOUCH_NOTES.poolCollateral,
-  summary: `The pETH the Earn Pool actually received${atBlock(coords)} — the Liquidation log's \`_collLiquidated\` (all the collateral seized) less the \`_collSurplus\` set aside for the owner to claim and the \`_collateralComp\` the liquidator kept. All three are fields of this transaction's own logs, so the subtraction can be checked in the tx event logs without trusting any reduction of ours. This leg, not the whole seized figure, is what the protocol's liquidation penalty applies to.`,
+  summary: `The pETH the Earn Pool received${atBlock(coords)} — the Liquidation log's \`_collLiquidated\` (all the collateral seized) less the \`_collSurplus\` set aside for the owner to claim and the \`_collateralComp\` the liquidator kept. All three are fields of this transaction's own logs, so the subtraction can be checked in the tx event logs without trusting any reduction of ours. This leg, not the whole seized figure, is what the protocol's liquidation penalty applies to.`,
   contract: managerContract(d, coords),
   via: `${POLARIS_VIA} · Liquidation._collLiquidated − Liquidation._collSurplus − LiquidationGasComp._collateralComp`,
   inputs: eventInputs(coords, [
@@ -759,8 +759,8 @@ export const latestStateProv = (d: PolarisDeployment, what: "coll" | "debt", mar
   words: what === "coll" ? POLARIS_CDP_NOTES.collateralLogged : POLARIS_CDP_NOTES.debtLogged,
   summary:
     what === "coll"
-      ? "Collateral at the last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a peg stability module (PSM) share) are not in it; the live overlay adds them."
-      : `Debt at the last event — the last CDPUpdated's own \`_newDebt\`, which equals the cdpManager's stored getCDP(id).debt at that block. Interest since that event is not in it; the live overlay adds it.`,
+      ? "Collateral at the last event — the last CDPUpdated's own `_newColl`, which equals the cdpManager's stored getCDP(id).coll at that block. Pending legs since (reward pETH, a peg stability module (PSM) share) are not in it."
+      : `Debt at the last event — the last CDPUpdated's own \`_newDebt\`, which equals the cdpManager's stored getCDP(id).debt at that block. Interest since that event is not in it.`,
   contract: { name: `Polaris ${stableOf(market)} CDPManager`, address: d.contracts.markets[market].cdpManager },
   via: `${POLARIS_VIA} · last CDPUpdated ${what === "coll" ? "_newColl" : "_newDebt"} (= getCDP(id).${what})`,
 });

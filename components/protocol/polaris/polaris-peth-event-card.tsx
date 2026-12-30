@@ -310,7 +310,6 @@ export function PolarisPethEventCard({
       info: {
         kind: "chain",
         pclass: "emitted",
-        words: POLARIS_PETH_NOTES.block,
         summary: "Block — the block this transaction landed in.",
         source: { block: row.block_number, txHash: row.tx_hash },
       },

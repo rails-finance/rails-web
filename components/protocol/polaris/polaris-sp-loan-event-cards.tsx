@@ -140,10 +140,7 @@ export function PolarisDepositEventCard({
           txCell({
             txHash: row.tx_hash,
             block: row.block_number,
-            info: coord(
-              "Block — the block the deposit NFT's Transfer was logged in.",
-              POLARIS_DEPOSIT_EVENT_NOTES.block,
-            ),
+            info: coord("Block — the block the deposit NFT's Transfer was logged in."),
             chainId: POLARIS_CHAIN_ID,
           }),
         ]
@@ -213,7 +210,7 @@ export function PolarisDepositEventCard({
           txCell({
             txHash: row.tx_hash,
             block: row.block_number,
-            info: coord("Block — the block this DepositOperation was logged in.", POLARIS_DEPOSIT_EVENT_NOTES.block),
+            info: coord("Block — the block this DepositOperation was logged in."),
             chainId: POLARIS_CHAIN_ID,
           }),
         ];
@@ -300,7 +297,7 @@ export function PolarisLoanEventCard({
           txCell({
             txHash: row.tx_hash,
             block: row.block_number,
-            info: coord("Block — the block the loan NFT's Transfer was logged in.", POLARIS_LOAN_EVENT_NOTES.block),
+            info: coord("Block — the block the loan NFT's Transfer was logged in."),
             chainId: POLARIS_CHAIN_ID,
           }),
         ]
@@ -366,7 +363,7 @@ export function PolarisLoanEventCard({
           txCell({
             txHash: row.tx_hash,
             block: row.block_number,
-            info: coord("Block — the block this event was logged in.", POLARIS_LOAN_EVENT_NOTES.block),
+            info: coord("Block — the block this event was logged in."),
             chainId: POLARIS_CHAIN_ID,
           }),
         ];

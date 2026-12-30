@@ -151,7 +151,27 @@ test("a trade's price lists its amounts only where they give the price", () => {
   assert.equal(listed, trades.length, "every saved trade is the only one in its transaction");
   const two = peth.pethRowPriceProv(D, { ...trades[0], event_price_raw: "7" });
   for (const row of two.inputs) assert.equal(row.value, "—");
-  assert.match(two.inputs[0].note, /more than one trade/);
+  assert.equal(two.inputs[0].note, "the amounts on this page do not give this price");
+
+  const E18 = 10n ** 18n;
+  const raw = (n) => String(BigInt(n) * E18);
+  const sells = [
+    {
+      event_price_source: "BcTokensSold: reserveOut / (bcTokenIn - feeAmount)",
+      eth_out_raw: raw(6),
+      lines: [{ rule: "curve_sell", token: "peth", amount_raw: raw(2) }],
+    },
+    { event_price_source: "MultiSwap: amountOut / amountIn", zap: { amount_in: raw(2), amount_out: raw(6) } },
+  ];
+  for (const sell of sells) {
+    const prov = peth.pethRowPriceProv(D, { ...trades[0], lines: [], zap: null, ...sell, event_price_raw: raw(3) });
+    whole(prov);
+    assert.match(prov.formula, /^ETH received ÷ pETH sold/);
+    assert.deepEqual(
+      prov.inputs.map((x) => x.value),
+      ["6", "2"],
+    );
+  }
 });
 
 test("an amount the page does not have says why", () => {

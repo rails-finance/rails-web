@@ -277,8 +277,8 @@ export function pethValuedProv(
     formula,
     inputs: [
       held(`${token} held`, at.held, token, "balanceOf(address)"),
-      ...(spot ? [held("spot price", at.spot, "ETH per pETH", "currentPrice()")] : []),
-      ...(floor ? [held("floor price", at.floor, "ETH per pETH", "floorPrice()")] : []),
+      ...(spot ? [held("spot price", at.spot, `ETH per ${token}`, "currentPrice()")] : []),
+      ...(floor ? [held("floor price", at.floor, `ETH per ${token}`, "floorPrice()")] : []),
     ],
     via: `${VIA} · ${listed(calls)} @ head`,
     source: blockOf(block),
@@ -719,7 +719,7 @@ function rowPriceParts(ledger: PethLedgerRow): { formula: string; inputs: ProvIn
     inputs: amounts.map(([label, raw, unit]) =>
       gives
         ? held(label, raw, unit, "in the trade's log", { pclass: "emitted" })
-        : missing(label, "this transaction has more than one trade, and the page holds their total"),
+        : missing(label, "the amounts on this page do not give this price"),
     ),
   };
 }
@@ -741,7 +741,7 @@ export function pethRowPriceProv(d: PolarisDeployment, row: PethLedgerRow): Prov
 }
 
 /** Why a valuation's price is not listed. */
-const PRICE_NOT_HELD = "the page gets the worked-out value without this price";
+const PRICE_NOT_HELD = "this price is not on this page";
 
 /** A row's valuation at its block, from the price the server reads there
  *  (rails-server routes/polaris-peth.ts, valueAtBlock): a USDp mint at the
@@ -794,11 +794,9 @@ export function pethRowValuationProv(
     };
   }
   const what =
-    v?.kind === "psm_mint"
-      ? `The pETH this mint at the peg stability module (PSM) gave up, at the curve's ${at} at its block.`
-      : v?.kind === "polar_conversion"
-        ? "The pETH this conversion burned for POLAR, at the curve's floor at its block. ETH out does not count this valuation."
-        : `The pETH that arrived with no ETH paid, valued at the curve's ${at} at its block.`;
+    v?.kind === "polar_conversion"
+      ? "The pETH this conversion burned for POLAR, at the curve's floor at its block. ETH out does not count this valuation."
+      : `The pETH that arrived with no ETH paid, valued at the curve's ${at} at its block.`;
   return {
     kind: "chain-derived",
     pclass: "oracle",
@@ -806,15 +804,11 @@ export function pethRowValuationProv(
     summary: what,
     contract: curve(d),
     words:
-      v?.kind === "psm_mint"
-        ? spot
-          ? POLARIS_PETH_NOTES.psmMintSpot
-          : POLARIS_PETH_NOTES.psmMintFloor
-        : v?.kind === "polar_conversion"
-          ? POLARIS_PETH_NOTES.polarAtFloor
-          : spot
-            ? POLARIS_PETH_NOTES.arrivedSpot
-            : POLARIS_PETH_NOTES.arrivedFloor,
+      v?.kind === "polar_conversion"
+        ? POLARIS_PETH_NOTES.polarAtFloor
+        : spot
+          ? POLARIS_PETH_NOTES.arrivedSpot
+          : POLARIS_PETH_NOTES.arrivedFloor,
     inputs: [
       held("pETH", v ? big(v.peth_raw) : null, "pETH", "Transfer · value"),
       missing(spot ? "the curve's price" : "floor price", PRICE_NOT_HELD),

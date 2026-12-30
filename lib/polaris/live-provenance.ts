@@ -672,7 +672,7 @@ export function listingIcrProv(
         value: `${formatExact(row.coll)} pETH`,
         kind: "chain",
         pclass: "emitted",
-        note: "the position's last emitted coll, from the index",
+        note: "the position's last emitted coll",
       },
       {
         label: "price",
@@ -686,7 +686,7 @@ export function listingIcrProv(
         value: `${formatExact(row.debt)} ${stable}`,
         kind: "chain",
         pclass: "emitted",
-        note: "the position's last emitted debt, from the index",
+        note: "the position's last emitted debt",
       },
     ],
   };
@@ -718,7 +718,7 @@ export function holderCollProv(positions: number): Provenance {
     },
     words: POLARIS_CDP_NOTES.walletCollateral,
     summary:
-      "All the pETH the wallet's open positions hold — the sum of each position's last emitted collateral, from the index. pETH is the collateral in both markets, so the legs are one token and the sum is a quantity of it. The reward pETH and peg stability module (PSM) shares built up since each position's last event are not in it; they land on the position at its next event.",
+      "All the pETH the wallet's open positions hold — the sum of each position's last emitted collateral. pETH is the collateral in both markets, so the legs are one token and the sum is a quantity of it. The reward pETH and peg stability module (PSM) shares built up since each position's last event are not in it; they land on the position at its next event.",
     via: "GET /api/polaris/positions?wallet=… · Σ last emitted coll over the open rows",
     formula: "Σ coll over the wallet's open positions",
     inputs: positionsAdded(positions),
@@ -737,7 +737,7 @@ export function holderDebtSumProv(d: PolarisDeployment, market: PolarisMarket, p
       text: `Add the last emitted debt of each open position the wallet holds in the ${stable} market — every one of them is on the page under this strip.`,
     },
     words: POLARIS_CDP_NOTES.walletDebt,
-    summary: `${stable} the wallet's open positions owe — the sum of each position's last emitted debt, from the index. The wallet borrows in this market only, so the sum is a quantity of one token and nothing was converted to reach it. The interest, stability gains and peg stability module (PSM) shares built up since each position's last event are not in it; they settle at that position's next event.`,
+    summary: `${stable} the wallet's open positions owe — the sum of each position's last emitted debt. The wallet borrows in this market only, so the sum is a quantity of one token and nothing was converted to reach it. The interest, stability gains and peg stability module (PSM) shares built up since each position's last event are not in it; they settle at that position's next event.`,
     contract: manager(d, market),
     via: "GET /api/polaris/positions?wallet=… · Σ last emitted debt over the open rows",
     formula: `Σ debt over the wallet's open ${stable} positions`,

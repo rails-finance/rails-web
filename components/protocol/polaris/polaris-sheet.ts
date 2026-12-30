@@ -48,7 +48,7 @@ import {
   polarisPoolLegProv,
   polarisValueFormat,
 } from "./polaris-liquidation-forensics";
-import { formatExact, formatNumber } from "@/lib/utils/format";
+import { formatExact, formatNumber, numberText } from "@/lib/utils/format";
 import { formatPeth } from "@/lib/polaris/figure-format";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 import { polarisSheetUsd, shownPricesOf } from "@/lib/polaris/sheet-usd";
@@ -630,13 +630,13 @@ export function polarisSheet(
                 inputs: [
                   {
                     label: "rate at this event",
-                    value: `${(ctx.primaryRate * 100).toFixed(2)}%`,
+                    value: `${numberText(ctx.primaryRate * 100, { maximumFractionDigits: 8 })}%`,
                     kind: "chain",
                     pclass: "emitted",
                   },
                   {
                     label: "rate at the previous event",
-                    value: `${(prev.primaryRate * 100).toFixed(2)}%`,
+                    value: `${numberText(prev.primaryRate * 100, { maximumFractionDigits: 8 })}%`,
                     kind: "chain",
                     pclass: "emitted",
                   },
