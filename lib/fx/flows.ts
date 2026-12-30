@@ -167,6 +167,7 @@ const ALL_BUCKETS: FlowBucket[] = [
   {
     key: FXF.badDebt,
     label: FX_BAD_DEBT_LABEL,
+    totalWith: "others' bad debt",
     event: "",
     flow: "movement",
     side: "debt",

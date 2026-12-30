@@ -238,7 +238,12 @@ export function cowSwapUsdProv(family: CowAaveFamily, s: CowAaveSwap, figure: "s
   return {
     kind: "derived",
     pclass: "oracle",
-    words: figure === "surplus" ? SHAPE_NOTES[t.shape].usd : COW_SURPLUS_NOTES.feeUsd,
+    words:
+      figure === "surplus"
+        ? SHAPE_NOTES[t.shape].usd
+        : t.feeGap.startsWith("-")
+          ? COW_SURPLUS_NOTES.feeAboveClearing
+          : COW_SURPLUS_NOTES.feeUsd,
     summary: `${label}, in US dollars — ${amount} ${sym} from this ${swapKindText(s.kind).toLowerCase()}'s ${COW_TERMS.name} trade, times ${priceWords(family)}${
       earlier
         ? `. No price was written at that block, so it is the newest before it, at block ${t.price.block.toLocaleString("en-US")}, ${(s.block - t.price.block).toLocaleString("en-US")} blocks earlier`

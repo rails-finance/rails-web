@@ -93,7 +93,7 @@ const figures = (over, closedAt = loan.repaidAt) => {
               rows: (renderToString(r.breakdown.panel).match(/data-bundle-row=/g) ?? []).length,
               text: text(r.breakdown.panel),
             }
-          : { text: text(r.value) },
+          : { text: text(r.value), info: r.value?.props?.info },
     ]),
   );
 };
@@ -160,6 +160,7 @@ const fixed = { accruingInterestApr: null, repayAmount: 1100, repayAmountRaw: "1
 
 console.log(
   JSON.stringify({
+    stillOpen: figures(open, null),
     debt: debtOf(false),
     noRepayTotal: debtOf(true),
     copied: {

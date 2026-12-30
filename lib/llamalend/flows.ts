@@ -146,6 +146,7 @@ export function llamalendFlowBuckets(): FlowBucket[] {
     {
       key: LL.boughtBack,
       label: "Bought back in soft liquidation",
+      totalWord: "bought back",
       event: "",
       flow: "movement",
       side: "collateral",

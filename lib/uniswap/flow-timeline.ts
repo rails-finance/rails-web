@@ -31,7 +31,7 @@ const BASE = "base";
 const QUOTE = "quote";
 
 const BUCKETS: FlowBucket[] = [
-  { key: "added", label: "Added", event: "Add liquidity", side: "collateral", dir: "in" },
+  { key: "added", label: "Added", event: "Add liquidity", side: "collateral", dir: "in", totalWord: "deposited" },
   { key: "removed", label: "Removed", event: "Remove liquidity", side: "collateral", dir: "out", hatch: "reverse" },
   { key: "fees", label: "Fees collected", event: "Collect", side: "collateral", dir: "out", hatch: "dots" },
 ];

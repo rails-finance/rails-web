@@ -24,6 +24,21 @@ test("a loan read whole states each figure", () => {
   assert.equal(debt.unread, undefined);
 });
 
+test("the loan's days state the dates they come from, today's by the page's clock", () => {
+  const { formula, inputs } = shown.read.time.info;
+  assert.equal(formula, "repaid − loan made, of deadline − loan made");
+  assert.deepEqual(
+    inputs.map((i) => [i.label, i.kind]),
+    [
+      ["loan made", "chain"],
+      ["repaid", "chain"],
+      ["deadline", "chain"],
+    ],
+  );
+  const today = shown.stillOpen.time.info.inputs.find((i) => i.label === "today");
+  assert.deepEqual([today.kind, today.note], ["derived", "when the page was read"]);
+});
+
 test("a repaid loan with no time of repayment keeps its rate and says what the rest waits on", () => {
   const { interest, rate, time, debt } = shown.noRepaidAt;
   assert.equal(debt.unread, "not read");
