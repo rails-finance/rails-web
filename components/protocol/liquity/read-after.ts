@@ -11,7 +11,9 @@ import type { ReadAfter } from "@/components/shared/chart-after";
 import type { Provenance } from "@/components/shared/provenance";
 import { exactCollAfter, exactDebtAfter } from "@/lib/liquity/utils/interest-calculator";
 import { boldEventLine } from "@/lib/liquity-v2/bold-event-price";
+import { V2_EVENT_NOTES } from "@/lib/liquity-v2/event-notes";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
+import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import type { AfterRead } from "@/lib/shared/after-event";
 import { faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
@@ -44,6 +46,7 @@ export const collUsdAfterProv = (sym: string, coll: number, price: number, block
   price > 0
     ? {
         kind: "chain-derived",
+        words: V2_EVENT_NOTES.heldUsd,
         summary: `Collateral value (after) in USD. The collateral after this event times Liquity's price for ${sym} at this block, as the rows show them.`,
         formula: "collateral × price",
         inputs: [
@@ -64,6 +67,12 @@ export const collUsdAfterProv = (sym: string, coll: number, price: number, block
         summary: `Collateral value (after) in USD. The Trove holds no ${sym} after this event.`,
         inputs: [{ label: "collateral", value: `0 ${sym}`, kind: "chain", note: "after" }],
       };
+
+/** The debt in dollars at its $1 face, before or after an event. */
+export const debtFaceProv = (...a: Parameters<typeof faceUsdProv>): Provenance => ({
+  ...faceUsdProv(...a),
+  words: TROVE_NOTES.debtUsd,
+});
 
 /** The Trove right after `event`, as its figures total it. */
 export function troveAfter(event: BaseActivityEvent): AfterRead {
@@ -87,7 +96,7 @@ export function troveAfter(event: BaseActivityEvent): AfterRead {
       },
       debt: {
         usd: owed,
-        prov: faceUsdProv(debtSym, debt, "after", boldEventLine(ctx.boldPrice, block)?.text),
+        prov: debtFaceProv(debtSym, debt, "after", boldEventLine(ctx.boldPrice, block)?.text),
         assets: debt > 0 ? [{ symbol: debtSym, amount: debt, usd: owed }] : [],
       },
     },

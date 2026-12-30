@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_NOTES, TROVE_NOTES } from "../../lib/liquity/receipt-notes.ts";
 import { EVENT_NOTES } from "../../lib/liquity/event-notes.ts";
+import { V2_EVENT_NOTES } from "../../lib/liquity-v2/event-notes.ts";
 import { EVENT_NOUNS, eventNotes } from "../../lib/shared/event-notes.ts";
 import * as V1 from "../../lib/liquity-v1/receipt-notes.ts";
 
@@ -28,6 +29,10 @@ const USERS = {
   ],
   V1_TABLE_NOTES: ["components/protocol/liquity-v1/positions-table.tsx", "components/wallet/tables/liquity-v1.ts"],
   EVENT_NOTES: ["lib/liquity-v1/event-provenance.ts"],
+  V2_EVENT_NOTES: [
+    "lib/liquity/event-provenance.ts",
+    ...["liquity-cells.tsx", "read-after.ts"].map((f) => `components/protocol/liquity/${f}`),
+  ],
   V1_EVENT_NOTES: ["event-provenance", "economics"].map((f) => `lib/liquity-v1/${f}.ts`),
   V1_SYSTEM_NOTES: [
     "lib/liquity-v1/position-provenance.ts",
@@ -46,7 +51,7 @@ const SHARED = Object.keys(eventNotes(EVENT_NOUNS.liquity));
 
 test("a note is plain sentences with no value in it, and some figure uses it", () => {
   const v1 = Object.fromEntries(Object.entries(V1).filter(([name]) => name.endsWith("_NOTES")));
-  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, ...v1 };
+  const sets = { TROVE_NOTES, TABLE_NOTES, EVENT_NOTES, V2_EVENT_NOTES, ...v1 };
   assert.deepEqual(Object.keys(sets).sort(), Object.keys(USERS).sort());
   for (const [name, notes] of Object.entries(sets)) {
     const users = USERS[name]
@@ -60,6 +65,8 @@ test("a note is plain sentences with no value in it, and some figure uses it", (
       if (working) assert.doesNotMatch(working, /\.$/, at);
       // A family need not use every shared sentence: some family does (the next test).
       if (name.endsWith("EVENT_NOTES") && SHARED.includes(key)) continue;
+      // Liquity V2 has V1's sentences beside its own, and V1's figures answer for those.
+      if (name === "V2_EVENT_NOTES" && EVENT_NOTES[key] === notes[key]) continue;
       assert.match(users, new RegExp(`\\b${at.replace(".", "\\.")}\\b`), `${at} is used by no figure`);
     }
   }

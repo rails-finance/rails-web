@@ -12,7 +12,6 @@ export const PENDING = {
   "components/protocol/liquity-fork/liquity-fork-sheet.tsx": 2,
   "components/protocol/liquity-fork/liquity-fork-state-stats.tsx": 1,
   "components/protocol/liquity/delegate-run-sheet.tsx": 1,
-  "components/protocol/liquity/liquity-cells.tsx": 7,
   "components/protocol/liquity/redemption-reach-chart.tsx": 3,
   "components/protocol/maple/maple-cells.tsx": 1,
   "components/protocol/maple/maple-sheet.tsx": 1,
