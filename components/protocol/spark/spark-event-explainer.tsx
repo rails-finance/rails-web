@@ -49,7 +49,8 @@ export interface SparkEventExplainerProps {
 /** The event's "?" modal: every event type maps to one, the default falling
  *  back to the generic SparkLend explainer. A withdrawal as ETH through the
  *  gateway reads the withdraw modal. */
-export function sparkLearnMoreContent(ctx: SparkContext): LearnMoreContent {
+export function sparkLearnMoreContent(ctx: SparkContext, isFee = false): LearnMoreContent {
+  if (isFee) return sparkModal("liquidation");
   switch (ctx.eventType) {
     case "supply":
       return sparkModal("supply");

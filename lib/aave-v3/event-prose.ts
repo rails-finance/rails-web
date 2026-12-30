@@ -28,7 +28,7 @@ import { legAmount } from "@/lib/shared/tx-legs";
 import { externalActor } from "@/lib/shared/external-actor";
 import { v3Brand, isSeamless, type V3Protocol } from "@/lib/aave-v3/protocol-name";
 import { siblingActs } from "@/lib/aave-family/sibling-acts";
-import { feeLiquidation, liquidationBonus, liquidationFee } from "@/lib/aave-v3/liquidation-fee";
+import { feeLiquidation, isLiquidationFee, liquidationBonus, liquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import type { AaveV3TimelineEvent } from "@/lib/aave-v3/event-neighbours";
 import { CLOSE_LIQUIDATION_HF, NEAR_LIQUIDATION_HF, type V3StateRead } from "@/lib/aave-v3/event-state";
 import { aaveV3Modal, PROSE, V3_WORDS, type AaveV3L5Key } from "@/lib/aave-v3/event-templates";
@@ -149,7 +149,8 @@ function pick(
         return { id: "aave3.transfer_in", variant: "distributor" };
       return { id: "aave3.transfer_in", variant: "default" };
     case "transfer_out": {
-      if (feeLiquidation(ctx, siblings, chainId)) return { id: "aave3.liq_fee", variant: "default" };
+      if (isLiquidationFee(ctx, siblings, chainId))
+        return { id: "aave3.liq_fee", variant: feeLiquidation(ctx, siblings, chainId) ? "default" : "alone" };
       // The gateway pulls aWETH only to withdraw it as ETH: a withdrawal.
       if (getProtocolContract(ctx.counterparty, chainId)?.kind === "gateway")
         return { id: "aave3.withdraw", variant: "gateway" };
@@ -554,7 +555,11 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
       break;
     }
     case "aave3.liq_fee": {
-      const liq = feeLiquidation(ctx, siblings, chainId)!;
+      const liq = feeLiquidation(ctx, siblings, chainId);
+      if (!liq) {
+        sp.say("fee.alone", { amount: "transfer" });
+        break;
+      }
       v.seized = abs(liq.liquidatedCollateralAmount);
       sp.say("fee.what", { amount: "transfer" });
       sp.say("fee.split");

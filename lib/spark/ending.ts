@@ -9,7 +9,7 @@ import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
 import { positionText, SPARK_WORDS } from "@/lib/spark/event-templates";
-import { isGatewayWithdrawal, sparkFeeLiquidation } from "@/lib/spark/liquidation-fee";
+import { isGatewayWithdrawal, isSparkLiquidationFee } from "@/lib/spark/liquidation-fee";
 
 /** The tip on "Peak supplied" and "Peak debt" over a side of `count` reserves;
  *  `reopened`: they count from the account's last opening. */
@@ -37,7 +37,7 @@ export function sparkEndedByTransfer(
   const sent = (e: (typeof rows)[number]) =>
     e.context.data.eventType === "transfer_out" &&
     !isGatewayWithdrawal(e.context.data) &&
-    !sparkFeeLiquidation(
+    !isSparkLiquidationFee(
       e.context.data,
       rows.filter((r) => r.txHash === e.txHash),
     );

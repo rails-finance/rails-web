@@ -18,7 +18,7 @@ import { useChainId } from "@/lib/shared/chain-context";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { isAaveV3Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3TimelineEvent, aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
-import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
+import { isLiquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import { sideFacts, sideUsd } from "./aave-family-cells";
 import { reserveSymbol } from "./aave-v3-position-state";
 
@@ -42,7 +42,7 @@ export function useAaveV3ReadAfter(
     sharedBlocks,
     useCallback(
       (event) =>
-        isAaveV3Event(event) && feeLiquidation(event.context.data, neighbours.get(event.id)?.siblings, chainId) != null,
+        isAaveV3Event(event) && isLiquidationFee(event.context.data, neighbours.get(event.id)?.siblings, chainId),
       [neighbours, chainId],
     ),
     pool,

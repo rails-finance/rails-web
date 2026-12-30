@@ -6,9 +6,11 @@
 // fee: `transferOnLiquidation(borrower → RESERVE_TREASURY_ADDRESS, fee)`, where
 // fee = liquidationProtocolFee × the bonus part of the seized collateral
 // (aave-v3-origin LiquidationLogic). The row stays a transfer on the wire; the
-// page names it for what it is. The Pool sends it after the seizure, so the
-// fee row's balance runs from the post-seizure balance to the liquidation's
-// after-balance.
+// page names it for what it is. A read of the index with `fees=1` marks each
+// transfer to the treasury by the same rule (`liquidationFee`), and the mark is
+// taken where there is one: it holds with the liquidation not loaded. The Pool
+// sends it after the seizure, so the fee row's balance runs from the
+// post-seizure balance to the liquidation's after-balance.
 //
 // Every Aave V3 market on Ethereum (Core, Prime, EtherFi) pays the same
 // Collector. On Arbitrum the Collector is what every one of the Pool's twenty
@@ -33,18 +35,29 @@ export const isAaveCollector = (address: string | undefined, chainId: ChainId = 
   !!address && AAVE_COLLECTOR[chainId] === address.toLowerCase();
 
 /** The liquidation this fee transfer belongs to, among its same-transaction
- *  siblings; undefined when the row is not a liquidation fee. */
+ *  siblings; undefined when the row is not a liquidation fee, or when its
+ *  liquidation is not loaded. */
 export function feeLiquidation(
   ctx: AaveV3Context,
   siblings: readonly V3Event[] | undefined,
   chainId: ChainId = MAINNET_CHAIN_ID,
 ): AaveV3Context | undefined {
   if (ctx.eventType !== "transfer_out" || !isAaveCollector(ctx.counterparty, chainId)) return undefined;
+  if (ctx.liquidationFee === false) return undefined;
   const reserve = ctx.reserve?.toLowerCase();
   return siblings
     ?.map((s) => s.context.data)
     .find((s) => s.eventType === "liquidation" && (!reserve || s.collateralAsset?.toLowerCase() === reserve));
 }
+
+/** Whether the row is a liquidation's fee: by the index's mark, else by a
+ *  liquidation loaded beside it. */
+export const isLiquidationFee = (
+  ctx: AaveV3Context,
+  siblings: readonly V3Event[] | undefined,
+  chainId: ChainId = MAINNET_CHAIN_ID,
+): boolean =>
+  (ctx.eventType === "transfer_out" && ctx.liquidationFee) || feeLiquidation(ctx, siblings, chainId) != null;
 
 /** The fee transfer paid out of this liquidation's collateral, among its
  *  same-transaction siblings. */
@@ -60,6 +73,7 @@ export function liquidationFee(
     .find(
       (s) =>
         s.eventType === "transfer_out" &&
+        s.liquidationFee !== false &&
         isAaveCollector(s.counterparty, chainId) &&
         (!coll || s.reserve?.toLowerCase() === coll),
     );

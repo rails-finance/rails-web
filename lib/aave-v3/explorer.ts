@@ -11,7 +11,7 @@ import { isAaveV3Event, type BaseActivityEvent } from "@/lib/shared/types/event-
 import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
-import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
+import { isLiquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import { AAVE_V3_PAGE_WORDS, PROSE } from "@/lib/aave-v3/event-templates";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -24,7 +24,7 @@ const chainOf = (d: AaveV3Deployment) =>
 const listingOf = (d: AaveV3Deployment) =>
   d === "ethereum" ? "aave-v3" : d === "base" ? "aave-v3-base" : d === "arbitrum" ? "aave-v3-arbitrum" : "seamless";
 
-type SiblingRows = Parameters<typeof feeLiquidation>[1];
+type SiblingRows = Parameters<typeof isLiquidationFee>[1];
 
 export interface AaveV3EventPageInput extends EventPageSlot {
   /** The Pool's name: Core, Prime, EtherFi, Base, or Seamless. */
@@ -46,7 +46,7 @@ export function aaveV3EventTitle(
   if (!isAaveV3Event(event)) return makeEventTitle(event, event.actionLabel, []);
   const ctx = event.context.data;
   const chainId = chainOf(deployment);
-  const kind = aaveV3CtLabel(ctx, !!feeLiquidation(ctx, siblings, chainId), chainId, event.wallet);
+  const kind = aaveV3CtLabel(ctx, isLiquidationFee(ctx, siblings, chainId), chainId, event.wallet);
   const amount = Math.abs(Number(ctx.amount ?? "0")) || 0;
   if (ctx.eventType === "liquidation")
     return makeEventTitle(event, kind, [

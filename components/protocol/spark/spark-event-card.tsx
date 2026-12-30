@@ -24,7 +24,12 @@ import { LearnMore } from "@/components/shared/learn-more-modal";
 import { useCardActive } from "@/hooks/useCardActive";
 import { prefetchAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
-import { isGatewayWithdrawal, sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
+import {
+  isGatewayWithdrawal,
+  isSparkLiquidationFee,
+  sparkFeeLiquidation,
+  type SparkTimelineEvent,
+} from "@/lib/spark/liquidation-fee";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
 export interface SparkEventCardProps {
@@ -72,8 +77,9 @@ export function SparkEventCard({
   // A transfer to the Spark treasury in a liquidation's transaction is that
   // liquidation's fee (lib/spark/liquidation-fee.ts): it reads the
   // liquidation's account state, so it asks for none of its own.
+  const isFee = isSparkLiquidationFee(ctx, siblings);
   const feeOf = sparkFeeLiquidation(ctx, siblings);
-  const stateMarket = feeOf ? undefined : market;
+  const stateMarket = isFee ? undefined : market;
   const reserveAddress = soleFlowAddress(event.flows, ctx.reserveSymbol);
   const fixture = usePageFixture() != null;
   const prefetch = () => {
@@ -105,7 +111,7 @@ export function SparkEventCard({
   // A withdrawal as ETH through the gateway, and a liquidation's fee, leave the
   // position like a withdrawal: they draw the outgoing flank with the amount.
   // A plain transfer stays a custody row.
-  const outFlow = isGatewayWithdrawal(ctx) || !!feeOf;
+  const outFlow = isGatewayWithdrawal(ctx) || isFee;
   const isTransfer = !outFlow && (kind === "transfer_in" || kind === "transfer_out");
 
   // The reserve's contract goes to the chip alongside its symbol. SparkLend
@@ -140,7 +146,7 @@ export function SparkEventCard({
               direction: outFlow ? ("left" as const) : DIRECTION[kind as keyof typeof DIRECTION],
               value: mag,
               // A liquidation's fee to the treasury is a service line: neutral.
-              ...(feeOf
+              ...(isFee
                 ? {}
                 : { side: kind === "borrow" || kind === "repay" ? ("debt" as const) : ("collateral" as const) }),
             },
@@ -184,7 +190,8 @@ export function SparkEventCard({
     eventTs: event.timestamp,
     eventId: event.id,
     label: event.actionLabel,
-    fee: !!feeOf,
+    fee: isFee,
+    feeAlone: isFee && !feeOf,
   });
 
   // The timeline's head is words (decision 0045); the event page's card keeps
@@ -199,7 +206,7 @@ export function SparkEventCard({
     externalBy: extBy ?? undefined,
     wallet: event.wallet,
     flows: event.flows,
-    feeOf,
+    isFee,
   });
   const slots: EventCardSlots = {
     event: {
@@ -212,13 +219,13 @@ export function SparkEventCard({
     },
     spine,
     head,
-    caption: page ? event.actionLabel : sparkT1Caption(ctx, feeOf),
+    caption: page ? event.actionLabel : sparkT1Caption(ctx, isFee),
     // A transfer received: the sender acted (ui-jobs 304).
     actor: { by: extBy ?? undefined, byOwner: isTransfer && kind === "transfer_in" ? false : undefined },
     cells: body.cells,
     sheet: body.sheet,
     // A fee's row states its change alone: its balances are the liquidation's.
-    groupLanes: feeOf ? body.groupLanes?.map((l) => ({ ...l, before: undefined, after: undefined })) : body.groupLanes,
+    groupLanes: isFee ? body.groupLanes?.map((l) => ({ ...l, before: undefined, after: undefined })) : body.groupLanes,
     cellsData: body.cellsData,
     ledgers: stateMarket
       ? {
@@ -238,10 +245,12 @@ export function SparkEventCard({
             none: "A liquidation protocol fee's row states the fee; the account's ledgers are on the liquidation's card.",
             standard: "S129",
           }
-        : {
-            none: "Another of the owner's transactions shares this block, so the account is not read: the cells state the event's balances.",
-            standard: "S129",
-          },
+        : isFee
+          ? { none: "A liquidation protocol fee's row states the fee alone.", standard: "S129" }
+          : {
+              none: "Another of the owner's transactions shares this block, so the account is not read: the cells state the event's balances.",
+              standard: "S129",
+            },
     notes: beforeUnread ? (
       <>
         {beforeUnread}
@@ -270,7 +279,7 @@ export function SparkEventCard({
         />
       ),
     },
-    learnMore: <LearnMore inline content={sparkLearnMoreContent(feeOf ?? ctx)} />,
+    learnMore: <LearnMore inline content={sparkLearnMoreContent(ctx, isFee)} />,
     onIntent: prefetch,
     onOpen,
   };
