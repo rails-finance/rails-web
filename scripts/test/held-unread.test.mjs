@@ -85,3 +85,14 @@ test("only a page whose second side is held words its labels anew", () => {
   assert.equal(labelWord(held, "collateral"), "principal token, PT");
   assert.equal(labelWord(held, "debt"), "pending pETH");
 });
+
+test("a total that holds the pool's yield says earned; one with none, deposited", () => {
+  assert.equal(deposit({}).words.inflow, "Deposited and earned");
+  const now = { ...depositNow(depositLifetime(v2.timeline.position), v2.chain), pendingYield: 0n };
+  const opening = v2.timeline.rows.slice(-1);
+  const o = { open: true, now, nowSec: v2.capturedAt };
+  assert.equal(spDepositFlows(v2.collateralType, opening, o).timeline.words.inflow, undefined);
+  const { rows } = json("scripts/verify/fixtures/polaris-sp-deposit-35.json");
+  const t = depositFlows(POLARIS_2026_08, "usdp", rows, { open: false, now: null, nowSec: 20_774 * 86_400 }).timeline;
+  assert.equal(t.words.inflow, "Deposited and earned");
+});

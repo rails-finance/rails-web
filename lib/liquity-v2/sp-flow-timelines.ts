@@ -362,6 +362,8 @@ function depositTimeline(
       pending.push({ bucket: D.yieldIn, symbol: S, usd: units(n.pendingYield) * G.collateral });
     if (paid > ZERO) pending.push({ bucket: D.collIn, symbol: c, usd: units(paid) * G.debt });
   }
+  // The first side's total adds the yield paid in to what was deposited.
+  const earned = days.some((x) => (x.cum[D.yieldIn] ?? 0) > 0) || (n?.pendingYield ?? ZERO) > ZERO;
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (unread)
     assets.push(
@@ -402,6 +404,7 @@ function depositTimeline(
     addresses: { [S]: dep.stable.address, [c]: spPoolOf(dep, c).collateralAddr },
     words: {
       nouns: { position: "deposit", first: "balance", second: "collateral waiting to be claimed" },
+      ...(earned ? { inflow: "Deposited and earned" } : {}),
       held: "Held",
       restBySide: { collateral: "Burned since the last event", debt: "Paid in since the last event" },
       restNote: {
