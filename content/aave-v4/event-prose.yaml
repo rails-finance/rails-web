@@ -620,12 +620,12 @@ shared_sentences:
     when: |-
       the health factor after is from 1 to 1.01
     text: |-
-      At {hf_after} the position is at the liquidation line: any fall below 1 lets it be liquidated.
+      The health factor is {hf_after}, at the liquidation line: any fall below 1 lets the position be liquidated.
   hf.close:
     when: |-
       the health factor after is from 1.01 to 1.05
     text: |-
-      At {hf_after} the position is close to the liquidation line at 1.
+      The health factor is {hf_after}, close to the liquidation line at 1.
   hf.cleared:
     when: |-
       the event left no debt where there was some, supply remains, and nothing is borrowed later in the transaction

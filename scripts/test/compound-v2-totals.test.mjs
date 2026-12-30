@@ -165,6 +165,15 @@ test("the totals add up each side's inflows, leaving out one with no price; none
   const o = { borrower: true, txs: 9, now: { usd: 0, unpriced: [] }, words: {} };
   const got = m.compoundV2TotalsData(t, o);
   assert.deepEqual([got.deposited, got.borrowed, got.txs, got.turnover], ["$10K", "$4.1K", 9, null]);
+  // What each total holds, by its lines (came-in-words.ts).
+  const words = (lines) => m.compoundV2TotalsData({ ...t, lines }, o).cameIn;
+  assert.deepEqual(got.cameIn, words(t.lines));
+  const of = (l, usd) => [l, "eth", "1", usd, 1, 0];
+  assert.deepEqual(words([of("supplied", 5), of("received", 0), of("borrowed", 5), of("accrued", 1)]), {
+    collateral: { word: "Supplied" },
+    debt: { word: "Borrowed", with: "interest" },
+  });
+  assert.deepEqual(words([of("received", 5)]).collateral, { word: "Received" });
   assert.notEqual(m.compoundV2TotalsData({ ...t, collateralHigh: 2000 }, o).turnover, null);
   const gap = (n) => t.lines.map((l) => [...l.slice(0, 4), 2, n]);
   assert.deepEqual([got.depositedLeft, got.borrowedLeft], [undefined, undefined]);

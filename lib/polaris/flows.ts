@@ -22,7 +22,7 @@
 // The holder's act is `collChange` / `debtChange` (a liquidation's are the
 // seizure and the debt cleared); the rest built up since the CDP's last touch
 // and is written in at this one: interest, stability gains, reward pETH, the
-// PSM's net shares, and the stables minted to the holder where the shares
+// PSM's net shares, and the stablecoin minted to the holder where the shares
 // took the debt below zero.
 //
 // Redistribution (none on Sepolia by 2 Oct 2026). A liquidation's part the
@@ -142,6 +142,7 @@ const ALL_BUCKETS: FlowBucket[] = [
   {
     key: PF.psmCollIn,
     label: "Net PSM shares added",
+    totalWith: "net PSM shares",
     event: "",
     side: "collateral",
     dir: "in",
@@ -197,13 +198,22 @@ const ALL_BUCKETS: FlowBucket[] = [
   {
     key: PF.psmDebtIn,
     label: "Net PSM shares added",
+    totalWith: "net PSM shares",
     event: "",
     side: "debt",
     dir: "in",
     hatch: "checker",
     link: "polaris-psm-added",
   },
-  { key: PF.settled, label: "Minted to the holder", event: "", side: "debt", dir: "in", hatch: "grid" },
+  {
+    key: PF.settled,
+    label: "Minted to the holder",
+    event: "",
+    side: "debt",
+    dir: "in",
+    hatch: "grid",
+    totalWith: "stablecoin minted to the holder",
+  },
   {
     key: PF.debtRedistIn,
     label: "Redistributed debt",
@@ -397,7 +407,8 @@ export interface PolarisReplay {
 export interface PolarisLive {
   /** pETH in the market's stablecoin now. */
   price: number | null;
-  /** The live read's block time (unix seconds). */
+  /** The live read's block, and its time (unix seconds). */
+  block?: number;
   ts: number;
   open: boolean;
   entireColl: number;
@@ -415,6 +426,7 @@ export function polarisFlowLive(chain: PolarisChainResponse | null): PolarisLive
   if (!chain || chain.chainStale) return null;
   return {
     price: chain.price?.pethInDebt != null && chain.price.pethInDebt > 0 ? chain.price.pethInDebt : null,
+    block: chain.blockNumber,
     ts: chain.blockTimestamp,
     open: chain.isOpen,
     entireColl: chain.entireColl,
@@ -763,6 +775,10 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
         : {}),
       ...(pending.length
         ? {
+            pendingFrom: {
+              block: live?.block,
+              ...(nearNow ? { price: `the feed's price of ${formatDate(nearNow.day * DAY_S)}` } : {}),
+            },
             pending: pending.map((p) =>
               PL_COLL_KEYS.has(p.bucket)
                 ? { bucket: p.bucket, symbol: PETH_SYMBOL, usd: pricedNow != null ? p.amount * priceNow : null }

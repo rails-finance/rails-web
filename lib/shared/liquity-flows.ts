@@ -233,7 +233,15 @@ export function liquityFlowBuckets(surplusClaimed: boolean, family: LiquityFamil
       dir: "in",
       hatch: "grid",
     },
-    { key: LQ.reserve, label: "Liquidation reserve", event: "Open", side: "debt", dir: "in", hatch: "horizontal" },
+    {
+      key: LQ.reserve,
+      label: "Liquidation reserve",
+      event: "Open",
+      side: "debt",
+      dir: "in",
+      hatch: "horizontal",
+      totalWith: "the liquidation reserve",
+    },
     { key: LQ.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
     {
       key: LQ.reserveBurned,
@@ -834,7 +842,15 @@ export function liquityFlowTimeline(events: LiquityFlowEvent[], o: LiquityFlowOp
             },
           ]
         : [],
-      ...(pending.length ? { pending } : {}),
+      ...(pending.length
+        ? {
+            pending,
+            pendingFrom: {
+              block: o.live?.block,
+              ...(livePrice == null ? { price: "the price at its last event" } : {}),
+            },
+          }
+        : {}),
     },
     ...estimatedNow(open, [last.collAfter, o.live?.coll], [last.debtAfter, o.live?.debt]),
     todayPrices: { [coll]: pricedNow, [debt]: 1 },

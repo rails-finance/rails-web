@@ -2,7 +2,7 @@
 // (use-event-state.ts): the before/after pairs the card's grid and its
 // explanation both state, computed once here so the two never disagree.
 
-import { numberText } from "../utils/format.ts";
+import { decimalSub, numberText } from "../utils/format.ts";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import { llamalendConverted } from "./held-usd";
@@ -186,9 +186,12 @@ export interface LlamalendPreviousStated {
 /** A gap below this share of the stated balance is the AMM's rounding. */
 const REL_EPS = 1e-9;
 
-/** Collateral the AMM sold between the last stated balance and this event's
- *  block − 1 (positive), or null when there is none to state. */
-export function soldSincePrevious(prev: LlamalendPreviousStated | null | undefined, f: LlamalendEventFigures) {
+/** Collateral the AMM sold between the last stated balance and `f`'s before
+ *  (positive), or null when there is none to state. */
+export function soldSincePrevious(
+  prev: LlamalendPreviousStated | null | undefined,
+  f: Pick<LlamalendEventFigures, "hadLoan" | "collBefore">,
+) {
   if (!prev || !f.hadLoan) return null;
   const gap = prev.collateral - f.collBefore;
   if (gap <= Math.max(prev.collateral * REL_EPS, 1e-12)) return null;
@@ -223,6 +226,81 @@ export function llamalendPreviousStatedMap(
     debt = c.debtAfter != null ? { amount: Number(c.debtAfter), timestamp: e.timestamp } : undefined;
   }
   return out;
+}
+
+/** An event's place among the position's events in its block, where the block
+ *  holds more than one. */
+export interface LlamalendBlockPlace {
+  events: number;
+  first: boolean;
+}
+
+/** `events` oldest first: the api lists a block's rows by transaction and log
+ *  index, and the page keeps that order. */
+export function llamalendBlockPlaces(
+  events: readonly { id: string; blockNumber: number; context: { data: LlamalendContext } }[],
+): Map<string, LlamalendBlockPlace> {
+  const byBlock = new Map<number, string[]>();
+  for (const e of events)
+    if (e.context.data.role !== "liquidator") byBlock.set(e.blockNumber, [...(byBlock.get(e.blockNumber) ?? []), e.id]);
+  const out = new Map<string, LlamalendBlockPlace>();
+  for (const ids of byBlock.values())
+    if (ids.length > 1) ids.forEach((id, i) => out.set(id, { events: ids.length, first: i === 0 }));
+  return out;
+}
+
+/** A balance around one event, exact: `after` as the event's log states it,
+ *  `before` that less what the event moved. */
+export interface LlamalendOwnBalance {
+  before: string;
+  after: string;
+}
+
+/** The event's own collateral and debt; null where its log states no balance.
+ *  A V2 market (the one kind whose log names a caller) states its collateral
+ *  while the AMM holds some converted, in a field the row does not carry, so
+ *  there the collateral is null too. */
+export function llamalendOwnBalances(
+  ctx: LlamalendContext,
+  f: Pick<LlamalendEventFigures, "convBefore" | "convAfter">,
+): {
+  collateral: LlamalendOwnBalance | null;
+  debt: LlamalendOwnBalance | null;
+} {
+  const around = (after?: string, moved = "0"): LlamalendOwnBalance | null => {
+    if (after == null) return null;
+    const change = ctx.eventType === "liquidation" ? `-${moved.replace(/^-/, "")}` : moved;
+    const before = decimalSub(after, change);
+    return before == null ? null : { before, after };
+  };
+  return {
+    collateral:
+      ctx.caller != null && (f.convBefore > 0 || f.convAfter > 0)
+        ? null
+        : around(ctx.collateralAfter, ctx.collateralDelta),
+    debt: around(ctx.debtAfter, ctx.debtDelta),
+  };
+}
+
+/** The converted token the AMM held just before an event whose log states the
+ *  collateral after it, which is stated only where the AMM holds none. A
+ *  liquidation's log states what it took; a closing repay hands back what no
+ *  log states, so it is the read at block − 1 where the collateral has not
+ *  moved since, nothing where the event before it in the block left the same
+ *  collateral, and null where the AMM traded in between. */
+export function convertedBeforeOwn(
+  ctx: LlamalendContext,
+  own: LlamalendOwnBalance,
+  first: boolean,
+  prev: LlamalendPreviousStated | null | undefined,
+  f: LlamalendEventFigures,
+): number | null {
+  if (ctx.eventType === "liquidation") return convertedTakenOf(ctx);
+  if (ctx.eventType !== "repay" || Number(own.after) > 0) return 0;
+  const before = Number(own.before);
+  const still = (x: number) => Math.abs(x - before) <= Math.max(before * REL_EPS, 1e-12);
+  if (first) return still(f.collBefore) ? f.convBefore : null;
+  return prev && still(prev.collateral) ? 0 : null;
 }
 
 /** One loan on a (market, borrower) page: the Controller keys a position by

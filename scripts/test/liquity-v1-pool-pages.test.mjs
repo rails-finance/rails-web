@@ -71,6 +71,15 @@ test("an open deposit whose head read failed has no figure today", () => {
   assert.equal(t.live.assets[0].unread, true);
   assert.equal(t.live.assets[0].unreadWhy, DEPOSIT_WHY.unread);
   assert.equal(t.live.pending, undefined);
+  // What came in is whole; what liquidations used may not be.
+  assert.equal(t.sinceUnread.keys.length, 1);
+  assert.match(t.sinceUnread.keys[0], /burned$/);
+  // With a newer event not read, no line is whole.
+  const behind = spDepositFlows(asc(f), { open: true, now: null, behind: true, nowSec: f.capturedAt }).timeline;
+  assert.deepEqual(
+    behind.sinceUnread.keys,
+    behind.buckets.map((b) => b.key),
+  );
 });
 
 test("day rows draw the same days as the events", () => {

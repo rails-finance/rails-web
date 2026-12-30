@@ -35,7 +35,7 @@ import { StatValue, StatFootnote } from "@/components/shared/stat-value";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance, type ReceiptNote } from "@/components/shared/provenance";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
   positionCollateralProv,
@@ -76,6 +76,7 @@ import { NOT_READ } from "@/components/shared/first-view/slots";
 import type { PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { PWN_LOAN_NOTES } from "@/lib/pwn/receipt-notes";
 
 export interface PwnPositionView {
   loanId: string;
@@ -360,6 +361,13 @@ function costFootnote(v: PwnPositionView, cost: PwnLoanCost): ReactNode {
   );
 }
 
+const termsOf = (v: PwnPositionView) => ({ repay: v.repayAmount, principal: v.credit?.amount });
+/** The time the loan's terms gave it, in seconds. */
+const struckTerm = (v: PwnPositionView) => {
+  const struck = loanDueAt(v);
+  return struck != null && v.createdAt != null ? struck - v.createdAt : null;
+};
+
 /** The cost's receipt: its terms (fixed) or the contract's accrual sum
  *  (accruing). The deadline-passed row quotes the same figure. */
 export function loanCostProv(v: PwnPositionView, cost: PwnLoanCost): Provenance {
@@ -367,7 +375,7 @@ export function loanCostProv(v: PwnPositionView, cost: PwnLoanCost): Provenance 
   return cost.shape === "fixed"
     ? v.repayAmount != null
       ? positionRepayProv(sym, v.version)
-      : positionInterestProv(sym, v.version)
+      : positionInterestProv(sym, v.version, termsOf(v))
     : positionAccruedProv(sym, v.version, cost.accrual!, cost.basis === "paid" ? "paid" : "at-deadline");
 }
 
@@ -405,7 +413,7 @@ function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
             <CreditFigure
               asset={v.credit}
               value={cost.interest}
-              prov={positionInterestProv(v.credit.symbol, v.version)}
+              prov={positionInterestProv(v.credit.symbol, v.version, termsOf(v))}
             />
           ) : (
             "none"
@@ -418,7 +426,13 @@ function costRows(v: PwnPositionView, cost: PwnLoanCost): PositionPanelRow[] {
         label: "Rate",
         tip: "The fixed interest as a rate over the term the parties struck, worked out from the principal and the repay total.",
         value: (
-          <Prov info={positionFixedRateProv(sym, v.version)}>
+          <Prov
+            info={positionFixedRateProv(sym, v.version, {
+              ...termsOf(v),
+              interest: cost.interest,
+              termSeconds: struckTerm(v),
+            })}
+          >
             <RateText text={interestRateText(cost.rate)} />
           </Prov>
         ),
@@ -509,7 +523,13 @@ function dueFigure(v: PwnPositionView): ReactNode {
   const { due, extended } = deadlinesOf(v);
   return due != null ? (
     <RevealTip tip={dueDateTitle(due)}>
-      <Prov info={extended ? extendedDeadlineProv({ loanId: v.loanId, version: v.version }) : bookDueProv(v.dueKind)}>
+      <Prov
+        info={
+          extended
+            ? extendedDeadlineProv({ loanId: v.loanId, version: v.version })
+            : bookDueProv(v.dueKind, { createdAt: v.createdAt, duration: v.dueValue })
+        }
+      >
         <span className="tabular-nums">{dueDateText(due)}</span>
       </Prov>
     </RevealTip>
@@ -590,11 +610,41 @@ function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | nul
   const { due } = deadlinesOf(v);
   const from = v.createdAt;
   const days = (seconds: number) => `${daysText(seconds)} ${daysText(seconds) === "1" ? "day" : "days"}`;
-  const row = (label: string, tip: string, text: string | null) => ({
+  const row = (
+    label: string,
+    tip: string,
+    text: string | null,
+    words: ReceiptNote,
+    [first, last]: readonly (readonly [label: string, at: number])[],
+    /** The deadline, where the figure states the time the loan was given. */
+    due?: number | null,
+  ) => ({
     id: "time",
     label,
     tip,
-    value: <span data-prov-exempt="">{text ?? <FigureSlot ch={8} />}</span>,
+    value:
+      text == null ? (
+        <span data-prov-exempt="">
+          <FigureSlot ch={8} />
+        </span>
+      ) : (
+        <Prov
+          info={{
+            kind: "derived",
+            words,
+            summary: `${label}. ${tip}`,
+            via: "from the dates of the loan's events and its terms",
+            formula: `${last[0]} − ${first[0]}${due != null ? `, of deadline − ${first[0]}` : ""}`,
+            inputs: [first, last, ...(due != null ? [["deadline", due] as const] : [])].map(([name, at]) => ({
+              label: name,
+              value: dueDateTitle(at),
+              ...(name === "today" ? { kind: "derived", note: "when the page was read" } : { kind: "chain" }),
+            })),
+          }}
+        >
+          {text}
+        </Prov>
+      ),
   });
   // A time the row needs and the page did not read: the row says so, and why.
   const unread = (label: string, missing: string) => ({
@@ -607,18 +657,34 @@ function timeRow(v: PwnPositionView, state: PwnLoanState, closedAt: number | nul
   if (state === "repaid") {
     if (closedAt == null) return unread(W.ran, W.unread.repaidAt);
     if (from == null) return unread(W.ran, W.unread.createdAt);
+    const ran = [
+      ["loan made", from],
+      ["repaid", closedAt],
+    ] as const;
     return due != null
-      ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`)
-      : row(W.ran, W.unread.ranDue, days(closedAt - from));
+      ? row(W.ran, W.ranTip, `${daysText(closedAt - from)} of ${days(due - from)}`, PWN_LOAN_NOTES.ran, ran, due)
+      : row(W.ran, W.unread.ranDue, days(closedAt - from), PWN_LOAN_NOTES.ranAlone, ran);
   }
   if (state === "defaulted") {
     if (closedAt == null) return unread(W.claimedAfter, W.unread.claimedAt);
     return due != null
-      ? row(W.claimedAfter, W.claimedAfterTip, days(closedAt - due))
+      ? row(W.claimedAfter, W.claimedAfterTip, days(closedAt - due), PWN_LOAN_NOTES.claimedAfter, [
+          ["deadline", due],
+          ["claimed", closedAt],
+        ])
       : unread(W.claimedAfter, W.unread.claimedDue);
   }
   if (from == null) return unread(W.openFor, W.unread.createdAt);
-  return row(W.openFor, W.openForTip, now == null ? null : days(Math.floor((now - from) / 86400) * 86400));
+  return row(
+    W.openFor,
+    W.openForTip,
+    now == null ? null : days(Math.floor((now - from) / 86400) * 86400),
+    PWN_LOAN_NOTES.openFor,
+    [
+      ["loan made", from],
+      ["today", now ?? from],
+    ],
+  );
 }
 
 /** The loan's parts for its page's overview (pwn-first-view.tsx): the

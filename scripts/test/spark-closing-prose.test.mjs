@@ -32,3 +32,13 @@ test("a supply, or an act whose account was not read, does not say it", () => {
   assert.ok(!got.supply.includes("hf.closed"));
   assert.ok(!got.unread.includes("hf.closed"));
 });
+
+test("an event says what else its transaction did, with who sent it where that was not the owner", () => {
+  assert.ok(!got.alone.some((t) => /transaction/.test(t)), JSON.stringify(got.alone));
+  assert.equal(got.besideBorrow[1], "The same transaction also borrowed USDS.");
+  assert.equal(got.withdrawn[1], "The same transaction also repaid USDS.");
+  assert.equal(
+    got.byOther[1],
+    "Another account sent this for the owner, which needs no approval. The transaction also borrowed USDS.",
+  );
+});

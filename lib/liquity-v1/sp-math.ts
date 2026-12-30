@@ -89,6 +89,8 @@ export const depositGap = (l: DepositLifetime): bigint => l.deposited - l.withdr
 
 /** The pool's getters at head, as raw integer strings. */
 export interface DepositChainFigures {
+  /** The block of the read. */
+  blockNumber?: number;
   /** getCompoundedLUSDDeposit(depositor). */
   compoundedRaw: string;
   /** deposits(depositor).initialValue: the deposit recorded at the last touch. */
@@ -102,6 +104,8 @@ export interface DepositChainFigures {
 }
 
 export interface DepositNow {
+  /** The block it was read at. */
+  block?: number;
   /** deposits(depositor): the deposit the last touch recorded. */
   recorded: bigint;
   /** getCompoundedLUSDDeposit. */
@@ -120,6 +124,7 @@ export interface DepositNow {
 export function depositNowFromChain(chain: DepositChainFigures): DepositNow {
   const [recorded, now] = [big(chain.recordedRaw), big(chain.compoundedRaw)];
   return {
+    ...(chain.blockNumber ? { block: chain.blockNumber } : {}),
     recorded,
     now,
     pendingLoss: max0(recorded - now),

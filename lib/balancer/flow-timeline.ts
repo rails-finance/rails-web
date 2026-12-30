@@ -33,7 +33,7 @@ const DAY_S = 86_400;
 const HELD = "bpt";
 
 const BUCKETS: FlowBucket[] = [
-  { key: "added", label: "Added", event: "Add liquidity", side: "collateral", dir: "in" },
+  { key: "added", label: "Added", event: "Add liquidity", side: "collateral", dir: "in", totalWord: "deposited" },
   { key: "received", label: "Received", event: "Received", side: "collateral", dir: "in", hatch: "grid" },
   { key: "removed", label: "Removed", event: "Remove liquidity", side: "collateral", dir: "out", hatch: "reverse" },
   { key: "sent", label: "Sent", event: "Sent", side: "collateral", dir: "out", hatch: "dots" },

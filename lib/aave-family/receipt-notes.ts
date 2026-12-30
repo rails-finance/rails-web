@@ -38,6 +38,8 @@ export const AAVE_EVENT_NOTES = {
     chargedSinceMoved: { says: "The interest this debt built up since an event last changed it." },
     acrossTransaction: {
       says: "The balance once this transaction was done, less the balance just before it. Interest up to this block is in both.",
+      ofBlock:
+        "The balance at the end of this block, less the balance just before it. Interest up to this block is in both.",
     },
     line: { says: "How much of the asset the transaction moved this way, its events of this kind added up." },
     changeSince: { says: "The figure after this event, less the figure after the event before this one." },

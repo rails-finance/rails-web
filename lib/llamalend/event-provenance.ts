@@ -23,10 +23,10 @@
 import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
-import { formatExact, formatNumber } from "@/lib/utils/format";
-import { convertedAgainstDebt } from "./event-figures";
+import { formatExact, formatExactDecimal, formatNumber } from "@/lib/utils/format";
+import { convertedAgainstDebt, type LlamalendOwnBalance } from "./event-figures";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import { LLAMALEND_EVENT_NOTES, LLAMALEND_POSITION_NOTES } from "./receipt-notes";
+import { LLAMALEND_BLOCK_NOTES, LLAMALEND_EVENT_NOTES, LLAMALEND_POSITION_NOTES } from "./receipt-notes";
 
 // Custody, not origin — the via line's leading segment only.
 const LLAMALEND_VIA = "captured Controller events (llamalend_*)";
@@ -37,6 +37,9 @@ export interface LlamalendCoords {
   /** The isolated market's key. */
   controller?: string;
   user?: string;
+  /** The read at the event's block states the whole block: it holds more than
+   *  one of the position's events. */
+  sharedBlock?: boolean;
 }
 
 const atBlock = (coords?: LlamalendCoords): string =>
@@ -135,18 +138,49 @@ export const afterImageProv = (
 ): Provenance => ({
   kind: "chain",
   pclass: "state",
-  verify: {
-    kind: "recompute",
-    text:
-      coords.blockNumber != null
-        ? `Re-run the Controller's user_state eth_call at block ${coords.blockNumber} against an archive node — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly. The replay is a LAG over these absolutes, never a running sum: there is nothing to drift.`
-        : "Re-run the Controller's user_state eth_call — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly.",
-  },
+  // A shared block's read is the last of its events', and may be another's.
+  verify: coords.sharedBlock
+    ? txVerify(coords)
+    : {
+        kind: "recompute",
+        text:
+          coords.blockNumber != null
+            ? `Re-run the Controller's user_state eth_call at block ${coords.blockNumber} against an archive node — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly. The replay is a LAG over these absolutes, never a running sum: there is nothing to drift.`
+            : "Re-run the Controller's user_state eth_call — the UserState event emits the position's absolute after-state, so the read reproduces this figure exactly.",
+      },
   words: which === "collateral" ? LLAMALEND_EVENT_NOTES.collateralAfter : LLAMALEND_EVENT_NOTES.debtAfter,
   summary: `${sym} ${which} this position held AFTER this event — the same-tx UserState after-image, the Controller's own emitted ABSOLUTE${atBlock(coords)}. The position replay is last-write-wins over these absolutes (a lag). ⚠️ What this event does NOT carry: the converted/soft-liquidation amount — that is a state-only figure (user_state.stablecoin), read live on the position page.`,
   contract: controllerOf(coords),
-  via: `${LLAMALEND_VIA} · UserState after-image · ${fieldSeg(which, raw)} (= the user_state read at this block)`,
+  via: `${LLAMALEND_VIA} · UserState after-image · ${fieldSeg(which, raw)}${coords.sharedBlock ? "" : " (= the user_state read at this block)"}`,
   inputs: eventInputs(coords),
+});
+
+/** The collateral or debt just before an event that shares its block with
+ *  another of the position's: what its log states after it, less what it moved. */
+export const beforeOwnProv = (
+  sym: string,
+  which: "collateral" | "debt",
+  coords: LlamalendCoords,
+  own: LlamalendOwnBalance,
+  /** What the event moved, signed. */
+  moved: string,
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  words: which === "collateral" ? LLAMALEND_EVENT_NOTES.collateralAhead : LLAMALEND_EVENT_NOTES.debtAhead,
+  summary: `${sym} ${which} just before this event${atBlock(coords)}. The balance its UserState log states after it, less what it moved.`,
+  formula: "after − this event's change",
+  contract: controllerOf(coords),
+  via: `${LLAMALEND_VIA} · UserState after-image − the event's amount`,
+  inputs: eventInputs(coords, [
+    { label: "after", value: `${formatExactDecimal(own.after)} ${sym}`, kind: "chain", pclass: "state" },
+    {
+      label: "this event's change",
+      value: `${moved} ${sym}`,
+      kind: "chain",
+      pclass: "emitted",
+    },
+  ]),
 });
 
 /** The band tick pair (n1, n2) after this event — SIGNED, from the UserState
@@ -154,10 +188,12 @@ export const afterImageProv = (
 export const tickPairProv = (coords: LlamalendCoords, n1?: string, n2?: string): Provenance => ({
   kind: "chain",
   pclass: "state",
-  verify: {
-    kind: "recompute",
-    text: "Re-run the AMM's read_user_tick_numbers eth_call at this block — the emitted pair equals the stored one. n1/n2 are SIGNED int256 (negative bands are valid and occur live).",
-  },
+  verify: coords.sharedBlock
+    ? txVerify(coords)
+    : {
+        kind: "recompute",
+        text: "Re-run the AMM's read_user_tick_numbers eth_call at this block — the emitted pair equals the stored one. n1/n2 are SIGNED int256 (negative bands are valid and occur live).",
+      },
   words: LLAMALEND_EVENT_NOTES.bands,
   summary: `The band ticks (n1, n2) this position occupied after this event — the UserState after-image's own SIGNED pair${atBlock(coords)}. The ticks place the position's collateral across the AMM's price grid: p_oracle_up(n1) is the soft-liquidation onset, p_oracle_down(n2) full conversion. ⚠️ On a CLOSED position the stored ticks go STALE (user_state reads [0,0,0,N]) — they are rendered only alongside a live loan.`,
   contract: controllerOf(coords),
@@ -405,7 +441,18 @@ const STATE_NOTES: Readonly<Record<string, readonly [before: ReceiptNote, after:
   "AMM.read_user_tick_numbers(user)": [LLAMALEND_EVENT_NOTES.bandsBefore, LLAMALEND_EVENT_NOTES.bands],
   "Controller.liquidation_discounts(user)": [LLAMALEND_EVENT_NOTES.discountBefore, LLAMALEND_EVENT_NOTES.discount],
 };
-const stateNote = (getter: string, before: boolean): ReceiptNote | undefined => STATE_NOTES[getter]?.[before ? 0 : 1];
+/** The words after the event, for a block that holds more than one. */
+const BLOCK_STATE_NOTES: Readonly<Record<string, ReceiptNote>> = {
+  "Controller.user_state(user)[0]": LLAMALEND_BLOCK_NOTES.collateralAfter,
+  "Controller.user_state(user)[1]": LLAMALEND_BLOCK_NOTES.convertedAfter,
+  "Controller.user_state(user)[2]": LLAMALEND_BLOCK_NOTES.debtAfter,
+  "Controller.health(user, true)": LLAMALEND_BLOCK_NOTES.healthAfter,
+  "Controller.user_prices(user)[0]": LLAMALEND_BLOCK_NOTES.firstBand,
+  "Controller.user_prices(user)": LLAMALEND_BLOCK_NOTES.bandPrices,
+  "AMM.read_user_tick_numbers(user)": LLAMALEND_BLOCK_NOTES.bands,
+};
+const stateNote = (getter: string, before: boolean, shared = false): ReceiptNote | undefined =>
+  (!before && shared ? BLOCK_STATE_NOTES[getter] : undefined) ?? STATE_NOTES[getter]?.[before ? 0 : 1];
 
 /** One figure of the position read at one block. */
 export const stateAtBlockProv = (
@@ -422,7 +469,11 @@ export const stateAtBlockProv = (
     kind: "recompute",
     text: `Re-run the ${getter} eth_call at ${block != null ? `block ${block}` : NO_BLOCK} against an archive node; it reproduces this figure exactly.`,
   },
-  words: stateNote(getter, block != null && coords.blockNumber != null && block < coords.blockNumber),
+  words: stateNote(
+    getter,
+    block != null && coords.blockNumber != null && block < coords.blockNumber,
+    coords.sharedBlock,
+  ),
   summary:
     block != null
       ? `${figure} at block ${block} — ${getter}, read at ${
@@ -445,8 +496,8 @@ export const stateChangeProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  words: LLAMALEND_EVENT_NOTES.change,
-  summary: `Change in ${figure} across this event — the read at this event's block less the read at the block before.`,
+  words: coords.sharedBlock ? LLAMALEND_BLOCK_NOTES.change : LLAMALEND_EVENT_NOTES.change,
+  summary: `Change in ${figure} across this event${coords.sharedBlock ? "'s block, which holds more than one of the position's events" : ""} — the read at this event's block less the read at the block before.`,
   formula: "after − before",
   contract: controllerOf(coords),
   via: `${EVENT_STATE_VIA} · two reads (block − 1, block)`,

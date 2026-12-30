@@ -58,6 +58,7 @@ export const tellSparkEvent =
       ctx,
       owner: wallet,
       siblings,
+      id: e.id,
       state: sparkEventState(ctx, reserveAddress, here, prior),
       reserveAddress,
       // A read of the chain at the block has every debt.

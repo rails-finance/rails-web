@@ -229,7 +229,7 @@ const unpriced = await (async () => {
 /** A rebalance run's member sheets: closed cards inside a group's collector,
  *  on the page's read of the pool's events. */
 const RUN = sample.events.filter((e) => e.context.data.eventType === "tickRebalance").slice(0, 4);
-const memberSheet = (e, { reads, collect }) => {
+const memberSheet = (e, { reads, collect, peers }) => {
   let out;
   const Row = () => {
     out = useFxSheet({
@@ -238,6 +238,7 @@ const memberSheet = (e, { reads, collect }) => {
       blockNumber: e.blockNumber,
       normalizedSymbol: "stETH",
       active: false,
+      ...peers,
     });
     return null;
   };
@@ -277,6 +278,27 @@ const runSheet = {
   panels: group?.panels.map((p) => p.panel),
   alone: memberSheet(run[0], { reads: sample.reads.reads, collect: false }),
   unread: memberSheet(run[0], { reads: {}, collect: true }),
+  // One rebalance alone in its block, two of them in it, and one beside a move of the owner's.
+  words: Object.fromEntries(
+    Object.entries({
+      single: { blockPeers: 1, blockEvents: 1 },
+      rebalances: { blockPeers: 2, blockEvents: 2 },
+      mixed: { blockPeers: 1, blockEvents: 2 },
+    }).map(([k, peers]) => {
+      const s = memberSheet(run[0], { reads: sample.reads.reads, collect: true, peers });
+      return [
+        k,
+        {
+          sides: s.sides.map((x) => [x.before?.label, x.after ?? null, x.rows.map((r) => r.label)]),
+          levels: s.levelsOf ?? null,
+          said: JSON.stringify([s.sides, s.panels], (key, v) => (key === "node" ? undefined : v)).match(
+            /[^"]*this (event|transaction)[^"]*/gi,
+          ),
+          tx: s.tx,
+        },
+      ];
+    }),
+  ),
 };
 
 process.stdout.write(

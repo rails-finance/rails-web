@@ -28,17 +28,19 @@ import {
   collateralSeizedProv,
   creditAdvancedProv,
   extendedDeadlineProv,
+  positionAprProv,
   positionInterestProv,
   bookDueProv,
   repayAmountProv,
   rowRepay,
   type PwnCoords,
 } from "@/lib/pwn/event-provenance";
-import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib/pwn/economics";
+import { aprText, fixedInterestRate, interestRateText, minutesText, utcMinute } from "@/lib/pwn/economics";
 import { decimalSub, exactAbs, formatExactDecimal, formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PwnEvent } from "@/lib/pwn/explainer-clauses";
+import { PWN_EVENT_NOTES, PWN_LOAN_NOTES } from "@/lib/pwn/receipt-notes";
 
 export interface PwnCellsProps {
   ctx: PwnContext;
@@ -59,10 +61,6 @@ export interface PwnCellsProps {
 const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Number(human)));
 /** The receipt's key for an amount: the row's decimal string. */
 const exact = (human?: string): string => (human == null ? "—" : exactAbs(human));
-
-/** "2024-06-15 10:21 UTC" — the deadline's exact moment, for its tip and receipt. */
-const utcMinute = (v: string): string =>
-  `${new Date(Number(v) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 type CollateralState = "locked" | "returned" | "claimed" | "closed";
 
@@ -134,7 +132,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
               beforeProv: flowCellBeforeProv(side, symbol, coords),
               change: `${change > 0 ? "+" : "\u2212"}${formatNumber(Math.abs(change))}`,
               changeExact: `${change > 0 ? "+" : "\u2212"}${exactAbs(decimalSub(held.after, held.before), change)}`,
-              changeProv: flowCellProv(side, symbol, coords),
+              changeProv: { ...flowCellProv(side, symbol, coords), words: PWN_EVENT_NOTES.change },
               shownAsIs: true,
             },
           }
@@ -203,7 +201,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
         value: aprText(ctx.accruingInterestApr),
         display: aprText(ctx.accruingInterestApr),
         symbol: "",
-        prov: positionInterestProv(ctx.creditSymbol, ctx.version),
+        prov: positionAprProv(ctx.version),
         sub: "on the principal, by the minute",
         changed: false,
       });
@@ -251,7 +249,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
         value: exactAbs(decimalSub(ctx.loanRepayAmount, ctx.creditAmount), interest),
         display: `${formatNumber(interest)} ${ctx.creditSymbol}`,
         symbol: ctx.creditSymbol,
-        prov: positionInterestProv(ctx.creditSymbol, ctx.version),
+        prov: positionInterestProv(ctx.creditSymbol, ctx.version, {
+          repay: ctx.loanRepayAmount,
+          principal: ctx.creditAmount,
+        }),
         sub: rate
           ? `${interestRateText(rate)}${(ctx.extensionCount ?? 0) > 0 ? ", unchanged by the extensions" : ""}`
           : undefined,
@@ -268,7 +269,7 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
         value: utcMinute(String(struck)),
         display: formatDate(struck),
         symbol: "",
-        prov: ctx.dueKind === "duration" ? bookDueProv("duration") : bookDueProv("expiration"),
+        prov: bookDueProv(ctx.dueKind ?? null, { createdAt: timestamp, duration: ctx.dueValue }),
         sub:
           ctx.finalDeadline != null && ctx.finalDeadline !== struck
             ? `later extended to ${formatDate(ctx.finalDeadline)}${
@@ -296,10 +297,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
             transition: {
               before: formatDate(Number(was)),
               beforeExact: utcMinute(was),
-              beforeProv: extendedDeadlineProv(coords),
+              beforeProv: { ...extendedDeadlineProv(coords), words: PWN_LOAN_NOTES.deadline },
               change: `${added > 0 ? "+" : "−"}${minutesText(Math.abs(added) / 60)}`,
               changeExact: `${added > 0 ? "+" : "−"}${Math.abs(added)} s`,
-              changeProv: extendedDeadlineProv(coords),
+              changeProv: { ...extendedDeadlineProv(coords), words: PWN_EVENT_NOTES.change },
               shownAsIs: true,
             },
           }

@@ -8,6 +8,9 @@ import type { ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "../date.ts";
 import { FIRST, LAST, SUMMED, WITHIN } from "./prov-untraced.ts";
 
+/** The row of what a running total adds after its last event. */
+export const SINCE_LAST = "since the last event";
+
 export interface SumSpan {
   /** How many events (or days) the figure adds; null where the page does not
    *  hold them all. */

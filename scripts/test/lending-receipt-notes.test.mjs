@@ -1,5 +1,5 @@
-// The words a Fluid, LlamaLend or Dolomite figure's receipt opens with
-// (rails-ops ui-jobs 1242, lib/{fluid,llamalend,dolomite}/receipt-notes.ts):
+// The words a Fluid, LlamaLend, Dolomite, PWN, Alchemix or CoW figure's receipt opens with
+// (rails-ops ui-jobs 1242, lib/{fluid,llamalend,dolomite,pwn,alchemix,cow}/receipt-notes.ts):
 // each is full sentences with no value in them, keeps to the protocol's terms,
 // and is on some figure; a note picked by a case is picked by the condition its
 // figure uses. Run: npm test
@@ -12,12 +12,15 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 import * as FLUID from "../../lib/fluid/receipt-notes.ts";
 import * as LLAMALEND from "../../lib/llamalend/receipt-notes.ts";
 import * as DOLOMITE from "../../lib/dolomite/receipt-notes.ts";
-import { eventNotes, leavesOutUnpriced } from "../../lib/shared/event-notes.ts";
+import * as PWN from "../../lib/pwn/receipt-notes.ts";
+import * as ALCHEMIX from "../../lib/alchemix/receipt-notes.ts";
+import * as COW from "../../lib/cow/receipt-notes.ts";
+import { EVENT_NOUNS, eventNotes, leavesOutUnpriced } from "../../lib/shared/event-notes.ts";
 
 registerAppResolver();
 
 const root = new URL("../../", import.meta.url);
-const FAMILIES = { fluid: FLUID, llamalend: LLAMALEND, dolomite: DOLOMITE };
+const FAMILIES = { fluid: FLUID, llamalend: LLAMALEND, dolomite: DOLOMITE, pwn: PWN, alchemix: ALCHEMIX, cow: COW };
 const files = (family) =>
   [`lib/${family}`, `components/protocol/${family}`, `app/(app)/ethereum/${family}`].flatMap((dir) =>
     readdirSync(new URL(dir, root), { withFileTypes: true, recursive: true })
@@ -35,10 +38,10 @@ test("every note is one or two sentences with no value in it, and some figure us
     const source = files(family)
       .map((f) => f.text)
       .join("\n");
-    const shared = new Set(Object.keys(eventNotes(family)));
+    const shared = new Set(family in EVENT_NOUNS ? Object.keys(eventNotes(family)) : []);
     for (const { set, key, note, at } of notesOf(m)) {
       assert.match(note.says, /^[A-Z][^.]*\.( [A-Z][^.]*\.)*$/, `${at}: ${note.says}`);
-      assert.doesNotMatch(`${note.says} ${note.working ?? ""}`, /undefined|\s\s|[\d$Σ]|\w\(/, at);
+      assert.doesNotMatch(`${note.says} ${note.working ?? ""}`, /undefined|\s\s|[$Σ]|(?<!\bV)\d|\w\(/, at);
       assert.ok(note.says.split(/\. /).length <= 2, `${at} runs past two sentences`);
       if (set.endsWith("_EVENT_NOTES") && shared.has(key)) continue;
       assert.ok(source.includes(at), `${at} is on no figure`);
@@ -52,6 +55,13 @@ test("the notes keep each protocol's terms", () => {
     fluid: /\bPool\b|\baccount supplie|health|\bbands?\b|loan-to-value|dollar|liquidation (point|line)|\bTrove\b/,
     // A market, bands and a health that liquidates below zero.
     llamalend: /\bPool\b|\bvault\b|\baccount supplie|liquidation (threshold|point|line)|LLAMMA|Controller|\bTrove\b/i,
+    // Vault shares against a debt with no interest on it, and an LTV.
+    alchemix:
+      /\bPool\b|\baccount supplie|health|liquidation (point|line)|\binterest (rate|charged|accrued)|\bstak|\bloan\b|\bCDP\b|\bMYT\b|\bTrove\b/i,
+    // Trades, orders and settlements: no position and no liquidation.
+    cow: /health|liquidat|\bcollateral\b|\bdebt\b|\bpool\b|\bvault\b|\bslippage\b|\bswapped\b/i,
+    // Two people's loan, which no price enters.
+    pwn: /health|liquidat|\bpool\b|\bvault\b|\bposition\b|\bprices?\b|\bLTV\b/i,
     // An account, a margin and a liquidation line.
     dolomite: /\bPool\b|\bvault\b|\bposition\b|liquidation (threshold|point)|health|\bpar\b|\bwei\b|\bbands?\b/i,
   };
@@ -71,10 +81,12 @@ function wordless(text) {
   });
 }
 
-test("every receipt of the three opens in words", () => {
+test("every receipt of these families opens in words", () => {
   // The chart's lines and bands open on the chart's notes (lib/shared/flow-notes.ts);
-  // a page's lead and a group's row are drawn text, and no receipt.
-  const elsewhere = /flows-health\.ts$|first-view\.tsx$|llamalend\/product\.tsx$/;
+  // a page's lead and a group's row are drawn text, and a CoW wallet's
+  // `summary` its counts: no receipt.
+  const elsewhere =
+    /flows-health\.ts$|first-view\.tsx$|llamalend\/product\.tsx$|cow\/(types|export)\.ts$|cow-(account-card|wallet-view)\.tsx$/;
   for (const family of Object.keys(FAMILIES))
     for (const f of files(family))
       if (!elsewhere.test(f.at)) assert.deepEqual(wordless(f.text), [], `${f.at} has a receipt with no words`);
@@ -177,5 +189,113 @@ test("Dolomite's figures pick their words by the side and the case they draw", a
   assert.deepEqual(
     K.dolSummaryValueProv("borrowed", [{ symbol: "ODD", amount: 1 }], {}).words,
     leavesOutUnpriced(M.borrowedInAll),
+  );
+});
+
+test("a PWN loan's cost states the terms it is made of, and its accruing rate is the rate's receipt", async () => {
+  const P = await import("../../lib/pwn/event-provenance.ts");
+  const N = PWN.PWN_LOAN_NOTES;
+  const rows = (p) => p.inputs.map((i) => [i.label, i.value]);
+  const of = { repay: "1080", principal: 1000 };
+  assert.deepEqual(rows(P.positionInterestProv("USDC", "v11", of)), [
+    ["repay", "1,080 USDC"],
+    ["principal", "1,000 USDC"],
+  ]);
+  assert.deepEqual(rows(P.positionInterestProv("USDC", "v11", { repay: null, principal: 1000 }))[0], ["repay", "—"]);
+  assert.deepEqual(rows(P.positionFixedRateProv("USDC", "v11", { ...of, interest: 80, termSeconds: 30 * 86400 })), [
+    ["fixed interest", "80 USDC"],
+    ["principal", "1,000 USDC"],
+    ["term in days", "30"],
+  ]);
+  const accrual = { apr: 6000, minutes: 1, principal: 1, interest: 0, total: 1, from: 0, to: 60 };
+  assert.equal(P.accruedProv("USDC", {}, accrual, "paid").words, N.repaid);
+  assert.equal(P.accruedProv("USDC", {}, accrual, "at-deadline").words, N.owedAtDeadline);
+  assert.equal(P.bookStatusCountProv("unclaimed").words, PWN.PWN_BOOK_NOTES.unclaimed);
+  assert.equal(P.bookCollateralLineProv("WETH").words, PWN.PWN_BOOK_NOTES.backedBy);
+  assert.equal(P.bookCollateralLineProv("WETH", "defaulted").words, PWN.PWN_BOOK_NOTES.backedByDefaulted);
+  // An accruing loan's rate was drawn on the fixed interest's receipt.
+  for (const f of files("pwn"))
+    assert.doesNotMatch(
+      f.text,
+      /aprText\([^\n]*positionInterestProv/,
+      `${f.at} draws a rate on the interest's receipt`,
+    );
+});
+
+test("an Alchemix figure's words go by its event, its field and the block it was read at", async () => {
+  const P = await import("../../lib/alchemix/event-provenance.ts");
+  const V2 = await import("../../lib/alchemix/v2-provenance.ts");
+  const E = ALCHEMIX.ALCHEMIX_EVENT_NOTES;
+  const F = ALCHEMIX.ALCHEMIX_FIELD_NOTES;
+  const N = ALCHEMIX.ALCHEMIX_POSITION_NOTES;
+  const V = ALCHEMIX.ALCHEMIX_V2_NOTES;
+  const c = { chainId: 1, lineKey: "alETH", tokenId: "7", blockNumber: 100 };
+  const said = (event, field) => P.emittedAmountProv(field, "alETH", "1", { ...c, event }).words;
+  assert.equal(said("mint", "amount"), F.mintAmount);
+  assert.equal(said("liquidated", "amount"), F.seized);
+  assert.equal(said("redemption", "amount"), F.redeemedAcrossMarket);
+  assert.equal(said("transfer", "to_addr"), F.nftTo);
+  assert.equal(said("transfer", "amount"), F.other);
+  // Every field the cards draw has words in the events that draw it.
+  const detail = files("alchemix").find((f) => f.at.endsWith("alchemix-event-detail.tsx")).text;
+  const cases = detail.slice(detail.indexOf("switch (ctx.eventType)")).split(/(?=\n {4}case ")/);
+  let drawn = 0;
+  let kinds = [];
+  for (const part of cases) {
+    kinds.push(...[...part.matchAll(/\n {4}case "(\w+)"/g)].map((m) => m[1]));
+    const fields = [...part.matchAll(/stat\([^\n]*?"(\w+)", (?:sym|mytSymbol)\)/g)].map((m) => m[1]);
+    for (const kind of kinds) for (const f of fields) assert.notEqual(said(kind, f), F.other, `${kind}.${f}`);
+    drawn += fields.length;
+    if (part.includes("break;")) kinds = [];
+  }
+  assert.ok(drawn > 9);
+  const read = (label, block) => P.stateAtBlockFromReadingProv(label, "alETH", "1", block, 1, c).words;
+  assert.equal(read("Collateral", 100), E.heldAfter);
+  assert.equal(read("Collateral", 90), E.heldLast);
+  assert.equal(read("Debt", 90), E.owedLast);
+  assert.equal(read("Earmarked", 100), E.earmarked);
+  assert.equal(read("Earmarked debt", 90), E.earmarkedLast);
+  assert.equal(P.liveFigureProv("Deposit", "x", "1", 9, c).words, N.held);
+  assert.equal(P.liveFigureProv("Earmarked debt", "x", "1", 9, c).words, N.earmarked);
+  assert.equal(P.carriedReadingProv("Debt", "x", "1", 9, 10, c).words, E.owedUnchanged);
+  // A label with no words of its own is still a receipt.
+  assert.equal(P.liveFigureProv("Shares", "x", "1", 9, c).words, E.read);
+  assert.equal(read("Shares", 100), E.read);
+  const v2 = (event, field) => V2.v2EmittedProv(field, "alETH", "1", 18, { account: "0x0", event }).words;
+  assert.equal(v2("liquidate", "shares"), V.sold);
+  assert.equal(v2("liquidate", "credit"), V.cleared);
+  assert.equal(V2.v2SummedProv("repay", "Repaid", "alETH", 2, { account: "0x0" }).words, V.repaidInAll);
+});
+
+test("a CoW figure's words go by the order's side, its shape and whether the gap is a fee", async () => {
+  const T = await import("../../lib/cow/trade.ts");
+  const A = await import("../../lib/cow/aave-totals-provenance.ts");
+  const N = COW.COW_TRADE_NOTES;
+  const S = COW.COW_SURPLUS_NOTES;
+  const tok = { address: "0x1", symbol: "USDC", decimals: 6 };
+  const trade = { sellAmount: "5", buyAmount: "4", feeAmount: "0", blockNumber: 1, txHash: "0x2" };
+  assert.equal(T.tradeAmountProv(trade, "sell", tok).words, N.sold);
+  assert.equal(T.tradeAmountProv(trade, "buy", tok).words, N.bought);
+  assert.equal(T.walletCountProv({ block: 1 }, "Trades", 2).words, N.trades);
+  assert.equal(T.walletCountProv({ block: 1 }, "Tokens traded", 2).words, N.tokens);
+  assert.equal(T.walletTradeAtProv("Last", 1).words, N.last);
+  const swap = (shape, feeGap) => ({
+    block: 1,
+    txHash: "0x2",
+    kind: "collateral_swap",
+    trade: { shape, feeGap, surplus: "7", token: tok, price: { usd: "1", block: 1 }, atClearing: "100" },
+  });
+  assert.equal(A.cowSwapTokenProv(swap("received", "3"), "surplus").words, S.received);
+  assert.equal(A.cowSwapTokenProv(swap("returned", "3"), "surplus").words, S.returned);
+  assert.equal(A.cowSwapTokenProv(swap("paidLess", "3"), "fees").words, S.fee);
+  assert.equal(A.cowSwapTokenProv(swap("paidLess", "-3"), "fees").words, S.feeAboveClearing);
+  assert.equal(A.cowSwapBpProv(swap("paidLess", "3")).words, S.feeShare);
+  assert.equal(A.cowSwapBpProv(swap("paidLess", "-3")).words, S.feeAboveClearing);
+  assert.equal(A.cowSwapUsdProv("aave-v4", swap("paidLess", "3"), "surplus").words, S.unspentUsd);
+  assert.deepEqual(
+    A.cowSwapUsdProv("aave-v4", swap("paidLess", "3"), "fees")
+      .inputs.slice(0, 1)
+      .map((i) => [i.label, i.value]),
+    [["fee gap, in USDC", "0.000003"]],
   );
 });

@@ -9,6 +9,8 @@ const KEYS = [
   "sides",
   "tx",
   "txIs",
+  "txEvents",
+  "levelsOf",
   "panels",
   "footnotes",
   "breakdownNotes",

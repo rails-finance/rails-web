@@ -56,6 +56,8 @@ export interface FxEventCardProps {
   /** tickRebalance rows only — how many of the position's rebalance rows share
    *  this block (the row's getPosition read then covers them together). */
   blockPeers?: number;
+  /** How many of its events that move a balance share the block. */
+  blockEvents?: number;
   /** What the position held at the event before this one: the sheet's Last
    *  event, Market move and changes read it. */
   before?: FxBefore | "reading";
@@ -66,7 +68,7 @@ export interface FxEventCardProps {
 // SAME predicate over the whole history for the Explanation's operator bullet,
 // so it cannot stay a file-local helper here.
 
-export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: FxEventCardProps) {
+export function FxEventCard({ event, isLast, eventNumber, blockPeers, blockEvents, before }: FxEventCardProps) {
   const ctx = event.context.data;
   const isLiq = ctx.eventType === "liquidation";
   const isTransfer = ctx.eventType === "transfer";
@@ -240,7 +242,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
   const [active, setActive] = useState(false);
   const onOpen = useCallback(() => setActive(true), []);
   const row = { ctx, txHash: event.txHash, blockNumber: event.blockNumber, blockPeers };
-  const sheet = useFxSheet({ ...row, normalizedSymbol, active, before });
+  const sheet = useFxSheet({ ...row, blockEvents, normalizedSymbol, active, before });
 
   const held = useFxHeldReads(useFxSocializedReads()?.reads ?? null);
   const slots: EventCardSlots = {

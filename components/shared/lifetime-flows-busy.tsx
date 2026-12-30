@@ -76,6 +76,7 @@ import {
 import { OldPriceLabel, OldPriceTip } from "@/components/shared/flow-old-price";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ExplainBullet } from "@/components/shared/explain-groups";
+import { cameInOf, type CameIn } from "@/lib/shared/came-in-words";
 import { flowBins, highLeftOut, throughput, todayShort, type FlowBin } from "@/lib/shared/flows-busy";
 import { FLOW_NOTES, flowNotes, leastNote, withNote } from "@/lib/shared/flow-notes";
 import { lastPointWords } from "@/lib/shared/flows-last-point";
@@ -317,8 +318,8 @@ export type FlowsTotalsData = {
   turnoverPart?: true;
   /** The bars' window's first day, where the window is cut. */
   since: string | null;
-  /** The word for what came in (`FlowWords.inflow`). */
-  inflow: string;
+  /** What each total holds (`cameInOf`). */
+  cameIn: Record<FlowSide, CameIn>;
   /** How each flow is priced, and the receipt's formula
    *  (`FlowWords.throughput`, `throughputFormula`). */
   priced: string;
@@ -406,7 +407,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : short("debt")
             ? NOT_READ
             : null,
-    ...(model.sinceUnread
+    ...(model.sinceUnread && (short("collateral") || short("debt"))
       ? { atLeast: { why: model.sinceUnread.why, deposited: short("collateral"), borrowed: short("debt") } }
       : {}),
     ...(added.collateral > 0 ? { depositedSince: formatFlowUsd(added.collateral, unitOf(model, "collateral")) } : {}),
@@ -414,7 +415,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     ...(model.secondHeld ? { secondHeld: true as const } : {}),
     txs: t.txs,
     unit: t.unit,
-    turnover: model.sinceUnread || collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
+    turnover: short("collateral") || collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
     ...(collLeft
       ? { turnoverWhy: TURNOVER_LEFT_OUT }
       : high.all
@@ -424,7 +425,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : {}),
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
-    inflow: model.words.inflow ?? "Deposited",
+    cameIn: { collateral: cameInOf(model, "collateral"), debt: cameInOf(model, "debt") },
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
     depositedSpan: span("collateral"),
     borrowedSpan: span("debt"),
@@ -432,6 +433,9 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     ...(debtLeft && !gapIn("debt") ? { borrowedLeft: debtLeft } : {}),
   };
 }
+
+/** A total's name on its receipt: "Borrowed, with interest". */
+const nameOf = (c: CameIn) => (c.with ? `${c.word}, with ${c.with}` : c.word);
 
 /** The Totals bullets: "Deposited $2.5M, borrowed $2.3M, 92 transactions",
  *  "Turned over about 4 times", "over the days with a price" where some have none. */
@@ -460,20 +464,23 @@ export function FlowsTotalsBullets({ t, said }: { t: FlowsTotalsData; said?: "fl
     <>
       {sums && (
         <ExplainBullet data-flow-throughput="" data-anatomy="F11">
-          {t.inflow} {fig(t.deposited, t.inflow, t.depositedSpan, t.depositedSince, t.atLeast?.deposited)}
+          {t.cameIn.collateral.word}{" "}
+          {fig(t.deposited, nameOf(t.cameIn.collateral), t.depositedSpan, t.depositedSince, t.atLeast?.deposited)}
+          {t.cameIn.collateral.with && `, with ${t.cameIn.collateral.with}`}
           {t.depositedLeft && ` (${t.depositedLeft})`}
           {t.borrowed && (
             <>
-              , {t.secondHeld ? (t.borrowed === NOT_READ ? "paid in" : "paid") : "borrowed"}{" "}
+              , {t.secondHeld ? (t.borrowed === NOT_READ ? "paid in" : "paid") : t.cameIn.debt.word.toLowerCase()}{" "}
               {fig(
                 t.borrowed,
-                t.secondHeld ? "Paid in" : "Borrowed",
+                t.secondHeld ? "Paid in" : nameOf(t.cameIn.debt),
                 t.borrowedSpan,
                 t.borrowedSince,
                 t.atLeast?.borrowed,
               )}
             </>
           )}
+          {t.borrowed && !t.secondHeld && t.cameIn.debt.with && `, with ${t.cameIn.debt.with}`}
           {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`}
           {!said && (
             <>

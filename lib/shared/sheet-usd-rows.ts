@@ -115,7 +115,7 @@ export const centsParts = (cents: number, signed = false): { text: string; cents
 export const priceCell = (
   what: string,
   a: PricedAmount,
-  o: { amountNote: string; via: string; signed?: boolean },
+  o: { amountNote: string; via: string; signed?: boolean; words?: ReceiptNote },
 ): { text: string; info: Provenance; cents?: number } => cellOf(amountsUsd(what, [a], o));
 
 /** A cell with no figure: "—", naming the assets with no price. */
@@ -353,7 +353,7 @@ export function groupMoveUsd(after: UsdCell, before: UsdCell, moved: UsdCell, in
     "Market move across these events",
     "The side after the last event less the side before the first, the moves and the interest, each the sum of its assets' amounts times the prices their rows carry, as shown: what the prices changed.",
     interest ? "after − before − moves − interest" : "after − before − moves",
-    undefined,
+    interest ? PRICE_NOTES.groupMoveInterest : PRICE_NOTES.groupMove,
     { label: "after these events", cell: after },
     [
       { label: "before the group", cell: before },

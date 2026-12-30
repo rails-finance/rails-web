@@ -17,6 +17,7 @@ import {
   type CowSettlementTrade,
 } from "@/lib/cow/settlement";
 import { settleCallNote, settleCallVia } from "@/lib/cow/surplus-provenance";
+import { COW_SETTLEMENT_NOTES } from "@/lib/cow/receipt-notes";
 
 const SETTLEMENT = {
   name: `${COW_TERMS.settlement} (${COW_TERMS.settlementContract})`,
@@ -109,6 +110,7 @@ export function pairTradePriceProv(
   return {
     kind: "derived",
     pclass: "emitted",
+    words: COW_SETTLEMENT_NOTES.price,
     summary: `Price — what one ${tokenText(p.base)} cost in ${tokenText(p.quote)} in the trade of ${shortAddress(t.owner)}, from its Trade log, each amount scaled by its token's decimals.`,
     formula: perSell ? `bought ÷ ${soldTerm}` : `${soldTerm} ÷ bought`,
     inputs: [
@@ -149,6 +151,7 @@ export function clearingPriceProv(
   return {
     kind: "chain",
     pclass: "input",
+    words: COW_SETTLEMENT_NOTES.clearingPrice,
     summary: `Clearing price — ${tokenText(p.base)} in ${tokenText(p.quote)} as the solver's settlement states it: each token's first entry in the settle() call's clearingPrices, scaled by decimals.`,
     formula: perSell
       ? `clearingPrices[${u.sellIndex}] ÷ clearingPrices[${u.buyIndex}] × 10^(${sell.decimals} − ${buy.decimals}) = bought token per sold token`
@@ -194,6 +197,7 @@ export function pairPriceNoneProv(
   return {
     kind: "chain",
     pclass: "emitted",
+    words: COW_SETTLEMENT_NOTES.priceNone,
     summary: `No price — none is stated for the trade of ${shortAddress(t.owner)}, since ${why}.`,
     contract: SETTLEMENT,
     via: `Trade log · log index ${t.logIndex}`,
@@ -213,6 +217,7 @@ export function pairFeeNoneProv(s: CowSettlement, t: CowSettlementTrade): Proven
   return {
     kind: "chain",
     pclass: "input",
+    words: COW_SETTLEMENT_NOTES.feeNone,
     summary: `No fee — none is stated for the trade of ${shortAddress(t.owner)}, since ${why}.`,
     contract: SETTLEMENT,
     via: `${settleCallVia(s.settle.call, s.settle.offset)} · clearingPrices`,
@@ -228,6 +233,7 @@ export function feeChargeProv(s: CowSettlement, t: CowSettlementTrade, token: Co
   return {
     kind: "offchain",
     pclass: "offchain",
+    words: COW_SETTLEMENT_NOTES.feeToken,
     summary: `Fees — ${COW_TERMS.name}'s docs: "All protocol fees are charged in the surplus token", the token received on a sell order and the token paid on a buy order; this is a ${kind} order, so ${tokenText(token)}. Rails reads the fees in a trade's price where the trade is priced on entries listed for it alone, from block ${COW_OWN_PRICE_FEES_FROM.toLocaleString("en-US")}, the first block where the sample (17 Nov 2026, 24 windows of 2,000 blocks) found every trade of a settlement priced that way.`,
     inputs: [
       { label: "order kind (settle() input, flags)", value: kind, kind: "chain", pclass: "input" },
@@ -249,6 +255,7 @@ export function otherPairsProv(s: CowSettlement, n: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "emitted",
+    words: COW_SETTLEMENT_NOTES.otherPairs,
     summary: `Other pairs — the sold-and-bought token pairs of the settlement's other Trade logs, each direction counted once: ${n.toLocaleString("en-US")}.`,
     contract: SETTLEMENT,
     via: `Trade logs · ${s.trades.length.toLocaleString("en-US")} in the transaction`,
@@ -262,6 +269,7 @@ export function pairCountProv(s: CowSettlement, n: number, sell: CowTokenLabel, 
   return {
     kind: "chain-derived",
     pclass: "emitted",
+    words: COW_SETTLEMENT_NOTES.onPair,
     summary: `Trades — the settlement's Trade logs that sold ${tokenText(sell)} for ${tokenText(buy)}: ${n.toLocaleString("en-US")}.`,
     contract: SETTLEMENT,
     via: "Trade logs · sellToken and buyToken",

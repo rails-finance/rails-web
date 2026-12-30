@@ -10,6 +10,8 @@ test("a sheet is made on the first read of a part, once", () => {
     sides: [{ side: "debt" }],
     tx: "100",
     txIs: "block",
+    txEvents: 2,
+    levelsOf: "block",
     panels: [],
     footnotes: [1],
     lead: "l",

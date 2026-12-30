@@ -420,6 +420,7 @@ export function AaveV3CtEventCard({
           blockNumber={event.blockNumber}
           owner={event.wallet}
           market={sharedBlock ? undefined : market}
+          id={event.id}
           siblings={siblings}
           previous={previous}
           timestamp={event.timestamp}

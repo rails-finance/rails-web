@@ -1,5 +1,5 @@
 // An Aave V3 event whose account also owes its collateral states no fall that
-// would liquidate it, in the explanation or the event sheet, by the position
+// would liquidate the account, in the explanation or the event sheet, by the position
 // card's 0.5% rule (lib/aave-family/liquidation-read.ts). A supply that is not
 // on as collateral is no side of that rule. Run: npm test
 import test from "node:test";
@@ -23,6 +23,8 @@ try {
         'export { aaveV3EventProse } from "@/lib/aave-v3/event-prose";',
         'export { v3StateRead } from "@/lib/aave-v3/event-state";',
         'export { aaveFamilySheet } from "@/components/protocol/aave-v3/aave-family-sheet";',
+        'export { wholeTransaction } from "@/components/shared/event-sheet";',
+        'export { sheetMarkdown } from "@/lib/shared/sheet-markdown";',
       ].join("\n"),
       resolveDir: ROOT,
       loader: "ts",
@@ -144,8 +146,8 @@ const fallOf = (held, hf, prev) => {
 };
 
 const BESIDE = { WETH: { supplied: 10, owed: 3 }, USDC: { owed: 14000 } };
-const CLOSE = "At 1.0500 the account is close to liquidation.";
-const NEAR = "At 1.15 the account is near the liquidation line at 1.";
+const CLOSE = "The health factor is 1.0500, close to liquidation.";
+const NEAR = "The health factor is 1.15, near the liquidation line at 1.";
 
 test("WETH collateral owing WETH and USDC: the health factor stands and no fall is stated", () => {
   assert.ok(prose(BESIDE, 1.05).includes(CLOSE), prose(BESIDE, 1.05));
@@ -163,10 +165,10 @@ test("a basket with one collateral also owed states no fall", () => {
 
 test("collateral that is not owed keeps its fall", () => {
   const one = { WETH: { supplied: 10 }, USDC: { owed: 20000 } };
-  assert.match(prose(one, 1.05), /fall in WETH's price would liquidate it/);
+  assert.match(prose(one, 1.05), /fall in WETH's price would liquidate the account/);
   assert.match(prose(one, 1.15), /fall in WETH's price would make the account liquidatable/);
   const basket = { ...one, wstETH: { supplied: 5 } };
-  assert.match(prose(basket, 1.05), /fall in the collateral's value would liquidate it/);
+  assert.match(prose(basket, 1.05), /fall in the collateral's value would liquidate the account/);
   assert.match(prose(basket, 1.15), /fall in the collateral's value would make/);
   assert.equal(fallOf(one, 1.15).value.text, "13%");
 });
@@ -188,7 +190,7 @@ test("the one asset on both sides keeps its words, beside a supply that is not c
 
 test("a supply that is owed but not on as collateral leaves the fall", () => {
   const held = { WETH: { supplied: 10 }, USDC: { supplied: 5000, owed: 20000, on: false } };
-  assert.match(prose(held, 1.05), /fall in WETH's price would liquidate it/);
+  assert.match(prose(held, 1.05), /fall in WETH's price would liquidate the account/);
   assert.equal(fallOf(held, 1.15).value.text, "13%");
 });
 
@@ -229,4 +231,59 @@ test("the sheet's Debt row of a supply that also borrows says Borrow", () => {
   const word = (i) => sheet.sides[i].rows.find((r) => r.key.startsWith("event-")).label;
   assert.equal(word(0), "Supply");
   assert.equal(word(1), "Borrow");
+});
+
+test("an event's words name what else its transaction did, once each, and never itself", () => {
+  const row = (id, eventType, reserveSymbol) => ({
+    id,
+    context: { protocol: "aave-v3", data: { eventType, reserveSymbol } },
+  });
+  const own = row("b", "borrow", "USDC");
+  const said = (siblings) =>
+    P.aaveV3EventProse({ ctx, protocol: "Aave V3", chainId: 1, id: "b", siblings }).L4.map((s) => s.text);
+  const also = (siblings) => said(siblings).filter((t) => /same transaction/.test(t));
+  assert.deepEqual(also([own]), []);
+  assert.deepEqual(also([row("a", "supply", "WETH"), own]), ["The same transaction also supplied WETH."]);
+  assert.deepEqual(also([row("a", "supply", "WETH"), row("c", "supply", "WETH"), own, row("d", "repay", "GHO")]), [
+    "The same transaction also supplied WETH and repaid GHO.",
+  ]);
+  assert.deepEqual(also([own, row("e", "transfer_out", "WETH")]), []);
+  assert.match(said([row("a", "supply", "WETH"), own])[1], /same transaction/);
+});
+
+test("a health factor in the words is named", () => {
+  for (const f of ["aave-v3", "aave-v4"])
+    assert.doesNotMatch(readFileSync(join(ROOT, `content/${f}/event-prose.yaml`), "utf8"), /^\s*At \{hf/m);
+});
+
+test("figures around a transaction of several events are named by the transaction, page and copy", () => {
+  const events = (n) => [
+    { id: "a", ts: 1, tx: n > 1 ? "0xaa" : "0x9", legs: [] },
+    { id: "b", ts: 1, tx: "0xaa", legs: [] },
+  ];
+  const sheet = (n) =>
+    P.aaveFamilySheet({
+      state: stateOf({ WETH: { supplied: 10 }, USDC: { owed: 20_000 } }, 1.4),
+      prev: undefined,
+      coords: { txHash: "0xaa", blockNumber: 100 },
+      label: "Borrow",
+      focus: { model: null, events: events(n), kinds: [] },
+      eventId: "b",
+    });
+  const one = sheet(1);
+  assert.equal(one.txEvents, undefined);
+  assert.ok(one.sides.every((s) => s.after === undefined && s.untouched === undefined));
+  assert.match(P.sheetMarkdown(one).join("\n"), /After this event/);
+  const two = sheet(2);
+  assert.equal(two.txEvents, 2);
+  assert.ok(two.sides.every((s) => s.untouched === "Not changed by this transaction"));
+  const copy = P.sheetMarkdown(two).join("\n");
+  assert.match(copy, /After this transaction/);
+  assert.match(copy, /stand after this transaction\./);
+  assert.doesNotMatch(copy, /(Before|After) this event/);
+  const before = P.wholeTransaction(
+    { ...one, sides: [{ ...one.sides[0], before: { key: "before", label: "Before this event" } }] },
+    2,
+  );
+  assert.equal(before.sides[0].before.label, "Before this transaction");
 });

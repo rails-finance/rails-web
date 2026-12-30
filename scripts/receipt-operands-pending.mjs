@@ -1,20 +1,16 @@
-// The receipts each file had, when check:operands was written, whose formula
-// names an operand with no row (scripts/check-receipt-operands.mjs). A number
-// only falls: ui-jobs 1320 takes them down a family at a time.
+// The receipts whose formula names an operand with no row (scripts/check-receipt-operands.mjs),
+// by file: how many, and why they stay (ui-jobs 1320). A number only falls.
+const MAP = "The map's receipts are left as they are.";
+const BASE = "Base's explorers are paused.";
+const ARBITRUM = "Arbitrum's explorers are paused.";
+
 export const PENDING = {
-  "components/protocol/alchemix/alchemix-flows-note.tsx": 1,
-  "components/protocol/morpho/morpho-sheet.ts": 1,
-  "components/shared/arbitrum-positions-listing.tsx": 3,
-  "components/shared/group-sheet.tsx": 2,
-  "lib/aave-v3/rail-map.ts": 1,
-  "lib/aave-v4/rail-map-third.ts": 1,
-  "lib/aerodrome/provenance.ts": 3,
-  // No new work goes into Balancer but its closing notice, so its number stays.
-  "lib/balancer/provenance.ts": 4,
-  "lib/cow/aave-totals-provenance.ts": 1,
-  "lib/fluid-base/provenance.ts": 1,
-  "lib/morpho/rail-map.ts": 1,
-  "lib/pwn/event-provenance.ts": 7,
-  "lib/shared/flows-timeline-provenance.ts": 7,
-  "lib/wallet/deposit-claim.ts": 2,
+  "components/shared/arbitrum-positions-listing.tsx": { n: 3, why: ARBITRUM },
+  "lib/aave-v3/rail-map.ts": { n: 1, why: MAP },
+  "lib/aave-v4/rail-map-third.ts": { n: 1, why: MAP },
+  "lib/aerodrome/provenance.ts": { n: 3, why: BASE },
+  "lib/balancer/provenance.ts": { n: 4, why: "No new work goes into Balancer but its closing notice." },
+  "lib/fluid-base/provenance.ts": { n: 1, why: BASE },
+  "lib/morpho/rail-map.ts": { n: 1, why: MAP },
+  "lib/wallet/deposit-claim.ts": { n: 2, why: "The wallet page's receipts are written in a pass of their own." },
 };

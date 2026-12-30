@@ -60,8 +60,6 @@ export interface TokenFlowsInput {
   rest?: string;
   /** What `rest` holds, for the sum's words and its receipt. */
   restNote?: string;
-  /** The Totals' word for what came in (`FlowWords.inflow`). */
-  inflow?: string;
   buckets: FlowBucket[];
   open: boolean;
   nowSec: number;
@@ -69,6 +67,8 @@ export interface TokenFlowsInput {
   now: bigint | null;
   /** What the contract has done since the last event, by bucket. */
   pending?: Record<string, bigint>;
+  /** The block `pending` was read at. */
+  readAt?: number;
   /** Why the days since the last event are not known; null where they are. */
   sinceGap: string | null;
   /** Why today alone is not known, where the days before it are. */
@@ -194,6 +194,9 @@ function tokenTimeline(
   const endDay = o.open ? Math.max(today, lastRow.day + 1) : lastRow.day + 1;
   const since = o.open && o.sinceGap ? gapRow(lastRow, today, o.sinceGap, o.symbol) : [];
   const unread = o.open && o.now == null ? (o.sinceGap ?? o.todayGap ?? null) : null;
+  // The lines that stop at the last event read: every one where the page lacks a newer event, else those the
+  // contract moves between events.
+  const short = o.buckets.filter((b) => unread === BEHIND_WHY || b.flow === "movement").map((b) => b.key);
   const held = o.open && !unread ? units(o.now ?? lastHeld) : 0;
   const pending = Object.entries(o.pending ?? {})
     .filter(([, v]) => o.open && v > ZERO)
@@ -212,8 +215,9 @@ function tokenTimeline(
         : held > DUST
           ? [{ side: "collateral", symbol: o.symbol, amount: held, usd: held * G }]
           : [],
-      ...(pending.length ? { pending } : {}),
+      ...(pending.length ? { pending, pendingFrom: { block: o.readAt } } : {}),
     },
+    ...(unread && short.length > 0 ? { sinceUnread: { why: unread, keys: short } } : {}),
     todayPrices: { [A]: G },
     dailyPrices: { [A]: days },
     seriesCarry: true,
@@ -223,7 +227,6 @@ function tokenTimeline(
     words: {
       nouns: o.nouns,
       held: "Held",
-      ...(o.inflow ? { inflow: o.inflow } : {}),
       ...(o.rest
         ? {
             restBySide: { collateral: o.rest },

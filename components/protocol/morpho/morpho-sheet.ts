@@ -172,11 +172,25 @@ const lltvAtBlockProv = (coords: MorphoCoords, lltv: number): Provenance => ({
 
 /** The supply once the previous event had run: before this one less the
  *  move between. */
-const supplyLastProv = (sym: string): Provenance => ({
+const supplyLastProv = (sym: string, before: string, gap: string | undefined): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${sym} supplied at the last event. The position's supply once its previous event had run: the supply just before this event less what it earned between the two, which is the previous row's supply after.`,
   formula: "supply before − move since the previous event",
+  inputs: [
+    {
+      label: "supply before",
+      value: `${fmtMorphoAmount(before)} ${sym}`,
+      kind: "chain",
+      note: "row, before the event",
+    },
+    {
+      label: "move since the previous event",
+      value: `${gap ? fmtMorphoAmount(gap) : "0"} ${sym}`,
+      kind: "chain-derived",
+      note: "what it earned between the two",
+    },
+  ],
 });
 
 export interface MorphoSheetArgs {
@@ -614,7 +628,7 @@ function suppliedSide(ctx: MorphoContext, coords: MorphoCoords, label: string, a
       carry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: amount(fmtMorphoAmount(last), supplyLastProv(sym), last),
+        amount: amount(fmtMorphoAmount(last), supplyLastProv(sym, before, gap), last),
         tip: fillText(MORPHO_WORDS.tip_supply_last, { symbol: sym }),
       });
       if (gap)

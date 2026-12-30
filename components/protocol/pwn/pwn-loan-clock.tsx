@@ -59,6 +59,8 @@ export function PwnDeadlinePassedRow({
   deadline,
   extended,
   dueKind,
+  createdAt,
+  duration,
   loanId,
   version,
   owed,
@@ -71,6 +73,9 @@ export function PwnDeadlinePassedRow({
   /** The deadline is an extension's, not the terms'. */
   extended: boolean;
   dueKind: "expiration" | "duration" | null;
+  /** What the terms' deadline is worked from (`DueOf`). */
+  createdAt: number | null | undefined;
+  duration: string | null;
   loanId: string;
   version: string | null;
   owed: Owed;
@@ -80,7 +85,7 @@ export function PwnDeadlinePassedRow({
 }) {
   const clock = useMountedNow();
   const now = at ?? clock;
-  const prov = extended ? extendedDeadlineProv({ loanId, version }) : bookDueProv(dueKind);
+  const prov = extended ? extendedDeadlineProv({ loanId, version }) : bookDueProv(dueKind, { createdAt, duration });
   // The head slot hands this row the live tip's pulsing dot; a defaulted loan
   // is not live, so the row declines it.
   return (

@@ -58,8 +58,16 @@ const said = (ctx, state) =>
   sparkEventProse({ ctx, state: sparkEventState(ctx, WETH, state, undefined) }).L4.map((s) => s.sentence_id);
 const ctx = (eventType, more = {}) => ({ eventType, reserveSymbol: "WETH", assetsDelta: "-1.5", ...more });
 const gateway = ctx("transfer_out", { counterparty: GATEWAY });
+const row = (id, eventType, reserveSymbol) => ({ id, context: { data: { eventType, reserveSymbol } } });
+const beside = (eventType, siblings, more = {}) =>
+  sparkEventProse({ ctx: ctx(eventType, more), id: "me", owner: "0xa", siblings }).L4.map((s) => s.text);
+const mine = row("me", "supply", "WETH");
 process.stdout.write(
   JSON.stringify({
+    alone: beside("supply", [mine]),
+    besideBorrow: beside("supply", [mine, row("b", "borrow", "USDS"), row("t", "transfer_in", "DAI")]),
+    byOther: beside("supply", [mine, row("b", "borrow", "USDS")], { poolCaller: "0xb", txFrom: "0xb" }),
+    withdrawn: beside("withdraw", [row("r", "repay", "USDS"), row("me", "withdraw", "WETH")]),
     withdraw: said(ctx("withdraw", { supplyAfter: "0" }), read("0", "0")),
     gateway: said(gateway, read("0", "0")),
     transfer: said(ctx("transfer_out"), read("0", "0")),

@@ -143,6 +143,7 @@ export function AlchemixEventCard({
       chainId: ctx.chainId as AlchemixCoords["chainId"],
       lineKey: ctx.lineKey,
       tokenId: ctx.tokenId ?? "",
+      event: ctx.eventType,
       emitter: ctx.emitter,
       txHash: leg.txHash,
       blockNumber: leg.blockNumber,

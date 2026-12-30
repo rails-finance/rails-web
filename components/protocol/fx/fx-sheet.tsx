@@ -21,6 +21,7 @@
 // page's read of the pool's events instead. The sheet is null until it
 // lands, and undefined where the row has no balance to state (the cells stand).
 
+import { wholeBlock } from "@/components/shared/whole-block";
 import { useContext } from "react";
 import { SheetCollectContext } from "@/components/shared/group-sheet";
 import { useFxSocializedReads } from "@/lib/fx/socialized-reads";
@@ -110,6 +111,7 @@ const TIPS = {
 };
 
 const UNREAD = "Not read on this page";
+const BLOCK_EVENTS = "This block’s events";
 const NO_PRICE = "No price read at this block";
 const DUST_COLL = 1e-6;
 const DUST_DEBT = 0.005;
@@ -211,6 +213,8 @@ export interface FxSheetArgs {
   normalizedSymbol: string;
   /** Rebalance rows: how many rebalance rows of this position share the block. */
   blockPeers?: number;
+  /** How many of the position's events that move a balance share the block. */
+  blockEvents?: number;
   /** The card is open: the read starts. */
   active: boolean;
   /** What the position held at the event before this one; absent on its first. */
@@ -277,7 +281,15 @@ export function useFxSheet(args: FxSheetArgs): EventSheet | null | undefined {
 /** The sheet from a row's read: null while it is on its way, undefined where
  *  the row states no figures. */
 export function fxSheet(
-  { ctx, txHash, blockNumber, normalizedSymbol, blockPeers, before: prior }: Omit<FxSheetArgs, "active">,
+  {
+    ctx,
+    txHash,
+    blockNumber,
+    normalizedSymbol,
+    blockPeers,
+    blockEvents = 1,
+    before: prior,
+  }: Omit<FxSheetArgs, "active">,
   { value: state, settled }: FxHeldRead,
 ): EventSheet | null | undefined {
   if (ctx.eventType === "transfer") return undefined;
@@ -340,8 +352,11 @@ export function fxSheet(
   const debtMove = debtAfter - debtBefore;
   const opCollDelta = Number(ctx.collDelta ?? "0") || 0;
   const opDebtDelta = Number(ctx.debtDelta ?? "0") || 0;
-  const collWord =
-    kind === "operate"
+  // Events of different kinds share the block, whose change the rows state.
+  const mixed = blockEvents > 1 && !(ctx.eventType === "tickRebalance" && blockPeers === blockEvents);
+  const collWord = mixed
+    ? BLOCK_EVENTS
+    : kind === "operate"
       ? opened
         ? "Deposit"
         : opCollDelta === 0
@@ -354,8 +369,9 @@ export function fxSheet(
         : kind === "redemption"
           ? `Taken by the redemption${peers}`
           : `Taken by the rebalance${peers}`;
-  const debtWord =
-    kind === "operate"
+  const debtWord = mixed
+    ? BLOCK_EVENTS
+    : kind === "operate"
       ? opDebtDelta >= 0
         ? "Borrow"
         : "Repay"
@@ -870,7 +886,7 @@ export function fxSheet(
     { panel: "risk", rows: risk },
     { panel: "limits", rows: limits, breakdown: params },
   ];
-  return {
+  const sheet: EventSheet = {
     sides: [collSide, debtSide],
     // The figures are the block's: two of a group's rebalances in one block
     // state one change.
@@ -878,4 +894,5 @@ export function fxSheet(
     panels,
     ...(legsNote ? { note: legsNote } : {}),
   };
+  return blockNumber != null ? wholeBlock(sheet, blockNumber, blockEvents) : sheet;
 }

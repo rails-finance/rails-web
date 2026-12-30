@@ -86,7 +86,7 @@ export function pwnFlowBuckets(): FlowBucket[] {
       hatch: "forward",
       link: "pwn-default",
     },
-    { key: PWN.principal, label: "Principal", event: "Loan created", side: "debt", dir: "in" },
+    { key: PWN.principal, label: "Principal", event: "Loan created", side: "debt", dir: "in", totalWord: "borrowed" },
     // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md).
     { key: PWN.interest, label: "Interest", event: "", flow: "interest", side: "debt", dir: "in", hatch: "dashes" },
     { key: PWN.repaid, label: "Repaid", event: "Repayment", side: "debt", dir: "out" },
@@ -431,7 +431,10 @@ export function pwnFlowTimeline(rp: PwnFlowReplay | null, o: PwnFlowOptions): Fl
       debtUsd: nowDebt * G.debt,
       assets,
       ...(rp.pendingInterest > DUST
-        ? { pending: [{ bucket: PWN.interest, symbol: ds, usd: rp.pendingInterest * G.debt }] }
+        ? {
+            pending: [{ bucket: PWN.interest, symbol: ds, usd: rp.pendingInterest * G.debt }],
+            pendingFrom: { how: "worked out from the loan's terms" },
+          }
         : {}),
     },
     todayPrices: { [COLL]: G.collateral, [DEBT]: G.debt * growth(rp, last.debtRaw, o.now) },

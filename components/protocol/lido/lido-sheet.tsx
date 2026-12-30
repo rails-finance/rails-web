@@ -7,6 +7,7 @@
 import {
   SHEET_NO_USD,
   SHEET_WORDS,
+  wholeTransaction,
   type EventSheet,
   type SheetRow,
   type SheetStat,
@@ -137,31 +138,34 @@ export function lidoSheet({
       : []),
   ];
 
-  return {
-    sides: [
-      {
-        side: "collateral",
-        name: SHEET.side,
-        icons: [token.symbol],
-        iconAddresses: { [token.symbol]: token.address },
-        carry,
-        before:
-          before?.eth != null && before.shares > BigInt(0)
-            ? inEth("before", SHEET_WORDS.before, before.eth, at("before", before, row), SHEET.tips.before)
-            : undefined,
-        rows,
-        total: SHEET_NO_USD,
-        totalAmount: {
-          text: amountOf(after.eth.toString()),
-          ...ETH,
-          info: at("after", after, row),
-          value: weiExact(after.eth.toString()),
+  return wholeTransaction(
+    {
+      sides: [
+        {
+          side: "collateral",
+          name: SHEET.side,
+          icons: [token.symbol],
+          iconAddresses: { [token.symbol]: token.address },
+          carry,
+          before:
+            before?.eth != null && before.shares > BigInt(0)
+              ? inEth("before", SHEET_WORDS.before, before.eth, at("before", before, row), SHEET.tips.before)
+              : undefined,
+          rows,
+          total: SHEET_NO_USD,
+          totalAmount: {
+            text: amountOf(after.eth.toString()),
+            ...ETH,
+            info: at("after", after, row),
+            value: weiExact(after.eth.toString()),
+          },
+          totalTip: SHEET.tips.total,
         },
-        totalTip: SHEET.tips.total,
-      },
-    ],
-    panels: [{ panel: "to-date", name: SHEET.shares, rows: stats }],
-    // The stake is a transaction's, which may hold a wrap's two legs.
-    ...(stake.inTx > 1 ? { tx: row.txHash } : {}),
-  };
+      ],
+      panels: [{ panel: "to-date", name: SHEET.shares, rows: stats }],
+      // The stake is a transaction's, which may hold a wrap's two legs.
+      ...(stake.inTx > 1 ? { tx: row.txHash } : {}),
+    },
+    stake.inTx,
+  );
 }

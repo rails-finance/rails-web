@@ -147,6 +147,11 @@ export interface SheetSide {
   /** The page does not hold every event before this one, so `repaid` may miss
    *  some. */
   repaidShort?: boolean;
+  /** The block this side's figures share with another of the position's
+   *  events. `whole`: they are the block's, before it and after it, where the
+   *  event's log states no balance; else the event's own. `rowsOwn`: its rows
+   *  are the event's logs all the same. */
+  ofBlock?: { block: string; whole: boolean; rowsOwn?: boolean };
   /** The side's total after the event, in dollars; `none` names why there is
    *  none (`SHEET_NO_USD` where the family states no dollar). */
   total: SheetFigure | { none: string };
@@ -242,6 +247,12 @@ export interface EventSheet {
   tx?: string;
   /** What `tx` names, where it is not a transaction. */
   txIs?: "block";
+  /** The account's events in the transaction the figures are for, where they
+   *  are more than one (`wholeTransaction`). */
+  txEvents?: number;
+  /** Risk and Limits stand after the event's block, which holds more than one
+   *  of the position's events. */
+  levelsOf?: "block";
   panels: SheetPanel[];
   /** Lines under Risk and Limits (the gas compensation escrow). */
   footnotes?: SheetFootnote[];
@@ -269,6 +280,38 @@ export const SHEET_WORDS = {
   before: "Before this event",
   after: "After this event",
 };
+
+/** The same names over figures read around a transaction that holds more than
+ *  one of the account's events. */
+export const TX_SHEET_WORDS = {
+  before: "Before this transaction",
+  after: "After this transaction",
+  untouched: "Not changed by this transaction",
+};
+
+/** The same names over figures read around a block that holds more than one of
+ *  the position's events. */
+export const BLOCK_SHEET_WORDS = {
+  before: "Before this block",
+  after: "After this block",
+  untouched: "Not changed in this block",
+};
+
+/** A sheet whose figures are its whole transaction's, named so where `events`
+ *  (the account's in it) are more than one. */
+export function wholeTransaction(sheet: EventSheet, events: number | undefined): EventSheet {
+  if (events == null || events < 2) return sheet;
+  return {
+    ...sheet,
+    txEvents: events,
+    sides: sheet.sides.map((s) => ({
+      ...s,
+      ...(s.before?.label === SHEET_WORDS.before ? { before: { ...s.before, label: TX_SHEET_WORDS.before } } : {}),
+      after: s.after ?? TX_SHEET_WORDS.after,
+      untouched: s.untouched ?? TX_SHEET_WORDS.untouched,
+    })),
+  };
+}
 
 /** The total line's USD cell on a family whose page carries no dollar
  *  (Morpho, Fluid): its total states the amount in the asset column. */
@@ -357,10 +400,11 @@ const WORDS = {
   untouched: "Not changed by this event",
   after: SHEET_WORDS.after,
   // The headings' read-mores (decision 0038), the same on every family.
-  tipCollateral: "The position's collateral: what this event moved, then the total it stands at after.",
-  tipDebt: "The position's debt: what this event moved, then the total it stands at after, interest included.",
-  tipRisk: "How far the position stands from liquidation after this event.",
-  tipLimits: "The protocol's limits on the position and the room left inside them after this event.",
+  tipCollateral: (it: string) => `The position's collateral: what this ${it} moved, then the total it stands at after.`,
+  tipDebt: (it: string) =>
+    `The position's debt: what this ${it} moved, then the total it stands at after, interest included.`,
+  tipRisk: (it: string) => `How far the position stands from liquidation after this ${it}.`,
+  tipLimits: (it: string) => `The protocol's limits on the position and the room left inside them after this ${it}.`,
   repaid: (n: number) => `${n} repaid ${n === 1 ? "asset" : "assets"}`,
   atLeast: (words: string) => `At least ${words}`,
   short: "Part of the history before this event is not loaded, so there may be others.",
@@ -531,10 +575,14 @@ function SidePanel({
   breakdown,
   col,
   end,
+  it,
 }: {
   s: SheetSide;
   breakdown: boolean;
   col: SheetCol;
+  /** What the figures are for: the event, its whole transaction or its whole
+   *  block. */
+  it: string;
   /** At the heading's right end. */
   end?: ReactNode;
 }) {
@@ -563,7 +611,7 @@ function SidePanel({
         <h3 className={`text-sm font-semibold ${INK.heading}`}>
           <HeadingTip
             text={name}
-            tip={s.name ? s.tip : s.side === "collateral" ? WORDS.tipCollateral : WORDS.tipDebt}
+            tip={s.name ? s.tip : (s.side === "collateral" ? WORDS.tipCollateral : WORDS.tipDebt)(it)}
           />
         </h3>
         {s.icons.length > 0 && (
@@ -734,7 +782,7 @@ function StatRows({ rows, muted, name }: { rows: SheetStat[]; muted?: boolean; n
   );
 }
 
-function StatPanel({ p, breakdown }: { p: SheetPanel; breakdown: boolean }) {
+function StatPanel({ p, breakdown, it }: { p: SheetPanel; breakdown: boolean; it: string }) {
   const name = p.name ?? (p.panel === "risk" ? WORDS.risk : WORDS.limits);
   return (
     <section
@@ -743,7 +791,7 @@ function StatPanel({ p, breakdown }: { p: SheetPanel; breakdown: boolean }) {
       aria-label={name}
     >
       <h3 className={`mb-1 text-sm font-semibold ${INK.heading}`}>
-        <HeadingTip text={name} tip={p.tip ?? (p.panel === "risk" ? WORDS.tipRisk : WORDS.tipLimits)} />
+        <HeadingTip text={name} tip={p.tip ?? (p.panel === "risk" ? WORDS.tipRisk : WORDS.tipLimits)(it)} />
       </h3>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
         <StatRows rows={p.rows} name={name} />
@@ -930,6 +978,7 @@ export function EventSheetView({
         )}
       </div>
     );
+  const it = sheet.txEvents ? "transaction" : "event";
   return (
     <div
       className="px-5 py-2"
@@ -953,13 +1002,20 @@ export function EventSheetView({
       </div>
       <div className="@container flex flex-col gap-2.5">
         {sides.map((s, i) => (
-          <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} end={part && i === 0 ? columnSwitch : null} />
+          <SidePanel
+            key={s.id ?? s.side}
+            s={s}
+            breakdown={on}
+            col={col}
+            it={s.ofBlock?.whole ? "block" : it}
+            end={part && i === 0 ? columnSwitch : null}
+          />
         ))}
         {panels.length > 0 && (
           // A lone panel takes the sheet's width, as its sides do.
           <div className={`grid grid-cols-1 gap-2.5${panels.length > 1 ? " @md:grid-cols-2" : ""}`}>
             {panels.map((p) => (
-              <StatPanel key={p.panel} p={p} breakdown={on} />
+              <StatPanel key={p.panel} p={p} breakdown={on} it={sheet.levelsOf ?? it} />
             ))}
           </div>
         )}

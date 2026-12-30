@@ -30,7 +30,16 @@ const eth = (wei: bigint) => weiNumber(wei.toString());
 
 const side = "collateral" as const;
 const BUCKETS: Record<"opening" | "staked" | "received" | "queued" | "sent", FlowBucket> = {
-  opening: { key: "opening", label: FLOWS.opening, event: "", flow: "movement", side, dir: "in", hatch: "rings" },
+  opening: {
+    key: "opening",
+    label: FLOWS.opening,
+    event: "",
+    flow: "movement",
+    side,
+    dir: "in",
+    hatch: "rings",
+    totalWord: "held at the start",
+  },
   staked: { key: "staked", label: FLOWS.staked, event: "Staked", side, dir: "in" },
   received: { key: "received", label: FLOWS.received, event: "Received", side, dir: "in", hatch: "grid" },
   queued: { key: "queued", label: FLOWS.queued, event: "Withdrawal request", side, dir: "out", hatch: "reverse" },
@@ -219,7 +228,6 @@ export function lidoFlowTimeline(o: LidoFlowInput, only?: ReadonlySet<string>): 
       restNote: { collateral: "what oracle reports added to the shares held, through the share rate" },
       basis: { collateral: FLOWS.basis },
       heldBasis: { collateral: FLOWS.heldBasis },
-      inflow: "Staked",
       throughput: "each at the share rate by its block",
       throughputFormula: "Σ shares × share rate",
       linePrices: "in ETH, at the share rate last read by each day",

@@ -250,7 +250,6 @@ function depositTimeline(
       pending.push({ bucket: D.pethIn, symbol: PETH.symbol, usd: units(n.bcSinceTouch) * G.debt });
   }
   // The first side's total adds the yield paid in to what was deposited.
-  const earned = days.some((x) => (x.cum[D.yieldIn] ?? 0) > 0) || (n?.pendingStable ?? ZERO) > ZERO;
   const unread = o.open && !n;
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = unread
     ? [
@@ -274,7 +273,7 @@ function depositTimeline(
       collateralUsd: heldA * G.collateral,
       debtUsd: heldB * G.debt,
       assets,
-      ...(pending.length ? { pending } : {}),
+      ...(pending.length ? { pending, pendingFrom: { block: n?.block } } : {}),
     },
     ...(unread ? { sinceUnread: { why: DEPOSIT_UNREAD_WHY, keys: [D.burned, D.yieldIn, D.pethIn] } } : {}),
     todayPrices: { [A]: G.collateral, [B]: G.debt },
@@ -285,7 +284,6 @@ function depositTimeline(
     addresses: { [s]: d.contracts.markets[market].stable, [PETH.symbol]: d.contracts.tokens.peth },
     words: {
       nouns: { position: "deposit", first: "balance", second: "collateral waiting to be claimed" },
-      ...(earned ? { inflow: "Deposited and earned" } : {}),
       held: "Held",
       restBySide: {
         collateral: "Burned since the last deposit, withdrawal or claim",
@@ -420,6 +418,7 @@ function loanBuckets(): FlowBucket[] {
 
 /** The chain's read of a loan, as the page passes it. */
 export interface LoanChainNow {
+  blockNumber?: number;
   collRaw: string;
   sharesRaw: string;
   debtRaw: string;
@@ -561,7 +560,10 @@ export function loanFlows(
       debtUsd: heldB * G,
       assets,
       ...(accrued > ZERO
-        ? { pending: [{ bucket: L.fees, symbol: POLARIS_WETH.symbol, usd: units(accrued) * G }] }
+        ? {
+            pending: [{ bucket: L.fees, symbol: POLARIS_WETH.symbol, usd: units(accrued) * G }],
+            pendingFrom: { block: o.chain?.blockNumber },
+          }
         : {}),
     },
     todayPrices: { [A]: floorNow * G, [B]: G },

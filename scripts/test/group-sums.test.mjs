@@ -124,6 +124,15 @@ for (const [family, [count, mixed, headed, accruals, walked]] of Object.entries(
     assert.deepEqual([both, headers, interest, walks], [mixed, headed, accruals, walked]);
   });
 
+/** The families whose saved sheets draw dollars, some at a made-up $1. */
+const PRICED = ["makerdao", "compoundV3", "compoundV2", "moonwell", "dolomite", "llamalend", "fx", "alchemix"];
+for (const family of [...PRICED, "aaveV3", "sparkLend"])
+  test(`${family}: every dollar figure's receipt opens on a sentence`, () => {
+    const { said, without } = made.dollars[family];
+    assert.ok(said > 20, `${said} read`);
+    assert.deepEqual(without, []);
+  });
+
 test("f(x): every card's last event and what the pool moved since lead to the balance before it", () => {
   assert.ok(fxCards.length > 400, `${fxCards.length} sides read`);
   for (const { position, block, side, carry, before } of fxCards) {
@@ -218,6 +227,54 @@ test("Alchemix: two redemptions in one block count once, on one line that names 
 
 test("Alchemix: two deposits in a position's first block both count", () => {
   assert.deepEqual(made.firstBlock[0], ["Deposits 42"]);
+});
+
+test("a sheet that is its whole block's names the block, on its lines, tips and receipts", () => {
+  const names = ["After this block", "Not changed in this block"];
+  const { alchemix, alone, firstBlock } = made.blockWords;
+  for (const [of, before] of [
+    [alchemix, "Before this block"],
+    [firstBlock, null],
+    [made.aave.blockWords, null],
+  ]) {
+    assert.deepEqual(of.sides, [
+      [before, ...names],
+      [before, ...names],
+    ]);
+    assert.equal(of.levels, "block");
+  }
+  assert.deepEqual([...alchemix.event, ...made.aave.blockWords.event], []);
+  // A sentence written for the block's end stands where a swap would say "once this block was done".
+  assert.ok(alchemix.block.includes("The debt on the position at the end of this block."));
+  for (const x of [alchemix, firstBlock, made.aave.blockWords])
+    assert.deepEqual(
+      x.block.filter((t) => /once this block/.test(t)),
+      [],
+    );
+  // The deposit's row is its own log's, and says so.
+  assert.deepEqual(
+    firstBlock.event.filter((t) => !/ log/.test(t)),
+    [],
+  );
+  assert.ok(firstBlock.event.length > 0);
+  // An event alone in its block keeps its words.
+  assert.deepEqual(alone.sides, [
+    ["Before this event", null, null],
+    ["Before this event", null, null],
+  ]);
+  assert.equal(alone.levels, null);
+  assert.ok(alone.event.includes("The debt on the position once this event was done."));
+});
+
+test("each note a whole block's sheet can hold about the time after an event has its sentence for the block", async () => {
+  const { FX_EVENT_NOTES } = await import("../../lib/fx/receipt-notes.ts");
+  const { ALCHEMIX_EVENT_NOTES } = await import("../../lib/alchemix/receipt-notes.ts");
+  const { balanceNote } = await import("../../lib/shared/event-notes.ts");
+  const notes = [FX_EVENT_NOTES, ALCHEMIX_EVENT_NOTES].flatMap((n) => Object.values(n));
+  for (const side of ["supply", "debt"]) notes.push(balanceNote(side, "after", "transaction"));
+  const done = notes.filter((n) => /once this (event|transaction)/.test(n.says));
+  assert.ok(done.length >= 9);
+  for (const n of done) assert.match(n.ofBlock ?? "", /at the end of this block/, n.says);
 });
 
 test("Aave V3: a read of a block with other transactions keeps its net", () => {

@@ -14,6 +14,7 @@
 // borrowed; the weighted max LTV, the liquidation threshold and the eMode
 // category as parameters.
 
+import { wholeBlock } from "@/components/shared/whole-block";
 import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { allDigits } from "@/lib/shared/leg-rows";
 import { fallText } from "@/lib/shared/price-fall";
@@ -30,6 +31,7 @@ import {
   type SheetStat,
   debtUnseen,
   restsOnUnseen,
+  wholeTransaction,
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
@@ -126,8 +128,8 @@ const TIPS = {
     `The ${sym} ${side === "collateral" ? "supplied" : "owed"} after this transaction, as the event's row states it, at the oracle's ${sym} price at this block.`,
   rowTotal:
     "The side's total in dollars needs the position read at this block, which this row does not make: it states the reserve it moved.",
-  repaid: "The assets this position once borrowed and owes none of after this event.",
-  gone: "The assets this position once supplied and holds none of after this event.",
+  repaid: "The assets this position once borrowed and owes none of after this transaction.",
+  gone: "The assets this position once supplied and holds none of after this transaction.",
   total: (side: FlowSide) =>
     `The ${side === "collateral" ? "collateral" : "debt"}'s total in dollars after this transaction, read from the Pool at the oracle's prices at this block; where the side holds one reserve, its amount beside the dollars.`,
   health:
@@ -509,7 +511,7 @@ function sheetSide(
           ? { text: state.sources.market ? WORDS.no_price : WORDS.price_unread }
           : cellOf(
               amountsUsd(
-                `The ${sym} ${side === "debt" ? "owed" : "supplied"} after this event, in USD`,
+                `The ${sym} ${side === "debt" ? "owed" : "supplied"} after this transaction, in USD`,
                 [pricedOf(state, r, sym, Number(after))],
                 {
                   amountNote: `the ${side === "debt" ? "debt" : "supplied balance"} after the transaction, read from the Pool`,
@@ -714,13 +716,9 @@ export function aaveFamilySheet({
   const acc = state.account;
   const prevAcc = fresh ? prev!.account : null;
   // The read is the block's, which here holds more than this transaction.
-  if (balancesOnly) return { sides, tx: String(state.block), txIs: "block", panels: [] };
+  if (balancesOnly) return wholeBlock({ sides, tx: String(state.block), txIs: "block", panels: [] }, state.block, 2);
   if (!acc)
-    return {
-      sides,
-      tx,
-      panels: accountUnread(onDebt({ none: WORDS.unread })),
-    };
+    return wholeTransaction({ sides, tx, panels: accountUnread(onDebt({ none: WORDS.unread })) }, events.length);
   const a = acc.after;
   const hf = a.healthFactor != null ? wadToNumber(a.healthFactor) : null;
   const hfPrev = prevAcc?.after.healthFactor != null ? wadToNumber(prevAcc.after.healthFactor) : null;
@@ -895,14 +893,17 @@ export function aaveFamilySheet({
           : []),
       ]
     : [];
-  return {
-    sides,
-    tx,
-    panels: [
-      { panel: "risk", rows: risk, caption: drop != null && !unseen ? WORDS.fall_caption : undefined },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+  return wholeTransaction(
+    {
+      sides,
+      tx,
+      panels: [
+        { panel: "risk", rows: risk, caption: drop != null && !unseen ? WORDS.fall_caption : undefined },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    },
+    events.length,
+  );
 }
 
 /** One balance a row with no position read states: the reserve, the row's

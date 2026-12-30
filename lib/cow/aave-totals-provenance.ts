@@ -5,7 +5,7 @@
 // listing, where every row carries its own receipt. Surplus is cited to
 // docs.cow.fi Definitions and CoW Explorer's "Order surplus"; fees to docs.cow.fi Fees.
 
-import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ReceiptNote } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
 import { COW_TERMS } from "@/lib/cow/terms";
 import { COW_CHAIN_ID } from "@/lib/cow/trade";
@@ -24,6 +24,7 @@ import {
   type CowAaveTotals,
   type CowSurplusShape,
 } from "@/lib/cow/aave-totals";
+import { COW_AAVE_TOTAL_NOTES, COW_SURPLUS_NOTES } from "@/lib/cow/receipt-notes";
 
 const SURPLUS_DOCS: ProvInput[] = [
   {
@@ -108,6 +109,21 @@ const unpricedLeaf = (t: CowAaveTotals, label = "trades with no price, left out"
 const flashSentence = (t: CowAaveTotals) =>
   t.counts.flashPremiumRead > 0 ? ` The flash-loan fee the swaps paid to the lending pool is in neither figure.` : "";
 
+/** Each shape's words: every trade's together, one trade's in dollars, and in its token. */
+const SHAPE_NOTES: Record<CowSurplusShape, Record<"all" | "usd" | "token", ReceiptNote>> = {
+  received: {
+    all: COW_AAVE_TOTAL_NOTES.received,
+    usd: COW_SURPLUS_NOTES.receivedUsd,
+    token: COW_SURPLUS_NOTES.received,
+  },
+  returned: {
+    all: COW_AAVE_TOTAL_NOTES.returned,
+    usd: COW_SURPLUS_NOTES.returnedUsd,
+    token: COW_SURPLUS_NOTES.returned,
+  },
+  paidLess: { all: COW_AAVE_TOTAL_NOTES.unspent, usd: COW_SURPLUS_NOTES.unspentUsd, token: COW_SURPLUS_NOTES.unspent },
+};
+
 /** The surplus figure, or one of its three shapes. */
 export function cowSurplusTotalProv(t: CowAaveTotals, shape?: CowSurplusShape, listingText?: string): Provenance {
   const fam = COW_AAVE_FAMILY_NAME[t.family];
@@ -123,6 +139,7 @@ export function cowSurplusTotalProv(t: CowAaveTotals, shape?: CowSurplusShape, l
   return {
     kind: "derived",
     pclass: "indexed",
+    words: shape ? SHAPE_NOTES[shape].all : COW_AAVE_TOTAL_NOTES.surplus,
     summary: `${what}${scope}, across the ${countText(n)} priced ${COW_TERMS.name} trades behind ${fam} position swaps on Ethereum. Each is in US dollars at ${priceWords(t.family)}, and they are added up.${shape ? "" : flashSentence(t)}`,
     rule: "each priced trade's surplus, in its token, times that token's price at the trade's block, added up",
     inputs: [
@@ -150,6 +167,7 @@ export function cowFeesTotalProv(t: CowAaveTotals): Provenance {
   return {
     kind: "derived",
     pclass: "indexed",
+    words: COW_AAVE_TOTAL_NOTES.fees,
     summary: `The fees in the swaps' prices — what each of ${countText(t.fees.trades)} priced ${COW_TERMS.name} trades behind ${fam} position swaps on Ethereum gave up against its settlement's clearing price, in US dollars at ${priceWords(t.family)}, added up. ${COW_TERMS.name} charges fees in the price, in the surplus token. The gap holds the network cost as well as protocol and partner fees; Rails does not split them.${none}${flashSentence(t)}`,
     rule: "each priced trade's fee gap, in its token, times that token's price at the trade's block, added up",
     inputs: [...tradeRows(t.fees.trades, t.fees), priceLeaf(t), ...unpricedLeaf(t), FEES_DOCS],
@@ -167,6 +185,7 @@ export function cowMedianFeeProv(t: CowAaveTotals): Provenance {
   return {
     kind: "derived",
     pclass: "indexed",
+    words: COW_AAVE_TOTAL_NOTES.medianFee,
     summary: `The median fee — the middle of the ${countText(t.fees.trades)} priced trades' fees, each in basis points (0.01%) of the trade's amount at its settlement's clearing price.`,
     rule: "each trade's fee gap over its amount at the clearing price, in basis points, sorted: the middle one, or the mean of the middle two",
     inputs: [...tradeRows(t.fees.trades, t.fees, "trades counted"), FEES_DOCS],
@@ -184,6 +203,7 @@ export function cowPricedProv(t: CowAaveTotals): Provenance {
   return {
     kind: "derived",
     pclass: "indexed",
+    words: COW_AAVE_TOTAL_NOTES.priced,
     summary: `The trades priced — the ${COW_TERMS.name} trades whose surplus token has an Aave price at the trade's block, or within ${countText(t.freshnessBlocks)} blocks before it. An aToken takes its reserve's price and ETH takes WETH's. ${priceRuleSentence(t)}`,
     inputs: [
       { label: "trades", value: countText(t.counts.trades), kind: "chain", pclass: "input" },
@@ -218,6 +238,12 @@ export function cowSwapUsdProv(family: CowAaveFamily, s: CowAaveSwap, figure: "s
   return {
     kind: "derived",
     pclass: "oracle",
+    words:
+      figure === "surplus"
+        ? SHAPE_NOTES[t.shape].usd
+        : t.feeGap.startsWith("-")
+          ? COW_SURPLUS_NOTES.feeAboveClearing
+          : COW_SURPLUS_NOTES.feeUsd,
     summary: `${label}, in US dollars — ${amount} ${sym} from this ${swapKindText(s.kind).toLowerCase()}'s ${COW_TERMS.name} trade, times ${priceWords(family)}${
       earlier
         ? `. No price was written at that block, so it is the newest before it, at block ${t.price.block.toLocaleString("en-US")}, ${(s.block - t.price.block).toLocaleString("en-US")} blocks earlier`
@@ -226,7 +252,7 @@ export function cowSwapUsdProv(family: CowAaveFamily, s: CowAaveSwap, figure: "s
     formula: figure === "surplus" ? "surplus × price" : "fee gap × price",
     inputs: [
       {
-        label: `${figure === "surplus" ? "surplus" : "fee gap"}, in ${sym}`,
+        label: figure === "surplus" ? `surplus, in ${sym}` : `fee gap, in ${sym}`,
         value: amount,
         kind: "chain",
         pclass: "input",
@@ -270,6 +296,12 @@ export function cowSwapTokenProv(s: CowAaveSwap, figure: "surplus" | "fees"): Pr
   return {
     kind: "chain-derived",
     pclass: "input",
+    words:
+      figure === "surplus"
+        ? SHAPE_NOTES[t.shape].token
+        : t.feeGap.startsWith("-")
+          ? COW_SURPLUS_NOTES.feeAboveClearing
+          : COW_SURPLUS_NOTES.fee,
     summary: `${what} — ${inUnit(figure === "surplus" ? t.surplus : t.feeGap, t.token)}, worked from ${from}. This list holds the result, not those amounts; they are in the settlement transaction's input and its Trade log${
       figure === "fees" && t.feeGap.startsWith("-")
         ? ". A gap below zero is no fee: the trade executed above the clearing price"
@@ -288,6 +320,7 @@ export function cowSwapBpProv(s: CowAaveSwap): Provenance | null {
   return {
     kind: "derived",
     pclass: "input",
+    words: t.feeGap.startsWith("-") ? COW_SURPLUS_NOTES.feeAboveClearing : COW_SURPLUS_NOTES.feeShare,
     summary: `Fees in the trade's price — what this trade gave up against its settlement's clearing price, in basis points (0.01%) of its amount at that price. The gap holds the network cost as well as protocol and partner fees; Rails does not split them.`,
     formula: "fee gap ÷ trade at the clearing price × 10,000, cut to 3 decimals",
     inputs: [

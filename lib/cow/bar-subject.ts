@@ -11,6 +11,7 @@ import { COW_AAVE_FAMILY_NAME, swapKindText, type CowAaveFamily } from "@/lib/co
 import { GPV2_SETTLEMENT } from "@/lib/cow/trade";
 import { COW_TERMS } from "@/lib/cow/terms";
 import type { CowTrade } from "@/lib/cow/types";
+import { COW_TRADE_NOTES } from "@/lib/cow/receipt-notes";
 
 /** The Aave family a trade served, or null for a plain trade. */
 export function cowTradeAaveFamily(t: CowTrade): CowAaveFamily | null {
@@ -35,6 +36,7 @@ export function cowAaveSubjectProv(t: CowTrade, family: CowAaveFamily): Provenan
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: t.aave ? COW_TRADE_NOTES.aaveSwap : COW_TRADE_NOTES.aaveAdapter,
     summary: t.aave
       ? `${name} — this trade served a ${swapKindText(t.aave.kind).toLowerCase()} on ${name}: Rails paired its Trade log with the swap in the same transaction.`
       : `${name} — the owner this Trade log names is a one-order contract Aave V3's adapter made for this wallet: the adapter placed the order.`,

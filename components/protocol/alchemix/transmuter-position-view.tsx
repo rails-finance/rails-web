@@ -46,6 +46,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { isTransmuterEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { TransmuterClaimValue } from "@/lib/sources/chain/alchemix-claim-value";
 import type { AlchemixTransmuterPositionData } from "@/types/api/alchemix";
+import { ALCHEMIX_TRANSMUTER_NOTES } from "@/lib/alchemix/receipt-notes";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -66,6 +67,7 @@ function claimValueProv(
     pclass: "state",
     source: { block: v.block },
     contract: { name: `${mytSymbol} vault`, address: v.vault },
+    words: ALCHEMIX_TRANSMUTER_NOTES.paidOutWorth,
     summary: `${underlying} the payout was worth — the ${mytSymbol} vault's convertToAssets of the ${mytSymbol} the claim paid out, at the claim's block`,
     via: `convertToAssets(${v.sharesRaw}) @ block ${v.block}: ${v.assetsRaw}`,
     verify: {

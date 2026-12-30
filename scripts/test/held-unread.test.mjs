@@ -11,6 +11,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const { buildFlowModel, labelWord, stateAt } = await import("../../lib/shared/flows-timeline.ts");
+const { cameInOf } = await import("../../lib/shared/came-in-words.ts");
 const { spDepositFlows } = await import("../../lib/liquity-v2/sp-flow-timelines.ts");
 const { depositLifetime, depositNow } = await import("../../lib/liquity-v2/sp-math.ts");
 const { STRETCH_WHY } = await import("../../lib/liquity-v2/sp-stretches.ts");
@@ -91,14 +92,17 @@ test("only a page whose second side is held words its labels anew", () => {
 });
 
 test("a total that holds the pool's yield says earned; one with none, deposited", () => {
-  assert.equal(deposit({}).words.inflow, "Deposited and earned");
+  assert.equal(cameInOf(deposit({}), "collateral").word, "Deposited and earned");
   const now = { ...depositNow(depositLifetime(v2.timeline.position), v2.chain), pendingYield: 0n };
   const opening = v2.timeline.rows.slice(-1);
   const o = { open: true, now, nowSec: v2.capturedAt };
-  assert.equal(spDepositFlows(v2.collateralType, opening, o).timeline.words.inflow, undefined);
+  assert.equal(
+    cameInOf(buildFlowModel(spDepositFlows(v2.collateralType, opening, o).timeline), "collateral").word,
+    "Deposited",
+  );
   const { rows } = json("scripts/verify/fixtures/polaris-sp-deposit-35.json");
   const t = depositFlows(POLARIS_2026_08, "usdp", rows, { open: false, now: null, nowSec: 20_774 * 86_400 }).timeline;
-  assert.equal(t.words.inflow, "Deposited and earned");
+  assert.equal(cameInOf(buildFlowModel(t), "collateral").word, "Deposited and earned");
 });
 
 test("with the yield alone unread, its line and what is held are the least they can be, in the sum as in the words", () => {
@@ -140,4 +144,10 @@ test("the totals add what came since the last event, or say what was not read", 
     /^Deposited and earned at least 25K BOLD, paid 1\.71 WETH, .*\. The yield since the last event was not read\.$/,
   );
   assert.match(out.none, /^Deposited at least 20K BOLD, paid in not read, 1 transaction\. /);
+  // On Liquity V1 only what liquidations used is not known, so what came in is
+  // whole and is turned over; behind a newer event, neither can be stated.
+  assert.equal(out.v1.unread.atLeast, null);
+  assert.ok(out.v1.unread.turnover >= 2);
+  assert.equal(out.v1.behind.atLeast.deposited, true);
+  assert.equal(out.v1.behind.turnover, null);
 });

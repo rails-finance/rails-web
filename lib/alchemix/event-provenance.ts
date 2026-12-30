@@ -32,11 +32,12 @@
 
 import type { AlchemixReading } from "@/lib/alchemix/readings";
 import type { RedemptionNet } from "@/lib/alchemix/redemption-net";
-import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/components/shared/provenance";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import { ltvExact, ltvOfCollateralization } from "@/lib/alchemix/ltv";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
+import { ALCHEMIX_EVENT_NOTES, ALCHEMIX_FIELD_NOTES, ALCHEMIX_POSITION_NOTES } from "@/lib/alchemix/receipt-notes";
 
 /** Where the figures on this page were captured from, in custody terms. */
 const ALCHEMIX_VIA = "captured Alchemist + position NFT logs (alchemix_v3_*)";
@@ -45,6 +46,8 @@ export interface AlchemixCoords {
   chainId: ChainId;
   lineKey: string;
   tokenId: string;
+  /** The event's type, where the figure is one event's: the words pick by it. */
+  event?: string;
   /** The Alchemist that emitted the log, where the row names one. */
   emitter?: string;
   txHash?: string;
@@ -84,6 +87,74 @@ function coordInputs(coords: AlchemixCoords, extra: ProvInput[] = []): ProvInput
 
 // ── The event's own emitted amounts ─────────────────────────────────────────
 
+/** What a field of each event is; `any` is one that says the same in every event. */
+const FIELDS: Record<string, Record<string, ReceiptNote>> = {
+  deposit: { amount: ALCHEMIX_FIELD_NOTES.depositAmount },
+  withdraw: { amount: ALCHEMIX_FIELD_NOTES.withdrawAmount },
+  mint: { amount: ALCHEMIX_FIELD_NOTES.mintAmount },
+  burn: { amount: ALCHEMIX_FIELD_NOTES.burnAmount },
+  repay: { amount: ALCHEMIX_FIELD_NOTES.repayOffered, credit_to_yield: ALCHEMIX_FIELD_NOTES.repayTaken },
+  force_repay: {
+    amount: ALCHEMIX_FIELD_NOTES.earmarkedAsked,
+    credit_to_yield: ALCHEMIX_FIELD_NOTES.earmarkedPaid,
+    protocol_fee_total: ALCHEMIX_FIELD_NOTES.earmarkedFee,
+  },
+  self_liquidated: { amount_liquidated: ALCHEMIX_FIELD_NOTES.selfPaid },
+  liquidated: {
+    amount: ALCHEMIX_FIELD_NOTES.seized,
+    fee_in_yield: ALCHEMIX_FIELD_NOTES.liquidatorFee,
+    fee_in_underlying: ALCHEMIX_FIELD_NOTES.liquidatorFeeFromVault,
+  },
+  repayment_fee: {
+    fee_in_yield: ALCHEMIX_FIELD_NOTES.callerFee,
+    fee_in_underlying: ALCHEMIX_FIELD_NOTES.callerFeeFromVault,
+  },
+  redemption: { amount: ALCHEMIX_FIELD_NOTES.redeemedAcrossMarket },
+  batch_liquidated: {
+    amount: ALCHEMIX_FIELD_NOTES.seizedAcrossBatch,
+    fee_in_yield: ALCHEMIX_FIELD_NOTES.liquidatorFee,
+    fee_in_underlying: ALCHEMIX_FIELD_NOTES.liquidatorFeeFromVault,
+  },
+  fee_shortfall: { requested: ALCHEMIX_FIELD_NOTES.shortfallAsked, paid: ALCHEMIX_FIELD_NOTES.shortfallPaid },
+  any: {
+    liquidator: ALCHEMIX_FIELD_NOTES.liquidator,
+    fee_receiver: ALCHEMIX_FIELD_NOTES.feeReceiver,
+    to_addr: ALCHEMIX_FIELD_NOTES.nftTo,
+    from_addr: ALCHEMIX_FIELD_NOTES.nftFrom,
+  },
+};
+const fieldNote = (event: string | undefined, field: string): ReceiptNote =>
+  FIELDS[event ?? ""]?.[field] ?? FIELDS.any[field] ?? ALCHEMIX_FIELD_NOTES.other;
+
+/** What a reading states: the axis its label names, after the event it was
+ *  read at, or after the one before where its block is earlier. */
+const READ_NOTES: Record<string, { after: ReceiptNote; last: ReceiptNote; now: ReceiptNote }> = {
+  Collateral: {
+    after: ALCHEMIX_EVENT_NOTES.heldAfter,
+    last: ALCHEMIX_EVENT_NOTES.heldLast,
+    now: ALCHEMIX_POSITION_NOTES.held,
+  },
+  Debt: {
+    after: ALCHEMIX_EVENT_NOTES.owedAfter,
+    last: ALCHEMIX_EVENT_NOTES.owedLast,
+    now: ALCHEMIX_POSITION_NOTES.owed,
+  },
+  Earmarked: {
+    after: ALCHEMIX_EVENT_NOTES.earmarked,
+    last: ALCHEMIX_EVENT_NOTES.earmarkedLast,
+    now: ALCHEMIX_POSITION_NOTES.earmarked,
+  },
+};
+/** The axis a caller's label names: "Deposit" on a listing, "Earmarked debt" on the sheet. */
+const readNotes = (label: string) =>
+  READ_NOTES[label === "Deposit" ? "Collateral" : label.startsWith("Earmarked") ? "Earmarked" : label] ?? {
+    after: ALCHEMIX_EVENT_NOTES.read,
+    last: ALCHEMIX_EVENT_NOTES.read,
+    now: ALCHEMIX_EVENT_NOTES.read,
+  };
+const beforeEvent = (atBlock: number, coords: AlchemixCoords) =>
+  coords.blockNumber != null && atBlock < coords.blockNumber;
+
 /** A quantity the log itself states — the deposit's shares, the mint's
  *  synthetic, the withdraw's shares. Nothing recomputes it. */
 export function emittedAmountProv(
@@ -96,6 +167,7 @@ export function emittedAmountProv(
   return {
     kind: "chain",
     pclass: "emitted",
+    words: fieldNote(coords.event, field),
     summary: `${symbol} — the \`${field}\` field of this event's log`,
     contract: alchemistContract(coords),
     via: `${ALCHEMIX_VIA} · ${field}${raw ? `: ${raw}` : ""}`,
@@ -130,6 +202,7 @@ export function resolvedAtCaptureProv(
   return {
     kind: offeredRaw ? "derived" : "chain-derived",
     pclass: "indexed",
+    words: debt ? ALCHEMIX_EVENT_NOTES.repayCleared : ALCHEMIX_EVENT_NOTES.repayFee,
     summary: offeredRaw
       ? `${symbol} — the debt this repay cleared: all that was still owed when it ran, less than its shares were worth`
       : `${symbol} — the ${what} this event carried, resolved when the log was captured`,
@@ -188,6 +261,7 @@ function notReadAtCaptureProv(figure: string, debt: boolean, coords: AlchemixCoo
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: ALCHEMIX_EVENT_NOTES.repayNotRead,
     summary: `${figure} not read — the log does not state it, and it was not read from the transaction when the log was captured`,
     contract: alchemistContract(coords),
     via: `${ALCHEMIX_VIA} · ${debt ? "debt_credit" : "collateral_fee"} is empty`,
@@ -242,6 +316,7 @@ export function debtClearedFromReadingsProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionCleared,
     summary: `${symbol} this redemption cleared here — this position's debt read at two blocks, one either side of it`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at blocks ${fromBlock} and ${atBlock}`,
@@ -293,6 +368,7 @@ export function clearedRunProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionsCleared,
     summary: `${symbol} this run cleared here — the sum of what each redemption in it cleared for this position`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption in the run`,
@@ -324,6 +400,7 @@ export function collateralTakenFromReadingsProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionTook,
     summary: `${symbol} this redemption took from this position's collateral — the share count read at two blocks, one either side of it`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at blocks ${fromBlock} and ${atBlock}`,
@@ -371,6 +448,7 @@ export function takenRunProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionsTook,
     summary: `${symbol} this run took from this position's collateral — the sum over each redemption in it`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption in the run`,
@@ -402,6 +480,7 @@ export function readingChangeProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.change,
     summary: `${label} change — this position read at block ${fromBlock} and again at block ${atBlock}`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at blocks ${fromBlock} and ${atBlock}`,
@@ -452,6 +531,7 @@ export function stateAtBlockFromReadingProv(
   return {
     kind: "chain",
     pclass: "state",
+    words: beforeEvent(atBlock, coords) ? readNotes(label).last : readNotes(label).after,
     summary: `${label} — this position read from the Alchemist at block ${atBlock}`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at block ${atBlock}`,
@@ -519,6 +599,7 @@ export function eventsAloneDebtProv(
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: ALCHEMIX_POSITION_NOTES.owedByEvents,
     summary: `${symbol} debt from this position's events alone. Every mint, burn, repay and liquidation it emitted, added up to block ${reducedToBlock}. A redemption clears debt with no event of the position's to show it, so from the market's first redemption at block ${validToBlock} this sum can sit above the debt read now.`,
     contract: alchemistContract(coords),
     via: `${ALCHEMIX_VIA} · replayed per position`,
@@ -551,6 +632,7 @@ export function replayedFigureProv(
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: readNotes(label).now,
     summary: `${label} — every mint, burn, repay, deposit, withdrawal and liquidation this position emitted, added up to block ${asOfBlock}; the line has had no redemption, so the sum is exact to the wei.`,
     contract: alchemistContract(coords),
     via: `${ALCHEMIX_VIA} · replayed per position`,
@@ -574,6 +656,7 @@ export function liveFigureProv(
   return {
     kind: "chain",
     pclass: "state",
+    words: readNotes(label).now,
     summary: `${label} — read from the Alchemist at block ${asOfBlock}`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at block ${asOfBlock}`,
@@ -606,6 +689,7 @@ export function underlyingProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_POSITION_NOTES.worth,
     summary: `${symbol} behind the vault shares — the share count taken to the asset the vault holds`,
     contract: { name: "Metavault (MYT)" },
     formula: "shares × share price",
@@ -642,6 +726,7 @@ export function selfLiquidationRestProv(
   return {
     kind: "chain-derived",
     pclass: "emitted",
+    words: ALCHEMIX_EVENT_NOTES.closePaidRest,
     summary: `${symbol} that paid the rest of the debt — the close's amount less the earmarked part its force repay states`,
     contract: alchemistContract(coords),
     via: `${ALCHEMIX_VIA} · SelfLiquidated.amount − ForceRepay.creditToYield`,
@@ -671,6 +756,7 @@ export function closeFromReadingProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: returned ? ALCHEMIX_EVENT_NOTES.closeReturned : ALCHEMIX_EVENT_NOTES.closeCleared,
     summary: returned
       ? `${symbol} returned at the close — the collateral read before it, less the shares that paid debt and the fee`
       : `${symbol} paid off at the close — the debt read before it, which the close takes to zero`,
@@ -716,6 +802,7 @@ export function ltvProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_POSITION_NOTES.ltv,
     summary: "LTV — the debt over the collateral's value in the underlying, at one block",
     contract: alchemistContract(coords),
     formula: `debt ÷ collateral value = ${ltvExact(Number(debtRaw) / Number(collateralValueRaw))}`,
@@ -750,6 +837,10 @@ export function lineRatioProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words:
+      getter === "minimumCollateralization"
+        ? ALCHEMIX_POSITION_NOTES.maxLtv
+        : ALCHEMIX_POSITION_NOTES.liquidationThreshold,
     summary:
       getter === "minimumCollateralization"
         ? "Max LTV — a mint or a withdrawal must leave the position's LTV below it"
@@ -778,6 +869,7 @@ export function lineLiquidationsProv(count: number, throughBlock: number | null,
   return {
     kind: "chain-derived",
     pclass: "indexed",
+    words: ALCHEMIX_POSITION_NOTES.marketLiquidations,
     summary: "Liquidations on this market — every Liquidated and BatchLiquidated log captured",
     contract: alchemistContract(coords),
     via: `${ALCHEMIX_VIA}${throughBlock != null ? ` · to block ${throughBlock}` : ""}`,
@@ -808,6 +900,7 @@ export function redemptionNetProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionNet,
     summary: `Net for this position — the ${syntheticSymbol} debt cleared, valued at 1 ${underlyingSymbol} each as the protocol counts it, less the ${mytSymbol} taken, valued at the share price read at the redemption's block${n.fee && n.fee.bps > 0 ? `. The shares taken include the market's redemption fee (${n.fee.bps / 100}%, ${fmtUnits(n.fee.sharesRaw, 18)} ${mytSymbol})` : ""}`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at blocks ${n.fromBlock} and ${n.atBlock}, and the ${mytSymbol} share price at block ${n.atBlock}`,
@@ -855,6 +948,7 @@ export function redemptionFeeProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionFee,
     summary: `Redemption fee — the market's ${fee.bps / 100}% fee, charged on every redemption in ${mytSymbol} on top of the shares the Transmuter gets, and paid to Alchemix's protocol fee receiver. It is the main part of the net`,
     contract: alchemistContract(coords),
     via: `protocolFee() = ${fee.bps} bps · getCDP(${coords.tokenId}) at blocks ${n.fromBlock} and ${n.atBlock} · the ${mytSymbol} share price at block ${n.atBlock}`,
@@ -912,6 +1006,7 @@ export function redemptionNetTotalProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionsNet,
     summary: `Net for this position across its redemptions, in ${underlyingSymbol} — the sum of each redemption's net`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption, and the share price at each redemption's block`,
@@ -946,6 +1041,7 @@ export function sharePriceProv(
   return {
     kind: "chain",
     pclass: "state",
+    words: ALCHEMIX_POSITION_NOTES.sharePrice,
     summary: `${mytSymbol} share price — what one share is worth in ${underlyingSymbol}, which moves as the vault earns or loses`,
     contract: { name: `${mytSymbol} (Morpho Vault V2)`, ...(mytAddress ? { address: mytAddress } : {}) },
     via: `convertToAssets(1e18)${asOfBlock != null ? ` at block ${asOfBlock}` : ""}`,
@@ -962,6 +1058,7 @@ export function sharePriceProv(
 /** The synthetic at the value the protocol counts it at. */
 export const countedAtProv = (sym: string, underlyingSymbol: string): Provenance => ({
   kind: "derived",
+  words: ALCHEMIX_POSITION_NOTES.countedAt,
   summary: `${sym} as Alchemix counts it — each ${sym} of debt is one ${underlyingSymbol}, the protocol's accounting value. Its market price can differ.`,
   formula: `1 ${sym} = 1 ${underlyingSymbol}`,
 });
@@ -991,6 +1088,7 @@ export function liquidationDistanceProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_POSITION_NOTES.drop,
     summary:
       "Distance to liquidation — the fall in the vault's share price that would take this position's LTV to the liquidation threshold. Debt and collateral are counted in one underlying, so the LTV moves with the share price alone",
     contract: alchemistContract(coords),
@@ -1033,6 +1131,7 @@ export function redemptionNetUnavailableProv(atBlock: number, coords: AlchemixCo
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: ALCHEMIX_EVENT_NOTES.redemptionNetNone,
     summary:
       "Net not stated — the reading at this redemption's block carries no share price, so the collateral taken cannot be valued in the underlying there",
     contract: alchemistContract(coords),
@@ -1060,6 +1159,7 @@ export function readingLtvProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: beforeEvent(atBlock, coords) ? ALCHEMIX_EVENT_NOTES.ltvLast : ALCHEMIX_EVENT_NOTES.ltv,
     summary: `LTV at block ${atBlock} — the debt over the ${mytSymbol} held, valued in ${underlyingSymbol} at the share price read with it, one debt unit counted as one ${underlyingSymbol}`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) and the ${mytSymbol} share price at block ${atBlock}`,
@@ -1101,6 +1201,7 @@ export function readingCollateralValueProv(
   return {
     kind: "chain-derived",
     pclass: "state",
+    words: beforeEvent(atBlock, coords) ? ALCHEMIX_EVENT_NOTES.worthLast : ALCHEMIX_EVENT_NOTES.worth,
     summary: `Collateral at block ${atBlock}, in ${underlyingSymbol} — the ${mytSymbol} held, valued at the share price read with it`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) and the ${mytSymbol} share price at block ${atBlock}`,
@@ -1142,6 +1243,7 @@ export function carriedReadingProv(
   return {
     kind: "chain",
     pclass: "state",
+    words: label === "Debt" ? ALCHEMIX_EVENT_NOTES.owedUnchanged : ALCHEMIX_EVENT_NOTES.heldUnchanged,
     summary: `${label} — unchanged since this position's reading at block ${readBlock}, the one in force at block ${eventBlock}`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) at block ${readBlock}`,

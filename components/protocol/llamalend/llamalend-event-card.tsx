@@ -30,6 +30,7 @@ import { LearnMore } from "@/components/shared/learn-more-modal";
 import {
   convertedTakenOf,
   llamalendSpineLegs,
+  type LlamalendBlockPlace,
   type LlamalendLoanMark,
   type LlamalendNextRow,
   type LlamalendPreviousStated,
@@ -42,6 +43,9 @@ export interface LlamalendEventCardProps {
   /** The last collateral balance an earlier row stated, for what the AMM
    *  sold since (lib/llamalend/event-figures.ts). */
   previousStated?: LlamalendPreviousStated | null;
+  /** The event's place in its block, where the block holds another of the
+   *  position's events (llamalendBlockPlaces). */
+  place?: LlamalendBlockPlace | null;
   /** Where the event sits among the page's loans (llamalendLoanMarks). */
   loanMark?: LlamalendLoanMark | null;
   /** The market's liquidation discount now (the page's live read). */
@@ -59,6 +63,7 @@ export function LlamalendEventCard({
   isLast,
   eventNumber,
   previousStated,
+  place,
   loanMark,
   marketDiscount,
   controllerHasApprovals,
@@ -165,8 +170,9 @@ export function LlamalendEventCard({
     () => ({
       ctx,
       coords: { txHash: event.txHash, blockNumber: event.blockNumber, controller: ctx.controller, user: event.wallet },
+      place,
     }),
-    [ctx, event.txHash, event.blockNumber, event.wallet],
+    [ctx, event.txHash, event.blockNumber, event.wallet, place],
   );
 
   const slots: EventCardSlots = {
@@ -200,6 +206,7 @@ export function LlamalendEventCard({
         blockNumber: event.blockNumber,
         wallet: event.wallet,
         previousStated,
+        place,
         collateralAddress: soleFlowAddress(event.flows, ctx.collateralSymbol),
         borrowedAddress: ctx.borrowedToken ?? soleFlowAddress(event.flows, ctx.borrowedSymbol),
         amm,
@@ -216,6 +223,7 @@ export function LlamalendEventCard({
           loanMark={loanMark}
           marketDiscount={marketDiscount}
           next={next}
+          place={place}
         />
       ),
       first: llamalendExplainerTeaser(ctx, coords, loanMark),

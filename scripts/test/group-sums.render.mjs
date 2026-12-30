@@ -20,6 +20,22 @@ const h = React.createElement;
 /** Every event with its transaction's hash, which some saved rows hold in the id alone. */
 const hashed = (events) =>
   events.map((e) => ({ ...e, txHash: (e.txHash ?? `0x${/[0-9a-f]{64}/i.exec(e.id)[0]}`).toLowerCase() }));
+/** A sheet's names, and every sentence of its tips and receipts. */
+function words(sheet) {
+  const said = [];
+  const walk = (x) => {
+    if (typeof x === "string") said.push(x);
+    else if (x && typeof x === "object" && !React.isValidElement(x)) Object.values(x).forEach(walk);
+  };
+  sheet.sides.forEach(walk);
+  sheet.panels.forEach(walk);
+  return {
+    sides: sheet.sides.map((s) => [s.before?.label ?? null, s.after ?? null, s.untouched ?? null]),
+    levels: sheet.levelsOf ?? null,
+    event: said.filter((t) => /this (event|transaction)/i.test(t)),
+    block: said.filter((t) => /this block/i.test(t)),
+  };
+}
 const saved = (name) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}.json`, import.meta.url), "utf8"));
 
 const { mergeGroupSheet, mergeLaneSheet } = await import("@/components/shared/group-sheet");
@@ -80,6 +96,24 @@ const runsOf = (events, like) => {
   return out.filter((r) => r.length > 1).flatMap(chunks);
 };
 
+/** The dollar figures a sheet draws: how many open on a sentence, and what
+ *  the receipts with none are of. "$0" for nothing held gives that reason. */
+const dollarsOf = (sheets) => {
+  const seen = new Set();
+  const out = { said: 0, without: [] };
+  const walk = (x) => {
+    if (!x || typeof x !== "object" || React.isValidElement(x) || seen.has(x)) return;
+    seen.add(x);
+    if (/^[−+]?(< )?\$\d/.test(x.text) && x.info && !/Nothing held\.$/.test(x.info.summary)) {
+      if (x.info.words?.says) out.said++;
+      else out.without.push(x.info.summary.slice(0, 90));
+    }
+    Object.values(x).forEach(walk);
+  };
+  sheets.forEach(walk);
+  return out;
+};
+
 /** One group: the card's lines, the header's and the members' own moves. */
 const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
   const members = events.map((event, i) => ({
@@ -92,6 +126,7 @@ const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
   const sheet = lanes ? mergeLaneSheet(cards, "Group") : mergeGroupSheet(cards, "Group");
   const evs = kept.map((m) => m.event);
   return {
+    dollars: dollarsOf([...cards.map((c) => c.sheet), sheet]),
     txs: new Set(evs.map((e) => e.txHash)).size,
     blocks: new Set(evs.map((e) => e.blockNumber)).size,
     // What accrued between the members, as each states it: the first member of
@@ -160,11 +195,23 @@ const fxBetween = {};
 const fxExport = [];
 /** Cards of made-up or picked events, by what they show. */
 const made = {};
-const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
+const add = (family, list) => {
+  for (const { dollars } of list) priced(family, dollars);
+  out[family] = [...(out[family] ?? []), ...list];
+};
+
+/** Each family's dollar figures, over its cards and its groups. */
+const dollars = (made.dollars = {});
+const priced = (family, { said, without }) => {
+  const d = (dollars[family] ??= { said: 0, without: [] });
+  d.said += said;
+  d.without = [...new Set([...d.without, ...without])];
+};
 
 /** What each card's Collateral total leaves out, and the rows the side lists. */
 const leftOut = (made.leftOut = {});
 const listOut = (family, sheet) => {
+  if (sheet) priced(family, dollarsOf([sheet]));
   const s = sheet?.sides.find((x) => x.side === "collateral");
   if (!s) return;
   (leftOut[family] ??= []).push({
@@ -173,7 +220,7 @@ const listOut = (family, sheet) => {
   });
 };
 /** The states with two more collateral assets the events left alone, one
- *  with no price; the assets of a fixture that saved none are at $1. */
+ *  with no price; the assets and debts of a fixture that saved none are at $1. */
 const unpricedStates = (states) => ({
   ...states,
   get: (id) => {
@@ -182,7 +229,8 @@ const unpricedStates = (states) => ({
     const still = (symbol, price) => ({ symbol, amount: 5, before: 5, price, ...(price ? {} : { noPrice: "none" }) });
     const collateral = st.balances.collateral.map((b) => ({ ...b, price: b.price ?? 1 }));
     collateral.push(still("DAI2", 1), still("FEI", null));
-    return { ...st, balances: { ...st.balances, collateral } };
+    const debt = st.balances.debt.map((b) => ({ ...b, price: b.price ?? 1 }));
+    return { ...st, balances: { collateral, debt } };
   },
 });
 
@@ -1027,6 +1075,12 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
     [redemption("1", second, first), redemption("2", second, first), redemption("3", third, second)],
     "Redemptions",
   );
+  // The words of a card in a shared block, and of one alone in its block.
+  made.blockWords = {
+    alchemix: words(redemption("1", second, first).sheet),
+    alone: words(redemption("3", third, second).sheet),
+    firstBlock: null,
+  };
   made.oneBlock = { lines: labels(sheet), members: sheet.sides[1].assets.map((r) => `${r.label} ${r.amount.text}`) };
   // Two deposits in a position's first block, 30 and 12: no reading before it.
   const deposit = (id, amount) => ({
@@ -1051,6 +1105,7 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
       coords: {},
     }),
   });
+  made.blockWords.firstBlock = words(deposit("1", 30).sheet);
   made.firstBlock = labels(mergeGroupSheet([deposit("1", 30), deposit("2", 12)], "Deposits"));
 }
 {
@@ -1150,6 +1205,7 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
     nameless: labels(sheetOf(nameless, byAddress, "in", "Supply")),
     namesakes: labels(sheetOf(namesakes, twoTokens, "in", "Supply")),
     receipts: receipts(sheetOf(kept, both, "in", "Supply", { own })),
+    blockWords: words(sheetOf(kept, both, "in", "Supply", { balancesOnly: true })),
     // A group that reads this sheet counts the transaction once.
     grouped: labels(
       mergeGroupSheet(

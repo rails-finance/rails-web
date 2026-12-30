@@ -582,6 +582,7 @@ export function compoundFlowBuckets(roles: CompoundRoles, filled: Set<string>): 
     {
       key: CV3.credit,
       label: "Left over after the liquidation",
+      totalWith: "what a liquidation left over",
       event: "Absorb",
       side: "collateral",
       dir: "in",

@@ -21,10 +21,11 @@
 // force, or say why there is none). With no reading before, only the log's
 // amounts on deposit, withdraw, mint and burn make the event's rows.
 
+import { wholeBlock } from "@/components/shared/whole-block";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import {
   SHEET_NO_USD,
   SHEET_WORDS,
@@ -60,6 +61,7 @@ import { SELF_LIQUIDATION_LABEL } from "./alchemix-event-header";
 import { ltvExact, ltvOfCollateralization, ltvPct, ltvPrint } from "@/lib/alchemix/ltv";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
+import { ALCHEMIX_EVENT_NOTES } from "@/lib/alchemix/receipt-notes";
 
 const WORDS = {
   ltv: "LTV",
@@ -135,6 +137,7 @@ const fallShown = (n: number) => (n < 10 ? `${n.toFixed(1)}%` : fallText(n / 100
 /** What a figure became since the previous event: after less after then. */
 const sinceProv = (what: string, after: string, before: string): Provenance => ({
   kind: "derived",
+  words: ALCHEMIX_EVENT_NOTES.sinceLast,
   summary: `${what} since the previous event. The figure at this event's reading, less the figure at the previous event's reading.`,
   formula: "after − after the previous event",
   inputs: [
@@ -149,6 +152,7 @@ const notRead = (what: string, block: number): SheetRow["amount"] => ({
   text: NO_FIGURE,
   info: {
     kind: "derived",
+    words: ALCHEMIX_EVENT_NOTES.notRead,
     summary: `${what}. Not stated: the page has no reading for the event at block ${block}.`,
   },
 });
@@ -156,6 +160,7 @@ const notRead = (what: string, block: number): SheetRow["amount"] => ({
 /** A synthetic amount at its $1 face. */
 const faceProv = (what: string, sym: string, amount: string): Provenance => ({
   kind: "chain-derived",
+  words: ALCHEMIX_EVENT_NOTES.atFace,
   summary: `${what}, in US dollars. The ${sym} at its $1 face.`,
   formula: "amount × $1",
   inputs: [{ label: "amount", value: `${amount} ${sym}`, kind: "chain" }],
@@ -172,6 +177,7 @@ const yieldProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words: ALCHEMIX_EVENT_NOTES.vaultYield,
   summary: `Yield since the previous event. The ${mytSymbol} held at the previous event times the rise in the share price between block ${from.block} and block ${at.block}, in ${under}.`,
   contract: { name: "Alchemist V3", address: coords.emitter },
   via: `getCDP(${coords.tokenId}) and convertToAssets(1e18) at blocks ${from.block} and ${at.block}`,
@@ -189,6 +195,7 @@ const yieldProv = (
  *  page's block. */
 const thresholdDerivedProv = (
   what: string,
+  words: ReceiptNote,
   formula: string,
   atBlock: number,
   ltv: number,
@@ -197,6 +204,7 @@ const thresholdDerivedProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
+  words,
   summary: `${what}. This position's LTV at block ${atBlock} against the market's liquidation threshold read at block ${ratios.asOfBlock}.`,
   contract: { name: "Alchemist V3", address: coords.emitter },
   via: `getCDP(${coords.tokenId}) and the share price at block ${atBlock}; collateralizationLowerBound() at block ${ratios.asOfBlock}`,
@@ -405,7 +413,7 @@ export function alchemixSheet({
         const raw = ctx.raw.amount;
         if (raw == null || !/^\d+$/.test(raw) || BigInt(raw) === ZERO) continue;
         const v = BigInt(raw);
-        const legCoords = { ...coords, txHash: leg.txHash, blockNumber: leg.blockNumber };
+        const legCoords = { ...coords, event: ctx.eventType, txHash: leg.txHash, blockNumber: leg.blockNumber };
         if (ctx.eventType === "deposit" || ctx.eventType === "withdraw") {
           const signed = ctx.eventType === "withdraw" ? -v : v;
           collRows.push({
@@ -520,6 +528,7 @@ export function alchemixSheet({
             text: NO_FIGURE,
             info: {
               kind: "derived",
+              words: ALCHEMIX_EVENT_NOTES.vaultYieldNone,
               summary: `The vault's yield since the previous event. Not stated: the page has no share price at that event, a transfer at block ${before.transferAt}.`,
             },
           },
@@ -703,6 +712,7 @@ export function alchemixSheet({
                     text: fallShown(fall),
                     info: thresholdDerivedProv(
                       "Collateral can fall",
+                      ALCHEMIX_EVENT_NOTES.canFall,
                       "1 − LTV ÷ liquidation threshold",
                       atBlock,
                       ltv,
@@ -748,6 +758,7 @@ export function alchemixSheet({
                   info: {
                     kind: "chain-derived",
                     pclass: "state",
+                    words: ALCHEMIX_EVENT_NOTES.canBorrow,
                     summary: `Still borrowable at block ${atBlock}. The ${mytSymbol} held valued in ${under} at the share price read with it, times the market's max LTV read at block ${ratios.asOfBlock}, less the debt, one debt unit counted as one ${under}.`,
                     contract: { name: "Alchemist V3", address: coords.emitter },
                     via: `getCDP(${coords.tokenId}) and the share price at block ${atBlock}; minimumCollateralization() at block ${ratios.asOfBlock}`,
@@ -816,16 +827,18 @@ export function alchemixSheet({
       },
     ];
 
-    return {
+    const ofBlock = before != null && !(before.unread && logsState);
+    const sheet: EventSheet = {
       sides,
       // Between two readings the rows are the block's: two of a group's
       // redemptions in one block state one change. With none before, each
       // sheet's rows are its events' logs.
-      ...(before && !(before.unread && logsState) ? { tx: String(atBlock), txIs: "block" as const } : {}),
+      ...(ofBlock ? { tx: String(atBlock), txIs: "block" as const } : {}),
       panels: [
         { panel: "risk", rows: risk, caption: fall != null && fall > 0 ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },
       ],
     };
+    return wholeBlock(sheet, atBlock, beyond ? state.positionEventsInBlock : 1, !ofBlock);
   });
 }

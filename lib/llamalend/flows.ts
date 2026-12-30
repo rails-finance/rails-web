@@ -146,6 +146,7 @@ export function llamalendFlowBuckets(): FlowBucket[] {
     {
       key: LL.boughtBack,
       label: "Bought back in soft liquidation",
+      totalWord: "bought back",
       event: "",
       flow: "movement",
       side: "collateral",
@@ -665,6 +666,8 @@ export interface LlamalendLive {
   debt?: number | null;
   /** The borrowed token the AMM holds in the bands now, tokens. */
   converted?: number | null;
+  /** The block of the read. */
+  block?: number;
 }
 
 export interface LlamalendFlowOptions {
@@ -1005,7 +1008,15 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
       collateralUsd: open ? nowColl * priceNow + nowConv * G : 0,
       debtUsd: open ? nowDebt * G : 0,
       assets,
-      ...(pending.length > 0 ? { pending } : {}),
+      ...(pending.length > 0
+        ? {
+            pending,
+            pendingFrom: {
+              block: o.live?.block,
+              ...(nearNow ? { price: `the price of ${formatDate(nearNow.day * DAY_S)}` } : {}),
+            },
+          }
+        : {}),
       ...(liveUnsure.length > 0 ? { unsure: liveUnsure } : {}),
     },
     ...estimatedNow(open, [last.coll, o.live?.coll], [last.debt, o.live?.debt]),

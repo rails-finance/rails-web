@@ -84,6 +84,10 @@ placeholders:
     rounding: token_pos
     means: |-
       What the withdraw and swap just before sent to the wallet.
+  sibling_acts:
+    rounding: text
+    means: |-
+      What the transaction's other events did, by verb and asset.
   hf_after:
     rounding: hf
     means: |-
@@ -286,6 +290,15 @@ group_words:
 words:
   another_account: |-
     another account
+  # What the transaction's other events did ({sibling_acts}).
+  act_supply: |-
+    supplied {symbol}
+  act_withdraw: |-
+    withdrew {symbol}
+  act_borrow: |-
+    borrowed {symbol}
+  act_repay: |-
+    repaid {symbol}
   side_supply: |-
     supply
   side_borrow: |-
@@ -613,31 +626,36 @@ shared_sentences:
       the event took the last of a supply that was on as collateral
     text: |-
       With none of it left, {symbol} no longer counts as collateral.
+  sibling:
+    when: |-
+      the transaction holds other supplies, withdrawals, borrows or repayments for the account
+    text: |-
+      The same transaction also {sibling_acts}.
   hf.under:
     when: |-
       the health factor after is 1 or below
     text: |-
-      At {hf_after} the account can be liquidated.
+      The health factor is {hf_after}, so the account can be liquidated.
   hf.close:
     when: |-
       the health factor after is under 1.1, one collateral asset
     text: |-
-      At {hf_after} the account is close to liquidation: a {drop_pct} fall in {coll_symbol}'s price would liquidate it.
+      The health factor is {hf_after}, close to liquidation: a {drop_pct} fall in {coll_symbol}'s price would liquidate the account.
   hf.close_basket:
     when: |-
       the health factor after is under 1.1, several collateral assets
     text: |-
-      At {hf_after} the account is close to liquidation: a {drop_pct} fall in the collateral's value would liquidate it.
+      The health factor is {hf_after}, close to liquidation: a {drop_pct} fall in the collateral's value would liquidate the account.
   hf.close_same:
     when: |-
       the health factor after is under 1.1, the one collateral is also the one debt
     text: |-
-      At {hf_after} the account is close to liquidation, and with {coll_symbol} on both sides only interest moves it.
+      The health factor is {hf_after}, close to liquidation, and with {coll_symbol} on both sides only interest moves it.
   hf.close_owed:
     when: |-
       the health factor after is under 1.1, more than dust of the collateral is also owed beside another debt
     text: |-
-      At {hf_after} the account is close to liquidation.
+      The health factor is {hf_after}, close to liquidation.
   hf.near:
     when: |-
       the health factor after is from 1.1 to 1.2, one collateral asset
@@ -657,12 +675,12 @@ shared_sentences:
     when: |-
       the health factor after is from 1.1 to 1.2, more than dust of the collateral is also owed beside another debt
     text: |-
-      At {hf_after} the account is near the liquidation line at 1.
+      The health factor is {hf_after}, near the liquidation line at 1.
   hf.started_close:
     when: |-
       the account started the transaction under 1.1 and ended at 1.2 or above
     text: |-
-      The account started this transaction close to liquidation, at {hf_before}.
+      The account started this transaction close to liquidation, with a health factor of {hf_before}.
   hf.cleared:
     when: |-
       the transaction left no debt where there was some
@@ -801,6 +819,7 @@ templates:
         coll.was_on,
         coll.zero_ltv,
         coll.stays_off,
+        sibling,
         hf.under,
         hf.close,
         hf.close_basket,
@@ -834,6 +853,7 @@ templates:
           coll.was_on,
           coll.zero_ltv,
           coll.stays_off,
+          sibling,
         ]
       leaves:
         [
@@ -858,6 +878,7 @@ templates:
           rate.held,
         ]
     alternates:
+      - [sibling, rate.avg, rate.held, rate.moved]
       - [supply.what, supply.by, supply.via, supply.by_via, supply.migrated, supply.by_migrated]
       - [coll.on, coll.was_on, coll.zero_ltv, coll.stays_off]
       - [
@@ -873,7 +894,6 @@ templates:
           hf.started_close,
         ]
       - [prior.price, prior.prices, prior.interest, prior.threshold, prior.emode, prior.plain]
-      - [rate.avg, rate.moved, rate.held]
 
   - id: aave3.withdraw
     title: |-
@@ -916,6 +936,7 @@ templates:
         withdraw.to,
         withdraw.elsewhere,
         off.switched,
+        sibling,
         hf.under,
         hf.close,
         hf.close_basket,
@@ -939,7 +960,7 @@ templates:
         rate.held,
       ]
     groups:
-      happened: [withdraw.what, withdraw.gateway, withdraw.to, withdraw.elsewhere, off.switched]
+      happened: [withdraw.what, withdraw.gateway, withdraw.to, withdraw.elsewhere, off.switched, sibling]
       leaves:
         [
           hf.under,
@@ -965,6 +986,7 @@ templates:
           rate.held,
         ]
     alternates:
+      - [sibling, rate.avg, rate.held, rate.moved]
       - [withdraw.what, withdraw.gateway, withdraw.to, withdraw.elsewhere]
       - [
           hf.under,
@@ -981,7 +1003,6 @@ templates:
           hf.closed,
         ]
       - [prior.price, prior.prices, prior.interest, prior.threshold, prior.emode, prior.plain]
-      - [rate.avg, rate.moved, rate.held]
 
   - id: aave3.borrow
     title: |-
@@ -1035,6 +1056,7 @@ templates:
         borrow.by_via,
         borrow.migrated,
         borrow.by_migrated,
+        sibling,
         hf.under,
         hf.close,
         hf.close_basket,
@@ -1057,7 +1079,7 @@ templates:
         rate.at,
       ]
     groups:
-      happened: [borrow.what, borrow.by, borrow.via, borrow.by_via, borrow.migrated, borrow.by_migrated]
+      happened: [borrow.what, borrow.by, borrow.via, borrow.by_via, borrow.migrated, borrow.by_migrated, sibling]
       leaves:
         [
           hf.under,
@@ -1178,6 +1200,7 @@ templates:
         repay.by_via,
         repay.by_via_cleared,
         repay.funded,
+        sibling,
         hf.under,
         hf.close,
         hf.close_basket,
@@ -1214,6 +1237,7 @@ templates:
           repay.by_via,
           repay.by_via_cleared,
           repay.funded,
+          sibling,
         ]
       leaves:
         [
@@ -1240,6 +1264,7 @@ templates:
           rate.held,
         ]
     alternates:
+      - [sibling, rate.avg, rate.held, rate.moved]
       - [
           repay.what,
           repay.cleared,
@@ -1267,7 +1292,6 @@ templates:
           hf.closed,
         ]
       - [prior.price, prior.prices, prior.interest, prior.threshold, prior.emode, prior.plain]
-      - [rate.avg, rate.moved, rate.held]
 
   - id: aave3.swap
     title: |-
@@ -1680,7 +1704,7 @@ templates:
         when: |-
           the health factor after is 1 or below
         text: |-
-          At {hf_after} the account can be liquidated again.
+          The health factor is {hf_after}, so the account can be liquidated again.
       liq.left:
         when: |-
           other debt assets were left as they were

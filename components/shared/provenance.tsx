@@ -119,6 +119,10 @@ export interface ProvInput {
  *  same for every position. */
 export interface ReceiptNote {
   says: string;
+  /** The sentence where the sheet's figures are its whole block's
+   *  (components/shared/whole-block.ts), if the event's words cannot be
+   *  changed to the block's one by one. */
+  ofBlock?: string;
   /** The working in words ("collateral × price"). */
   working?: string;
 }

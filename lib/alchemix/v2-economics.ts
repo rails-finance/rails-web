@@ -153,7 +153,7 @@ export function computeAlchemixV2Economics(
       symbol: sym,
       ...scaled(burned.raw, SYNTHETIC_DECIMALS),
       usd: null,
-      prov: v2SummedProv("Burned", sym, burned.count, coords),
+      prov: v2SummedProv("burn", "Burned", sym, burned.count, coords),
       flowLabel: "Burned",
     });
   }
@@ -163,7 +163,7 @@ export function computeAlchemixV2Economics(
       symbol: sym,
       ...scaled(repaid.raw, SYNTHETIC_DECIMALS),
       usd: null,
-      prov: v2SummedProv("Repaid", sym, repaid.count, coords),
+      prov: v2SummedProv("repay", "Repaid", sym, repaid.count, coords),
       flowLabel: "Repaid",
     });
   }
@@ -177,7 +177,7 @@ export function computeAlchemixV2Economics(
       symbol: sym,
       ...scaled(liquidated.raw, SYNTHETIC_DECIMALS),
       usd: null,
-      prov: v2SummedProv(V2_WORDS.selfLiquidation, sym, liquidated.count, coords),
+      prov: v2SummedProv("liquidate", V2_WORDS.selfLiquidation, sym, liquidated.count, coords),
       flowLabel: V2_WORDS.selfLiquidation,
     });
   }

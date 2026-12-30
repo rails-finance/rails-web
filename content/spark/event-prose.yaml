@@ -106,6 +106,10 @@ placeholders:
     rounding: text
     means: |-
       the collateral whose price moved
+  sibling_acts:
+    rounding: text
+    means: |-
+      what the transaction's other events did, by verb and asset
   hf_call:
     rounding: hf
     means: |-
@@ -269,6 +273,15 @@ words:
     The health factor before and after this transaction was not read. Reload to try again.
   and: |-
     and
+  # What the transaction's other events did ({sibling_acts}).
+  act_supply: |-
+    supplied {symbol}
+  act_withdraw: |-
+    withdrew {symbol}
+  act_borrow: |-
+    borrowed {symbol}
+  act_repay: |-
+    repaid {symbol}
   # The timeline head (rails-ops decision 0045, TO-DO-ui-jobs 367): the kind
   # as a past participle, then at most one clause for what the spine cannot
   # show, each after the middle dot. Read through the loader's head table by
@@ -462,6 +475,16 @@ shared_sentences:
       another account sent the supply or repayment
     text: |-
       Another account executed this on the owner's behalf; supplying and repaying need no approval.
+  delegated.add_tx:
+    when: |-
+      as delegated.add, and the transaction holds other supplies, withdrawals, borrows or repayments for the account
+    text: |-
+      Another account sent this for the owner, which needs no approval. The transaction also {sibling_acts}.
+  sibling:
+    when: |-
+      the transaction holds other supplies, withdrawals, borrows or repayments for the account
+    text: |-
+      The same transaction also {sibling_acts}.
   coll.on:
     when: |-
       the reserve's collateral switch is on and its liquidation threshold is above 1%
@@ -515,6 +538,8 @@ templates:
     order:
       - supply.what
       - delegated.add
+      - delegated.add_tx
+      - sibling
       - coll.on
       - coll.off
       - coll.zero
@@ -526,10 +551,11 @@ templates:
       - hf.first
       - hf.none
     groups:
-      happened: [supply.what, delegated.add]
+      happened: [supply.what, delegated.add, delegated.add_tx, sibling]
       leaves:
         [coll.on, coll.off, coll.zero, coll.low, emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none]
     alternates:
+      - [delegated.add, delegated.add_tx, sibling]
       - [coll.on, coll.off, coll.zero, coll.low]
       - [emode.between, emode.now]
       - [hf.safer, hf.less_safe, hf.first, hf.none]
@@ -559,6 +585,7 @@ templates:
     order:
       - withdraw.what
       - withdraw.what_empty
+      - sibling
       - emode.between
       - emode.now
       - hf.safer
@@ -567,7 +594,7 @@ templates:
       - hf.none
       - hf.closed
     groups:
-      happened: [withdraw.what, withdraw.what_empty]
+      happened: [withdraw.what, withdraw.what_empty, sibling]
       leaves: [emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
     alternates:
       - [withdraw.what, withdraw.what_empty]
@@ -599,9 +626,16 @@ templates:
           another account sent the borrow
         text: |-
           Another account borrowed on the owner's behalf, using credit the owner had delegated to it.
+      delegated.borrow_tx:
+        when: |-
+          as delegated.borrow, and the transaction holds other supplies, withdrawals, borrows or repayments for the account
+        text: |-
+          Another account borrowed with credit the owner had delegated to it, in a transaction that also {sibling_acts}.
     order:
       - borrow.what
       - delegated.borrow
+      - delegated.borrow_tx
+      - sibling
       - borrow.rate
       - emode.between
       - emode.now
@@ -610,9 +644,10 @@ templates:
       - hf.first
       - hf.none
     groups:
-      happened: [borrow.what, delegated.borrow]
+      happened: [borrow.what, delegated.borrow, delegated.borrow_tx, sibling]
       leaves: [borrow.rate, emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none]
     alternates:
+      - [delegated.borrow, delegated.borrow_tx, sibling]
       - [emode.between, emode.now]
       - [hf.safer, hf.less_safe, hf.first, hf.none]
 
@@ -647,6 +682,8 @@ templates:
       - repay.what
       - repay.what_sptokens
       - delegated.add
+      - delegated.add_tx
+      - sibling
       - repay.cleared
       - emode.between
       - emode.now
@@ -656,9 +693,10 @@ templates:
       - hf.none
       - hf.closed
     groups:
-      happened: [repay.what, repay.what_sptokens, delegated.add]
+      happened: [repay.what, repay.what_sptokens, delegated.add, delegated.add_tx, sibling]
       leaves: [repay.cleared, emode.between, emode.now, hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
     alternates:
+      - [delegated.add, delegated.add_tx, sibling]
       - [repay.what, repay.what_sptokens]
       - [emode.between, emode.now]
       - [hf.safer, hf.less_safe, hf.first, hf.none, hf.closed]
