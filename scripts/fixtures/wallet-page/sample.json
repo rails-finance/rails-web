@@ -2,6 +2,7 @@
   "_note": "A wallet's answers as the page read them on 27 Dec 2026, its address and transaction hashes made up.",
   "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
   "ensName": null,
+  "pendle": { "open": 2, "failed": false },
   "read": {
     "address": "0x2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a",
     "positions": [
