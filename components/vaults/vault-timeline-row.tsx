@@ -44,6 +44,7 @@
 // whose kit does not carry one draws the after-state alone, exactly as this row
 // did before, rather than borrowing another family's words for it.
 
+import { HOLDER_EVENT_NOTES } from "@/lib/vaults/receipt-notes";
 import type { ReactNode } from "react";
 
 import { PartyChip, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
@@ -511,14 +512,16 @@ export function NearPriceLine({
   const text = units === "0" ? TINY_AMOUNT_FLOOR_TEXT : assetText({ raw: units, value }, event.assetDecimals);
   const info: Provenance = {
     kind: "chain-derived",
+    words: HOLDER_EVENT_NOTES.nearPrice,
     pclass: "state",
     source: { block: near.block },
     summary: `The shares this event moved, in ${assetSymbol}, at the share price read on ${day}, block ${near.block.toLocaleString("en-US")}. The price at the event's block was not read, and this is the nearest one read within ${NEAR_DAYS} days.`,
     via: "the Transfer log's shares × the vault's convertToAssets of one share, read near the event",
-    formula: "shares moved × the nearest share price read",
+    formula: "shares moved ÷ 10^share decimals × share price",
     inputs: [
       { label: "Shares moved", value: moved, kind: "chain", pclass: "emitted" },
       { label: `Share price on ${day}`, value: String(near.price), kind: "chain", pclass: "state" },
+      { label: "Share decimals", value: String(event.shareDecimals), kind: "chain", pclass: "state" },
     ],
   };
   return (

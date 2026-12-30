@@ -4,6 +4,7 @@
 // (lib/vaults/row-receipts.ts, lib/vaults/row-provenance.ts,
 // lib/vaults/health-provenance.ts).
 
+import { VAULT_CONFIG_NOTES } from "./receipt-notes.ts";
 import { numberText } from "../utils/format.ts";
 import type { Provenance } from "@/components/shared/provenance";
 
@@ -18,6 +19,7 @@ interface FeeVault {
 /** MetaMorpho's `fee()`: a WAD share of the interest the vault earns. */
 export const metaMorphoFeeProv = (v: FeeVault, block: number, raw: string, fee: number): Provenance => ({
   kind: "chain",
+  words: VAULT_CONFIG_NOTES.feeCompared,
   pclass: "state",
   source: { block },
   summary: `Fees — the vault's \`fee()\` answered ${raw} at block ${n(block)}, ${pct(fee)} of the interest it earns.`,
@@ -35,6 +37,7 @@ export const yearnFeeProv = (
   managementBps: number,
 ): Provenance => ({
   kind: "chain",
+  words: VAULT_CONFIG_NOTES.feesCompared,
   pclass: "state",
   source: { block },
   summary: `Fees — the vault's accountant answered \`getVaultConfig\` at block ${n(block)}: a performance fee of ${n(performanceBps)} and a management fee of ${n(managementBps)} basis points.`,

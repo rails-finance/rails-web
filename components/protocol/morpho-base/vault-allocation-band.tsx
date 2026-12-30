@@ -408,7 +408,14 @@ export function VaultAllocationDetail({ event, earlier, coords, assetSymbol, wit
                     ) : f == null ? (
                       "none"
                     ) : (
-                      <Prov info={morphoVaultAllocationLegShareProv(coords, leg)}>{pctText(f)}</Prov>
+                      <Prov
+                        info={morphoVaultAllocationLegShareProv(coords, {
+                          attributed: String(attributed),
+                          total: String(total),
+                        })}
+                      >
+                        {pctText(f)}
+                      </Prov>
                     )}
                   </td>
                 </tr>

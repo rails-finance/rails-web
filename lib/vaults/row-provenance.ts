@@ -3,6 +3,7 @@
 // their family's own receipts (lib/morpho-base/vault-provenance.ts,
 // lib/aave-vaults/vault-provenance.ts, lib/yearn/vault-provenance.ts).
 
+import { VAULT_BOOK_NOTES, VAULT_ROW_NOTES } from "@/lib/vaults/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import type { VaultSummary } from "@/lib/vaults/summary";
 import type { VaultYield } from "@/lib/vaults/yield";
@@ -30,6 +31,7 @@ export const vaultYieldProv = (v: VaultSummary, y: Measured): Provenance => {
     `${formatUnitsExact(r.raw, v.asset.decimals)} ${v.asset.symbol} at block ${n(r.block)}`;
   return {
     kind: "derived",
+    words: y.jump ? VAULT_ROW_NOTES.yieldJump : VAULT_ROW_NOTES.yield,
     pclass: "state",
     source: { block: y.to.block },
     summary: `Yield — Rails's figure: the share price's growth over the ${y.days} days to block ${n(y.to.block)}, annualised simply. One share was ${at(y.from)} and ${at(y.to)}, each read once a day at the day's last block. It is net of the fees the vault takes inside the share; rewards paid outside the share are not in it.${y.jump ? ` ${y.jump.fromDay != null ? "A span of days" : "One day"} carries most of the move: ${(y.jump.change * 100).toFixed(2)}% between two daily reads, ${y.jump.fromDay != null ? `from ${formatDate(new Date(y.jump.fromDay * 86_400_000))} to ${formatDate(new Date(y.jump.day * 86_400_000))}` : `on ${formatDate(new Date(y.jump.day * 86_400_000))}`}.` : ""}${v.assetScale ? ` ${assetScaleReceiptNote(v.asset.symbol, v.assetScale)}` : ""}`,
@@ -59,6 +61,7 @@ export const vaultYieldProv = (v: VaultSummary, y: Measured): Provenance => {
 /** Holders: the census's count of every address that has held a share. */
 export const vaultHoldersProv = (v: VaultSummary, c: NonNullable<VaultSummary["census"]>): Provenance => ({
   kind: "chain-derived",
+  words: c.sumMatches ? VAULT_ROW_NOTES.holders : VAULT_ROW_NOTES.holdersNotWhole,
   pclass: "state",
   source: { block: c.atBlock },
   verify: {
@@ -74,12 +77,13 @@ export const vaultHoldersProv = (v: VaultSummary, c: NonNullable<VaultSummary["c
  *  (lib/vaults/illiquid.ts, ui-jobs 540). */
 export const vaultWithdrawableProv = (v: VaultSummary, il: VaultIlliquid): Provenance => ({
   kind: "derived",
+  words: VAULT_BOOK_NOTES.capacity,
   pclass: "state",
   source: { block: il.block },
   summary: `Can be withdrawn — Rails's sum over the vault's withdraw queue at block ${n(il.block)}: in each market, the lesser of the vault's assets there and the market's supply less its borrow, from Morpho Blue's \`position\` and \`market\`. ${il.markets.map((m) => `The ${m.collateralSymbol ?? m.id.slice(0, 10)} market holds ${(m.share * 100).toFixed(1)}% of the queue and is ${(m.utilisation * 100).toFixed(2)}% borrowed, its rate at target at the AdaptiveCurveIRM's maximum.`).join(" ")}`,
   contract: { name: v.name ?? v.catalogName ?? "vault", address: v.address },
   via: "withdrawQueue(i) · Morpho Blue position(id, vault), market(id) · AdaptiveCurveIRM rateAtTarget(id) @ one block",
-  formula: "Σ min(vault's assets in the market, totalSupplyAssets − totalBorrowAssets)",
+  rule: "in each market, the lesser of the vault's assets there and the supply less the borrow, added up",
   scaling: {
     raw: il.withdrawable,
     from: "call",
@@ -93,6 +97,7 @@ export const vaultWithdrawableProv = (v: VaultSummary, il: VaultIlliquid): Prove
  *  `convertToAssets` reads, never added into the stake's figure. */
 export const vaultAssetGrowthProv = (v: VaultSummary, y: Measured): Provenance => ({
   kind: "derived",
+  words: VAULT_ROW_NOTES.assetGrowth,
   pclass: "state",
   source: { block: y.to.block },
   summary: `The wrapped ${v.asset.symbol}'s share price — one whole share of it, read once a day, went from ${formatUnitsExact(y.from.raw, v.asset.decimals)} at block ${n(y.from.block)} to ${formatUnitsExact(y.to.raw, v.asset.decimals)} at block ${n(y.to.block)}, in the token ${v.asset.symbol} wraps. This vault's share price, in ${v.asset.symbol}, does not show that growth, and the two are not added.`,

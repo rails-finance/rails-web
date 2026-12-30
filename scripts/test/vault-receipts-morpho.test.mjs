@@ -57,6 +57,7 @@ const leg = (over = {}) => ({
   vaultSupplied: "10",
   ...over,
 });
+const gapReads = { totalAssets: "20", allocated: "14", lostAssets: "1" };
 const stored = { source: "stored+head", cut: 23_900_000, tailRows: 900, headRows: 12, storedThisRequest: false };
 const fresh = { source: "chain", cut: null, tailRows: 0, headRows: 0, storedThisRequest: false };
 
@@ -71,11 +72,14 @@ const receipts = (chainId) => {
     ["share price, no block", V.vaultSharePriceProv({ ...c, blockNumber: undefined })],
     ["lost assets", V.vaultLostAssetsProv(c)],
     ["held", V.vaultHeldAssetsProv(c, { totalAssets: "100", lostAssets: "1" })],
-    ["leg assets", V.vaultLegAssetsProv(c)],
-    ["leg share", V.vaultLegShareProv(c)],
+    ["leg assets", V.vaultLegAssetsProv(c, leg())],
+    ["leg share", V.vaultLegShareProv(c, { assets: "10", allocated: "40" })],
     ["leg LLTV", V.vaultLegLltvProv(c)],
-    ["allocated", V.vaultAllocatedProv(c)],
-    ...["subtracted", "zero", "unread", "no-ledger"].map((l) => [`unaccrued interest, ${l}`, V.vaultGapProv(c, l)]),
+    ["allocated", V.vaultAllocatedProv(c, [])],
+    ...["subtracted", "zero", "unread", "no-ledger"].map((l) => [
+      `unaccrued interest, ${l}`,
+      V.vaultGapProv(c, l, gapReads),
+    ]),
     ["census", V.vaultDirectoryCensusProv(c, { catalogSize: 505, censusBlock: 23_990_000 })],
     ["directory name", V.vaultDirectoryNameProv(c)],
     ["directory total assets", V.vaultDirectoryTotalAssetsProv(c)],
@@ -108,7 +112,7 @@ const receipts = (chainId) => {
     ["deposited", T.morphoVaultTimelineAssetsProv(row, "deposit")],
     ["withdrawn", T.morphoVaultTimelineAssetsProv(row, "withdrawal")],
     ["row share price", T.morphoVaultTimelineSharePriceProv(row, 18)],
-    ["share of the vault", T.morphoVaultTimelineShareOfVaultProv(row)],
+    ["share of the vault", T.morphoVaultTimelineShareOfVaultProv(row, { balanceAfter: "1", totalSupply: "4" })],
     ["exponent", T.morphoVaultTimelineExponentProv(c, 18, 6, 12)],
     ["exponent, no offset", T.morphoVaultTimelineExponentProv(c, 18, 6, null)],
     ...Object.entries({
@@ -128,7 +132,7 @@ const receipts = (chainId) => {
     ],
     ["collected", T.morphoVaultAllocationCollectedProv(row, 2, [leg(), leg({ isIdle: true })])],
     ["supplied", T.morphoVaultAllocationSuppliedProv(row, leg())],
-    ["leg share of claim", T.morphoVaultAllocationLegShareProv(row, leg())],
+    ["leg share of claim", T.morphoVaultAllocationLegShareProv(row, { attributed: "1", total: "4" })],
     ["stored rows", T.morphoVaultTimelineStoredRowsProv(row, stored)],
     ["rows read now", T.morphoVaultTimelineStoredRowsProv(row, fresh)],
   ];
@@ -242,7 +246,7 @@ test("LLTV is the docs' Liquidation Loan-To-Value, not 'the one risk parameter' 
 });
 
 test("Unaccrued interest: the stored lost assets are subtracted on V1.1, and the receipt says so and its limit (ui-jobs 688)", () => {
-  const sub = V.vaultGapProv(c, "subtracted");
+  const sub = V.vaultGapProv(c, "subtracted", gapReads);
   assert.match(
     sub.summary,
     /the lost assets the vault last stored are subtracted too, so a loss since its last interaction stays in this figure until the next one/,
@@ -255,7 +259,7 @@ test("Unaccrued interest: the stored lost assets are subtracted on V1.1, and the
     /totalAssets\(\) and lostAssets\(\).*subtract the allocation table's total and then the lost assets/,
   );
 
-  const zero = V.vaultGapProv(c, "zero");
+  const zero = V.vaultGapProv(c, "zero", gapReads);
   assert.match(
     zero.summary,
     /has stored no lost assets; a loss since its last interaction would show here until the next one/,
@@ -263,15 +267,15 @@ test("Unaccrued interest: the stored lost assets are subtracted on V1.1, and the
   assert.equal(zero.formula, "totalAssets − Σ leg assets");
   assert.ok(!zero.inputs.some((i) => i.label === "lostAssets"));
 
-  assert.match(V.vaultGapProv(c, "unread").summary, /did not answer at this block, so none are subtracted/);
+  assert.match(V.vaultGapProv(c, "unread", gapReads).summary, /did not answer at this block, so none are subtracted/);
 
-  const v10 = V.vaultGapProv(c, "no-ledger");
+  const v10 = V.vaultGapProv(c, "no-ledger", gapReads);
   assert.doesNotMatch(v10.summary, /lost assets|V1\.1/);
   assert.equal(v10.formula, "totalAssets − Σ leg assets");
   assert.doesNotMatch(v10.verify.text, /lostAssets/);
 
   for (const l of ["subtracted", "zero", "unread", "no-ledger"]) {
-    const s = V.vaultGapProv(c, l).summary;
+    const s = V.vaultGapProv(c, l, gapReads).summary;
     assert.doesNotMatch(s, /`|\(\)|Two readings of the same holdings|outside its Morpho Blue positions|also carries/);
   }
 });

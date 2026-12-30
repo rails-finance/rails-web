@@ -2,6 +2,8 @@
 // vocabulary for the three families, named per chain. The census figures keep
 // lib/aave-vaults/vault-provenance.ts, which already names the census per chain.
 
+import { VAULT_FLOW_NOTES, VAULT_HOLDER_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { HOLDING_NOTES, holdingSideNote } from "@/lib/vaults/receipt-notes";
 import { withServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { EARNED_RECEIPT_LEGS, type VaultEarned, type VaultSums } from "@/lib/vaults/earned";
@@ -36,19 +38,25 @@ const recompute = (call: string, c: HoldingCoords, block = c.blockNumber): Prove
 });
 
 /** `balanceOf(holder) ÷ totalSupply()`, both at the page's block. */
-const holdingFractionProv_ = (c: HoldingCoords): Provenance => ({
+const holdingFractionProv_ = (c: HoldingCoords, r: { shares: string; totalSupply: string }): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_HOLDER_NOTES.fraction,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Share of the vault. The shares this address holds over all shares issued, both at block ${n(c.blockNumber)}.`,
   contract: vaultContract(c),
   via: `${lane(c)} · balanceOf(holder) ÷ totalSupply() @ the pinned block`,
   formula: "balanceOf(holder) ÷ totalSupply()",
+  inputs: [
+    { label: "balanceOf(holder)", value: r.shares, kind: "chain", pclass: "state" },
+    { label: "totalSupply()", value: r.totalSupply, kind: "chain", pclass: "state" },
+  ],
 });
 
 /** `convertToAssets(balanceOf(holder))`. */
 const holdingClaimProv_ = (c: HoldingCoords, label = "Claim"): Provenance => ({
   kind: "chain",
+  words: VAULT_FLOW_NOTES.claim,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("convertToAssets(the holder's shares)", c),
@@ -60,6 +68,7 @@ const holdingClaimProv_ = (c: HoldingCoords, label = "Claim"): Provenance => ({
 /** The most this holder can withdraw now, by the vault's `maxWithdraw`. */
 const holdingWithdrawProv_ = (c: HoldingCoords): Provenance => ({
   kind: "chain",
+  words: HOLDING_NOTES.withdraw,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("the vault's maxWithdraw(the holder)", c),
@@ -71,6 +80,7 @@ const holdingWithdrawProv_ = (c: HoldingCoords): Provenance => ({
 /** The holder's share balance now. */
 const holdingSharesProv_ = (c: HoldingCoords): Provenance => ({
   kind: "chain",
+  words: VAULT_HOLDER_NOTES.shares,
   pclass: "state",
   source: { block: c.blockNumber },
   verify: recompute("the vault's balanceOf(the holder)", c),
@@ -83,6 +93,7 @@ const holdingSharesProv_ = (c: HoldingCoords): Provenance => ({
  *  the vault, on a holding page that reads no census row (Yearn). */
 const holdingFirstSeenProv_ = (c: HoldingCoords, block: number): Provenance => ({
   kind: "chain-derived",
+  words: VAULT_HOLDER_NOTES.firstSeen,
   pclass: "emitted",
   source: { block },
   verify: {
@@ -147,6 +158,7 @@ function holdingEarnedProv_(c: HoldingCoords, e: EarnedOk, label = "Earned"): Pr
   const legs = earnedLegs(c, e.legs);
   return {
     kind: "chain-derived",
+    words: HOLDING_NOTES.profit,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: {
@@ -156,8 +168,11 @@ function holdingEarnedProv_(c: HoldingCoords, e: EarnedOk, label = "Earned"): Pr
     summary: `${label}. The claim at block ${n(c.blockNumber)} (${units(e.claimRaw)} ${c.assetSymbol}) plus every asset amount that left (${units(e.outRaw)}) minus every amount that came in (${units(e.inRaw)}), in ${c.assetSymbol}. Shown because the replay of this address's transfers equals the shares it holds to the wei. ${legPriceWords(e)}`,
     contract: vaultContract(c),
     via: `${lane(c)} · the Lifetime flows replay + convertToAssets(balanceOf(holder)) @ the pinned block`,
-    formula: "claim now + Σ out − Σ in",
+    formula: "claim now + taken out − put in",
     inputs: [
+      { label: "claim now", value: `${units(e.claimRaw)} ${c.assetSymbol}`, kind: "chain", pclass: "state" },
+      { label: "taken out", value: `${units(e.outRaw)} ${c.assetSymbol}`, kind: "chain-derived" },
+      { label: "put in", value: `${units(e.inRaw)} ${c.assetSymbol}`, kind: "chain-derived" },
       ...legs,
       ...(e.legsOmitted > 0
         ? [{ label: `${n(e.legsOmitted)} more legs`, kind: "chain-derived" as const, note: "in the sums above" }]
@@ -173,6 +188,10 @@ function holdingFlowSideProv_(c: HoldingCoords, e: VaultSums, dir: "in" | "out")
   const label = dir === "in" ? "Put in" : "Taken out";
   return {
     kind: "chain-derived",
+    words: holdingSideNote(
+      dir,
+      e.unpriced.some((l) => l.dir === dir),
+    ),
     pclass: "emitted",
     source: { block: c.blockNumber },
     verify: {
@@ -204,12 +223,17 @@ function holdingFlowSideProv_(c: HoldingCoords, e: VaultSums, dir: "in" | "out")
 /** Profit or loss over Put in, the percentage beside it. */
 const holdingProfitPctProv_ = (c: HoldingCoords, e: EarnedOk): Provenance => ({
   kind: "chain-derived",
+  words: HOLDING_NOTES.profitShare,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `Profit or loss as a share of what was put in: ${unitsText(c, e.earnedRaw)} ÷ ${unitsText(c, e.inRaw)} ${c.assetSymbol}, both to block ${n(c.blockNumber)}. A sum over the holding's life, with no window and nothing annualised.`,
   contract: vaultContract(c),
   via: `${lane(c)} · the Lifetime flows replay + convertToAssets(balanceOf(holder)) @ the pinned block`,
-  formula: "(claim now + Σ out − Σ in) ÷ Σ in",
+  formula: "profit or loss ÷ put in",
+  inputs: [
+    { label: "profit or loss", value: `${unitsText(c, e.earnedRaw)} ${c.assetSymbol}`, kind: "chain-derived" },
+    { label: "put in", value: `${unitsText(c, e.inRaw)} ${c.assetSymbol}`, kind: "chain-derived" },
+  ],
 });
 
 const NO_SUM: Record<Exclude<VaultEarned["status"], "ok">, (block: number) => string> = {
@@ -224,6 +248,7 @@ const NO_SUM: Record<Exclude<VaultEarned["status"], "ok">, (block: number) => st
 /** Why Profit or loss has no figure, with the block that did not answer. */
 const holdingNoSumProv_ = (c: HoldingCoords, e: Exclude<VaultEarned, EarnedOk>): Provenance => ({
   kind: "chain-derived",
+  words: HOLDING_NOTES[e.status],
   pclass: "state",
   source: { block: e.block },
   summary: `No figure. ${NO_SUM[e.status](e.block)}`,
@@ -234,6 +259,7 @@ const holdingNoSumProv_ = (c: HoldingCoords, e: Exclude<VaultEarned, EarnedOk>):
 /** Why a figure that leaves a transfer out has none, with each one's block. */
 const holdingUnpricedProv_ = (c: HoldingCoords, legs: VaultSums["unpriced"]): Provenance => ({
   kind: "chain-derived",
+  words: HOLDING_NOTES.unpriced,
   pclass: "state",
   source: { block: c.blockNumber },
   summary: `No figure. A transfer is worth its shares × the vault's share price at its block. For the ${n(legs.length)} transfer${legs.length === 1 ? "" : "s"} below that price was not read, nor any within 7 days.`,
@@ -262,6 +288,7 @@ const holdingWorthLineProv_ = (
   const day = (d: number) => formatDate(new Date(d * 86_400_000));
   return {
     kind: "chain-derived",
+    words: HOLDING_NOTES.worthLine,
     pclass: "state",
     source: { block: c.blockNumber },
     verify: {
@@ -271,7 +298,7 @@ const holdingWorthLineProv_ = (
     summary: `Its worth, one read a day. ${n(w.points.length)} points from ${day(first.day)} to ${day(last.day)}: this address's balance at each day's block, from the replay of its transfers, times the vault's share price read for that day, in ${c.assetSymbol}. The last point is the claim at block ${n(c.blockNumber)}. A day with no read is a gap.`,
     contract: vaultContract(c),
     via: `daily share-price reads · the Lifetime flows replay × the share price read that day`,
-    formula: "replayed balanceOf at the day's block × convertToAssets(1 share) read that day",
+    rule: "the replayed balance at the day's block × the share price read that day",
     inputs: [first, last].map((p, i) => ({
       label: `${i === 0 ? "First" : "Last"} point · block ${n(p.block)}`,
       value: `${unitsText(c, p.raw)} ${c.assetSymbol}`,

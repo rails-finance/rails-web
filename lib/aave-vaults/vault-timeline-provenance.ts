@@ -25,7 +25,7 @@
 // truth-preserving delta replay.
 
 import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
-import { VAULT_EVENT_NOTES, VAULT_FLOW_NOTES } from "@/lib/aave-vaults/receipt-notes";
+import { SHARES_MOVED_NOTES, VAULT_EVENT_NOTES, VAULT_FLOW_NOTES } from "@/lib/aave-vaults/receipt-notes";
 import { formatUnitsExact } from "@/lib/utils/format";
 import {
   refetchWords,
@@ -72,15 +72,6 @@ const KIND_CLAUSE: Record<VaultHolderEvent["kind"], string> = {
     "neither end is the zero address and this address is the sender, so the shares went to another holder",
   "transfer-self": "both ends of the transfer are this same address, so the balance did not move",
   cooldown: "no shares moved: this is a cooldown the address started, with no transfer in its transaction",
-};
-
-const SHARES_NOTES: Record<VaultHolderEvent["kind"], ReceiptNote> = {
-  deposit: VAULT_EVENT_NOTES.created,
-  withdrawal: VAULT_EVENT_NOTES.destroyed,
-  "transfer-in": VAULT_EVENT_NOTES.received,
-  "transfer-out": VAULT_EVENT_NOTES.sent,
-  "transfer-self": VAULT_EVENT_NOTES.toItself,
-  cooldown: VAULT_EVENT_NOTES.cooldownOnly,
 };
 
 // ── the gate ─────────────────────────────────────────────────────────────────
@@ -173,7 +164,7 @@ export const vaultTimelineBuildingProv = (
 /** The share delta — the `value` word of this row's own `Transfer` log. */
 export const vaultTimelineSharesProv = (c: VaultTimelineCoords, kind: VaultHolderEvent["kind"]): Provenance => ({
   kind: "chain",
-  words: SHARES_NOTES[kind],
+  words: SHARES_MOVED_NOTES[kind],
   pclass: "emitted",
   source: { block: c.blockNumber, txHash: c.txHash },
   verify: {

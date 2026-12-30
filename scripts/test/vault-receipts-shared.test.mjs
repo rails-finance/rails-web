@@ -161,7 +161,7 @@ const others = () => {
         { label: "Aave on Ethereum", block: 21_000_000, at: null },
       ]),
     ],
-    ["holding share", D.holdingFractionProv(hc)],
+    ["holding share", D.holdingFractionProv(hc, { shares: "1", totalSupply: "4" })],
     ["holding claim", D.holdingClaimProv(hc)],
     ["first seen", D.holdingFirstSeenProv(hc, 23_000_000)],
     ["earned", D.holdingEarnedProv(hc, earned)],

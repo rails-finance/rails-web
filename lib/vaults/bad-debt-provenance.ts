@@ -4,6 +4,7 @@
 // Morpho.position(id, vault).supplyShares and Morpho.market(id).totalSupplyShares
 // at the block before the liquidation (lib/vaults/bad-debt-episodes.ts).
 
+import { BAD_DEBT_NOTES } from "@/lib/vaults/receipt-notes";
 import { numberText } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import {
@@ -46,6 +47,7 @@ const RULE =
 /** The liquidation's date: its block's time. */
 export const badDebtDateProv = (e: BadDebtEpisode): Provenance => ({
   kind: "chain",
+  words: BAD_DEBT_NOTES.date,
   pclass: "emitted",
   source: { block: e.block, txHash: e.txHash },
   summary: `Liquidation — ${row(e)}, in Morpho Blue market ${e.marketId}. Rails's index of Morpho Blue's Liquidate logs holds the row, with its block's time.`,
@@ -57,6 +59,7 @@ export const badDebtDateProv = (e: BadDebtEpisode): Provenance => ({
 /** The market: its params, and its place in the vault's withdraw queue. */
 export const badDebtMarketProv = (e: BadDebtEpisode): Provenance => ({
   kind: "chain",
+  words: BAD_DEBT_NOTES.market,
   pclass: "state",
   source: { block: e.market.paramsBlock },
   summary: `Market — Morpho Blue's idToMarketParams(${short(e.marketId)}) at ${chainWord(e)} block ${n(e.market.paramsBlock)}: loan ${e.market.loanSymbol}, collateral ${e.market.collateralSymbol}, LLTV ${lltvText(e.market.lltv)}. The market is in the vault's withdraw queue at that block.`,
@@ -71,6 +74,7 @@ export const badDebtMarketProv = (e: BadDebtEpisode): Provenance => ({
 /** The market's bad debt: the log's badDebtAssets. */
 export const badDebtAssetsProv = (e: BadDebtEpisode): Provenance => ({
   kind: "chain",
+  words: BAD_DEBT_NOTES.amount,
   pclass: "emitted",
   source: { block: e.block, txHash: e.txHash },
   summary: `Market's bad debt — the badDebtAssets field of ${row(e)}: the ${e.market.loanSymbol} of bad debt Morpho Blue realized against the market's supply in this liquidation.`,
@@ -112,6 +116,7 @@ const sharesVerify = (e: BadDebtEpisode) => ({
 /** The vault's share of the market's supply at block − 1. */
 export const badDebtShareProv = (e: BadDebtEpisode): Provenance => ({
   kind: "chain-derived",
+  words: BAD_DEBT_NOTES.share,
   pclass: "state",
   source: { block: e.readBlock },
   summary: `Vault's share of supply — the vault's supply shares over the market's, on Morpho Blue at ${chainWord(e)} block ${n(e.readBlock)}, for ${row(e)}. ${RULE}`,
@@ -125,6 +130,7 @@ export const badDebtShareProv = (e: BadDebtEpisode): Provenance => ({
 /** The vault's part: the bad debt times its share, floored. */
 export const badDebtPartProv = (e: BadDebtEpisode): Provenance => ({
   kind: "chain-derived",
+  words: BAD_DEBT_NOTES.part,
   pclass: "state",
   source: { block: e.readBlock },
   summary: `Vault's part — the market's bad debt times the vault's share of its supply, floored to the loan asset's unit: Morpho Blue realizes bad debt across every supplier by supply shares. The bad debt is from ${row(e)}; the shares are read at block ${n(e.readBlock)}. ${RULE}`,
@@ -153,10 +159,11 @@ export const badDebtPartProv = (e: BadDebtEpisode): Provenance => ({
 /** The count of liquidations that left bad debt in the steward's vaults. */
 export const badDebtCountProv = (count: number, vaults: number, markets: number, reads: number): Provenance => ({
   kind: "chain-derived",
+  words: BAD_DEBT_NOTES.count,
   pclass: "state",
   summary: `Liquidations with bad debt in its vaults — ${n(count)} Liquidate logs with badDebtAssets above zero, in the ${n(markets)} markets the withdraw queues of this steward's ${n(vaults)} MetaMorpho vaults on ${STEWARD_CHAINS} hold now, where one of those vaults held supply shares at the block before. ${n(reads)} at-block reads, one per block with bad debt. Markets a vault has left are not checked.`,
   via: "Rails index · Liquidate logs per market (S1) · Morpho.position and Morpho.market @ block − 1",
-  formula: "count(Liquidate where badDebtAssets > 0 and vault supply shares at block − 1 > 0)",
+  rule: "count of Liquidate logs with badDebtAssets above zero where one of the vaults held supply shares at the block before",
   verify: {
     kind: "recompute",
     text: "To check: for each market in the vaults' withdraw queues, list its Liquidate logs with badDebtAssets above zero, and ask an archive node for each vault's position(id, vault).supplyShares at the block before each one.",
@@ -172,12 +179,13 @@ export function lltvText(raw: string): string {
 /** The vault's part over its total assets at block − 1. */
 export const badDebtOfVaultProv = (e: BadDebtEpisode): Provenance => ({
   kind: "chain-derived",
+  words: BAD_DEBT_NOTES.ofVault,
   pclass: "state",
   source: { block: e.readBlock },
   summary: `Of the vault — the vault's part of this bad debt over the vault's totalAssets() at ${chainWord(e)} block ${n(e.readBlock)}, the block before ${row(e)}. Both are in ${e.market.loanSymbol}, the vault's asset. ${RULE}`,
   contract: { name: e.vault.name ?? "vault", address: e.vault.address },
   via: "vault's part ÷ MetaMorpho.totalAssets() @ block − 1, in the same Multicall3 call as the shares",
-  formula: "vault's part ÷ vault totalAssets, floored to the millionth",
+  formula: "vault's part ÷ vault's total assets",
   inputs: [
     {
       label: "Vault's part (raw)",
@@ -203,10 +211,11 @@ export const badDebtOfVaultProv = (e: BadDebtEpisode): Provenance => ({
 /** The count of liquidations that cost a vault 0.01% of its assets or more. */
 export const badDebtLargeCountProv = (count: number, of: number): Provenance => ({
   kind: "chain-derived",
+  words: BAD_DEBT_NOTES.large,
   pclass: "state",
   summary: `Liquidations at 0.01% of a vault or more — ${n(count)} of the ${n(of)} liquidations with bad debt in its vaults, where one vault's part was 0.01% of its totalAssets() or more, both read at the block before the liquidation.`,
   via: "vault's part ÷ MetaMorpho.totalAssets() @ block − 1 ≥ 0.0001",
-  formula: "count(liquidations where some vault's part ÷ its total assets ≥ 0.01%)",
+  rule: "count of liquidations where a vault's part is 0.01% of its total assets or more",
   verify: {
     kind: "recompute",
     text: "To check: for each liquidation listed, divide each vault's part by its totalAssets() at the block before, and count the liquidations where one reaches 0.0001.",

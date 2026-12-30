@@ -5,6 +5,7 @@
 // scripts/test/aave-v4-receipt-notes.test.mjs.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
+import type { VaultHolderEvent } from "@/lib/shared/vault-holder-timeline";
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>) => notes;
 
@@ -124,6 +125,16 @@ export const VAULT_EVENT_NOTES = note({
     says: "Rewards are not in the share price, and only a slashing lowers it, so there is no event to draw for either.",
   },
 });
+
+/** The shares an event moved, by its kind. */
+export const SHARES_MOVED_NOTES: Record<VaultHolderEvent["kind"], ReceiptNote> = {
+  deposit: VAULT_EVENT_NOTES.created,
+  withdrawal: VAULT_EVENT_NOTES.destroyed,
+  "transfer-in": VAULT_EVENT_NOTES.received,
+  "transfer-out": VAULT_EVENT_NOTES.sent,
+  "transfer-self": VAULT_EVENT_NOTES.toItself,
+  cooldown: VAULT_EVENT_NOTES.cooldownOnly,
+};
 
 /** What moved over the whole life of a holding, and what it comes to now. */
 export const VAULT_FLOW_NOTES = note({

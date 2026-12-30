@@ -3,6 +3,7 @@
 // figure keeps its family's receipt (lib/morpho-base/vault-provenance.ts,
 // lib/aave-vaults/vault-provenance.ts, lib/yearn/vault-provenance.ts).
 
+import { VAULT_CHANGE_NOTES, VAULT_ROW_NOTES } from "@/lib/vaults/receipt-notes";
 import type { Provenance } from "@/components/shared/provenance";
 import type { VaultSteward, VaultSummary } from "@/lib/vaults/summary";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
@@ -32,6 +33,7 @@ export const vaultStewardProv = (v: VaultSummary, s: VaultSteward, readBy?: Serv
   stampServerRead(
     {
       kind: "chain",
+      words: VAULT_ROW_NOTES.steward,
       pclass: "state",
       source: { block: v.readAt.block },
       verify: {
@@ -62,10 +64,11 @@ export const stewardVaultCountProv = (
     .join(", ");
   return {
     kind: "chain-derived",
+    words: VAULT_CHANGE_NOTES.runs,
     pclass: "state",
     summary: `Vaults this steward runs — ${n(count)} of the ${n(listed)} MetaMorpho and Maple rows in the vault directory whose steward is ${steward}. Read ${at}.`,
     via: "vault directory · rows where curator(), else owner(), or poolDelegate() = this address @ each roster's block",
-    formula: "count(rows where steward = address)",
+    rule: "count of rows whose steward is this address",
     verify: {
       kind: "recompute",
       text: `To check: at the blocks named, call curator() on each MetaMorpho vault in the directory (owner() where it returns the zero address) and poolDelegate() on each Maple PoolManager, and count the ones that return ${steward}.`,
@@ -84,6 +87,7 @@ export const vaultVenueShareProv = (
   stampServerRead(
     {
       kind: "chain-derived",
+      words: VAULT_ROW_NOTES.venueShare,
       pclass: "state",
       source: { block: v.readAt.block },
       summary: `Share of this vault — ${venue}'s amount over ${denominator}, both read at block ${n(v.readAt.block)} in ${v.asset.symbol}. A ratio of two amounts in one token, so no price is asked.`,
@@ -121,6 +125,7 @@ export const vaultVenueProv = (
   stampServerRead(
     {
       kind: "chain",
+      words: VAULT_ROW_NOTES.venue,
       pclass: "state",
       source: { block: v.readAt.block },
       summary: `${venue} — ${what} Read at block ${n(v.readAt.block)}.`,

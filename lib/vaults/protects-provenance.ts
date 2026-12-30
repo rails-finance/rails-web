@@ -4,6 +4,7 @@
 // protocol's published source that makes a read a wait or a power. The
 // surface names no function or block (decision 0059 point 1).
 
+import { PROTECTS_NOTES, UNDERNEATH_NOTE, UNDERNEATH_UNDATED_NOTE } from "@/lib/vaults/receipt-notes";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -100,7 +101,13 @@ const verifyAt = (chainId: ChainId, address: string, name: string) => ({
 /** The receipt of "What protects it". */
 export function protectsProv(f: ProtectsFact, chainId: ChainId, block: number): Provenance {
   const via = `eth_call @ block ${n(block)}`;
-  const base = { kind: "chain" as const, pclass: "state" as const, source: { block }, via };
+  const base = {
+    kind: "chain" as const,
+    words: PROTECTS_NOTES[f.kind],
+    pclass: "state" as const,
+    source: { block },
+    via,
+  };
   switch (f.kind) {
     case "metamorpho":
       return {
@@ -184,7 +191,13 @@ export function protectsProv(f: ProtectsFact, chainId: ChainId, block: number): 
 /** The receipt of "The protocol underneath". */
 export function underneathProv(f: UnderneathFact, chainId: ChainId, block: number): Provenance {
   const via = `eth_call @ block ${n(block)} · eth_getCode at the creation block`;
-  const base = { kind: "chain" as const, pclass: "state" as const, source: { block }, via };
+  const base = {
+    kind: "chain" as const,
+    words: f.deploy?.checked && f.deploy.at != null ? UNDERNEATH_NOTE : UNDERNEATH_UNDATED_NOTE,
+    pclass: "state" as const,
+    source: { block },
+    via,
+  };
   switch (f.kind) {
     case "morpho-blue":
       return {
