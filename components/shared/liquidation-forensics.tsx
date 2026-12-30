@@ -316,25 +316,29 @@ export function AtBlockPriceFootnote({
   if (pills.length === 0) return null;
   return (
     <PriceBasisGroup chips={pills} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-rb-500">
-      {pills.map((pill, i) => (
-        <span key={i} className="inline-flex items-center gap-1 tabular-nums">
-          <TokenChipIcon symbol={pill.symbol} address={pill.address} size={14} />
-          {pill.symbol} {/* On an event card, the price flips with a press on the group (ui-jobs 283, 761). */}
-          <ThenTodayChip
-            symbol={pill.symbol}
-            format={format}
-            noToday={pill.noToday}
-            then={
-              <Prov info={pill.priceProv} value={pill.display ?? format(pill.priceUsd)} symbol={pill.symbol}>
-                {pill.display ?? format(pill.priceUsd)}
-              </Prov>
-            }
-          />
-          <span className="text-rb-400">
-            · {!pill.noToday && todayOf(pill.symbol) != null ? "latest block" : (pill.note ?? "oracle at block")}
+      {pills.map((pill, i) => {
+        const price = pill.display ?? format(pill.priceUsd);
+        return (
+          <span key={i} className="inline-flex items-center gap-1 tabular-nums">
+            <TokenChipIcon symbol={pill.symbol} address={pill.address} size={14} />
+            {pill.symbol} {/* On an event card, the price flips with a press on the group (ui-jobs 283, 761). */}
+            <ThenTodayChip
+              symbol={pill.symbol}
+              format={format}
+              noToday={pill.noToday}
+              then={
+                // A price in another token names that token ("2,500 USDC").
+                <Prov info={pill.priceProv} value={price} symbol={price.startsWith("$") ? pill.symbol : undefined}>
+                  {price}
+                </Prov>
+              }
+            />
+            <span className="text-rb-400">
+              · {!pill.noToday && todayOf(pill.symbol) != null ? "latest block" : (pill.note ?? "oracle at block")}
+            </span>
           </span>
-        </span>
-      ))}
+        );
+      })}
     </PriceBasisGroup>
   );
 }

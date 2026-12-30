@@ -214,7 +214,7 @@ export function LatestPrices({
         <TokenChipIcon symbol={a.symbol} address={a.address} size={14} filterable={false} />
         {a.triggerLabel && <span className="font-medium text-foreground">{a.triggerLabel}</span>}
         {info ? (
-          <Prov info={info} value={String(a.price)} symbol={a.symbol}>
+          <Prov info={info} value={String(a.price)} symbol={a.unit ?? a.symbol}>
             {figure}
           </Prov>
         ) : (
