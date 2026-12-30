@@ -2287,12 +2287,18 @@ function withOperands(
   st: FlowSideState,
   m: FlowModel,
   i: number,
+  side: FlowSide,
   unitRows: FlowAssetHeld[] | undefined,
   isLive: boolean,
 ): FlowSideState {
   const short = isLive ? m.sinceUnread : undefined;
   for (const x of [...st.bar, ...st.sources]) {
     if (short?.keys.includes(x.key)) x.atLeast = short.why;
+    // What is held can only be more where the lines cut short all come in.
+    if (short && x.fill === "held" && !x.unpriced?.length) {
+      const cut = m.buckets.filter((b) => b.side === side && short.keys.includes(b.key));
+      if (cut.length > 0 && cut.every((b) => b.dir === "in")) x.atLeast = short.why;
+    }
     if ((x.fill === "in" || x.fill === "out") && !x.key.endsWith("-opening"))
       Object.defineProperty(x, "adds", {
         value: (symbol?: string) => lineSpan(m, i, x.key, symbol),
@@ -2561,6 +2567,7 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       ),
       m,
       i,
+      "collateral",
       unitRows("collateral"),
       isLive,
     ),
@@ -2568,6 +2575,7 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       sideState(m, "debt", cum, debtNow, null, parts, owedOn(), saidOf("debt")),
       m,
       i,
+      "debt",
       unitRows("debt"),
       isLive,
     ),
