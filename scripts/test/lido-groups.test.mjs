@@ -94,8 +94,7 @@ for (const engine of ["chromium", "webkit"]) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.evaluate((x) => window.probe.mount(x), saved);
     await page.locator("[data-spine-list] [data-event-id]").first().waitFor({ state: "attached" });
-    await page.waitForTimeout(1000);
-    /** The event numbers in the window, a group's by its range. */
+    /** The event numbers in the window, a group's by the range its row is named with. */
     const seen = () =>
       page.evaluate(
         (ids) => {
@@ -106,8 +105,9 @@ for (const engine of ["chromium", "webkit"]) {
           };
           const list = document.querySelector("[data-spine-list]");
           for (const g of list.querySelectorAll("[data-group-frame]")) {
-            const at = g.querySelector("[data-group-lo]")?.dataset;
-            if (at && shown(g)) for (let n = +at.groupLo; n <= +at.groupHi; n++) out.push(n);
+            const name = g.querySelector('[role="button"][aria-label*="#"]')?.getAttribute("aria-label");
+            const at = /#(\d+)\u2013(\d+)/.exec(name ?? "");
+            if (at && shown(g)) for (let n = +at[1]; n <= +at[2]; n++) out.push(n);
           }
           for (const e of list.querySelectorAll("[data-event-id]"))
             if (shown(e) && !e.closest("[data-group-frame]")) out.push(ids.length - ids.indexOf(e.dataset.eventId));
@@ -139,7 +139,12 @@ for (const engine of ["chromium", "webkit"]) {
         const rows = [...list.querySelectorAll("[data-event-id]")].filter((e) => !e.closest("[data-group-frame]"));
         return stood + groups + new Set(rows.map((e) => e.dataset.eventId)).size;
       });
-    return { ctx, page, errors, scrolled, count };
+    /** The rows held, once they are `n`: the newest 50 are drawn first and the rest while the page is idle. */
+    const counted = async (n) => {
+      for (let k = 0; k < 100 && (await count()) !== n; k++) await page.waitForTimeout(100);
+      return count();
+    };
+    return { ctx, page, errors, scrolled, counted };
   };
   const whole = Array.from({ length: events }, (_, i) => i + 1);
 
@@ -148,8 +153,8 @@ for (const engine of ["chromium", "webkit"]) {
     [390, 844],
   ])
     test(`${engine}, ${width}: every event is reached, grouped and with the switch off`, opts, async () => {
-      const { ctx, page, errors, scrolled, count } = await open(width, height);
-      assert.equal(await count(), 72);
+      const { ctx, page, errors, scrolled, counted } = await open(width, height);
+      assert.equal(await counted(72), 72);
       assert.deepEqual(await scrolled(), whole);
       await page.evaluate(() => scrollTo(0, 0));
       await page.getByRole("button", { name: /^Timeline settings/ }).dispatchEvent("click");
@@ -157,8 +162,7 @@ for (const engine of ["chromium", "webkit"]) {
       assert.equal(await group.getAttribute("aria-checked"), "true");
       await group.click();
       await page.getByRole("button", { name: /^Timeline settings/ }).dispatchEvent("click");
-      await page.waitForTimeout(500);
-      assert.equal(await count(), events);
+      assert.equal(await counted(events), events);
       assert.equal(await page.locator("[data-spine-list] [data-group-frame]").count(), 0);
       assert.deepEqual(await scrolled(), whole);
       assert.deepEqual(errors, []);
