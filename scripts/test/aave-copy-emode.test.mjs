@@ -76,7 +76,7 @@ for (const { arm, build, more, blanks } of FAMILIES) {
           ...{ history: counts.history, senders: counts.senders(senders), page: held },
         }),
       );
-      return { md, copy: readAaveCopy(md), note: counts.scopeNote, page };
+      return { md, copy: readAaveCopy(md), note: counts.scopeNote, csv: counts.csvEvents, page };
     } finally {
       Object.assign(globalThis, { document, window: win });
     }
@@ -150,12 +150,31 @@ for (const { arm, build, more, blanks } of FAMILIES) {
     }
   });
 
+  test(`${arm}: the queued CSV's count is the events its file holds, e-mode changes left out`, () => {
+    assert.equal(copyOf({ count: 1_150, after: [400, 1_140] }).csv, 1_150);
+    assert.equal(copyOf({ count: 100, after: [90], older: 5_000 }).csv, 5_100);
+    assert.equal(copyOf({ count: 30, after: [20], group: [5, 100] }).csv, 130);
+    const view = readFileSync(
+      new URL(`../../app/(app)/ethereum/${arm}/[wallet]/position-view.tsx`, import.meta.url),
+      "utf8",
+    );
+    assert.match(view, /queued: \{[^}]*\{[^}]*\},\s*totalEvents: copied\.csvEvents,/);
+  });
+
   test(`${arm}: an account with no e-mode change is told nothing of them`, () => {
     const { md, copy } = copyOf({ count: 60 });
     assert.deepEqual([copy.listed, copy.events, copy.rows], [50, 60, run(11, 60)]);
     assert.doesNotMatch(md, /e-mode/i);
   });
 }
+
+test("older events not counted: the queued CSV states no count", () => {
+  const events = [{ id: "a" }];
+  const history = { totalEvents: null, firstTimestamp: null, folderMembers: 0 };
+  const numbers = new Map([["a", 1]]);
+  const got = aaveFamilyExportCounts({ events, drawn: { rows: events }, numbers, history, switchesRead: "done" });
+  assert.equal(got.csvEvents, null);
+});
 
 test("the senders' sentence says that its total leaves e-mode changes out", () => {
   const event = (id) => ({ id });

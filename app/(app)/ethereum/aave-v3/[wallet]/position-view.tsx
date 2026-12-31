@@ -359,11 +359,6 @@ export default function AaveV3PositionDetail({
     () => keepMembers(fixture ? (ask) => fixtureMembers(fixtureReads, ask, servedFolders) : readFolderMembers),
     [keepMembers, readFolderMembers, fixture, fixtureReads, servedFolders],
   );
-  /** The preload's own total, for the export: `tl.totalCount` counts the
-   *  segment once one is loaded. */
-  const preloadTotal = lifetimeFiguresKnown(historyWindow)
-    ? (opening?.totalEvents ?? 0) + (read.groupedTail?.eventsServed ?? aaveEvents.length)
-    : null;
 
   // ── Rate notes ──────────────────────────────────────────────────────────
   const noteOptions = useMemo<AaveFamilyNoteOptions>(
@@ -677,7 +672,7 @@ export default function AaveV3PositionDetail({
         queued: {
           protocol: "aave-v3",
           params: { wallet, market },
-          totalEvents: preloadTotal,
+          totalEvents: copied.csvEvents,
         },
         history: copied.history,
         scopeNote: copied.scopeNote,

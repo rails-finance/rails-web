@@ -606,7 +606,7 @@ export default function SparkPositionDetail({
         queued: {
           protocol: "spark",
           params: { wallet },
-          totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
+          totalEvents: copied.csvEvents,
         },
         history: copied.history,
         scopeNote: copied.scopeNote,

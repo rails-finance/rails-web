@@ -3,7 +3,7 @@
 
 import { emodeChangesNote } from "@/lib/aave-v3/markdown-sections";
 import { numberedRows, type HeldTimeline } from "@/lib/shared/export-page";
-import { countedTo, scopeNote, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
+import { countedTo, markdownTotalEvents, scopeNote, type MarkdownHistoryScope } from "@/lib/shared/markdown-history";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 export function aaveFamilyExportCounts({
@@ -32,6 +32,8 @@ export function aaveFamilyExportCounts({
     timeline: { ...held, missing } satisfies HeldTimeline,
     history: scope,
     scopeNote: scopeNote(scope, rows.length, "this wallet's whole history"),
+    /** The rows the CSV holds, which e-mode changes are not among; null while the older events are uncounted. */
+    csvEvents: markdownTotalEvents(events, history),
     /** The senders' sentence counts the account's events alone, and says so. */
     senders: (said: string | null) => (said && counted ? `${said} E-mode changes are not counted there.` : said),
   };
