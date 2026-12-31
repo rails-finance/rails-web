@@ -498,6 +498,24 @@ export const HISTORY = {
   cells: { amount: "Amount", shares: "stETH shares", eth: "Worth in ETH" },
 };
 
+/** A run of like transfers as one row (lib/lido/timeline-runs.tsx). */
+export const RUNS = {
+  /** One of its transfers. */
+  noun: {
+    staked: "stake",
+    wrapped: "wrap",
+    "staked-wrapped": "stake",
+    unwrapped: "unwrap",
+    queued: "withdrawal request",
+    received: "transfer",
+    sent: "transfer",
+    self: "transfer",
+  } as const,
+  /** The verb before the run's summed figure, the row's word: "Staked 6 stETH".
+   *  The queue's is short: "Queued 60,000 stETH". */
+  verb: { ...HISTORY.kind, queued: "Queued" } as const,
+};
+
 /** The overview (components/protocol/lido/lido-first-view.tsx). */
 export const FIRST_VIEW = {
   protocolTip:
