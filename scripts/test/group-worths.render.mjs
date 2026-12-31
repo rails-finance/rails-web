@@ -39,13 +39,12 @@ const said = (sheet) =>
     total: s.total.text ?? s.total.none,
   }));
 const carried = (sheet) => sheet.sides.map((s) => s.carry.filter((r) => r.key !== "last").map(row));
-const grouped = (sheets) =>
-  said(
-    mergeGroupSheet(
-      sheets.map((sheet, i) => ({ id: `e${i}`, number: i + 1, timestamp: i, sheet })),
-      "Group",
-    ),
+const merged = (sheets) =>
+  mergeGroupSheet(
+    sheets.map((sheet, i) => ({ id: `e${i}`, number: i + 1, timestamp: i, sheet })),
+    "Group",
   );
+const grouped = (sheets) => said(merged(sheets));
 
 const v4 = (events) =>
   events.map((ctx, i) =>
@@ -114,9 +113,11 @@ const goldp = {
 };
 // The second of these charged under a millionth of a GOLDp.
 const early = [...events].sort((a, b) => a.blockNumber - b.blockNumber).slice(1, 5);
+const tinySheet = merged(polaris(early).slice(1));
 const tiny = {
   interest: early.slice(1).map((e) => e.context.data.accruedInterest),
-  group: grouped(polaris(early).slice(1)),
+  group: said(tinySheet),
+  exact: tinySheet?.sides.flatMap((s) => s.rows).find((r) => r.key === "group-interest")?.amount.value,
 };
 
 const prov = { kind: "chain", summary: "A saved figure." };

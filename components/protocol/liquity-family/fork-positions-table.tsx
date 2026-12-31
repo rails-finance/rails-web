@@ -69,7 +69,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
               : `At the branch's price at block ${t.priceBlock.toLocaleString("en-US")}, as Rails last read it.`,
           missing:
             fork.shutDownAt != null
-              ? `${fork.name} was shut down on ${shutdownDay(fork.shutDownAt)}, so this branch has no recent price.`
+              ? `${fork.name} was shut down on ${shutdownDay(fork.shutDownAt)}, so Rails has no recent price for this branch.`
               : "Rails has no price for this branch from the last two days.",
         },
         peak: { label: CARD_VOCAB.peakCollateral, held: (t) => held(t.collateralType, t.peakCollateral) },

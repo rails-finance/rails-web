@@ -432,7 +432,7 @@ async function checkStoredUsd(page, label, { shutDown = false } = {}) {
   );
   if (shutDown) {
     const said = cells.filter((c) =>
-      /was shut down on \d{1,2} \w{3} \d{4}, so this branch has no recent price/.test(c.title),
+      /was shut down on \d{1,2} \w{3} \d{4}, so Rails has no recent price for this branch/.test(c.title),
     );
     check(
       label("3c. an open row with no stored dollar value says when the fork was shut down"),
