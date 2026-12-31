@@ -29,7 +29,6 @@ import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import {
   SHEET_NO_USD,
   SHEET_WORDS,
-  sheetUsd,
   type EventSheet,
   type SheetRow,
   type SheetSide,
@@ -59,7 +58,6 @@ import {
 } from "@/lib/alchemix/readings-before";
 import { SELF_LIQUIDATION_LABEL } from "./alchemix-event-header";
 import { ltvExact, ltvOfCollateralization, ltvPct, ltvPrint } from "@/lib/alchemix/ltv";
-import { shownUsd } from "@/lib/shared/shown-usd";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 import { ALCHEMIX_EVENT_NOTES } from "@/lib/alchemix/receipt-notes";
 
@@ -325,8 +323,7 @@ export function alchemixSheet({
     const spNote = sp != null ? `1 ${mytSymbol} = ${numberText(sp, { maximumFractionDigits: 6 })} ${under}` : undefined;
     const faceUsd = (what: string, raw: bigint) => {
       if (!face) return undefined;
-      const cents = shownUsd(units(raw), 1);
-      return { text: sheetUsd(cents), info: faceProv(what, sym, formatUnitsExact(raw.toString(), DECIMALS)), cents };
+      return { ...faceParts(units(raw)), info: faceProv(what, sym, formatUnitsExact(raw.toString(), DECIMALS)) };
     };
 
     // A figure at the event before, with the reading it rests on.

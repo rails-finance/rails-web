@@ -7,7 +7,7 @@
 
 import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { readRowsNote, type ReserveRead } from "@/lib/aave-family/reserve-read";
-import { holderUsdReceipt, shownPrice, priceText } from "@/lib/shared/holder-usd-receipt";
+import { holderUsdReceipt, printedUsd, shownPrice, priceText, underCentFace } from "@/lib/shared/holder-usd-receipt";
 import { aaveV3PriceNote, aaveV3BlocksNote, AAVE_V3_FACE_NOTE, type AaveV3Face } from "./price-notes";
 import { numberText } from "@/lib/utils/format";
 import { AAVE_POSITION_NOTES as POSITION } from "@/lib/aave-family/receipt-notes";
@@ -54,7 +54,7 @@ export function aaveV3UsdReceipt(o: {
   /** One more sentence for the summary, before the blocks and the face. */
   note?: string;
   via: string;
-}): { prov: Provenance; usd: number } | null {
+}): { prov: Provenance; usd: number; exact: number } | null {
   const { rows } = o;
   const live = rows.reserves.filter((r) => r.amount > 0);
   if (live.length === 0 || live.some((r) => r.decimalsUnread)) return null;
@@ -81,19 +81,28 @@ export function aaveV3UsdReceipt(o: {
   ]
     .filter(Boolean)
     .join(" ");
-  const { prov, usd } = holderUsdReceipt({
+  const { prov, usd, exact } = holderUsdReceipt({
     what: o.what,
     legs,
     block: rows.priceBlock ?? null,
     via: live.some((x) => x.read) ? "balance × IAaveOracle getAssetPrice" : o.via,
     caveat: caveat || undefined,
+    shownAs: underCentFace,
   });
-  return { prov: { ...prov, ...(o.words ? { words: o.words } : {}), contract: o.oracle }, usd };
+  return { prov: { ...prov, ...(o.words ? { words: o.words } : {}), contract: o.oracle }, usd, exact };
 }
 
-/** The figure alone: the sum of the shown products, or null. */
-export function aaveV3UsdOf(rows: AaveV3UsdRows): number | null {
-  return aaveV3UsdReceipt({ what: "", rows, oracle: { name: "" }, amountNote: () => "", via: "" })?.usd ?? null;
+const bare = (rows: AaveV3UsdRows) =>
+  aaveV3UsdReceipt({ what: "", rows, oracle: { name: "" }, amountNote: () => "", via: "" });
+
+/** The figure alone: the sum of the shown products; null where there is no
+ *  receipt. */
+export const aaveV3UsdOf = (rows: AaveV3UsdRows): number | null => bare(rows)?.usd ?? null;
+
+/** What a card prints for that figure: the amount before rounding under a cent. */
+export function aaveV3PrintedUsd(rows: AaveV3UsdRows): number | null {
+  const r = bare(rows);
+  return r && printedUsd(r.usd, r.exact);
 }
 
 /** A health factor as a receipt row shows it: six decimal places. */

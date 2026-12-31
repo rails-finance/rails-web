@@ -207,8 +207,14 @@ const fmtAmount = (v) => {
 };
 const fmtUsd = (v) =>
   v < 0.01 ? "< $0.01" : v < 1 ? `$${v.toFixed(2)}` : "$" + v.toLocaleString("en-US", { maximumFractionDigits: 0 });
-const rawToUsd = (raw, priceBase, decimals) => Number((big(raw) * big(priceBase)) / pow10(decimals + 4)) / 1e4;
-const baseToUsd = (base) => Number(big(base) / pow10(4)) / 1e4;
+// usdOf (lib/aave-v3/position-state.ts): four decimals, or an amount too small
+// for them at its own size.
+const dollarsOf = (units, places) => {
+  const kept = Number(units / pow10(places - 4)) / 1e4;
+  return kept === 0 ? Number(units) / 10 ** places : kept;
+};
+const rawToUsd = (raw, priceBase, decimals) => dollarsOf(big(raw) * big(priceBase), decimals + 8);
+const baseToUsd = (base) => dollarsOf(big(base), 8);
 // hfLabelV3 (lib/aave-v3/position-state.ts): four decimals below 1.1, rounded
 // down under 1, ">100" from 100.
 const hfLabel = (wad) => {
@@ -530,7 +536,7 @@ for (const fx of FIXTURES) {
     // the liquidation threshold under Risk and limits.
     const a = state.account;
     if (a) {
-      const usdOf = (base) => (baseToUsd(base) < 0.005 ? "$0" : fmtUsd(baseToUsd(base)));
+      const usdOf = (base) => (baseToUsd(base) === 0 ? "$0" : fmtUsd(baseToUsd(base)));
       const offSupply = supplied.some((r) => r.collateral && !r.collateral.after);
       for (const [side, name, base] of [
         ["supply", "Collateral", a.after.totalCollateralBase],

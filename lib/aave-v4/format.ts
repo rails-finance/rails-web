@@ -5,7 +5,8 @@
 // The dollar figures take the shared compact form (lib/shared/format-compact.ts).
 
 import { formatCompactTitled } from "@/lib/shared/format-compact";
-import { numberText } from "@/lib/utils/format";
+import { exactDifference } from "@/lib/shared/shown-usd";
+import { formatUsdValue, numberText } from "@/lib/utils/format";
 import { healthFactorProse, healthFactorText } from "@/lib/shared/health-factor-text";
 
 // A compact dollar figure ("$575.4K", "$0.40") with its cents for the
@@ -19,11 +20,15 @@ export function fmtUsd(n: number): { display: string; title: string } {
 
 // Signed USD for P&L-style figures (net interest carry). Unlike fmtUsd this
 // keeps the sign and never collapses a negative to "< $0.01" (fmtUsd's `n <
-// 0.01` guard would mis-handle −$46). Near-zero reads as "$0.00" so a dust
-// position doesn't flash a misleading "+$0". Intentionally NOT color-coded —
+// 0.01` guard would mis-handle −$46). Under a cent it reads "< $0.01", or
+// "−< $0.01"; "$0.00" is zero alone. Intentionally NOT color-coded —
 // the sign carries the meaning, as the health factor is never coloured.
 export function fmtSignedUsd(n: number): { display: string; title: string } {
-  if (Math.abs(n) < 0.005) return { display: "$0.00", title: "$0.00" };
+  const net = exactDifference(n);
+  if (Math.abs(net) < 0.01) {
+    const small = `${net < 0 ? "−" : ""}${formatUsdValue(Math.abs(net))}`;
+    return { display: small, title: small };
+  }
   const sign = n < 0 ? "−" : "+";
   const c = formatCompactTitled(Math.abs(n), { decimals: 2 });
   return { display: `${sign}$${c.display}`, title: `${sign}$${c.title}` };

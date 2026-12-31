@@ -5,7 +5,7 @@
 // is the one that is true of the value on the face.
 
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
-import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
+import { amountText, priceText, toTheCent } from "@/lib/shared/holder-usd-receipt";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { LiquityFaceProvContext } from "@/components/protocol/liquity-family/types";
 import { formatNum, formatUsd } from "@/lib/shared/format-event";
@@ -128,7 +128,7 @@ export function liquityTroveFaceProv(ctx: LiquityFaceProvContext): LiquityFacePr
     kind: "chain-derived",
     pclass: "oracle",
     words: TROVE_NOTES.collateralUsd,
-    summary: `Collateral value in USD — the collateral times ${priceRow ? atPrice : `Liquity's price for ${sym}`}, as the rows show them, to the cent.`,
+    summary: `Collateral value in USD — the collateral times ${priceRow ? atPrice : `Liquity's price for ${sym}`}, as the rows show them, ${priceUsd ? toTheCent(coll, priceUsd) : "to the cent"}.`,
     formula: "collateral × price",
     inputs: [
       { ...collLeaf, value: `${amountText(coll)} ${sym}` },

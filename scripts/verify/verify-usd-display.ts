@@ -236,7 +236,7 @@ test("each family's cells carry cents, and a group sums them", async () => {
   const { readFileSync } = await import("node:fs");
   const kinds = {
     face: (x: number) => ({ ...faceParts(x), info: { kind: "derived" as const, summary: "s" } }),
-    cents: (x: number) => ({ ...centsParts(x), info: { kind: "derived" as const, summary: "s" } }),
+    cents: (x: number) => ({ ...centsParts(x, x), info: { kind: "derived" as const, summary: "s" } }),
     priced: (x: number) =>
       priceCell(
         "Collateral",

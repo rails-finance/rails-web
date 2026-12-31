@@ -19,6 +19,14 @@ const scaled = (v: number, k: number): number => Number((v * k).toPrecision(15))
 export const centsOf = (v: number): number => roundAway(scaled(v, 100)) / 100;
 /** An amount as the receipt shows it: six decimal places. */
 export const shownAmount = (v: number): number => roundAway(scaled(v, 1e6)) / 1e6;
+/** A difference of dollars under this is what is left of two equal amounts
+ *  worked out two ways, and counts as zero. Of the saved histories' Market
+ *  moves under a cent, those come to $0.00005 at most and the next is $0.0008. */
+export const DIFFERENCE_DUST_USD = 0.0001;
+
+/** A difference before rounding, zero where it is under that. */
+export const exactDifference = (v: number): number => (Math.abs(v) < DIFFERENCE_DUST_USD ? 0 : v);
+
 /** A price as the receipt shows it: to six decimals from $1 up (so a BTC
  *  price keeps the precision its product needs), six significant figures
  *  below $1. */
@@ -34,6 +42,20 @@ export const shownUsd = (amount: number, price: number): number => cents(shownAm
  *  product before rounding where that comes to $0.00 for an amount above zero,
  *  so the figure prints as "< $0.01". */
 export const heldUsd = (amount: number, price: number): number => shownUsd(amount, price) || amount * price;
+/** What a card prints for a figure of `usd` that came to `exact` before
+ *  rounding: `exact` under a cent, so 0.007 reads "< $0.01" where the figure
+ *  is $0.01. Sums, ranks and receipts keep `usd`. */
+export const printedUsd = (usd: number, exact: number): number => (exact !== 0 && Math.abs(exact) < 0.01 ? exact : usd);
+/** The face a receipt names beside its rounded cent, where a card prints the
+ *  amount under a cent instead; null where the two read the same. */
+export const underCentFace = (usd: number, exact: number): string | null =>
+  printedUsd(usd, exact) === usd ? null : "< $0.01";
+/** How a receipt of an amount × a price says its figure is rounded: "to the
+ *  cent", and the face where a card prints it under a cent. */
+export const toTheCent = (amount: number, price: number): string => {
+  const face = underCentFace(shownUsd(amount, price), amount * price);
+  return face ? `to the cent, shown as ${face}` : "to the cent";
+};
 /** Several held figures as one: the sum of their cents, or of the figures
  *  themselves where every one is under half a cent, as their receipt adds them. */
 export const heldTotal = (values: number[]): number =>

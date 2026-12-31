@@ -33,7 +33,7 @@ import { liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
 import type { Provenance, ReceiptNote, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { scalingOf } from "@/lib/liquity/event-provenance";
-import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
+import { amountText, priceText, toTheCent } from "@/lib/shared/holder-usd-receipt";
 import { EBISU_BRANCHES, DEBT_SYMBOL as EBISU_DEBT } from "@/lib/ebisu/asset-catalog";
 import { ASYMMETRY_BRANCHES, DEBT_SYMBOL as ASYMMETRY_DEBT } from "@/lib/asymmetry/asset-catalog";
 import { BASEDOLLAR_BRANCHES, DEBT_SYMBOL as BASEDOLLAR_DEBT } from "@/lib/basedollar/asset-catalog";
@@ -471,7 +471,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       pclass: pricePclass(sym),
       words: vals?.stale ? N.collateralUsdLast : N.collateralUsd,
       summary: vals
-        ? `${what} valued in USD from the branch's PriceFeed. The balance times the price the branch liquidates and redeems with, as the rows show them, to the cent. ${
+        ? `${what} valued in USD from the branch's PriceFeed. The balance times the price the branch liquidates and redeems with, as the rows show them, ${toTheCent(vals.amount, vals.price)}. ${
             vals.stale
               ? "The price is the feed's lastGoodPrice @ head, since the fetchPrice simulation failed."
               : "The price is fetchPrice simulated @ head."

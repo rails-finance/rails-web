@@ -173,7 +173,15 @@ export function hasPriceRow(p: EventCardPrice | null | undefined): p is EventCar
 }
 
 const usdWhole = (n: number): string =>
-  n < 0.01 ? "< $0.01" : n < 1 ? `$${n.toFixed(2)}` : `$${numberText(n, { maximumFractionDigits: 0 })}`;
+  n === 0
+    ? "$0.00"
+    : n < 0
+      ? `−${usdWhole(-n)}`
+      : n < 0.01
+        ? "< $0.01"
+        : n < 1
+          ? `$${n.toFixed(2)}`
+          : `$${numberText(n, { maximumFractionDigits: 0 })}`;
 
 const GAS_UNIT_WORD: Record<GasUnit, string> = { usd: "USD", eth: "ETH" };
 

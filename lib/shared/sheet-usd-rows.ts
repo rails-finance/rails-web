@@ -10,7 +10,7 @@
 import { balanceNote, leavesOutUnpriced } from "./event-notes";
 import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
-import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
+import { centsOf, exactDifference, shownUsd } from "@/lib/shared/shown-usd";
 import { PRICE_NOTES } from "@/lib/shared/event-notes";
 import { withoutWords } from "@/lib/shared/left-out";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
@@ -19,12 +19,18 @@ import { oldPriceLine, STALE_FLOOR_USD, type FlowSide, type OldPriceNote } from 
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { DIFFERENCE_NOTE, formatUsdValue, numberText } from "@/lib/utils/format";
 
-/** Dollars as the sheet prints them: cents under $10, whole dollars above, and
- *  "< $0.01" for an amount under a cent;
- *  `signed` puts "+" on a gain (a loss always reads "−"). */
-export function sheetUsd(v: number, signed = false): string {
+/** Dollars as the sheet prints them: cents under $10, whole dollars above,
+ *  "< $0.01" for an amount under a cent ("−< $0.01" for a loss), and $0.00 for
+ *  zero alone; `signed` puts "+" on a gain (a loss always reads "−"). The
+ *  totals add `cents`; `exact`, the amount before that rounding, decides the
+ *  words under a cent. */
+export function sheetUsd(cents: number, signed = false, exact = cents): string {
+  const small = Math.abs(exact);
+  if (small > 0 && small < 0.01) return `${exact < 0 ? "−" : ""}${formatUsdValue(small)}`;
+  // Rounded figures less one another can miss the difference: the exact one
+  // says whether it is zero, and which way it goes.
+  const v = exact === 0 || cents === 0 || exact > 0 !== cents > 0 ? centsOf(exact) : cents;
   const a = Math.abs(v);
-  if (a > 0 && a < 0.01) return formatUsdValue(a);
   const body =
     a < 10
       ? numberText(a, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -68,6 +74,8 @@ export interface UsdCell {
   text: string;
   info: Provenance;
   usd: number | null;
+  /** `usd` before it was rounded to the cent; unset where it was not rounded. */
+  exact?: number;
   /** A total of the priced assets alone (`sideTotals`). `usd` is null, so
    *  that no figure is worked out from it. */
   partial?: PartialTotal;
@@ -91,24 +99,37 @@ export const signedCents = (v: number): string => `${v < 0 ? "−" : ""}${format
 /** A cell as a sheet row's dollar figure, carrying its cents. */
 export const cellOf = (
   c: UsdCell,
-): { text: string; info: Provenance; cents?: number; value?: string; partial?: PartialTotal } => ({
+): { text: string; info: Provenance; cents?: number; exact?: number; value?: string; partial?: PartialTotal } => ({
   text: c.text,
   info: c.info,
   ...(c.usd != null ? { cents: c.usd } : {}),
+  ...(c.usd != null && c.exact != null ? { exact: c.exact } : {}),
   ...(c.partial ? { value: signedCents(c.partial.cents), partial: c.partial } : {}),
 });
 
+/** A dollar figure's face, its cents, and the amount before that rounding. */
+export interface DollarParts {
+  text: string;
+  cents: number;
+  exact: number;
+}
+
 /** A $1-face amount's face and cents (BOLD, LUSD, DAI, fxUSD at $1): the
  *  amount to six decimals at $1, to the cent. The cell keeps its receipt. */
-export const faceParts = (amount: number, signed = false): { text: string; cents: number } => {
-  const cents = shownUsd(amount, 1);
-  return { text: sheetUsd(cents, signed), cents };
-};
+export const faceParts = (amount: number, signed = false): DollarParts =>
+  centsParts(shownUsd(amount, 1), amount, signed);
 
-/** A figure already in its rows' cents: its face and its cents. */
-export const centsParts = (cents: number, signed = false): { text: string; cents: number } => ({
-  text: sheetUsd(cents, signed),
+/** A figure in its rows' cents, with the amount before that rounding. */
+export const centsParts = (cents: number, exact: number, signed = false): DollarParts => ({
+  text: sheetUsd(cents, signed, exact),
   cents,
+  exact,
+});
+
+/** A receipt's figure as a sheet cell, signed where the amount is. */
+export const receiptParts = (r: { prov: Provenance; usd: number; exact: number }, sign = 1) => ({
+  ...centsParts(sign < 0 ? -r.usd : r.usd, sign < 0 ? -r.exact : r.exact),
+  info: r.prov,
 });
 
 /** One amount at a price named with its block, as a sheet cell. */
@@ -260,7 +281,7 @@ export function amountsUsd(
   // One sign across the legs: the receipt states magnitudes, the cell the sign.
   const sign = lines.every((x) => x.amount <= 0) ? -1 : 1;
   const mixed = lines.some((x) => Math.sign(x.amount) !== sign && x.amount !== 0);
-  const { prov, usd } = holderUsdReceipt({
+  const { prov, usd, exact } = holderUsdReceipt({
     what,
     legs: lines.map((x) => ({
       token: x.symbol,
@@ -275,13 +296,15 @@ export function amountsUsd(
     byValue: lines.length > 1,
     via: o.via,
     caveat: FACE_WORDS,
-    shownAs: (u) => (o.signed ? sheetUsd(mixed ? u : sign * u, true) : sheetUsd(mixed ? u : sign * u)),
+    shownAs: (u, before) => sheetUsd(mixed ? u : sign * u, o.signed, mixed ? before : sign * before),
   });
   const v = mixed ? usd : sign * usd;
+  const before = mixed ? exact : sign * exact;
   return {
-    text: o.signed ? sheetUsd(v, true) : sheetUsd(v),
+    text: sheetUsd(v, o.signed, before),
     info: o.words ? { ...prov, words: o.words } : prov,
     usd: v,
+    exact: before,
   };
 }
 
@@ -303,9 +326,13 @@ function differenceUsd(
       usd: null,
     };
   const v = centsOf(less.reduce((a, p) => a - (p.cell.usd as number), from.cell.usd as number));
+  const exactOf = ({ cell }: { cell: UsdCell }) => cell.exact ?? (cell.usd as number);
+  const exact = exactDifference(less.reduce((a, p) => a - exactOf(p), exactOf(from)));
+  const text = sheetUsd(v, true, exact);
   return {
-    text: sheetUsd(v, true),
+    text,
     usd: v,
+    exact,
     info: {
       kind: "chain-derived",
       pclass: "oracle",
@@ -324,7 +351,7 @@ function differenceUsd(
           value: signedCents(v),
           kind: "derived",
           step: true,
-          note: `to the cent, shown as ${sheetUsd(v, true)}`,
+          note: `to the cent, shown as ${text}`,
         },
       ],
     },

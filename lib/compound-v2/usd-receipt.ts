@@ -6,7 +6,7 @@
 // figure: a partial total is never asserted.
 
 import type { Provenance } from "@/components/shared/provenance";
-import { holderUsdReceipt, priceText, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
+import { holderUsdReceipt, priceText, underCentFace, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { COMPOUND_V2_ADDRESSES } from "./asset-catalog";
 import {
   compoundV2PriceNote,
@@ -62,7 +62,7 @@ export function compoundV2UsdReceipt(o: {
   via: string;
   /** One more sentence, before the face's. */
   caveat?: string;
-}): { prov: Provenance; usd: number } | null {
+}): { prov: Provenance; usd: number; exact: number } | null {
   const live = o.lines.filter((l) => l.amount > 0);
   if (live.length === 0) return null;
   const block = o.read?.blockNumber ?? null;
@@ -84,8 +84,15 @@ export function compoundV2UsdReceipt(o: {
     });
   }
   const caveat = [o.caveat, COMPOUND_V2_FACE_NOTE[o.face]].filter(Boolean).join(" ");
-  const { prov, usd } = holderUsdReceipt({ what: o.what, legs, block, via: o.via, caveat: caveat || undefined });
-  return { prov: { ...prov, contract: oracle }, usd };
+  const { prov, usd, exact } = holderUsdReceipt({
+    what: o.what,
+    legs,
+    block,
+    via: o.via,
+    caveat: caveat || undefined,
+    shownAs: underCentFace,
+  });
+  return { prov: { ...prov, contract: oracle }, usd, exact };
 }
 
 /** Whether a side of debt draws dollars. On the position page only the live

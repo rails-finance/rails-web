@@ -757,3 +757,26 @@ test("908b mappers: the V4 at-block answer carries maxLiquidationBonusBps throug
     else process.env.RAILS_API_URL = prev;
   }
 });
+
+// ── Nothing owed: what the supply is worth, and whether it backs anything ────
+
+test("with no debt, the pane gives the collateral's worth, or says no supply is on as collateral", () => {
+  const free = {
+    ...CORE,
+    totalDebtUsd: 0,
+    healthFactor: null,
+    reserves: CORE.reserves.filter((r) => r.supplyBalanceRaw !== "0").map((r) => ({ ...r, debtBalanceRaw: "0" })),
+  };
+  const on = text(v3Pane(free, ETH));
+  assert.match(on, /This account supplies collateral and borrows nothing/);
+  assert.match(on, /The collateral is worth \$\d/);
+  const off = {
+    ...free,
+    totalCollateralUsd: 0,
+    reserves: free.reserves.map((r) => ({ ...r, isCollateral: false })),
+  };
+  const said = text(v3Pane(off, ETH));
+  assert.match(said, /This account supplies assets and borrows nothing, so none of it can be liquidated\./);
+  assert.match(said, /No supplied asset is on as collateral, so the supply earns interest and backs no debt\./);
+  assert.doesNotMatch(said, /worth|\$/);
+});

@@ -16,7 +16,7 @@
 // refresh this load.
 
 import { priceFallText } from "@/lib/shared/price-fall";
-import { shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldUsd, printedUsd } from "@/lib/shared/holder-usd-receipt";
 import { formatUsdValue } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { SurplusBullet } from "@/components/protocol/liquity-family/surplus-bullet";
@@ -265,7 +265,9 @@ export function LiquityForkPositionExplanation({
             stale: chain.priceStale,
           })}
         >
-          <H>{formatUsdValue(shownUsd(chain.entireColl, chain.priceUsd))}</H>
+          <H>
+            {formatUsdValue(printedUsd(heldUsd(chain.entireColl, chain.priceUsd), chain.entireColl * chain.priceUsd))}
+          </H>
         </Prov>
         .
       </span>,

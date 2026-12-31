@@ -85,9 +85,9 @@ import { aaveV3PositionModal, type AaveV3Deployment } from "@/lib/aave-v3/event-
 import type { AaveV3PositionRow, AaveV3ReserveSummary } from "@/lib/api/fetch-aave-v3-positions";
 import type { AaveV3PositionChainResponse, PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
-import { heldUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldUsd, printedUsd } from "@/lib/shared/holder-usd-receipt";
 import type { ReserveRead } from "@/lib/aave-family/reserve-read";
-import { aaveV3PriceOf, aaveV3UsdOf, type AaveV3UsdRows } from "@/lib/aave-v3/usd-receipt";
+import { aaveV3PriceOf, aaveV3PrintedUsd, type AaveV3UsdRows } from "@/lib/aave-v3/usd-receipt";
 import type { AaveV3Face } from "@/lib/aave-v3/price-notes";
 import { positionLink } from "@/lib/shared/position-link";
 
@@ -189,12 +189,12 @@ const usdRows = (v: AaveV3PositionView, reserves: AaveV3ReserveAmount[], face: A
   face,
 });
 
-/** Total USD across a set of reserves, the sum of the products its receipt
+/** Total USD across a set of reserves as the card prints it, the sum of the products its receipt
  *  shows, with the STRICT guard from Aave's on-chain USD: null the moment any
  *  contributing reserve is unpriced, so a partial total is never asserted (the
  *  side then shows its token amounts). */
 function totalUsd(v: AaveV3PositionView, reserves: AaveV3ReserveAmount[]): number | null {
-  return aaveV3UsdOf(usdRows(v, reserves, "cents"));
+  return aaveV3PrintedUsd(usdRows(v, reserves, "cents"));
 }
 
 /** Reserves sorted by oracle-USD value, largest first — so the capped icon
@@ -811,7 +811,8 @@ export function useAaveV3CardSlots({
                     v.market,
                   )?.prov
                 : undefined;
-            return usd != null && info ? <Prov info={info}>{formatUsd(usd)}</Prov> : undefined;
+            const printed = aaveV3PrintedUsd(usdRows(v, [r], "dollars"));
+            return printed != null && info ? <Prov info={info}>{formatUsd(printed)}</Prov> : undefined;
           })(),
         };
       }),
@@ -850,7 +851,7 @@ export function useAaveV3CardSlots({
           ? "The interest inside the supplied balance, at today's price: what the balance holds beyond its deposits and withdrawals since it last started from zero."
           : "The interest inside the debt, at today's price: what the debt holds beyond its draws and repayments since it last started from zero.",
       sub: since != null ? `since ${formatDate(since)}, at today's price` : "at today's price",
-      value: <Prov info={receipt.prov}>{formatCompactUsd(usd)}</Prov>,
+      value: <Prov info={receipt.prov}>{formatCompactUsd(printedUsd(usd, receipt.exact))}</Prov>,
     };
   };
 

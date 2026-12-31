@@ -33,7 +33,9 @@ register("data:text/javascript," + encodeURIComponent(hook));
 // The lending families' event-sheet dollar cells (ui-jobs 743): each figure is
 // its rows' cents, each price named with its block; a market with no price
 // draws "—" and names it; Market move is the difference of shown sums.
-const { amountsUsd, cellOf, marketMoveUsd, sheetUsd, sideTotals } = await import(ROOT + "lib/shared/sheet-usd-rows.ts");
+const { amountsUsd, cellOf, faceParts, marketMoveUsd, sheetUsd, sideTotals } = await import(
+  ROOT + "lib/shared/sheet-usd-rows.ts"
+);
 const { shownUsd, centsOf } = await import(ROOT + "lib/shared/shown-usd.ts");
 
 const num = (t) => Number(String(t).replace(/[^0-9.]/g, ""));
@@ -177,4 +179,35 @@ test("the amount left out is stated in every digit held, and a long one says its
   );
   assert.match(note, /leaves out 26\.360597123456788 FEI: .*\. The last digits are approximate\.$/);
   assert.doesNotMatch(short, /approximate/);
+});
+
+test("a dollar figure under a cent reads < $0.01, and $0.00 is zero alone; its cents stay", () => {
+  const at = (n) => [faceParts(n).text, faceParts(n).cents];
+  assert.deepEqual(at(0), ["$0.00", 0]);
+  assert.deepEqual(at(0.004), ["< $0.01", 0]);
+  assert.deepEqual(at(0.00772), ["< $0.01", 0.01]);
+  assert.deepEqual(at(0.01), ["$0.01", 0.01]);
+  assert.deepEqual(at(-0.004), ["−< $0.01", 0]);
+  assert.deepEqual(at(-0.00772), ["−< $0.01", -0.01]);
+  assert.deepEqual(at(-0.01), ["−$0.01", -0.01]);
+  // At a price, and through the cell a sheet draws.
+  const cell = (amount, signed) => cellOf(amountsUsd("x", [{ ...usdc, amount, price: 1 }], { ...o, signed }));
+  const drawn = (c) => [c.text, c.cents];
+  assert.deepEqual(drawn(cell(0.00772)), ["< $0.01", 0.01]);
+  assert.deepEqual(drawn(cell(-0.00772, true)), ["−< $0.01", -0.01]);
+  assert.deepEqual(drawn(cell(0.01, true)), ["+$0.01", 0.01]);
+  assert.match(cell(0.00772).info.inputs.at(-1).note, /to the cent, shown as < \$0\.01$/);
+});
+
+test("Market move prints from the unrounded amounts, and what is only rounding counts as zero", () => {
+  const usd = (amount, price) => amountsUsd("x", [{ ...usdc, amount, price }], o);
+  const move = (before, last, interest = null) => marketMoveUsd("Market move", before, last, interest);
+  // Three amounts at one price: their cents miss by one, and nothing moved.
+  const still = move(usd(10.018, 1), usd(10.014, 1), usd(0.004, 1));
+  assert.deepEqual([still.text, still.usd], ["$0.00", 0.01]);
+  // A real move of a third of a cent, up and down, whatever its cents come to.
+  assert.equal(move(usd(1, 1.0033), usd(1, 1)).text, "< $0.01");
+  assert.equal(move(usd(1, 1.0067), usd(1, 1)).text, "< $0.01");
+  assert.equal(move(usd(1, 1), usd(1, 1.0067)).text, "−< $0.01");
+  assert.equal(move(usd(1, 1.02), usd(1, 1)).text, "+$0.02");
 });

@@ -26,7 +26,7 @@ import { useContext } from "react";
 import { SheetCollectContext } from "@/components/shared/group-sheet";
 import { useFxSocializedReads } from "@/lib/fx/socialized-reads";
 import { FX_EVENT_NOTES } from "@/lib/fx/receipt-notes";
-import { fxCollateralUsd, fxMarketMove } from "@/lib/fx/usd-receipt";
+import { fxCollateralUsd, fxMarketMove, type FxUsd } from "@/lib/fx/usd-receipt";
 import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 import { amountText, priceText, shownUsd } from "@/lib/shared/shown-usd";
@@ -36,7 +36,6 @@ import type { FxContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_WORDS,
-  sheetUsd,
   type EventSheet,
   type SheetPanel,
   type SheetRow,
@@ -67,7 +66,7 @@ import {
   formatUsdValue,
 } from "@/lib/utils/format";
 import { FX_DUST_USD } from "./fx-cells";
-import { centsParts, faceParts } from "@/lib/shared/sheet-usd-rows";
+import { centsParts, faceParts, receiptParts } from "@/lib/shared/sheet-usd-rows";
 
 /** The rows' read-more, one sentence each. */
 const TIPS = {
@@ -172,8 +171,7 @@ const legNote = (leg: SheetLeg, block: number | null | undefined): string =>
     : `${FX_MIN_ONLY_NOTE}${block != null ? `, block ${block.toLocaleString("en-US")}` : ", at a block this read does not name"}`;
 
 /** A sheet cell from a receipt, signed where the amount is. */
-const usdCell = (r: { prov: Provenance; usd: number } | null | undefined, sign = 1) =>
-  r ? { text: sheetUsd(sign < 0 ? -r.usd : r.usd), info: r.prov, cents: sign < 0 ? -r.usd : r.usd } : undefined;
+const usdCell = (r: FxUsd | null | undefined, sign = 1) => (r ? receiptParts(r, sign) : undefined);
 
 /** The collateral the previous event left, as its row read it. */
 const prevCollProv = (sym: string, amount: string, coords: FxCoords, pool: FxPoolKey | undefined): Provenance => ({
@@ -247,6 +245,7 @@ export function fxStated(ctx: FxContext, after: FxSide | null, coords: FxCoords)
     collUsd: collUsdAt(pool, "Collateral after this event, in USD", coll, price, coords.blockNumber, leg),
     debtUsd: {
       usd: faceParts(debt).cents,
+      exact: debt,
       prov: faceProv("The debt after this event", coords, formatExactFromString(debtExact, debt)),
     },
   };
@@ -554,7 +553,7 @@ export function fxSheet(
           key: "market",
           label: SHEET_WORDS.market,
           usd: {
-            ...centsParts(mv, true),
+            ...centsParts(mv, move.exact, true),
             info: {
               kind: "chain-derived",
               pclass: "oracle",
@@ -631,7 +630,7 @@ export function fxSheet(
     rows: collRows,
     total:
       collAfterUsd != null
-        ? { text: collAfter > 0 ? sheetUsd(collAfterUsd) : "$0", cents: collAfterUsd, info: collAfterR!.prov }
+        ? { ...receiptParts(collAfterR!), ...(collAfter > 0 ? {} : { text: "$0" }) }
         : { none: price == null && (kind === "operate" || kind === "liquidation") ? NO_PRICE : UNREAD },
     totalAmount: {
       text: formatNumber(collAfter),
@@ -744,9 +743,8 @@ export function fxSheet(
         : undefined,
     rows: debtRows,
     total: {
-      text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
-      cents: stated.debtUsd.usd,
-      info: stated.debtUsd.prov,
+      ...receiptParts(stated.debtUsd),
+      ...(debtAfter > 0 ? {} : { text: "$0" }),
     },
     totalAmount: {
       text: formatNumber(debtAfter),

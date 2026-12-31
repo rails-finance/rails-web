@@ -20,7 +20,7 @@ import type { Provenance, ProvVerify, ReceiptNote } from "@/components/shared/pr
 import { TROVE_NOTES } from "@/lib/liquity/receipt-notes";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
 import { V1_SYSTEM_NOTES, V1_TROVE_NOTES } from "./receipt-notes";
-import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
+import { amountText, priceText, toTheCent } from "@/lib/shared/holder-usd-receipt";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import { formatExact } from "@/lib/utils/format";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
@@ -413,8 +413,8 @@ export function collateralUsdProv(coll: number, price: number, stale = false): P
     verify: STATE_VERIFY,
     words: stale ? V1_TROVE_NOTES.collateralUsdStored : TROVE_NOTES.collateralUsd,
     summary: stale
-      ? "Collateral value in USD — the Trove's entire ETH collateral times the PriceFeed's lastGoodPrice (the fetchPrice simulation failed) at the latest block, as the rows show them, to the cent."
-      : "Collateral value in USD — the Trove's entire ETH collateral times the PriceFeed price that liquidation and redemption use at the latest block, as the rows show them, to the cent.",
+      ? `Collateral value in USD — the Trove's entire ETH collateral times the PriceFeed's lastGoodPrice (the fetchPrice simulation failed) at the latest block, as the rows show them, ${toTheCent(coll, price)}.`
+      : `Collateral value in USD — the Trove's entire ETH collateral times the PriceFeed price that liquidation and redemption use at the latest block, as the rows show them, ${toTheCent(coll, price)}.`,
     contract: PRICE_FEED,
     via: `${CHAIN_VIA} · getEntireDebtAndColl × ${read} @ head`,
     formula: "entire collateral × ETH price",

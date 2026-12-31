@@ -453,6 +453,8 @@ position_words:
     This account borrows against its collateral.
   lead_no_debt: |-
     This account supplies collateral and borrows nothing, so none of it can be liquidated.
+  lead_off_no_debt: |-
+    This account supplies assets and borrows nothing, so none of it can be liquidated.
   lead_unread: |-
     This account borrows {debt_assets} against {coll_assets}.
   unread: |-
@@ -461,6 +463,8 @@ position_words:
     The collateral is worth {coll_usd} and the debt {debt_usd} at the Pool's oracle prices.
   worth_no_debt: |-
     The collateral is worth {coll_usd} at the Pool's oracle prices.
+  off_no_debt: |-
+    No supplied asset is on as collateral, so the supply earns interest and backs no debt.
   inert: |-
     The supplied {inert_assets} backs no borrowing: its liquidation threshold is 0%.
   inert_many: |-

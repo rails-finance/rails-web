@@ -26,7 +26,7 @@ import type { EventCardPrice, EventPriceChip } from "@/components/shared/event-p
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { ROW_PRICE_NOTES } from "@/lib/shared/event-notes";
 import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
-import { heldTotal } from "@/lib/shared/shown-usd";
+import { exactDifference, heldTotal } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import {
   addDecimal,
@@ -281,6 +281,7 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
     const usdKnown = rs.every((r) => r.usd?.cents != null);
     const usdSome = rs.some((r) => r.usd != null);
     if (usdKnown) usd = heldTotal(rs.map((r) => r.usd!.cents as number));
+    const usdExact = usdKnown ? exactTotal(rs.map((r) => r.usd!)) : 0;
     out.push({
       key: `group-${symbol || "row"}${move ? `-${move}-${wentOut ? "out" : "in"}` : ""}`,
       label,
@@ -291,7 +292,7 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
         info: leftOut ? leftOut.info(left, false) : sumProv(label, over, amount.approx != null),
       },
       usd: usdKnown
-        ? { text: sheetUsd(usd, signed), info: sumProv(`${label} in USD`, over), cents: usd }
+        ? { text: sheetUsd(usd, signed, usdExact), info: sumProv(`${label} in USD`, over), cents: usd, exact: usdExact }
         : usdSome
           ? noGroupFigure(`${label} in USD`)
           : undefined,
@@ -299,6 +300,14 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
   }
   return out;
 }
+
+/** Dollar figures summed as they stood before each was rounded to the cent. */
+const exactTotal = (figs: SheetFigure[]): number => {
+  const all = figs.map((f) => f.exact ?? f.cents ?? 0);
+  const sum = all.reduce((a, v) => a + v, 0);
+  // Gains and losses that cancel leave dust; amounts of one sign do not.
+  return all.some((v) => v > 0) && all.some((v) => v < 0) ? exactDifference(sum) : sum;
+};
 
 /** One figure summed over the members' figures; null where one does not
  *  read, undefined where none has one. */
@@ -322,8 +331,9 @@ function sumFigure(
   }
   if (present.some((f) => f!.cents == null)) return noGroupFigure(what);
   const total = heldTotal(present.map((f) => f!.cents as number));
-  const text = sheetUsd(total, total > 0 && present.some((f) => String(f!.text).startsWith("+")));
-  return { text, ...about, cents: total };
+  const exact = exactTotal(present as SheetFigure[]);
+  const text = sheetUsd(total, total > 0 && present.some((f) => String(f!.text).startsWith("+")), exact);
+  return { text, ...about, cents: total, exact };
 }
 
 /** The members' carry-forward rows past the first member's "Last event" (the

@@ -49,7 +49,7 @@ import {
   type PricedAmount,
   type UsdCell,
 } from "@/lib/shared/sheet-usd-rows";
-import { centsOf } from "@/lib/shared/shown-usd";
+import { centsOf, exactDifference } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { aaveV3PriceNote } from "@/lib/aave-v3/price-notes";
 import { exactNumber } from "@/lib/utils/format";
@@ -851,7 +851,7 @@ export function aaveFamilySheet({
       change:
         !unseen && hasCollateral && roomPrev != null
           ? {
-              text: changeText(centsOf(roomUsd - roomPrev), (x) => sheetUsd(x)),
+              text: changeText(exactDifference(roomUsd - roomPrev), (x) => sheetUsd(centsOf(x), false, x)),
               value: signedCents(centsOf(roomUsd - roomPrev)),
               info: sinceProv("Still borrowable change", signedCents(centsOf(roomUsd)), signedCents(centsOf(roomPrev))),
             }

@@ -37,7 +37,7 @@ export function productRow(amount: number, price: number) {
     value: formatUsdValue(cents),
     kind: "derived" as const,
     step: true as const,
-    note: `to the cent, shown as ${sheetUsd(cents)}`,
+    note: `to the cent, shown as ${sheetUsd(cents, false, Math.abs(amount) * price)}`,
   };
 }
 

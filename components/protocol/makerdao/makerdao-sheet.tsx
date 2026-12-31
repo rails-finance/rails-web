@@ -49,11 +49,11 @@ import {
   makerDebtUsd,
   makerLiquidationPrice,
   type MakerPriceCap,
+  type MakerUsd,
 } from "@/lib/makerdao/usd-receipt";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { MakerIlkAt } from "@/lib/makerdao/chain-history-types";
 import type { BaseActivityEvent, MakerDAOContext } from "@/lib/shared/types/event-shape";
-import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { MAKER_EVENT_NOTES } from "@/lib/makerdao/receipt-notes";
 import { changeText } from "@/components/shared/change-swap-value";
 import {
@@ -66,8 +66,8 @@ import {
 } from "@/components/shared/event-sheet";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
-import { faceParts } from "@/lib/shared/sheet-usd-rows";
-import { decimalSub, exactAbs, numberText } from "@/lib/utils/format";
+import { faceParts, receiptParts } from "@/lib/shared/sheet-usd-rows";
+import { decimalSub, exactAbs, formatUsdValue } from "@/lib/utils/format";
 
 /** The events whose row states the vault's balances. */
 const STATED = new Set<MakerDAOContext["eventType"]>(["frob", "grab", "fork-in", "fork-out", "give"]);
@@ -111,8 +111,7 @@ const faceUsd = (sym: string, what: string, amount: number) =>
   });
 
 /** A sheet cell from a receipt: its figure, signed where the amount is. */
-const usdCell = (r: { prov: Provenance; usd: number } | null, sign = 1) =>
-  r ? { text: sheetUsd(sign < 0 ? -r.usd : r.usd), info: r.prov, cents: sign < 0 ? -r.usd : r.usd } : undefined;
+const usdCell = (r: MakerUsd | null, sign = 1) => (r ? receiptParts(r, sign) : undefined);
 
 /** What an event's receipts name. */
 export const makerCoords = (event: BaseActivityEvent, ctx: MakerDAOContext): MakerCoords => ({
@@ -149,9 +148,9 @@ export function makerTotals(
   const owed = faceUsd(ilkDebtSymbol(ctx.ilk), "Debt after this event", debt);
   return {
     collateral: coll
-      ? { text: ink > 0 ? sheetUsd(coll.usd) : "$0", cents: coll.usd, info: coll.prov }
+      ? { ...receiptParts(coll), ...(ink > 0 ? {} : { text: "$0" }) }
       : { none: "No price read at this block" },
-    debt: { text: debt > 0 ? sheetUsd(owed.usd) : "$0", cents: owed.usd, info: owed.prov },
+    debt: { ...receiptParts(owed), ...(debt > 0 ? {} : { text: "$0" }) },
   };
 }
 
@@ -270,6 +269,7 @@ export function useMakerSheet(
     // ── Collateral ──
     const totals = makerTotals(ctx, priced, held?.priceCap ?? null);
     const collAfterUsd = "none" in totals.collateral ? null : totals.collateral.cents;
+    const collAfterExact = "none" in totals.collateral ? undefined : totals.collateral.exact;
     const collBeforeUsd =
       price != null ? collUsdAt("Collateral just before this event", inkBefore, price, coords) : null;
     const collRows: SheetRow[] = [];
@@ -409,8 +409,11 @@ export function useMakerSheet(
     const collUsdBefore = collBeforeUsd?.usd ?? 0;
     const ratioInputs = (side: "before" | "after") =>
       side === "after"
-        ? { collateralUsd: sheetUsd(collUsdAfter), debt: `${fmtDai(debtAfter)} ${debtSym}` }
-        : { collateralUsd: sheetUsd(collUsdBefore), debt: `${fmtDai(debtBefore)} ${debtSym}` };
+        ? { collateralUsd: sheetUsd(collUsdAfter, false, collAfterExact), debt: `${fmtDai(debtAfter)} ${debtSym}` }
+        : {
+            collateralUsd: sheetUsd(collUsdBefore, false, collBeforeUsd?.exact),
+            debt: `${fmtDai(debtBefore)} ${debtSym}`,
+          };
     const pts = (a: number) => `${(a * 100).toFixed(2)} pts`;
     // From the inputs as the receipt shows them (ui-jobs 743).
     const liqOf = (ink: number, debt: number) =>
@@ -418,7 +421,11 @@ export function useMakerSheet(
     const liqAfterShown = liqOf(inkAfter, debtAfter);
     const liqAfter = liqAfterShown?.price ?? null;
     const liqBefore = liqOf(inkBefore, debtBefore)?.price ?? null;
-    const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    // Two equal prices can part in the last digits of the division.
+    const liqGap = (liqAfter ?? 0) - (liqBefore ?? 0);
+    const liqMove = Math.abs(liqGap) < 1e-9 * (liqAfter ?? 0) ? 0 : liqGap;
+    // Two prices under a cent print alike to the cent, so the rows give their digits.
+    const liqRow = (v: number) => (v > 0 && v < 0.01 ? priceText(v) : formatUsdValue(v));
     const noDebt = isGrab && !owes ? "Liquidated" : "No debt";
 
     const risk: SheetStat[] = [
@@ -449,7 +456,7 @@ export function useMakerSheet(
         value:
           liqAfter != null
             ? {
-                text: usd2(liqAfter),
+                text: formatUsdValue(liqAfter),
                 info: liquidationPriceProv(
                   `${liqAfterShown!.debt} ${debtSym}`,
                   liqAfterShown!.mat,
@@ -464,11 +471,11 @@ export function useMakerSheet(
         change:
           liqAfter != null && liqBefore != null
             ? {
-                text: changeText(liqAfter - liqBefore, usd2),
+                text: changeText(liqMove, formatUsdValue),
                 info: eventChangeProv(
                   "Liquidation price change over this event",
-                  usd2(liqAfter),
-                  usd2(liqBefore),
+                  liqRow(liqAfter),
+                  liqRow(liqBefore),
                   MAKER_EVENT_NOTES.change,
                 ),
               }

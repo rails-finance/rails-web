@@ -39,6 +39,13 @@ test("position and event links per family", () => {
 test("formats: dollars, bp, token amounts", () => {
   assert.equal(T.usdText(26871521.357), "$26,871,521");
   assert.equal(T.usdText(58.123), "$58.12");
+  assert.deepEqual([0, 0.004, 0.00772, 0.01, -0.004].map(T.usdText), [
+    "$0.00",
+    "< $0.01",
+    "< $0.01",
+    "$0.01",
+    "−< $0.01",
+  ]);
   assert.equal(T.bpText(30.505), "30.51 bp");
   assert.equal(T.tokenAmountText("241762538", 8), "2.42");
   assert.equal(T.tokenAmountText("3652647014197408", 18), "0.003653");

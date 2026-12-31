@@ -75,6 +75,7 @@ import {
   type LiquityV1EventRead,
 } from "@/lib/liquity-v1/use-event-read";
 import { exactAbs, formatUsdValue } from "@/lib/utils/format";
+import { exactDifference } from "@/lib/shared/shown-usd";
 import { formatDate } from "@/lib/date";
 import { liquityV1EventPrice, liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
 
@@ -542,7 +543,7 @@ function RedemptionOutcome({
             when: "redemption",
           })}
         >
-          {fmtUsdSigned(Math.abs(netAtRedemption) < 0.005 ? 0 : netAtRedemption)}
+          {fmtUsdSigned(exactDifference(netAtRedemption))}
         </P>{" "}
         at the redemption price
         {netToday != null && (
@@ -558,7 +559,7 @@ function RedemptionOutcome({
               })}
             >
               <span className={netToday >= 0 ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}>
-                {fmtUsdSigned(netToday)}
+                {fmtUsdSigned(exactDifference(netToday))}
               </span>
             </P>{" "}
             at the latest block&apos;s {fmtUsd(currentPrice as number)}

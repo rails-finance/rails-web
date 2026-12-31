@@ -50,7 +50,7 @@ for (const name of ["sample", "closed"])
 
 test("an open account keeps each collateral, the verdicts and the liquidation point", opts, async () => {
   const market = section((await copyOf("sample")).md, "cUSDCv3 market");
-  assert.match(market, /^- \*\*Collateral:\*\* 10 WETH \(\$25,680\.7\)$/m);
+  assert.match(market, /^- \*\*Collateral:\*\* 10 WETH \(\$25,680\.70\)$/m);
   assert.match(market, /isBorrowCollateralized true, isLiquidatable false/);
   assert.match(market, /^- \*\*Liquidation point:\*\* 55,366\.24 USD, 54\.3% reached/m);
   // The borrow balance and its rate are the overview's.

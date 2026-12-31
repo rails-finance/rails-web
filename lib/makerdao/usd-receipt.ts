@@ -20,10 +20,16 @@ export type MakerPriceCap = { capUsd: number; oracleUsd: number | null };
 export interface MakerUsd {
   prov: Provenance;
   usd: number;
+  /** `usd` before it was rounded to the cent. */
+  exact: number;
 }
 
 /** The receipt under the words that say what it is. */
-const worded = (words: ReceiptNote, { prov, usd }: MakerUsd): MakerUsd => ({ prov: { ...prov, words }, usd });
+const worded = (words: ReceiptNote, { prov, usd, exact }: MakerUsd): MakerUsd => ({
+  prov: { ...prov, words },
+  usd,
+  exact,
+});
 
 /** The capped feed's cap is the price: the oracle reads above it. */
 const atCap = (cap: MakerPriceCap | null | undefined): boolean =>

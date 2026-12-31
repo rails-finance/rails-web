@@ -81,6 +81,9 @@ export interface SheetFigure {
   /** A dollar figure's cents, where its rows give them (ui-jobs 743): a
    *  group's sheet sums these, not the faces. */
   cents?: number;
+  /** The same before it was rounded to the cent, which a figure under a cent
+   *  prints from. */
+  exact?: number;
   /** A total that leaves assets out: its words are drawn under it. */
   partial?: PartialTotal;
 }
@@ -427,9 +430,10 @@ const WORDS = {
 };
 
 /** The value a sheet figure's receipt keys on: its exact value, else a dollar figure's cents, so two figures whose
- *  whole dollars agree are two receipts. */
+ *  whole dollars agree are two receipts. Under a cent it reads as the figure does. */
 export const sheetFigureValue = (f: SheetFigure): string | undefined =>
-  f.value ?? (f.cents != null ? signedCents(f.cents) : undefined);
+  f.value ??
+  (f.cents == null ? undefined : signedCents(f.exact != null && Math.abs(f.exact) < 0.01 ? f.exact : f.cents));
 
 export const SheetFig = ({ f }: { f: SheetFigure }) => (
   <>

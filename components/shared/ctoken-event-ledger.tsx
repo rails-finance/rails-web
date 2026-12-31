@@ -295,7 +295,7 @@ function sideFigures(
   const held = state.held[side];
   const before = state.heldBefore[side];
   if (assets.length === 0) return { value: { none: "None" } };
-  const usdText = (v: number) => (v < 0.005 ? "$0" : fmtPositionUsd(v));
+  const usdText = (v: number) => (v === 0 ? "$0" : fmtPositionUsd(v));
   if (assets.length === 1) {
     const a = assets[0];
     const fmt = (v: number) => (decimals != null && v < 1e6 ? fmtTokens(v, decimals) : fmtPositionAmount(v));

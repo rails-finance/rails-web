@@ -32,7 +32,7 @@
 // and the OPS lookup below.
 
 import { liquityForkNotes } from "@/lib/shared/liquity-fork-notes";
-import { priceText, heldUsd, shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { priceText, heldUsd, printedUsd, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import type { ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
@@ -937,7 +937,11 @@ export function useLiquityCardSlots({
           ) : shut?.record?.withdrawal ? null : collUsd !== null && collUsd > 0 ? (
             <Prov info={fp.collUsd}>
               <HighlightableValue type="collateralUsd" state="after" value={collUsd} className="text-green-400">
-                <FadeNumber value={collUsd} formatFn={formatUsdValue} animateOnMount={animate} />
+                <FadeNumber
+                  value={priceUsd != null ? printedUsd(collUsd, coll * priceUsd) : collUsd}
+                  formatFn={formatUsdValue}
+                  animateOnMount={animate}
+                />
               </HighlightableValue>
             </Prov>
           ) : pending && coll > 0 ? (
