@@ -21,6 +21,7 @@ const { useLiquityCells } = await import("@/components/protocol/liquity/liquity-
 
 const { ProseSentenceText } = await import("@/components/protocol/liquity/event-prose-render");
 
+const { liquitySpine } = await import("@/components/protocol/liquity/liquity-spine");
 const { liquityL1Label, liquityT1Words } = await import("@/lib/liquity/event-prose");
 const { exportActionLabel, getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
 
@@ -57,7 +58,10 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
   };
   const page = (child) => renderToStaticMarkup(h(PageFixtureProvider, { value: { name: "small" } }, child));
   page(h(Probe));
+  const spine = liquitySpine(event, false);
   return {
+    spine: spine.icon ?? "tokens",
+    legs: (spine.warningLegs ?? []).map((l) => [l.label, l.value, l.symbol]),
     titles: [liquityL1Label(ctx), liquityT1Words(ctx).kind],
     copied,
     filter: [getEventActionKey(event), exportActionLabel(event)],

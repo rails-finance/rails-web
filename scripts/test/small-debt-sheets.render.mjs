@@ -55,6 +55,7 @@ const out = {};
   const { forkEventCoords, forkEventFacts } = await import("@/lib/liquity-fork/export-events");
   const { liquityForkExplainerTeaser } = await import("@/lib/shared/liquity-fork-explainer-clauses");
   const { LiquityForkEventCard } = await import("@/components/protocol/liquity-fork/liquity-fork-event-card");
+  const { EventSheetView } = await import("@/components/shared/event-sheet");
   const { liquityForkL1Label } = await import("@/lib/liquity-fork/explorer");
   const { liquityForkT1Words } = await import("@/lib/shared/liquity-fork-head-words");
   const e = eventsOf(saved("liquity-fork-trove-page", "ebisu-sample")).find(
@@ -74,17 +75,18 @@ const out = {};
     const event = { ...e, actionType, flows: [], context: { ...e.context, data: ctx } };
     const coords = forkEventCoords(event);
     const facts = forkEventFacts(fork.family, event);
+    const sheet = liquityForkSheet({
+      ...{ ctx, coords, debtSymbol: "ebUSD", provs: fork.provs, actionLabel: "", flows: [] },
+      ...{ branch: fork.branch?.(ctx.collateralSymbol), escrow: fork.escrow, terms: fork.words.terms },
+    });
+    const card = renderToStaticMarkup(h(LiquityForkEventCard, { event, isLast: true, eventNumber: 1, fork }));
+    const drawn = renderToStaticMarkup(h(EventSheetView, { sheet, breakdown: true }));
     return {
-      debt: debtOf(
-        liquityForkSheet({
-          ...{ ctx, coords, debtSymbol: "ebUSD", provs: fork.provs, actionLabel: "", flows: [] },
-          ...{ branch: fork.branch?.(ctx.collateralSymbol), escrow: fork.escrow, terms: fork.words.terms },
-        }),
-      ),
+      debt: debtOf(sheet),
+      touched: [...drawn.matchAll(/data-sheet-side="debt" data-sheet-touched="([^"]*)"/g)].map((m) => m[1]),
       titles: [liquityForkL1Label(ctx, quiet), liquityForkT1Words(ctx, { noChange: quiet }).kind],
-      equals: renderToStaticMarkup(h(LiquityForkEventCard, { event, isLast: true, eventNumber: 1, fork })).includes(
-        "lucide-equal",
-      ),
+      equals: card.includes("lucide-equal"),
+      legs: [...card.matchAll(/data-spine-leg-value="">([^<]*)</g)].map((m) => m[1]),
       said: renderToStaticMarkup(
         h("p", null, liquityForkExplainerTeaser(ctx, coords, fork.words, fork.provs, facts)),
       ).replace(/<[^>]+>/g, ""),

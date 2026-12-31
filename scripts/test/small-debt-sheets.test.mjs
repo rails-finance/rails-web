@@ -46,6 +46,7 @@ test("a fork's small adjustment that also took in debt is a small one on every s
   assert.deepEqual(joined.titles, ["Small adjustment", "Small adjustment"]);
   assert.match(joined.said, /repaid 0\.005 ebUSD/);
   assert.deepEqual([joined.equals, small.equals, none.equals], [false, false, true]);
+  assert.deepEqual([joined.legs, small.legs, none.legs], [[], [], []]);
 });
 
 test("a fork's adjustment that only took in debt does not say the balances were unchanged", () => {
@@ -53,6 +54,9 @@ test("a fork's adjustment that only took in debt does not say the balances were 
   assert.deepEqual(tookIn.titles, ["Adjust", "Adjusted trove"]);
   assert.match(tookIn.said, /This adjustment moved no collateral and no debt\./);
   assert.doesNotMatch(tookIn.said, /unchanged/);
+  // Its row draws what was taken in.
+  assert.equal(tookIn.equals, false);
+  assert.deepEqual(tookIn.legs, ["0.1"]);
 });
 
 test("a fork's interest under 0.01, with no operation log, is no change", () => {
@@ -60,4 +64,9 @@ test("a fork's interest under 0.01, with no operation log, is no change", () => 
   assert.deepEqual(noLog.titles, ["No change", "No change"]);
   assert.equal(noLog.debt.untouched, null);
   assert.equal(noLog.equals, true);
+});
+
+test("the drawn sheet marks a side with a row, one that moved by less and one that did not move", () => {
+  const { tookIn, small, none } = OUT.fork;
+  assert.deepEqual([tookIn.touched, small.touched, none.touched], [["true"], ["under-row"], ["false"]]);
 });

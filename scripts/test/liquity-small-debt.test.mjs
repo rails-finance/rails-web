@@ -88,6 +88,16 @@ test("an adjustment that moved nothing says what the trove took in from a liquid
   assert.match(drawn.joined_small.words, /repaid only 0\.003 BOLD/);
   assert.match(drawn.joined_small.words, passed);
   assert.doesNotMatch(drawn.none.words + drawn.wei.words, /Liquidations on/);
+  // Its row draws what was taken in; "=" is for the events that changed nothing.
+  assert.deepEqual(drawn.joined.legs, [["From a liquidation", 0.1, "BOLD"]]);
+  assert.deepEqual(drawn.joined_both.legs, [
+    ["From a liquidation", 0.02, "WETH"],
+    ["From a liquidation", 0.1, "BOLD"],
+  ]);
+  assert.deepEqual(
+    ["joined", "joined_small", "none", "wei"].map((k) => drawn[k].spine),
+    ["warning", "tokens", "no-change", "no-change"],
+  );
 });
 
 test("the cards' formats print 0 for zero alone", () => {

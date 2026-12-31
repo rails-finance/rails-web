@@ -305,6 +305,11 @@ export const BLOCK_SHEET_WORDS = {
   untouched: "Not changed in this block",
 };
 
+/** Whether a side with no row moved by less than a row states: its total is
+ *  named as a moved side's is. */
+const underRow = (s: SheetSide): boolean =>
+  s.untouched === SHEET_WORDS.after || s.untouched === TX_SHEET_WORDS.after || s.untouched === BLOCK_SHEET_WORDS.after;
+
 /** A sheet whose figures are its whole transaction's, named so where `events`
  *  (the account's in it) are more than one. */
 export function wholeTransaction(sheet: EventSheet, events: number | undefined): EventSheet {
@@ -316,7 +321,7 @@ export function wholeTransaction(sheet: EventSheet, events: number | undefined):
       ...s,
       ...(s.before?.label === SHEET_WORDS.before ? { before: { ...s.before, label: TX_SHEET_WORDS.before } } : {}),
       after: s.after ?? TX_SHEET_WORDS.after,
-      untouched: s.untouched ?? TX_SHEET_WORDS.untouched,
+      untouched: s.untouched === SHEET_WORDS.after ? TX_SHEET_WORDS.after : (s.untouched ?? TX_SHEET_WORDS.untouched),
     })),
   };
 }
@@ -612,7 +617,7 @@ function SidePanel({
     <section
       className="min-w-0 rounded-xl bg-[var(--event-cell,var(--background))] px-4 pb-2 pt-3 text-sm"
       data-sheet-side={s.id ?? s.side}
-      data-sheet-touched={touched ? "true" : "false"}
+      data-sheet-touched={touched ? "true" : underRow(s) ? "under-row" : "false"}
       aria-label={name}
     >
       <div className="mb-2 flex items-center gap-2.5">
