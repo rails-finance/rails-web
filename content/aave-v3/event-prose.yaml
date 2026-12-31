@@ -540,6 +540,10 @@ position_words:
     {external} of the {total} events were sent by other accounts on the owner's behalf.
   operators_one: |-
     {external} of the {total} events were sent by {actor} on the owner's behalf.
+  operators_single: |-
+    {external} of the {total} events was sent by {actor} on the owner's behalf.
+  operators_only: |-
+    The one event was sent by {actor} on the owner's behalf.
   # ── What the position page states above its strip
   # (components/protocol/aave-v3/aave-v3-account-notice.tsx), beside
   # the inert, pause_on, inactive and stopped lines above ──

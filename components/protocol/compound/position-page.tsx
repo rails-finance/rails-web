@@ -41,6 +41,8 @@ export interface CompoundV3PositionPageProps extends TextPageServed {
   read: boolean;
   flows: ReturnType<typeof useCompoundFlows>;
   levels: FlowsLevelsAsk;
+  /** The sentence on the events other addresses sent; null where none is known. */
+  senders: string | null;
 }
 
 export function CompoundV3PositionPage({
@@ -50,6 +52,7 @@ export function CompoundV3PositionPage({
   read,
   flows,
   levels,
+  senders,
   liveOut,
   ...page
 }: CompoundV3PositionPageProps) {
@@ -77,7 +80,7 @@ export function CompoundV3PositionPage({
               ),
               inText: "all",
               liveOut,
-              learnMore: compoundFlowsContent({ ethQuoted: market.quoteUnit === "ETH" }),
+              learnMore: compoundFlowsContent({ ethQuoted: market.quoteUnit === "ETH", senders }),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

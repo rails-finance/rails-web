@@ -29,6 +29,8 @@ export interface AaveV3EconomicsOpts {
   label?: string;
   /** What an account past its liquidation line meets (lib/aave-family/past-line.ts). */
   pastLine?: string | null;
+  /** How many of the events other accounts sent (lib/aave-v3/other-senders.ts). */
+  senders?: string | null;
   /** Whose treasury takes a liquidation's fee — "Aave" (or "Seamless") when unstated. */
   treasury?: string;
   /** The modal's words where the market is not an Aave deployment: whose
@@ -547,6 +549,7 @@ export function aaveV3EconomicsContent(opts: AaveV3EconomicsOpts = {}, data?: Aa
           ]
         : []),
     ],
+    extraParagraphs: opts.senders ? [opts.senders] : undefined,
     links: opts.links ?? [
       ...(isSeamless ? [{ label: "Seamless docs", url: SEAMLESS_DOCS_URL }] : []),
       ...(isBase ? [{ label: "Aave on Base", url: "https://app.aave.com/markets/?marketName=proto_base_v3" }] : []),

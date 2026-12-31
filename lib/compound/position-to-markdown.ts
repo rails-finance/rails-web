@@ -45,6 +45,8 @@ export interface CompoundPositionsMarkdownArgs {
   chainByMarket: Record<string, CompoundMarketChainResponse>;
   /** Chronologically sorted (oldest → newest) event list, all markets. */
   events: BaseActivityEvent[];
+  /** The sentence on the events other addresses sent, as Learn more has it. */
+  senders?: string | null;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
@@ -240,6 +242,7 @@ export function compoundPositionsToMarkdown(args: CompoundPositionsMarkdownArgs)
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
   lines.push(`- **Transactions:** ${views.reduce((n, v) => n + v.txCount, 0)}`);
+  if (args.senders) lines.push(`- ${args.senders}`);
   lines.push("");
 
   lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));

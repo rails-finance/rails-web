@@ -25,9 +25,19 @@ export interface MoonwellPositionPageProps extends TextPageServed {
   read: boolean;
   flows: ReturnType<typeof useMoonwellFlows>;
   levels: FlowsLevelsAsk;
+  /** The sentence on the events other addresses sent; null where none is known. */
+  senders: string | null;
 }
 
-export function MoonwellPositionPage({ wallet, read, flows, levels, liveOut, ...page }: MoonwellPositionPageProps) {
+export function MoonwellPositionPage({
+  wallet,
+  read,
+  flows,
+  levels,
+  senders,
+  liveOut,
+  ...page
+}: MoonwellPositionPageProps) {
   // What each card's ledger and Figures read: the account after each event.
   const ledger = useMemo(() => ({ states: flows.states, brand: "Moonwell", receipt: "mToken" }), [flows.states]);
   const after = useReplayReadAfter(flows.states, flows.focus);
@@ -47,7 +57,7 @@ export function MoonwellPositionPage({ wallet, read, flows, levels, liveOut, ...
               explanation: <MoonwellFlowsNote facts={flows.facts} />,
               inText: "all",
               liveOut,
-              learnMore: moonwellFlowsContent(),
+              learnMore: moonwellFlowsContent({ senders }),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
           : undefined

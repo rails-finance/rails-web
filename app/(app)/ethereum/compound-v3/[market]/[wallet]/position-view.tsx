@@ -81,6 +81,7 @@ import { decodeEventId } from "@/lib/shared/page-metadata";
 import type { CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import { useCompoundFlows, type CompoundFixturePrices } from "@/hooks/useCompoundFlows";
 import type { CompoundLive } from "@/lib/compound/flows";
+import { compoundSendersText } from "@/lib/compound/other-senders";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { heldTimeline, readExportPage } from "@/lib/shared/export-page";
 import { tellCompoundEvent } from "@/lib/compound/export-events";
@@ -310,6 +311,7 @@ export default function CompoundPositionView({
   const cometMarket = useMemo(() => marketOf(market), [market]);
   const cardView = useMemo(() => (view ? withLiveBalance(view, chain) : null), [view, chain]);
   const exportScope = markdownHistoryScope(historyWindow, compoundEvents, servedFolders);
+  const senders = compoundSendersText(compoundEvents, exportScope, servedFolders, opening);
   const exports = cardView
     ? compoundExports({
         wallet,
@@ -326,6 +328,7 @@ export default function CompoundPositionView({
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
         history: exportScope,
+        senders,
         page: () => readExportPage(heldTimeline(compoundEvents, exportScope), tell),
         scopeNote: exportScopeNote(
           historyWindow,
@@ -486,6 +489,7 @@ export default function CompoundPositionView({
         read={view != null}
         flows={flows}
         levels={levels}
+        senders={senders}
         tl={tl}
         closed={closed}
         segments={segments}

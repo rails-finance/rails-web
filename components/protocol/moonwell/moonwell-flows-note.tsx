@@ -37,7 +37,8 @@ export function MoonwellFlowsNote({ facts }: { facts: MoonwellFlowsFacts | null 
   );
 }
 
-export function moonwellFlowsContent(): LearnMoreContent {
+/** `senders`: how many of the events other addresses sent (lib/moonwell/other-senders.ts). */
+export function moonwellFlowsContent({ senders }: { senders?: string | null } = {}): LearnMoreContent {
   return {
     title: "About the lifetime flows",
     intro:
@@ -71,6 +72,7 @@ export function moonwellFlowsContent(): LearnMoreContent {
         text: "a liquidator repays part of the debt and takes mTokens of the collateral at a bonus; a share of what it takes stays in the market as the protocol's reserves.",
       },
     ],
+    extraParagraphs: senders ? [senders] : undefined,
     links: [
       { label: "mTokens", url: `${DOCS}/developers/protocol/mtokens` },
       { label: "Comptroller", url: `${DOCS}/developers/protocol/comptroller#responsibilities` },

@@ -78,6 +78,8 @@ export interface AaveV3PositionMarkdownArgs {
   captions: AaveV3CardCaptions | null;
   /** What an account past its liquidation line meets, as Learn more has it. */
   pastLine?: string | null;
+  /** The sentence on the events other addresses sent, as Learn more has it. */
+  senders?: string | null;
   /** Chronologically sorted (oldest → newest) event list. */
   events: BaseActivityEvent[];
   /** Market notes for this position — receipted facts about ONE reserve's own
@@ -260,6 +262,7 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
     if (openedT) lines.push(`- **First ${swept && !stored ? "swept" : "captured"} activity:** ${fmtUtc(openedT)}`);
     if (lastT) lines.push(`- **Record closed:** ${fmtUtc(lastT)}`);
     lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
+    if (args.senders) lines.push(`- ${args.senders}`);
     lines.push("");
     lines.push(...changesSection);
     lines.push(...marketNotesSection(allNotes, page && PAGE_NOTES));
@@ -293,6 +296,7 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
   if (opened) lines.push(`- **First ${swept && !stored ? "swept" : "captured"} activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
   lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
+  if (args.senders) lines.push(`- ${args.senders}`);
   lines.push("");
 
   lines.push(...changesSection);
