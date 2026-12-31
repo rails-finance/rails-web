@@ -109,6 +109,9 @@ export const loadTroveTail = cache(async (collateralType: string, troveId: strin
   if (!(LIQUITY_V2_BRANCHES as readonly string[]).includes(collateralType)) {
     return { ...EMPTY_TAIL, missing: true };
   }
+  // A Trove's id is a number. The backend refuses any other id with a 400,
+  // which `getJson` cannot tell from a failed read.
+  if (!/^\d+$/.test(troveId)) return { ...EMPTY_TAIL, missing: true };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TAIL_FETCH_TIMEOUT_MS);

@@ -5,6 +5,8 @@ import { RouteNotFound } from "@/components/shared/route-not-found";
 import { yearnVaultRosterHref } from "@/lib/vaults/routes";
 import { loadYearnVaultRoster } from "@/lib/yearn/vault-roster";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default async function YearnVaultNotFound() {
   const roster = await loadYearnVaultRoster();
   return (

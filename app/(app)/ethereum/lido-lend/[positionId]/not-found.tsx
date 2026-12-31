@@ -2,6 +2,8 @@
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { LIDO_LEND_BASE_PATH } from "@/lib/lido-lend/deployment";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function LidoLendPositionNotFound() {
   return (
     <RouteNotFound

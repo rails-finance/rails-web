@@ -1,6 +1,8 @@
 // The 404 body for a line-and-id that names no Transmuter position on this chain.
 import { RouteNotFound } from "@/components/shared/route-not-found";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function TransmuterPositionNotFound() {
   return (
     <RouteNotFound

@@ -89,6 +89,7 @@ export async function AlchemixV2PositionPage({
   if (!read.position) {
     return (
       <RouteNotFound
+        unread
         session={deployment.session}
         heading="This V2 position could not be read just now"
         backHref={v2ListingPath(deployment)}

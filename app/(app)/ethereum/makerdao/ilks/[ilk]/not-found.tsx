@@ -3,6 +3,8 @@
 // components/shared/route-not-found.tsx.
 import { RouteNotFound } from "@/components/shared/route-not-found";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function MakerIlkNotFound() {
   return (
     <RouteNotFound

@@ -70,6 +70,7 @@ export default async function SkySavingsPositionPage({ params, searchParams }: P
       if (failed)
         return (
           <RouteNotFound
+            unread
             session="sky-savings"
             heading="This name could not be looked up just now"
             backHref={SKY_BASE_PATH}

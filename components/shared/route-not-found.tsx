@@ -20,6 +20,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { DetailBackButton } from "@/components/shared/detail-back-row";
 import type { SessionProtocol } from "@/lib/shared/sessions";
+import { NotFoundTitle } from "@/components/shared/not-found-title";
 import { StartHereLine } from "@/components/start/start-here-line";
 
 export function RouteNotFound({
@@ -28,6 +29,7 @@ export function RouteNotFound({
   children,
   backHref,
   backLabel,
+  unread = false,
 }: {
   /** Whose explorer this is — drives the back affordance's fallback route. */
   session: SessionProtocol;
@@ -37,9 +39,12 @@ export function RouteNotFound({
   children: ReactNode;
   backHref: string;
   backLabel: string;
+  /** A read that failed drew this body: the page may exist, so the tab keeps its title. */
+  unread?: boolean;
 }) {
   return (
     <div className="py-8">
+      {!unread && <NotFoundTitle />}
       <DetailBackButton session={session} />
       <div className="py-12 text-center text-rb-500">
         <h1 className="mb-2 text-lg font-medium text-rb-900 dark:text-rb-100">{heading}</h1>
