@@ -17,19 +17,22 @@ Module._extensions[".yaml"] = (m, filename) => {
 const { WalletView } = await import("@/components/wallet/wallet-view");
 const h = React.createElement;
 
-const sample = JSON.parse(readFileSync(new URL("../fixtures/wallet-page/protocols.json", import.meta.url), "utf8"));
+const read = (name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/wallet-page/${name}.json`, import.meta.url), "utf8"));
+const sample = read("protocols");
+const troves = read("troves");
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 
-function page(protocol, positions) {
-  const read = { ...sample.read, protocol, positions };
-  const props = { ...sample, read, cow: null, liquidity: null, notRead: [], back: null };
+function page(protocol, positions, from = sample) {
+  const read = { ...from.read, protocol, positions };
+  const props = { ...from, read, cow: null, liquidity: null, notRead: [], back: null };
   return renderToStaticMarkup(
     h(
       AppRouterContext.Provider,
       { value: router },
       h(
         PathnameContext.Provider,
-        { value: `/wallet/${sample.address}` },
+        { value: `/wallet/${from.address}` },
         h(SearchParamsContext.Provider, { value: new URLSearchParams({ protocol }) }, h(WalletView, props)),
       ),
     ),
@@ -51,6 +54,7 @@ process.stdout.write(
     debtUnread: peaked({ collateral: 3.1, debtDai: null }),
     noPeaks: peaked({ collateral: 0, debtDai: null }),
     passedOn: page("makerdao", [{ ...ended, status: "moved" }]),
+    troves: page("liquity-v2", troves.read.positions, troves),
     noPage: page("aave-v3", [{ ...aave[0], href: null }]),
   }),
 );
