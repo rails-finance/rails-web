@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
-import { blockHash, heldToManifest, readManifest } from "../verify/lib/event-prose-manifest.mjs";
+import { blockHash, heldToManifest, readManifest, statedTotal } from "../verify/lib/event-prose-manifest.mjs";
 
 registerAppResolver();
 const { liquityPositionProse, liquityTroveHistory } = await import("../../lib/liquity/event-prose-position.ts");
@@ -70,6 +70,18 @@ test("a Trove with fewer events than the manifest fails", () => {
 test("an event the manifest lacks, numbered within its count, fails", () => {
   const [{ block }] = before;
   assert.equal(heldToManifest(manifest, TROVE, { id: "0x0_1", n: 1 }, block).ok, false);
+});
+
+test("the total a block states is the Trove's row count, and a wrong one is seen though the hash holds", () => {
+  const rows = written(ALL);
+  assert.deepEqual(new Set(rows.map((r) => statedTotal(r.block))), new Set([rows.length]));
+  const [{ e, block }] = rows;
+  const wrong = block.replace(` of ${ALL} · tx`, ` of ${ALL + 7} · tx`);
+  assert.equal(heldToManifest(manifest, TROVE, e, wrong).ok, true);
+  assert.equal(statedTotal(wrong), ALL + 7);
+  assert.notEqual(statedTotal(wrong), rows.length);
+  assert.equal(statedTotal("Event #1 of 1,204 · tx 0x1…"), 1_204);
+  assert.equal(statedTotal("No header"), null);
 });
 
 test("a count past 999 is read and written with its comma", () => {

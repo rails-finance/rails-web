@@ -10,7 +10,8 @@
 //       (scripts/exports/liquity-v2-ethereum.manifest.json); a string or a
 //       past event that changed since the manifest was written fails here, and
 //       `pnpm exports:liquity-v2` rewrites it. Events added since do not:
-//       the count each block states is read as the manifest's.
+//       the count each block states is read as the manifest's, and is
+//       held to the number of events the export has for the Trove.
 //   P1  COPY = EXPORT — the Copy for LLM block equals the export's block for
 //       the event, character for character, three things aside: the URL; the
 //       L5, which the export names and prints once at the end (that text must
@@ -50,7 +51,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { figuresText, isSelected, openPaneTab, paneBody, paneReadLands, rowById } from "./lib/event-pane.mjs";
-import { heldToManifest, readManifest } from "./lib/event-prose-manifest.mjs";
+import { heldToManifest, readManifest, statedTotal } from "./lib/event-prose-manifest.mjs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -132,7 +133,7 @@ for (const f of fixtures) {
     if (!full.has(e.n)) continue;
     if (want.includes(e.n) || (!seen.has(key) && samples.length < MAX)) {
       seen.add(key);
-      samples.push({ f, e, block: full.get(e.n), appendix });
+      samples.push({ f, e, block: full.get(e.n), appendix, total: side.length });
     }
   }
   for (const n of want) if (!full.has(n)) check(`#${n} of ${f.troveId.slice(0, 8)}… is printed in full`, false);
@@ -314,7 +315,7 @@ const ctx = await browser.newContext({
   permissions: ["clipboard-read", "clipboard-write"],
 });
 try {
-  for (const { f, e, block, appendix } of samples) {
+  for (const { f, e, block, appendix, total } of samples) {
     const label = `${f.branch} ${f.troveId.slice(0, 8)}… #${e.n} ${e.template.id}:${e.template.variant}`;
     const page = await ctx.newPage();
     const url = `${BASE}/ethereum/liquity-v2/trove/${f.branch}/${f.troveId}/event/${encodeURIComponent(e.id)}`;
@@ -356,6 +357,8 @@ try {
     const held = heldToManifest(manifest, f.troveId, e, block);
     if (held.ok == null) console.log(`  NOTE  ${label}: ${held.detail}`);
     else check(`${label}: the block's hash = the manifest's`, held.ok, held.detail);
+    const stated = statedTotal(block);
+    check(`${label}: the block counts the Trove's ${total} events`, stated === total, `it states ${stated}`);
 
     // P1
     // The page reads today's price live and the export its pinned one

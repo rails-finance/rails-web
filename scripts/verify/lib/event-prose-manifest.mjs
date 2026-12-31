@@ -18,6 +18,12 @@ export const readManifest = ({ fixtures }) => ({
 const HEADER = /^(Event #[\d,]+ of )([\d,]+)(?= · tx )/m;
 const n = (v) => v.toLocaleString("en-US");
 
+/** The event count a block's header states, null where it states none. */
+export function statedTotal(block) {
+  const of = HEADER.exec(block)?.[2];
+  return of == null ? null : Number(of.replace(/,/g, ""));
+}
+
 /** `ok` is null for an event newer than the manifest, which has no hash to
  *  hold; `detail` says why it is not true. A block that counts fewer events
  *  than the manifest keeps its count, and fails. */
@@ -27,10 +33,9 @@ export function heldToManifest({ hashes, counts }, troveId, { id, n: at }, block
   if (!want && count != null && at > count)
     return { ok: null, detail: `new since the manifest (${n(count)} events); P0 not held` };
   if (!want) return { ok: false, detail: "not in the manifest" };
-  const of = HEADER.exec(block)?.[2];
-  if (of == null) return { ok: false, detail: "the block states no event count" };
-  const now = Number(of.replace(/,/g, ""));
-  if (now < count) return { ok: false, detail: `the Trove has ${of} events, the manifest ${n(count)}` };
+  const now = statedTotal(block);
+  if (now == null) return { ok: false, detail: "the block states no event count" };
+  if (now < count) return { ok: false, detail: `the Trove has ${n(now)} events, the manifest ${n(count)}` };
   const got = blockHash(block.replace(HEADER, (_, lead) => lead + n(count)));
   return { ok: got === want, detail: `manifest ${want}, generator ${got}; run pnpm exports:liquity-v2` };
 }
