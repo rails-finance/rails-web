@@ -48,6 +48,7 @@ import { BlockRef } from "@/components/shared/block-ref";
 import { FOOT_LINK, INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { polarisMarketKeys } from "@/lib/polaris/focus-keys";
+import { printCount } from "@/lib/shared/plural";
 
 const pct = (f: number, dp = 2): string => `${(f * 100).toFixed(dp)}%`;
 
@@ -305,10 +306,11 @@ function MarketCard({
                   POLARIS_CDP_NOTES.positionsOpened,
                 )}
               >
-                {book.openCount + book.closedCount + book.liquidatedCount}
+                {printCount(book.openCount + book.closedCount + book.liquidatedCount)}
               </Prov>
               <span className="ml-1 text-rb-500">
-                · {book.openCount} open, {book.closedCount} closed, {book.liquidatedCount} liquidated
+                · {printCount(book.openCount)} open, {printCount(book.closedCount)} closed,{" "}
+                {printCount(book.liquidatedCount)} liquidated
               </span>
             </Stat>
             <Stat
@@ -336,7 +338,7 @@ function MarketCard({
                     POLARIS_CDP_NOTES.psmTrades,
                   )}
                 >
-                  {book.psmMintCount} mints · {book.psmRedeemCount ?? 0} redemptions
+                  {printCount(book.psmMintCount)} mints · {printCount(book.psmRedeemCount ?? 0)} redemptions
                 </Prov>
               </Stat>
             )}
@@ -350,7 +352,7 @@ function MarketCard({
                     POLARIS_CDP_NOTES.liquidations,
                   )}
                 >
-                  {book.liquidationCount}
+                  {printCount(book.liquidationCount)}
                 </Prov>
               </Stat>
             )}
@@ -364,7 +366,7 @@ function MarketCard({
                     POLARIS_CDP_NOTES.earnPoolMoves,
                   )}
                 >
-                  {book.spDepositOps}
+                  {printCount(book.spDepositOps)}
                 </Prov>
               </Stat>
             )}

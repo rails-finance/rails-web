@@ -9,6 +9,7 @@ import { plural } from "../../lib/wallet/summary-row.ts";
 import { FX_FIRST_VIEW } from "../../lib/fx/first-view-words.ts";
 
 test("a count prints with a thousands separator", () => {
+  assert.equal(printCount(0), "0");
   assert.equal(printCount(999), "999");
   assert.equal(printCount(17287), "17,287");
   assert.equal(printCount(null), "—");
