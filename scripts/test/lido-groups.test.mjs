@@ -122,6 +122,11 @@ const hundred = structuredClone(saved);
 const inColumn = (html) =>
   html.replace('<div id="root">', '<main class="relative mx-auto w-full max-w-7xl px-4 md:px-6"><div id="root">');
 
+/** What WebKit reports as the settings under the strip open and close: the part
+ *  (strip-part.tsx) starts its height's motion as its size is read, so the
+ *  strip's size is read a frame later. Lido's rows have no part in it. */
+const RESIZE_NOTICE = "ResizeObserver loop completed with undelivered notifications.";
+
 for (const engine of ["chromium", "webkit"]) {
   const browser = await launch(engine);
   after(() => browser?.close());
@@ -131,10 +136,13 @@ for (const engine of ["chromium", "webkit"]) {
 
   /** The page, its count of rows and what is in the window. */
   const open = async (width, height, read = saved) => {
-    const { ctx, page } = await openPage(browser, { html: inColumn(shell(css)), js, viewport: { width, height } });
+    // Playwright's WebKit can close as a second page opens in it: each test starts its own.
+    const own = await launch(engine);
+    after(() => own.close());
+    const { page } = await openPage(own, { html: inColumn(shell(css)), js, viewport: { width, height } });
     page.setDefaultTimeout(20_000);
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => e.message !== RESIZE_NOTICE && errors.push(e.message));
     await page.evaluate((x) => window.probe.mount(x), read);
     await page.locator("[data-spine-list] [data-event-id]").first().waitFor({ state: "attached" });
     /** The event numbers in the window, a group's by the range its row is named with. */
@@ -187,7 +195,7 @@ for (const engine of ["chromium", "webkit"]) {
       for (let k = 0; k < 100 && (await count()) !== n; k++) await page.waitForTimeout(100);
       return count();
     };
-    return { ctx, page, errors, scrolled, counted };
+    return { own, page, errors, scrolled, counted };
   };
   const whole = Array.from({ length: events }, (_, i) => i + 1);
 
@@ -196,7 +204,7 @@ for (const engine of ["chromium", "webkit"]) {
     [390, 844],
   ])
     test(`${engine}, ${width}: every event is reached, grouped and with the switch off`, opts, async () => {
-      const { ctx, page, errors, scrolled, counted } = await open(width, height);
+      const { own, page, errors, scrolled, counted } = await open(width, height);
       assert.equal(await counted(72), 72);
       assert.deepEqual(await scrolled(), whole);
       await page.evaluate(() => scrollTo(0, 0));
@@ -209,12 +217,12 @@ for (const engine of ["chromium", "webkit"]) {
       assert.equal(await page.locator("[data-spine-list] [data-group-frame]").count(), 0);
       assert.deepEqual(await scrolled(), whole);
       assert.deepEqual(errors, []);
-      await ctx.close();
+      await own.close();
     });
 
   for (const width of [390, 360, 320])
     test(`${engine}, ${width}: a group's name is whole and in its row`, opts, async () => {
-      const { ctx, page, errors, counted } = await open(width, 844, hundred);
+      const { own, page, errors, counted } = await open(width, 844, hundred);
       assert.equal(await counted(72), 72);
       const names = await page.evaluate(() =>
         [...document.querySelectorAll("[data-spine-list] [data-group-frame]")].map((g) => {
@@ -241,6 +249,6 @@ for (const engine of ["chromium", "webkit"]) {
       );
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
       assert.deepEqual(errors, []);
-      await ctx.close();
+      await own.close();
     });
 }
