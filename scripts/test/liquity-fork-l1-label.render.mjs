@@ -71,7 +71,7 @@ const feeCut = {
 
 /** The page title through the event: a leave-delegate row on Ebisu, and a
  *  no-change adjust as the timeline transform marks it. */
-const event = (op, actionType = op) => ({
+const event = (op, actionType = op, more = {}) => ({
   id: "t",
   txHash: "0x0",
   blockNumber: 1,
@@ -80,11 +80,21 @@ const event = (op, actionType = op) => ({
   actionType,
   actionLabel: "",
   flows: [],
-  context: { protocol: "ebisu", data: forkCtx({ op }) },
+  context: { protocol: "ebisu", data: { ...forkCtx({ op }), ...more } },
 });
 const titles = {
   leaveDelegate: liquityForkEventTitle(event("removeFromBatch"), "ebisu").kind,
   noChange: liquityForkEventTitle(event("adjustTrove", "adjustTrove_noChange"), "ebisu").kind,
+  // 0.004 of net change: interest where no operation log says otherwise.
+  interestOnly: liquityForkEventTitle(event("adjustTrove", "adjustTrove_noChange", { debtDelta: "0.004" }), "ebisu")
+    .kind,
+  smallRepay: liquityForkEventTitle(
+    event("adjustTrove", "adjustTrove_noChange", {
+      debtDelta: "-0.001",
+      operation: { debtFromOperation: "-0.005", debtUpfrontFee: "0" },
+    }),
+    "ebisu",
+  ).kind,
 };
 
 console.log(JSON.stringify({ pairs, feeCut, titles }));

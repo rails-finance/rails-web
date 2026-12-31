@@ -252,13 +252,16 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
 
   const collBeforeUsd = price != null ? s.collBefore * price : null;
   const totals = liquityV1Totals(ctx, price, coords);
+  // A move too small for a row still states the side before and after it.
+  const collMoved = Number(ctx.collDelta) !== 0;
+  const debtMoved = Number(ctx.debtDelta) !== 0;
   const collSide: SheetSide = {
     side: "collateral",
     icons: [COLLATERAL_SYMBOL],
     iconAddresses: { [COLLATERAL_SYMBOL]: COLLATERAL_ADDRESS },
     carry: [],
     before:
-      !isOpen && collRows.length > 0
+      !isOpen && (collRows.length > 0 || collMoved)
         ? {
             key: "before",
             label: SHEET_WORDS.before,
@@ -281,6 +284,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       value: s.collAfter <= EPS ? "0" : exactAbs(ctx.collAfter),
     },
     totalTip: V1_WORDS.tip_coll_total,
+    untouched: collMoved ? SHEET_WORDS.after : undefined,
   };
 
   // ── Debt: the event's rows, the debt before, the debt after, at $1 face ──
@@ -384,7 +388,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
     icons: [DEBT_SYMBOL],
     carry: [],
     before:
-      !isOpen && debtRows.length > 0
+      !isOpen && (debtRows.length > 0 || debtMoved)
         ? {
             key: "before",
             label: SHEET_WORDS.before,
@@ -409,6 +413,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
       value: s.debtAfter > EPS ? exactAbs(ctx.debtAfter) : "0",
     },
     totalTip: V1_WORDS.tip_debt_total,
+    untouched: debtMoved ? SHEET_WORDS.after : undefined,
   };
 
   // ── The liquidation reserve: a panel beside Debt on every event from the

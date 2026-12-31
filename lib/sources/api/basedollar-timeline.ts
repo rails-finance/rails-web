@@ -33,6 +33,7 @@ import {
 import {
   classifyTroveAdjust,
   forkAdjustLabel,
+  forkQuietLabel,
   forkRateChangeLabel,
   FORK_DEBT_DUST,
   forkDebtMoveRaw,
@@ -396,10 +397,10 @@ export function buildBasedollarTimeline(
     // and the rate-direction verb needs the previous event's rate, which only
     // this transform can see. The filter's word (actionLabel in
     // lib/shared/event-filter-helpers.ts, Liquity V2's words) is the fallback.
-    const actionLabel = isNoChange
-      ? "No change"
-      : kind === "adjustTrove"
+    const actionLabel =
+      kind === "adjustTrove"
         ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ??
+          forkQuietLabel(debtMove, r.debt_change_from_operation, redistLanded) ??
           opLabel(kind, "basedollar"))
         : kind === "adjustTroveInterestRate"
           ? forkRateChangeLabel(rateBefore, ctx.interestRate, r.is_batched)

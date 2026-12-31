@@ -18,7 +18,14 @@ import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/component
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { DIFFERENCE_NOTE, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
-import { exactCollAfter, exactDebtAfter, exactDebtBefore } from "@/lib/liquity/utils/interest-calculator";
+import {
+  exactCollAfter,
+  exactCollRedist,
+  exactDebtAfter,
+  exactDebtBefore,
+  exactDebtRedist,
+} from "@/lib/liquity/utils/interest-calculator";
+import { REDIST_FLOOR } from "@/lib/liquity/trove-ops";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
 
@@ -389,13 +396,13 @@ export function eventGasProv(
 
 /** A liquidated neighbour's redistribution that an adjust applied: the
  *  TroveOperation's `_debtIncreaseFromRedist` / `_collIncreaseFromRedist`.
- *  Null on every other operation and where neither leg is above dust. */
+ *  Null on every other operation and where neither leg moved. */
 export function liquityRedistOnAdjust(ctx: LiquityContext): { debt: number; coll: number } | null {
   const op = ctx.troveOperation;
   if (ctx.operation !== "adjustTrove" || !op) return null;
-  const debt = op.debtIncreaseFromRedist > 0 ? op.debtIncreaseFromRedist : 0;
-  const coll = op.collIncreaseFromRedist > 0 ? op.collIncreaseFromRedist : 0;
-  return debt >= 0.01 || coll > 1e-9 ? { debt, coll } : null;
+  const debt = Math.max(0, exactDebtRedist(ctx));
+  const coll = Math.max(0, exactCollRedist(ctx));
+  return debt > REDIST_FLOOR || coll > REDIST_FLOOR ? { debt, coll } : null;
 }
 
 /** The receipt for one leg of a redistribution an adjust applied. */

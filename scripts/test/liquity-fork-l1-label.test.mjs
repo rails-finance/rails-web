@@ -48,4 +48,6 @@ test("the fee cut's title word is the forks' filter word", () => {
 test("the event page title takes the word", () => {
   assert.equal(OUT.titles.leaveDelegate, "Leave delegate");
   assert.equal(OUT.titles.noChange, "No change");
+  assert.equal(OUT.titles.interestOnly, "No change");
+  assert.equal(OUT.titles.smallRepay, "Small adjustment");
 });

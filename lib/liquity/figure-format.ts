@@ -6,27 +6,26 @@
 // standards/detail-page-anatomy.md, "The disclosure ladder"). The rail map
 // writes its Liquity V2 figures through the same functions (ui-jobs 954).
 
-import { numberText } from "../utils/format.ts";
-import { formatCompact } from "../shared/format-compact";
+import { numberText, orTiny } from "../utils/format.ts";
+import { formatCompact } from "../shared/format-compact.ts";
 
-/** A debt amount: whole units from a thousand up, up to two places below. */
+/** A debt amount: whole units from a thousand up, up to two places below, and
+ *  three significant digits under 0.01. */
 export function fmtDebt(n: number): string {
-  if (Math.abs(n) < 0.01) return "0";
-  if (Math.abs(n) >= 1000) return numberText(n, { maximumFractionDigits: 0 });
-  return numberText(n, { maximumFractionDigits: 2 });
+  return orTiny(n, numberText(n, { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 }));
 }
 
-/** A collateral amount: four places, grouped. */
+/** A collateral amount: four places, grouped, and three significant digits under 0.01. */
 export function fmtColl(n: number): string {
   if (n === 0) return "0";
-  return numberText(n, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  return orTiny(n, numberText(n, { minimumFractionDigits: 4, maximumFractionDigits: 4 }));
 }
 
 /** A Stability Pool deposit's BOLD as its row states it: the compact form
- *  from 0.01, two significant digits below it, so 0.000083 BOLD does not
+ *  from 0.01, three significant digits below it, so 0.000083 BOLD does not
  *  read as 0.0001. */
 export function fmtKept(n: number): string {
-  return n >= 0.01 ? formatCompact(n) : numberText(n, { maximumSignificantDigits: 2 });
+  return formatCompact(n);
 }
 
 /** A Stability Pool deposit's collateral gain as its row states it: the
@@ -44,9 +43,9 @@ export function fmtUsdWhole(value: number | undefined | null): string {
   return "$" + numberText(value, { maximumFractionDigits: 0 });
 }
 
-/** Accrued interest on the debt cell's sub-line: two places, grouped. */
+/** Accrued interest on the debt cell's sub-line: two places, grouped, and three significant digits under 0.01. */
 export function fmtAccrued(n: number): string {
-  return numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return orTiny(n, numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 }
 
 /** An annual interest rate as the rate cell, the header pills and the

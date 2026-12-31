@@ -15,7 +15,7 @@
 import type { TroveSummary } from "@/types/api/trove";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { OraclePricesData } from "@/types/api/oracle";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, orTiny } from "@/lib/utils/format";
 import { actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCollSurplusClaimEvent, isLiquityEvent } from "@/lib/shared/types/event-shape";
@@ -25,6 +25,7 @@ import { getBatchManagerByAddress } from "@/lib/services/batch-manager-service";
 import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helpers";
 import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice } from "@/lib/shared/markdown-history";
+import { exactDebtAfter } from "@/lib/liquity/utils/interest-calculator";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 
 export interface TroveMarkdownArgs {
@@ -319,7 +320,7 @@ export function timelineTable(all: BaseActivityEvent[], collateralType: string, 
     }
     if (!isLiquityEvent(e)) return;
     const d = e.context.data;
-    const debtAfter = d.stateAfter ? num(d.stateAfter.debt, 2) : "—";
+    const debtAfter = d.stateAfter ? orTiny(exactDebtAfter(d), num(d.stateAfter.debt, 2)) : "—";
     const collAfter = d.stateAfter ? amt(d.stateAfter.coll) : "—";
     out.push(`| ${at} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | ${debtAfter} | ${collAfter} |${txTail(e)}`);
   });

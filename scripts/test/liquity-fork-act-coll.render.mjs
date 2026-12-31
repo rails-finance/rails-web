@@ -93,6 +93,8 @@ const REDEMPTIONS = [
 
 /** Owner adjusts, each after the open:
  *  - redistOnly: applies a pending redistribution, no collateral act, no debt act;
+ *  - smallUnderRedist, small: a debt move under 0.01, with and without a redistribution;
+ *  - interestNoLog: a net change under 0.01 with no TroveOperation;
  *  - zero: a touch that moves nothing;
  *  - withdrawUnderRedist: withdraws 0.00005330 while a redistribution adds
  *    0.01415679, so the net change is positive. */
@@ -104,6 +106,31 @@ const ADJUSTS = {
     debtBefore: 2000,
     debtAfter: 3000,
     op: { debt: 0, debtRedist: 1000, coll: 0, collRedist: 1415679 },
+  },
+  // Repays 0.005 while a redistribution adds 0.1.
+  smallUnderRedist: {
+    action: "adjustTrove",
+    collBefore: 4578239,
+    collAfter: 4578239,
+    debtBefore: 2000,
+    debtAfter: 2000.095,
+    op: { debt: -0.005, debtRedist: 0.1, coll: 0 },
+  },
+  small: {
+    action: "adjustTrove",
+    collBefore: 4578239,
+    collAfter: 4578239,
+    debtBefore: 2000,
+    debtAfter: 1999.995,
+    op: { debt: -0.005, coll: 0 },
+  },
+  // 0.004 of interest, with no operation log to say so.
+  interestNoLog: {
+    action: "adjustTrove",
+    collBefore: 4578239,
+    collAfter: 4578239,
+    debtBefore: 2000,
+    debtAfter: 2000.004,
   },
   zero: {
     action: "adjustTrove",

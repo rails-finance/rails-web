@@ -1,5 +1,5 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
-import { isLiquityEvent } from "@/lib/shared/types/activity";
+import { isLiquityEvent } from "@/lib/shared/types/event-shape";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 
 /** Liquity V2's year (Constants.sol `ONE_YEAR = 365 days`): interest is
@@ -68,6 +68,19 @@ export function exactCollChange(ctx: LiquityContext): number {
 export function exactDebtChange(ctx: LiquityContext): number {
   const op = ctx.troveOperation;
   return op ? rawAt(op.raw?.debtChangeFromOperation, 18, op.debtChangeFromOperation) : 0;
+}
+
+/** The debt an operation took in from other Troves' liquidations
+ *  (TroveOperation `_debtIncreaseFromRedist`), at the log's precision. */
+export function exactDebtRedist(ctx: LiquityContext): number {
+  const op = ctx.troveOperation;
+  return op ? rawAt(op.raw?.debtIncreaseFromRedist, 18, op.debtIncreaseFromRedist || 0) : 0;
+}
+
+/** The collateral it took in with it (`_collIncreaseFromRedist`), at the log's precision. */
+export function exactCollRedist(ctx: LiquityContext): number {
+  const op = ctx.troveOperation;
+  return op ? rawAt(op.raw?.collIncreaseFromRedist, 18, op.collIncreaseFromRedist || 0) : 0;
 }
 
 /** The operation's upfront fee (TroveOperation `_debtIncreaseFromUpfrontFee`),

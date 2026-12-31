@@ -46,7 +46,7 @@ import {
   ownerBeforeProv,
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
-import { formatExactDecimal, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
+import { formatExactDecimal, formatNumber, formatUsdValue, numberText, orTiny } from "@/lib/utils/format";
 import { ilkDebtSymbol, isLseIlk } from "@/lib/makerdao/asset-catalog";
 import { MAKER_LEFTOVER } from "@/lib/makerdao/first-view-words";
 import { MAKER_EVENT_NOTES } from "@/lib/makerdao/receipt-notes";
@@ -68,7 +68,8 @@ const fmt = (human: string): string => formatNumber(Number(human));
 const fmtAfter = (human: string | undefined): string => (human == null ? "Not loaded" : fmt(human));
 
 /** DAI at the cent, the grain every DAI figure on a row is stated in. */
-export const fmtDai = (n: number): string => numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const fmtDai = (n: number): string =>
+  orTiny(n, numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 /** A collateral ratio at two decimals: 169.94%. */
 export const fmtRatio = (r: number): string =>
   `${numberText(r * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;

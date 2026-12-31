@@ -39,7 +39,7 @@ test("a run of one action is named by the action's noun, in the plural", () => {
     morpho: ["7 collateral deposits", "7 collateral withdrawals", "7 borrows", "7 repayments"],
     maple: ["7 deposits", "7 withdrawals", "7 share receipts", "7 share transfers"],
     makerdao: ["7 deposits", "7 withdrawals", "7 debt draws", "7 repayments"],
-    liquity: ["7 adjustments", "7 unchanged adjustments", "7 rate changes"],
+    liquity: ["7 adjustments", "7 small or unchanged adjustments", "7 rate changes"],
   });
 });
 

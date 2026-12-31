@@ -40,6 +40,8 @@ import {
 import { formatDate } from "@/lib/date";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov } from "@/components/shared/provenance";
+import { exactDebtAfter } from "@/lib/liquity/utils/interest-calculator";
+import { fmtColl } from "@/lib/liquity/figure-format";
 import { formatExact } from "@/lib/utils/format";
 import { useSurplusClaimRead } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { featureOn } from "@/lib/shared/feature-off";
@@ -82,7 +84,7 @@ function statusOf(operation: string): ChainTruthRowSpec["status"] {
 function clauseNode(c: LiquityT1Clause, ctx: LiquityContext, coords: EventCoords) {
   if ("text" in c)
     return c.zombie ? (
-      <span title={zombieTitle(ctx.stateAfter?.debt === 0, LIQUITY_MIN_DEBT, ctx.assetType ?? "BOLD")}>{c.text}</span>
+      <span title={zombieTitle(exactDebtAfter(ctx) === 0, LIQUITY_MIN_DEBT, ctx.assetType ?? "BOLD")}>{c.text}</span>
     ) : (
       <span>{c.text}</span>
     );
@@ -97,7 +99,7 @@ function clauseNode(c: LiquityT1Clause, ctx: LiquityContext, coords: EventCoords
     return (
       <>
         <Prov info={liquidationSurplusProv(ctx, coords)} value={formatExact(c.surplus)} symbol={c.symbol}>
-          <span className="font-bold text-foreground">{c.surplus.toFixed(4)}</span>
+          <span className="font-bold text-foreground">{fmtColl(c.surplus)}</span>
         </Prov>
         <TokenChipIcon symbol={c.symbol} size={16} />
         <span className={c.claimedAt === undefined ? "text-green-700 dark:text-green-400" : undefined}>
@@ -216,7 +218,7 @@ function titleSpec(
     if (ctx.isZombieTrove)
       spec.zombie = {
         word: L1_WORDS.zombie,
-        title: zombieTitle(stateAfter.debt === 0, LIQUITY_MIN_DEBT, debtSym),
+        title: zombieTitle(exactDebtAfter(ctx) === 0, LIQUITY_MIN_DEBT, debtSym),
       };
   } else if (op === "liquidate") {
     spec.critical = true;

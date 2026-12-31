@@ -24,7 +24,7 @@ const got = JSON.parse(
 );
 
 test("Ebisu names the day it was shut down", () => {
-  assert.equal(got.ebisu, "Ebisu was shut down on 20 Aug 2026, so this branch has no recent price.");
+  assert.equal(got.ebisu, "Ebisu was shut down on 20 Aug 2026, so Rails has no recent price for this branch.");
   assert.deepEqual([...new Set(got.days)], ["20 Aug 2026"]);
 });
 

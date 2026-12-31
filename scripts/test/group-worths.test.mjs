@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { formatNumber } from "../../lib/utils/format.ts";
+import { decimalAdd, formatNumber } from "../../lib/utils/format.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const { aaveV4, goldp, tiny, aave } = JSON.parse(
@@ -70,6 +70,10 @@ test("Polaris: a group with an interest under a millionth draws its sheet, and i
   assert.ok(tiny.group, "the group has a sheet");
   const sum = tiny.interest.reduce((n, x) => n + Number(x), 0);
   assert.equal(rowsOf(tiny.group, "debt")["group-interest"].amount, formatNumber(sum));
+  assert.equal(
+    tiny.exact,
+    tiny.interest.reduce((a, x) => decimalAdd(a, x), "0"),
+  );
 });
 
 test("Aave V3 and SparkLend: an event with no price leaves its group's dollars a dash that says whether it was not read or there is none", () => {

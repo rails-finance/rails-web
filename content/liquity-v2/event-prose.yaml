@@ -1548,7 +1548,7 @@ templates:
     title: |-
       No change
     when: |-
-      adjustTrove that moved neither side past display precision, or the server's run of them where the balances after it are those before it
+      adjustTrove that moved neither side, or the server's run of them where the balances after it are those before it
     L5: adjust
     variants:
       single: |-
@@ -1568,14 +1568,9 @@ templates:
           variant run
         text: |-
           The trove's collateral was the same after as before, and borrowing or repayment came to under 0.01 {debt_symbol} net.
-      nochange.dust:
-        when: |-
-          variant single, debt repaid
-        text: |-
-          This adjustment moved no collateral and repaid only {dust} {debt_symbol}, the interest accrued since the last event.
       nochange.none:
         when: |-
-          variant single, nothing repaid
+          variant single, neither side moved
         text: |-
           This adjustment moved no collateral and no debt.
       nochange.capped_run:
@@ -1590,33 +1585,59 @@ templates:
           The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the last event.
       nochange.bot:
         when: |-
-          always
+          the balances after are those before
         text: |-
           Repeated no-change adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nothing.
     order:
       - nochange.run
       - nochange.run_same
-      - nochange.dust
       - nochange.none
       - nochange.capped_run
       - nochange.capped
       - nochange.bot
       - same_block
     groups:
-      happened: [nochange.run, nochange.run_same, nochange.dust, nochange.none, nochange.bot]
+      happened: [nochange.run, nochange.run_same, nochange.none, nochange.bot]
       leaves: [nochange.capped_run, nochange.capped, same_block]
-    alternates:
-      - [nochange.dust, nochange.none]
+
+  - id: liquity2.adjust.took_in
+    title: |-
+      Adjust
+    when: |-
+      adjustTrove that moved neither side, on a trove that took in debt or collateral from another trove's liquidation
+    L5: adjust
+    variants:
+      default: |-
+        always
+    L1:
+      - - figure: label
+    sentences:
+      took_in.none:
+        when: |-
+          always
+        text: |-
+          This adjustment moved no collateral and no debt.
+    order:
+      - took_in.none
+      - redist.debt
+      - redist.coll
+      - redist.both
+      - same_block
+    groups:
+      happened: [took_in.none, same_block]
+      adds_up: [redist.debt, redist.coll, redist.both]
 
   - id: liquity2.adjust.small
     title: |-
       Small adjustments
     when: |-
-      the server's run of adjustTrove events under 0.01 of either token, where a balance moved or the page cannot compare it with the event before
+      an adjustTrove under 0.01 of either token that moved one, or the server's run of them where a balance moved or the page cannot compare it with the event before
     L5: adjust
     variants:
       moved: |-
         the collateral after the run differs from before it, or the run moved debt
+      single: |-
+        one event
       unknown: |-
         the page does not hold the event before the run, or cannot order it within its block
     L1:
@@ -1662,7 +1683,48 @@ templates:
           debt repaid, the debt after is the minimum
         text: |-
           The debt sits at the {min_debt} {debt_symbol} minimum, so a repayment could clear only the interest since the event before.
+      small.dust:
+        when: |-
+          variant single, debt repaid and no collateral moved
+        text: |-
+          This adjustment moved no collateral and repaid only {dust} {debt_symbol}, the interest accrued since the last event.
+      small.drew:
+        when: |-
+          variant single, debt borrowed and no collateral moved
+        text: |-
+          This adjustment moved no collateral and borrowed {dust} {debt_symbol}.
+      small.took_out:
+        when: |-
+          variant single, collateral withdrawn
+        text: |-
+          This adjustment took out {run_coll} {coll_symbol}.
+      small.put_in:
+        when: |-
+          variant single, collateral added
+        text: |-
+          This adjustment added {run_coll} {coll_symbol}.
+      small.repaid_too:
+        when: |-
+          variant single, collateral moved and debt repaid
+        text: |-
+          It repaid {dust} {debt_symbol}.
+      small.drew_too:
+        when: |-
+          variant single, collateral moved and debt borrowed
+        text: |-
+          It borrowed {dust} {debt_symbol}.
+      small.bot:
+        when: |-
+          variant single, debt repaid and no collateral moved
+        text: |-
+          Repeated small adjustments like this usually come from an automated manager retrying an operation the protocol reduces to nearly nothing.
     order:
+      - small.dust
+      - small.drew
+      - small.took_out
+      - small.put_in
+      - small.repaid_too
+      - small.drew_too
       - small.one
       - small.run
       - small.coll_out
@@ -1671,14 +1733,35 @@ templates:
       - small.repaid
       - small.borrowed
       - small.capped
+      - small.bot
+      - redist.debt
+      - redist.coll
+      - redist.both
       - same_block
     groups:
-      happened: [small.one, small.run, small.coll_out, small.coll_in, small.unknown, small.repaid, small.borrowed]
+      happened:
+        [
+          small.dust,
+          small.drew,
+          small.took_out,
+          small.put_in,
+          small.repaid_too,
+          small.drew_too,
+          small.bot,
+          small.one,
+          small.run,
+          small.coll_out,
+          small.coll_in,
+          small.unknown,
+          small.repaid,
+          small.borrowed,
+        ]
+      adds_up: [redist.debt, redist.coll, redist.both]
       leaves: [small.capped, same_block]
     alternates:
-      - [small.one, small.run]
-      - [small.coll_out, small.coll_in, small.unknown]
-      - [small.repaid, small.borrowed]
+      - [small.one, small.run, small.dust, small.drew, small.took_out, small.put_in]
+      - [small.coll_out, small.coll_in, small.unknown, small.repaid_too, small.drew_too, small.bot]
+      - [small.repaid, small.borrowed, redist.debt, redist.coll, redist.both]
 
   - id: liquity2.adjust.rate
     title: |-

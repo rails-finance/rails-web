@@ -74,6 +74,8 @@ const STATED = new Set<MakerDAOContext["eventType"]>(["frob", "grab", "fork-in",
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
+/** Below this a balance is rounding left by the vault's rate, and reads as none. */
+const HELD = 1e-6;
 
 const signed = (n: number, text: string) => (n < 0 ? `−${text}` : text);
 
@@ -287,7 +289,7 @@ export function useMakerSheet(
         tip: TIP.collEvent,
       });
     const collCarry: SheetSide["carry"] = [];
-    if (hasPrev && inkBefore > DUST_COLL)
+    if (hasPrev && inkBefore > HELD)
       collCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
@@ -315,6 +317,7 @@ export function useMakerSheet(
       total: totals.collateral,
       totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterInfo, value: exact.inkAfter },
       totalTip: TIP.collTotal,
+      untouched: dink !== 0 ? SHEET_WORDS.after : undefined,
     };
 
     // ── Debt ──
@@ -337,9 +340,9 @@ export function useMakerSheet(
     const debtCarry: SheetSide["carry"] = [];
     const debtLast = debtBefore - interest;
     // With no rate read for the previous event, its debt is not known.
-    if (hasPrev && ctx.debtAfter != null && ctx.previousRateAtBlock == null && debtBefore > DUST_DEBT)
+    if (hasPrev && ctx.debtAfter != null && ctx.previousRateAtBlock == null && debtBefore > HELD)
       debtCarry.push({ key: "last", label: SHEET_WORDS.last, amount: { text: "—" }, tip: TIP.debtLast });
-    else if (hasPrev && debtLast > DUST_DEBT) {
+    else if (hasPrev && debtLast > HELD) {
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
@@ -393,6 +396,7 @@ export function useMakerSheet(
       total: totals.debt,
       totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterInfo, value: exact.debtAfter },
       totalTip: TIP.debtTotal,
+      untouched: Math.abs(debtMove) > HELD ? SHEET_WORDS.after : undefined,
     };
 
     // ── Risk and Limits ──
@@ -499,7 +503,11 @@ export function useMakerSheet(
         change:
           roomAfter != null && roomBefore != null
             ? {
-                text: changeText(roomAfter - roomBefore, (a) => `${fmtDai(a)} ${debtSym}`),
+                // Two floats' difference is no change under a millionth.
+                text: changeText(
+                  Math.abs(roomAfter - roomBefore) < 1e-6 ? 0 : roomAfter - roomBefore,
+                  (a) => `${fmtDai(a)} ${debtSym}`,
+                ),
                 info: eventChangeProv(
                   `${debtSym} the collateral allows, change over this event`,
                   `${fmtDai(roomAfter)} ${debtSym}`,

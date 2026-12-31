@@ -758,6 +758,8 @@ export function fxSheet(
       value: formatExactFromString(exact.debtAfter, debtAfter),
     },
     totalTip: TIPS.debtTotal,
+    // A move too small for a row: the side did change.
+    untouched: Math.abs(debtMove) > 1e-9 ? SHEET_WORDS.after : undefined,
   };
 
   // ── Risk ──

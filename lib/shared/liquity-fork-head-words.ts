@@ -8,7 +8,13 @@
 import { surplusWord } from "@/lib/shared/liquity-coll-surplus-claim";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
 import { getForkBatchManagerName } from "@/lib/shared/fork-batch-managers";
-import { FORK_DEBT_DUST_FLOAT, forkCollMove, forkDebtMove } from "@/lib/shared/liquity-fork-ops";
+import {
+  FORK_DEBT_DUST_FLOAT,
+  forkCollMove,
+  forkDebtMove,
+  forkDebtMoved,
+  forkRedistArrival,
+} from "@/lib/shared/liquity-fork-ops";
 import type { AsymmetryContext, BasedollarContext, EbisuContext } from "@/lib/shared/types/event-shape";
 
 type ForkContext = EbisuContext | AsymmetryContext | BasedollarContext;
@@ -46,7 +52,15 @@ function adjustLegs(ctx: ForkContext): string | null {
   return debt < 0 && coll < 0 ? `${d} ${L1_WORDS.t1_sep} ${c}` : `${c} ${L1_WORDS.t1_sep} ${d}`;
 }
 
-/** The timeline head's words. `noChange`: the transform's zero-delta adjust.
+/** What an adjust with no leg to name is called: "No change" only where both
+ *  balances stayed as they were. `adjusted`: the word where a liquidation
+ *  elsewhere brought debt or collateral in. */
+export function forkQuietAdjust(ctx: ForkContext, adjusted: string): string {
+  if (forkDebtMoved(ctx)) return L1_WORDS.small_adjust;
+  return forkRedistArrival(ctx) ? adjusted : L1_WORDS.no_change;
+}
+
+/** The timeline head's words. `noChange`: the transform's adjust under the dust.
  *  `minDebt`: the branch minimum, under which a redemption leaves a zombie.
  *  `surplusClaimed`: the claim of the liquidation's surplus, null while unclaimed, undefined while not read. */
 export function liquityForkT1Words(
@@ -77,8 +91,10 @@ export function liquityForkT1Words(
     case "closeTrove":
       return { kind: L1_WORDS.t1_closed, clauses: [] };
     case "adjustTrove":
-      if (opts.noChange) return { kind: L1_WORDS.no_change, clauses: [] };
-      return { kind: adjustLegs(ctx) ?? L1_WORDS.t1_adjusted, clauses: [] };
+      return {
+        kind: (opts.noChange ? null : adjustLegs(ctx)) ?? forkQuietAdjust(ctx, L1_WORDS.t1_adjusted),
+        clauses: [],
+      };
     case "adjustTroveInterestRate":
     case "setBatchManagerAnnualInterestRate":
       return { kind: L1_WORDS.t1_adjusted_rate, clauses: [] };

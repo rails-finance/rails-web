@@ -12,7 +12,7 @@ import { dolomiteBalanceAction, DOLOMITE_BALANCE_ACTION_LABELS } from "@/lib/dol
 import { KIND_LABEL } from "@/lib/pendle/format";
 import { BAL_KIND_LABEL } from "@/lib/balancer/event-label";
 import { UNI_KIND_LABEL } from "@/lib/uniswap/event-kinds";
-import { isNoChangeAdjust, TROVE_DELTA_EPSILON } from "@/lib/liquity/trove-ops";
+import { isNoChangeAdjust, isSmallAdjust, TROVE_DELTA_EPSILON } from "@/lib/liquity/trove-ops";
 import { polarisFilterKey } from "@/lib/polaris/row-kinds";
 import { PETH_ACTION_LEGS, PETH_EFFECT_LABELS, pethActionLegs } from "@/lib/polaris/peth-ledger";
 import {
@@ -83,7 +83,8 @@ export function getEventActionLegs(e: BaseActivityEvent): string[] | null {
   if (peth) return peth;
   if (isLiquityEvent(e)) {
     const ctx = e.context.data;
-    if (ctx.operation !== "adjustTrove" || !ctx.troveOperation || ctx.noChangeRun || isNoChangeAdjust(ctx)) return null;
+    if (ctx.operation !== "adjustTrove" || !ctx.troveOperation || ctx.noChangeRun) return null;
+    if (isNoChangeAdjust(ctx) || isSmallAdjust(ctx)) return null;
     const coll = ctx.troveOperation.collChangeFromOperation;
     const debt = ctx.troveOperation.debtChangeFromOperation;
     const legs: string[] = [];
@@ -182,7 +183,7 @@ export function getEventActionKey(e: BaseActivityEvent): string {
     // Zero-delta adjusts (bot keep-alive touches) get their own bucket so a
     // reader can hide the spam without hiding real adjustments.
     if (isNoChangeAdjust(e.context.data)) return "adjustTrove_noChange";
-    if (e.context.data.noChangeRun) return "adjustTrove_small";
+    if (e.context.data.noChangeRun || isSmallAdjust(e.context.data)) return "adjustTrove_small";
     return e.context.data.operation ?? e.actionType ?? "unknown";
   }
   if (isAaveV4Event(e)) {
@@ -689,7 +690,8 @@ const LIQUITY_FORK_OP_LABELS: Record<string, string> = {
   openTrove: "Open",
   closeTrove: "Close",
   adjustTrove: "Adjust",
-  adjustTrove_noChange: "No change",
+  // The server's counts and folders hold both under this one key (`forkQuietAdjust`).
+  adjustTrove_noChange: "Small or no change",
   adjustTroveInterestRate: "Interest rate",
   applyPendingDebt: "Apply debt",
   liquidate: "Liquidated",

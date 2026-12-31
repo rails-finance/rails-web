@@ -13,7 +13,7 @@
 
 import type { DeltaOps } from "@/lib/shared/liquity-fork-provenance";
 import { addToSum, NO_SUM, type RunSum } from "@/lib/shared/run-aggregates";
-import { decimalSub, numberText } from "@/lib/utils/format";
+import { decimalSub, numberText, orTiny } from "@/lib/utils/format";
 
 const ZERO = BigInt(0);
 
@@ -62,6 +62,13 @@ export function forkDebtMove(ctx: { debtDelta: string; operation?: { debtFromOpe
 /** The display floor below which the act's debt move reads as nothing — the
  *  float twin of FORK_DEBT_DUST. */
 export const FORK_DEBT_DUST_FLOAT = 0.01;
+
+/** Whether the act moved debt: any amount the operation log states, and past
+ *  the display floor where the net change stands in, which holds interest. */
+export function forkDebtMoved(ctx: { debtDelta: string; operation?: { debtFromOperation: string } }): boolean {
+  const { value, fromOperation } = forkDebtMove(ctx);
+  return fromOperation ? value !== 0 : Math.abs(value) >= FORK_DEBT_DUST_FLOAT;
+}
 
 /** The collateral THIS event's act moved: the net change less the collateral
  *  a liquidated neighbour's redistribution added on the same touch
@@ -205,17 +212,13 @@ export function forkRedistArrival(ctx: {
 /** One precision rule for a fork amount on the timeline, shared by the row
  *  header, the opened grid and the prose: a figure of 1 or more at up to
  *  three decimals, a smaller one at up to four decimals (the header's own
- *  rule, so 0.0115 reads 0.0115 on every layer), and a figure too small for
- *  four decimals at three significant digits. */
+ *  rule, so 0.0115 reads 0.0115 on every layer), and one under 0.01 at three
+ *  significant digits. */
 export function forkAmount(n: number): string {
   if (!Number.isFinite(n)) return "—";
   const a = Math.abs(n);
   if (a === 0 || a >= 1) return numberText(n, { maximumFractionDigits: 3 });
-  const sign = n < 0 ? "-" : "";
-  const four = parseFloat(a.toFixed(4));
-  if (four !== 0 && a >= 0.001) return `${sign}${four.toString()}`;
-  if (a < 1e-6) return `${sign}<0.000001`;
-  return `${sign}${numberText(a, { maximumSignificantDigits: 3 })}`;
+  return orTiny(n, numberText(n, { maximumFractionDigits: 4 }));
 }
 
 /** The same rule for a collateral amount, which is worth far more per unit
@@ -225,7 +228,7 @@ export function forkCollAmount(n: number): string {
   if (!Number.isFinite(n)) return "—";
   const a = Math.abs(n);
   if (a === 0 || a >= 1000) return numberText(n, { maximumFractionDigits: 3 });
-  if (a >= 0.001) return `${n < 0 ? "-" : ""}${numberText(parseFloat(a.toFixed(4)), { maximumFractionDigits: 4 })}`;
+  if (a >= 0.01) return `${n < 0 ? "-" : ""}${numberText(parseFloat(a.toFixed(4)), { maximumFractionDigits: 4 })}`;
   return forkAmount(n);
 }
 
@@ -292,6 +295,20 @@ export function forkAdjustLabel(dir: TroveAdjustDirection): string | null {
   if (dir.coll) parts.push(COLL_VERB[dir.coll]);
   if (dir.debt) parts.push(DEBT_VERB[dir.debt]);
   return parts.length > 0 ? parts.join(" + ") : null;
+}
+
+/** The label of an adjust forkAdjustLabel has no verb for, from the raw
+ *  columns: "Small adjustment" where the operation log states a move under the
+ *  display floor, "No change" where nothing moved and no redistribution landed,
+ *  null where only a redistribution did. forkDebtMoved decides the same from
+ *  the page's context. */
+export function forkQuietLabel(
+  debtMove: bigint,
+  debtChangeFromOperation: string | null | undefined,
+  redistLanded: boolean,
+): string | null {
+  if (debtMove !== ZERO && debtChangeFromOperation) return "Small adjustment";
+  return redistLanded ? null : "No change";
 }
 
 /** The header / CSV verb for an adjustTroveInterestRate. On a BATCHED trove the

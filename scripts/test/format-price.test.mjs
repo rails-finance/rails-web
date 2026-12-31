@@ -2,7 +2,7 @@
 // (ui-jobs 211). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { exactNumber, formatPrice, groupDigits } from "../../lib/utils/format.ts";
+import { exactNumber, formatNumber, formatPrice, groupDigits } from "../../lib/utils/format.ts";
 
 test("formatPrice: two decimals from 1 up", () => {
   assert.equal(formatPrice(0), "0.00");
@@ -31,6 +31,7 @@ test("groupDigits: a symbol's digits stay as they are", () => {
   assert.equal(groupDigits("−4500 DAI"), "−4,500 DAI");
 });
 
+import { fmtSpine } from "../../lib/shared/spine-format.ts";
 import { widenPair } from "../../lib/utils/format.ts";
 
 test("widenPair: a before/after pair that prints alike widens to the decimals that differ", () => {
@@ -70,4 +71,23 @@ test("exactNumber reads a receipt value through its separators, minus and plus",
   assert.ok(Number.isNaN(exactNumber(",")));
   assert.ok(Number.isNaN(exactNumber(",,\u00a0")));
   assert.ok(Number.isNaN(exactNumber("—")));
+});
+
+test("a token amount under 0.01 has three significant digits, and three decimals from there up", () => {
+  assert.equal(formatNumber(0.0051234), "0.00512");
+  assert.equal(formatNumber(-0.0051234), "-0.00512");
+  assert.equal(formatNumber(0.0094999), "0.0095");
+  assert.equal(formatNumber(0.000501), "0.000501");
+  assert.equal(formatNumber(0.0099996), "0.01");
+  assert.equal(formatNumber(0.01), "0.01");
+  assert.equal(formatNumber(0.012345), "0.012");
+  assert.equal(formatNumber(0.0000004), "<0.000001");
+  assert.equal(formatNumber(0), "0");
+});
+
+test("a timeline row prints an amount under 0.01 as its sheet does, and four decimals from there up", () => {
+  for (const n of [0.0051234, 0.000501, 0.0099996, 0.0000004]) assert.equal(fmtSpine(n), formatNumber(n));
+  assert.equal(fmtSpine(0.012345), "0.0123");
+  assert.equal(fmtSpine(0.2), "0.2");
+  assert.equal(fmtSpine(0), "");
 });

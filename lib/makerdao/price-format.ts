@@ -1,4 +1,4 @@
-import { formatNumber, numberText } from "@/lib/utils/format";
+import { formatNumber, numberText, orTiny } from "@/lib/utils/format";
 
 /** A collateral price in dollars. Under $1 it keeps three significant digits
  *  ($0.0250, $0.0226), so a cheap token's price and its liquidation line stay
@@ -14,6 +14,7 @@ const cents = (n: number): string => `$${numberText(n, { minimumFractionDigits: 
 /** A debt amount at cents, or at six decimals where cents would hide part of
  *  it: a repayment of 31.000018 DAI that cleared the debt reads 31.000018. */
 export function debtDigits(n: number): string {
+  if (Math.abs(n) < 1e-6) return orTiny(n, "0.00");
   const atCents = Math.round(n * 100) / 100;
   if (Math.abs(n - atCents) < 5e-7) {
     return numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
