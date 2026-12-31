@@ -89,6 +89,10 @@ export const LIDO_TRANSFER_NOTES = note({
   othersWorth: {
     says: "What the transaction's other transfers of this kind were worth in ETH, added together, each at Lido's last oracle report by its block.",
   },
+  worthUnrated: { says: "No oracle report rates this transfer, so its worth in ETH is not given." },
+  othersWorthUnrated: {
+    says: "No oracle report rates the transaction's other transfers of this kind, so their worth in ETH is not given.",
+  },
   worthLogged: { says: "Lido recorded no shares for transfers this old, so each stETH is counted as one ETH." },
   stakeBefore: {
     says: "Everything the wallet held just before this transaction, in ETH at Lido's last oracle report by its block.",
@@ -113,4 +117,19 @@ export const LIDO_TRANSFER_NOTES = note({
     says: "What the share rate did to the stake since the transaction before this one.",
     working: "stake just before this one − stake after the one before",
   },
+});
+
+const leftOutWords = (n: number) =>
+  n === 1 ? "One that no report rates is left out." : `${n} that no report rates are left out.`;
+
+/** A group's transfers in ETH, where no oracle report rates `n` of them, or `all`. */
+export const groupWorthNote = (n: number, all: boolean): ReceiptNote => ({
+  says: all
+    ? "No oracle report rates these transfers, so their worth in ETH is not given."
+    : `What these transfers were worth in ETH, added together, each at Lido's last oracle report by its block. ${leftOutWords(n)}`,
+});
+
+/** `othersWorth` where no oracle report rates `n` of them. */
+export const othersWorthLeavesOutNote = (n: number): ReceiptNote => ({
+  says: `${LIDO_TRANSFER_NOTES.othersWorth.says} ${leftOutWords(n)}`,
 });

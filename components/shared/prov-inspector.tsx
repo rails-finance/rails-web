@@ -45,6 +45,7 @@ import {
   type ProvInspectorPin,
   type ProvReceiptEntry,
 } from "./provenance";
+import { figureHead } from "@/lib/shared/figure-text";
 import { involvedClasses } from "@/lib/shared/prov-class";
 import { sameTargets, type LocatedTargets } from "@/lib/shared/receipt-key";
 import { LADDER_TITLE } from "@/lib/shared/prov-class-words";
@@ -362,11 +363,7 @@ export function ReceiptCard({
           ))}
         </button>
         <span className="prov-inspect-label">{receiptLabel(e.info)}</span>
-        <span className="prov-inspect-value">
-          {e.display}
-          {/* a value that renders its own ticker (ExactSpan) already reads "… UNI" */}
-          {e.symbol && !e.display.endsWith(` ${e.symbol}`) ? ` ${e.symbol}` : ""}
-        </span>
+        <span className="prov-inspect-value">{figureHead(e.display, e.symbol)}</span>
         {onClose && (
           <button type="button" className="prov-inspect-close" onClick={onClose} aria-label="Close">
             <X aria-hidden />

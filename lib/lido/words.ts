@@ -557,6 +557,7 @@ export const SHEET = {
   moved: (kind: string, symbol: string) => `${symbol} ${kind}`,
   others: (moved: string, n: number) => `${moved} in ${n} other transfer${n === 1 ? "" : "s"}`,
   worth: "Worth in ETH",
+  leavesOut: (label: string, n: number) => `${label}, ${n} transfer${n === 1 ? "" : "s"} left out`,
   tips: {
     last: "The ETH the stake was worth after the wallet's last event, at the share rate then.",
     rewards:

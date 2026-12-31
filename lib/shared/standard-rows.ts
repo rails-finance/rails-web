@@ -141,7 +141,7 @@ export const STANDARD_ROWS = {
   S137: "h1: the Explanation's first sentence, else the head",
   S138: "Protocol lozenge and narrow protocol row",
   S139: "Facts table: Branch, Trove (copy), Holder or Last holder, Event n of m, Time, Block, Transaction (copy)",
-  S140: "Event ⋮: View in timeline, Copy transaction hash, Copy link, View on Etherscan, View as Markdown, Copy for LLM",
+  S140: "Event ⋮: View in timeline, Copy transaction hash, Copy link, View on Etherscan, View as Markdown, Copy event for LLM",
   S141: "Previous and next arrows",
   S142: "Learn more under the h1",
   S143: "Explanation and Figures as sections, ledgers open",

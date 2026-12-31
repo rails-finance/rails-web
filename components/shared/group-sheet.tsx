@@ -72,9 +72,11 @@ export interface GroupLane {
   changeProv: Provenance;
   before?: { value: string; prov: Provenance };
   after?: { value: string; prov: Provenance };
-  /** The asset's USD price the row carries, at its block; unset where the
-   *  row prices none. */
+  /** The asset's USD price the row carries, at its block; undefined where it
+   *  has none, and left out by a family that prices no row. */
   price?: number;
+  /** With no price: why (`PricedAmount`). */
+  noPrice?: PricedAmount["noPrice"];
   /** The price's block and where it comes from, for the receipts (ui-jobs
    *  743). */
   priceBlock?: number | null;
@@ -229,22 +231,35 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
   const out: SheetRow[] = [];
   const sets: { symbol: string; rs: SheetRow[]; move?: string; out?: boolean; signed?: boolean }[] = [];
   for (const [symbol, rs] of bySymbol) {
-    const signs = new Set(rs.map((r) => amountOf(r) < 0));
+    const signs = new Set(rs.filter((r) => !r.leftOut).map((r) => amountOf(r) < 0));
     const signed = signs.size > 1;
     if (rs.some((r) => !r.move) || (!signed && rs.some((r) => r.move!.own))) {
       sets.push({ symbol, rs });
       continue;
     }
-    for (const r of rs) {
+    // A row with no figure has no sign: it joins its move's set, once they are made.
+    for (const r of [...rs.filter((x) => !x.leftOut), ...rs.filter((x) => x.leftOut)]) {
       const move = r.move!.word;
       const out = amountOf(r) < 0;
-      const set = sets.find((x) => x.symbol === symbol && x.move === move && x.out === out);
+      const set = sets.find((x) => x.symbol === symbol && x.move === move && (r.leftOut || x.out === out));
       if (set) set.rs.push(r);
       else sets.push({ symbol, rs: [r], move, out, signed });
     }
   }
-  for (const { symbol, rs, move, out: wentOut, signed } of sets) {
-    const label = move ?? groupLabel;
+  for (const { symbol, rs: all, move, out: wentOut, signed } of sets) {
+    const rs = all.filter((r) => !r.leftOut);
+    const left = all.length - rs.length;
+    const { leftOut } = all.find((r) => r.leftOut) ?? {};
+    const label = leftOut ? leftOut.label(move ?? groupLabel, left) : (move ?? groupLabel);
+    if (leftOut && rs.length === 0) {
+      const { address } = all[0].amount ?? {};
+      out.push({
+        key: `group-${symbol || "row"}${move ? `-${move}` : ""}`,
+        label: move ?? groupLabel,
+        amount: { text: NO_FIGURE, symbol: symbol || undefined, address, info: leftOut.info(left, true) },
+      });
+      continue;
+    }
     const stated = rs.find((r) => r.amount)?.amount;
     const amount = stated && summedAmount(rs, signed);
     if (amount === null) return null;
@@ -261,7 +276,7 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
         ...amount,
         symbol: symbol || undefined,
         address: stated!.address,
-        info: sumProv(label, over, amount.approx != null),
+        info: leftOut ? leftOut.info(left, false) : sumProv(label, over, amount.approx != null),
       },
       usd: usdKnown
         ? { text: sheetUsd(usd, signed), info: sumProv(`${label} in USD`, over), cents: usd }
@@ -540,15 +555,18 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
     value,
   });
   // Each dollar cell is its rows' cents, each price the one its row carries
-  // at its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743). A lane whose
-  // row prices nothing draws no dollars.
+  // at its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743). A family that
+  // prices no row leaves `price` out, and its lanes draw no dollars; one that
+  // names it and has none for a row draws "—" with the reason (ui-jobs 1368).
   const pa = (l: GroupLane | undefined, amount: number): PricedAmount => ({
     symbol: l?.symbol ?? "",
     amount,
     price: l?.price ?? null,
+    noPrice: l?.noPrice,
     block: l?.priceBlock ?? null,
     priceNote: l?.priceNote,
   });
+  const prices = (l: GroupLane | undefined): boolean => l != null && "price" in l;
   const cell = (what: string, xs: PricedAmount[], words: ReceiptNote) =>
     amountsUsd(what, xs, { amountNote: "as the events' rows state it", via: LANE_VIA, words });
   const interest: SheetRow[] = [];
@@ -560,7 +578,8 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
   const afterLegs: PricedAmount[] = [];
   const movedLegs: PricedAmount[] = [];
   const interestLegs: PricedAmount[] = [];
-  // Every figure on every lane priced: the totals and Market move stand.
+  // Every lane's balance before is stated, and every row names a price or its
+  // want of one: the totals and Market move stand, or say why they do not.
   let priced = true;
   let unread = false;
   for (const a of accs) {
@@ -568,7 +587,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
     const aft = a.lastWithAfter?.after;
     const bv = b ? exactNumber(b.value) : null;
     const av = aft ? exactNumber(aft.value) : null;
-    if (a.first.price == null || (a.lastWithAfter && a.lastWithAfter.price == null)) priced = false;
+    if (!prices(a.first) || (a.lastWithAfter && !prices(a.lastWithAfter))) priced = false;
     if (b && bv != null) {
       const leg = pa(a.first, bv);
       beforeLegs.push(leg);
@@ -576,10 +595,9 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
         key: `before-${a.symbol}`,
         label: multi ? a.symbol : WORDS.before,
         amount: amountOf(a, bv, b.prov, b.value),
-        usd:
-          a.first.price != null
-            ? cellOf(cell(`${capital(a.symbol)} before the group, in USD`, [leg], SHELL_NOTES.groupBeforeUsd))
-            : undefined,
+        usd: prices(a.first)
+          ? cellOf(cell(`${capital(a.symbol)} before the group, in USD`, [leg], SHELL_NOTES.groupBeforeUsd))
+          : undefined,
         tip: LANE_TIPS.before(a.symbol, side),
       });
     } else priced = false;
@@ -594,10 +612,9 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           key: `interest-${a.symbol}`,
           label: named(WORDS.interest, a),
           amount: amountOf(a, r, laneInterestProv(a.symbol, bv, av, a.moved, a.legs.length), String(r)),
-          usd:
-            a.lastWithAfter?.price != null
-              ? cellOf(cell(`Interest on ${a.symbol} across these events, in USD`, [leg], ROW_PRICE_NOTES.interest))
-              : undefined,
+          usd: prices(a.lastWithAfter)
+            ? cellOf(cell(`Interest on ${a.symbol} across these events, in USD`, [leg], ROW_PRICE_NOTES.interest))
+            : undefined,
           tip: LANE_TIPS.interest(a.symbol),
         });
       }
@@ -606,7 +623,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
       const words = capital(a.labels.join(" + ").toLowerCase());
       const mine = a.legs.map(({ lane }) => pa(lane, Number(lane.change)));
       movedLegs.push(...mine);
-      if (a.legs.some(({ lane }) => lane.price == null)) priced = false;
+      if (a.legs.some(({ lane }) => !prices(lane))) priced = false;
       moves.push({
         key: `group-${a.symbol}`,
         label: named(a.labels.length > 0 ? words : label, a),
@@ -617,7 +634,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           info: sumProv(`${a.symbol} moved`, `${a.legs.length} events`),
           value: String(a.moved),
         },
-        usd: a.legs.every(({ lane }) => lane.price != null)
+        usd: a.legs.some(({ lane }) => prices(lane))
           ? cellOf(cell(`${a.symbol} moved across these events, in USD`, mine, SHELL_NOTES.groupMovedUsd))
           : undefined,
         tip: LANE_TIPS.moved(a.symbol),
@@ -638,10 +655,9 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           info: lane.changeProv,
           value: lane.change,
         },
-        usd:
-          lane.price != null
-            ? cellOf(cell(`The ${a.symbol} this event moved, in USD`, [pa(lane, c)], ROW_PRICE_NOTES.moved))
-            : undefined,
+        usd: prices(lane)
+          ? cellOf(cell(`The ${a.symbol} this event moved, in USD`, [pa(lane, c)], ROW_PRICE_NOTES.moved))
+          : undefined,
       });
     }
     if (aft && av != null) {
@@ -651,10 +667,9 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
         key: `after-${a.symbol}`,
         label: a.symbol,
         amount: amountOf(a, av, aft.prov, aft.value),
-        usd:
-          a.lastWithAfter?.price != null
-            ? cellOf(cell(`${capital(a.symbol)} after these events, in USD`, [leg], SHELL_NOTES.groupAfterUsd))
-            : undefined,
+        usd: prices(a.lastWithAfter)
+          ? cellOf(cell(`${capital(a.symbol)} after these events, in USD`, [leg], SHELL_NOTES.groupAfterUsd))
+          : undefined,
         tip: LANE_TIPS.asset(a.symbol, side),
       });
     } else unread = true;
@@ -671,7 +686,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
         ? cell(`Interest on the ${side} across these events, in USD`, interestLegs, SHELL_NOTES.groupInterestUsd)
         : null,
     );
-    if (move.usd != null && Math.abs(move.usd) >= 0.005)
+    if (move.usd == null || Math.abs(move.usd) >= 0.005)
       market.push({ key: "group-market", label: WORDS.market, usd: cellOf(move), tip: LANE_TIPS.market });
   }
   const one = accs[0];
@@ -682,7 +697,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
       : // A family that prices no row leaves `price` out; one that names it and
         // has none for this row says so. The key decides, so a family that
         // prices nothing never writes `price: undefined`.
-        !multi && one.lastWithAfter?.after && !("price" in one.lastWithAfter)
+        !multi && one.lastWithAfter?.after && !prices(one.lastWithAfter)
         ? SHEET_NO_USD
         : { none: WORDS.unpriced };
   // One asset on the side: the total states its amount.
@@ -692,7 +707,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
       ? {
           key: "before",
           label: WORDS.before,
-          usd: accs.every((a) => a.first.price != null) ? cellOf(beforeCell) : undefined,
+          usd: accs.some((a) => prices(a.first)) ? cellOf(beforeCell) : undefined,
         }
       : undefined
     : befores[0] && { ...befores[0], key: "before" };
