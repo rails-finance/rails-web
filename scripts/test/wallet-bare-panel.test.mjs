@@ -73,7 +73,7 @@ test("the panel of a wallet with no protocol to draw", async (t) => {
       await page.setViewportSize({ width, height: 844 });
       for (const [sample, name, words, href] of [
         ["pendle", "Pendle", "2 open positions", (a) => `/ethereum/pendle/${a}`],
-        ["trades", "CoW", /^\d+ trades?$/, (a) => `/ethereum/cow/${a}`],
+        ["trades", "CoW", "17,287 trades", (a) => `/ethereum/cow/${a}`],
         ["liquidity", null, /^1 open position$/, null],
       ])
         await t.test(`${sample} alone, at ${width}: its row, with no request`, async () => {
