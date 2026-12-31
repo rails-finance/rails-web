@@ -4,7 +4,7 @@ import { fmtPositionUsd } from "@/components/shared/position-row";
 import { fmtUsdWhole } from "@/lib/liquity/figure-format";
 import { baseToUsd, rawToUsd } from "@/lib/aave-v3/position-state";
 
-const AT = [0, 0.00004, 0.004, 0.01, 1234.56, Number.NaN];
+const AT = [0, 0.00004, 0.004, 0.01, 1234.56, -5, -0.004, Number.NaN, undefined, null];
 const formats = Object.fromEntries(
   Object.entries({ formatUsd, fmtPositionUsd, fmtUsdWhole }).map(([k, f]) => [k, AT.map((v) => f(v))]),
 );

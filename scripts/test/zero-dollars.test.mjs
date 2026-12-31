@@ -23,7 +23,7 @@ const read = JSON.parse(
 
 test("each format tells zero, under a cent and no figure apart", () => {
   for (const [name, texts] of Object.entries(read.formats))
-    assert.deepEqual(texts, ["$0.00", "< $0.01", "< $0.01", "$0.01", "$1,235", "—"], name);
+    assert.deepEqual(texts, ["$0.00", "< $0.01", "< $0.01", "$0.01", "$1,235", "−$5", "−< $0.01", "—", "—", "—"], name);
 });
 
 test("an Aave amount under a hundredth of a cent is not zero", () => {

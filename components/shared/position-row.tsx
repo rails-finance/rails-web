@@ -35,8 +35,9 @@ export function fmtPositionAmount(v: string | number | undefined): string {
  *  zero, `< $0.01` for sub-cent, `$0.XX` for sub-dollar, whole dollars otherwise. */
 export function fmtPositionUsd(value: number): string {
   // A figure with no price (not a number) prints no figure (ui-jobs 743).
-  if (Number.isNaN(value)) return "—";
+  if (!Number.isFinite(value)) return "—";
   if (value === 0) return "$0.00";
+  if (value < 0) return `−${fmtPositionUsd(-value)}`;
   if (value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
   return "$" + numberText(value, { maximumFractionDigits: 0 });

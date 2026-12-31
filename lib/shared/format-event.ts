@@ -85,8 +85,9 @@ export function formatNum(v: string | number, decimals = 2): string {
 /** Format a USD value: "$0.00" for zero, "< $0.01", "$0.50", "$1,234"; not a
  *  number, no figure. */
 export function formatUsd(value: number): string {
-  if (Number.isNaN(value)) return "—";
+  if (!Number.isFinite(value)) return "—";
   if (value === 0) return "$0.00";
+  if (value < 0) return `−${formatUsd(-value)}`;
   if (value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
   return "$" + numberText(value, { maximumFractionDigits: 0 });
