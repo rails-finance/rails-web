@@ -9,8 +9,17 @@
 //   one under the pointer. Both dates are the day under the pointer.
 // - Both plots are one width: the wider value axis sets the other's.
 
-import type { IChartApi, ISeriesApi, MouseEventParams, SeriesType, Time, UTCTimestamp } from "lightweight-charts";
+import type {
+  CrosshairMode,
+  IChartApi,
+  ISeriesApi,
+  MouseEventParams,
+  SeriesType,
+  Time,
+  UTCTimestamp,
+} from "lightweight-charts";
 import { lwTickLabel, type useLwLib } from "@/components/shared/lw-chart-kit";
+import { leaveWhenLetGo } from "@/components/shared/chart-let-go";
 import { hoverDate, moveTag, type FlowsLwLink, type HoverTag } from "@/components/shared/lifetime-flows-lw-axis";
 import { cellTime, type Grid } from "@/lib/shared/asset-chart-grid";
 
@@ -39,6 +48,12 @@ export const linkedChartOptions = (lib: Lib, grid: Ref<Grid | null>, tag: Ref<Ho
   kineticScroll: { mouse: false, touch: false },
 });
 
+/** Whether this hover is the mouse leaving its chart, or a finger's, which draws
+ *  no crosshair there. */
+const gone = (chart: IChartApi, p: MouseEventParams<Time>) => !p.point || chart.options().crosshair.mode === HIDDEN;
+/** The library's CrosshairMode.Hidden; its enum comes with its code, fetched later. */
+const HIDDEN: CrosshairMode.Hidden = 2;
+
 /** The pointer over this chart, told to the other. `hover` is true while the
  *  other chart's hover draws the crosshair here. Returns its undoing. */
 export function sendPointer(
@@ -51,6 +66,7 @@ export function sendPointer(
   tag: Ref<HoverTag>,
 ): () => void {
   const onHover = (p: MouseEventParams<Time>) => {
+    if (gone(c, p)) return link.current?.hover(null);
     if (!p.sourceEvent) return;
     const time = p.time == null ? null : (p.time as number);
     if (p.point) moveTag(c, grid.current, time, tag.current, p.point.x);
@@ -74,7 +90,9 @@ export function sendPointer(
   for (const e of ["gesturestart", "gesturechange"]) el.addEventListener(e, onGesture, { passive: false });
   el.addEventListener("pointerdown", onPointer);
   el.addEventListener("pointermove", onPointer);
+  const unwatch = leaveWhenLetGo(el);
   return () => {
+    unwatch();
     c.unsubscribeCrosshairMove(onHover);
     el.removeEventListener("pointerleave", onLeave);
     el.removeEventListener("wheel", onWheel);
@@ -129,6 +147,7 @@ export function followLink(
     align();
   };
   const mirror = (p: MouseEventParams<Time>) => {
+    if (gone(link.chart, p)) return c.clearCrosshairPosition();
     if (!p.sourceEvent) return;
     if (p.time == null) return c.clearCrosshairPosition();
     if (!hover.current) {
