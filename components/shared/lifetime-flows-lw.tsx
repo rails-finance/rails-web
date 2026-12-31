@@ -63,6 +63,7 @@ import type {
 } from "lightweight-charts";
 import { lwTickLabel, useLwColors, useLwLib, type LwColors } from "@/components/shared/lw-chart-kit";
 import { OldPriceTip, oldLineTip } from "@/components/shared/flow-old-price";
+import { leaveWhenLetGo } from "@/components/shared/chart-let-go";
 import {
   AXIS_DAY_HALF,
   axisDayX,
@@ -1344,12 +1345,14 @@ export function LifetimeFlowsLw({
     for (const e of ["touchstart", "touchmove"]) el.addEventListener(e, touch, { passive: true });
     el.addEventListener("pointerdown", onPointer);
     el.addEventListener("pointermove", onPointer);
+    const unwatch = leaveWhenLetGo(el);
     chart.current = c;
     regrid.current = true;
     setGrid(gridFor(view.current, boundsRef.current, plotW(), MIN_STEP));
     setApplyN((n) => n + 1);
     setReady((n) => n + 1);
     return () => {
+      unwatch();
       if (timer) clearTimeout(timer);
       for (const e of ["touchstart", "touchmove"]) el.removeEventListener(e, touch);
       el.removeEventListener("wheel", onWheel);
