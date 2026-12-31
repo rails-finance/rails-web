@@ -95,6 +95,32 @@ export function exactDebtBefore(ctx: LiquityContext): number {
   return rawAt(ctx.stateBefore?.raw?.debt, 18, ctx.stateBefore?.debt ?? 0);
 }
 
+/** `after` less each of `moves`, all raw log integers at 18 places, worked in
+ *  integers. Null where the log lacks one of them. */
+function rawLess(after: string | undefined, moves: (string | undefined)[]): number | null {
+  const all = [after, ...moves];
+  if (!all.every((raw): raw is string => raw != null && /^-?\d+$/.test(raw))) return null;
+  const [first, ...rest] = all.map(BigInt);
+  return Number(rest.reduce((left, move) => left - move, first)) / 1e18;
+}
+
+/** The trove's debt just before an event, from the event's log: the debt
+ *  after, less the operation's move and the upfront fee. It holds what the
+ *  trove already owed and no event had recorded: the interest, the batch's
+ *  management fee and any redistributed debt. Null where the log lacks a
+ *  figure. */
+export function debtJustBefore(ctx: LiquityContext): number | null {
+  const raw = ctx.troveOperation?.raw;
+  return rawLess(ctx.stateAfter?.raw?.debt, [raw?.debtChangeFromOperation, raw?.debtIncreaseFromUpfrontFee]);
+}
+
+/** The trove's collateral just before an event, from the event's log: the
+ *  collateral after, less the operation's move. It holds any redistributed
+ *  collateral. Null where the log lacks a figure. */
+export function collJustBefore(ctx: LiquityContext): number | null {
+  return rawLess(ctx.stateAfter?.raw?.coll, [ctx.troveOperation?.raw?.collChangeFromOperation]);
+}
+
 export function calculateInterestBetweenTransactions(
   currentEvent: BaseActivityEvent,
   previousEvent: BaseActivityEvent,

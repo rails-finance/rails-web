@@ -142,7 +142,7 @@ placeholders:
   cr_before_same_price:
     rounding: ratio_whole
     means: |-
-      collateral ratio before the event at this event's price, percent
+      collateral ratio just before the event, what built up since the last counted, at this event's price, percent
   cr_after:
     rounding: ratio_whole
     means: |-
@@ -166,7 +166,7 @@ placeholders:
   liq_distance_before:
     rounding: fall_whole
     means: |-
-      how far the price would have to fall to liquidation, before
+      how far the price would have to fall to liquidation just before the event, what built up since the last counted
   liq_distance_after:
     rounding: fall_whole
     means: |-
@@ -629,6 +629,16 @@ L2_words:
     At the latest block’s price, {price_today}, the redeemed {coll_symbol} would be worth {redemption_vs_today_usd} more than the debt it paid off
   ltv: |-
     LTV
+  # L2's LTV line, after a before that counts more than the Debt line's: the
+  # debt just before the event, against the one the previous event recorded.
+  ltv_before_counts: |-
+    the first counts {ltv_counted}
+  ltv_counts_accrual: |-
+    the {accrual_noun} since the last event
+  ltv_counts_redist: |-
+    the debt and collateral passed from liquidated troves
+  ltv_counts_and: |-
+    and
   # T2's balance sheet (ui-jobs 330): the event's rows a family names, and the
   # Risk and Limits rows.
   sheet_redistribution: |-

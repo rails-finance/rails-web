@@ -490,16 +490,27 @@ export function useLiquityCells({
       { label: "debt", value: `${fmtDebt(exactDebtAfter(ctx))} ${debtSym}`, kind: "chain", note: "after" },
     ],
   };
+  const justBefore = liquityEventSafety(ctx, previousEvent);
   const crBeforeProv: Provenance = {
     kind: "chain-derived",
     words: V2_EVENT_NOTES.ltvLast,
     summary:
-      "LTV before this event. The debt before this event divided by the collateral's dollar value, both at Liquity's price for this event's block, so the change from before to after is the event's alone.",
+      "LTV just before this event. The debt divided by the collateral's dollar value, at Liquity's price for this event's block, so the change from before to after is the event's alone. The debt counts the interest, any management fee and any redistributed debt up to this event.",
     formula: "debt ÷ (collateral × price) × 100",
     inputs: [
-      { label: "collateral", value: `${fmtColl(beforeColl)} ${collSym}`, kind: "chain", note: "before" },
+      {
+        label: "collateral",
+        value: justBefore.collBefore != null ? `${fmtColl(justBefore.collBefore)} ${collSym}` : "—",
+        kind: "chain",
+        note: "just before",
+      },
       ...priceInput,
-      { label: "debt", value: `${fmtDebt(beforeDebt)} ${debtSym}`, kind: "chain", note: "before" },
+      {
+        label: "debt",
+        value: justBefore.debtBefore != null ? `${fmtDebt(justBefore.debtBefore)} ${debtSym}` : "—",
+        kind: "chain",
+        note: "just before",
+      },
     ],
   };
   // The terms the accrual and the event's move are each the rest of.

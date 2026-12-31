@@ -33,7 +33,7 @@ export const V2_EVENT_NOTES = {
     says: "How much of the collateral's value the Trove owed once this event was done, at the price Liquity put on it at this event's block.",
   },
   ltvLast: {
-    says: "How much of the collateral's value the Trove owed after the event before this one, at the price Liquity put on it at this event's block.",
+    says: "How much of the collateral's value the Trove owed just before this event, at the price Liquity put on it at this event's block.",
   },
   changeSince: { says: "The figure after this event, less the figure after the event before this one." },
   liquidationPrice: {

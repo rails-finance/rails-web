@@ -13,6 +13,8 @@ import { isLiquityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import {
+  collJustBefore,
+  debtJustBefore,
   exactCollAfter,
   exactCollBefore,
   exactCollChange,
@@ -33,8 +35,11 @@ const RUNWAY_SHARE = 0.25;
 export interface LiquityEventSafety {
   /** This event's oracle price (a liquidation's: the price it ran at). */
   price: number;
-  collBefore: number;
-  debtBefore: number;
+  /** The collateral and debt just before the event, with what the trove owed
+   *  and no event had recorded: the interest, the batch's management fee and
+   *  any redistribution. Null where the event's log does not give them. */
+  collBefore: number | null;
+  debtBefore: number | null;
   /** Collateral ratio before the event at this event's price, percent. */
   crBefore: number | null;
   /** Collateral ratio after the event, percent. */
@@ -99,18 +104,29 @@ export function liquityWaitingAtLiquidation(ctx: LiquityContext): { coll: number
 
 export function liquityEventSafety(ctx: LiquityContext, previousEvent?: BaseActivityEvent): LiquityEventSafety {
   const price = ctx.operation === "liquidate" && ctx.liquidation ? ctx.liquidation.price : (ctx.collateralPrice ?? 0);
-  const { coll: collBefore, debt: debtBefore } = liquityBeforeAmounts(ctx);
+  const recorded = liquityBeforeAmounts(ctx);
+  // A liquidation's log states the trove's whole debt and collateral; a run
+  // of events has no one log for what stood before it.
+  const oneLog = !ctx.noChangeRun;
+  const { coll: collBefore, debt: debtBefore } =
+    ctx.operation === "liquidate" && ctx.liquidation
+      ? recorded
+      : { coll: oneLog ? collJustBefore(ctx) : null, debt: oneLog ? debtJustBefore(ctx) : null };
   const collAfter = exactCollAfter(ctx);
   const debtAfter = exactDebtAfter(ctx);
   const mcr = branchMcr(ctx.collateralType) ?? 0;
-  const cr = (c: number, d: number) => (price > 0 && c > 0 && d > 0 ? ((c * price) / d) * 100 : null);
-  const liq = (c: number, d: number) => (mcr > 0 && c > 0 && d > 0 ? (d * mcr) / c : null);
+  const cr = (c: number | null, d: number | null) =>
+    price > 0 && c != null && d != null && c > 0 && d > 0 ? ((c * price) / d) * 100 : null;
+  const liq = (c: number | null, d: number | null) =>
+    mcr > 0 && c != null && d != null && c > 0 && d > 0 ? (d * mcr) / c : null;
 
   const prevCtx = previousEvent && isLiquityEvent(previousEvent) ? previousEvent.context.data : undefined;
   const prevPrice = prevCtx && prevCtx.collateralPrice > 0 ? prevCtx.collateralPrice : null;
   const priceChange = prevPrice && price > 0 ? price / prevPrice - 1 : null;
-  // The room the trove had above the minimum at the previous price.
-  const crPrev = prevPrice && collBefore > 0 && debtBefore > 0 ? (collBefore * prevPrice) / debtBefore : null;
+  // The room the trove had above the minimum at the previous event: its
+  // recorded amounts, at that event's price.
+  const crPrev =
+    prevPrice && recorded.coll > 0 && recorded.debt > 0 ? (recorded.coll * prevPrice) / recorded.debt : null;
   const runway = crPrev && mcr > 0 ? 1 - mcr / crPrev : null;
   const priceMoveMaterial =
     priceChange != null && runway != null && runway > 0 ? Math.abs(priceChange) / runway >= RUNWAY_SHARE : false;
