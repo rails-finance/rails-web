@@ -31,7 +31,13 @@ export function aaveFamilyExportCounts({
   return {
     timeline: { ...held, missing } satisfies HeldTimeline,
     history: scope,
-    scopeNote: scopeNote(scope, rows.length, "this wallet's whole history"),
+    scopeNote: scopeNote(
+      scope,
+      rows.length,
+      "this wallet's whole history",
+      false,
+      counted ? "e-mode changes" : undefined,
+    ),
     /** The rows the CSV holds, which e-mode changes are not among; null while the older events are uncounted. */
     csvEvents: markdownTotalEvents(events, history),
     /** The senders' sentence counts the account's events alone, and says so. */

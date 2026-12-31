@@ -64,7 +64,7 @@ import { headNotes, FLAT_PP } from "./lib/head-notes.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, openedNote, setMarketNotes, showLiveGroup, showNoteRows } from "./lib/market-notes.mjs";
 import { drawWholeList } from "../lib/timeline-draw.mjs";
-import { copySizes, readAaveCopy } from "./lib/aave-copy.mjs";
+import { copySizes, eventsWanted, readAaveCopy } from "./lib/aave-copy.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const FLOOR_STUBBED = process.env.FLOOR_STUBBED === "1";
@@ -132,15 +132,18 @@ const CONTROL = {
 
 let failures = 0;
 let checked = 0;
+/** What this run could not test, in words. */
+const untested = [];
 const check = (name, cond, detail = "") => {
   checked++;
   console.log(`${cond ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   if (!cond) failures++;
 };
 
-async function api(path, tries = 4) {
+async function api(path, tries = 4, onTry = () => {}) {
   let last;
   for (let i = 0; i < tries; i += 1) {
+    onTry();
     const res = await hostFetch(`${BASE}${path}`).catch((e) => {
       last = e;
       return null;
@@ -414,13 +417,16 @@ async function loadPage(p) {
 }
 
 /** The account's e-mode changes the page numbers among its events: those from
- *  the block its rows begin at, read from the route the page reads them from. */
+ *  the block its rows begin at, read from the route the page reads them from;
+ *  null where it did not answer. `requests` is how many it took, 4 at most. */
 async function emodeChanges(p, cutoff) {
   const qs = p.proto === "aave-v3" ? `wallet=${p.wallet}&market=${p.market}` : `wallet=${p.wallet}`;
-  const { emode } = await api(`/api/chain/${p.proto}/account-switches?${qs}`);
-  return emode
-    .filter((x) => cutoff == null || x.blockNumber >= cutoff)
-    .map((x) => ({ blockNumber: x.blockNumber, id: `emode:${x.txHash.toLowerCase()}:${x.logIndex}` }));
+  let requests = 0;
+  const answer = await api(`/api/chain/${p.proto}/account-switches?${qs}`, 4, () => (requests += 1)).catch(() => null);
+  const changes = Array.isArray(answer?.emode)
+    ? answer.emode.filter((x) => cutoff == null || x.blockNumber >= cutoff)
+    : null;
+  return { changes, requests };
 }
 
 // ── The page ───────────────────────────────────────────────────────────────
@@ -439,10 +445,29 @@ const liveReads = new WeakMap();
 const lastLiveRead = async (page) =>
   (await Promise.all(liveReads.get(page) ?? [])).filter((r) => r?.reserves && !r.chainStale).at(-1) ?? null;
 
+/** How each page's own read of its e-mode changes ended: "reading" until it has. */
+const emodeReads = new WeakMap();
+async function emodeReadOf(page, most = 15_000) {
+  for (const until = Date.now() + most; emodeReads.get(page) === "reading" && Date.now() < until; )
+    await page.waitForTimeout(250);
+  return emodeReads.get(page);
+}
+
 async function open(context, url) {
   const page = await context.newPage();
   const reads = [];
   liveReads.set(page, reads);
+  const isSwitches = (r) => /^\/api\/chain\/(?:aave-v3|spark)\/account-switches$/.test(new URL(r.url()).pathname);
+  emodeReads.set(page, "reading");
+  page.on("response", async (r) => {
+    if (!isSwitches(r)) return;
+    const body = r.ok() ? await r.json().catch(() => null) : null;
+    emodeReads.set(page, Array.isArray(body?.emode) ? "done" : "failed");
+  });
+  page.on("requestfailed", (r) => {
+    // A read the page dropped for a newer one is not its answer.
+    if (isSwitches(r) && !/ERR_ABORTED/.test(r.failure()?.errorText ?? "")) emodeReads.set(page, "failed");
+  });
   page.on("response", (r) => {
     if (/^\/api\/chain\/(?:aave-v3|spark)\/position$/.test(new URL(r.url()).pathname) && r.ok())
       reads.push(r.json().catch(() => null));
@@ -992,6 +1017,8 @@ for (const p of PAGES) {
   const data = loaded[whale.key];
   const exp = data.expected;
   const total = exp.historical.length + exp.above.length;
+  // The copy counts the e-mode changes the page has read by the press.
+  let pageRead = await emodeReadOf(page);
   // The position's menu, by its heading: read from the page's top.
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(400);
@@ -1003,16 +1030,26 @@ for (const p of PAGES) {
   // under 40 KB, as few as 20 (lib/aave-copy.mjs); its heading says how many.
   // What a note must not do is add a row.
   const copy = readAaveCopy(md);
-  const emode = await emodeChanges(whale, data.cutoff);
-  const counted = data.rows + emode.length;
+  // An answer that landed between the wait's end and the press is in the copy.
+  if (pageRead === "reading" && !copy.emodeMissing) pageRead = emodeReads.get(page);
+  const { changes, requests } = pageRead === "done" ? await emodeChanges(whale, data.cutoff) : { requests: 0 };
+  console.log(`      the script's own e-mode read used ${requests} request(s)`);
+  const want = eventsWanted({ page: pageRead, changes, rows: data.rows });
+  const counted = want.events;
+  if (want.untested)
+    untested.push(
+      `the e-mode count, since the page's own e-mode read ${pageRead === "failed" ? "failed" : "never came"}`,
+    );
   check(
     `8. the export states "Market notes: ${total}" and adds no row to the event table`,
     copy.notes === total &&
+      counted != null &&
+      copy.emodeMissing === want.missing &&
       copy.events === counted &&
       copySizes(counted).includes(copy.listed) &&
       copy.rows.length === copy.listed &&
       copy.rows.every((n, i) => n === counted - copy.listed + 1 + i),
-    `${copy.rows.length} table row(s), ${copy.rows[0]} to ${copy.rows.at(-1)}; the heading says ${copy.listed} of ${copy.events}, the routes ${data.rows} events and ${emode.length} e-mode changes; ${md.match(/\*\*Market notes:\*\*[^\n]*/)?.[0] ?? "no line"}`,
+    `${want.why ? `${want.why}; ` : ""}${copy.rows.length} table row(s), ${copy.rows[0]} to ${copy.rows.at(-1)}; the heading says ${copy.listed} of ${copy.events}, the routes ${data.rows} events and ${changes?.length ?? "unread"} e-mode changes, the copy's e-mode read ${copy.emodeMissing ?? "done"}; ${md.match(/\*\*Market notes:\*\*[^\n]*/)?.[0] ?? "no line"}`,
   );
   const said = (await countLine(page).textContent())?.trim() ?? "";
   check(
@@ -1051,10 +1088,9 @@ for (const p of PAGES) {
   // anchor rule is the shared one, restated: the first displayed event in
   // ascending order at or past the note's `to` block.
   const asc = [...data.events].sort((a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id));
-  const inTable = [...asc, ...emode].sort(
-    (a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id),
-  );
-  const slice = new Set((copy.listed ? inTable.slice(-copy.listed) : []).map((e) => e.id));
+  // The table's e-mode rows take places the events would have had.
+  const eventsListed = (copy.listed ?? 0) - copy.emodeRows;
+  const slice = new Set((eventsListed > 0 ? asc.slice(-eventsListed) : []).map((e) => e.id));
   const wantAnnotations = exp.historical.filter((n) => {
     const anchor = asc.find((e) => e.blockNumber >= n.to);
     return anchor != null && slice.has(anchor.id);
@@ -1073,9 +1109,9 @@ for (const p of PAGES) await pages[p.key].close();
 await context.close();
 await browser.close();
 
-console.log(
-  failures
-    ? `\n${failures} CHECK(S) FAILED of ${checked}`
-    : `\nALL ${checked} CHECKS PASS — the Aave-family rate-step note holds`,
-);
-process.exit(failures ? 1 : 0);
+if (failures) console.log(`\n${failures} CHECK(S) FAILED of ${checked}`);
+else if (!untested.length) console.log(`\nALL ${checked} CHECKS PASS — the Aave-family rate-step note holds`);
+// run-all.mjs reads this line and the exit code 2 as part of the run left out.
+if (untested.length)
+  console.log(`\nINCOMPLETE — untested: ${untested.join("; ")} (${checked - failures} of ${checked} checks passed)`);
+process.exit(failures ? 1 : untested.length ? 2 : 0);

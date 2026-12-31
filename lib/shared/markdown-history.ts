@@ -218,8 +218,11 @@ export function scopeNote(
   held: number,
   figuresCover: string,
   round = false,
+  /** Rows the page counts that the CSV leaves out, in words. */
+  csvOmits?: string,
 ): string | undefined {
   if (!scope) return undefined;
+  const omits = csvOmits ? ` except ${csvOmits}` : "";
   // The rows the snapshot WILL list, not the bound it lists up to. The two part
   // company on a grouped page, where the members are not in `events`: on
   // SparkLend `0xb137…ece5` every event is inside a folder, so the bound is 50
@@ -228,13 +231,13 @@ export function scopeNote(
   if (round)
     return (
       `The figures cover the ${held.toLocaleString("en-US")} events this page holds round its event. ` +
-      `The Markdown snapshot lists the most recent ${listed} of them; the CSV holds every event.`
+      `The Markdown snapshot lists the most recent ${listed} of them; the CSV holds every event${omits}.`
     );
   if (scope.totalEvents == null) {
     return (
       `The summary of everything before this page's window did not load, so the figures cover only the ` +
       `${held.toLocaleString("en-US")} events in view. The Markdown snapshot lists the most recent ` +
-      `${listed}; the CSV holds every event.`
+      `${listed}; the CSV holds every event${omits}.`
     );
   }
   const total = scope.totalEvents.toLocaleString("en-US");
@@ -245,11 +248,11 @@ export function scopeNote(
     return (
       `The position figures cover ${figuresCover}. The Markdown snapshot lists ${listed} of ` +
       `${total} events; the ${scope.folderMembers.toLocaleString("en-US")} inside collapsed groups are not ` +
-      `among them; the CSV downloads the whole history.`
+      `among them; the CSV downloads the whole history${omits}.`
     );
   }
   return (
     `The position figures cover ${figuresCover}. The Markdown snapshot lists the most recent ` +
-    `${listed} of ${total} events; the CSV downloads the whole history.`
+    `${listed} of ${total} events; the CSV downloads the whole history${omits}.`
   );
 }

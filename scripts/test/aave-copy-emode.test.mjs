@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
-import { readAaveCopy } from "../verify/lib/aave-copy.mjs";
+import { eventsWanted, readAaveCopy } from "../verify/lib/aave-copy.mjs";
 import { grouped } from "./export-page.mjs";
 
 registerAppResolver();
@@ -15,7 +15,7 @@ const { sparkPositionToMarkdown } = await import("../../lib/spark/position-to-ma
 const { aaveFamilyExportCounts } = await import("../../lib/aave-v3/export-counts.ts");
 const { emodeSwitchEvents, withEmodeRows, withEmodeServedRows } = await import("../../lib/aave-v3/account-switches.ts");
 const { fitExportPage, readExportPage } = await import("../../lib/shared/export-page.ts");
-const { markdownHistoryScope } = await import("../../lib/shared/markdown-history.ts");
+const { exportScopeNote, markdownHistoryScope } = await import("../../lib/shared/markdown-history.ts");
 const { interleaveRowPlan, numbersOfRows } = await import("../../lib/shared/timeline-folder.ts");
 
 const BLOCK = 20_000_000;
@@ -41,7 +41,7 @@ for (const { arm, build, more, blanks } of FAMILIES) {
     }));
 
   /** The copy of `count` events, an e-mode change after each of `after`. */
-  function copyOf({ count, after = [], read = "done", placed = false, older = 0, group, senders = null }) {
+  function copyOf({ count, after = [], read = "done", placed = false, older = 0, uncounted, group, senders = null }) {
     const events = historyOf(count);
     const changes = read === "done" ? after.map((at, i) => change(at, i, i % 2 ? 0 : 1)) : [];
     const rows = emodeSwitchEvents(saved.wallet, changes, arm, 1);
@@ -57,7 +57,7 @@ for (const { arm, build, more, blanks } of FAMILIES) {
           older + 1,
         );
     const window = older
-      ? { state: "ready", opening: { totalEvents: older, firstTimestamp: 1_700_000_000 } }
+      ? { state: uncounted ? "failed" : "ready", opening: { totalEvents: older, firstTimestamp: 1_700_000_000 } }
       : { state: "whole" };
     const counts = aaveFamilyExportCounts({
       ...{ events, drawn: { rows: drawn, unnumbered: placed ? new Set(rows.map((e) => e.id)) : undefined } },
@@ -104,6 +104,40 @@ for (const { arm, build, more, blanks } of FAMILIES) {
     assert.deepEqual([copy.listed, copy.events, copy.rows.at(-1)], [50, 5_101, 5_101]);
     assert.deepEqual(copy.rows, run(5_052, 5_101));
     assert.match(note, /lists the most recent 50 of 5,101 events/);
+    assert.ok(note.endsWith("; the CSV downloads the whole history except e-mode changes."), note);
+  });
+
+  test(`${arm}: the menu's note names e-mode changes only where it counts them`, () => {
+    const older = 5_000;
+    const cases = { none: {}, failed: { after: [90], read: "failed" }, unnumbered: { after: [90], placed: true } };
+    for (const [name, more] of Object.entries(cases)) {
+      const { note } = copyOf({ count: 100, older, ...more });
+      assert.ok(note.endsWith("; the CSV downloads the whole history."), `${name}: ${note}`);
+    }
+    const inGroups = copyOf({ count: 30, after: [20], group: [5, 100] }).note;
+    assert.ok(inGroups.endsWith("; the CSV downloads the whole history except e-mode changes."), inGroups);
+    const uncounted = { count: 100, older, uncounted: true };
+    assert.ok(
+      copyOf({ ...uncounted, after: [90] }).note.endsWith("; the CSV holds every event except e-mode changes."),
+    );
+    assert.ok(copyOf(uncounted).note.endsWith("; the CSV holds every event."));
+  });
+
+  test(`${arm}: the verifier reads a copy's e-mode rows and what it says of a missing read`, () => {
+    const read = (more) => {
+      const { copy } = copyOf({ count: 1_150, after: [400, 1_140], ...more });
+      return [copy.emodeRows, copy.emodeMissing];
+    };
+    assert.deepEqual(read({}), [1, null]);
+    assert.deepEqual(read({ read: "failed" }), [0, "failed"]);
+    assert.deepEqual(read({ read: "reading" }), [0, "reading"]);
+    // What check 8 wants of each is what the copy states.
+    for (const page of ["done", "failed", "reading"]) {
+      const { copy } = copyOf({ count: 1_150, after: [400, 1_140], read: page });
+      const want = eventsWanted({ page, changes: [{}, {}], rows: 1_150 });
+      assert.deepEqual([copy.events, copy.emodeMissing], [want.events, want.missing]);
+      assert.equal(want.untested, page !== "done");
+    }
   });
 
   test(`${arm}: a short history lists every row under a heading that counts them`, () => {
@@ -189,4 +223,21 @@ test("the senders' sentence says that its total leaves e-mode changes out", () =
   const withChange = counts([...events, event("emode:0x1:1")]);
   assert.equal(withChange.senders(said), `${said} E-mode changes are not counted there.`);
   assert.equal(withChange.senders(null), null);
+});
+
+test("the verifier's own e-mode read unanswered: no count can be wanted, and it says why", () => {
+  const want = eventsWanted({ page: "done", changes: null, rows: 1_150 });
+  assert.deepEqual([want.events, want.untested, want.why], [null, false, "the e-mode route did not answer"]);
+});
+
+test("another family's menu note is worded as before", () => {
+  const events = Array.from({ length: 60 }, (_, i) => ({ id: `${i}` }));
+  const ready = { state: "ready", opening: { totalEvents: 100, firstTimestamp: 1 } };
+  const note = (window, round) => exportScopeNote(window, events, "this vault's whole history", null, round);
+  assert.equal(
+    note(ready),
+    "The position figures cover this vault's whole history. The Markdown snapshot lists the most recent 50 of 160 events; the CSV downloads the whole history.",
+  );
+  assert.ok(note({ state: "failed" }).endsWith("lists the most recent 50; the CSV holds every event."));
+  assert.ok(note(ready, true).endsWith("lists the most recent 50 of them; the CSV holds every event."));
 });
