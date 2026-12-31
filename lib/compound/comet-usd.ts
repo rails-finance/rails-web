@@ -10,7 +10,7 @@ import { COMET_POSITION_NOTES } from "@/lib/compound/receipt-notes";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import type { Provenance } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
-import { printedUsd, shownComposedPrice, shownPrice } from "@/lib/shared/shown-usd";
+import { printedUsd, shownComposedPrice, shownPrice, underCentFace } from "@/lib/shared/shown-usd";
 import { cometComposedPriceNote, cometPriceNote } from "./comet-price-notes";
 
 /** Where a price composed: the Comet's getPrice in ETH and WETH in dollars. */
@@ -142,6 +142,7 @@ export function compoundSideUsd(o: {
     block: pb,
     via: `each asset × ${o.view.marketLabel}'s getPrice, as shown, summed`,
     caveat,
+    shownAs: underCentFace,
   });
   return {
     usd,

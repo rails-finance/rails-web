@@ -7,7 +7,7 @@
 
 import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { readRowsNote, type ReserveRead } from "@/lib/aave-family/reserve-read";
-import { holderUsdReceipt, printedUsd, shownPrice, priceText } from "@/lib/shared/holder-usd-receipt";
+import { holderUsdReceipt, printedUsd, shownPrice, priceText, underCentFace } from "@/lib/shared/holder-usd-receipt";
 import { aaveV3PriceNote, aaveV3BlocksNote, AAVE_V3_FACE_NOTE, type AaveV3Face } from "./price-notes";
 import { numberText } from "@/lib/utils/format";
 import { AAVE_POSITION_NOTES as POSITION } from "@/lib/aave-family/receipt-notes";
@@ -87,14 +87,21 @@ export function aaveV3UsdReceipt(o: {
     block: rows.priceBlock ?? null,
     via: live.some((x) => x.read) ? "balance × IAaveOracle getAssetPrice" : o.via,
     caveat: caveat || undefined,
+    shownAs: underCentFace,
   });
   return { prov: { ...prov, ...(o.words ? { words: o.words } : {}), contract: o.oracle }, usd, exact };
 }
 
-/** The figure alone as a card prints it: the sum of the shown products, or
- *  the amount before rounding under a cent; null where the receipt is. */
-export function aaveV3UsdOf(rows: AaveV3UsdRows): number | null {
-  const r = aaveV3UsdReceipt({ what: "", rows, oracle: { name: "" }, amountNote: () => "", via: "" });
+const bare = (rows: AaveV3UsdRows) =>
+  aaveV3UsdReceipt({ what: "", rows, oracle: { name: "" }, amountNote: () => "", via: "" });
+
+/** The figure alone: the sum of the shown products; null where there is no
+ *  receipt. */
+export const aaveV3UsdOf = (rows: AaveV3UsdRows): number | null => bare(rows)?.usd ?? null;
+
+/** What a card prints for that figure: the amount before rounding under a cent. */
+export function aaveV3PrintedUsd(rows: AaveV3UsdRows): number | null {
+  const r = bare(rows);
   return r && printedUsd(r.usd, r.exact);
 }
 

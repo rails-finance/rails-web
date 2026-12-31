@@ -46,6 +46,16 @@ export const heldUsd = (amount: number, price: number): number => shownUsd(amoun
  *  rounding: `exact` under a cent, so 0.007 reads "< $0.01" where the figure
  *  is $0.01. Sums, ranks and receipts keep `usd`. */
 export const printedUsd = (usd: number, exact: number): number => (exact !== 0 && Math.abs(exact) < 0.01 ? exact : usd);
+/** The face a receipt names beside its rounded cent, where a card prints the
+ *  amount under a cent instead; null where the two read the same. */
+export const underCentFace = (usd: number, exact: number): string | null =>
+  printedUsd(usd, exact) === usd ? null : "< $0.01";
+/** How a receipt of an amount × a price says its figure is rounded: "to the
+ *  cent", and the face where a card prints it under a cent. */
+export const toTheCent = (amount: number, price: number): string => {
+  const face = underCentFace(shownUsd(amount, price), amount * price);
+  return face ? `to the cent, shown as ${face}` : "to the cent";
+};
 /** Several held figures as one: the sum of their cents, or of the figures
  *  themselves where every one is under half a cent, as their receipt adds them. */
 export const heldTotal = (values: number[]): number =>

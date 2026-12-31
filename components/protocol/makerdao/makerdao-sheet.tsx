@@ -424,6 +424,8 @@ export function useMakerSheet(
     // Two equal prices can part in the last digits of the division.
     const liqGap = (liqAfter ?? 0) - (liqBefore ?? 0);
     const liqMove = Math.abs(liqGap) < 1e-9 * (liqAfter ?? 0) ? 0 : liqGap;
+    // Two prices under a cent print alike to the cent, so the rows give their digits.
+    const liqRow = (v: number) => (v > 0 && v < 0.01 ? priceText(v) : formatUsdValue(v));
     const noDebt = isGrab && !owes ? "Liquidated" : "No debt";
 
     const risk: SheetStat[] = [
@@ -472,8 +474,8 @@ export function useMakerSheet(
                 text: changeText(liqMove, formatUsdValue),
                 info: eventChangeProv(
                   "Liquidation price change over this event",
-                  formatUsdValue(liqAfter),
-                  formatUsdValue(liqBefore),
+                  liqRow(liqAfter),
+                  liqRow(liqBefore),
                   MAKER_EVENT_NOTES.change,
                 ),
               }

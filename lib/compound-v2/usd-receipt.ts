@@ -6,7 +6,7 @@
 // figure: a partial total is never asserted.
 
 import type { Provenance } from "@/components/shared/provenance";
-import { holderUsdReceipt, priceText, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
+import { holderUsdReceipt, priceText, underCentFace, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { COMPOUND_V2_ADDRESSES } from "./asset-catalog";
 import {
   compoundV2PriceNote,
@@ -84,7 +84,14 @@ export function compoundV2UsdReceipt(o: {
     });
   }
   const caveat = [o.caveat, COMPOUND_V2_FACE_NOTE[o.face]].filter(Boolean).join(" ");
-  const { prov, usd, exact } = holderUsdReceipt({ what: o.what, legs, block, via: o.via, caveat: caveat || undefined });
+  const { prov, usd, exact } = holderUsdReceipt({
+    what: o.what,
+    legs,
+    block,
+    via: o.via,
+    caveat: caveat || undefined,
+    shownAs: underCentFace,
+  });
   return { prov: { ...prov, contract: oracle }, usd, exact };
 }
 

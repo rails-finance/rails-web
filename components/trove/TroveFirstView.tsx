@@ -94,7 +94,8 @@ import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
 
 const usd = (v: number) => `$${numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
 // "$" and the figure as two text nodes, as the headline drew them.
-const usdCents = (v: number) => <>${numberText(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>;
+const usdCents = (v: number) =>
+  v > 0 && v < 0.01 ? "< $0.01" : <>${numberText(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>;
 const pct = (v: number, d = 1) => `${v.toFixed(d)}%`;
 const amount = (v: number) => numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 });
 

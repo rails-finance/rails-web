@@ -51,6 +51,8 @@ export interface UsdLeg {
 export {
   heldUsd,
   printedUsd,
+  underCentFace,
+  toTheCent,
   shownPrice,
   shownUsd,
   shownComposedPrice,
@@ -87,8 +89,9 @@ export function holderUsdReceipt(opts: {
   priceAt?: string;
   /** The face the figure prints as ("$51K"), given its cents and the
    *  amount before that rounding: the last row
-   *  says the figure is to the cent, shown as that face (ui-jobs 743). */
-  shownAs?: (usd: number, exact: number) => string;
+   *  says the figure is to the cent, shown as that face (ui-jobs 743). Null
+   *  where the face is the row's own figure, which then takes no note. */
+  shownAs?: (usd: number, exact: number) => string | null;
 }): {
   prov: Provenance;
   usd: number;
@@ -122,8 +125,8 @@ export function holderUsdReceipt(opts: {
   const usd = digits != null ? Number(digits) : eth ? Math.round(total * 1e6) / 1e6 : dust ? unrounded : cents(total);
   const exact = digits != null || eth ? usd : unrounded;
   const many = legs.length > 1;
-  const shownNote =
-    opts.shownAs && `${digits != null || dust ? "" : "to the cent, "}shown as ${opts.shownAs(usd, exact)}`;
+  const face = opts.shownAs?.(usd, exact);
+  const shownNote = face && `${digits != null || dust ? "" : "to the cent, "}shown as ${face}`;
   const inputs: ProvInput[] = legs.flatMap((l, i) => {
     const rows: ProvInput[] = [
       ...(l.before ?? []),
@@ -188,7 +191,7 @@ export function holderUsdReceipt(opts: {
       summary: [
         `${opts.what}: ${many ? "each token's amount times its price, summed" : "the amount times the price"}${at}.`,
         faces.length ? `${faces.join("; ")}, a face the protocol defines.` : "",
-        // The last row says the face where `shownAs` is set: said once.
+        // The last row says the face where `shownAs` gives one: said once.
         (shownNote ? opts.caveat?.replace(FACE_WORDS, "").trim() : opts.caveat) ?? "",
       ]
         .filter(Boolean)

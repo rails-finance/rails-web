@@ -39,6 +39,22 @@ test("what sums and ranks add up stays the rounded cent", () => {
   assert.deepEqual(read.figure, { held: 0.01, printed: 0.007, zero: 0 });
 });
 
+test("each receipt says how its card prints a figure under a cent, and nothing of a cent", () => {
+  const all = (row, words, figure) => ({
+    aaveV3: row,
+    compoundV2: row,
+    compoundV3: row,
+    liquityV1: words,
+    liquityV2: words,
+    fork: words,
+    figure,
+  });
+  const shown = "to the cent, shown as < $0.01";
+  assert.deepEqual(read.receipts.half, all(["$0.01", shown], shown, [0.01, 0.007]));
+  assert.deepEqual(read.receipts.under, all(["< $0.01", null], shown, [0.003, 0.003]));
+  assert.deepEqual(read.receipts.cent, all(["$0.01", null], "to the cent", [0.01, 0.01]));
+});
+
 test("MakerDAO's Liquidates at under a cent, and its change", () => {
   assert.deepEqual(read.maker.sample, ["$1,817.37", "No change"]);
   assert.deepEqual(read.maker.under, ["< $0.01", "No change"]);

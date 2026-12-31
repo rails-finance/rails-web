@@ -71,7 +71,7 @@ export interface AaveV3CardDeployment {
 }
 
 type Side = "supply" | "debt";
-type UsdReceipt = { prov: Provenance; usd: number };
+type UsdReceipt = { prov: Provenance; usd: number; exact: number };
 /** The liquidation price's two reads. */
 export interface LiqRead {
   symbol: string;
