@@ -76,8 +76,26 @@ test("each group's sheet adds up, a transaction counted once", () => {
   assert.equal(sixty.rows.find((r) => r.symbol === "stETH").text, "\u221260,000");
 });
 
+test("a group's worth says how many transfers it leaves out", () => {
+  assert.match(got.worth.label, /, 1 transfer left out$/);
+  const sum = got.rated.reduce((t, x) => t + BigInt(x), 0n);
+  assert.equal(size(wei(got.worth.value)), sum);
+});
+
 const saved = JSON.parse(readFileSync(path.join(REPO, "scripts/fixtures/lido-history/position.json"), "utf8"));
 const events = saved.history.rows.length;
+/** The sixty requests of one transaction, twice over: a count of three figures. */
+const hundred = structuredClone(saved);
+{
+  const { rows } = hundred.history;
+  const sixty = Map.groupBy(rows, (r) => r.txHash)
+    .values()
+    .find((rs) => rs.length === 60);
+  rows.splice(rows.indexOf(sixty[0]), 0, ...sixty.map((r) => ({ ...r, logIndex: r.logIndex + 10_000 })));
+}
+/** The page in the app's column (page-shell.tsx), whose margins a phone's rows stand in. */
+const inColumn = (html) =>
+  html.replace('<div id="root">', '<main class="relative mx-auto w-full max-w-7xl px-4 md:px-6"><div id="root">');
 
 for (const engine of ["chromium", "webkit"]) {
   const browser = await launch(engine);
@@ -87,12 +105,12 @@ for (const engine of ["chromium", "webkit"]) {
   const opts = { skip: browser ? false : `${engine} did not start` };
 
   /** The page, its count of rows and what is in the window. */
-  const open = async (width, height) => {
-    const { ctx, page } = await openPage(browser, { html: shell(css), js, viewport: { width, height } });
+  const open = async (width, height, read = saved) => {
+    const { ctx, page } = await openPage(browser, { html: inColumn(shell(css)), js, viewport: { width, height } });
     page.setDefaultTimeout(20_000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.evaluate((x) => window.probe.mount(x), saved);
+    await page.evaluate((x) => window.probe.mount(x), read);
     await page.locator("[data-spine-list] [data-event-id]").first().waitFor({ state: "attached" });
     /** The event numbers in the window, a group's by the range its row is named with. */
     const seen = () =>
@@ -165,6 +183,38 @@ for (const engine of ["chromium", "webkit"]) {
       assert.equal(await counted(events), events);
       assert.equal(await page.locator("[data-spine-list] [data-group-frame]").count(), 0);
       assert.deepEqual(await scrolled(), whole);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+
+  for (const width of [390, 360, 320])
+    test(`${engine}, ${width}: a group's name is whole and in its row`, opts, async () => {
+      const { ctx, page, errors, counted } = await open(width, 844, hundred);
+      assert.equal(await counted(72), 72);
+      const names = await page.evaluate(() =>
+        [...document.querySelectorAll("[data-spine-list] [data-group-frame]")].map((g) => {
+          const title = g.querySelector("[data-pane-title]");
+          const words = document.createRange();
+          words.selectNodeContents(title);
+          const w = words.getBoundingClientRect();
+          const row = g.getBoundingClientRect();
+          return {
+            text: title.innerText,
+            within: w.left >= row.left && w.right <= row.right && w.top >= row.top && w.bottom <= row.bottom,
+            cut: title.scrollWidth > title.clientWidth || getComputedStyle(title).overflow !== "visible",
+          };
+        }),
+      );
+      assert.equal(names.length, 8);
+      assert.ok(
+        names.some((n) => n.text === "120 withdrawal requests"),
+        JSON.stringify(names),
+      );
+      assert.deepEqual(
+        names.filter((n) => !n.within || n.cut),
+        [],
+      );
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
       assert.deepEqual(errors, []);
       await ctx.close();
     });

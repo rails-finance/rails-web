@@ -29,15 +29,20 @@ function settle(rows, held = rows.length) {
 
 const { kinds, settled } = settle(history.rows);
 const stakes = lidoStakes(history, stake);
+/** The one side of a group's sheet; `rowAt` answers a place's transfer. */
+const sideOf = (is, rowAt = (i) => history.rows[i]) =>
+  mergeGroupSheet(
+    is.toReversed().map((i) => ({
+      id: String(i),
+      number: history.rows.length - i,
+      sheet: lidoSheet({ row: rowAt(i), kind: kinds[i], stake: stakes.rows[i], read: history }),
+    })),
+    "Group",
+  )?.sides[0];
 const groups = settled
   .filter((is) => is.length > 1)
   .map((is) => {
-    const cards = is.map((i) => ({
-      id: String(i),
-      number: history.rows.length - i,
-      sheet: lidoSheet({ row: history.rows[i], kind: kinds[i], stake: stakes.rows[i], read: history }),
-    }));
-    const s = mergeGroupSheet([...cards].reverse(), "Group")?.sides[0];
+    const s = sideOf(is);
     return {
       kind: kinds[is[0]],
       token: history.rows[is[0]].token,
@@ -56,6 +61,12 @@ const groups = settled
     };
   });
 
+// The wstETH group, its newest transfer one that no oracle report rates.
+const wrapped = settled.find((is) => is.length > 1 && history.rows[is[0]].token === "wsteth");
+const worth = sideOf(wrapped, (i) =>
+  i === wrapped[0] ? { ...history.rows[i], eth: null } : history.rows[i],
+).rows.find((r) => r.amount.symbol === "ETH" && r.key !== "group-interest");
+
 // A queue run past the end of a capped list: the older event an address names is in no group.
 const sixty = settled.find((is) => is.length === 60).map((i) => history.rows[i]);
 process.stdout.write(
@@ -63,6 +74,8 @@ process.stdout.write(
     drawn: settled.length,
     listed: settled.flat().length,
     groups,
+    worth: { label: worth.label, value: worth.amount.value },
+    rated: wrapped.slice(1).map((i) => history.rows[i].eth),
     older: settle(sixty.slice(0, 7), 6).settled.map((is) => is.length),
     four: settle(sixty.slice(0, 4)).settled.length,
   }),
