@@ -97,7 +97,7 @@ import {
   type CompoundV2LiveRead,
 } from "./compound-v2-risk-slot";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
-import { heldUsd } from "@/lib/shared/holder-usd-receipt";
+import { heldUsd, printedUsd } from "@/lib/shared/holder-usd-receipt";
 import { compoundV2DebtDollars, compoundV2UsdReceipt } from "@/lib/compound-v2/usd-receipt";
 import { compoundV2LastEventDebtNote, type CompoundV2Face } from "@/lib/compound-v2/price-notes";
 
@@ -184,7 +184,7 @@ const debtNote = (v: CompoundV2PositionView, r: CompoundV2BorrowAmount) =>
     ? `borrowBalanceStored(account) on ${r.cSymbol}, the live read`
     : compoundV2LastEventDebtNote(v.debtBlockByMarket?.[r.market]);
 
-/** A side's dollars and the receipt that rebuilds them, with the STRICT
+/** A side's dollars as the card prints them and the receipt that rebuilds them, with the STRICT
  *  guard: null the moment any contributing market is unpriced, so a partial
  *  total is never asserted (it degrades to no headline). A frozen oracle
  *  constant says so on its price row. */
@@ -207,7 +207,7 @@ function sideUsd(
   });
   if (!r) return null;
   const words = side === "supply" ? COMPTROLLER_POSITION_NOTES.suppliedUsd : COMPTROLLER_POSITION_NOTES.owedUsd;
-  return { usd: r.usd, info: { ...stampServerRead(r.prov, marketBy), words } };
+  return { usd: printedUsd(r.usd, r.exact), info: { ...stampServerRead(r.prov, marketBy), words } };
 }
 
 /** rails-server's read (live or stored) of the market state a view's

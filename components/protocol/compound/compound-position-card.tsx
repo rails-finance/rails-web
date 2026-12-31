@@ -252,7 +252,7 @@ function supplyLegs(v: CompoundPositionView, eff: EffectiveBase): SupplyLeg[] {
  *  where unpriced or its decimals were not read. */
 const legReceiptOf =
   (v: CompoundPositionView) =>
-  (l: SupplyLeg): { usd: number; prov: Provenance } | null =>
+  (l: SupplyLeg): { usd: number; printed: number; prov: Provenance } | null =>
     l.collateral?.decimalsUnread
       ? null
       : figureOf(
@@ -626,7 +626,7 @@ export function useCompoundCardSlots({
       label: lending ? SUPPLIED : CARD_VOCAB.collateral,
       value:
         legs.length === 0 ? null : supplyUsd != null ? (
-          <UsdFigure usd={supplyUsd} info={supplyR!.prov} />
+          <UsdFigure usd={supplyR!.printed} info={supplyR!.prov} />
         ) : (
           <div className="flex flex-col gap-1">
             {lines.map((l) => (
@@ -646,7 +646,7 @@ export function useCompoundCardSlots({
           </div>
         ),
       assets: supplyUsd != null && supplyMarks.length > 0 ? <InlineAssetCluster assets={supplyMarks} /> : undefined,
-      total: supplyUsd != null ? { usd: supplyUsd, info: supplyR!.prov } : undefined,
+      total: supplyUsd != null ? { usd: supplyR!.printed, info: supplyR!.prov } : undefined,
       sub: noFigure(receipts.supply, v.priceBlock ?? v.atBlock) ?? (lending ? lentBasis : undefined),
     };
     // One supply line: its amount with its icon, the dollars beneath (the
@@ -674,7 +674,7 @@ export function useCompoundCardSlots({
       supplyHead.usd =
         supplyUsd != null ? (
           <Prov info={supplyR!.prov}>
-            <span className="font-bold text-green-400">{formatUsdValue(supplyUsd)}</span>
+            <span className="font-bold text-green-400">{formatUsdValue(supplyR!.printed)}</span>
           </Prov>
         ) : null;
     }
@@ -691,7 +691,7 @@ export function useCompoundCardSlots({
       usd: borrowing
         ? borrowUsd != null && (
             <Prov info={borrowR!.prov}>
-              <span className="font-bold text-green-400">{formatUsdValue(borrowUsd)}</span>
+              <span className="font-bold text-green-400">{formatUsdValue(borrowR!.printed)}</span>
             </Prov>
           )
         : undefined,
@@ -731,7 +731,7 @@ export function useCompoundCardSlots({
               </ExactSpan>
             </Prov>
           ),
-          usdText: usd != null ? <Prov info={legR!.prov}>{formatUsdValue(usd)}</Prov> : undefined,
+          usdText: usd != null ? <Prov info={legR!.prov}>{formatUsdValue(legR!.printed)}</Prov> : undefined,
         };
       }),
       dust: dustControl ?? undefined,

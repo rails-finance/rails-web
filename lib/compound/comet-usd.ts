@@ -10,7 +10,7 @@ import { COMET_POSITION_NOTES } from "@/lib/compound/receipt-notes";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import type { Provenance } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
-import { shownComposedPrice, shownPrice } from "@/lib/shared/shown-usd";
+import { printedUsd, shownComposedPrice, shownPrice } from "@/lib/shared/shown-usd";
 import { cometComposedPriceNote, cometPriceNote } from "./comet-price-notes";
 
 /** Where a price composed: the Comet's getPrice in ETH and WETH in dollars. */
@@ -92,7 +92,10 @@ export function compoundSideUsd(o: {
   view: CometUsdView;
   legs: readonly { symbol: string; address: string; amount: number; decimalsUnread?: boolean }[];
   balance: { source: "chain"; block: number | null } | { source: "replay" };
-}): { usd: number; prov: Provenance } | { missing: string[] } | null {
+}):
+  | { usd: number; /** The figure as a card prints it. */ printed: number; prov: Provenance }
+  | { missing: string[] }
+  | null {
   const live = o.legs.filter((l) => l.amount > 0 || l.decimalsUnread);
   if (live.length === 0) return null;
   // A token whose decimals were not read has no amount to price: no figure,
@@ -133,7 +136,7 @@ export function compoundSideUsd(o: {
       : bb != null && pb != null && bb !== pb
         ? `The balances stand at ${blockText(bb)} and the prices at ${blockText(pb)}.`
         : undefined;
-  const { prov, usd } = holderUsdReceipt({
+  const { prov, usd, exact } = holderUsdReceipt({
     what: o.what,
     legs,
     block: pb,
@@ -142,6 +145,7 @@ export function compoundSideUsd(o: {
   });
   return {
     usd,
+    printed: printedUsd(usd, exact),
     prov: { ...prov, words: o.side === "supply" ? COMET_POSITION_NOTES.suppliedUsd : COMET_POSITION_NOTES.owedUsd },
   };
 }

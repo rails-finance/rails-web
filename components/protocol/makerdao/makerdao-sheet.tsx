@@ -67,7 +67,7 @@ import {
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
 import { faceParts, receiptParts } from "@/lib/shared/sheet-usd-rows";
-import { decimalSub, exactAbs, numberText } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatUsdValue } from "@/lib/utils/format";
 
 /** The events whose row states the vault's balances. */
 const STATED = new Set<MakerDAOContext["eventType"]>(["frob", "grab", "fork-in", "fork-out", "give"]);
@@ -421,7 +421,9 @@ export function useMakerSheet(
     const liqAfterShown = liqOf(inkAfter, debtAfter);
     const liqAfter = liqAfterShown?.price ?? null;
     const liqBefore = liqOf(inkBefore, debtBefore)?.price ?? null;
-    const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    // Two equal prices can part in the last digits of the division.
+    const liqGap = (liqAfter ?? 0) - (liqBefore ?? 0);
+    const liqMove = Math.abs(liqGap) < 1e-9 * (liqAfter ?? 0) ? 0 : liqGap;
     const noDebt = isGrab && !owes ? "Liquidated" : "No debt";
 
     const risk: SheetStat[] = [
@@ -452,7 +454,7 @@ export function useMakerSheet(
         value:
           liqAfter != null
             ? {
-                text: usd2(liqAfter),
+                text: formatUsdValue(liqAfter),
                 info: liquidationPriceProv(
                   `${liqAfterShown!.debt} ${debtSym}`,
                   liqAfterShown!.mat,
@@ -467,11 +469,11 @@ export function useMakerSheet(
         change:
           liqAfter != null && liqBefore != null
             ? {
-                text: changeText(liqAfter - liqBefore, usd2),
+                text: changeText(liqMove, formatUsdValue),
                 info: eventChangeProv(
                   "Liquidation price change over this event",
-                  usd2(liqAfter),
-                  usd2(liqBefore),
+                  formatUsdValue(liqAfter),
+                  formatUsdValue(liqBefore),
                   MAKER_EVENT_NOTES.change,
                 ),
               }

@@ -811,7 +811,8 @@ export function useAaveV3CardSlots({
                     v.market,
                   )?.prov
                 : undefined;
-            return usd != null && info ? <Prov info={info}>{formatUsd(usd)}</Prov> : undefined;
+            const printed = aaveV3UsdOf(usdRows(v, [r], "dollars"));
+            return printed != null && info ? <Prov info={info}>{formatUsd(printed)}</Prov> : undefined;
           })(),
         };
       }),

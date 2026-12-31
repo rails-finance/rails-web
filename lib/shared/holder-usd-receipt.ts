@@ -48,7 +48,15 @@ export interface UsdLeg {
 }
 
 // The shown-values arithmetic lives in lib/shared/shown-usd.ts, dependency-free.
-export { heldUsd, shownPrice, shownUsd, shownComposedPrice, amountText, priceText } from "@/lib/shared/shown-usd";
+export {
+  heldUsd,
+  printedUsd,
+  shownPrice,
+  shownUsd,
+  shownComposedPrice,
+  amountText,
+  priceText,
+} from "@/lib/shared/shown-usd";
 const cents = centsOf;
 
 /** The receipt and the figure it rebuilds. */

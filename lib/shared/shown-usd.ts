@@ -42,6 +42,10 @@ export const shownUsd = (amount: number, price: number): number => cents(shownAm
  *  product before rounding where that comes to $0.00 for an amount above zero,
  *  so the figure prints as "< $0.01". */
 export const heldUsd = (amount: number, price: number): number => shownUsd(amount, price) || amount * price;
+/** What a card prints for a figure of `usd` that came to `exact` before
+ *  rounding: `exact` under a cent, so 0.007 reads "< $0.01" where the figure
+ *  is $0.01. Sums, ranks and receipts keep `usd`. */
+export const printedUsd = (usd: number, exact: number): number => (exact !== 0 && Math.abs(exact) < 0.01 ? exact : usd);
 /** Several held figures as one: the sum of their cents, or of the figures
  *  themselves where every one is under half a cent, as their receipt adds them. */
 export const heldTotal = (values: number[]): number =>

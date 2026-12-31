@@ -10,7 +10,7 @@
 // same shape as the page — then the unified cross-market timeline. A PURE
 // function of the data already in scope on the detail page — no fetching.
 
-import { heldUsd } from "@/lib/shared/shown-usd";
+import { heldUsd, printedUsd } from "@/lib/shared/shown-usd";
 import { NOT_LOADED_CELL, unreadToken } from "@/lib/shared/decimals-unread";
 import {
   drawsOverview,
@@ -26,7 +26,8 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundEvent } from "@/lib/shared/types/event-shape";
 import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
-import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import { num, amt, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
+import { formatUsdValue } from "@/lib/utils/format";
 import {
   markdownFirstTimestamp,
   markdownTimelineSlice,
@@ -52,17 +53,17 @@ export interface CompoundPositionsMarkdownArgs {
   page?: ExportPage;
 }
 
-/** Comet-oracle USD for one leg, the card's shown product (ui-jobs 743);
+/** Comet-oracle USD for one leg, as the card prints it (ui-jobs 743);
  *  null when this market didn't price it. */
 function legUsd(view: CompoundPositionView, address: string, amount: number): number | null {
   const p = view.priceByAddress?.[address.toLowerCase()];
-  return typeof p === "number" && p > 0 ? heldUsd(amount, p) : null;
+  return typeof p === "number" && p > 0 ? printedUsd(heldUsd(amount, p), amount * p) : null;
 }
 
 /** "1,234.56 USDC ($1,234.10)" — the token figure with its oracle USD when priced. */
 function tokenWithUsd(view: CompoundPositionView, address: string, amount: number, symbol: string): string {
   const u = legUsd(view, address, amount);
-  return `${amt(amount)} ${symbol}${u != null ? ` (${usd(u)})` : ""}`;
+  return `${amt(amount)} ${symbol}${u != null ? ` (${formatUsdValue(u)})` : ""}`;
 }
 
 function marketSection(view: CompoundPositionView, chain: CompoundMarketChainResponse | null): string[] {
