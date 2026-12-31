@@ -12,6 +12,8 @@
 // larger amounts, it's recommended to split it to several requests".
 
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
+import type { EventSheet } from "@/components/shared/event-sheet";
+import { mergeGroupSheet, type CollectedCard } from "@/components/shared/group-sheet";
 import { TimelineRunCard } from "@/components/shared/timeline-run-card";
 import { weiExact, type LidoHistoryRow, type LidoTransferKind } from "@/lib/lido/history";
 import { STETH, WSTETH } from "@/lib/lido/types";
@@ -24,6 +26,30 @@ const TOKEN = {
   steth: { symbol: "stETH", address: STETH },
   wsteth: { symbol: "wstETH", address: WSTETH },
 };
+
+/** A group's sheet. The group's word names what its token did, and the wstETH's
+ *  worth, in ETH, has the name it has on each event's sheet. */
+export function lidoGroupSheet(cards: CollectedCard[], kind: LidoTransferKind): EventSheet | null {
+  const sheet = mergeGroupSheet(cards, HISTORY.kind[kind]);
+  const worths = sheet && mergeGroupSheet(cards, SHEET.worth);
+  if (!worths) return sheet;
+  return {
+    ...sheet,
+    sides: sheet.sides.map((side, i) => ({
+      ...side,
+      // A sum the group's word names has no move in its key.
+      rows: side.rows.map((r, j) => (r.key === "group-ETH" ? worths.sides[i].rows[j] : r)),
+    })),
+  };
+}
+
+/** One a kind, whose identity holds: the card settles its sheet on it. */
+const MERGE = Object.fromEntries(
+  (Object.keys(HISTORY.kind) as LidoTransferKind[]).map((kind) => [
+    kind,
+    (cards: CollectedCard[]) => lidoGroupSheet(cards, kind),
+  ]),
+) as Record<LidoTransferKind, (cards: CollectedCard[]) => EventSheet | null>;
 
 /** The runs of the rows `of` answers for, by event id. It answers null for one
  *  the list does not hold in order, which joins no run. Memoise the result:
@@ -56,6 +82,7 @@ export function lidoRuns(
           count={events.length}
           memberNoun={RUNS.noun[kind]}
           kindWord={HISTORY.kind[kind]}
+          mergeSheet={MERGE[kind]}
           tone="neutral"
           // As the members' rows: a plain transfer is custody, one to self moves nothing.
           {...(isTransfer ? { spineIcon: "custody" as const } : {})}

@@ -82,6 +82,31 @@ test("a group's worth says how many transfers it leaves out", () => {
   assert.equal(size(wei(got.worth.value)), sum);
 });
 
+test("a wstETH group's worth is named as on an event's sheet, under what its token did", () => {
+  const { sent, received, unrated, noneRated } = got.named;
+  const names = (g) => g.rows.map(([label]) => label);
+  assert.deepEqual(names(sent), ["Sent", "Worth in ETH"]);
+  assert.deepEqual(names(received), ["Received", "Worth in ETH"]);
+  assert.deepEqual(names(unrated), ["Sent", "Worth in ETH, 1 transfer left out"]);
+  assert.deepEqual(names(noneRated), ["Sent", "Worth in ETH"]);
+  assert.deepEqual(
+    sent.rows.map(([, amount]) => amount),
+    ["\u2212111,302 wstETH", "\u2212126,359 ETH"],
+  );
+  for (const g of [sent, received, unrated, noneRated])
+    assert.match(g.rows[1][2], /^Worth in ETH across this group\. /);
+  // The sheet's copy prints the names it draws.
+  for (const g of [sent, received, unrated, noneRated])
+    for (const [label] of g.rows)
+      assert.equal(g.copy.filter((line) => line.startsWith(`- **${label}:** `)).length, 1, label);
+  // A stETH group moves the stake's ETH one for one, and has the one row.
+  for (const g of got.groups.filter((x) => x.token === "steth"))
+    assert.deepEqual(
+      g.sheet.rows.map((r) => r.label),
+      ["Interest across these events", g.kind === "queued" ? "Sent to the withdrawal queue" : "Staked"],
+    );
+});
+
 const saved = JSON.parse(readFileSync(path.join(REPO, "scripts/fixtures/lido-history/position.json"), "utf8"));
 const events = saved.history.rows.length;
 /** The sixty requests of one transaction, twice over: a count of three figures. */
@@ -199,7 +224,7 @@ for (const engine of ["chromium", "webkit"]) {
           const w = words.getBoundingClientRect();
           const row = g.getBoundingClientRect();
           return {
-            text: title.innerText,
+            text: title.innerText.trim(),
             within: w.left >= row.left && w.right <= row.right && w.top >= row.top && w.bottom <= row.bottom,
             cut: title.scrollWidth > title.clientWidth || getComputedStyle(title).overflow !== "visible",
           };

@@ -3,10 +3,10 @@
 // (lib/lido/timeline-runs.tsx, components/shared/group-sheet.tsx).
 import { readFileSync } from "node:fs";
 import { lidoSheet } from "@/components/protocol/lido/lido-sheet";
-import { mergeGroupSheet } from "@/components/shared/group-sheet";
 import { eventRowId, historyEvent, transferKinds } from "@/lib/lido/history";
 import { lidoStakes } from "@/lib/lido/stake-after";
-import { lidoRuns } from "@/lib/lido/timeline-runs";
+import { lidoGroupSheet, lidoRuns } from "@/lib/lido/timeline-runs";
+import { sheetMarkdown } from "@/lib/shared/sheet-markdown";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
 
 const { history, stake } = JSON.parse(
@@ -29,16 +29,17 @@ function settle(rows, held = rows.length) {
 
 const { kinds, settled } = settle(history.rows);
 const stakes = lidoStakes(history, stake);
-/** The one side of a group's sheet; `rowAt` answers a place's transfer. */
-const sideOf = (is, rowAt = (i) => history.rows[i]) =>
-  mergeGroupSheet(
+/** A group's sheet; `rowAt` answers a place's transfer. */
+const sheetOf = (is, rowAt = (i) => history.rows[i], kind = kinds[is[0]]) =>
+  lidoGroupSheet(
     is.toReversed().map((i) => ({
       id: String(i),
       number: history.rows.length - i,
-      sheet: lidoSheet({ row: rowAt(i), kind: kinds[i], stake: stakes.rows[i], read: history }),
+      sheet: lidoSheet({ row: rowAt(i), kind, stake: stakes.rows[i], read: history }),
     })),
-    "Group",
-  )?.sides[0];
+    kind,
+  );
+const sideOf = (...of) => sheetOf(...of)?.sides[0];
 const groups = settled
   .filter((is) => is.length > 1)
   .map((is) => {
@@ -55,7 +56,13 @@ const groups = settled
       own: is.map((i) => history.rows[i].amount),
       sheet: s && {
         before: s.before?.amount.value ?? null,
-        rows: s.rows.map((r) => ({ key: r.key, text: r.amount.text, value: r.amount.value, symbol: r.amount.symbol })),
+        rows: s.rows.map((r) => ({
+          key: r.key,
+          label: r.label,
+          text: r.amount.text,
+          value: r.amount.value,
+          symbol: r.amount.symbol,
+        })),
         after: s.totalAmount?.value ?? null,
       },
     };
@@ -63,9 +70,15 @@ const groups = settled
 
 // The wstETH group, its newest transfer one that no oracle report rates.
 const wrapped = settled.find((is) => is.length > 1 && history.rows[is[0]].token === "wsteth");
-const worth = sideOf(wrapped, (i) =>
-  i === wrapped[0] ? { ...history.rows[i], eth: null } : history.rows[i],
-).rows.find((r) => r.amount.symbol === "ETH" && r.key !== "group-interest");
+const unratedAt = (i) => (i === wrapped[0] ? { ...history.rows[i], eth: null } : history.rows[i]);
+const worth = sideOf(wrapped, unratedAt).rows.find((r) => r.amount.symbol === "ETH" && r.key !== "group-interest");
+/** A sheet's moved rows, and what its copy prints of them. */
+const named = (sheet) => ({
+  rows: sheet.sides[0].rows
+    .filter((r) => r.key !== "group-interest")
+    .map((r) => [r.label, `${r.amount.text} ${r.amount.symbol}`, r.amount.info.summary]),
+  copy: sheetMarkdown(sheet),
+});
 
 // A queue run past the end of a capped list: the older event an address names is in no group.
 const sixty = settled.find((is) => is.length === 60).map((i) => history.rows[i]);
@@ -75,6 +88,13 @@ process.stdout.write(
     listed: settled.flat().length,
     groups,
     worth: { label: worth.label, value: worth.amount.value },
+    named: {
+      sent: named(sheetOf(wrapped)),
+      // The same five as transfers in.
+      received: named(sheetOf(wrapped, (i) => ({ ...history.rows[i], direction: "in" }), "received")),
+      unrated: named(sheetOf(wrapped, unratedAt)),
+      noneRated: named(sheetOf(wrapped, (i) => ({ ...history.rows[i], eth: null }))),
+    },
     rated: wrapped.slice(1).map((i) => history.rows[i].eth),
     older: settle(sixty.slice(0, 7), 6).settled.map((is) => is.length),
     four: settle(sixty.slice(0, 4)).settled.length,
