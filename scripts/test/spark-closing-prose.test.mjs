@@ -42,3 +42,9 @@ test("an event says what else its transaction did, with who sent it where that w
     "Another account sent this for the owner, which needs no approval. The transaction also borrowed USDS.",
   );
 });
+
+test("a fall to liquidation is rounded down to a tenth of a percent", () => {
+  // A health factor of 3 leaves 66.67% and one of 1.5 leaves 33.33%.
+  assert.equal(got.fall, "Collateral value could now fall 66.6% against the debt before liquidation, up from 33.3%.");
+  assert.equal(got.exactFall, "Collateral value could now fall 50% against the debt before liquidation, up from 20%.");
+});

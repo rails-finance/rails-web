@@ -79,8 +79,10 @@ const num = (s: string | undefined): number | null => {
 };
 
 /** The fall in the collateral's value against the debt that would take the
- *  health factor to 1, as a fraction rounded to a tenth of a percent. */
-const fallTo1 = (hf: number): number => Math.round((1 - 1 / hf) * 1000) / 1000;
+ *  health factor to 1, as a fraction rounded down to a tenth of a percent, as
+ *  every fall is (lib/shared/price-fall.ts). The nudge keeps an exact tenth
+ *  from landing a hair under itself. */
+const fallTo1 = (hf: number): number => Math.floor((1 - 1 / hf) * 1000 + 1e-9) / 1000;
 
 /** The bonus a liquidation paid, read off the row's figures: the collateral that
  *  left (seized + fee) against the debt cleared at the block's prices, and the
