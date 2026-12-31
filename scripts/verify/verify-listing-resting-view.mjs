@@ -76,6 +76,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
+import { readPills, readWalletView } from "./lib/listing-status.mjs";
 import { openListingSearch } from "./lib/listing-toolbar.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
@@ -152,7 +153,18 @@ async function api(path_, tries = 4) {
 // ── page helpers, shared by every explorer section ──────────────────────────
 
 const OPEN_PILLS = new Set(["OPEN", "DORMANT"]);
-const ALL_PILLS = new Set(["OPEN", "DORMANT", "CLOSED", "LIQUIDATED"]);
+const ALL_PILLS = new Set([
+  "OPEN",
+  "DORMANT",
+  "CLOSED",
+  "LIQUIDATED",
+  // The wallet page's words for what its read adds to the row.
+  "NOT LOADED",
+  "PASSED ON",
+  "AT RISK",
+  "SHUT DOWN",
+  "SHUT DOWN, AT RISK",
+]);
 
 /** Open a listing URL and wait for the toolbar to come alive. The strip carries
  *  `aria-busy` until its handlers are attached (ui-grammar's ctrlWaking); a
@@ -167,42 +179,6 @@ async function openListing(context, url) {
     .catch(() => {});
   await page.waitForTimeout(400);
   return page;
-}
-
-/** The lifecycle word of every listing row, in order. `rowSel` is the CSS
- *  selector for the row anchors into the explorer's detail routes (Polaris takes
- *  two, one per market). Since ui-jobs 856 the pill is a status dot
- *  (`[data-card-status-dot]`, C6) whose `title` is the word in Title case; it
- *  is read upper-cased, so the sets below keep the pill's spelling. */
-async function readPills(page, rowSel) {
-  return page.evaluate((sel) => {
-    // NOT LOADED is a listing row whose account has not been read from the chain
-    // yet — no state recorded, and never "closed" (rails-ops decision 0018).
-    // It is a lifecycle word like the rest, so it is read as one; which sections
-    // accept it is each section's own business.
-    const words = [
-      "OPEN",
-      "DORMANT",
-      "CLOSED",
-      "LIQUIDATED",
-      // A Frankencoin position the hub refused.
-      "DENIED",
-      "NOT LOADED",
-      "DEFAULTED · UNCLAIMED",
-      "REPAID",
-      "DEFAULTED",
-      // An open position's caution words, drawn in place of OPEN: Maple's
-      // shares in the withdrawal queue, LlamaLend's loan in soft-liquidation
-      // (the shared card's status tag, maple- and llamalend-position-card.tsx).
-      "IN WITHDRAWAL QUEUE",
-      "IN SOFT-LIQUIDATION",
-    ];
-    const rows = [...document.querySelectorAll(sel)];
-    return rows.map((row) => {
-      const t = row.querySelector("[data-card-status-dot]")?.getAttribute("title")?.trim().toUpperCase();
-      return t && words.includes(t) ? t : null;
-    });
-  }, rowSel);
 }
 
 /** What the page says its result set is. The pagination strip states the total
@@ -514,7 +490,7 @@ if (wants("Liquity V2")) {
   check(
     label("2. every card on the bare directory is open or dormant"),
     barePills.length > 0 && barePills.every((p) => p != null && OPEN_PILLS.has(p)),
-    `${barePills.length} rows: ${[...new Set(barePills)].join(", ") || "none"}`,
+    `${barePills.length} rows: ${[...new Set(barePills.map((p) => p ?? "(no status)"))].join(", ") || "none"}`,
   );
   check(
     label("3. the bare directory names its resting view in the locked Status Open pill and offers no reset"),
@@ -531,9 +507,8 @@ if (wants("Liquity V2")) {
   // ── 5. a search that names a holder relaxes the view ─────────────────────
   if (holder) {
     await search(bare, holder, ROWS);
-    // The search opens the holder's wallet page (5c), whose rows are wallet
-    // cards (components/wallet/wallet-position-card.tsx), not the listing
-    // table's: the holder's Liquity V2 positions are read there.
+    // The search opens the holder's wallet page (5c), and the holder's Liquity
+    // V2 positions are read from its rows.
     const WALLET_ROWS = '[data-wallet-position][data-family="liquity-v2"]';
     await bare
       .locator(WALLET_ROWS)
@@ -555,44 +530,22 @@ if (wants("Liquity V2")) {
       searchTotal.total === holderTotal,
       `page ${searchTotal.total} (${searchTotal.from}) vs API ${holderTotal}`,
     );
-    // A wallet search on the Liquity V2 listing opens the wallet page with its
-    // Protocol pill set (ui-jobs 738); that pill is the reset it offers.
-    const walletView = await bare.evaluate(() => ({
-      path: window.location.pathname,
-      protocol: new URLSearchParams(window.location.search).get("protocol"),
-      pill: document.querySelector('[data-filter-pill="Protocol"]')?.getAttribute("data-pill-state") ?? null,
-    }));
-    // The Protocol pill is drawn only for a wallet holding more than one
-    // protocol (wallet-filter-bar.tsx, `held.length > 1`). Where none is drawn,
-    // the wallet's counts must name one protocol, keyed by family with no chain
-    // as heldOf keys `held` (read-wallet.ts). The summary leaves out the
-    // families read at visit, which `held` adds; this fixture holds none.
-    let protocolsHeld = null;
-    let summaryError = null;
-    if (walletView.pill == null) {
-      const counts = await api(`/api/chain/wallet/${holder}/summary`).catch((e) => {
-        summaryError = e?.message ?? String(e);
-        return null;
-      });
-      protocolsHeld = counts ? new Set(counts.positions.map((p) => p.family)).size : null;
-    }
+    // The wallet page shows one protocol at a time (Miles, 27 Dec 2026), so
+    // the search has to land on Liquity V2's.
+    const walletView = await readWalletView(bare);
     check(
-      label(
-        "5c. a wallet search opens /wallet with its Protocol pill set to Liquity V2 (none on a one-protocol wallet) and no Status pill set",
-      ),
+      label("5c. a wallet search opens /wallet on Liquity V2 alone, with no Status pill set"),
       walletView.path.startsWith("/wallet/") &&
         walletView.protocol === "liquity-v2" &&
-        (walletView.pill === "set" || (walletView.pill == null && protocolsHeld === 1)) &&
+        walletView.heading === "Liquity V2" &&
+        walletView.rowsOf.join() === "liquity-v2" &&
         searchChips.statusChip == null,
-      `${JSON.stringify(walletView)}${protocolsHeld != null ? `; protocols held ${protocolsHeld}` : ""}${summaryError ? `; summary unread: ${summaryError}` : ""}; ${describeChips(searchChips)}`,
+      `${JSON.stringify(walletView)}; ${describeChips(searchChips)}`,
     );
-    // An unread open card on the wallet page draws no status dot (its "Not
-    // read" stamp stands alone), so a row with none reads as open.
-    const walletPills = searchPills.map((p) => p ?? "OPEN");
     check(
-      label("5d. every rendered pill is a real lifecycle word, a row with none read as open"),
-      walletPills.length > 0 && walletPills.every((p) => ALL_PILLS.has(p)),
-      [...new Set(searchPills.map((p) => p ?? "(none: open)"))].join(", ") || "none",
+      label("5d. every rendered pill is a real lifecycle word"),
+      searchPills.length > 0 && searchPills.every((p) => p != null && ALL_PILLS.has(p)),
+      [...new Set(searchPills.map((p) => p ?? "(no status)"))].join(", ") || "none",
     );
   } else {
     check(label("5. holder fixture"), false, "no closed trove with a lastOwner in the API answer");
@@ -606,7 +559,7 @@ if (wants("Liquity V2")) {
     check(
       label("5e. a trove-id search finds the closed trove"),
       idPills.length === 1 && idPills[0] === "CLOSED",
-      `${idPills.length} row(s): ${idPills.join(", ") || "none"}`,
+      `${idPills.length} row(s): ${idPills.map((p) => p ?? "(no status)").join(", ") || "none"}`,
     );
     check(label("5f. the id search sets nothing either"), drawsNoStatus(idChips), describeChips(idChips));
     await byId.close();
@@ -714,7 +667,7 @@ if (wants("Polaris")) {
   check(
     label("2. every card on the bare directory is open"),
     barePills.length > 0 && barePills.every((p) => p === "OPEN"),
-    `${barePills.length} rows: ${[...new Set(barePills)].join(", ") || "none"}`,
+    `${barePills.length} rows: ${[...new Set(barePills.map((p) => p ?? "(no status)"))].join(", ") || "none"}`,
   );
   check(
     label("3. the bare directory names its resting view in the locked Status Open pill and offers no reset"),
@@ -758,7 +711,7 @@ if (wants("Polaris")) {
     check(
       label("5d. every rendered pill is a real lifecycle word"),
       searchPills.length > 0 && searchPills.every((p) => p != null && POLARIS_PILLS.has(p)),
-      [...new Set(searchPills)].join(", ") || "none",
+      [...new Set(searchPills.map((p) => p ?? "(no status)"))].join(", ") || "none",
     );
   } else {
     check(label("5. holder fixture"), false, "no closed position with a single-page holder in the API answer");
@@ -994,7 +947,7 @@ async function runRestingViewSection(spec) {
   check(
     label("2. every card on the bare directory is still open"),
     barePills.length > 0 && barePills.every((p) => p != null && OPEN_PILLS_ROSTER.has(p)),
-    `${barePills.length} rows: ${[...new Set(barePills)].join(", ") || "none"}`,
+    `${barePills.length} rows: ${[...new Set(barePills.map((p) => p ?? "(no status)"))].join(", ") || "none"}`,
   );
   check(
     label("3. the bare directory names its resting view in the locked Status Open pill and offers no reset"),
@@ -1037,7 +990,7 @@ async function runRestingViewSection(spec) {
     check(
       label("5d. every rendered pill is a real lifecycle word"),
       searchPills.length > 0 && searchPills.every((p) => p != null && ALL_PILLS_ROSTER.has(p)),
-      [...new Set(searchPills)].join(", ") || "none",
+      [...new Set(searchPills.map((p) => p ?? "(no status)"))].join(", ") || "none",
     );
   } else {
     check(label("5. holder fixture"), false, "no single-page holder with an ended position in the index's answer");
@@ -1063,7 +1016,7 @@ async function runRestingViewSection(spec) {
       check(
         label("5f. the ended position of that id renders, ended"),
         idPills.some((p) => ENDED_PILLS_ROSTER.has(p)),
-        [...new Set(idPills)].join(", ") || "none",
+        [...new Set(idPills.map((p) => p ?? "(no status)"))].join(", ") || "none",
       );
       check(label("5g. the id search sets nothing either"), drawsNoStatus(idChips), describeChips(idChips));
       await byId.close();
@@ -1101,7 +1054,7 @@ async function runRestingViewSection(spec) {
       check(
         label(`5i. every card under a ${spec.notIdentity.what} search is still open`),
         pills.length > 0 && pills.every((p) => p != null && OPEN_PILLS_ROSTER.has(p)),
-        `${pills.length} rows: ${[...new Set(pills)].join(", ") || "none"}`,
+        `${pills.length} rows: ${[...new Set(pills.map((p) => p ?? "(no status)"))].join(", ") || "none"}`,
       );
       await page.close();
     }
@@ -1524,7 +1477,7 @@ if (wants("PWN")) {
     label("2. every card on the bare directory is unsettled (open, or defaulted and unclaimed)"),
     barePills.length > 0 &&
       barePills.every((p) => p != null && (OPEN_PILLS_ROSTER.has(p) || p === "DEFAULTED · UNCLAIMED")),
-    `${barePills.length} rows: ${[...new Set(barePills)].join(", ") || "none"}`,
+    `${barePills.length} rows: ${[...new Set(barePills.map((p) => p ?? "(no status)"))].join(", ") || "none"}`,
   );
   // The resting view names its default in the "Status in escrow" default pill (lib/pwn/list-filter-dimensions.tsx
   // `defaultChip`; N1.10 since ui-jobs 681): no selection, no reset offered, nothing in the URL.
@@ -1600,7 +1553,7 @@ if (wants("PWN")) {
     check(
       label("5e. the settled loan of that number renders, settled"),
       idPills.some((p) => ENDED_PILLS_PWN.has(p)),
-      [...new Set(idPills)].join(", ") || "none",
+      [...new Set(idPills.map((p) => p ?? "(no status)"))].join(", ") || "none",
     );
     check(
       label("5f. the id search sets nothing either"),

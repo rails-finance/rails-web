@@ -111,7 +111,7 @@ const maker = {
   activity: { lastEventAt: at, txCount: 12_345 },
 };
 
-type Status = "open" | "liquidated";
+type Status = "open" | "closed" | "liquidated";
 /** A family's row for a wallet and a status: the fields its parts read. */
 type Row = (who: string, status: Status) => object;
 // Each row holds what its table reads and no more, so the parts are untyped here.
@@ -134,6 +134,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     ...lending,
     wallet,
     status,
+    liquidationCount: status === "closed" ? 0 : 128,
     chainHfStale: true,
     spokeName: "Stablecoin Correlated",
     reserves,
@@ -166,7 +167,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
   fluid: table(FLUID_POSITIONS_TABLE, (owner, status) => ({
     owner,
     status,
-    lastLifeLiquidated: true,
+    lastLifeLiquidated: status !== "closed",
     liquidationCount: 128,
     txCount: 12_345,
     lastActivityAt: at,
@@ -180,7 +181,7 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
   })),
   frankencoin: table(FRANKENCOIN_POSITIONS_TABLE, (owner, status) => ({
     owner,
-    status: status === "open" ? "open" : "denied",
+    status: status === "liquidated" ? "denied" : status,
     position: ADDRESS,
     hub: "v2",
     collateralSymbol: "WFPS",
@@ -195,8 +196,8 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
   fx: table(FX_POSITIONS_TABLE, (owner, status) => ({
     owner,
     status: status === "open" ? "open" : "closed",
-    everLiquidated: true,
-    liquidationCount: 128,
+    everLiquidated: status !== "closed",
+    liquidationCount: status === "closed" ? 0 : 128,
     positionId: "2101",
     poolSymbol: "wstETH",
     normalizedSymbol: "stETH",
@@ -312,9 +313,11 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
 const root = createRoot(document.getElementById("root") as HTMLElement);
 const show = (node: ReactNode) => flushSync(() => root.render(node));
 /** The table, its `count` first rows or all four, in the listing's gutter on a phone. */
-const listing = (name: string, count = 4, sort?: PositionsTableSort) => {
+const listing = (name: string, count = 4, sort?: PositionsTableSort, statuses?: Status[]) => {
   const { parts, row } = TABLES[name];
-  const rows = [ADDRESS, NAMED].flatMap((who) => [row(who, "liquidated"), row(who, "open")]).slice(-count);
+  const rows = statuses
+    ? statuses.map((s) => row(ADDRESS, s))
+    : [ADDRESS, NAMED].flatMap((who) => [row(who, "liquidated"), row(who, "open")]).slice(-count);
   return (
     <main className="px-4">
       <PositionsTable
@@ -332,6 +335,8 @@ const listing = (name: string, count = 4, sort?: PositionsTableSort) => {
 const probe = {
   names: Object.keys(TABLES),
   render: (name: string, count?: number) => show(listing(name, count)),
+  /** One holder's rows, one for each status. */
+  statuses: (name: string, statuses: Status[]) => show(listing(name, 0, undefined, statuses)),
   /** The listing's sort, as its headings set it; every sort the parts name is offered. */
   sort: (name: string, by = "", order: "asc" | "desc" = "desc") => {
     const options = Object.values(TABLES[name].parts.sorts ?? {}).map((value) => ({ value }));
