@@ -208,7 +208,9 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
         ...(liq && liq.taken > 0
           ? [collLeg(liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : L1_WORDS.liquidated, liq.taken)]
           : []),
-        ...(liq?.state === "split" ? [collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus)] : []),
+        ...(liq?.state === "split"
+          ? [{ ...collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus), surplus: true as const }]
+          : []),
         ...(!liq && collDelta !== 0 ? [collLeg(L1_WORDS.reduced, Math.abs(collDelta))] : []),
         ...(debtMoved
           ? [

@@ -97,7 +97,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
         });
       return legs;
     }
-    const collLeg = (label: string, value: number, least = 0.01) => {
+    const collLeg = (label: string, value: number, least = 0.01, more: Pick<SpineWarningLeg, "surplus"> = {}) => {
       if (value >= least)
         legs.push({
           label,
@@ -105,12 +105,13 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
           value,
           symbol: ctx.collateralType,
           address: soleFlowAddress(event.flows, ctx.collateralType),
+          ...more,
         });
     };
     const liq = liquityV2LiquidationSplit(ctx);
     if (liq) {
       collLeg(liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : L1_WORDS.liquidated, liq.taken);
-      collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus, 0.0001);
+      collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus, 0.0001, { surplus: true });
     } else if (collCp) collLeg(L1_WORDS.reduced, Math.abs(collCp.change));
     if (debtCp && Math.abs(debtCp.change) >= 0.01)
       legs.push({
