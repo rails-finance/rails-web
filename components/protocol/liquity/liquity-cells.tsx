@@ -8,6 +8,7 @@
 import { collUsdAfterProv, debtFaceProv, priceNoteAt, productRow } from "@/components/protocol/liquity/read-after";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { exactDifference } from "@/lib/shared/shown-usd";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
 import {
   LIQUIDATION_LEFT_WORDS,
@@ -1019,6 +1020,10 @@ export function useLiquityCells({
     const liq = liquityV2LiquidationSplit(ctx);
     const surplusUsd = liq?.state === "split" && priceNow > 0 ? shownUsd(liq.surplus, priceNow) : 0;
     const takenUsd = Math.round((eventUsd + surplusUsd) * 100) / 100;
+    // The same before rounding, which the figures under a cent print from.
+    const eventExact = collAfter * collPrice - (beforeColl + redistColl) * priceNow;
+    const takenExact = eventExact + (liq?.state === "split" ? liq.surplus * priceNow : 0);
+    const marketExact = exactDifference(beforeColl * (priceNow - (prevPrice ?? 0)));
     if (liq && Math.abs(opColl) >= DUST_COLL)
       collRows.push({
         key: "event",
@@ -1032,13 +1037,14 @@ export function useLiquityCells({
         usd:
           priceNow > 0
             ? {
-                ...centsParts(takenUsd),
+                ...centsParts(takenUsd, takenExact),
                 info: eventMoveUsdProv(
                   collSym,
                   afterCollInUsd,
                   beforeCollAtEventUsd,
                   redistUsd,
                   takenUsd,
+                  takenExact,
                   Boolean(liquidation),
                   surplusUsd,
                 ),
@@ -1059,7 +1065,7 @@ export function useLiquityCells({
         usd:
           priceNow > 0
             ? {
-                ...centsParts(-surplusUsd),
+                ...centsParts(-surplusUsd, -liq.surplus * priceNow),
                 info: {
                   ...usdMoveProv(collSym, liq.surplus, priceNow, priceNote),
                   words: V2_EVENT_NOTES.heldUsdSurplus,
@@ -1085,8 +1091,8 @@ export function useLiquityCells({
         usd:
           priceNow > 0
             ? {
-                ...centsParts(eventUsd),
-                info: eventMoveUsdProv(collSym, afterCollInUsd, beforeCollAtEventUsd, redistUsd, eventUsd),
+                ...centsParts(eventUsd, eventExact),
+                info: eventMoveUsdProv(collSym, afterCollInUsd, beforeCollAtEventUsd, redistUsd, eventUsd, eventExact),
               }
             : collNoFigure("The collateral this event moved, in USD"),
         tip: TIP.collEvent,
@@ -1098,7 +1104,10 @@ export function useLiquityCells({
         amount: { text: formatColl(redistColl), symbol: collSym, info: collRedistProv, value: formatExact(redistColl) },
         usd:
           priceNow > 0
-            ? { ...centsParts(redistUsd), info: usdMoveProv(collSym, redistColl, priceNow, priceNote) }
+            ? {
+                ...centsParts(redistUsd, redistColl * priceNow),
+                info: usdMoveProv(collSym, redistColl, priceNow, priceNote),
+              }
             : collNoFigure("The redistribution's collateral, in USD"),
         tip: TIP.collRedist,
       });
@@ -1111,7 +1120,7 @@ export function useLiquityCells({
         usd:
           lastUsd != null && prevPrice
             ? {
-                ...centsParts(lastUsd),
+                ...centsParts(lastUsd, beforeColl * prevPrice),
                 info: atPriceProv(collSym, beforeColl, prevPrice, "the previous event"),
               }
             : undefined,
@@ -1124,8 +1133,8 @@ export function useLiquityCells({
           key: "market",
           label: SHEET_WORDS.market,
           usd: {
-            ...centsParts(marketUsd, true),
-            info: marketMoveProv(collSym, beforeCollAtEventUsd, lastUsd, marketUsd),
+            ...centsParts(marketUsd, marketExact, true),
+            info: marketMoveProv(collSym, beforeCollAtEventUsd, lastUsd, marketUsd, marketExact),
           },
           tip: TIP.collMarket,
         });
@@ -1163,7 +1172,7 @@ export function useLiquityCells({
               amount: { text: formatColl(beforeColl), symbol: collSym, info: collBeforeProv },
               usd:
                 beforeCollAtEventUsd > 0
-                  ? { ...centsParts(beforeCollAtEventUsd), info: usdBeforeProv }
+                  ? { ...centsParts(beforeCollAtEventUsd, beforeColl * priceNow), info: usdBeforeProv }
                   : beforeColl > 0
                     ? collNoFigure("The collateral just before this event, in USD")
                     : undefined,
@@ -1176,8 +1185,8 @@ export function useLiquityCells({
         collAfter > 0 && !(collPrice > 0)
           ? collNoFigure("Collateral after this event, in USD")
           : {
-              text: afterCollInUsd > 0 ? sheetUsd(afterCollInUsd) : "$0",
-              cents: afterCollInUsd,
+              ...centsParts(afterCollInUsd, collAfter * collPrice),
+              ...(collAfter > 0 ? {} : { text: "$0" }),
               info: usdAfterProv,
             },
       totalAmount: { text: formatColl(collAfter), symbol: collSym, info: collAfterProv },
@@ -1344,8 +1353,8 @@ export function useLiquityCells({
           : undefined,
       rows: debtRows,
       total: {
-        text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
-        cents: faceParts(debtAfter).cents,
+        ...faceParts(debtAfter),
+        ...(debtAfter > 0 ? {} : { text: "$0" }),
         info: debtFaceProv(debtSym, debtAfter, "after", boldLine),
       },
       totalAmount: { text: fmtDebt(debtAfter), symbol: debtSym, info: debtAfterProv },
@@ -1566,6 +1575,8 @@ function eventMoveUsdProv(
   before: number,
   redist: number,
   moved: number,
+  /** `moved` before it was rounded to the cent. */
+  exact: number,
   liquidation = false,
   /** The part of a liquidation's that is the owner's, on a row of its own. */
   surplus = 0,
@@ -1595,7 +1606,7 @@ function eventMoveUsdProv(
         value: `${moved < 0 ? "−" : ""}${formatUsdValue(Math.abs(moved))}`,
         kind: "derived",
         step: true,
-        note: `to the cent, shown as ${sheetUsd(moved)}`,
+        note: `to the cent, shown as ${sheetUsd(moved, false, exact)}`,
       },
     ],
   };
@@ -1619,7 +1630,7 @@ function atPriceProv(sym: string, amount: number, price: number, when: string): 
 /** The collateral's move in dollars from the previous event's price to this
  *  event's: the balance before at this event's price less the same balance at
  *  the previous event's (the sheet's Before − Last). */
-function marketMoveProv(sym: string, before: number, last: number, moved: number): Provenance {
+function marketMoveProv(sym: string, before: number, last: number, moved: number, exact: number): Provenance {
   return {
     kind: "derived",
     words: V2_EVENT_NOTES.marketMove,
@@ -1633,7 +1644,7 @@ function marketMoveProv(sym: string, before: number, last: number, moved: number
         value: `${moved < 0 ? "−" : ""}${formatUsdValue(Math.abs(moved))}`,
         kind: "derived",
         step: true,
-        note: `to the cent, shown as ${sheetUsd(moved, true)}`,
+        note: `to the cent, shown as ${sheetUsd(moved, true, exact)}`,
       },
     ],
   };

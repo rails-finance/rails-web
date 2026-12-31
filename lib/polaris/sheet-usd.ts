@@ -70,7 +70,7 @@ export function polarisSheetUsd(
   n: number,
   block: number | undefined,
   stable: string,
-): { usd: number; prov: ReturnType<typeof holderUsdReceipt>["prov"] } | null {
+): { usd: number; exact: number; prov: ReturnType<typeof holderUsdReceipt>["prov"] } | null {
   const leg = prices ? (token === "coll" ? prices.collLeg(block) : prices.debtLeg(block)) : null;
   if (!leg || n === 0) return null;
   const receipt = holderUsdReceipt({
@@ -91,5 +91,5 @@ export function polarisSheetUsd(
       : leg.face
         ? POLARIS_TOUCH_NOTES.debtAtPrice
         : POLARIS_TOUCH_NOTES.debtAtPriceGold;
-  return { usd: receipt.usd, prov: { ...receipt.prov, words } };
+  return { usd: receipt.usd, exact: receipt.exact, prov: { ...receipt.prov, words } };
 }

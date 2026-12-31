@@ -175,6 +175,20 @@ for (const family of [...PRICED, "aaveV3", "sparkLend"])
     assert.deepEqual(without, []);
   });
 
+test("every saved dollar figure under a cent reads < $0.01, on the sheet and in its copy, and $0.00 is zero alone", () => {
+  const all = Object.values(made.dollars);
+  const tiny = all.reduce((n, d) => n + d.tiny, 0);
+  assert.ok(tiny > 150, `${tiny} under a cent`);
+  assert.deepEqual(
+    all.flatMap((d) => d.misread),
+    [],
+  );
+  assert.deepEqual(
+    all.flatMap((d) => d.uncopied),
+    [],
+  );
+});
+
 test("f(x): every card's last event and what the pool moved since lead to the balance before it", () => {
   assert.ok(fxCards.length > 400, `${fxCards.length} sides read`);
   for (const { position, block, side, carry, before } of fxCards) {

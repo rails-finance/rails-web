@@ -21,7 +21,7 @@ import type { PolarisDeployment } from "@/lib/polaris/deployments";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import { SHEET_WORDS, sheetUsd, type EventSheet, type SheetRow, type SheetStat } from "@/components/shared/event-sheet";
+import { SHEET_WORDS, type EventSheet, type SheetRow, type SheetStat } from "@/components/shared/event-sheet";
 import { gasEscrowFootnote, type GasEscrowMove } from "@/lib/shared/liquity-gas-escrow";
 import { changeText } from "@/components/shared/change-swap-value";
 import {
@@ -50,9 +50,9 @@ import {
 } from "./polaris-liquidation-forensics";
 import { formatExact, formatNumber, numberText } from "@/lib/utils/format";
 import { formatPeth } from "@/lib/polaris/figure-format";
-import { priceText, shownUsd } from "@/lib/shared/shown-usd";
+import { exactDifference, priceText, shownUsd } from "@/lib/shared/shown-usd";
 import { polarisSheetUsd, shownPricesOf } from "@/lib/polaris/sheet-usd";
-import { centsParts } from "@/lib/shared/sheet-usd-rows";
+import { centsParts, receiptParts } from "@/lib/shared/sheet-usd-rows";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 
 const W = POLARIS_WORDS;
@@ -145,7 +145,7 @@ export function polarisSheet(
     const pr = at === "this" ? prices : prevPrices;
     const block = at === "this" ? coords.blockNumber : prevBlock;
     const r = polarisSheetUsd(pr, what, token, n, block, stable);
-    return r ? { text: sheetUsd(n < 0 ? -r.usd : r.usd), info: r.prov, cents: n < 0 ? -r.usd : r.usd } : undefined;
+    return r ? receiptParts(r, n) : undefined;
   };
   // The previous event's prices, where the page hands it down and it read the feed.
   const prevUnit = prev ? unitPriceOf(d, prev) : null;
@@ -200,7 +200,7 @@ export function polarisSheet(
       key: "market",
       label: SHEET_WORDS.market,
       usd: {
-        ...centsParts(mv, true),
+        ...centsParts(mv, exactDifference(held * (now - then)), true),
         info: {
           kind: "chain-derived",
           pclass: "oracle",

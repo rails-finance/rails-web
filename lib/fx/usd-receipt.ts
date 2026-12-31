@@ -6,7 +6,7 @@
 
 import type { Provenance, ReceiptNote } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { exactDifference, shownUsd } from "@/lib/shared/shown-usd";
 import { FX_POOLS, type FxPoolKey } from "./asset-catalog";
 import { FX_EVENT_NOTES, FX_POSITION_NOTES } from "./receipt-notes";
 import { fxBlocksNote, fxPriceNote, type FxLeg } from "./price-notes";
@@ -14,6 +14,8 @@ import { fxBlocksNote, fxPriceNote, type FxLeg } from "./price-notes";
 export interface FxUsd {
   prov: Provenance;
   usd: number;
+  /** `usd` before it was rounded to the cent. */
+  exact: number;
 }
 
 const oracleOf = (pool: FxPoolKey) => ({
@@ -46,7 +48,7 @@ export function fxCollateralUsd(o: {
     o.collsBlock != null && o.priceBlock != null && o.collsBlock !== o.priceBlock
       ? fxBlocksNote(o.collsBlock, o.priceBlock)
       : undefined;
-  const { prov, usd } = holderUsdReceipt({
+  const { prov, usd, exact } = holderUsdReceipt({
     what: o.what,
     legs: [
       {
@@ -63,7 +65,7 @@ export function fxCollateralUsd(o: {
     via: `${sym} × the pool oracle's ${o.leg ? `${o.leg} leg` : "price"}`,
     caveat: both,
   });
-  return { prov: { ...prov, words: o.words ?? FX_EVENT_NOTES.heldUsd }, usd };
+  return { prov: { ...prov, words: o.words ?? FX_EVENT_NOTES.heldUsd }, usd, exact };
 }
 
 /** A position's collateral as the card, the listing, the Explanation and
@@ -103,9 +105,12 @@ export function fxMarketMove(
   held: number,
   then: { price: number; leg: FxLeg },
   now: { price: number; leg: FxLeg },
-): { usd: number } | { none: string } {
+): { usd: number; exact: number } | { none: string } {
   if (then.leg !== now.leg) return { none: FX_LEGS_DIFFER };
-  return { usd: Math.round((shownUsd(held, now.price) - shownUsd(held, then.price)) * 100) / 100 };
+  return {
+    usd: Math.round((shownUsd(held, now.price) - shownUsd(held, then.price)) * 100) / 100,
+    exact: exactDifference(held * (now.price - then.price)),
+  };
 }
 
 /** The anchor leg from a settled-block read, gated on the anchor alone: a

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { liquityV1RedemptionOutcomeProvs, type LiquityV1RedemptionTotals } from "@/lib/liquity-v1/economics";
 import { Prov } from "@/components/shared/provenance";
 import { fmtUsdSigned } from "@/lib/liquity-v1/event-figures";
+import { exactDifference } from "@/lib/shared/shown-usd";
 
 /** The redemption net outcome, a bullet of the panel's Totals: the net at each
  *  redemption's price, and at today's price. */
@@ -17,7 +18,6 @@ export function liquityV1RedemptionOutcome(
 ): ReactNode {
   if (!t) return undefined;
   const { netThen, netNow, thenProv, nowProv } = liquityV1RedemptionOutcomeProvs(t, priceNow, priceStale);
-  const shownThen = Math.abs(netThen) < 0.005 ? 0 : netThen;
   return (
     // A bullet of the Lifetime flows Explanation's Totals.
     <li className="flex items-start gap-2" data-anatomy="F13·liquity" data-flows-outcome="">
@@ -27,14 +27,14 @@ export function liquityV1RedemptionOutcome(
       <span className="min-w-0">
         Redemptions:{" "}
         <Prov info={thenProv}>
-          <span className="font-medium tabular-nums">{fmtUsdSigned(shownThen)}</span>
+          <span className="font-medium tabular-nums">{fmtUsdSigned(exactDifference(netThen))}</span>
         </Prov>{" "}
         at the redemption prices
         {netNow != null && nowProv && (
           <>
             ,{" "}
             <Prov info={nowProv}>
-              <span className="font-medium tabular-nums">{fmtUsdSigned(netNow)}</span>
+              <span className="font-medium tabular-nums">{fmtUsdSigned(exactDifference(netNow))}</span>
             </Prov>{" "}
             at the latest block&apos;s price, against having held the ETH
           </>

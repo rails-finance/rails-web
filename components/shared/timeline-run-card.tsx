@@ -954,11 +954,13 @@ export function sheetFig(f: SheetFigure, symbol?: string): ReactNode {
 export function sheetSideBullets(sheet: EventSheet | undefined, covered: Set<string>): ReactNode[] {
   const W = GROUP_EXPLANATION_WORDS;
   // Dollar figures compare their cents: $2,000.80 and $2,001.10 both read $2,001.
+  // Two under a cent have nothing to tell apart.
+  const tiny = (f: SheetFigure) => f.exact != null && f.exact !== 0 && Math.abs(f.exact) < 0.01;
   const same = (x: SheetFigure, y: SheetFigure) =>
     x.value != null && y.value != null
       ? exactNumber(x.value) === exactNumber(y.value)
       : x.cents != null && y.cents != null
-        ? x.cents === y.cents
+        ? x.cents === y.cents || (tiny(x) && x.text === y.text)
         : typeof x.text === "string" && x.text === y.text;
   const out: ReactNode[] = [];
   for (const s of sheet?.sides ?? []) {

@@ -24,6 +24,7 @@ import {
   exactAbs,
   formatExact,
   formatUnitsExact,
+  formatUsdValue,
   numberText,
   orTiny,
 } from "@/lib/utils/format";
@@ -50,9 +51,12 @@ const num = (s?: string | null): number => {
 export const fmtEth = (n: number): string => orTiny(n, numberText(n, { maximumFractionDigits: 4 }));
 export const fmtLusd = (n: number): string =>
   orTiny(n, numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-export const fmtUsd = (n: number): string =>
-  `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-export const fmtUsdSigned = (n: number): string => `${n >= 0 ? "+" : "−"}${fmtUsd(Math.abs(n))}`;
+export const fmtUsd = (n: number): string => formatUsdValue(n);
+/** "+" on a gain and on zero, "−" on a loss; "< $0.01" takes no "+". */
+export const fmtUsdSigned = (n: number): string => {
+  const size = fmtUsd(Math.abs(n));
+  return `${n < 0 ? "−" : size.startsWith("<") ? "" : "+"}${size}`;
+};
 export const fmtPct = (ratio: number, dp = 2): string =>
   `${numberText(ratio * 100, { minimumFractionDigits: dp, maximumFractionDigits: dp })}%`;
 

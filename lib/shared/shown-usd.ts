@@ -19,6 +19,14 @@ const scaled = (v: number, k: number): number => Number((v * k).toPrecision(15))
 export const centsOf = (v: number): number => roundAway(scaled(v, 100)) / 100;
 /** An amount as the receipt shows it: six decimal places. */
 export const shownAmount = (v: number): number => roundAway(scaled(v, 1e6)) / 1e6;
+/** A difference of dollars under this is what is left of two equal amounts
+ *  worked out two ways, and counts as zero. Of the saved histories' Market
+ *  moves under a cent, those come to $0.00005 at most and the next is $0.0008. */
+export const DIFFERENCE_DUST_USD = 0.0001;
+
+/** A difference before rounding, zero where it is under that. */
+export const exactDifference = (v: number): number => (Math.abs(v) < DIFFERENCE_DUST_USD ? 0 : v);
+
 /** A price as the receipt shows it: to six decimals from $1 up (so a BTC
  *  price keeps the precision its product needs), six significant figures
  *  below $1. */

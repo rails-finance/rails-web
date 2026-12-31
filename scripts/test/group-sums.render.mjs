@@ -44,6 +44,7 @@ const { FlowFocusContext } = await import("@/components/shared/flow-focus-contex
 const { CTokenLedgerContext } = await import("@/components/shared/ctoken-event-ledger");
 const { PageFixtureProvider } = await import("@/components/shared/page-fixture");
 const { decimalSumText } = await import("@/lib/utils/format");
+const { sheetMarkdown } = await import("@/lib/shared/sheet-markdown");
 const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
 const { rehydrateChainTimelineWire } = await import("@/lib/shared/timeline-wire");
 
@@ -100,10 +101,21 @@ const runsOf = (events, like) => {
  *  the receipts with none are of. "$0" for nothing held gives that reason. */
 const dollarsOf = (sheets) => {
   const seen = new Set();
-  const out = { said: 0, without: [] };
+  const out = { said: 0, without: [], tiny: 0, misread: [], uncopied: [] };
   const walk = (x) => {
     if (!x || typeof x !== "object" || React.isValidElement(x) || seen.has(x)) return;
     seen.add(x);
+    // A figure under a cent, by the amount before it was rounded.
+    if (typeof x.exact === "number" && /^[−+]?(< )?\$\d/.test(x.text)) {
+      const small = x.exact !== 0 && Math.abs(x.exact) < 0.01;
+      if (small) out.tiny++;
+      if (
+        small
+          ? x.text !== `${x.exact < 0 ? "−" : ""}< $0.01`
+          : x.text.includes("<") || (x.exact !== 0 && !/[1-9]/.test(x.text))
+      )
+        out.misread.push([x.exact, x.text]);
+    }
     if (/^[−+]?(< )?\$\d/.test(x.text) && x.info && !/Nothing held\.$/.test(x.info.summary)) {
       if (x.info.words?.says) out.said++;
       else out.without.push(x.info.summary.slice(0, 90));
@@ -111,6 +123,12 @@ const dollarsOf = (sheets) => {
     Object.values(x).forEach(walk);
   };
   sheets.forEach(walk);
+  // The copy of a sheet prints each side's dollars as the sheet does.
+  for (const s of sheets.filter((x) => x?.sides)) {
+    const copy = sheetMarkdown(s).join("\n");
+    for (const f of s.sides.flatMap((side) => [...side.rows.map((r) => r.usd), side.total]))
+      if (f?.text && typeof f.text === "string" && !copy.includes(f.text)) out.uncopied.push(f.text);
+  }
   return out;
 };
 
@@ -217,9 +235,12 @@ const add = (family, list) => {
 
 /** Each family's dollar figures, over its cards and its groups. */
 const dollars = (made.dollars = {});
-const priced = (family, { said, without }) => {
-  const d = (dollars[family] ??= { said: 0, without: [] });
+const priced = (family, { said, without, tiny, misread, uncopied }) => {
+  const d = (dollars[family] ??= { said: 0, without: [], tiny: 0, misread: [], uncopied: [] });
   d.said += said;
+  d.tiny += tiny;
+  d.misread.push(...misread);
+  d.uncopied.push(...uncopied);
   d.without = [...new Set([...d.without, ...without])];
 };
 

@@ -221,8 +221,8 @@ export function forkTotals(ctx: LiquityForkEventContext, debtSym: string, block?
             )
           : null,
     debt: {
-      text: debt > 0 ? faceParts(debt).text : "$0",
-      cents: faceParts(debt).cents,
+      ...faceParts(debt),
+      ...(debt > 0 ? {} : { text: "$0" }),
       info: debtFaceProv(debtSym, debt, "after"),
     },
   };

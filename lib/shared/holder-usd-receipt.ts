@@ -77,10 +77,17 @@ export function holderUsdReceipt(opts: {
   /** The summary's clause on where the prices stand, in place of the one
    *  `block` and `blocksPerRow` give (", each price as its row states it"). */
   priceAt?: string;
-  /** The face the figure prints as ("$51K"), given its cents: the last row
+  /** The face the figure prints as ("$51K"), given its cents and the
+   *  amount before that rounding: the last row
    *  says the figure is to the cent, shown as that face (ui-jobs 743). */
-  shownAs?: (usd: number) => string;
-}): { prov: Provenance; usd: number; digits: string | null } {
+  shownAs?: (usd: number, exact: number) => string;
+}): {
+  prov: Provenance;
+  usd: number;
+  /** `usd` before it was rounded to the cent. */
+  exact: number;
+  digits: string | null;
+} {
   const eth = opts.numeraire === "ETH" || opts.numeraire === "WETH";
   const unit = opts.numeraire === "WETH" ? "WETH" : "ETH";
   const product = eth ? shownEth : shownUsd;
@@ -105,8 +112,10 @@ export function holderUsdReceipt(opts: {
   const unrounded = eth ? 0 : legs.reduce((s, l) => s + l.amount * l.price, 0);
   const dust = digits == null && unrounded > 0 && products.every((p) => p === 0);
   const usd = digits != null ? Number(digits) : eth ? Math.round(total * 1e6) / 1e6 : dust ? unrounded : cents(total);
+  const exact = digits != null || eth ? usd : unrounded;
   const many = legs.length > 1;
-  const shownNote = opts.shownAs && `${digits != null || dust ? "" : "to the cent, "}shown as ${opts.shownAs(usd)}`;
+  const shownNote =
+    opts.shownAs && `${digits != null || dust ? "" : "to the cent, "}shown as ${opts.shownAs(usd, exact)}`;
   const inputs: ProvInput[] = legs.flatMap((l, i) => {
     const rows: ProvInput[] = [
       ...(l.before ?? []),
@@ -163,6 +172,7 @@ export function holderUsdReceipt(opts: {
   const faces = legs.filter((l) => l.face).map((l) => `1 ${l.token} is counted as $1`);
   return {
     usd,
+    exact,
     digits,
     prov: {
       kind: allFaces ? "derived" : "chain-derived",

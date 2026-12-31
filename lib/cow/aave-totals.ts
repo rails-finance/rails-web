@@ -5,7 +5,7 @@
 // fees in the swaps' prices, each in USD at the trade's block. Imports nothing
 // through `@/`, so scripts/test reads it directly.
 
-import { numberText } from "../utils/format.ts";
+import { formatUsdValue, numberText } from "../utils/format.ts";
 
 export type CowAaveFamily = "aave-v3" | "aave-v4";
 export const COW_AAVE_FAMILIES: readonly CowAaveFamily[] = ["aave-v3", "aave-v4"];
@@ -163,9 +163,11 @@ export function cowSwapEventHref(family: CowAaveFamily, s: Pick<CowAaveSwap, "wa
   return `${swapPositionPath(family, s)}/event/${encodeURIComponent(s.swapKey)}${swapQuery(family, s)}`;
 }
 
-/** A dollar figure: whole dollars from $10,000, cents below. */
+/** A dollar figure: whole dollars from $10,000, cents below, and "< $0.01"
+ *  under a cent. */
 export function usdText(v: number): string {
   const abs = Math.abs(v);
+  if (abs > 0 && abs < 0.01) return `${v < 0 ? "−" : ""}${formatUsdValue(abs)}`;
   const digits = abs >= 10_000 ? 0 : 2;
   return `${v < 0 ? "−" : ""}$${numberText(abs, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
