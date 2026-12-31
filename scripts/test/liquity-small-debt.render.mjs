@@ -31,18 +31,20 @@ const put = (at, key, wei, served) => {
   at.raw[key] = wei;
 };
 /** The sample's adjustment with 100.5 BOLD before it, and these amounts in wei. */
-function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl = "0" }) {
-  const [event, previousEvent] = JSON.parse(saved).timeline.events;
+function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl = "0", first = false }) {
+  const [event, saidBefore] = JSON.parse(saved).timeline.events;
   const ctx = event.context.data;
   const served = (wei, places) => Number((Number(wei) / 1e18).toFixed(places));
   put(ctx.stateBefore, "debt", "100500000000000000000", 100.5);
-  put(previousEvent.context.data.stateAfter, "debt", "100500000000000000000", 100.5);
+  put(saidBefore.context.data.stateAfter, "debt", "100500000000000000000", 100.5);
   put(ctx.stateAfter, "debt", debtAfter, served(debtAfter, 2));
   const op = ctx.troveOperation;
   put(op, "debtIncreaseFromRedist", redistDebt, served(redistDebt, 2));
   put(op, "collIncreaseFromRedist", redistColl, served(redistColl, 4));
   put(op, "debtChangeFromOperation", debt, served(debt, 2));
   put(op, "collChangeFromOperation", coll, served(coll, 4));
+  // The earliest event a page holds reads its before from its log alone.
+  const previousEvent = first ? undefined : saidBefore;
   let cells;
   let words;
   const Probe = () => {
@@ -74,6 +76,7 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
 }
 console.log(
   JSON.stringify({
+    took_in: draw({ debtAfter: "111000000000000000000", redistDebt: "10500000000000000000", first: true }),
     left: draw({
       debtAfter: "300000000000000",
       debt: "-100506900000000000000",

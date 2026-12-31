@@ -93,7 +93,7 @@ export function liquityBeforeAmounts(ctx: LiquityContext): { coll: number; debt:
  *  applies them first, so `liquityBeforeAmounts` has them in it, and the
  *  sheet states them on a row of their own (ui-jobs 1348). */
 export function liquityWaitingAtLiquidation(ctx: LiquityContext): { coll: number; debt: number } {
-  const op = ctx.operation === "liquidate" && ctx.liquidation ? ctx.troveOperation : undefined;
+  if (ctx.operation !== "liquidate" || !ctx.liquidation) return { coll: 0, debt: 0 };
   return { coll: Math.max(0, exactCollRedist(ctx)), debt: Math.max(0, exactDebtRedist(ctx)) };
 }
 

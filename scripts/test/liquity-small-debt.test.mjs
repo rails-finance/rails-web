@@ -31,6 +31,12 @@ test("a sheet states the debt left and the debt taken in at three significant di
   assert.match(words, /0\.0072 BOLD/);
 });
 
+test("the debt taken in from another Trove is counted once, on its own row", () => {
+  const { debt } = drawn.took_in;
+  assert.deepEqual(debt.rows, { redistribution: "10.5" });
+  assert.equal(debt.total, "111");
+});
+
 test("a move too small for a row keeps its before and after, and nothing says the side did not change", () => {
   for (const [name, says] of [
     ["repaid", /moved no collateral and repaid only 0\.003 BOLD/],
