@@ -86,8 +86,8 @@ const views: readonly [InfoView, ...InfoView[]] = [
         <li>Each row is one Trove.</li>
         <li>
           A row shows the Trove&apos;s collateral, its USDaf debt and the dollar value of each, then its interest rate
-          and its status. Collateral has a dollar value where its price was stored in the last two days. The LTV is on
-          the Trove&apos;s page.
+          and its status. Collateral has a dollar value where Rails has a price for it from the last two days. The LTV
+          is on the Trove&apos;s page.
         </li>
         <li>
           The owner sets the interest rate, or the delegate sets it when the owner has delegated it. A status is Open,

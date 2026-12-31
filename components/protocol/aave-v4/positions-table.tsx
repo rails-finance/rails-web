@@ -51,7 +51,7 @@ const side = (raw: "supplyBalanceRaw" | "debtBalanceRaw") => {
           ? `At the oracle price at block ${oldest}.`
           : `At the oracle price Rails last read for each asset, the oldest at block ${oldest}.`;
       },
-      missing: "An asset here has no recent stored price.",
+      missing: "Rails has no recent price for an asset here.",
     },
   };
 };

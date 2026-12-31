@@ -60,7 +60,7 @@ export const EBISU_LIST_DEFAULTS: EbisuListFilters = {
 const EBISU_TX_TOP = 250;
 
 /** The Size panel's price line. */
-const EBISU_SIZE_NOTE = `Debt in ${DEBT_SYMBOL}; collateral at the branch's stored price, where that is under two days old.`;
+const EBISU_SIZE_NOTE = `Debt in ${DEBT_SYMBOL}; collateral at the branch's price, where Rails has one from the last two days.`;
 
 export const EBISU_SORT_OPTIONS: SortOption[] = [
   { value: "recent", label: RECENT_ACTIVITY_LABEL },

@@ -70,7 +70,7 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
           missing:
             fork.shutDownAt != null
               ? `${fork.name} was shut down on ${shutdownDay(fork.shutDownAt)}, so this branch has no recent price.`
-              : "No price stored for this branch in the last two days.",
+              : "Rails has no price for this branch from the last two days.",
         },
         peak: { label: CARD_VOCAB.peakCollateral, held: (t) => held(t.collateralType, t.peakCollateral) },
       },

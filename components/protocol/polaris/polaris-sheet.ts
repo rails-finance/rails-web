@@ -485,7 +485,7 @@ export function polarisSheet(
               symbol: stable,
               address: stableAddr,
               info: ledgerFieldProv(d, "accruedInterest", coords, ctx.raw?.accruedInterest),
-              value: formatNumber(interest),
+              value: chainTruthDeltaValue(interest, true, ctx.accruedInterest),
             },
             usd: interestUsd,
             tip: W.tip_debt_interest_asset,

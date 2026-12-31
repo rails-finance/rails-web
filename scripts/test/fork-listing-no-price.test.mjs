@@ -29,5 +29,5 @@ test("Ebisu names the day it was shut down", () => {
 });
 
 test("Asymmetry, which runs, keeps the two-day sentence", () => {
-  assert.equal(got.asymmetry, "No price stored for this branch in the last two days.");
+  assert.equal(got.asymmetry, "Rails has no price for this branch from the last two days.");
 });
