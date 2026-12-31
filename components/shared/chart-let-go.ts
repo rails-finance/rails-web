@@ -25,7 +25,7 @@ export function leaveWhenLetGo(el: HTMLElement): () => void {
         from.dispatchEvent(new MouseEvent("mouseleave", at));
         // Let go on another part of the chart: the crosshair is that part's.
         if (under instanceof HTMLCanvasElement && el.contains(under))
-          under.dispatchEvent(new MouseEvent("mousemove", at));
+          under.dispatchEvent(new MouseEvent("mouseenter", at));
       });
     });
   };

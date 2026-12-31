@@ -105,6 +105,7 @@ const on = (name, what, run) =>
 const RISK = '[data-pane-slot="risk"] [data-flow-strip]';
 const FLOWS = "[data-flow-chart-engine]";
 const PACE = "[data-protocol-activity-box]";
+const REACH = "[data-redemption-reach-box]";
 for (const name of ["Chromium", "WebKit"]) {
   on(name, "a saved Compound V2 page: the date goes where the drag ends off the chart", async (browser) => {
     const { page } = await openPage(browser, { html, js: saved, viewport: { width: 1280, height: 900 } });
@@ -191,53 +192,108 @@ for (const name of ["Chromium", "WebKit"]) {
     }
     assert.deepEqual(wrong, []);
   });
+
+  on(
+    name,
+    "the redemptions chart: the date goes off it, and stands on whichever part the drag ends",
+    async (browser) => {
+      const { page } = await openPage(browser, { html, js: madeUp, viewport: { width: 1280, height: 950 } });
+      page.setDefaultTimeout(8000);
+      await keepWords(page);
+      await page.evaluate(() => window.t.mount({ days: 617, pane: true, market: "reached" }));
+      await page.evaluate(() => window.t.tab("activity"));
+      await page.locator(REACH).filter({ visible: true }).first().waitFor();
+      await page.waitForTimeout(1200);
+      /** The middles of its two parts, and its box. */
+      const parts = () =>
+        page.evaluate((sel) => {
+          const el = [...document.querySelectorAll(sel)].find((e) => e.checkVisibility());
+          const boxes = [...el.querySelectorAll("canvas")].map((c) => c.getBoundingClientRect());
+          const wide = Math.max(...boxes.map((b) => b.width));
+          const tall = boxes.filter((b) => b.width === wide && b.height > 40);
+          const mids = [...new Set(tall.map((b) => b.y + b.height / 2))].sort((a, b) => a - b);
+          const { bottom } = el.getBoundingClientRect();
+          return { mids, x: tall[0].x, bottom };
+        }, REACH);
+      const dates = async () => (await look(page, REACH)).dates;
+      const was = await parts();
+      assert.equal(was.mids.length, 2, `its parts: ${was.mids}`);
+      // Once back in time, where the page has scrolled to its place.
+      await drag(page, [was.x + 350, was.mids[0]], [was.x + 300, was.mids[0]]);
+      await page.waitForTimeout(1500);
+      const { mids, x, bottom } = await parts();
+      const got = {};
+      await drag(page, [x + 200, mids[0]], [x + 260, mids[0]]);
+      got.on = (await dates()).length;
+      await drag(page, [x + 200, mids[0]], [x + 260, mids[1]]);
+      got.down = (await dates()).length;
+      await drag(page, [x + 200, mids[1]], [x + 260, mids[0]]);
+      got.up = (await dates()).length;
+      await drag(page, [x + 200, mids[1]], [x + 260, bottom + 60]);
+      got.off = (await dates()).length;
+      assert.deepEqual(got, { on: 1, down: 1, up: 1, off: 0 });
+    },
+  );
 }
 
-/** A finger, held still first where `held`: down, along the chart, then off it. */
-async function swipe(page, from, along, off, held) {
+/** A finger, held still first where `held`: down, along the chart, where `during`
+ *  looks, then off it and lifted. */
+async function swipe(page, from, along, off, held, during) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type, at) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
   await send("touchStart", from);
   if (held) await page.waitForTimeout(500);
-  for (const to of [along, off])
+  let down;
+  for (const to of [along, off]) {
     for (let i = 1; i <= 5; i++) {
       const at = to === along ? from : along;
       await send("touchMove", [at[0] + ((to[0] - at[0]) * i) / 5, at[1] + ((to[1] - at[1]) * i) / 5]);
       await page.waitForTimeout(30);
     }
+    if (to === along) down = await during?.();
+  }
   await page.waitForTimeout(700);
   const before = await page.evaluate(() => Math.round(scrollY));
   await send("touchEnd");
   await page.waitForTimeout(700);
-  return { before, after: await page.evaluate(() => Math.round(scrollY)) };
+  return { down, before, after: await page.evaluate(() => Math.round(scrollY)) };
 }
 for (const held of [false, true]) {
   const how = held ? "a finger held still first" : "a finger";
-  on("Chromium", `${how} lifted off the chart leaves no date, and the page stays`, async (browser) => {
-    const { page } = await openPage(browser, {
-      html,
-      js: madeUp,
-      viewport: { width: 700, height: 1600 },
-      hasTouch: true,
-    });
-    page.setDefaultTimeout(8000);
-    await keepWords(page);
-    await page.evaluate(() => window.t.mount({ days: 617, pane: false, market: "total" }));
-    const toggle = page.locator('[data-protocol-activity-toggle="hidden"]');
-    if (await toggle.count()) await toggle.first().click();
-    await page.locator(PACE).waitFor();
-    await page.waitForTimeout(1200);
-    const wrong = [];
-    for (const sel of [FLOWS, PACE]) {
+  // A page each: a chart a finger has touched draws no crosshair until a mouse is over it.
+  for (const [sel, which] of [
+    [FLOWS, "the flows chart"],
+    [PACE, "the chart under it"],
+  ])
+    on("Chromium", `${how} lifted off ${which} leaves no date, and the page stays`, async (browser) => {
+      const { page } = await openPage(browser, {
+        html,
+        js: madeUp,
+        viewport: { width: 700, height: 1600 },
+        hasTouch: true,
+      });
+      page.setDefaultTimeout(8000);
+      await keepWords(page);
+      await page.evaluate(() => window.t.mount({ days: 617, pane: false, market: "total" }));
+      const toggle = page.locator('[data-protocol-activity-toggle="hidden"]');
+      if (await toggle.count()) await toggle.first().click();
+      await page.locator(PACE).waitFor();
+      await page.waitForTimeout(1200);
       const { x, y } = await look(page, sel);
-      const { before, after } = await swipe(page, [x + 200, y + 30], [x + 300, y + 30], [x + 300, 1500], held);
-      const dates = [(await look(page, FLOWS)).dates, (await look(page, PACE)).dates];
-      if (dates.flat().length || before !== after)
-        wrong.push(`${sel}: ${JSON.stringify(dates)}, ${before} to ${after}`);
-    }
-    assert.deepEqual(wrong, []);
-  });
+      const other = sel === FLOWS ? PACE : FLOWS;
+      const both = async () => [(await look(page, sel)).dates.length, (await look(page, other)).dates.length];
+      const [from, along, off] = [
+        [x + 200, y + 30],
+        [x + 300, y + 30],
+        [x + 300, 1500],
+      ];
+      const { down, before, after } = await swipe(page, from, along, off, held, both);
+      // A held finger draws none on its chart and one on the other, until it lifts.
+      assert.deepEqual(down, held ? [0, 1] : [0, 0], "while it is down, its chart and the other");
+      assert.deepEqual(await both(), [0, 0], "once it has lifted");
+      assert.equal(after, before, "the page stays");
+    });
   on("Chromium", `a saved Compound V2 page: ${how} lifted off the chart leaves the day it chose`, async (browser) => {
     const { page } = await openPage(browser, {
       html,
