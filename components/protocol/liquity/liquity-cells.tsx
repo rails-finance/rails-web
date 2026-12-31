@@ -495,7 +495,7 @@ export function useLiquityCells({
     kind: "chain-derived",
     words: V2_EVENT_NOTES.ltvLast,
     summary:
-      "LTV just before this event. The debt divided by the collateral's dollar value, at Liquity's price for this event's block, so the change from before to after is the event's alone. The debt counts the interest, any management fee and any redistributed debt up to this event.",
+      "LTV just before this event. The debt divided by the collateral's dollar value, at Liquity's price for this event's block, so the change from before to after is the event's alone. The debt counts the interest and any management fee since the last event, and both sides count any debt and collateral passed from liquidated Troves.",
     formula: "debt ÷ (collateral × price) × 100",
     inputs: [
       {

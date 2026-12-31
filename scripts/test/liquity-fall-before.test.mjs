@@ -86,6 +86,20 @@ test("debt and collateral passed from liquidated Troves were the Trove's before 
   );
 });
 
+test("the copied LTV names the interest and what liquidations passed on, where the event has both", () => {
+  // 3,000 of interest and 10,000 taken in with 2 WETH, then 10,000 repaid.
+  const got = said(
+    REPAID,
+    made({ debtAfter: 103_000, debt: -10_000, redistDebt: 10_000, redistColl: 2, collAfter: 102 }),
+  );
+  near(got.safety.debtBefore, 113_000);
+  assert.equal(got.fall, "WETH would now need to fall 44% to reach liquidation, against 39% before.");
+  assert.equal(
+    got.ltv,
+    "LTV: 55.39% → 50.49% (the first counts the interest since the last event and the debt and collateral passed from liquidated troves)",
+  );
+});
+
 test("a delegated Trove owed the management fee before the event", () => {
   const got = said(BATCHED);
   assert.equal(got.fall, "WETH would now need to fall 63% to reach liquidation, against 67% before.");
