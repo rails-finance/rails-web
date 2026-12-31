@@ -1,13 +1,19 @@
 // Run by scripts/test/lido-groups.test.mjs through tsx: how the saved Lido
 // page's transfers settle into rows, and what each group's sheet states
 // (lib/lido/timeline-runs.tsx, components/shared/group-sheet.tsx).
+import * as React from "react";
 import { readFileSync } from "node:fs";
+import { renderToString } from "react-dom/server";
 import { lidoSheet } from "@/components/protocol/lido/lido-sheet";
 import { eventRowId, historyEvent, transferKinds } from "@/lib/lido/history";
 import { lidoStakes } from "@/lib/lido/stake-after";
 import { lidoGroupSheet, lidoRuns } from "@/lib/lido/timeline-runs";
 import { sheetMarkdown } from "@/lib/shared/sheet-markdown";
+import { SpineViewProvider } from "@/components/shared/mobile-spine";
 import { settleRunRows } from "@/lib/shared/timeline-chunks";
+
+// The app's .tsx compiles to `React.createElement` under tsx.
+globalThis.React = React;
 
 const { history, stake } = JSON.parse(
   readFileSync(new URL("../fixtures/lido-history/position.json", import.meta.url), "utf8"),
@@ -80,6 +86,28 @@ const named = (sheet) => ({
   copy: sheetMarkdown(sheet),
 });
 
+/** A group's header, its five transfers all of `kind`: the verb the card is
+ *  given, which its sentence, its spoken name and its copy repeat, and the text it draws. */
+const headOf = (kind, direction) => {
+  const rows = wrapped.map((i) => ({ ...history.rows[i], direction }));
+  const events = rows.map((r) => historyEvent(r, eventRowId(r), history.owner, kind, kind));
+  const at = new Map(events.map((e, i) => [e.id, i]));
+  const runs = lidoRuns((id) => ({ row: rows[at.get(id)], kind }));
+  const drawn = runs.find((r) => r.match(events[0])).render(events, { isLast: false, children: null });
+  let card = drawn;
+  while (card.props.aggregates === undefined && card.props.children) card = card.props.children;
+  const html = renderToString(React.createElement(SpineViewProvider, null, drawn));
+  return {
+    kind,
+    label: card.props.kindWord,
+    verb: card.props.aggregates[0].verb,
+    text: html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  };
+};
+
 // A queue run past the end of a capped list: the older event an address names is in no group.
 const sixty = settled.find((is) => is.length === 60).map((i) => history.rows[i]);
 process.stdout.write(
@@ -95,6 +123,17 @@ process.stdout.write(
       unrated: named(sheetOf(wrapped, unratedAt)),
       noneRated: named(sheetOf(wrapped, (i) => ({ ...history.rows[i], eth: null }))),
     },
+    heads: [
+      ["staked", "in"],
+      ["staked-wrapped", "in"],
+      ["wrapped", "in"],
+      ["wrapped", "out"],
+      ["unwrapped", "in"],
+      ["unwrapped", "out"],
+      ["received", "in"],
+      ["sent", "out"],
+      ["queued", "out"],
+    ].map((of) => headOf(...of)),
     rated: wrapped.slice(1).map((i) => history.rows[i].eth),
     older: settle(sixty.slice(0, 7), 6).settled.map((is) => is.length),
     four: settle(sixty.slice(0, 4)).settled.length,

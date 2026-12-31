@@ -5,7 +5,7 @@
 // 0039). Five transactions make a run.
 //
 // A transfer into the withdrawal queue counts one by one, however many share a
-// transaction: each is a withdrawal request of its own. Lido's
+// transaction: each is a withdrawal request. Lido's
 // WithdrawalQueue.sol (lidofinance/core, contracts/0.8.9) moves the stETH once
 // a request, in `_requestWithdrawal`, and caps each: "maximum amount of stETH
 // that is possible to withdraw by a single request", 1000 * 1e18, "To withdraw
@@ -37,13 +37,13 @@ export function lidoGroupSheet(cards: CollectedCard[], kind: LidoTransferKind): 
     ...sheet,
     sides: sheet.sides.map((side, i) => ({
       ...side,
-      // A sum the group's word names has no move in its key.
+      // The group's word names this sum, so its key carries no move.
       rows: side.rows.map((r, j) => (r.key === "group-ETH" ? worths.sides[i].rows[j] : r)),
     })),
   };
 }
 
-/** One a kind, whose identity holds: the card settles its sheet on it. */
+/** One merge for each kind, so the card's sheet keeps a stable identity. */
 const MERGE = Object.fromEntries(
   (Object.keys(HISTORY.kind) as LidoTransferKind[]).map((kind) => [
     kind,
@@ -93,7 +93,7 @@ export function lidoRuns(
               ? undefined
               : [
                   {
-                    verb: row.direction === "in" ? RUNS.cameIn : RUNS.wentOut[kind],
+                    verb: RUNS.verb[kind],
                     ...sum,
                     ...token,
                     provWhat: SHEET.moved(HISTORY.leg[kind], token.symbol),

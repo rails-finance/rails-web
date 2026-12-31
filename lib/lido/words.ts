@@ -511,18 +511,9 @@ export const RUNS = {
     sent: "transfer",
     self: "transfer",
   } as const,
-  /** What the run's token did: "in all queued 60,000 stETH". */
-  cameIn: "Received",
-  wentOut: {
-    staked: "Staked",
-    wrapped: "Wrapped",
-    "staked-wrapped": "Staked",
-    unwrapped: "Unwrapped",
-    queued: "Queued",
-    received: "Received",
-    sent: "Sent",
-    self: "Sent",
-  } as const,
+  /** The verb before the run's summed figure, the row's word: "Staked 6 stETH".
+   *  The queue's is short: "Queued 60,000 stETH". */
+  verb: { ...HISTORY.kind, queued: "Queued" } as const,
 };
 
 /** The overview (components/protocol/lido/lido-first-view.tsx). */

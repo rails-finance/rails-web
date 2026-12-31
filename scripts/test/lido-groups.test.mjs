@@ -107,6 +107,28 @@ test("a wstETH group's worth is named as on an event's sheet, under what its tok
     );
 });
 
+test("a group's header says what its events' rows say, whichever way the token went", () => {
+  assert.deepEqual(
+    got.heads.map((g) => [g.kind, g.verb]),
+    [
+      ["staked", "Staked"],
+      ["staked-wrapped", "Staked and wrapped"],
+      ["wrapped", "Wrapped"],
+      ["wrapped", "Wrapped"],
+      ["unwrapped", "Unwrapped"],
+      ["unwrapped", "Unwrapped"],
+      ["received", "Received"],
+      ["sent", "Sent"],
+      ["queued", "Queued"],
+    ],
+  );
+  for (const g of got.heads) {
+    assert.ok(g.text.includes(`${g.verb} 111K`), `${g.kind}: ${g.text}`);
+    if (g.kind !== "queued") assert.equal(g.verb, g.label);
+    if (g.kind !== "received") assert.ok(!/received/i.test(g.text), `${g.kind}: ${g.text}`);
+  }
+});
+
 const saved = JSON.parse(readFileSync(path.join(REPO, "scripts/fixtures/lido-history/position.json"), "utf8"));
 const events = saved.history.rows.length;
 /** The sixty requests of one transaction, twice over: a count of three figures. */
@@ -136,7 +158,7 @@ for (const engine of ["chromium", "webkit"]) {
 
   /** The page, its count of rows and what is in the window. */
   const open = async (width, height, read = saved) => {
-    // Playwright's WebKit can close as a second page opens in it: each test starts its own.
+    // Playwright's WebKit can close as a second page opens in it: each test starts a browser.
     const own = await launch(engine);
     after(() => own.close());
     const { page } = await openPage(own, { html: inColumn(shell(css)), js, viewport: { width, height } });
