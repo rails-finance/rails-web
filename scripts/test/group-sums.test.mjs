@@ -352,9 +352,9 @@ const { sums: of } = made;
 const rowOf = (g, key = "group-WETH") => g.rows.find(([k]) => k === key)?.slice(1, 3);
 
 test("amounts under the smallest printed are summed at their exact values", () => {
-  assert.deepEqual(rowOf(of.adds), ["0.000002", "0.0000015"]);
-  assert.deepEqual(rowOf(of.exponent), ["0.000001", "0.0000012"]);
-  assert.deepEqual(rowOf(of.takenOut), ["−0.000002", "−0.0000015"]);
+  assert.deepEqual(rowOf(of.adds), ["0.0000015", "0.0000015"]);
+  assert.deepEqual(rowOf(of.exponent), ["0.0000012", "0.0000012"]);
+  assert.deepEqual(rowOf(of.takenOut), ["−0.0000015", "−0.0000015"]);
   assert.deepEqual(rowOf(of.interest, "group-interest"), ["0.001", "0.0010004002"]);
   assert.deepEqual(rowOf(of.interest), ["−3.75", "−3.75"]);
 });
@@ -393,7 +393,7 @@ test("the Collateral side lists each asset its total leaves out, with its balanc
 });
 
 test("a sum with an approximate member is approximate, at the places that member holds", () => {
-  assert.deepEqual(of.approximate.rows[0], ["group-interest", "0.001001", "0.0010005002", true]);
+  assert.deepEqual(of.approximate.rows[0], ["group-interest", "0.001", "0.0010005002", true]);
   assert.deepEqual(of.approximate.rows[1], ["group-WETH", "3.00", "3", false]);
 });
 
@@ -429,6 +429,18 @@ test("a sum keeps every digit its members state", () => {
 
 test("a member with no exact value adds its printed amount, and the receipt claims no exact sum", () => {
   assert.deepEqual(rowOf(of.printed), ["3.75", null]);
+});
+
+test("a member under 0.01 lends the sum three places, or what gives it three digits; a sum under 0.01 keeps its digits", () => {
+  assert.equal(rowOf(of.smallMember)[0], "55,372,232.503");
+  assert.equal(rowOf(of.tinyMember)[0], "1.500");
+  assert.equal(rowOf(of.smallMembers)[0], "0.0120");
+  assert.equal(rowOf(of.threeDigits)[0], "0.0123");
+  assert.equal(rowOf(of.smallSum)[0], "0.00427");
+});
+
+test("a sum its members' places would print as 0 keeps its size and its sign", () => {
+  assert.equal(rowOf(of.negative)[0], "−0.0123");
 });
 
 test("an unknown amount leaves its group with no summed card", () => {

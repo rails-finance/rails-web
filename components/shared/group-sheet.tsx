@@ -38,6 +38,7 @@ import {
   formatTinyNonZero,
   isFloorText,
   numberText,
+  orTiny,
   placesHeld,
   TINY_AMOUNT_FLOOR_TEXT,
   toPlainDecimal,
@@ -183,9 +184,18 @@ function decimalOf(
 
 const amountOf = (r: SheetRow): number => Number(decimalOf(r.amount, r.move)?.v ?? 0);
 
+/** The places a member's printed amount asks of its group's sum. An amount under
+ *  0.01 asks for three at most, or the four that give a sum under 0.1 three
+ *  significant digits; its further digits are its own. */
+function placesAsked(text: string, size: number): number {
+  const shown = Math.abs(parseSheetNumber(text) ?? 0);
+  return shown !== 0 && shown < 0.01 ? Math.min(size < 0.1 ? 4 : 3, placesOf(text)) : placesOf(text);
+}
+
 /** Amounts summed digit for digit: the figure at the most places a member
- *  prints, a sum too small for them at its size and one under the floor as
- *  "<0.000001", and the sum for the receipt where every member gives its value.
+ *  asks for, a sum under 0.01 at three significant digits and one under the
+ *  floor as "<0.000001", and the sum for the receipt where every member gives
+ *  its value. No sum but 0 prints as 0.
  *  With an approximate member the sum is approximate, cut to the fewest places
  *  one of them holds. A member with no amount is passed over; null where one
  *  does not read. */
@@ -195,7 +205,7 @@ function summedAmount(
 ): { text: string; value?: string; approx?: number } | null {
   let sum: DecimalSum = { digits: "0" };
   let stated = true;
-  let places: number | null = null;
+  const texts: string[] = [];
   for (const { amount, move } of figs) {
     if (!amount) continue;
     const d = decimalOf(amount, move);
@@ -204,13 +214,15 @@ function summedAmount(
     if (next == null) return null;
     sum = next;
     stated &&= !d.printed;
-    const text = amount.text as string;
-    if (!isFloorText(text)) places = Math.max(places ?? 0, placesOf(text));
+    texts.push(amount.text as string);
   }
-  const digits = places ?? placesOf(TINY_AMOUNT_FLOOR_TEXT);
   const size = Math.abs(Number(sum.digits));
+  const stating = texts.filter((t) => !isFloorText(t));
+  const digits = Math.max(
+    ...(stating.length ? stating.map((t) => placesAsked(t, size)) : [placesOf(TINY_AMOUNT_FLOOR_TEXT)]),
+  );
   const fixed = numberText(size, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const text = size !== 0 && parseSheetNumber(fixed) === 0 ? formatTinyNonZero(size) : fixed;
+  const text = size !== 0 && parseSheetNumber(fixed) === 0 ? formatTinyNonZero(size) : orTiny(size, fixed);
   const minus = sum.digits.startsWith("-");
   return {
     text: `${minus ? "−" : signed ? "+" : ""}${text}`,
