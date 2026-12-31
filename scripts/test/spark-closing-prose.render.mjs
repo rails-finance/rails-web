@@ -62,8 +62,18 @@ const row = (id, eventType, reserveSymbol) => ({ id, context: { data: { eventTyp
 const beside = (eventType, siblings, more = {}) =>
   sparkEventProse({ ctx: ctx(eventType, more), id: "me", owner: "0xa", siblings }).L4.map((s) => s.text);
 const mine = row("me", "supply", "WETH");
+/** The room around a repayment that took the health factor from `from` to `to`. */
+const room = (from, to) => {
+  const state = read("7", "5", "9");
+  state.account.before.healthFactor = String(BigInt(Math.round(from * 1e6)) * 10n ** 12n);
+  state.account.after.healthFactor = String(BigInt(Math.round(to * 1e6)) * 10n ** 12n);
+  const repay = ctx("repay", { debtAfter: "5" });
+  return sparkEventProse({ ctx: repay, state: sparkEventState(repay, WETH, state, undefined) }).L4.at(-1).text;
+};
 process.stdout.write(
   JSON.stringify({
+    fall: room(1.5, 3),
+    exactFall: room(1.25, 2),
     alone: beside("supply", [mine]),
     besideBorrow: beside("supply", [mine, row("b", "borrow", "USDS"), row("t", "transfer_in", "DAI")]),
     byOther: beside("supply", [mine, row("b", "borrow", "USDS")], { poolCaller: "0xb", txFrom: "0xb" }),

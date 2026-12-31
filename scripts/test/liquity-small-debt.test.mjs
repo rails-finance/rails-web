@@ -107,3 +107,13 @@ test("the cards' formats print 0 for zero alone", () => {
   assert.equal(fmtDebt(12.345), "12.35");
   assert.equal(fmtDebt(1234.5), "1,235");
 });
+
+test("the LTV before's receipt works its debt and collateral from the event's log", () => {
+  const rows = Object.fromEntries(drawn.left.ltvBefore.map(([label, ...rest]) => [label, rest]));
+  assert.deepEqual(rows["debt after"], ["0.0003 BOLD", "chain", "TroveUpdated · _debt"]);
+  assert.deepEqual(rows.operation, ["−100.5069 BOLD", "chain", "TroveOperation · _debtChangeFromOperation"]);
+  assert.deepEqual(rows["upfront fee"], ["0 BOLD", "chain", "TroveOperation · _debtIncreaseFromUpfrontFee"]);
+  assert.deepEqual(rows["debt just before"], ["100.5072 BOLD", "derived", "after, less this event's part"]);
+  assert.equal(rows["operation, collateral"][2], "TroveOperation · _collChangeFromOperation");
+  assert.equal(rows["collateral just before"][1], "derived");
+});

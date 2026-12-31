@@ -27,6 +27,7 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import {
+  exactCollAfter,
   exactCollChange,
   exactCollRedist,
   exactDebtAfter,
@@ -491,18 +492,6 @@ export function useLiquityCells({
       { label: "debt", value: `${fmtDebt(exactDebtAfter(ctx))} ${debtSym}`, kind: "chain", note: "after" },
     ],
   };
-  const crBeforeProv: Provenance = {
-    kind: "chain-derived",
-    words: V2_EVENT_NOTES.ltvLast,
-    summary:
-      "LTV before this event. The debt before this event divided by the collateral's dollar value, both at Liquity's price for this event's block, so the change from before to after is the event's alone.",
-    formula: "debt ÷ (collateral × price) × 100",
-    inputs: [
-      { label: "collateral", value: `${fmtColl(beforeColl)} ${collSym}`, kind: "chain", note: "before" },
-      ...priceInput,
-      { label: "debt", value: `${fmtDebt(beforeDebt)} ${debtSym}`, kind: "chain", note: "before" },
-    ],
-  };
   // The terms the accrual and the event's move are each the rest of.
   const bold = (n: number) => `${formatExact(n)} ${debtSym}`;
   const debtTerm = {
@@ -515,15 +504,70 @@ export function useLiquityCells({
       note: "TroveOperation · _debtIncreaseFromRedist",
     },
   };
+  const signedExact = (n: number, sym: string) => `${n < 0 ? "−" : ""}${formatExact(Math.abs(n))} ${sym}`;
+  const collExact = (n: number) => `${formatExact(n)} ${collSym}`;
+  const operation = {
+    debt: {
+      label: "operation",
+      value: signedExact(exactDebtChange(ctx), debtSym),
+      kind: "chain" as const,
+      note: "TroveOperation · _debtChangeFromOperation",
+    },
+    coll: {
+      label: "operation, collateral",
+      value: signedExact(exactCollChange(ctx), collSym),
+      kind: "chain" as const,
+      note: "TroveOperation · _collChangeFromOperation",
+    },
+  };
+  // The debt and collateral just before the event, each under the figures it
+  // is worked from: a liquidation's log states both whole, and a batch
+  // manager's rate change moves no collateral and logs no operation.
+  const before = { debt: l2.cr.beforeDebt, coll: l2.cr.beforeColl };
+  const beforeWorked: ProvInput[] = isLiquidation
+    ? []
+    : troveOperation
+      ? [
+          {
+            label: "collateral after",
+            value: collExact(exactCollAfter(ctx)),
+            kind: "chain",
+            note: "TroveUpdated · _coll",
+          },
+          operation.coll,
+          { ...debtTerm.after, note: "TroveUpdated · _debt" },
+          operation.debt,
+          { ...debtTerm.fee, note: "TroveOperation · _debtIncreaseFromUpfrontFee" },
+        ]
+      : [
+          { label: "collateral after", value: collExact(exactCollAfter(ctx)), kind: "chain" },
+          debtTerm.after,
+          { ...debtTerm.fee, kind: "derived", note: "the debt's move less its interest and management fee" },
+        ];
+  const beforeKind = isLiquidation
+    ? { kind: "chain" as const, note: "the liquidation's log" }
+    : { kind: "derived" as const, step: true as const, note: "after, less this event's part" };
+  const crBeforeProv: Provenance = {
+    kind: "chain-derived",
+    words: V2_EVENT_NOTES.ltvLast,
+    summary:
+      "LTV just before this event. The debt divided by the collateral's dollar value, at Liquity's price for this event's block, so the change from before to after is the event's alone. The debt counts the interest and any management fee since the last event, and both sides count any debt and collateral passed from liquidated Troves.",
+    formula: "debt just before ÷ (collateral just before × price) × 100",
+    inputs: [
+      ...beforeWorked,
+      {
+        label: "collateral just before",
+        value: before.coll != null ? collExact(before.coll) : "—",
+        ...beforeKind,
+      },
+      { label: "debt just before", value: before.debt != null ? bold(before.debt) : "—", ...beforeKind },
+      ...priceInput,
+    ],
+  };
   const accrualRows: ProvInput[] = [
     debtTerm.after,
     { label: "debt before", value: bold(beforeDebt), kind: "chain", note: "the previous event's" },
-    {
-      label: "operation",
-      value: bold(exactDebtChange(ctx)),
-      kind: "chain",
-      note: "TroveOperation · _debtChangeFromOperation",
-    },
+    operation.debt,
     debtTerm.fee,
     debtTerm.redist,
     ...(accrual.batched && accrual.split
@@ -847,7 +891,9 @@ export function useLiquityCells({
   // collateral ratio, so each side is converted (LTV = 10000 ÷ CR%) and the
   // converted values are diffed. A rising LTV is the riskier move.
   const mode: RatioMode = "ltv";
-  const crChanged = beforeCollRatio !== afterCollRatio;
+  // Compared as printed: the before is worked from the log and the after is the
+  // index's, so one ratio can differ in its last binary digit.
+  const crChanged = formatRatio(beforeCollRatio, mode, 2) !== formatRatio(afterCollRatio, mode, 2);
   const beforeDisp = mode === "ltv" ? 10000 / beforeCollRatio : beforeCollRatio;
   const afterDisp = mode === "ltv" ? 10000 / afterCollRatio : afterCollRatio;
   const ratioDelta = afterDisp - beforeDisp;

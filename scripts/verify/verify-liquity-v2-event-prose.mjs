@@ -203,17 +203,17 @@ function printedEq(printed, value) {
     Number.isFinite(n) && value != null && Math.abs(n - value) <= 0.5 * 10 ** -dec + 1e-9 * Math.max(1, Math.abs(value))
   );
 }
-/** The Trove's figures before the event as the generator rebuilds them
- *  (lib/liquity/event-safety.ts liquityBeforeAmounts), and the price they are
- *  read at. */
+/** The Trove's figures just before the event as the generator works them from
+ *  the event's log (lib/liquity/event-safety.ts liquityEventSafety), and the
+ *  price they are read at. */
 function beforeAmounts(c) {
   const op = c.troveOperation;
-  const sb = c.stateBefore ?? {};
   const sa = c.stateAfter ?? {};
   const collAfter = rawAt(sa.raw?.coll, 18, sa.coll);
   const debtAfter = rawAt(sa.raw?.debt, 18, sa.debt);
-  const dColl = op ? Math.abs(rawAt(op.raw?.collChangeFromOperation, 18, op.collChangeFromOperation)) : 0;
-  const dDebt = op ? Math.abs(rawAt(op.raw?.debtChangeFromOperation, 18, op.debtChangeFromOperation)) : 0;
+  const dColl = op ? rawAt(op.raw?.collChangeFromOperation, 18, op.collChangeFromOperation) : 0;
+  const dDebt = op ? rawAt(op.raw?.debtChangeFromOperation, 18, op.debtChangeFromOperation) : 0;
+  const fee = op ? rawAt(op.raw?.debtIncreaseFromUpfrontFee, 18, op.debtIncreaseFromUpfrontFee) : 0;
   const l = c.liquidation;
   if (c.operation === "liquidate" && l)
     return {
@@ -222,9 +222,9 @@ function beforeAmounts(c) {
       coll: l.collSentToSP + l.collRedistributed + l.collSurplus + l.collGasCompensation,
     };
   const price = c.collateralPrice ?? 0;
-  if (c.operation === "redeemCollateral" && op) return { price, debt: debtAfter + dDebt, coll: collAfter + dColl };
-  if (c.operation === "closeTrove" && op && sb.debt === 0 && sb.coll === 0) return { price, debt: dDebt, coll: dColl };
-  return { price, coll: rawAt(sb.raw?.coll, 18, sb.coll), debt: rawAt(sb.raw?.debt, 18, sb.debt) };
+  // No one log of the operation, no figures before it.
+  if (!op || c.noChangeRun) return { price, debt: 0, coll: 0 };
+  return { price, debt: debtAfter - dDebt - fee, coll: collAfter - dColl };
 }
 /** L2's lines split by source: `card`, the figures the sheet draws, matched
  *  on the card in order; `state`, the figures checked against the event's
@@ -271,7 +271,8 @@ function l2Checks(lines, c) {
       continue;
     }
     // "152.12% → 166.55%", "2.00% → CLOSED · 574.98 BOLD / year interest".
-    const [level, ...rest] = body.split(" · ");
+    // The LTV's closing parentheses say what its before counts.
+    const [level, ...rest] = body.replace(/ \(the first counts [^)]*\)$/, "").split(" · ");
     const parts = level.split("→").map((x) => x.trim());
     const after = parts.at(-1);
     const before = parts.length > 1 ? parts[0] : null;

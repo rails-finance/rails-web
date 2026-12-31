@@ -100,7 +100,9 @@ export interface LiquityL2 {
      *  event" rows. */
     accrualShown: number;
   };
-  cr: { before: number; after: number };
+  /** The collateral ratio, percent, 0 where the log gives no before, and the
+   *  collateral and debt just before the event it is worked from. */
+  cr: { before: number; after: number; beforeColl: number | null; beforeDebt: number | null };
   rate: { before: number; after: number; yearly: number; yearlyFee: number };
   accrual: LiquityAccrual;
   batchFee: BatchFeeAfter | null;
@@ -515,7 +517,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
       batched: true,
       split: true,
     };
-  const safety = stateBefore && stateAfter ? liquityEventSafety(ctx, previousEvent) : null;
+  const safety = stateBefore && stateAfter ? liquityEventSafety(ctx, previousEvent, currentEvent) : null;
   if (safety) {
     v.mcr = safety.mcr;
     if (safety.mcr > 0) v.max_ltv = 100 / safety.mcr;
@@ -967,17 +969,10 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
   const rebuilt = liquityBeforeAmounts(ctx);
   const beforeDebt = rebuilt.debt;
   const beforeColl = rebuilt.coll;
-  let beforeCr = stateBefore.collateralRatio;
-  if (isLiquidation && liquidation) {
-    const usd = beforeColl * liquidation.price;
-    if (usd > 0 && beforeDebt > 0) beforeCr = (usd / beforeDebt) * 100;
-  } else {
-    // At this event's price (event-safety.ts), so the move is the event's.
-    const s = liquityEventSafety(ctx, previousEvent);
-    if (s.crBefore != null) beforeCr = s.crBefore;
-    else if (isRedemption && op && beforeColl * price > 0 && beforeDebt > 0)
-      beforeCr = ((beforeColl * price) / beforeDebt) * 100;
-  }
+  // At this event's price (event-safety.ts), so the move is the event's; 0
+  // where the event's log does not give the amounts before it.
+  const before = liquityEventSafety(ctx, previousEvent, input.currentEvent);
+  const beforeCr = before.crBefore ?? 0;
   const collAfter = exactCollAfter(ctx);
   const afterUsd = price > 0 ? shownUsd(collAfter, price) : 0;
   // The cells' befores are the balances the previous event recorded, as the
@@ -1069,7 +1064,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
       accrualMove: false,
       accrualShown: 0,
     },
-    cr: { before: beforeCr, after: afterCr },
+    cr: { before: beforeCr, after: afterCr, beforeColl: before.collBefore, beforeDebt: before.debtBefore },
     rate: { before: stateBefore.annualInterestRate, after: rateAfter, yearly, yearlyFee },
     accrual,
     batchFee,
@@ -1136,16 +1131,29 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
     }
     lines.push(debtLine);
 
-    // LTV, the inverse of the collateral ratio the state carries.
-    const crHasChange = fig.cr.before !== 0 && fig.cr.before !== fig.cr.after;
+    // LTV, the inverse of the collateral ratio the state carries. The before
+    // is worked here and the after is the index's, so the two are compared as
+    // printed: one ratio can differ in its last binary digit.
     const ltvAfter = isClose
       ? L2_WORDS.closed
       : exactDebtAfter(ctx) === 0 || !(fig.cr.after > 0)
         ? "—"
         : `${(10000 / fig.cr.after).toFixed(2)}%`;
-    lines.push(
-      `${L2_WORDS.ltv}: ${arrow(crHasChange && fig.cr.before > 0 ? `${(10000 / fig.cr.before).toFixed(2)}%` : null, ltvAfter)}`,
-    );
+    const ltvJustBefore = fig.cr.before > 0 ? `${(10000 / fig.cr.before).toFixed(2)}%` : null;
+    const ltvBefore = ltvJustBefore !== ltvAfter ? ltvJustBefore : null;
+    // The Debt line's before is the previous event's, so the LTV's says what
+    // it counts beside that.
+    const counted =
+      ltvBefore == null
+        ? []
+        : [
+            ...(d.accrued ? [fillText(L2_WORDS.ltv_counts_accrual, { accrual_noun: noun })] : []),
+            ...(exactDebtRedist(ctx) > REDIST_FLOOR ? [L2_WORDS.ltv_counts_redist] : []),
+          ];
+    const covers = counted.length
+      ? ` (${fillText(L2_WORDS.ltv_before_counts, { ltv_counted: counted.join(` ${L2_WORDS.ltv_counts_and} `) })})`
+      : "";
+    lines.push(`${L2_WORDS.ltv}: ${arrow(ltvBefore, ltvAfter)}${covers}`);
   }
   if (fig.showGrid) {
     const r = fig.rate;
