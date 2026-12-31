@@ -266,7 +266,8 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
 
   // An adjustment that moved nothing itself, on a Trove that took in debt or
   // collateral from another Trove's liquidation: what was taken in, on the
-  // caution nodes interest applied draws.
+  // caution nodes interest applied draws. The owner sent it, so the row names
+  // no other actor.
   const arrivalLegs = ((): SpineWarningLeg[] | undefined => {
     if (ctx.operation !== "adjustTrove" || isSmallAdjust(ctx) || ctx.noChangeRun || tokenRows().length > 0)
       return undefined;
@@ -286,7 +287,8 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
         : [];
     return [...leg(redist.coll, ctx.collateralType), ...leg(redist.debt, ctx.assetType ?? "BOLD")];
   })();
-  if (arrivalLegs?.length) return { icon: "warning", warningTone: "caution", warningLegs: arrivalLegs, isLast };
+  if (arrivalLegs?.length)
+    return { icon: "warning", warningTone: "caution", warningLegs: arrivalLegs, actor: "owner", isLast };
 
   return isWarning
     ? // A redemption changes the Trove without the owner acting: caution

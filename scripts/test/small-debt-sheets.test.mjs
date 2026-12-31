@@ -59,6 +59,13 @@ test("a fork's adjustment that only took in debt does not say the balances were 
   assert.deepEqual(tookIn.legs, ["0.1"]);
 });
 
+test("a fork's row that only took in debt is the owner's, and its phone name says where the debt came from", () => {
+  const { phoneName, ...drawn } = OUT.fork.tookIn.row;
+  assert.deepEqual(drawn, { actor: "owner", person: false, line: "caution" });
+  assert.equal(OUT.fork.tookIn.filter, "adjustTrove");
+  assert.match(phoneName, /^Adjusted trove, .*: 0\.1 ebUSD from a liquidation$/);
+});
+
 test("a fork's interest under 0.01, with no operation log, is no change", () => {
   const { noLog } = OUT.fork;
   assert.deepEqual(noLog.titles, ["No change", "No change"]);

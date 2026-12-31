@@ -25,6 +25,10 @@ const { liquitySpine } = await import("@/components/protocol/liquity/liquity-spi
 const { liquityL1Label, liquityT1Words } = await import("@/lib/liquity/event-prose");
 const { exportActionLabel, getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
 
+const { LiquityEventCard } = await import("@/components/protocol/liquity/liquity-event-card");
+const { InTimeline } = await import("./spine-flank-caption.providers.tsx");
+const { timelineRow } = await import("./timeline-row-name.mjs");
+
 const sample = new URL("../fixtures/liquity-v2-trove-page/redemptions.json", import.meta.url);
 const saved = readFileSync(sample, "utf8");
 const put = (at, key, wei, served) => {
@@ -62,6 +66,7 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
   return {
     spine: spine.icon ?? "tokens",
     legs: (spine.warningLegs ?? []).map((l) => [l.label, l.value, l.symbol]),
+    row: timelineRow(page(h(InTimeline, null, h(LiquityEventCard, { event, previousEvent, isLast: false })))),
     titles: [liquityL1Label(ctx), liquityT1Words(ctx).kind],
     copied,
     filter: [getEventActionKey(event), exportActionLabel(event)],

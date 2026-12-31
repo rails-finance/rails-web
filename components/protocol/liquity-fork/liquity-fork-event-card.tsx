@@ -283,7 +283,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   })();
   // An adjustment that moved nothing itself, on a Trove that took in debt or
   // collateral from another Trove's liquidation: what was taken in, on the
-  // same caution nodes.
+  // same caution nodes. The owner sent it, so the row names no other actor.
   const arrivalLegs = ((): SpineWarningLeg[] => {
     const redist = et === "adjustTrove" && !tokens.length ? forkRedistArrival(ctx) : null;
     const leg = (value: number, symbol: string): SpineWarningLeg[] =>
@@ -353,6 +353,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
             icon: "warning",
             warningTone: "caution",
             warningLegs: isPendingDebt ? pendingLegs : arrivalLegs,
+            actor: isPendingDebt ? undefined : "owner",
             isLast: !!isLast,
           }
         : isNoChange && !tokens.length

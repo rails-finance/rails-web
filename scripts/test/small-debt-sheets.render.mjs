@@ -55,6 +55,9 @@ const out = {};
   const { forkEventCoords, forkEventFacts } = await import("@/lib/liquity-fork/export-events");
   const { liquityForkExplainerTeaser } = await import("@/lib/shared/liquity-fork-explainer-clauses");
   const { LiquityForkEventCard } = await import("@/components/protocol/liquity-fork/liquity-fork-event-card");
+  const { getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
+  const { InTimeline } = await import("./spine-flank-caption.providers.tsx");
+  const { timelineRow } = await import("./timeline-row-name.mjs");
   const { EventSheetView } = await import("@/components/shared/event-sheet");
   const { liquityForkL1Label } = await import("@/lib/liquity-fork/explorer");
   const { liquityForkT1Words } = await import("@/lib/shared/liquity-fork-head-words");
@@ -79,12 +82,15 @@ const out = {};
       ...{ ctx, coords, debtSymbol: "ebUSD", provs: fork.provs, actionLabel: "", flows: [] },
       ...{ branch: fork.branch?.(ctx.collateralSymbol), escrow: fork.escrow, terms: fork.words.terms },
     });
-    const card = renderToStaticMarkup(h(LiquityForkEventCard, { event, isLast: true, eventNumber: 1, fork }));
+    const row = h(LiquityForkEventCard, { event, isLast: true, eventNumber: 1, fork });
+    const card = renderToStaticMarkup(row);
     const drawn = renderToStaticMarkup(h(EventSheetView, { sheet, breakdown: true }));
     return {
       debt: debtOf(sheet),
       touched: [...drawn.matchAll(/data-sheet-side="debt" data-sheet-touched="([^"]*)"/g)].map((m) => m[1]),
       titles: [liquityForkL1Label(ctx, quiet), liquityForkT1Words(ctx, { noChange: quiet }).kind],
+      row: timelineRow(renderToStaticMarkup(h(InTimeline, null, row))),
+      filter: getEventActionKey(event),
       equals: card.includes("lucide-equal"),
       legs: [...card.matchAll(/data-spine-leg-value="">([^<]*)</g)].map((m) => m[1]),
       said: renderToStaticMarkup(
