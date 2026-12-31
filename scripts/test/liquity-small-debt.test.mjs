@@ -37,6 +37,10 @@ test("the debt taken in from another Trove is counted once, on its own row", () 
   assert.equal(debt.total, "111");
 });
 
+test("the interest since the last event is worked out from the logs' full digits", () => {
+  assert.equal(drawn.accrued.debt.interest, "0.0072");
+});
+
 test("a move too small for a row keeps its before and after, and nothing says the side did not change", () => {
   for (const [name, says] of [
     ["repaid", /moved no collateral and repaid only 0\.003 BOLD/],
