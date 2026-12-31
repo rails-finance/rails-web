@@ -343,14 +343,17 @@ export type SpineActor = "owner" | "third-party" | "protocol" | "governance";
  *  happen, what goes into the position below what comes out, and legs going
  *  the same way in the card's order from the bottom up, so collateral sits
  *  below debt (rails-ops reference/shared-event-card-spec.md §1, "Spine
- *  order"). Returns the rows top to bottom. */
+ *  order"). Returns the rows top to bottom. A warning's legs take the same
+ *  turn from the card's order, `upward`, wherever they are drawn. */
+const upward = <T,>(first: readonly T[]): T[] => [...first].reverse();
 const IN_FIRST = (r: SpineTokenRow) => (r.direction === "right" ? 0 : r.direction === "left" ? 2 : 1);
 function bottomUp(rows: readonly SpineTokenRow[]): SpineTokenRow[] {
-  return rows
-    .map((row, i) => ({ row, i }))
-    .sort((a, b) => IN_FIRST(a.row) - IN_FIRST(b.row) || a.i - b.i)
-    .reverse()
-    .map((x) => x.row);
+  return upward(
+    rows
+      .map((row, i) => ({ row, i }))
+      .sort((a, b) => IN_FIRST(a.row) - IN_FIRST(b.row) || a.i - b.i)
+      .map((x) => x.row),
+  );
 }
 
 // ── Token row descriptor ────────────────────────────────────────────────────
@@ -1094,9 +1097,12 @@ function spokenLegs(
 }
 
 /** The spine view's spoken legs for a warning node: "0.631 WETH cleared,
- *  1,177 BOLD reduced". */
+ *  1,177 BOLD reduced". The left flank then the right, each top to bottom as
+ *  drawn. */
 function spokenWarningLegs(legs: SpineWarningLeg[], unreadOf: ReturnType<typeof useUnreadTokenOf>): string | null {
-  const said = legs.flatMap((l) =>
+  const drawn = upward(legs);
+  const left = (l: SpineWarningLeg) => l.direction === "left";
+  const said = [...drawn.filter(left), ...drawn.filter((l) => !left(l))].flatMap((l) =>
     !unreadOf(l.address, l.symbol) && isFinite(l.value) && l.value !== 0
       ? [`${spokenAmount(Math.abs(l.value))} ${l.symbol}${l.label ? ` ${l.label.toLowerCase()}` : ""}`]
       : [],
@@ -1122,7 +1128,7 @@ export const RING_GAP = 2;
  *  rule gives it (standards/detail-page-anatomy.md): the collateral taken
  *  leaves the position on the left, the debt cleared goes in on the right, so
  *  a redemption reads as a withdraw plus a repay (rails-ops TO-DO-ui-jobs.md
- *  item 408). Drawn bottom to top in the order given (`bottomUp`'s rule): the
+ *  item 408). Drawn bottom to top in the order given (`upward`): the
  *  collateral below, the debt above.
  *
  *  A leg wears a ring in the tone's ink at the node size, the token drawn
@@ -1146,7 +1152,7 @@ function WarningLegNodes({
   const unreadOf = useUnreadTokenOf();
   return (
     <div className="flex flex-col gap-y-1 items-center" data-spine-legs={legs.length}>
-      {[...legs].reverse().map((leg, i) => {
+      {upward(legs).map((leg, i) => {
         const txt = warningFigure(leg, unreadOf);
         const left = leg.direction === "left";
         const figure = txt ? (
@@ -1626,9 +1632,10 @@ export function SpineColumn({
       (side === "left" ? leftLines : rightLines).push(row.side && row.direction ? { strand: row.side } : undefined);
     });
     // A warning's legs: the collateral taken on the left, the debt cleared on
-    // the right, each ringed and stated in the tone.
+    // the right, each ringed and stated in the tone, each flank in the
+    // spine's order (`upward`).
     if (effectiveIcon === "warning")
-      (adverseLegs ?? []).forEach((leg, i) => {
+      upward(adverseLegs ?? []).forEach((leg, i) => {
         const side = leg.direction === "left" ? "left" : "right";
         const txt = warningFigure(leg, unreadOf);
         const ring = 2;

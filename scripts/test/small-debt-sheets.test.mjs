@@ -61,9 +61,21 @@ test("a fork's adjustment that only took in debt does not say the balances were 
 
 test("a fork's row that only took in debt is the owner's, and its phone name says where the debt came from", () => {
   const { phoneName, ...drawn } = OUT.fork.tookIn.row;
-  assert.deepEqual(drawn, { actor: "owner", person: false, line: "caution" });
+  assert.deepEqual(drawn, { left: [], right: ["0.1"], actor: "owner", person: false, line: "caution" });
   assert.equal(OUT.fork.tookIn.filter, "adjustTrove");
   assert.match(phoneName, /^Adjusted trove, .*: 0\.1 ebUSD from a liquidation$/);
+});
+
+test("a fork's interest applied that also took in collateral draws the collateral below the debt", () => {
+  const { left, right, phoneName } = OUT.fork.applied;
+  assert.deepEqual({ left, right }, { left: [], right: ["4", "0.05"] });
+  assert.match(phoneName, /: 4 ebUSD [^,]+, 0\.05 \w+ from a liquidation$/);
+});
+
+test("a redemption keeps one leg a side, and its name the collateral first", () => {
+  const { left, right, phoneName } = OUT.fork.redeemed;
+  assert.deepEqual([left.length, right.length], [1, 1]);
+  assert.match(phoneName, /: [\d.,]+ weETH [^,]+, [\d.,]+ ebUSD [^,]+$/);
 });
 
 test("a fork's interest under 0.01, with no operation log, is no change", () => {

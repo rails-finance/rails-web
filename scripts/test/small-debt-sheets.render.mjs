@@ -64,6 +64,11 @@ const out = {};
   const e = eventsOf(saved("liquity-fork-trove-page", "ebisu-sample")).find(
     (x) => x.context.data.eventType === "adjustTrove",
   );
+  const rowOf = (x, more = {}) => {
+    const event = { ...x, context: { ...x.context, data: { ...x.context.data, ...more } } };
+    const card = h(LiquityForkEventCard, { event, isLast: false, eventNumber: 1, fork });
+    return timelineRow(renderToStaticMarkup(h(InTimeline, null, card)));
+  };
   // `redist`: the debt a liquidation passed in; `log`: the operation log holds the row.
   const draw = (moved, debtAfter, { redist = "0", log = true, quiet = true } = {}) => {
     const debtDelta = String(Number(debtAfter) - 2500);
@@ -105,6 +110,21 @@ const out = {};
     joined: draw("-0.005", "2500.095", { redist: "0.1", quiet: false }),
     tookIn: draw("0", "2500.1", { redist: "0.1", quiet: false }),
     // 0.004 of interest, with no operation log to say so.
+    applied: rowOf(
+      { ...e, actionType: "applyPendingDebt", flows: [] },
+      {
+        ...{ eventType: "applyPendingDebt", collDelta: "0.05", debtBefore: "2500", debtDelta: "4", debtAfter: "2504" },
+        operation: {
+          ...{ debtFromOperation: "0", debtUpfrontFee: "0", debtFromRedist: "3" },
+          ...{ collFromOperation: "0", collFromRedist: "0.05", accruedInterest: "1" },
+        },
+      },
+    ),
+    redeemed: rowOf(
+      eventsOf(saved("liquity-fork-trove-page", "ebisu-sample")).find(
+        (x) => x.context.data.eventType === "redeemCollateral",
+      ),
+    ),
     noLog: draw("0", "2500.004", { log: false }),
   };
 }

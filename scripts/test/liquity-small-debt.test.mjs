@@ -108,11 +108,16 @@ test("a row that only took in from a liquidation is the owner's, on a dotted cau
   }
 });
 
+test("the collateral taken in is drawn below the debt", () => {
+  const { left, right } = drawn.joined_both.row;
+  assert.deepEqual({ left, right }, { left: [], right: ["0.1", "0.02"] });
+});
+
 test("on a phone the row's name says what it took in came from a liquidation", () => {
   assert.match(drawn.joined.row.phoneName, /^Adjusted trove, .*: 0\.1 BOLD from a liquidation$/);
   assert.match(
     drawn.joined_both.row.phoneName,
-    /^Adjusted trove, .*: 0\.02 WETH from a liquidation, 0\.1 BOLD from a liquidation$/,
+    /^Adjusted trove, .*: 0\.1 BOLD from a liquidation, 0\.02 WETH from a liquidation$/,
   );
   assert.doesNotMatch(drawn.joined_small.row.phoneName, /liquidation/);
 });
