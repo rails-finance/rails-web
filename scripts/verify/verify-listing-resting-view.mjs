@@ -78,6 +78,7 @@ import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { readPills, readWalletView } from "./lib/listing-status.mjs";
 import { openListingSearch } from "./lib/listing-toolbar.mjs";
+import { READS_MAX as SAMPLE_READS, sectionsOn } from "./lib/resting-view-plan.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -103,30 +104,21 @@ const FIXTURES = (process.env.FIXTURES ?? "")
   .filter(Boolean);
 /** A sample by default, so a pass against a deployment does not spend its read
  *  budget here (the whole file took 172 hostFetch reads on 24 Dec 2026):
- *  Liquity V2, the reference, and about one section in five, a different set
- *  each UTC day, with READS_MAX API reads in all. FULL=1 runs every section and
- *  `FIXTURES=` the ones it names; the sections a sample left out are printed
- *  at the end. */
+ *  the day's sections in lib/resting-view-plan.mjs, with SAMPLE_READS API reads
+ *  in all. FULL=1 runs every section and `FIXTURES=` the ones it names; the
+ *  sections a sample left out are printed at the end. */
 const FULL = process.env.FULL === "1";
-const READS_MAX = FULL || FIXTURES.length > 0 ? Infinity : 40;
-const DAY = Math.floor(Date.now() / 86_400_000);
-const nameHash = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const READS_MAX = FULL || FIXTURES.length > 0 ? Infinity : SAMPLE_READS;
+const TODAY = new Set(sectionsOn(Math.floor(Date.now() / 86_400_000)));
 const leftOut = new Set();
-// Liquity V2, the reference, and Ebisu, whose listing check 3c stands
-// (overnight-session, 24 Dec 2026), run every day.
-const ALWAYS = new Set(["Liquity V2", "Ebisu"]);
-const sampled = (name) => ALWAYS.has(name) || (nameHash(name) + DAY) % 5 === 0;
 const wants = (name) => {
   if (FIXTURES.length > 0) return FIXTURES.some((f) => name.toLowerCase().includes(f));
-  if (FULL || sampled(name)) return true;
+  if (FULL || TODAY.has(name)) return true;
   leftOut.add(name);
   return false;
 };
 if (FIXTURES.length > 0) console.log(`FIXTURES=${FIXTURES.join(",")} — only the matching sections run\n`);
-else if (!FULL)
-  console.log(
-    `A sample: Liquity V2 and today's share of the sections, ${READS_MAX} API reads at most (FULL=1 runs all)\n`,
-  );
+else if (!FULL) console.log(`A sample: ${[...TODAY].join(", ")}, ${READS_MAX} API reads at most (FULL=1 runs all)\n`);
 let reads = 0;
 
 /** One API read, retried — the dev server compiles a route on first hit. */
