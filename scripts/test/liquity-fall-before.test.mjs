@@ -10,6 +10,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 const { liquityEventProse } = await import("../../lib/liquity/event-prose.ts");
 const { liquityEventSafety } = await import("../../lib/liquity/event-safety.ts");
+const { batchRateDebtMove } = await import("../../lib/liquity/batch-rate-move.ts");
 
 const saved = readFileSync(new URL("../fixtures/liquity-v2-trove-page/redemptions.json", import.meta.url), "utf8");
 const events = () => JSON.parse(saved).timeline.events;
@@ -65,11 +66,11 @@ test("a repayment counts the interest since the previous event, as the sheet's B
 });
 
 test("the upfront fee is the event's, so it is not in the debt before", () => {
-  // 10,000 borrowed for a fee of 500, with no interest: 45% before, 39.2% after.
-  const got = said(REPAID, made({ debtAfter: 110_500, debt: 10_000, fee: 500 }));
-  near(got.safety.debtBefore, 100_000);
-  assert.equal(got.fall, "WETH would now need to fall 39% to reach liquidation, against 45% before.");
-  assert.equal(got.ltv, "LTV: 50.00% → 55.25%");
+  // 2,000 of interest, then 10,000 borrowed for a fee of 500: 43.9% before.
+  const got = said(REPAID, made({ debtAfter: 112_500, debt: 10_000, fee: 500 }));
+  near(got.safety.debtBefore, 102_000);
+  assert.equal(got.fall, "WETH would now need to fall 38% to reach liquidation, against 43% before.");
+  assert.equal(got.ltv, "LTV: 51.00% → 56.25% (the first counts the interest since the last event)");
 });
 
 test("debt and collateral passed from liquidated Troves were the Trove's before the event", () => {
@@ -82,7 +83,7 @@ test("debt and collateral passed from liquidated Troves were the Trove's before 
   assert.equal(got.fall, "WETH would now need to fall 46% to reach liquidation, against 40% before.");
   assert.equal(
     got.ltv,
-    "LTV: 53.92% → 49.02% (the first counts the debt and collateral passed from liquidated troves)",
+    "LTV: 53.92% → 49.02% (the first counts the debt and collateral passed from liquidated Troves)",
   );
 });
 
@@ -96,7 +97,7 @@ test("the copied LTV names the interest and what liquidations passed on, where t
   assert.equal(got.fall, "WETH would now need to fall 44% to reach liquidation, against 39% before.");
   assert.equal(
     got.ltv,
-    "LTV: 55.39% → 50.49% (the first counts the interest since the last event and the debt and collateral passed from liquidated troves)",
+    "LTV: 55.39% → 50.49% (the first counts the interest since the last event and the debt and collateral passed from liquidated Troves)",
   );
 });
 
@@ -117,6 +118,28 @@ test("a small repayment after much interest reads as the safer position it left"
   // previous event's debt the before was 45%, and the act read as a loss of room.
   const got = said(REPAID, made({ debtAfter: 103_000, debt: -2_000 }));
   assert.equal(got.fall, "WETH would now need to fall 43% to reach liquidation, against 42% before.");
+});
+
+test("a delegate's early rate change counts the upfront fee it charged as the event's", () => {
+  const all = events();
+  const at = all.findIndex(
+    (e, i) =>
+      e.context.data.operation === "setBatchManagerAnnualInterestRate" &&
+      !e.context.data.troveOperation &&
+      batchRateDebtMove(e.context.data, all[i + 1], e)?.upfront === 0,
+  );
+  const [event, previousEvent] = [all[at], all[at + 1]];
+  const ctx = event.context.data;
+  const before = () => liquityEventSafety(ctx, previousEvent, event);
+  const free = before();
+  near(free.debtBefore, Number(ctx.stateAfter.raw.debt) / 1e18);
+  // The same change a day after the last event, with 700 BOLD more of debt.
+  event.timestamp = previousEvent.timestamp + 86_400;
+  ctx.stateAfter.raw.debt = String(BigInt(ctx.stateAfter.raw.debt) + 700n * 10n ** 18n);
+  const { upfront } = batchRateDebtMove(ctx, previousEvent, event);
+  assert.ok(upfront > 600, String(upfront));
+  near(before().debtBefore, Number(ctx.stateAfter.raw.debt) / 1e18 - upfront);
+  assert.ok(before().crBefore > before().crAfter);
 });
 
 test("a log without the operation's figures gives no before", () => {

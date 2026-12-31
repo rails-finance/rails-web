@@ -12,6 +12,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import { isLiquityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
+import { batchRateDebtMove } from "@/lib/liquity/batch-rate-move";
 import {
   collJustBefore,
   debtJustBefore,
@@ -102,16 +103,34 @@ export function liquityWaitingAtLiquidation(ctx: LiquityContext): { coll: number
   return { coll: Math.max(0, exactCollRedist(ctx)), debt: Math.max(0, exactDebtRedist(ctx)) };
 }
 
-export function liquityEventSafety(ctx: LiquityContext, previousEvent?: BaseActivityEvent): LiquityEventSafety {
+/** The collateral and debt just before the event, null where its log does not
+ *  give them. A liquidation's log states the trove's whole debt and
+ *  collateral. A batch manager's rate change logs no operation: it moves no
+ *  collateral, and the upfront fee an early change charges is worked from the
+ *  debt's move (`batchRateDebtMove`). A run of events has no one log for what
+ *  stood before it. */
+function justBefore(
+  ctx: LiquityContext,
+  previousEvent?: BaseActivityEvent,
+  currentEvent?: BaseActivityEvent,
+): { coll: number | null; debt: number | null } {
+  if (ctx.operation === "liquidate" && ctx.liquidation) return liquityBeforeAmounts(ctx);
+  if (ctx.noChangeRun) return { coll: null, debt: null };
+  const rate = ctx.troveOperation ? null : batchRateDebtMove(ctx, previousEvent, currentEvent);
+  if (rate) return { coll: exactCollAfter(ctx), debt: exactDebtAfter(ctx) - rate.upfront };
+  return { coll: collJustBefore(ctx), debt: debtJustBefore(ctx) };
+}
+
+/** `currentEvent` is the event `ctx` is of; a batch manager's rate change
+ *  needs its time. */
+export function liquityEventSafety(
+  ctx: LiquityContext,
+  previousEvent?: BaseActivityEvent,
+  currentEvent?: BaseActivityEvent,
+): LiquityEventSafety {
   const price = ctx.operation === "liquidate" && ctx.liquidation ? ctx.liquidation.price : (ctx.collateralPrice ?? 0);
   const recorded = liquityBeforeAmounts(ctx);
-  // A liquidation's log states the trove's whole debt and collateral; a run
-  // of events has no one log for what stood before it.
-  const oneLog = !ctx.noChangeRun;
-  const { coll: collBefore, debt: debtBefore } =
-    ctx.operation === "liquidate" && ctx.liquidation
-      ? recorded
-      : { coll: oneLog ? collJustBefore(ctx) : null, debt: oneLog ? debtJustBefore(ctx) : null };
+  const { coll: collBefore, debt: debtBefore } = justBefore(ctx, previousEvent, currentEvent);
   const collAfter = exactCollAfter(ctx);
   const debtAfter = exactDebtAfter(ctx);
   const mcr = branchMcr(ctx.collateralType) ?? 0;

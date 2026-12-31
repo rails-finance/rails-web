@@ -100,7 +100,9 @@ export interface LiquityL2 {
      *  event" rows. */
     accrualShown: number;
   };
-  cr: { before: number; after: number };
+  /** The collateral ratio, percent, 0 where the log gives no before, and the
+   *  collateral and debt just before the event it is worked from. */
+  cr: { before: number; after: number; beforeColl: number | null; beforeDebt: number | null };
   rate: { before: number; after: number; yearly: number; yearlyFee: number };
   accrual: LiquityAccrual;
   batchFee: BatchFeeAfter | null;
@@ -515,7 +517,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
       batched: true,
       split: true,
     };
-  const safety = stateBefore && stateAfter ? liquityEventSafety(ctx, previousEvent) : null;
+  const safety = stateBefore && stateAfter ? liquityEventSafety(ctx, previousEvent, currentEvent) : null;
   if (safety) {
     v.mcr = safety.mcr;
     if (safety.mcr > 0) v.max_ltv = 100 / safety.mcr;
@@ -969,7 +971,8 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
   const beforeColl = rebuilt.coll;
   // At this event's price (event-safety.ts), so the move is the event's; 0
   // where the event's log does not give the amounts before it.
-  const beforeCr = liquityEventSafety(ctx, previousEvent).crBefore ?? 0;
+  const before = liquityEventSafety(ctx, previousEvent, input.currentEvent);
+  const beforeCr = before.crBefore ?? 0;
   const collAfter = exactCollAfter(ctx);
   const afterUsd = price > 0 ? shownUsd(collAfter, price) : 0;
   // The cells' befores are the balances the previous event recorded, as the
@@ -1061,7 +1064,7 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
       accrualMove: false,
       accrualShown: 0,
     },
-    cr: { before: beforeCr, after: afterCr },
+    cr: { before: beforeCr, after: afterCr, beforeColl: before.collBefore, beforeDebt: before.debtBefore },
     rate: { before: stateBefore.annualInterestRate, after: rateAfter, yearly, yearlyFee },
     accrual,
     batchFee,

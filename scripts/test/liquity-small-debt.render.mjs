@@ -60,6 +60,9 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
   return {
     titles: [liquityL1Label(ctx), liquityT1Words(ctx).kind],
     copied,
+    ltvBefore: cells.cells
+      .find((c) => c.key === "ratio")
+      .value.before?.info.inputs.map((i) => [i.label, i.value, i.kind, i.note]),
     filter: [getEventActionKey(event), exportActionLabel(event)],
     words: page(words)
       .replace(/<[^>]+>/g, " ")

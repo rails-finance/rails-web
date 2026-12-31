@@ -222,8 +222,8 @@ function beforeAmounts(c) {
       coll: l.collSentToSP + l.collRedistributed + l.collSurplus + l.collGasCompensation,
     };
   const price = c.collateralPrice ?? 0;
-  // No log of the operation, no figures before it.
-  if (!op) return { price, debt: 0, coll: 0 };
+  // No one log of the operation, no figures before it.
+  if (!op || c.noChangeRun) return { price, debt: 0, coll: 0 };
   return { price, debt: debtAfter - dDebt - fee, coll: collAfter - dColl };
 }
 /** L2's lines split by source: `card`, the figures the sheet draws, matched

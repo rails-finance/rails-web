@@ -142,7 +142,7 @@ placeholders:
   cr_before_same_price:
     rounding: ratio_whole
     means: |-
-      collateral ratio just before the event, what built up since the last counted, at this event's price, percent
+      collateral ratio just before the event, with the interest, fees and redistribution since the last event, at this event's price, percent
   cr_after:
     rounding: ratio_whole
     means: |-
@@ -166,7 +166,7 @@ placeholders:
   liq_distance_before:
     rounding: fall_whole
     means: |-
-      how far the price would have to fall to liquidation just before the event, what built up since the last counted
+      how far the price would have to fall to liquidation just before the event, with the interest, fees and redistribution since the last event
   liq_distance_after:
     rounding: fall_whole
     means: |-
@@ -636,7 +636,7 @@ L2_words:
   ltv_counts_accrual: |-
     the {accrual_noun} since the last event
   ltv_counts_redist: |-
-    the debt and collateral passed from liquidated troves
+    the debt and collateral passed from liquidated Troves
   ltv_counts_and: |-
     and
   # T2's balance sheet (ui-jobs 330): the event's rows a family names, and the
