@@ -22,7 +22,10 @@ import {
   calculateInterestBetweenTransactions,
   exactDebtAfter,
   exactDebtBefore,
+  exactDebtChange,
+  exactDebtRedist,
   exactRateAfter,
+  exactUpfrontFee,
 } from "@/lib/liquity/utils/interest-calculator";
 
 export interface LiquityAccrual {
@@ -84,9 +87,9 @@ export function liquityAccrual(
     const total =
       exactDebtAfter(ctx) -
       exactDebtBefore(ctx) -
-      op.debtChangeFromOperation -
-      op.debtIncreaseFromUpfrontFee -
-      Math.max(0, op.debtIncreaseFromRedist);
+      exactDebtChange(ctx) -
+      exactUpfrontFee(ctx) -
+      Math.max(0, exactDebtRedist(ctx));
     const t = Math.abs(total) < 0.005 ? 0 : total;
     if (!batched) return { total: t, interest: t, fee: 0, batched, split: true, source: "logs" };
     const feeRate = prevCtx ? batchFeeInForce(prevCtx, ctx) : (ctx.batchUpdate?.annualManagementFee ?? null);

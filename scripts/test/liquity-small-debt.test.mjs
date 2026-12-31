@@ -37,6 +37,10 @@ test("the debt taken in from another Trove is counted once, on its row", () => {
   assert.equal(debt.total, "111");
 });
 
+test("the interest since the last event is worked out from the logs' full digits", () => {
+  assert.equal(drawn.accrued.debt.interest, "0.0072");
+});
+
 test("a move too small for a row keeps its before and after, and nothing says the side did not change", () => {
   for (const [name, says] of [
     ["repaid", /moved no collateral and repaid only 0\.003 BOLD/],
@@ -44,7 +48,11 @@ test("a move too small for a row keeps its before and after, and nothing says th
     ["out", /took out 0\.004 WETH ?\. It repaid 0\.003 BOLD/],
   ]) {
     const { debt, collateral, words } = drawn[name];
-    assert.deepEqual(debt, { rows: {}, before: "100.5", total: "100.5", untouched: "After this event" }, name);
+    assert.deepEqual(
+      debt,
+      { rows: {}, before: "100.5", total: "100.5", untouched: "After this event", interest: null },
+      name,
+    );
     assert.equal(collateral.untouched, name === "out" ? "After this event" : null, name);
     assert.match(words, says);
     assert.doesNotMatch(words, /no debt|no-change/, name);
