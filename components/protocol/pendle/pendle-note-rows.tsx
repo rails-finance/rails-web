@@ -21,7 +21,6 @@ import { boundaryProv } from "@/lib/pendle/provenance";
 import { pendleWalletHref } from "@/lib/pendle/routes";
 import type { PendleBoundary, PendleMarketTokens, PendlePosition, PendleWalletPositions } from "@/lib/pendle/types";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { printCount } from "@/lib/shared/plural";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -111,7 +110,7 @@ function NoMarketRow({ count, wallet }: { count: number; wallet: string }) {
       icon="boundary"
       isLast
       label={head}
-      marker={{ attr: "data-pendle-no-market", value: printCount(count) }}
+      marker={{ attr: "data-pendle-no-market", value: String(count) }}
       header={<span className="font-semibold text-foreground">{head}</span>}
     >
       <div className="space-y-2 px-5 pb-4 pt-3 text-sm leading-relaxed" data-pendle-no-market-body="">
