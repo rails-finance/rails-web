@@ -8,8 +8,9 @@
 //
 //   P0  MANIFEST — the block's hash equals the committed manifest's
 //       (scripts/exports/liquity-v2-ethereum.manifest.json); a string or a
-//       history that changed since the manifest was written fails here, and
-//       `pnpm exports:liquity-v2` rewrites it.
+//       past event that changed since the manifest was written fails here, and
+//       `pnpm exports:liquity-v2` rewrites it. Events added since do not:
+//       the count each block states is read as the manifest's.
 //   P1  COPY = EXPORT — the Copy for LLM block equals the export's block for
 //       the event, character for character, three things aside: the URL; the
 //       L5, which the export names and prints once at the end (that text must
@@ -45,11 +46,11 @@
 import { hostFetch } from "./lib/host.mjs";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { figuresText, isSelected, openPaneTab, paneBody, paneReadLands, rowById } from "./lib/event-pane.mjs";
+import { heldToManifest, readManifest } from "./lib/event-prose-manifest.mjs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -102,15 +103,7 @@ const DIR = resolvePath(tmp ?? process.env.EXPORTS, "ethereum");
 process.on("exit", () => tmp && rmSync(tmp, { recursive: true, force: true }));
 
 const fixtures = JSON.parse(readFileSync(FIXTURES, "utf8")).fixtures;
-const manifest = new Map(
-  JSON.parse(readFileSync(MANIFEST, "utf8")).fixtures.flatMap((f) => f.events.map((e) => [e.id, e.block])),
-);
-/** How many events each trove had when the manifest was written: an event
- *  numbered past it is new since, and the live fixture troves keep trading. */
-const manifestCount = new Map(
-  JSON.parse(readFileSync(MANIFEST, "utf8")).fixtures.map((f) => [f.troveId, f.events.length]),
-);
-const hash = (s) => createHash("sha256").update(s).digest("hex").slice(0, 16);
+const manifest = readManifest(JSON.parse(readFileSync(MANIFEST, "utf8")));
 /** Each event block printed in full, by trove and number. */
 function blocks(troveId) {
   const md = readFileSync(resolvePath(DIR, `${troveId}.md`), "utf8");
@@ -360,16 +353,9 @@ try {
 
     // P0. An event numbered past the trove's count in the manifest happened
     // after it was written: it has no hash to hold, and P1–P3 still read it.
-    const want = manifest.get(e.id);
-    if (!want && e.n > (manifestCount.get(f.troveId) ?? Infinity)) {
-      console.log(`  NOTE  ${label}: new since the manifest (${manifestCount.get(f.troveId)} events); P0 not held`);
-    } else {
-      check(
-        `${label}: the block's hash = the manifest's`,
-        want === hash(block),
-        want ? `manifest ${want}, generator ${hash(block)}; run pnpm exports:liquity-v2` : "not in the manifest",
-      );
-    }
+    const held = heldToManifest(manifest, f.troveId, e, block);
+    if (held.ok == null) console.log(`  NOTE  ${label}: ${held.detail}`);
+    else check(`${label}: the block's hash = the manifest's`, held.ok, held.detail);
 
     // P1
     // The page reads today's price live and the export its pinned one
