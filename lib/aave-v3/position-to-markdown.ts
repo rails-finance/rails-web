@@ -25,6 +25,7 @@ import {
   exportPageOverview,
   peaksNotDrawn,
   statesAmount,
+  tableRows,
   type ExportPage,
 } from "@/lib/shared/export-page";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -37,6 +38,8 @@ import type { AaveConfigLogAnswer } from "@/lib/aave-v3/config-changes";
 import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markdown-sections";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "./chain-truth-tower";
+import { V3_HEAD_WORDS } from "./event-templates";
+import { emodeRowTitle } from "./head-words";
 import { aaveV3NotCollateral } from "./collateral-split";
 import { AAVE_V3_SWAP_LABELS } from "./swap-kinds";
 import {
@@ -421,10 +424,11 @@ export function timelineTable(
   page?: ExportPage,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(page?.rows ?? events, history, { most: page?.most });
   out.push(heading);
   out.push("");
-  if (rows.length === 0) {
+  const listed = tableRows(page, rows);
+  if (listed.length === 0) {
     out.push("_No transaction history available._");
     return out;
   }
@@ -433,9 +437,16 @@ export function timelineTable(
   // (rails-ops TO-DO-ui-jobs §19).
   out.push(`| # | Date | Action | Asset | Amount |${txHead()}`);
   out.push(`|---|------|--------|-------|--------|${txRule()}`);
-  rows.forEach((e, i) => {
+  listed.forEach((e, i) => {
     if (!isAaveV3Event(e)) return;
     const d = e.context.data;
+    if (d.emodeSwitch) {
+      const label = emodeRowTitle(d.emodeSwitch, V3_HEAD_WORDS);
+      out.push(
+        `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | — | — |${txTail(e)}`,
+      );
+      return;
+    }
     const label =
       d.eventType === "transfer_in"
         ? "Transfer in"

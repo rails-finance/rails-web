@@ -3,9 +3,9 @@
 // logs (/api/chain/<explorer>/account-switches: rails-server's read, or the
 // chain's for Arbitrum and where rails-server cannot answer,
 // lib/api/aave-family-account-switches.ts). An e-mode change becomes
-// a timeline row of its own, placed among the served rows and counted by
-// nothing else on the page; the collateral set tells a closed SparkLend card
-// what backed borrowing.
+// a timeline row, placed among the served rows and counted by the list and
+// its copy alone (lib/aave-v3/export-counts.ts); the collateral set tells a
+// closed SparkLend card what backed borrowing.
 //
 // Client-safe: no RPC.
 

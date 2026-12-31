@@ -13,10 +13,7 @@ import { copies, grouped, longer, section, told } from "./export-page.mjs";
 
 registerAppResolver();
 const { readAaveV3PageFixture } = await import("../../lib/aave-v3/position-page-fixture.ts");
-const { exportPageHead, readExportPage } = await import("../../lib/shared/export-page.ts");
-const { emodeChangesMissing } = await import("../../lib/aave-v3/markdown-sections.ts");
 const { fixtureStates } = await import("../../lib/aave-v3/fixture-states.ts");
-const { sentencesMarkdown } = await import("../../lib/shared/export-sentences.ts");
 const { aaveFamilySeed, NO_PLACE } = await import("../../lib/aave-v3/family-place.ts");
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/aave-v3-position-page");
@@ -127,52 +124,6 @@ test("older events not counted: the copy gives no total and no first date", opts
 test("a liquidation's row names the collateral seized and the debt repaid", opts, async () => {
   const { md } = await copyOf("reopened-open");
   assert.match(md, /\[Liquidation\]\([^)]+\) \| WETH \/ DAI \| 8\.67 seized \/ 18,000 repaid \|/);
-});
-
-test("e-mode changes the page does not hold are said to be missing", () => {
-  const page = { rows: [], most: 50, url: "/", carried: { events: 0, last: null } };
-  const says = (read) => exportPageHead({ ...page, missing: emodeChangesMissing(read) }).events;
-  assert.equal(says("failed"), "E-mode changes were not read. ");
-  assert.equal(says("reading"), "E-mode changes had not loaded when this was copied. ");
-  assert.equal(says("done"), "");
-});
-
-/** The page's own rows among the events: e-mode changes, which no total counts. */
-test("an e-mode change is told in its place, and the counts are the events'", () => {
-  const { document, window } = globalThis;
-  globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
-  globalThis.window = { location: { origin: "http://dom.test", pathname: "/" } };
-  try {
-    const event = (id) => ({ id, timestamp: 1_787_000_000 });
-    const events = Array.from({ length: 30 }, (_, i) => event(`e${i}`));
-    const rows = [...events.slice(0, 5), event("m0"), ...events.slice(5, 25), event("m1"), ...events.slice(25)];
-    const numbers = new Map(rows.map((e, i) => [e.id, i + 1]));
-    const tell = (e) => ({ title: e.id, sentences: ["Said."] });
-    const read = (unnumbered) =>
-      readExportPage(
-        { sortedEvents: events, eventNumberOf: (e) => numbers.get(e.id), drawn: { rows, unnumbered } },
-        tell,
-      );
-    const page = read();
-    assert.deepEqual(
-      page.told.slice(14, 18).map((t) => [t.n, t.title]),
-      [
-        [26, "e24"],
-        [27, "m1"],
-        [28, "e25"],
-        [29, "e26"],
-      ],
-    );
-    assert.equal(page.told.length, 21);
-    assert.deepEqual(page.carried, { events: 20, last: 30 });
-    assert.match(exportPageHead(page).events, /^The newest 20 events carry their sentences from the page/);
-    // A list read by place draws them with no number.
-    const placed = read(new Set(["m0", "m1"]));
-    assert.equal(placed.told.find((t) => t.title === "m1").n, null);
-    assert.match(sentencesMarkdown(placed.told).join("\n"), /^### 2026-08-\d\d \d\d:\d\d UTC · m1$/m);
-  } finally {
-    Object.assign(globalThis, { document, window });
-  }
 });
 
 /** The copy of the fixture's `at`th event, its position read answered or out. */

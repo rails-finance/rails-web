@@ -97,11 +97,11 @@ import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import { aaveV3SendersText } from "@/lib/aave-v3/other-senders";
-import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { readExportPage } from "@/lib/shared/export-page";
 import { numbersOfRows } from "@/lib/shared/timeline-folder";
 import { tellAaveV3Event } from "@/lib/aave-v3/export-events";
-import { emodeChangesMissing } from "@/lib/aave-v3/markdown-sections";
+import { aaveFamilyExportCounts } from "@/lib/aave-v3/export-counts";
 import type { AaveFamilyNoteOptions } from "@/lib/aave-v3/market-notes";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
@@ -647,16 +647,14 @@ export default function AaveV3PositionDetail({
     readBefore: read.readBefore,
     unlisted: unseenDebtOf(unlisted),
   });
-  const exportPage = () =>
-    readExportPage(
-      {
-        sortedEvents: aaveEvents,
-        eventNumberOf: (e) => numbers.get(e.id) ?? 0,
-        drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
-        missing: emodeChangesMissing(read.switchesRead),
-      },
-      tell,
-    );
+  const copied = aaveFamilyExportCounts({
+    events: aaveEvents,
+    drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
+    numbers,
+    history: exportScope,
+    switchesRead: read.switchesRead,
+  });
+  const exportPage = () => readExportPage(copied.timeline, tell);
   const exports = view
     ? aaveV3Exports({
         page: exportPage,
@@ -667,7 +665,7 @@ export default function AaveV3PositionDetail({
         chain,
         captions,
         pastLine: aaveV3PastText(chain, cardView?.priceByAddress),
-        senders,
+        senders: copied.senders(senders),
         events: aaveEvents,
         notes,
         liveNotes,
@@ -681,8 +679,8 @@ export default function AaveV3PositionDetail({
           params: { wallet, market },
           totalEvents: preloadTotal,
         },
-        history: exportScope,
-        scopeNote: exportScopeNote(historyWindow, aaveEvents, "this wallet's whole history", servedFolders),
+        history: copied.history,
+        scopeNote: copied.scopeNote,
       })
     : null;
 

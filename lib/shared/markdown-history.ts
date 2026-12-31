@@ -193,6 +193,10 @@ export function markdownHistoryScope(
   };
 }
 
+/** The scope of a history the page adds rows to, whose newest row is numbered `last`. */
+export const countedTo = (history: MarkdownHistoryScope | undefined, last: number): MarkdownHistoryScope | undefined =>
+  history?.totalEvents == null ? history : { ...history, totalEvents: Math.max(history.totalEvents, last) };
+
 /** The menu's footnote: what each export carries when the page drew a window.
  *  The position figures and the CSV are whole-history; the Markdown's event
  *  table is a bounded tail. `figuresCover` names the subject in the page's own
@@ -205,22 +209,31 @@ export function exportScopeNote(
   /** The rows are a stretch of the history round one event. */
   round = false,
 ): string | undefined {
-  const scope = markdownHistoryScope(window, events, folders);
+  return scopeNote(markdownHistoryScope(window, events, folders), events.length, figuresCover, round);
+}
+
+/** The same from the scope the copy is given, and how many rows the page holds outside groups. */
+export function scopeNote(
+  scope: MarkdownHistoryScope | undefined,
+  held: number,
+  figuresCover: string,
+  round = false,
+): string | undefined {
   if (!scope) return undefined;
   // The rows the snapshot WILL list, not the bound it lists up to. The two part
   // company on a grouped page, where the members are not in `events`: on
   // SparkLend `0xb137…ece5` every event is inside a folder, so the bound is 50
   // and the snapshot lists none of them.
-  const listed = Math.min(MARKDOWN_EVENT_ROWS, events.length).toLocaleString("en-US");
+  const listed = Math.min(MARKDOWN_EVENT_ROWS, held).toLocaleString("en-US");
   if (round)
     return (
-      `The figures cover the ${events.length.toLocaleString("en-US")} events this page holds round its event. ` +
+      `The figures cover the ${held.toLocaleString("en-US")} events this page holds round its event. ` +
       `The Markdown snapshot lists the most recent ${listed} of them; the CSV holds every event.`
     );
   if (scope.totalEvents == null) {
     return (
       `The summary of everything before this page's window did not load, so the figures cover only the ` +
-      `${events.length.toLocaleString("en-US")} events in view. The Markdown snapshot lists the most recent ` +
+      `${held.toLocaleString("en-US")} events in view. The Markdown snapshot lists the most recent ` +
       `${listed}; the CSV holds every event.`
     );
   }

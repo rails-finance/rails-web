@@ -36,8 +36,11 @@ import {
   exportPageOverview,
   peaksNotDrawn,
   statesAmount,
+  tableRows,
   type ExportPage,
 } from "@/lib/shared/export-page";
+import { emodeRowTitle } from "@/lib/aave-v3/head-words";
+import { SPARK_HEAD_WORDS } from "./event-templates";
 import { sparkLiquidationRead, type SparkCardCaptions } from "./economics";
 import {
   markdownFirstTimestamp,
@@ -399,18 +402,26 @@ function timelineTable(
   page: ExportPage | undefined,
 ): string[] {
   const out: string[] = [];
-  const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { most: page?.most });
+  const { rows, heading, firstIndex } = markdownTimelineSlice(page?.rows ?? events, history, { most: page?.most });
   out.push(heading);
   out.push("");
-  if (rows.length === 0) {
+  const listed = tableRows(page, rows);
+  if (listed.length === 0) {
     out.push("_No transaction history available._");
     return out;
   }
   out.push(`| # | Date | Action | Asset | Amount | Supply after | Debt after |${txHead()}`);
   out.push(`|---|------|--------|-------|--------|--------------|------------|${txRule()}`);
-  rows.forEach((e, i) => {
+  listed.forEach((e, i) => {
     if (!isSparkEvent(e)) return;
     const d = e.context.data;
+    if (d.emodeSwitch) {
+      const label = emodeRowTitle(d.emodeSwitch, SPARK_HEAD_WORDS);
+      out.push(
+        `| ${eventNumber(page, e, firstIndex + i)} | ${fmtUtc(e.timestamp)} | ${actionCell(e, label)} | — | — | — | — |${txTail(e)}`,
+      );
+      return;
+    }
     const label =
       d.eventType === "transfer_in"
         ? "Transfer in"

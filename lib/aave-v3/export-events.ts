@@ -13,7 +13,7 @@ import type { AaveV3Neighbours, AaveV3TimelineEvent } from "@/lib/aave-v3/event-
 import { aaveV3EventProse, aaveV3ExplanationRuns } from "@/lib/aave-v3/event-prose";
 import { v3StateRead } from "@/lib/aave-v3/event-state";
 import { V3_HEAD_WORDS } from "@/lib/aave-v3/event-templates";
-import { aaveFamilyEmodeWords } from "@/lib/aave-v3/head-words";
+import { emodeRowTitle } from "@/lib/aave-v3/head-words";
 import { isLiquidationFee } from "@/lib/aave-v3/liquidation-fee";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { TellEvent } from "@/lib/shared/export-page";
@@ -38,10 +38,9 @@ export const tellAaveV3Event =
     const shared = sharedBlocks.has(block);
     const change = e.context.data.emodeSwitch;
     if (change) {
-      const { kind, category } = aaveFamilyEmodeWords(change.toId, change.toLabel, V3_HEAD_WORDS);
       const data = shared ? undefined : heldAaveV3PositionState({ wallet, market: `chain:${market}`, block, txHash });
       return {
-        title: category ? `${kind} ${V3_HEAD_WORDS.sep} ${category}` : kind,
+        title: emodeRowTitle(change, V3_HEAD_WORDS),
         sentences: emodeSwitchSentences(change, aaveFamilyTerms("aave-v3").emode, data && emodeSwitchHealth(data)),
         notLoaded: !shared && !data,
       };

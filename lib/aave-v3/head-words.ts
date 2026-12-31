@@ -130,3 +130,9 @@ export function aaveFamilyEmodeWords(
   if (toId === 0) return { kind: w.emodeOff, category: null };
   return { kind: w.emode, category: toLabel ?? `${w.emodeCategory} ${toId}` };
 }
+
+/** An e-mode change's words on one line, as its row says them. */
+export const emodeRowTitle = (change: { toId: number; toLabel: string | null }, w: AaveFamilyHeadTable): string => {
+  const { kind, category } = aaveFamilyEmodeWords(change.toId, change.toLabel, w);
+  return category ? `${kind} ${w.sep} ${category}` : kind;
+};

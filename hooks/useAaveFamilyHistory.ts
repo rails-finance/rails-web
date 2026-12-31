@@ -85,7 +85,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   const seedIds = useMemo(() => new Set(seedEvents.map((e) => e.id)), [seedEvents]);
   // The account's e-mode changes and the reserves it ever turned on as
   // collateral, from the Pool's logs (the index serves neither). Each e-mode
-  // change is a timeline row; nothing else on the page counts it.
+  // change is a timeline row, counted by the list and its copy alone.
   const [switches, setSwitches] = useState<AaveFamilyAccountSwitches | null>(null);
   const [switchesRead, setSwitchesRead] = useState<"reading" | "failed" | "done">("reading");
   const [switchesTry, setSwitchesTry] = useState(0);

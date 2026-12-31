@@ -8,7 +8,7 @@ import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { heldAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import { aaveFamilyTerms } from "@/lib/aave-family/terms";
 import type { AaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
-import { aaveFamilyEmodeWords } from "@/lib/aave-v3/head-words";
+import { emodeRowTitle } from "@/lib/aave-v3/head-words";
 import type { TellEvent } from "@/lib/shared/export-page";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
@@ -36,10 +36,9 @@ export const tellSparkEvent =
     const shared = sharedBlocks.has(block);
     const change = ctx.emodeSwitch;
     if (change) {
-      const { kind, category } = aaveFamilyEmodeWords(change.toId, change.toLabel, SPARK_HEAD_WORDS);
       const data = shared ? undefined : heldAaveV3PositionState({ wallet, market: "spark", block, txHash });
       return {
-        title: category ? `${kind} ${SPARK_HEAD_WORDS.sep} ${category}` : kind,
+        title: emodeRowTitle(change, SPARK_HEAD_WORDS),
         sentences: emodeSwitchSentences(change, aaveFamilyTerms("spark").emode, data && emodeSwitchHealth(data)),
         notLoaded: !shared && !data,
       };

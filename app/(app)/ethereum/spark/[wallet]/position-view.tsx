@@ -96,8 +96,8 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { sparkTrail } from "@/components/protocol/spark/spark-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
-import { emodeChangesMissing } from "@/lib/aave-v3/markdown-sections";
-import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+import { aaveFamilyExportCounts } from "@/lib/aave-v3/export-counts";
+import { markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { readExportPage } from "@/lib/shared/export-page";
 import { numbersOfRows } from "@/lib/shared/timeline-folder";
 import { tellSparkEvent } from "@/lib/spark/export-events";
@@ -579,16 +579,14 @@ export default function SparkPositionDetail({
     readBefore: read.readBefore,
     unlisted: unseenDebtOf(unlisted),
   });
-  const exportPage = () =>
-    readExportPage(
-      {
-        sortedEvents: sparkEvents,
-        eventNumberOf: (e) => numbers.get(e.id) ?? 0,
-        drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
-        missing: emodeChangesMissing(read.switchesRead),
-      },
-      tell,
-    );
+  const copied = aaveFamilyExportCounts({
+    events: sparkEvents,
+    drawn: { rows: timelineEvents, unnumbered: list?.placed.extras },
+    numbers,
+    history: markdownHistoryScope(historyWindow, sparkEvents, servedFolders),
+    switchesRead: read.switchesRead,
+  });
+  const exportPage = () => readExportPage(copied.timeline, tell);
   const exports = view
     ? sparkExports({
         page: exportPage,
@@ -610,8 +608,8 @@ export default function SparkPositionDetail({
           params: { wallet },
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
-        history: markdownHistoryScope(historyWindow, sparkEvents, servedFolders),
-        scopeNote: exportScopeNote(historyWindow, sparkEvents, "this wallet's whole history", servedFolders),
+        history: copied.history,
+        scopeNote: copied.scopeNote,
       })
     : null;
 

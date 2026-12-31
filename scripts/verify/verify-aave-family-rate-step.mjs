@@ -410,7 +410,17 @@ async function loadPage(p) {
   const rates = indexRates(requests, answer.json);
   const overlayQs = p.proto === "aave-v3" ? `wallet=${p.wallet}&market=${p.market}` : `wallet=${p.wallet}`;
   const overlay = await api(`/api/chain/${p.proto}/position?${overlayQs}`).catch(() => ({ reserves: [] }));
-  return { events, touches, requests, rates, overlay, rows: events.length };
+  return { events, touches, requests, rates, overlay, rows: events.length, cutoff: timeline.cutoffBlock ?? null };
+}
+
+/** The account's e-mode changes the page numbers among its events: those from
+ *  the block its rows begin at, read from the route the page reads them from. */
+async function emodeChanges(p, cutoff) {
+  const qs = p.proto === "aave-v3" ? `wallet=${p.wallet}&market=${p.market}` : `wallet=${p.wallet}`;
+  const { emode } = await api(`/api/chain/${p.proto}/account-switches?${qs}`);
+  return emode
+    .filter((x) => cutoff == null || x.blockNumber >= cutoff)
+    .map((x) => ({ blockNumber: x.blockNumber, id: `emode:${x.txHash.toLowerCase()}:${x.logIndex}` }));
 }
 
 // ── The page ───────────────────────────────────────────────────────────────
@@ -993,14 +1003,22 @@ for (const p of PAGES) {
   // under 40 KB, as few as 20 (lib/aave-copy.mjs); its heading says how many.
   // What a note must not do is add a row.
   const copy = readAaveCopy(md);
+  const emode = await emodeChanges(whale, data.cutoff);
+  const counted = data.rows + emode.length;
   check(
     `8. the export states "Market notes: ${total}" and adds no row to the event table`,
     copy.notes === total &&
-      copy.events === data.rows &&
-      copySizes(data.rows).includes(copy.listed) &&
+      copy.events === counted &&
+      copySizes(counted).includes(copy.listed) &&
       copy.rows.length === copy.listed &&
-      copy.rows.every((n, i) => n === data.rows - copy.listed + 1 + i),
-    `${copy.rows.length} table row(s), ${copy.rows[0]} to ${copy.rows.at(-1)}; the heading says ${copy.listed} of ${copy.events}, the route ${data.rows}; ${md.match(/\*\*Market notes:\*\*[^\n]*/)?.[0] ?? "no line"}`,
+      copy.rows.every((n, i) => n === counted - copy.listed + 1 + i),
+    `${copy.rows.length} table row(s), ${copy.rows[0]} to ${copy.rows.at(-1)}; the heading says ${copy.listed} of ${copy.events}, the routes ${data.rows} events and ${emode.length} e-mode changes; ${md.match(/\*\*Market notes:\*\*[^\n]*/)?.[0] ?? "no line"}`,
+  );
+  const said = (await countLine(page).textContent())?.trim() ?? "";
+  check(
+    "8e. the export's heading counts what the page's count line does",
+    copy.events != null && Number(/([\d,]+) events?/.exec(said)?.[1].replace(/,/g, "")) === copy.events,
+    `the page says "${said}", the heading ${copy.events}`,
   );
   // The section lists the newest few of many notes, and says so.
   check(
@@ -1033,7 +1051,10 @@ for (const p of PAGES) {
   // anchor rule is the shared one, restated: the first displayed event in
   // ascending order at or past the note's `to` block.
   const asc = [...data.events].sort((a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id));
-  const slice = new Set((copy.listed ? asc.slice(-copy.listed) : []).map((e) => e.id));
+  const inTable = [...asc, ...emode].sort(
+    (a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id),
+  );
+  const slice = new Set((copy.listed ? inTable.slice(-copy.listed) : []).map((e) => e.id));
   const wantAnnotations = exp.historical.filter((n) => {
     const anchor = asc.find((e) => e.blockNumber >= n.to);
     return anchor != null && slice.has(anchor.id);

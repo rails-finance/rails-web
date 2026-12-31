@@ -25,8 +25,9 @@ export interface HeldTimeline {
   sortedEvents: BaseActivityEvent[];
   /** 0 for an event it has no number for. */
   eventNumberOf: (e: BaseActivityEvent) => number;
-  /** The events with the rows the page adds among them, which no count takes
-   *  in (an account's e-mode changes), and those it draws without a number. */
+  /** The events with the rows the page adds among them (an account's e-mode
+   *  changes), which its numbers and counts take in, and those it draws
+   *  without a number, which they do not. */
   drawn?: { rows: BaseActivityEvent[]; unnumbered?: ReadonlySet<string> };
   /** What the page says of rows it adds and does not hold. */
   missing?: string | null;
@@ -44,12 +45,14 @@ export interface ExportPage extends DrawnOverview {
   url: string;
   /** The key of each note a marked word opens, the events' after the overview's. */
   notes: string[];
-  /** The timeline's events, oldest first. */
+  /** The rows the timeline numbers, oldest first. */
   rows: BaseActivityEvent[];
+  /** Those with the ones it draws without a number among them, where it has any. */
+  drawn?: BaseActivityEvent[];
   numberOf: (e: BaseActivityEvent) => number;
   /** The newest events in the page's sentences. */
   told: ExportedEvent[];
-  /** How many of its events `told` carries, and the newest one's number among
+  /** How many of its `rows` `told` carries, and the newest one's number among
    *  them alone; null where they do not follow on from one another. */
   carried: { events: number; last: number | null };
   /** A sentence for rows the page adds and does not hold. */
@@ -66,6 +69,25 @@ export type TellEvent = (
   legs?: readonly BaseActivityEvent[],
 ) => Omit<ExportedEvent, "n" | "timestamp"> | null;
 
+/** The rows a timeline numbers: its events, and those it adds that have a number. */
+export function numberedRows({ sortedEvents, eventNumberOf, drawn }: HeldTimeline): BaseActivityEvent[] {
+  if (!drawn) return sortedEvents;
+  const own = new Set(sortedEvents.map((e) => e.id));
+  return drawn.rows.filter((e) => own.has(e.id) || (!drawn.unnumbered?.has(e.id) && eventNumberOf(e) > 0));
+}
+
+/** `drawn` from the first of `newest` on, or all of it where `newest` is all of `rows`. */
+const rowsFrom = (
+  drawn: BaseActivityEvent[],
+  rows: readonly BaseActivityEvent[],
+  newest: readonly BaseActivityEvent[],
+): BaseActivityEvent[] =>
+  rows.length > newest.length ? drawn.slice(drawn.findIndex((e) => e.id === newest[0].id)) : drawn;
+
+/** The rows a table lists for `newest`, the newest of the page's: with the ones it draws without a number among them. */
+export const tableRows = (page: ExportPage | undefined, newest: BaseActivityEvent[]): BaseActivityEvent[] =>
+  page?.drawn ? rowsFrom(page.drawn, page.rows, newest) : newest;
+
 const firstView = () => document.querySelector("[data-first-view-stack]");
 
 /** The page's overview and what is under it, read at the press. */
@@ -78,39 +100,30 @@ export function readExportPage(tl: HeldTimeline, tell: TellEvent): ExportPage {
   const drawn = firstView();
   const { origin, pathname } = window.location;
   const notes = new Set(overviewNotes(drawn));
-  const newest = tl.sortedEvents.slice(-EXPORT_SENTENCE_EVENTS);
-  const events = new Set(newest.map((e) => e.id));
-  const own = new Set(tl.sortedEvents.map((e) => e.id));
-  const added = (e: BaseActivityEvent) => !own.has(e.id) && !tl.drawn?.unnumbered?.has(e.id);
-  const numbers: number[] = [];
-  const counted: number[] = [];
-  const rows = tl.drawn?.rows ?? newest;
-  const from = tl.sortedEvents.length > newest.length ? rows.findIndex((e) => e.id === newest[0].id) : 0;
-  const told = rows.slice(from).map((e): ExportedEvent => {
+  const drawnRows = tl.drawn?.rows ?? tl.sortedEvents;
+  const numbered = new Set(numberedRows(tl).map((e) => e.id));
+  const bare = (e: BaseActivityEvent) => !numbered.has(e.id);
+  const rows = drawnRows.filter((e) => !bare(e));
+  const newest = rows.slice(-EXPORT_SENTENCE_EVENTS);
+  const numbers = newest.map(tl.eventNumberOf);
+  const told = rowsFrom(drawnRows, rows, newest).map((e): ExportedEvent => {
     const said = tell(e, notes) ?? { title: e.actionLabel, sentences: null };
     const n = tl.eventNumberOf(e);
-    if (events.has(e.id)) counted.push(n);
-    if (events.has(e.id) || added(e)) numbers.push(n);
     // Its card says this in place of sentences that state amounts.
     const unread = e.decimalsUnread?.length ? { sentences: [explanationNotLoaded(e.decimalsUnread)] } : null;
-    return { n: tl.drawn?.unnumbered?.has(e.id) || n === 0 ? null : n, timestamp: e.timestamp, ...said, ...unread };
+    return { n: bare(e) || n === 0 ? null : n, timestamp: e.timestamp, ...said, ...unread };
   });
-  const before = rows
-    .slice(
-      0,
-      rows.findIndex((e) => e.id === newest[newest.length - 1]?.id),
-    )
-    .filter(added);
-  const together = counted.length > 0 && numbers.every((n, i) => n === numbers[0] + i);
-  const last = together ? counted[counted.length - 1] - before.length : null;
+  const together = numbers.length > 0 && numbers.every((n, i) => n === numbers[0] + i);
+  const last = together ? numbers[numbers.length - 1] : null;
   return {
     url: `${origin}${pathname}`,
     ...readOverview(drawn),
     notes: [...notes],
-    rows: tl.sortedEvents,
-    numberOf: tl.eventNumberOf,
+    rows,
+    ...(rows.length < drawnRows.length ? { drawn: drawnRows } : {}),
+    numberOf: (e) => (bare(e) ? 0 : tl.eventNumberOf(e)),
     told,
-    carried: { events: counted.length, last },
+    carried: { events: newest.length, last },
     missing: tl.missing ?? null,
     most: MARKDOWN_EVENT_ROWS,
   };

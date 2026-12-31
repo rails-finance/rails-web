@@ -82,10 +82,17 @@ export function protocolChangesSection(
   return out;
 }
 
-/** What the copy says of e-mode changes the page does not hold. */
-export const emodeChangesMissing = (read: "reading" | "failed" | "done"): string | null =>
-  read === "failed"
-    ? "E-mode changes were not read."
-    : read === "reading"
-      ? "E-mode changes had not loaded when this was copied."
-      : null;
+/** What the copy says of the account's e-mode changes: that the page does not
+ *  hold them, or whether its counts take them in. The timeline numbers them
+ *  among the events, but not on a list read by place. */
+export const emodeChangesNote = (
+  read: "reading" | "failed" | "done",
+  { any, numbered }: { any: boolean; numbered: boolean },
+): string | null => {
+  if (read === "failed") return "E-mode changes were not read.";
+  if (read === "reading") return "E-mode changes had not loaded when this was copied.";
+  if (!any) return null;
+  return numbered
+    ? "E-mode changes are counted among the events; the CSV leaves them out."
+    : "E-mode changes are listed without a number and not counted; the CSV leaves them out.";
+};
