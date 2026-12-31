@@ -104,6 +104,7 @@ import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import {
   FORK_RATE_PILL_EVENTS,
   forkDebtMove,
+  forkDebtMoved,
   forkDebtMoveExact,
   forkDebtMoveOps,
   forkCollMove,
@@ -675,7 +676,7 @@ function eventSlots(
     case "adjustTrove": {
       const collMoved = Math.abs(collDelta) > COLL_EPS;
       // Where the figure is the operation's, any move is said; a net change is only said past the interest in it.
-      const debtMoved = Math.abs(debtMove) > (forkDebtMove(ctx).fromOperation ? 0 : DEBT_EPS);
+      const debtMoved = forkDebtMoved(ctx);
       const collPhrase = collMoved ? (
         collDelta > 0 ? (
           <>added {collDeltaFig()} of collateral</>

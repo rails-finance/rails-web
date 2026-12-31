@@ -17,7 +17,13 @@
 // forensics stand under the grid as notes.
 
 import type { ReactNode } from "react";
-import { forkDebtMove, FORK_DEBT_DUST_FLOAT, forkCollMove, forkRedistArrival } from "@/lib/shared/liquity-fork-ops";
+import {
+  forkDebtMove,
+  forkDebtMoved,
+  FORK_DEBT_DUST_FLOAT,
+  forkCollMove,
+  forkRedistArrival,
+} from "@/lib/shared/liquity-fork-ops";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { eventGas, type EventCardPrice } from "@/components/shared/event-price-row";
@@ -138,7 +144,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   const collDelta = forkCollMove(ctx);
   // The debt the act moved (TroveOperation).
   const debtDelta = forkDebtMove(ctx).value;
-  const debtMoved = isNoChange ? debtDelta !== 0 : Math.abs(debtDelta) >= FORK_DEBT_DUST_FLOAT;
+  const debtMoved = isNoChange ? forkDebtMoved(ctx) : Math.abs(debtDelta) >= FORK_DEBT_DUST_FLOAT;
 
   const coords = forkEventCoords(event);
 

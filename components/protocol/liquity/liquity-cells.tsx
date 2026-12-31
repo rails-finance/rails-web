@@ -32,6 +32,7 @@ import {
   exactDebtChange,
   exactDebtRedist,
 } from "@/lib/liquity/utils/interest-calculator";
+import { REDIST_FLOOR } from "@/lib/liquity/trove-ops";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
 import { L1_WORDS, L2_WORDS, troveWords } from "@/lib/liquity/event-templates";
 import { LinkedAddress } from "@/components/shared/linked-address";
@@ -1143,11 +1144,13 @@ export function useLiquityCells({
     // A move too small for a row, one event's or a group's: the total says the
     // side is unchanged only where it is.
     const run = ctx.noChangeRun;
-    const collUntouched = (run ? run.collNet !== 0 : exactCollChange(ctx) !== 0 || exactCollRedist(ctx) !== 0)
+    const collUntouched = (run ? run.collNet !== 0 : exactCollChange(ctx) !== 0 || exactCollRedist(ctx) > REDIST_FLOOR)
       ? SHEET_WORDS.after
       : undefined;
     const debtUntouched = (
-      run ? run.totalDebtChange !== 0 : exactDebtChange(ctx) !== 0 || exactDebtRedist(ctx) !== 0 || upfrontFee !== 0
+      run
+        ? run.totalDebtChange !== 0
+        : exactDebtChange(ctx) !== 0 || exactDebtRedist(ctx) > REDIST_FLOOR || upfrontFee !== 0
     )
       ? SHEET_WORDS.after
       : undefined;

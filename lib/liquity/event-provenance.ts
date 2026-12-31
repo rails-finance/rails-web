@@ -25,6 +25,7 @@ import {
   exactDebtBefore,
   exactDebtRedist,
 } from "@/lib/liquity/utils/interest-calculator";
+import { REDIST_FLOOR } from "@/lib/liquity/trove-ops";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
 
@@ -401,7 +402,7 @@ export function liquityRedistOnAdjust(ctx: LiquityContext): { debt: number; coll
   if (ctx.operation !== "adjustTrove" || !op) return null;
   const debt = Math.max(0, exactDebtRedist(ctx));
   const coll = Math.max(0, exactCollRedist(ctx));
-  return debt > 0 || coll > 1e-9 ? { debt, coll } : null;
+  return debt > REDIST_FLOOR || coll > REDIST_FLOOR ? { debt, coll } : null;
 }
 
 /** The receipt for one leg of a redistribution an adjust applied. */

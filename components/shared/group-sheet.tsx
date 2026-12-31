@@ -186,7 +186,7 @@ const amountOf = (r: SheetRow): number => Number(decimalOf(r.amount, r.move)?.v 
 
 /** The places a member's printed amount asks of its group's sum. An amount under
  *  0.01 asks for three at most, or the four that give a sum under 0.1 three
- *  significant digits; its further digits are its own. */
+ *  significant digits. */
 function placesAsked(text: string, size: number): number {
   const shown = Math.abs(parseSheetNumber(text) ?? 0);
   return shown !== 0 && shown < 0.01 ? Math.min(size < 0.1 ? 4 : 3, placesOf(text)) : placesOf(text);

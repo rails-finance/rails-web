@@ -482,7 +482,7 @@ export function buildAsymmetryTimeline(
     // this transform can see. The filter's word (actionLabel in
     // lib/shared/event-filter-helpers.ts, Liquity V2's words) is the fallback.
     const actionLabel = isNoChange
-      ? debtMove === ZERO
+      ? debtMove === ZERO || !r.debt_change_from_operation
         ? "No change"
         : "Small adjustment"
       : kind === "adjustTrove"

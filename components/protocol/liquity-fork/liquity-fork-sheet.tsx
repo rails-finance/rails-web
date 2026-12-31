@@ -35,6 +35,7 @@ import {
   forkCollMove,
   forkCollMoveExact,
   forkDebtMove,
+  forkDebtMoved,
   forkDebtMoveExact,
   forkCollMoveOps,
   forkDebtMoveOps,
@@ -593,7 +594,7 @@ export function liquityForkSheet({
       },
       totalTip: TIP.debtTotal,
       // A move too small for a row: the side did change.
-      untouched: opDebt !== 0 || upfrontFee !== 0 || redistDebt !== 0 ? SHEET_WORDS.after : undefined,
+      untouched: forkDebtMoved(ctx) || upfrontFee !== 0 || redistDebt !== 0 ? SHEET_WORDS.after : undefined,
     };
 
     // ── The gas compensation escrow ──

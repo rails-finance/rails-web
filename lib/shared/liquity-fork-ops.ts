@@ -63,6 +63,13 @@ export function forkDebtMove(ctx: { debtDelta: string; operation?: { debtFromOpe
  *  float twin of FORK_DEBT_DUST. */
 export const FORK_DEBT_DUST_FLOAT = 0.01;
 
+/** Whether the act moved debt: any amount the operation log states, and past
+ *  the display floor where the net change stands in, which holds interest. */
+export function forkDebtMoved(ctx: { debtDelta: string; operation?: { debtFromOperation: string } }): boolean {
+  const { value, fromOperation } = forkDebtMove(ctx);
+  return fromOperation ? value !== 0 : Math.abs(value) >= FORK_DEBT_DUST_FLOAT;
+}
+
 /** The collateral THIS event's act moved: the net change less the collateral
  *  a liquidated neighbour's redistribution added on the same touch
  *  (TroveOperation `_collIncreaseFromRedist`). Collateral earns no interest,

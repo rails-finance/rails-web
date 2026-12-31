@@ -31,7 +31,7 @@ test("a sheet states the debt left and the debt taken in at three significant di
   assert.match(words, /0\.0072 BOLD/);
 });
 
-test("the debt taken in from another Trove is counted once, on its own row", () => {
+test("the debt taken in from another Trove is counted once, on its row", () => {
   const { debt } = drawn.took_in;
   assert.deepEqual(debt.rows, { redistribution: "10.5" });
   assert.equal(debt.total, "111");
@@ -62,12 +62,32 @@ test("a single adjustment is No change only where the balances match", () => {
   assert.deepEqual(drawn.none.titles, ["No change", "No change"]);
   assert.deepEqual(drawn.none.filter, ["adjustTrove_noChange", "No change"]);
   // A liquidation elsewhere added to its debt.
-  assert.deepEqual(drawn.joined.titles, ["Adjust", "Adjusted trove"]);
+  for (const name of ["joined", "joined_both"]) {
+    assert.deepEqual(drawn[name].titles, ["Adjust", "Adjusted trove"], name);
+    assert.equal(drawn[name].copied, "Adjust", name);
+  }
+  // One wei taken in is under the floor both sides share.
+  assert.deepEqual(drawn.wei.titles, ["No change", "No change"]);
+  // The copied header names one small adjustment as its row does.
+  assert.equal(drawn.repaid.copied, "Small adjustment");
+  assert.equal(drawn.none.copied, "No change");
   // The automated manager is named where nothing but interest could be repaid.
   assert.deepEqual(
     Object.keys(drawn).filter((k) => /automated manager/.test(drawn[k].words)),
-    ["repaid", "none"],
+    ["repaid", "none", "joined_small", "wei"],
   );
+});
+
+test("an adjustment that moved nothing says what the trove took in from a liquidation", () => {
+  const passed = /Liquidations on the WETH branch had passed this trove 0\.1 BOLD of debt/;
+  for (const name of ["joined", "joined_both"]) {
+    assert.match(drawn[name].words, /moved no collateral and no debt\./, name);
+    assert.match(drawn[name].words, passed, name);
+  }
+  assert.match(drawn.joined_both.words, /of debt and 0\.0200 WETH of collateral/);
+  assert.match(drawn.joined_small.words, /repaid only 0\.003 BOLD/);
+  assert.match(drawn.joined_small.words, passed);
+  assert.doesNotMatch(drawn.none.words + drawn.wei.words, /Liquidations on/);
 });
 
 test("the cards' formats print 0 for zero alone", () => {

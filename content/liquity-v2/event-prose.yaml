@@ -1600,6 +1600,33 @@ templates:
       happened: [nochange.run, nochange.run_same, nochange.none, nochange.bot]
       leaves: [nochange.capped_run, nochange.capped, same_block]
 
+  - id: liquity2.adjust.took_in
+    title: |-
+      Adjust
+    when: |-
+      adjustTrove that moved neither side, on a trove that took in debt or collateral from another trove's liquidation
+    L5: adjust
+    variants:
+      default: |-
+        always
+    L1:
+      - - figure: label
+    sentences:
+      took_in.none:
+        when: |-
+          always
+        text: |-
+          This adjustment moved no collateral and no debt.
+    order:
+      - took_in.none
+      - redist.debt
+      - redist.coll
+      - redist.both
+      - same_block
+    groups:
+      happened: [took_in.none, same_block]
+      adds_up: [redist.debt, redist.coll, redist.both]
+
   - id: liquity2.adjust.small
     title: |-
       Small adjustments
@@ -1707,6 +1734,9 @@ templates:
       - small.borrowed
       - small.capped
       - small.bot
+      - redist.debt
+      - redist.coll
+      - redist.both
       - same_block
     groups:
       happened:
@@ -1726,11 +1756,12 @@ templates:
           small.repaid,
           small.borrowed,
         ]
+      adds_up: [redist.debt, redist.coll, redist.both]
       leaves: [small.capped, same_block]
     alternates:
       - [small.one, small.run, small.dust, small.drew, small.took_out, small.put_in]
-      - [small.coll_out, small.coll_in, small.unknown, small.repaid_too, small.drew_too]
-      - [small.repaid, small.borrowed, small.bot]
+      - [small.coll_out, small.coll_in, small.unknown, small.repaid_too, small.drew_too, small.bot]
+      - [small.repaid, small.borrowed, redist.debt, redist.coll, redist.both]
 
   - id: liquity2.adjust.rate
     title: |-

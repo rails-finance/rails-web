@@ -8,7 +8,13 @@
 import { surplusWord } from "@/lib/shared/liquity-coll-surplus-claim";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
 import { getForkBatchManagerName } from "@/lib/shared/fork-batch-managers";
-import { FORK_DEBT_DUST_FLOAT, forkCollMove, forkDebtMove, forkRedistArrival } from "@/lib/shared/liquity-fork-ops";
+import {
+  FORK_DEBT_DUST_FLOAT,
+  forkCollMove,
+  forkDebtMove,
+  forkDebtMoved,
+  forkRedistArrival,
+} from "@/lib/shared/liquity-fork-ops";
 import type { AsymmetryContext, BasedollarContext, EbisuContext } from "@/lib/shared/types/event-shape";
 
 type ForkContext = EbisuContext | AsymmetryContext | BasedollarContext;
@@ -50,7 +56,7 @@ function adjustLegs(ctx: ForkContext): string | null {
  *  balances stayed as they were. `adjusted`: the word where a liquidation
  *  elsewhere brought debt or collateral in. */
 export function forkQuietAdjust(ctx: ForkContext, adjusted: string): string {
-  if (forkDebtMove(ctx).value !== 0) return L1_WORDS.small_adjust;
+  if (forkDebtMoved(ctx)) return L1_WORDS.small_adjust;
   return forkRedistArrival(ctx) ? adjusted : L1_WORDS.no_change;
 }
 

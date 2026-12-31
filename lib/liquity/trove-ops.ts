@@ -11,6 +11,10 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
  *  deltas below this render as "no movement". */
 export const TROVE_DELTA_EPSILON = 0.01;
 
+/** Debt or collateral taken in from another trove's liquidation counts above
+ *  this, the floor both sides share. */
+export const REDIST_FLOOR = 1e-9;
+
 /** Liquity V2's minimum trove debt. A repayment can never take debt below it
  *  (short of closing the trove), so automated repay attempts against a trove
  *  already at the floor clamp to the accrued-interest dust — the cause of the
@@ -40,5 +44,8 @@ export function isNoChangeAdjust(ctx: LiquityContext): boolean {
   if (ctx.operation !== "adjustTrove" || !ctx.troveOperation) return false;
   // A run the api served as one row, where its balances did not change.
   if (ctx.noChangeRun) return runMoves(ctx) === "none";
-  return [exactCollChange, exactDebtChange, exactCollRedist, exactDebtRedist].every((read) => read(ctx) === 0);
+  return (
+    [exactCollChange, exactDebtChange].every((read) => read(ctx) === 0) &&
+    [exactCollRedist, exactDebtRedist].every((read) => read(ctx) <= REDIST_FLOOR)
+  );
 }

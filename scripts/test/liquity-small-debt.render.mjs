@@ -47,9 +47,11 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
   const previousEvent = first ? undefined : saidBefore;
   let cells;
   let words;
+  let copied;
   const Probe = () => {
     const prose = useLiquityEventProse(event, previousEvent, undefined);
     cells = useLiquityCells({ ctx, txHash: event.txHash, blockNumber: event.blockNumber, prose, previousEvent });
+    copied = prose.title;
     words = prose.L4.map((s, i) => h(ProseSentenceText, { key: i, s, ctx, coords: {}, eventId: event.id }));
     return null;
   };
@@ -57,6 +59,7 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
   page(h(Probe));
   return {
     titles: [liquityL1Label(ctx), liquityT1Words(ctx).kind],
+    copied,
     filter: [getEventActionKey(event), exportActionLabel(event)],
     words: page(words)
       .replace(/<[^>]+>/g, " ")
@@ -88,5 +91,16 @@ console.log(
     out: draw({ debtAfter: "100497000000000000000", debt: "-3000000000000000", coll: "-4000000000000000" }),
     none: draw({ debtAfter: "100500000000000000000" }),
     joined: draw({ debtAfter: "100600000000000000000", redistDebt: "100000000000000000" }),
+    joined_both: draw({
+      debtAfter: "100600000000000000000",
+      redistDebt: "100000000000000000",
+      redistColl: "20000000000000000",
+    }),
+    joined_small: draw({
+      debtAfter: "100597000000000000000",
+      debt: "-3000000000000000",
+      redistDebt: "100000000000000000",
+    }),
+    wei: draw({ debtAfter: "100500000000000000001", redistDebt: "1" }),
   }),
 );
