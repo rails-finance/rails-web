@@ -1131,14 +1131,16 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
     }
     lines.push(debtLine);
 
-    // LTV, the inverse of the collateral ratio the state carries.
-    const crHasChange = fig.cr.before !== 0 && fig.cr.before !== fig.cr.after;
+    // LTV, the inverse of the collateral ratio the state carries. The before
+    // is worked here and the after is the index's, so the two are compared as
+    // printed: one ratio can differ in its last binary digit.
     const ltvAfter = isClose
       ? L2_WORDS.closed
       : exactDebtAfter(ctx) === 0 || !(fig.cr.after > 0)
         ? "—"
         : `${(10000 / fig.cr.after).toFixed(2)}%`;
-    const ltvBefore = crHasChange && fig.cr.before > 0 ? `${(10000 / fig.cr.before).toFixed(2)}%` : null;
+    const ltvJustBefore = fig.cr.before > 0 ? `${(10000 / fig.cr.before).toFixed(2)}%` : null;
+    const ltvBefore = ltvJustBefore !== ltvAfter ? ltvJustBefore : null;
     // The Debt line's before is the previous event's, so the LTV's says what
     // it counts beside that.
     const counted =

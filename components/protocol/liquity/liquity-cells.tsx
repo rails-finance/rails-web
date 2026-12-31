@@ -503,17 +503,18 @@ export function useLiquityCells({
       note: "TroveOperation · _debtIncreaseFromRedist",
     },
   };
+  const signedExact = (n: number, sym: string) => `${n < 0 ? "−" : ""}${formatExact(Math.abs(n))} ${sym}`;
   const collExact = (n: number) => `${formatExact(n)} ${collSym}`;
   const operation = {
     debt: {
       label: "operation",
-      value: bold(exactDebtChange(ctx)),
+      value: signedExact(exactDebtChange(ctx), debtSym),
       kind: "chain" as const,
       note: "TroveOperation · _debtChangeFromOperation",
     },
     coll: {
       label: "operation, collateral",
-      value: collExact(exactCollChange(ctx)),
+      value: signedExact(exactCollChange(ctx), collSym),
       kind: "chain" as const,
       note: "TroveOperation · _collChangeFromOperation",
     },
@@ -889,7 +890,9 @@ export function useLiquityCells({
   // collateral ratio, so each side is converted (LTV = 10000 ÷ CR%) and the
   // converted values are diffed. A rising LTV is the riskier move.
   const mode: RatioMode = "ltv";
-  const crChanged = beforeCollRatio !== afterCollRatio;
+  // Compared as printed: the before is worked from the log and the after is the
+  // index's, so one ratio can differ in its last binary digit.
+  const crChanged = formatRatio(beforeCollRatio, mode, 2) !== formatRatio(afterCollRatio, mode, 2);
   const beforeDisp = mode === "ltv" ? 10000 / beforeCollRatio : beforeCollRatio;
   const afterDisp = mode === "ltv" ? 10000 / afterCollRatio : afterCollRatio;
   const ratioDelta = afterDisp - beforeDisp;

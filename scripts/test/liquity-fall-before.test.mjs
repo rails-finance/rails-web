@@ -12,15 +12,15 @@ const { liquityEventProse } = await import("../../lib/liquity/event-prose.ts");
 const { liquityEventSafety } = await import("../../lib/liquity/event-safety.ts");
 const { batchRateDebtMove } = await import("../../lib/liquity/batch-rate-move.ts");
 
-const saved = readFileSync(new URL("../fixtures/liquity-v2-trove-page/redemptions.json", import.meta.url), "utf8");
+const FIXTURES = new URL("../fixtures/liquity-v2-trove-page/", import.meta.url);
+const saved = readFileSync(new URL("redemptions.json", FIXTURES), "utf8");
 const events = () => JSON.parse(saved).timeline.events;
 const REPAID = "0xcd1f3236201c93db3538a67817bab50e41a2f3b5b08285b7be180a15e15d7c45_3";
 const BATCHED = "0xeb864db32cb2ed37cb33de5cf2b89f7f48bf33586b4ea82485edc11cc662c65a_341";
 
 /** What the event's page and its copy say, with the event's figures changed by
  *  `change`; the events are newest first. */
-function said(id, change = () => {}) {
-  const all = events();
+function said(id, change = () => {}, all = events()) {
   const at = all.findIndex((e) => e.id === id);
   const [event, previousEvent] = [all[at], all[at + 1]];
   const ctx = event.context.data;
@@ -31,6 +31,7 @@ function said(id, change = () => {}) {
     ltv: prose.L2.lines.find((l) => l.startsWith("LTV")),
     sheetBefore: prose.L2.debt.before + prose.L2.accrual.total,
     safety: liquityEventSafety(ctx, previousEvent),
+    served: ctx.stateAfter.collateralRatio,
   };
 }
 const wei = (n) => String(BigInt(Math.round(n * 1e6)) * 10n ** 12n);
@@ -118,6 +119,17 @@ test("a small repayment after much interest reads as the safer position it left"
   // previous event's debt the before was 45%, and the act read as a loss of room.
   const got = said(REPAID, made({ debtAfter: 103_000, debt: -2_000 }));
   assert.equal(got.fall, "WETH would now need to fall 43% to reach liquidation, against 42% before.");
+});
+
+test("an LTV that prints the same before and after is printed once", () => {
+  // The owner changed the rate for no fee. The ratio worked from the log and
+  // the index's differ in the last digit of the float alone.
+  const page = JSON.parse(readFileSync(new URL("redeemed.json", FIXTURES), "utf8"));
+  const id = page.timeline.events.find((e) => /^0xd6c2d162.*6161_4$/.test(e.id)).id;
+  const got = said(id, undefined, page.timeline.events);
+  assert.notEqual(got.safety.crBefore, got.served);
+  assert.ok(Math.abs(got.safety.crBefore - got.served) < 1e-9);
+  assert.equal(got.ltv, "LTV: 49.56%");
 });
 
 test("a delegate's early rate change counts the upfront fee it charged as the event's", () => {
