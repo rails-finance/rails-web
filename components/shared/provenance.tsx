@@ -1096,7 +1096,9 @@ export function pinnedTargets(
 // paints outward into existing whitespace. Cleanup reverts it on unpin.
 // No scroll when an instance is already in view — the connection is ambient,
 // not commanded; only a fully off-screen value earns a minimal nearest-edge
-// scroll so the colour lands somewhere visible.
+// scroll so the colour lands somewhere visible. An instance the reader cannot
+// reach (`inert`, a card of the pane that is slid out of view) is neither in
+// view nor scrolled to: that would slide its card in (ui-jobs 1378).
 
 const activateEl = (el: HTMLElement) => {
   el.setAttribute("data-prov-active", "");
@@ -1119,8 +1121,9 @@ export function locateEntries(getTargets: () => ProvReceiptEntry[], opts: { scro
     // Scroll to a drawn instance: one the width hides (a header value the
     // spine carries) has no box to scroll to. A re-locate (`scroll: false`)
     // leaves the page where the reader put it.
-    const drawn = els.find((el) => el.getClientRects().length > 0);
-    if ((opts.scroll ?? true) && drawn && !els.some(meaningfullyVisible))
+    const reached = els.filter((el) => !el.closest("[inert]"));
+    const drawn = reached.find((el) => el.getClientRects().length > 0);
+    if ((opts.scroll ?? true) && drawn && !reached.some(meaningfullyVisible))
       drawn.scrollIntoView({ block: "nearest", behavior: "smooth" });
     for (const el of els) activateEl(el);
   }
