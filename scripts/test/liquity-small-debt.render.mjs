@@ -21,8 +21,13 @@ const { useLiquityCells } = await import("@/components/protocol/liquity/liquity-
 
 const { ProseSentenceText } = await import("@/components/protocol/liquity/event-prose-render");
 
+const { liquitySpine } = await import("@/components/protocol/liquity/liquity-spine");
 const { liquityL1Label, liquityT1Words } = await import("@/lib/liquity/event-prose");
 const { exportActionLabel, getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
+
+const { LiquityEventCard } = await import("@/components/protocol/liquity/liquity-event-card");
+const { InTimeline } = await import("./spine-flank-caption.providers.tsx");
+const { timelineRow } = await import("./timeline-row-name.mjs");
 
 const sample = new URL("../fixtures/liquity-v2-trove-page/redemptions.json", import.meta.url);
 const saved = readFileSync(sample, "utf8");
@@ -57,7 +62,11 @@ function draw({ debtAfter, debt = "0", coll = "0", redistDebt = "0", redistColl 
   };
   const page = (child) => renderToStaticMarkup(h(PageFixtureProvider, { value: { name: "small" } }, child));
   page(h(Probe));
+  const spine = liquitySpine(event, false);
   return {
+    spine: spine.icon ?? "tokens",
+    legs: (spine.warningLegs ?? []).map((l) => [l.label, l.value, l.symbol]),
+    row: timelineRow(page(h(InTimeline, null, h(LiquityEventCard, { event, previousEvent, isLast: false })))),
     titles: [liquityL1Label(ctx), liquityT1Words(ctx).kind],
     copied,
     ltvBefore: cells.cells

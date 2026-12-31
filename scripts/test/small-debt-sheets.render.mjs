@@ -55,11 +55,20 @@ const out = {};
   const { forkEventCoords, forkEventFacts } = await import("@/lib/liquity-fork/export-events");
   const { liquityForkExplainerTeaser } = await import("@/lib/shared/liquity-fork-explainer-clauses");
   const { LiquityForkEventCard } = await import("@/components/protocol/liquity-fork/liquity-fork-event-card");
+  const { getEventActionKey } = await import("@/lib/shared/event-filter-helpers");
+  const { InTimeline } = await import("./spine-flank-caption.providers.tsx");
+  const { timelineRow } = await import("./timeline-row-name.mjs");
+  const { EventSheetView } = await import("@/components/shared/event-sheet");
   const { liquityForkL1Label } = await import("@/lib/liquity-fork/explorer");
   const { liquityForkT1Words } = await import("@/lib/shared/liquity-fork-head-words");
   const e = eventsOf(saved("liquity-fork-trove-page", "ebisu-sample")).find(
     (x) => x.context.data.eventType === "adjustTrove",
   );
+  const rowOf = (x, more = {}) => {
+    const event = { ...x, context: { ...x.context, data: { ...x.context.data, ...more } } };
+    const card = h(LiquityForkEventCard, { event, isLast: false, eventNumber: 1, fork });
+    return timelineRow(renderToStaticMarkup(h(InTimeline, null, card)));
+  };
   // `redist`: the debt a liquidation passed in; `log`: the operation log holds the row.
   const draw = (moved, debtAfter, { redist = "0", log = true, quiet = true } = {}) => {
     const debtDelta = String(Number(debtAfter) - 2500);
@@ -74,17 +83,21 @@ const out = {};
     const event = { ...e, actionType, flows: [], context: { ...e.context, data: ctx } };
     const coords = forkEventCoords(event);
     const facts = forkEventFacts(fork.family, event);
+    const sheet = liquityForkSheet({
+      ...{ ctx, coords, debtSymbol: "ebUSD", provs: fork.provs, actionLabel: "", flows: [] },
+      ...{ branch: fork.branch?.(ctx.collateralSymbol), escrow: fork.escrow, terms: fork.words.terms },
+    });
+    const row = h(LiquityForkEventCard, { event, isLast: true, eventNumber: 1, fork });
+    const card = renderToStaticMarkup(row);
+    const drawn = renderToStaticMarkup(h(EventSheetView, { sheet, breakdown: true }));
     return {
-      debt: debtOf(
-        liquityForkSheet({
-          ...{ ctx, coords, debtSymbol: "ebUSD", provs: fork.provs, actionLabel: "", flows: [] },
-          ...{ branch: fork.branch?.(ctx.collateralSymbol), escrow: fork.escrow, terms: fork.words.terms },
-        }),
-      ),
+      debt: debtOf(sheet),
+      touched: [...drawn.matchAll(/data-sheet-side="debt" data-sheet-touched="([^"]*)"/g)].map((m) => m[1]),
       titles: [liquityForkL1Label(ctx, quiet), liquityForkT1Words(ctx, { noChange: quiet }).kind],
-      equals: renderToStaticMarkup(h(LiquityForkEventCard, { event, isLast: true, eventNumber: 1, fork })).includes(
-        "lucide-equal",
-      ),
+      row: timelineRow(renderToStaticMarkup(h(InTimeline, null, row))),
+      filter: getEventActionKey(event),
+      equals: card.includes("lucide-equal"),
+      legs: [...card.matchAll(/data-spine-leg-value="">([^<]*)</g)].map((m) => m[1]),
       said: renderToStaticMarkup(
         h("p", null, liquityForkExplainerTeaser(ctx, coords, fork.words, fork.provs, facts)),
       ).replace(/<[^>]+>/g, ""),
@@ -97,6 +110,21 @@ const out = {};
     joined: draw("-0.005", "2500.095", { redist: "0.1", quiet: false }),
     tookIn: draw("0", "2500.1", { redist: "0.1", quiet: false }),
     // 0.004 of interest, with no operation log to say so.
+    applied: rowOf(
+      { ...e, actionType: "applyPendingDebt", flows: [] },
+      {
+        ...{ eventType: "applyPendingDebt", collDelta: "0.05", debtBefore: "2500", debtDelta: "4", debtAfter: "2504" },
+        operation: {
+          ...{ debtFromOperation: "0", debtUpfrontFee: "0", debtFromRedist: "3" },
+          ...{ collFromOperation: "0", collFromRedist: "0.05", accruedInterest: "1" },
+        },
+      },
+    ),
+    redeemed: rowOf(
+      eventsOf(saved("liquity-fork-trove-page", "ebisu-sample")).find(
+        (x) => x.context.data.eventType === "redeemCollateral",
+      ),
+    ),
     noLog: draw("0", "2500.004", { log: false }),
   };
 }

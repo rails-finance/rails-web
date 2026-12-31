@@ -29,8 +29,9 @@
 //
 // ui-jobs 330: the event sheet's words on Liquity V2 and Aave V3, read by
 // counting: the switch's label in both states, the side and panel headings,
-// "Not changed by this event" on an untouched side and never on a touched
-// one, the breakdown's carry-forward names, and the Risk and Limits rows the
+// "Not changed by this event" on an untouched side, "After this event" on one
+// that moved by less than a row (`data-sheet-touched="under-row"`), and the
+// first never on a touched one, the breakdown's carry-forward names, and the Risk and Limits rows the
 // family's sheet builder names (components/protocol/liquity/liquity-cells.tsx
 // and content/liquity-v2/event-prose.yaml; components/protocol/aave-v3/
 // aave-family-sheet.tsx). The sheet stands under the opened card's Figures
@@ -782,6 +783,7 @@ const sheetWords = (sheet) =>
         touched: e.getAttribute("data-sheet-touched"),
         heading: seen(e.querySelector("h3")),
         untouched: e.textContent.split("Not changed by this event").length - 1,
+        total: seen(e.querySelector('[data-sheet-row="total"]')) ?? "",
         carry: [...e.querySelectorAll('[data-sheet-layer="carry"] [data-sheet-row]')].map(label),
         before: [...e.querySelectorAll('[data-sheet-row="before"]')].map(label),
       })),
@@ -919,9 +921,15 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
   const sides = off?.sides ?? [];
   const untouched = sides.filter((x) => x.touched === "false");
   check(
-    `6c. ${s.name}: an untouched side reads "${UNTOUCHED}" once, a touched side never (${untouched.length} untouched of ${sides.length})`,
-    sides.length > 0 && sides.every((x) => x.untouched === (x.touched === "false" ? 1 : 0)),
-    JSON.stringify(sides.map((x) => [x.side, x.touched, x.untouched])),
+    `6c. ${s.name}: an untouched side reads "${UNTOUCHED}" once, a side moved by less than a row reads "After this event", neither it nor a touched side the first (${untouched.length} untouched of ${sides.length})`,
+    sides.length > 0 &&
+      sides.every(
+        (x) =>
+          ["true", "false", "under-row"].includes(x.touched) &&
+          x.untouched === (x.touched === "false" ? 1 : 0) &&
+          (x.touched !== "under-row" || x.total.startsWith("After this event")),
+      ),
+    JSON.stringify(sides.map((x) => [x.side, x.touched, x.untouched, x.total])),
   );
   const risk = off?.panels.find((p) => p.panel === "risk");
   const limits = off?.panels.find((p) => p.panel === "limits");

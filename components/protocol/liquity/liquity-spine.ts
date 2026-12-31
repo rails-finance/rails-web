@@ -5,10 +5,16 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { SpineColumnProps, SpineTokenRow, SpineWarningLeg } from "@/components/shared/spine-column";
-import { isNoChangeAdjust, isSmallAdjust } from "@/lib/liquity/trove-ops";
+import { isNoChangeAdjust, isSmallAdjust, REDIST_FLOOR } from "@/lib/liquity/trove-ops";
 import { exactCollChange, exactDebtChange } from "@/lib/liquity/utils/interest-calculator";
 import { soleFlowAddress } from "@/lib/shared/format-event";
-import { collChangeProv, debtChangeProv, rateAfterProv, LIQUITY_V2_GAS_ESCROW } from "@/lib/liquity/event-provenance";
+import {
+  collChangeProv,
+  debtChangeProv,
+  liquityRedistOnAdjust,
+  rateAfterProv,
+  LIQUITY_V2_GAS_ESCROW,
+} from "@/lib/liquity/event-provenance";
 import { L1_WORDS } from "@/lib/liquity/event-templates";
 import {
   LIQUIDATION_LEFT_WORDS,
@@ -91,7 +97,7 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
         });
       return legs;
     }
-    const collLeg = (label: string, value: number, least = 0.01) => {
+    const collLeg = (label: string, value: number, least = 0.01, more: Pick<SpineWarningLeg, "surplus"> = {}) => {
       if (value >= least)
         legs.push({
           label,
@@ -99,12 +105,13 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
           value,
           symbol: ctx.collateralType,
           address: soleFlowAddress(event.flows, ctx.collateralType),
+          ...more,
         });
     };
     const liq = liquityV2LiquidationSplit(ctx);
     if (liq) {
       collLeg(liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : L1_WORDS.liquidated, liq.taken);
-      collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus, 0.0001);
+      collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus, 0.0001, { surplus: true });
     } else if (collCp) collLeg(L1_WORDS.reduced, Math.abs(collCp.change));
     if (debtCp && Math.abs(debtCp.change) >= 0.01)
       legs.push({
@@ -257,6 +264,32 @@ export function liquitySpine(event: LiquitySpineEvent, isLast: boolean): SpineCo
       ...(debtNet ? [row(debtNet, "debt", ctx.assetType ?? "BOLD", "repaid", "borrowed")] : []),
     ];
   })();
+
+  // An adjustment that moved nothing itself, on a Trove that took in debt or
+  // collateral from another Trove's liquidation: what was taken in, on the
+  // caution nodes interest applied draws. The owner sent it, so the row names
+  // no other actor.
+  const arrivalLegs = ((): SpineWarningLeg[] | undefined => {
+    if (ctx.operation !== "adjustTrove" || isSmallAdjust(ctx) || ctx.noChangeRun || tokenRows().length > 0)
+      return undefined;
+    const redist = liquityRedistOnAdjust(ctx);
+    if (!redist) return undefined;
+    const leg = (value: number, symbol: string): SpineWarningLeg[] =>
+      value > REDIST_FLOOR
+        ? [
+            {
+              label: L1_WORDS.from_liquidation,
+              service: true,
+              value,
+              symbol,
+              address: soleFlowAddress(event.flows, symbol),
+            },
+          ]
+        : [];
+    return [...leg(redist.coll, ctx.collateralType), ...leg(redist.debt, ctx.assetType ?? "BOLD")];
+  })();
+  if (arrivalLegs?.length)
+    return { icon: "warning", warningTone: "caution", warningLegs: arrivalLegs, actor: "owner", isLast };
 
   return isWarning
     ? // A redemption changes the Trove without the owner acting: caution

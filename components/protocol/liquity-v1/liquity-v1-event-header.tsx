@@ -204,6 +204,7 @@ export function liquityV1Legs(
       symbol: d.symbol,
       address: d.address,
       direction: rank(d) ? ("right" as const) : ("left" as const),
+      ...(d.label === LIQUIDATION_SURPLUS_WORD ? { surplus: true as const } : {}),
     }));
 }
 

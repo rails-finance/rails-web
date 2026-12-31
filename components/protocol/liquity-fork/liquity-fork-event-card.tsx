@@ -208,7 +208,9 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
         ...(liq && liq.taken > 0
           ? [collLeg(liq.state === "unread" ? LIQUIDATION_LEFT_WORDS : L1_WORDS.liquidated, liq.taken)]
           : []),
-        ...(liq?.state === "split" ? [collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus)] : []),
+        ...(liq?.state === "split"
+          ? [{ ...collLeg(LIQUIDATION_SURPLUS_WORD, liq.surplus), surplus: true as const }]
+          : []),
         ...(!liq && collDelta !== 0 ? [collLeg(L1_WORDS.reduced, Math.abs(collDelta))] : []),
         ...(debtMoved
           ? [
@@ -281,6 +283,25 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
       });
     return legs;
   })();
+  // An adjustment that moved nothing itself, on a Trove that took in debt or
+  // collateral from another Trove's liquidation: what was taken in, on the
+  // same caution nodes. The owner sent it, so the row names no other actor.
+  const arrivalLegs = ((): SpineWarningLeg[] => {
+    const redist = et === "adjustTrove" && !tokens.length ? forkRedistArrival(ctx) : null;
+    const leg = (value: number, symbol: string): SpineWarningLeg[] =>
+      value > 0
+        ? [
+            {
+              label: L1_WORDS.from_liquidation,
+              service: true,
+              value,
+              symbol,
+              address: soleFlowAddress(event.flows, symbol),
+            },
+          ]
+        : [];
+    return redist ? [...leg(redist.coll, ctx.collateralSymbol), ...leg(redist.debt, debtSymbol)] : [];
+  })();
   // A Trove transfer, drawn as Liquity V2 draws it: the NFT changed hands, so
   // the Trove's collateral and debt went with it. Each wears the custody
   // badge, its figure on the flank the holder's side moved by (rails-ops
@@ -329,8 +350,14 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
       ? transferRows
         ? { tokens: transferRows, isLast: !!isLast }
         : { icon: "custody", isLast: !!isLast }
-      : isPendingDebt
-        ? { icon: "warning", warningTone: "caution", warningLegs: pendingLegs, isLast: !!isLast }
+      : isPendingDebt || arrivalLegs.length
+        ? {
+            icon: "warning",
+            warningTone: "caution",
+            warningLegs: isPendingDebt ? pendingLegs : arrivalLegs,
+            actor: isPendingDebt ? undefined : "owner",
+            isLast: !!isLast,
+          }
         : isNoChange && !tokens.length
           ? { icon: "no-change", isLast: !!isLast }
           : isDelegate

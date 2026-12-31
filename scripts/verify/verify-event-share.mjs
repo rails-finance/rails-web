@@ -1271,7 +1271,9 @@ async function verifySheetSubject(name, s) {
     check(
       `${tag} @1280: a touched side has the event's row, an untouched side none`,
       sides.length > 0 &&
-        sides.every((x) => (x.touched === "true" ? eventRows(x) > 0 : x.touched === "false" && eventRows(x) === 0)),
+        sides.every((x) =>
+          x.touched === "true" ? eventRows(x) > 0 : ["false", "under-row"].includes(x.touched) && eventRows(x) === 0,
+        ),
       JSON.stringify(sides),
     );
     if (flag("panels"))

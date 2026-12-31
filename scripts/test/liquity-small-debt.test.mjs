@@ -96,6 +96,38 @@ test("an adjustment that moved nothing says what the trove took in from a liquid
   assert.match(drawn.joined_small.words, /repaid only 0\.003 BOLD/);
   assert.match(drawn.joined_small.words, passed);
   assert.doesNotMatch(drawn.none.words + drawn.wei.words, /Liquidations on/);
+  // Its row draws what was taken in; "=" is for the events that changed nothing.
+  assert.deepEqual(drawn.joined.legs, [["From a liquidation", 0.1, "BOLD"]]);
+  assert.deepEqual(drawn.joined_both.legs, [
+    ["From a liquidation", 0.02, "WETH"],
+    ["From a liquidation", 0.1, "BOLD"],
+  ]);
+  assert.deepEqual(
+    ["joined", "joined_small", "none", "wei"].map((k) => drawn[k].spine),
+    ["warning", "tokens", "no-change", "no-change"],
+  );
+});
+
+test("a row that only took in from a liquidation is the owner's, on a dotted caution line", () => {
+  for (const name of ["took_in", "joined", "joined_both"]) {
+    const { actor, person, line } = drawn[name].row;
+    assert.deepEqual({ actor, person, line }, { actor: "owner", person: false, line: "caution" }, name);
+    assert.deepEqual(drawn[name].filter, ["adjustTrove", "Adjust"], name);
+  }
+});
+
+test("the collateral taken in is drawn below the debt", () => {
+  const { left, right } = drawn.joined_both.row;
+  assert.deepEqual({ left, right }, { left: [], right: ["0.1", "0.02"] });
+});
+
+test("on a phone the row's name says what it took in came from a liquidation", () => {
+  assert.match(drawn.joined.row.phoneName, /^Adjusted trove, .*: 0\.1 BOLD from a liquidation$/);
+  assert.match(
+    drawn.joined_both.row.phoneName,
+    /^Adjusted trove, .*: 0\.1 BOLD from a liquidation, 0\.02 WETH from a liquidation$/,
+  );
+  assert.doesNotMatch(drawn.joined_small.row.phoneName, /liquidation/);
 });
 
 test("the cards' formats print 0 for zero alone", () => {
