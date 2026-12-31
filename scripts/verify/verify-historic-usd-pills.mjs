@@ -304,7 +304,7 @@ async function openTimeline(proto, wallet) {
   await ungroupBesidePane(page);
   await page.goto(`${BASE}/ethereum/${proto}/${wallet}`, { waitUntil: "domcontentloaded", timeout: 240000 });
   await page
-    .getByText(/^\d+ events?$/)
+    .getByText(/^[\d,]+ events?$/)
     .first()
     .waitFor({ state: "visible", timeout: 60000 });
 

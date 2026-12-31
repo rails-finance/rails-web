@@ -91,10 +91,11 @@ check(
   // transactions plus the liquidation and its two aToken transfers.
   (() => {
     const m =
-      /^(\d+) transactions · (\d+) events: 1 liquidation by a liquidator, 2 aToken transfers in that liquidation's transaction/.exec(
+      /^([\d,]+) transactions · ([\d,]+) events: 1 liquidation by a liquidator, 2 aToken transfers in that liquidation's transaction/.exec(
         tip,
       );
-    return m != null && Number(m[2]) === Number(m[1]) + 3;
+    const n = (v) => Number(v.replace(/,/g, ""));
+    return m != null && n(m[2]) === n(m[1]) + 3;
   })(),
   tip,
 );
