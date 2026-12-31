@@ -144,7 +144,12 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
   const collDelta = forkCollMove(ctx);
   // The debt the act moved (TroveOperation).
   const debtDelta = forkDebtMove(ctx).value;
-  const debtMoved = isNoChange ? forkDebtMoved(ctx) : Math.abs(debtDelta) >= FORK_DEBT_DUST_FLOAT;
+  // An adjust that moved no collateral draws any debt its operation moved, as
+  // its head and its explanation say it.
+  const debtMoved =
+    ctx.eventType === "adjustTrove" && collDelta === 0
+      ? forkDebtMoved(ctx)
+      : Math.abs(debtDelta) >= FORK_DEBT_DUST_FLOAT;
 
   const coords = forkEventCoords(event);
 

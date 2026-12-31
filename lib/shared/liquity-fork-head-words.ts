@@ -91,8 +91,10 @@ export function liquityForkT1Words(
     case "closeTrove":
       return { kind: L1_WORDS.t1_closed, clauses: [] };
     case "adjustTrove":
-      if (opts.noChange) return { kind: forkQuietAdjust(ctx, L1_WORDS.t1_adjusted), clauses: [] };
-      return { kind: adjustLegs(ctx) ?? L1_WORDS.t1_adjusted, clauses: [] };
+      return {
+        kind: (opts.noChange ? null : adjustLegs(ctx)) ?? forkQuietAdjust(ctx, L1_WORDS.t1_adjusted),
+        clauses: [],
+      };
     case "adjustTroveInterestRate":
     case "setBatchManagerAnnualInterestRate":
       return { kind: L1_WORDS.t1_adjusted_rate, clauses: [] };

@@ -297,6 +297,20 @@ export function forkAdjustLabel(dir: TroveAdjustDirection): string | null {
   return parts.length > 0 ? parts.join(" + ") : null;
 }
 
+/** The label of an adjust forkAdjustLabel has no verb for, from the raw
+ *  columns: "Small adjustment" where the operation log states a move under the
+ *  display floor, "No change" where nothing moved and no redistribution landed,
+ *  null where only a redistribution did. forkDebtMoved decides the same from
+ *  the page's context. */
+export function forkQuietLabel(
+  debtMove: bigint,
+  debtChangeFromOperation: string | null | undefined,
+  redistLanded: boolean,
+): string | null {
+  if (debtMove !== ZERO && debtChangeFromOperation) return "Small adjustment";
+  return redistLanded ? null : "No change";
+}
+
 /** The header / CSV verb for an adjustTroveInterestRate. On a BATCHED trove the
  *  rate is the delegate's to set, not the owner's — Liquity V2 keeps that as a
  *  distinct operation (setBatchManagerAnnualInterestRate), but the forks only

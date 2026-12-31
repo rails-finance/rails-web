@@ -42,9 +42,15 @@ for (const fork of ["ebisu", "asymmetry", "basedollar"]) {
   });
 
   test(`${fork}: an adjust classifies by the act's collateral`, () => {
-    const { zero, withdrawUnderRedist, redistOnly } = OUT[fork].adjusts;
+    const { zero, small, smallUnderRedist, interestNoLog, withdrawUnderRedist, redistOnly } = OUT[fork].adjusts;
     assert.equal(zero.actionType, "adjustTrove_noChange");
     assert.equal(zero.actionKey, "adjustTrove_noChange");
+    assert.equal(zero.actionLabel, "No change");
+    // A debt move under 0.01 the operation log states is a small adjustment,
+    // with a redistribution or without; interest alone is no change.
+    assert.equal(small.actionLabel, "Small adjustment");
+    assert.equal(smallUnderRedist.actionLabel, "Small adjustment");
+    assert.equal(interestNoLog.actionLabel, "No change");
     // A withdrawal under a larger redistribution gain: the net change is
     // positive, the act is a withdrawal.
     assert.equal(withdrawUnderRedist.actionType, "adjustTrove");

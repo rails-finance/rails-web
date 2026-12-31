@@ -54,19 +54,24 @@ const out = {};
   const { EBISU_DEPLOYMENT: fork } = await import("@/components/protocol/ebisu/ebisu-event-card");
   const { forkEventCoords, forkEventFacts } = await import("@/lib/liquity-fork/export-events");
   const { liquityForkExplainerTeaser } = await import("@/lib/shared/liquity-fork-explainer-clauses");
+  const { LiquityForkEventCard } = await import("@/components/protocol/liquity-fork/liquity-fork-event-card");
   const { liquityForkL1Label } = await import("@/lib/liquity-fork/explorer");
   const { liquityForkT1Words } = await import("@/lib/shared/liquity-fork-head-words");
   const e = eventsOf(saved("liquity-fork-trove-page", "ebisu-sample")).find(
     (x) => x.context.data.eventType === "adjustTrove",
   );
-  const draw = (moved, debtAfter) => {
-    const ctx = { ...e.context.data, collDelta: "0", debtBefore: "2500", debtDelta: moved, debtAfter };
+  // `redist`: the debt a liquidation passed in; `log`: the operation log holds the row.
+  const draw = (moved, debtAfter, { redist = "0", log = true, quiet = true } = {}) => {
+    const debtDelta = String(Number(debtAfter) - 2500);
+    const ctx = { ...e.context.data, collDelta: "0", debtBefore: "2500", debtDelta, debtAfter };
     ctx.collBefore = ctx.collAfter;
     ctx.operation = {
-      ...{ debtFromOperation: moved, debtUpfrontFee: "0", debtFromRedist: "0" },
+      ...{ debtFromOperation: moved, debtUpfrontFee: "0", debtFromRedist: redist },
       ...{ collFromOperation: "0", collFromRedist: "0", accruedInterest: "0" },
     };
-    const event = { ...e, actionType: "adjustTrove_noChange", flows: [], context: { ...e.context, data: ctx } };
+    if (!log) delete ctx.operation;
+    const actionType = quiet ? "adjustTrove_noChange" : "adjustTrove";
+    const event = { ...e, actionType, flows: [], context: { ...e.context, data: ctx } };
     const coords = forkEventCoords(event);
     const facts = forkEventFacts(fork.family, event);
     return {
@@ -76,13 +81,24 @@ const out = {};
           ...{ branch: fork.branch?.(ctx.collateralSymbol), escrow: fork.escrow, terms: fork.words.terms },
         }),
       ),
-      titles: [liquityForkL1Label(ctx, true), liquityForkT1Words(ctx, { noChange: true }).kind],
+      titles: [liquityForkL1Label(ctx, quiet), liquityForkT1Words(ctx, { noChange: quiet }).kind],
+      equals: renderToStaticMarkup(h(LiquityForkEventCard, { event, isLast: true, eventNumber: 1, fork })).includes(
+        "lucide-equal",
+      ),
       said: renderToStaticMarkup(
         h("p", null, liquityForkExplainerTeaser(ctx, coords, fork.words, fork.provs, facts)),
       ).replace(/<[^>]+>/g, ""),
     };
   };
-  out.fork = { small: draw("-0.003", "2499.997"), none: draw("0", "2500") };
+  out.fork = {
+    small: draw("-0.003", "2499.997"),
+    none: draw("0", "2500"),
+    // Repaid 0.005 while a liquidation passed 0.1 in; then took in the 0.1 alone.
+    joined: draw("-0.005", "2500.095", { redist: "0.1", quiet: false }),
+    tookIn: draw("0", "2500.1", { redist: "0.1", quiet: false }),
+    // 0.004 of interest, with no operation log to say so.
+    noLog: draw("0", "2500.004", { log: false }),
+  };
 }
 
 // ── MakerDAO ──

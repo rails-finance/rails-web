@@ -40,3 +40,24 @@ test("a fork's adjustment under 0.01 is a small one, and says what it repaid", (
   assert.deepEqual(none.titles, ["No change", "No change"]);
   assert.match(none.said, /unchanged/);
 });
+
+test("a fork's small adjustment that also took in debt is a small one on every surface", () => {
+  const { joined, small, none } = OUT.fork;
+  assert.deepEqual(joined.titles, ["Small adjustment", "Small adjustment"]);
+  assert.match(joined.said, /repaid 0\.005 ebUSD/);
+  assert.deepEqual([joined.equals, small.equals, none.equals], [false, false, true]);
+});
+
+test("a fork's adjustment that only took in debt does not say the balances were unchanged", () => {
+  const { tookIn } = OUT.fork;
+  assert.deepEqual(tookIn.titles, ["Adjust", "Adjusted trove"]);
+  assert.match(tookIn.said, /This adjustment moved no collateral and no debt\./);
+  assert.doesNotMatch(tookIn.said, /unchanged/);
+});
+
+test("a fork's interest under 0.01, with no operation log, is no change", () => {
+  const { noLog } = OUT.fork;
+  assert.deepEqual(noLog.titles, ["No change", "No change"]);
+  assert.equal(noLog.debt.untouched, null);
+  assert.equal(noLog.equals, true);
+});

@@ -28,6 +28,7 @@ import { resolveBranch, DEBT_SYMBOL, DEBT_ADDRESS, DEBT_DECIMALS, EBISU_BRANCHES
 import {
   classifyTroveAdjust,
   forkAdjustLabel,
+  forkQuietLabel,
   forkRateChangeLabel,
   FORK_DEBT_DUST,
   forkDebtMoveRaw,
@@ -480,12 +481,11 @@ export function buildEbisuTimeline(rows: MvRow[], collateralType: string, troveI
     // and the rate-direction verb needs the previous event's rate, which only
     // this transform can see. The filter's word (actionLabel in
     // lib/shared/event-filter-helpers.ts, Liquity V2's words) is the fallback.
-    const actionLabel = isNoChange
-      ? debtMove === ZERO || !r.debt_change_from_operation
-        ? "No change"
-        : "Small adjustment"
-      : kind === "adjustTrove"
-        ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ?? opLabel(kind, "ebisu"))
+    const actionLabel =
+      kind === "adjustTrove"
+        ? (forkAdjustLabel(classifyTroveAdjust({ collDelta: collMove, debtDelta: debtMove })) ??
+          forkQuietLabel(debtMove, r.debt_change_from_operation, redistLanded) ??
+          opLabel(kind, "ebisu"))
         : kind === "adjustTroveInterestRate" || kind === "setBatchManagerAnnualInterestRate"
           ? forkRateChangeLabel(rateBefore, ctx.interestRate, r.is_batched)
           : opLabel(kind, "ebisu");
