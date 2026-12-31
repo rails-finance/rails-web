@@ -35,10 +35,11 @@ export function fmtGain(n: number): string {
 }
 
 /** A dollar value in the value pill or the price chip: whole dollars. */
-export function fmtUsdWhole(value: number | undefined | null): string {
+export function fmtUsdWhole(value: number): string {
   // A figure with no price (not a number) prints no figure (ui-jobs 743).
-  if (value != null && Number.isNaN(value)) return "—";
-  if (value == null || value < 0.01) return "< $0.01";
+  if (Number.isNaN(value)) return "—";
+  if (value === 0) return "$0.00";
+  if (value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
   return "$" + numberText(value, { maximumFractionDigits: 0 });
 }

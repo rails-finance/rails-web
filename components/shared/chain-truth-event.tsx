@@ -102,10 +102,12 @@ export function transitionFigure(shown: string, exact: string, signed = true): s
   return sign && body.startsWith("<") ? `${sign} ${body}` : `${sign}${body}`;
 }
 
-/** USD chip formatter — the Liquity V2 / Aave V4 detail-chip style: `< $0.01`
- *  sub-cent, `$0.XX` sub-dollar, integer dollars otherwise. */
+/** USD chip formatter — the Liquity V2 / Aave V4 detail-chip style: `$0.00` for
+ *  zero, `< $0.01` sub-cent, `$0.XX` sub-dollar, integer dollars otherwise. */
 function fmtUsdChip(value: number): string {
-  if (!Number.isFinite(value) || value < 0.01) return "< $0.01";
+  if (!Number.isFinite(value)) return "—";
+  if (value === 0) return "$0.00";
+  if (value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
   return "$" + numberText(value, { maximumFractionDigits: 0 });
 }

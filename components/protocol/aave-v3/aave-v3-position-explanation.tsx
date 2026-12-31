@@ -111,8 +111,11 @@ export function AaveV3PositionExplanation({
   if (held.length === 0 && !hasDebt) return null;
   const hf = chain.healthFactor;
 
+  // Whether the Pool has any supplied asset on as collateral.
+  const on = held.some((r) => r.isCollateral);
+
   const lead = !hasDebt
-    ? positionNodes("lead_no_debt")
+    ? positionNodes(on ? "lead_no_debt" : "lead_off_no_debt")
     : hf != null
       ? positionNodes("lead_hf", { hf: <H>{healthFactorProse(hf)}</H> })
       : positionNodes("lead_debt");
@@ -129,13 +132,15 @@ export function AaveV3PositionExplanation({
       "worth",
       positionNodes("worth", { coll_usd: collUsd, debt_usd: <H>{formatUsd(chain.totalDebtUsd)}</H> }),
     );
-  else if (held.length > 0) add("holdings", "worth", positionNodes("worth_no_debt", { coll_usd: collUsd }));
+  else if (!on) add("holdings", "off", positionNodes("off_no_debt"));
+  else if (chain.totalCollateralUsd > 0)
+    add("holdings", "worth", positionNodes("worth_no_debt", { coll_usd: collUsd }));
   // A supply the Pool weights at a zero threshold (the e-mode category's,
   // where the wallet sits in one that counts the reserve); an unread
   // threshold is not called zero.
   const emode = chain.emode ?? null;
   const inert = held.filter((r) => (emode && r.emodeCollateral ? emode.lt : r.lt) === 0);
-  if (inert.length > 0)
+  if (inert.length > 0 && (on || hasDebt))
     add(
       "holdings",
       "inert",

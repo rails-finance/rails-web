@@ -38,6 +38,7 @@ function fmtAmount(n: number): string {
 }
 
 function fmtUsdCents(value: number): string {
+  if (value === 0) return "$0.00";
   if (value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
   return "$" + numberText(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -134,14 +134,21 @@ export function groupExact(human: string): string {
 }
 
 /** A raw reserve amount valued at an oracle price in base units:
- *  raw × price ÷ 10^(decimals + 8), kept to four decimals of a dollar before it
- *  leaves bigint. */
+ *  raw × price ÷ 10^(decimals + 8). */
 export function rawToUsd(raw: string, priceBase: string, decimals: number): number {
-  return Number((big(raw) * big(priceBase)) / pow10(decimals + 4)) / 1e4;
+  return usdOf(big(raw) * big(priceBase), decimals + 8);
 }
 
 /** Base-currency units (8 decimals) to dollars. */
-export const baseToUsd = (base: string): number => Number(big(base) / pow10(4)) / 1e4;
+export const baseToUsd = (base: string): number => usdOf(big(base), 8);
+
+/** A dollar amount in units of 10^-places, kept to four decimals before it
+ *  leaves bigint. One smaller than those four hold keeps its own size, so that
+ *  only zero is 0. */
+function usdOf(units: bigint, places: number): number {
+  const kept = units / pow10(places - 4);
+  return kept === ZERO && units !== ZERO ? Number(units) / 10 ** places : Number(kept) / 1e4;
+}
 
 /** A wad (18 decimals) to a number, four decimals kept. */
 export const wadToNumber = (wad: string): number => Number(big(wad) / pow10(14)) / 1e4;

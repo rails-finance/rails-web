@@ -47,7 +47,9 @@ function transitionFigure(shown: string, exact: string, signed = true): string {
 }
 
 function fmtUsdChip(value: number): string {
-  if (!Number.isFinite(value) || value < 0.01) return "< $0.01";
+  if (!Number.isFinite(value)) return "—";
+  if (value === 0) return "$0.00";
+  if (value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
   return "$" + numberText(value, { maximumFractionDigits: 0 });
 }

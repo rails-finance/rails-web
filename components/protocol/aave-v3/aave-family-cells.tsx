@@ -196,7 +196,7 @@ function sideBalances(state: AaveV3PositionState, side: FlowSide): AssetBalance[
 }
 
 export const atWords = (eventTs?: number) => (eventTs != null ? `this event (${dayStamp(eventTs)})` : "this event");
-const usdText = (v: number) => (v < 0.005 ? "$0" : fmtPositionUsd(v));
+const usdText = (v: number) => (v === 0 ? "$0" : fmtPositionUsd(v));
 
 /** What the side's ledger closes on in dollars, with its receipts: the
  *  Pool's account total, or where a supply has its collateral switch off,
@@ -727,12 +727,7 @@ function smallFigure(shown: string, exact: string, signed = true): string {
   return sign && body.startsWith("<") ? `${sign} ${body}` : `${sign}${body}`;
 }
 
-const usdChip = (value: number): string =>
-  !Number.isFinite(value) || value < 0.01
-    ? "< $0.01"
-    : value < 1
-      ? `$${value.toFixed(2)}`
-      : "$" + numberText(value, { maximumFractionDigits: 0 });
+const usdChip = (value: number): string => (Number.isFinite(value) ? fmtPositionUsd(value) : "—");
 
 /** A balance or an amount the event's row states, as a cell: a ledger cell on
  *  `side` (the side's balance), else a stat cell (a swap's bought amount, the
