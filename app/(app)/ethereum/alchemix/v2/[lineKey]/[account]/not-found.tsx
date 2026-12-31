@@ -1,6 +1,8 @@
 // The 404 body for a line-and-account that names no Alchemix V2 position.
 import { RouteNotFound } from "@/components/shared/route-not-found";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function AlchemixV2PositionNotFound() {
   return (
     <RouteNotFound

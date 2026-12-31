@@ -2,6 +2,8 @@
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { LIQUITY_V2_SP_PATH } from "@/lib/liquity-v2/sp-routes";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function LiquityV2DepositNotFound() {
   return (
     <RouteNotFound

@@ -106,6 +106,7 @@ export async function TransmuterPositionPage({
     // A read that did not land is not an absence, and the page says so.
     return (
       <RouteNotFound
+        unread
         session={deployment.session}
         heading="This Transmuter position could not be read just now"
         backHref={`${deployment.basePath}/transmuter`}

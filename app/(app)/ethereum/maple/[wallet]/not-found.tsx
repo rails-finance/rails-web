@@ -2,6 +2,8 @@
 // `(views)` route group beside this route; see components/shared/route-not-found.tsx.
 import { RouteNotFound } from "@/components/shared/route-not-found";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function MaplePositionNotFound() {
   return (
     <RouteNotFound

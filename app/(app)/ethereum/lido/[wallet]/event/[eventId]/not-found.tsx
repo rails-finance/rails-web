@@ -1,6 +1,8 @@
 // The 404 body for a Lido transfer URL that names no transfer of the wallet.
 import { RouteNotFound } from "@/components/shared/route-not-found";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function LidoEventNotFound() {
   return (
     <RouteNotFound

@@ -17,6 +17,7 @@ export function VaultRosterUnread({
 }) {
   return (
     <RouteNotFound
+      unread
       session={session}
       heading="This vault could not be looked up just now"
       backHref={backHref}

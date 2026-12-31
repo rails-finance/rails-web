@@ -4,6 +4,8 @@
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { ethereumVaultsListingHref } from "@/lib/vaults/routes";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function AaveEthereumVaultNotFound() {
   return (
     <RouteNotFound

@@ -2,6 +2,8 @@
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { SKY_BASE_PATH } from "@/lib/sky-savings/constants";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function SkySavingsPositionNotFound() {
   return (
     <RouteNotFound

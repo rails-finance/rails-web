@@ -122,6 +122,7 @@ export async function AlchemixPositionPage({
   if (!tail.position || !tail.events)
     return (
       <RouteNotFound
+        unread
         session={deployment.session}
         heading="This position could not be read just now"
         backHref={deployment.basePath}

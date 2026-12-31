@@ -5,6 +5,8 @@ import { PageShell } from "@/components/nav/page-shell";
 import { PageNotFound } from "@/components/site/page-not-found";
 import { SiteFooter } from "@/components/site/SiteFooter";
 
+export { notFoundMetadata as metadata } from "@/lib/shared/not-found-metadata";
+
 export default function NotFound() {
   return (
     // In neither route group, so it draws the site shell itself (ui-jobs 498).

@@ -7,6 +7,7 @@ import { RouteNotFound } from "@/components/shared/route-not-found";
 export function MorphoRosterUnread({ what, censusBlock }: { what: "market" | "loan token"; censusBlock: number }) {
   return (
     <RouteNotFound
+      unread
       session="morpho"
       heading={`This ${what} could not be looked up just now`}
       backHref="/ethereum/morpho/markets"
