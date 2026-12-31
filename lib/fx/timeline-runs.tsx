@@ -14,6 +14,7 @@ import { fxBlocksChange, useFxSocializedReads } from "@/lib/fx/socialized-reads"
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { renderRunFolders } from "@/lib/shared/run-folders";
 import { formatNumber, formatUnitsExact } from "@/lib/utils/format";
+import { printCount } from "@/lib/shared/plural";
 
 /** The run's noun: "tick rebalance" when every member targeted one tick,
  *  "pool-wide rebalance" when every member ran from the pool's top tick down,
@@ -31,7 +32,7 @@ function RunWords({ events }: { events: BaseActivityEvent[] }) {
   return (
     // data-prov-exempt: a row count, like the run card's own count pill.
     <span data-prov-exempt="" className="text-sm font-medium text-foreground">
-      <span className="hidden sm:inline">{events.length} </span>
+      <span className="hidden sm:inline">{printCount(events.length)} </span>
       {kind}
       {events.length === 1 ? "" : "s"}
     </span>
@@ -52,8 +53,8 @@ function RunInfo({
   const kind = runKind(events);
   const tip = (
     <span className="block max-w-xs text-left">
-      {events.length} {kind}s in a row on this timeline: keepers&rsquo; transactions on the pool, each moving the tick
-      this position&rsquo;s shares sat in.
+      {printCount(events.length)} {kind}s in a row on this timeline: keepers&rsquo; transactions on the pool, each
+      moving the tick this position&rsquo;s shares sat in.
       {change ? (
         <>
           {" "}
@@ -67,7 +68,12 @@ function RunInfo({
     </span>
   );
   return (
-    <RevealTip tip={tip} label={`About these ${events.length} ${kind}s`} focusable className="focus-ring rounded-full">
+    <RevealTip
+      tip={tip}
+      label={`About these ${printCount(events.length)} ${kind}s`}
+      focusable
+      className="focus-ring rounded-full"
+    >
       <span
         data-prov-exempt=""
         aria-hidden

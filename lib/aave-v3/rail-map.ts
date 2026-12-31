@@ -88,6 +88,7 @@ import {
   type AaveRailMarket,
   type AaveRailReserve,
 } from "./rail-map-layout";
+import { printCount } from "../shared/plural.ts";
 
 const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const ZERO = BigInt(0);
@@ -935,7 +936,7 @@ function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | nul
     // Read with no block bound (the server's footpath query), so it cites
     // no block.
     const receipt: MapReceipt = {
-      summary: `Borrowed by the delegate — the ${r.symbol} the delegate borrowed on this address’s debt, summed over ${n} ${n === 1 ? "borrow" : "borrows"}.`,
+      summary: `Borrowed by the delegate — the ${r.symbol} the delegate borrowed on this address’s debt, summed over ${printCount(n)} ${n === 1 ? "borrow" : "borrows"}.`,
       kind: "chain-derived",
       pclass: "indexed",
       via: `${via} · footpaths.amount_raw`,

@@ -13,6 +13,7 @@ import { aaveDebtLiquidation } from "@/lib/shared/aave-debt-liquidation";
 import { isStableDenominated } from "@/lib/aave-v4/asset-class";
 import { num, usd, fmtUtc } from "@/lib/shared/position-markdown";
 import type { AaveConfigLogAnswer } from "./config-changes";
+import { printCount } from "@/lib/shared/plural";
 
 interface Reserve {
   symbol: string;
@@ -65,7 +66,7 @@ export function protocolChangesSection(
   const out = [
     "## Protocol changes",
     "",
-    `Each row is a change to a reserve this position holds, from the ${read.log.configurator} PoolConfigurator's logs since the position's first event, oldest first.${rows.length < all.length ? ` The newest ${rows.length} of ${all.length} are listed.` : ""}`,
+    `Each row is a change to a reserve this position holds, from the ${read.log.configurator} PoolConfigurator's logs since the position's first event, oldest first.${rows.length < all.length ? ` The newest ${printCount(rows.length)} of ${printCount(all.length)} are listed.` : ""}`,
     "",
     "| Date | Reserve | Change | Receipt |",
     "|------|---------|--------|---------|",

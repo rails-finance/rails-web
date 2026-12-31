@@ -78,6 +78,7 @@ import {
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
 import { listWords } from "@/lib/shared/flows-sum";
 import { formatCompact, formatCompactUsd, formatHeadlineAmount } from "@/lib/shared/format-compact";
+import { printCount } from "@/lib/shared/plural";
 
 export interface DolomitePositionView {
   owner: string;
@@ -629,7 +630,7 @@ function dolomiteCountNote(liquidations: number): string {
   if (liquidations === 1)
     return "the count leaves out the liquidation (the triangle counts it), which writes two rows here";
   return liquidations > 1
-    ? `the count leaves out the ${liquidations} liquidations (the triangle counts them), and each writes two rows here`
+    ? `the count leaves out the ${printCount(liquidations)} liquidations (the triangle counts them), and each writes two rows here`
     : "one transaction can write a row per market it moves";
 }
 

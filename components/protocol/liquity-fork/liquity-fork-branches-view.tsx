@@ -58,6 +58,7 @@ import { allBranchesShutDown, liquidatesAfterShutdown } from "@/lib/liquity-fork
 import { BranchCcrNotice } from "@/components/protocol/liquity/branch-ccr-notice";
 import type { LiquityV2BranchCcr } from "@/lib/liquity-v2/branch-ccr";
 import { OPEN_ACTIVE } from "@/lib/liquity-v2/listing-visibility";
+import { printCount } from "@/lib/shared/plural";
 
 const ratePct = (x: number) => `${x.toFixed(2)}%`;
 const ratio = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -246,7 +247,7 @@ function BranchCard({
           <div className="text-[11px] text-rb-500">Troves</div>
           <div className="mt-0.5 text-xs tabular-nums text-foreground">
             {branch.listedCount != null ? (
-              <Prov info={vocab.branchListSizeProv(sym)}>{branch.listedCount}</Prov>
+              <Prov info={vocab.branchListSizeProv(sym)}>{printCount(branch.listedCount)}</Prov>
             ) : (
               <span className="text-rb-500">— not read</span>
             )}
@@ -256,7 +257,7 @@ function BranchCard({
                     then a floor, and both the glyph and the receipt say so. */}
                 +{" "}
                 <Prov info={vocab.zombieProv(sym, branch.idsCapped)}>
-                  {branch.idsCapped ? `≥${branch.zombieCount}` : branch.zombieCount}
+                  {branch.idsCapped ? `≥${printCount(branch.zombieCount)}` : branch.zombieCount}
                 </Prov>{" "}
                 {terms.dormant.toLowerCase()}
               </span>

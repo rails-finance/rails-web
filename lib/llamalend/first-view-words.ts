@@ -3,6 +3,8 @@
 // converts the collateral inside the position's bands; health below 0 lets
 // anyone liquidate it.
 
+import { printCount } from "../shared/plural.ts";
+
 export const LLAMALEND_FIRST_VIEW = {
   protocolTip:
     "LlamaLend is Curve's lending protocol. A position's collateral sits in price bands of its market's AMM, which converts it to the borrowed token as the price falls through them and back as it rises.",
@@ -63,8 +65,10 @@ export const LLAMALEND_FIRST_VIEW = {
   unread: "The page has not read the position's whole history, so this figure is not shown.",
   unended: "No event listed here leaves the loan without debt, so this figure is not shown.",
   liquidatedOnce: (date: string) => `It was liquidated in part on ${date}.`,
-  liquidatedOften: (n: number, date: string) => `It has been liquidated in part ${n} times, last on ${date}.`,
-  liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
+  liquidatedOften: (n: number, date: string) =>
+    `It has been liquidated in part ${printCount(n)} times, last on ${date}.`,
+  liquidatedTimes: (n: number) =>
+    n === 1 ? "It has been liquidated once." : `It has been liquidated ${printCount(n)} times.`,
   /** An earlier loan's liquidations; `when` as `earlierTimes` words them. */
   before: (loans: number, when: string) =>
     loans === 1

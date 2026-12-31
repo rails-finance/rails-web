@@ -58,6 +58,7 @@ import {
 } from "@/lib/liquity/economics-provenance";
 import { formatExact, numberText, orTiny } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { printCount } from "@/lib/shared/plural";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -310,13 +311,13 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
               ) : life.redeemed.debtCleared == null ? (
                 <Prov
                   info={troveRedemptionCountProv(life.redeemed.count, life.times.redeemed)}
-                  value={String(life.redeemed.count)}
+                  value={printCount(life.redeemed.count)}
                 >
-                  {life.redeemed.count}
+                  {printCount(life.redeemed.count)}
                 </Prov>
               ) : (
                 <Prov info={troveRedemptionsProvFor(debt, life.redeemed.count, life.times.redeemed)}>
-                  {life.redeemed.count} · {amount(life.redeemed.debtCleared)} {debt}
+                  {printCount(life.redeemed.count)} · {amount(life.redeemed.debtCleared)} {debt}
                 </Prov>
               ),
             tip: w.redemptionsTip,

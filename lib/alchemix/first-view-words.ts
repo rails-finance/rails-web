@@ -2,6 +2,8 @@
 // deposited in one market, its synthetic minted against them. Every amount is
 // in its own token or in the asset under the vault; nothing is in dollars.
 
+import { printCount } from "../shared/plural.ts";
+
 export const ALCHEMIX_FIRST_VIEW = {
   protocolTip:
     "Alchemix lends a synthetic token, such as alUSD, against shares in a yield vault. No interest is charged, and redemptions pay part of each loan off over time.",
@@ -97,7 +99,7 @@ export const ALCHEMIX_FIRST_VIEW = {
     closedReturned: "At the last close, the owner paid the debt with {paid} of the collateral and got {returned} back.",
   },
   liquidatedOnce: (on: string) => `It was liquidated in part on ${on}.`,
-  liquidatedOften: (n: number, on: string) => `It has been liquidated in part ${n} times, last on ${on}.`,
+  liquidatedOften: (n: number, on: string) => `It has been liquidated in part ${printCount(n)} times, last on ${on}.`,
   earlier: (closed: string, from: string) =>
     `It was emptied on ${closed} and opened again on ${from}. The figures in this summary start from then.`,
   earlierLiquidated: (when: string) => `Before that it was liquidated ${when}.`,

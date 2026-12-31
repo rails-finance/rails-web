@@ -138,6 +138,7 @@ import { LinkedAddress } from "@/components/shared/linked-address";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { familyRatioPct, fmtLtv, type LiquityFamilyTerms } from "@/lib/liquity/ltv";
 import type { RedemptionPath } from "@/lib/liquity-fork/shutdown";
+import { printCount } from "@/lib/shared/plural";
 
 const shortAddress = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -324,7 +325,7 @@ function redistClauses(
     source = (
       <>
         {" "}
-        from {src.length} liquidations on the branch (
+        from {printCount(src.length)} liquidations on the branch (
         {src.map((x, i) => (
           <span key={x.troveId}>
             {i > 0 ? ", " : ""}

@@ -54,6 +54,7 @@ import type { FrankencoinBook } from "@/lib/sources/api/frankencoin-system-book"
 import { formatDate } from "@/lib/date";
 import { AmountText } from "@/components/shared/amount-text";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { printCount } from "@/lib/shared/plural";
 
 const dateOf = (unix: number): string => formatDate(unix);
 
@@ -245,10 +246,10 @@ function BookCard({ book, supply }: { book: FrankencoinBook; supply: number }) {
                   "Split by the hub that announced each opening.",
                 )}
               >
-                {book.total}
+                {printCount(book.total)}
               </Prov>
               <span className="ml-1 text-rb-500">
-                · {book.v1} V1, {book.v2} V2
+                · {printCount(book.v1)} V1, {printCount(book.v2)} V2
               </span>
             </Stat>
             <Stat label="Open at head">
@@ -259,7 +260,7 @@ function BookCard({ book, supply }: { book: FrankencoinBook; supply: number }) {
                   "The replayed lifecycle; the listing's open set.",
                 )}
               >
-                {book.open}
+                {printCount(book.open)}
               </Prov>
             </Stat>
             <Stat label="Minted by the open book">
@@ -294,8 +295,8 @@ function BookCard({ book, supply }: { book: FrankencoinBook; supply: number }) {
             )}
           </p>
           <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
-            Anyone can open a position on any ERC-20: {book.clones} of the {book.total} are clones reusing an
-            already-vetted original&rsquo;s terms. The tokens are counted rather than summed:{" "}
+            Anyone can open a position on any ERC-20: {printCount(book.clones)} of the {printCount(book.total)} are
+            clones reusing an already-vetted original&rsquo;s terms. The tokens are counted rather than summed:{" "}
             <span className="text-foreground">no collateral total exists here</span>, because valuing{" "}
             {book.allCollateralTokens} different tokens would take a price feed the protocol deliberately runs without.{" "}
             <Link href="/ethereum/frankencoin" className={INLINE_LINK}>
@@ -333,10 +334,10 @@ function EnforcementCard({ book }: { book: FrankencoinBook }) {
                   "The sum of every position's replayed challenge tally.",
                 )}
               >
-                {book.challengesStarted}
+                {printCount(book.challengesStarted)}
               </Prov>
               <span className="ml-1 text-rb-500">
-                · {book.challengedPositions} position{book.challengedPositions === 1 ? "" : "s"}
+                · {printCount(book.challengedPositions)} position{book.challengedPositions === 1 ? "" : "s"}
               </span>
             </Stat>
             <Stat label="Reached a phase-2 sale">
@@ -347,15 +348,15 @@ function EnforcementCard({ book }: { book: FrankencoinBook }) {
                   "Challenges with at least one ChallengeSucceeded slice; the rest were averted or still run.",
                 )}
               >
-                {book.challengesSucceeded}
+                {printCount(book.challengesSucceeded)}
               </Prov>
-              <span className="ml-1 text-rb-500">· of {book.challengesStarted} challenges</span>
+              <span className="ml-1 text-rb-500">· of {printCount(book.challengesStarted)} challenges</span>
             </Stat>
             <Stat label="Denied in the veto window">
               <Prov info={bookCountProv(NOTES.denied, "Positions denied", "The replayed PositionDenied lifecycle.")}>
-                {book.denied}
+                {printCount(book.denied)}
               </Prov>
-              <span className="ml-1 text-rb-500">· of {book.total - book.clones} originals</span>
+              <span className="ml-1 text-rb-500">· of {printCount(book.total - book.clones)} originals</span>
             </Stat>
             <Stat label="Cleared by forced sale">
               <Prov
@@ -365,7 +366,7 @@ function EnforcementCard({ book }: { book: FrankencoinBook }) {
                   "Expired positions cleared through the V2 hub.",
                 )}
               >
-                {book.forcedSalePositions}
+                {printCount(book.forcedSalePositions)}
               </Prov>
             </Stat>
           </div>

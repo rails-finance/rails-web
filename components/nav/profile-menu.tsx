@@ -99,6 +99,7 @@ import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SAVED_NAME, SAVED_PATH } from "@/components/shared/bookmarks-name";
 import { usePageMark } from "@/lib/shared/page-marks";
 import { ListLink } from "@/components/shared/list-link";
+import { printCount } from "@/lib/shared/plural";
 
 /** The control's and the menu's accessible name: what the menu holds as a whole. */
 const MENU_NAME = "Saved and settings";
@@ -230,7 +231,7 @@ function KindGroup({
         id={headId}
         href={`${SAVED_PATH}?tab=${kind}`}
         role="menuitem"
-        aria-label={`${label}, ${count} saved`}
+        aria-label={`${label}, ${printCount(count)} saved`}
         onClick={onDone}
         className={KIND_ITEM}
         data-profile-menu-group={kind}
@@ -238,7 +239,7 @@ function KindGroup({
       >
         <span className={`${TAB_BASE} border-transparent`}>{label}</span>
         <span className={COUNT_BADGE} data-profile-menu-count={count}>
-          {count}
+          {printCount(count)}
         </span>
       </ListLink>
       <div className="mt-1">{children}</div>

@@ -70,6 +70,7 @@ import {
   type SavedLink,
   type WalletSession,
 } from "@/lib/shared/sessions";
+import { printCount } from "@/lib/shared/plural";
 
 /** The bookmarks, kept in step with this tab's changes and other tabs'.
  *  `null` until read in the browser, so a page can hold its empty state
@@ -216,7 +217,7 @@ export function SavedLinkList({
 }
 
 function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
+  return `${printCount(n)} ${n === 1 ? one : many}`;
 }
 
 /** Export and Import on the page's background (the Backup section has no
@@ -254,7 +255,7 @@ export function BookmarkBackup({ className = "", empty = false }: { className?: 
     a.download = name;
     a.click();
     URL.revokeObjectURL(url);
-    const what = [count ? plural(count, "saved item") : "", views.length ? `Focus (${views.length})` : ""]
+    const what = [count ? plural(count, "saved item") : "", views.length ? `Focus (${printCount(views.length)})` : ""]
       .filter(Boolean)
       .join(" and ");
     setNotice(`${what} written to ${name}.`);

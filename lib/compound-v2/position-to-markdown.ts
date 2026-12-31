@@ -35,6 +35,7 @@ import {
   markdownTimelineSlice,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface CompoundV2PositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -95,10 +96,10 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
   const status = drawn && view.status !== "open" ? "closed" : view.status;
   lines.push(`- **Status:** ${status[0].toUpperCase() + status.slice(1)}`);
   if (drawn) {
-    if (view.liquidationCount > 1) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
+    if (view.liquidationCount > 1) lines.push(`- **Liquidations:** ${printCount(view.liquidationCount)}`);
   } else if (view.liquidationCount > 0) {
     lines.push(
-      `- **Liquidations:** ${view.liquidationCount}` +
+      `- **Liquidations:** ${printCount(view.liquidationCount)}` +
         (view.status === "open"
           ? " — the account remains open: Compound V2 liquidations are partial (close factor 50%), and borrowers commonly survive them"
           : ""),
@@ -241,7 +242,7 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions:** ${view.txCount}`);
+  lines.push(`- **Transactions:** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));

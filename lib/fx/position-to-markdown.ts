@@ -61,6 +61,7 @@ import {
 } from "@/lib/shared/export-sentences";
 import { clauseWords } from "@/lib/shared/sentence-words";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
+import { printCount } from "@/lib/shared/plural";
 
 export interface FxPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -179,7 +180,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
   );
   if (earlier && !drawn)
     lines.push(
-      `- **Earlier loans on this NFT:** liquidated ${earlier.liquidations > 1 ? `${earlier.liquidations}×` : "once"}${earlier.last != null ? `, ${earlier.liquidations > 1 ? "last " : ""}on ${fmtUtc(earlier.last)}` : ""}`,
+      `- **Earlier loans on this NFT:** liquidated ${earlier.liquidations > 1 ? `${printCount(earlier.liquidations)}×` : "once"}${earlier.last != null ? `, ${earlier.liquidations > 1 ? "last " : ""}on ${fmtUtc(earlier.last)}` : ""}`,
     );
   // The tick only means something while the position still holds shares.
   if (view.lastTick != null && view.status === "open")
@@ -288,9 +289,9 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     if (view.activity.firstTs) lines.push(`- **First captured activity:** ${fmtUtc(view.activity.firstTs)}`);
     if (view.activity.lastTs) lines.push(`- **Last activity:** ${fmtUtc(view.activity.lastTs)}`);
     lines.push(
-      `- **Own emitted events:** ${view.activity.eventCount}${view.liquidationCount > 0 ? ` (${view.liquidationCount} liquidation${view.liquidationCount === 1 ? "" : "s"})` : ""}` +
+      `- **Own emitted events:** ${printCount(view.activity.eventCount)}${view.liquidationCount > 0 ? ` (${printCount(view.liquidationCount)} liquidation${view.liquidationCount === 1 ? "" : "s"})` : ""}` +
         (extras.length > 0
-          ? ` — the ${fx.length}-row timeline below also carries ${extras.join(" and ")}, which are not events this position emitted`
+          ? ` — the ${printCount(fx.length)}-row timeline below also carries ${extras.join(" and ")}, which are not events this position emitted`
           : ""),
     );
     lines.push("");

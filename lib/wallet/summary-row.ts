@@ -5,6 +5,7 @@
 
 import { numberText } from "../utils/format.ts";
 import type { WalletKind } from "./wallet-filters";
+import { printCount } from "../shared/plural.ts";
 
 export interface WalletSummaryRow {
   chain: "ethereum" | "base" | "arbitrum" | "sepolia";
@@ -87,7 +88,7 @@ export function amountText(amount: number, symbol: string | null | undefined): s
   return symbol ? `${n} ${symbol}` : n;
 }
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${printCount(n)} ${n === 1 ? one : many}`;
 
 /** The History fields every family takes from the summary row's own columns. */
 export function historyBase(r: WalletSummaryRow) {

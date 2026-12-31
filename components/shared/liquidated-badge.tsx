@@ -12,6 +12,7 @@
 import { Icon } from "@/components/icons/icon";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { timesInWords } from "@/lib/shared/times-in-words";
+import { printCount } from "@/lib/shared/plural";
 
 export function LiquidatedBadge({ count, rule }: { count?: number; rule?: string }) {
   const hasCount = typeof count === "number" && count > 0;
@@ -28,7 +29,7 @@ export function LiquidatedBadge({ count, rule }: { count?: number; rule?: string
     <span data-prov-exempt="" className="inline-flex">
       <RevealTip tip={label} label={label} focusable className="text-red-500 focus-ring rounded-sm">
         <Icon name="triangle" size={12} />
-        {hasCount && <span className="ml-1 text-xs font-semibold">{count}</span>}
+        {hasCount && <span className="ml-1 text-xs font-semibold">{printCount(count)}</span>}
       </RevealTip>
     </span>
   );

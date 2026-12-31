@@ -42,6 +42,7 @@ import { aaveV3LiquidationTerms, aaveV3PastLine, type AaveV3LiquidationRules } f
 import { aaveV3PriceOf } from "@/lib/aave-v3/usd-receipt";
 import { scaleV3ChainBalance } from "@/lib/api/fetch-aave-v3-position";
 import { healthFactorProse } from "@/lib/shared/health-factor-text";
+import { printCount } from "@/lib/shared/plural";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -457,9 +458,9 @@ export function AaveV3ClosedPositionExplanation({
       "seizures",
       v.liquidationCount === 1
         ? positionNodes("seizure_one")
-        : positionNodes("seizures", { liq_count: <H>{v.liquidationCount}</H> }),
+        : positionNodes("seizures", { liq_count: <H>{printCount(v.liquidationCount)}</H> }),
     );
-  if (v.txCount > 1) add("history", "tx", positionNodes("tx", { tx_count: <H>{v.txCount}</H> }));
+  if (v.txCount > 1) add("history", "tx", positionNodes("tx", { tx_count: <H>{printCount(v.txCount)}</H> }));
   else if (v.txCount === 1) add("history", "tx", positionNodes("tx_one"));
   else if (aave.length > 0) add("history", "tx", positionNodes("tx_none"));
 

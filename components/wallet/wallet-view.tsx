@@ -99,13 +99,14 @@ import { COW_TERMS } from "@/lib/cow/terms";
 import { LiquidityBoundary, LiquidityReading, LiquiditySection } from "@/components/wallet/wallet-liquidity";
 import type { WalletLiquidity } from "@/lib/wallet/types";
 import type { UnreadExplorer } from "@/lib/wallet/read-wallet";
+import { printCount } from "@/lib/shared/plural";
 
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 
 /** The trades, telling none from a read that failed. */
 type CowRead = Awaited<ReturnType<typeof readCowWallet>>;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${printCount(n)} ${n === 1 ? one : many}`;
 
 /** A family's positions the read did not draw (a module's draw limit; the
  *  vault shares, ui-jobs 783), with its chain. */
@@ -304,7 +305,7 @@ function Trades({ address, cow }: { address: string; cow: Promise<CowRead> }) {
   if (!entry) return null;
   const { summary: s, asOf } = entry;
   const count = (
-    <Prov info={walletCountProv(asOf, "Trades", s.trades)} value={String(s.trades)}>
+    <Prov info={walletCountProv(asOf, "Trades", s.trades)} value={printCount(s.trades)}>
       {plural(s.trades, "trade")}
     </Prov>
   );
@@ -329,7 +330,7 @@ function Trades({ address, cow }: { address: string; cow: Promise<CowRead> }) {
         Trades
       </h2>
       {/* One row on the house table's chrome (D1, D4, D5, D6), its lead plain:
-          the tint marks a position, and trades are not one. */}
+          the tint marks a position. */}
       <DataTable label="Trades" stacked rowHeight="one" tableClassName="text-sm">
         <DataTableBody>
           <DataTableRow href={cowHref(address)} data-wallet-trades-row="cow">

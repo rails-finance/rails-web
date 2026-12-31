@@ -15,6 +15,7 @@ import type { Provenance, ProvInput, ProvVerify, ReceiptNote } from "@/component
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { ALCHEMIX_V2_NOTES } from "@/lib/alchemix/receipt-notes";
 import type { AlchemixV2Context } from "@/lib/shared/types/event-shape";
+import { printCount } from "@/lib/shared/plural";
 
 const V2_VIA = "captured Alchemist V2 logs (alchemix_v2_*)";
 
@@ -212,10 +213,10 @@ export function v2SummedProv(
     kind: "chain-derived",
     pclass: "indexed",
     words: SUM_NOTES[of],
-    summary: `${label}. The ${count} ${count === 1 ? "log" : "logs"} of this kind on this V2 account, summed in ${symbol}`,
+    summary: `${label}. The ${printCount(count)} ${count === 1 ? "log" : "logs"} of this kind on this V2 account, summed in ${symbol}`,
     contract: alchemist(coords),
     via: V2_VIA,
     verify: { kind: "rollup", text: "It rolls up the events on this page" },
-    inputs: inputs(coords, [{ label: "events", value: String(count), kind: "chain" }]),
+    inputs: inputs(coords, [{ label: "events", value: printCount(count), kind: "chain" }]),
   };
 }

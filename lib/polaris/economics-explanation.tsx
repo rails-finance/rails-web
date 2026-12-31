@@ -10,6 +10,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { sentenceWords } from "@/lib/shared/sentence-words";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { POLARIS_CDP_NOTES } from "./receipt-notes";
+import { printCount } from "@/lib/shared/plural";
 
 const DUST = 1e-9;
 
@@ -39,7 +40,8 @@ function psmOutcomeWords(
       {todayEffect != null && <>, and at the price now by {shown(todayEffect, "now")}</>}
       {lifetime.psmRowsUnpriced > 0 && (
         <>
-          , leaving out {lifetime.psmRowsUnpriced === 1 ? "one event" : `${lifetime.psmRowsUnpriced} events`} with no
+          , leaving out{" "}
+          {lifetime.psmRowsUnpriced === 1 ? "one event" : `${printCount(lifetime.psmRowsUnpriced)} events`} with no
           price
         </>
       )}
@@ -96,7 +98,7 @@ export function polarisPsmOutcome(lifetime: PolarisLifetime, stable: string, pet
         ? [
             {
               label: "rows with no price yet",
-              value: String(lifetime.psmRowsUnpriced),
+              value: printCount(lifetime.psmRowsUnpriced),
               kind: "derived" as const,
               note: "PSM-share rows omitted from the sum until the oracle-at-block lane prices their block",
             },

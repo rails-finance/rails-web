@@ -8,6 +8,7 @@ import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { CHAINS, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
 import type { ForkNftTransfer } from "@/lib/liquity-fork/former-holders";
+import { printCount } from "@/lib/shared/plural";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -33,7 +34,7 @@ export function forkLastHolderProv(
     kind: "chain-derived",
     pclass: "indexed",
     words: { says: "The account that held the Trove when it closed." },
-    summary: `The TroveNFT passed between wallets ${n === 1 ? "once" : `${n} times`}. The wallet named here held it when the Trove closed. The inputs list its Transfer logs, mint and burn left out.`,
+    summary: `The TroveNFT passed between wallets ${n === 1 ? "once" : `${printCount(n)} times`}. The wallet named here held it when the Trove closed. The inputs list its Transfer logs, mint and burn left out.`,
     contract: { name: "TroveNFT" },
     via: `GET /api/${deployment}/troves?troveId=…&former=1 · ${deployment}_trove_nft_transfers (the ${NAMES[deployment]} branch TroveNFT's Transfer logs)`,
     verify: { kind: "rollup", text: `Each transfer links its transaction on ${explorer}.` },

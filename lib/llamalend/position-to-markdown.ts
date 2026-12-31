@@ -31,6 +31,7 @@ import {
   markdownTimelineSlice,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface LlamalendPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -109,9 +110,9 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
   if (view.liquidationCount > (drawn ? 1 : 0)) {
     const before = args.lastLoan?.before;
     lines.push(
-      `- **Hard liquidations:** ${view.liquidationCount}` +
+      `- **Hard liquidations:** ${printCount(view.liquidationCount)}` +
         (before
-          ? ` (${before.liquidations} on ${before.loans === 1 ? "an earlier loan" : "earlier loans"}` +
+          ? ` (${printCount(before.liquidations)} on ${before.loans === 1 ? "an earlier loan" : "earlier loans"}` +
             (before.last != null ? `, ${before.liquidations > 1 ? "last " : ""}on ${fmtUtc(before.last)}` : "") +
             ")"
           : "") +
@@ -190,7 +191,7 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions:** ${view.txCount}`);
+  lines.push(`- **Transactions:** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));

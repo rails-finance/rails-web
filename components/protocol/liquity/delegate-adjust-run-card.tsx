@@ -41,6 +41,7 @@ import { troveWords } from "@/lib/liquity/event-templates";
 import { troveNodes } from "@/lib/liquity/trove-nodes";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { DelegateRatePillShell } from "@/components/shared/rate-pill";
+import { printCount } from "@/lib/shared/plural";
 
 /**
  * Delegate-adjust run card — one row standing in for a stretch of consecutive
@@ -102,7 +103,7 @@ function rateReading({ fromRate, toRate, lowRate, highRate }: DelegateRunRates) 
  *  chronological bounds; `count` its members. */
 export function delegateRunRateProv(which: DelegateRunRateWhich, span: [number, number], count: number): Provenance {
   const day = (ts: number) => `${shortDate(ts)} ${shortDateYear(ts)}`;
-  const note = troveWords("run_rate_note", { count });
+  const note = troveWords("run_rate_note", { count: printCount(count) });
   if (which === "low" || which === "high") {
     const bound = troveWords(which === "low" ? "run_lowest" : "run_highest");
     return {

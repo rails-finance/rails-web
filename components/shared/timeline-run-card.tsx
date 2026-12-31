@@ -61,7 +61,7 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { spokenAmount } from "@/components/shared/mobile-spine";
 import { formatDate, formatDaySpan } from "@/lib/date";
-import { groupName, pluralNoun, type GroupCounts } from "@/lib/shared/plural";
+import { groupName, pluralNoun, type GroupCounts, printCount } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 import { groupPriceNote, SHELL_NOTES } from "@/lib/shared/shell-notes";
@@ -398,7 +398,11 @@ export function TimelineRunCard({
     // The figure's name, less what it is read from, which the summary says.
     const bare = what.replace(/\s*\([^()]*\)$/, "");
     const each = /^[A-Z][a-z' ]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare;
-    const summed = overRows ? `${rows} events` : named?.also ? countText : `${count} ${memberPlural}`;
+    const summed = overRows
+      ? `${printCount(rows)} events`
+      : named?.also
+        ? countText
+        : `${printCount(count)} ${memberPlural}`;
     return {
       kind: "chain-derived",
       words: SHELL_NOTES.groupSum,
@@ -1046,7 +1050,7 @@ function sumNotes(sums: RunAggregate[]): string {
   return [
     sums.some((a) => digitsOf(a).approx != null) ? DIFFERENCE_NOTE : "",
     unread > 0
-      ? `The total is incomplete: it leaves out ${unread} ${unread === 1 ? "event whose amount" : "events whose amounts"} could not be read.`
+      ? `The total is incomplete: it leaves out ${printCount(unread)} ${unread === 1 ? "event whose amount" : "events whose amounts"} could not be read.`
       : "",
   ]
     .filter(Boolean)
@@ -1062,7 +1066,7 @@ function priceProv(debt: RunAggregate, coll: RunAggregate, count: number, plural
   return {
     kind: "chain-derived",
     words: groupPriceNote(debt.provWhat, coll.provWhat),
-    summary: `Effective price across this group. The ${d} divided by the ${c}, each summed over the ${count} ${plural}. ${DIFFERENCE_NOTE}`,
+    summary: `Effective price across this group. The ${d} divided by the ${c}, each summed over the ${printCount(count)} ${plural}. ${DIFFERENCE_NOTE}`,
     formula: `Σ ${d} ÷ Σ ${c}`,
     inputs: [
       { label: d, value: `${sumExact(debt)} ${debt.symbol}`, kind: "chain" },

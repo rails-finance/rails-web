@@ -10,6 +10,7 @@ import { numberText } from "../utils/format.ts";
 import type { LearnMoreContent } from "../../components/shared/learn-more-modal";
 import type { LidoRequestRow, LidoStake, LidoTotals, ShareCause } from "./stake";
 import { day, num as uniNum, pct } from "../uniswap/words";
+import { printCount } from "../shared/plural.ts";
 
 /** An amount: Uniswap's, with a remainder under 0.0001 shown as such (a wallet that moved its stake out keeps wei). */
 export const num = (x: number): string => (x !== 0 && Math.abs(x) < 1e-4 ? "<0.0001" : uniNum(x));
@@ -130,7 +131,7 @@ export const WINDOW_WORDS = {
 /** "#141400", "#141400 and #141401", "#1, #2 and #3", or a count past three. */
 function requestNames(rows: LidoRequestRow[]): string {
   if (rows.length === 1) return `withdrawal request #${rows[0].id} on ${day(rows[0].time).replace(/ \d{4}$/, "")}`;
-  if (rows.length > 3) return `${rows.length} withdrawal requests`;
+  if (rows.length > 3) return `${printCount(rows.length)} withdrawal requests`;
   const ids = rows.map((q) => `#${q.id}`);
   return `withdrawal requests ${ids.slice(0, -1).join(", ")} and ${ids[ids.length - 1]}`;
 }
@@ -150,7 +151,7 @@ export function causeText(c: ShareCause): string {
 
 /** Why the shares moved, in a few words under the row; the (i) gives the full account. */
 export function causeNote(c: ShareCause): string {
-  const to = c.requests.length === 1 ? `request #${c.requests[0].id}` : `${c.requests.length} requests`;
+  const to = c.requests.length === 1 ? `request #${c.requests[0].id}` : `${printCount(c.requests.length)} requests`;
   const rest = `${signed(c.rest)} by transfer`;
   if (c.fit === "none") return rest;
   return c.fit === "all" ? `${num(c.requested)} to ${to}` : `${num(c.requested)} to ${to}, ${rest}`;
@@ -207,7 +208,7 @@ export const REQUESTS = {
   /** Beside the requests it no longer owns, read from the index. */
   noneNow: "This wallet owns no withdrawal request now.",
   truncated: (count: number, shown: number) =>
-    `This wallet owns ${count.toLocaleString("en-US")} withdrawal requests; Rails shows the newest ${shown}.`,
+    `This wallet owns ${count.toLocaleString("en-US")} withdrawal requests; Rails shows the newest ${printCount(shown)}.`,
   summary: (s: LidoStake) =>
     [
       s.waitingSteth > 0 ? `${num(s.waitingSteth)} stETH not finalized` : null,
@@ -382,7 +383,7 @@ export function requestsExplainer(s: LidoStake): ExplainGroupWords[] {
       bullets: [
         ...(s.waitingSteth > 0
           ? [
-              `The ${num(s.waitingSteth)} stETH in ${waiting.length === 1 ? "the request not yet finalized" : `${waiting.length} requests not yet finalized`} left this wallet's shares when ${waiting.length === 1 ? "it was" : "they were"} made, so it is outside Stake now.`,
+              `The ${num(s.waitingSteth)} stETH in ${waiting.length === 1 ? "the request not yet finalized" : `${printCount(waiting.length)} requests not yet finalized`} left this wallet's shares when ${waiting.length === 1 ? "it was" : "they were"} made, so it is outside Stake now.`,
             ]
           : []),
         "A request pays at most the stETH locked when it was made: rewards while it waits in the queue are not paid.",
@@ -546,9 +547,9 @@ export const SHEET = {
   sharesHeld: "Shares held after",
   rate: "Share rate",
   moved: (kind: string, symbol: string) => `${symbol} ${kind}`,
-  others: (moved: string, n: number) => `${moved} in ${n} other transfer${n === 1 ? "" : "s"}`,
+  others: (moved: string, n: number) => `${moved} in ${printCount(n)} other transfer${n === 1 ? "" : "s"}`,
   worth: "Worth in ETH",
-  leavesOut: (label: string, n: number) => `${label}, ${n} transfer${n === 1 ? "" : "s"} left out`,
+  leavesOut: (label: string, n: number) => `${label}, ${printCount(n)} transfer${n === 1 ? "" : "s"} left out`,
   tips: {
     last: "The ETH the stake was worth after the wallet's last event, at the share rate then.",
     rewards:

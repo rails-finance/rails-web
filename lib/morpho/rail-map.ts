@@ -98,6 +98,7 @@ import {
   type MorphoRailHolding,
   type MorphoRailMarketGroup,
 } from "./rail-map-layout";
+import { printCount } from "../shared/plural.ts";
 
 const VIA = (ctx: MorphoRailContext) => (ctx.copy ?? MORPHO_RAIL_COPY).via;
 const ZERO = BigInt(0);
@@ -617,7 +618,7 @@ function morphoFootpaths(a: MorphoRailAnswer, ctx: MorphoRailContext, tx: string
       const n = mine.reduce((s, f) => s + (tx ? 1 : f.actions), 0);
       // Read with no block bound, so it cites no block.
       const receipt: MapReceipt = {
-        summary: `${ACTED[route].head} — the ${t?.symbol ?? "token"} the delegate moved on this address’s position, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
+        summary: `${ACTED[route].head} — the ${t?.symbol ?? "token"} the delegate moved on this address’s position, summed over ${printCount(n)} ${n === 1 ? "action" : "actions"}.`,
         kind: "chain-derived",
         pclass: "indexed",
         via: `${VIA(ctx)} · footpaths.amount_raw`,

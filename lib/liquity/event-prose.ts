@@ -65,6 +65,7 @@ import { liquityV2MaxLtvPct } from "@/lib/liquity/ltv";
 import { formatDate } from "@/lib/date";
 import { formatGasCost } from "@/lib/shared/format-event";
 import { usdShown } from "@/lib/shared/usd-display";
+import { printCount } from "@/lib/shared/plural";
 
 // ── Output ───────────────────────────────────────────────────────────────────
 
@@ -903,7 +904,7 @@ export function liquityEventProse(input: LiquityProseInput): LiquityEventProse {
   const g = ctx.blockGrouping;
   if (g?.isGrouped && g.sameBlockCount > 1) {
     v.block_events = g.sameBlockCount;
-    v.block_position = `${g.sameBlockIndex} of ${g.sameBlockCount}`;
+    v.block_position = `${printCount(g.sameBlockIndex)} of ${printCount(g.sameBlockCount)}`;
     sp.say("same_block", { block_position: "bold" });
   }
 
@@ -1223,7 +1224,7 @@ export function contextHeader(p: LiquityEventProse, c: LiquityEventContext): str
       trove,
       owner: c.owner ? short(c.owner) : CONTEXT_WORDS.owner_unknown,
     }),
-    fillText(CONTEXT_WORDS.event, { n: String(c.n), total: String(c.total), tx, url: c.url }),
+    fillText(CONTEXT_WORDS.event, { n: String(c.n), total: printCount(c.total), tx, url: c.url }),
     fillText(CONTEXT_WORDS.prices, { coll_symbol: String(p.values.coll_symbol) }),
   ];
 }

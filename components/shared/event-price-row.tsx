@@ -26,6 +26,7 @@ import { GAS_UNITS, type GasUnit } from "@/lib/shared/preferences";
 import type { GasCost } from "@/lib/shared/types/event-shape";
 import { priceText } from "@/lib/shared/shown-usd";
 import { numberText } from "@/lib/utils/format";
+import { printCount } from "@/lib/shared/plural";
 
 /** The gas the owner paid for the event's transaction (or a run of them). */
 export interface EventGas {
@@ -55,7 +56,7 @@ export function gasReceipt(gas: EventGas, chainId?: ChainId, position = "positio
     words: gasNote(position, run),
     pclass: "emitted",
     summary: run
-      ? `Gas across the ${gas.run} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
+      ? `Gas across the ${printCount(gas.run)} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction. The gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",
     via: "transaction receipt",
     ...working,
@@ -205,7 +206,8 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
         ? "< $0.01"
         : `$${numberText(gas.usd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `${gas.eth < 0.001 ? gas.eth.toFixed(6) : gas.eth.toFixed(4)} ETH`;
-  const line = gas.run != null ? `Gas across ${gas.run} transactions ${figure(unit)}` : `Gas ${figure(unit)}`;
+  const line =
+    gas.run != null ? `Gas across ${printCount(gas.run)} transactions ${figure(unit)}` : `Gas ${figure(unit)}`;
   const content = (
     <>
       <Fuel size={14} aria-hidden className="shrink-0" />
@@ -220,7 +222,9 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
       <span className={base} title={line} data-gas="" data-gas-unit={unit}>
         <Fuel size={14} aria-hidden className="shrink-0" />
         <span>
-          <span className="sr-only">{gas.run != null ? `Gas across ${gas.run} transactions ` : "Gas "}</span>
+          <span className="sr-only">
+            {gas.run != null ? `Gas across ${printCount(gas.run)} transactions ` : "Gas "}
+          </span>
           <Prov info={receipt}>{figure(unit)}</Prov>
         </span>
       </span>

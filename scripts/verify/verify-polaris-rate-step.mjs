@@ -576,7 +576,7 @@ const copyMarkdown = async (page) => {
 const md = await copyMarkdown(page27);
 await drawAll(page27);
 const drawn27 = await page27.locator(RATE_STEP_SELECTOR).count();
-const saidNotes = Number(md.match(/\*\*Market notes:\*\*\s*(\d+)\b/)?.[1] ?? NaN);
+const saidNotes = Number(md.match(/\*\*Market notes:\*\*\s*([\d,]+)\b/)?.[1].replace(/,/g, "") ?? NaN);
 const tableRows = (m) => (m.match(/^\| \d+ \| /gm) ?? []).length;
 check(
   `4. the markdown export's "Market notes" states the ${drawn27} the page draws, and adds no row to the event table`,

@@ -25,6 +25,7 @@ import {
 } from "@/lib/shared/liquity-family-shutdown";
 import { formatNumber } from "@/lib/utils/format";
 import type { WalletPosition } from "@/lib/wallet/types";
+import { printCount } from "@/lib/shared/plural";
 
 /** The position with its branch's state: on a shut-down branch a
  *  risk only where it can still be liquidated and this page has the price the
@@ -73,7 +74,9 @@ export function unstatedRiskLine(positions: WalletPosition[]): string | null {
   const one = troves.length === 1;
   const family = troves[0].familyName;
   const branches = [...new Set(troves.map((p) => troveCollateral(p)?.symbol ?? ""))];
-  const who = one ? `the ${family} ${branches[0]} Trove` : `${troves.length} ${family} Troves (${and(branches)})`;
+  const who = one
+    ? `the ${family} ${branches[0]} Trove`
+    : `${printCount(troves.length)} ${family} Troves (${and(branches)})`;
   const shut = one ? "its branch is" : branches.length === 1 ? "their branch is" : "their branches are";
   return `Liquidation risk is not worked out for ${who}: ${shut} shut down, and a liquidation there takes the contract's price, which this page does not read. ${one ? "It" : "They"} can still be liquidated.`;
 }

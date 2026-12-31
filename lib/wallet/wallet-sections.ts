@@ -51,6 +51,7 @@ import { HISTORY_NONE } from "@/lib/shared/history-tier";
 import { SP_DEPLOYMENTS, spPool, type SpDeploymentId } from "@/lib/liquity-v2/sp-deployment";
 import type { TroveSummary } from "@/types/api/trove";
 import type { OraclePricesData } from "@/types/api/oracle";
+import { printCount } from "@/lib/shared/plural";
 
 /** The dust floor on the risk sort (open point 5): collateral under this many
  *  dollars lists below the sorted set. */
@@ -173,10 +174,10 @@ export function unreadNote(unread: number, open: number, subtotal = false): stri
   if (unread <= 0 || open <= 0) return undefined;
   const who =
     unread < open
-      ? `${unread} of the ${open} open positions`
+      ? `${printCount(unread)} of the ${printCount(open)} open positions`
       : open === 1
         ? "The open position"
-        : `None of the ${open} open positions`;
+        : `None of the ${printCount(open)} open positions`;
   const could = unread === open && open > 1 ? "could be read" : "could not be read";
   return subtotal
     ? `${who} ${could} at the chain head, so the subtotals are of stored figures.`
@@ -273,7 +274,7 @@ function sumOfCards(
       ...(oracle ? { pclass: "oracle" as const } : {}),
       summary: `The wallet's ${name} ${deposits ? "deposits" : word} in USD — ${
         many
-          ? `the sum of its ${open.length} open ${noun}s' dollars, each at the ${rows.length > open.length ? "sources named on its rows" : "source named on its row"}`
+          ? `the sum of its ${printCount(open.length)} open ${noun}s' dollars, each at the ${rows.length > open.length ? "sources named on its rows" : "source named on its row"}`
           : rows.length > 1
             ? `its open ${noun}'s dollars, at the sources named on its rows`
             : `its open ${noun}'s dollars, at the source named on its row`

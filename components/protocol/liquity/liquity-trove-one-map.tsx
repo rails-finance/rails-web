@@ -32,6 +32,7 @@ import {
 import { TROVE_MAP_WORDS, TROVE_UNREAD_LINE_WORDS } from "@/components/trove/TroveFirstView";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { fullMapShown } from "@/lib/shared/position-maps";
+import { printCount } from "@/lib/shared/plural";
 
 /** One of the Trove's events for the side panel (`FirstViewLineEvent`):
  *  its lines on the map (`liquityEventLines`), its label, its spine column
@@ -242,7 +243,10 @@ function OtherProtocols({ others }: { others: NonNullable<LiquityTroveOne["other
               ) : (
                 o.name
               )}
-              <span className="text-rb-500"> · {o.open > 0 ? `${o.open} open` : `${o.total} closed`}</span>
+              <span className="text-rb-500">
+                {" "}
+                · {o.open > 0 ? `${printCount(o.open)} open` : `${printCount(o.total)} closed`}
+              </span>
             </li>
           ))}
         </ul>

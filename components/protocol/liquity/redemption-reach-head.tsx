@@ -15,6 +15,7 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatExact } from "@/lib/utils/format";
+import { printCount } from "@/lib/shared/plural";
 
 const WINDOW = 30;
 
@@ -104,8 +105,8 @@ export function RedemptionReachHead({
               calls === 0 ? (
                 `none since ${last >= 0 ? shortDate(last * 86_400) : "it opened"}`
               ) : (
-                <Prov info={windowProv} value={String(calls)}>
-                  {calls} {calls === 1 ? activity.noun[0] : activity.noun[1]}
+                <Prov info={windowProv} value={printCount(calls)}>
+                  {printCount(calls)} {calls === 1 ? activity.noun[0] : activity.noun[1]}
                 </Prov>
               ),
           }}

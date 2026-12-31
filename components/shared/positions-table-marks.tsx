@@ -3,11 +3,12 @@
 
 import { Icon } from "@/components/icons/icon";
 import { LiquidatedBadge } from "@/components/shared/liquidated-badge";
+import { printCount } from "@/lib/shared/plural";
 import { timesInWords } from "@/lib/shared/times-in-words";
 
 export const REDEMPTIONS = "Redemptions";
-export const count = (n: number) => n.toLocaleString("en-US");
-export const countText = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? "—" : count(n));
+export const count = (n: number) => printCount(n);
+export const countText = printCount;
 
 /** The card's redemption triangle and count, blank where there were none. */
 export function Redemptions({ n }: { n: number | null | undefined }) {

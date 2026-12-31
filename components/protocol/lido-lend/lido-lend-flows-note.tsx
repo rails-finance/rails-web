@@ -14,6 +14,7 @@ import { LIDO_LEND_FLOW_PRICE_DAYS } from "@/lib/lido-lend/flows";
 import { LIDO_LEND_POSITION_DETAILS } from "@/lib/lido-lend/learn-more";
 import { LIDO_LEND_DOCS } from "@/lib/lido-lend/deployment";
 import { notAskedWords } from "@/lib/shared/not-asked";
+import { printCount } from "@/lib/shared/plural";
 
 export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | null }): ReactNode {
   if (!facts) return null;
@@ -65,7 +66,7 @@ function UnratedShares({ rows, into, out, noRate }: NonNullable<LidoLendFlowsNot
     <ExplainBullet data-vault-unrated="">
       The amounts leave out {[shares(into, "received"), shares(out, "given up")].filter(Boolean).join(" and ")}: the
       vault&apos;s rate was not stored for{" "}
-      {noRate ? "any of its events" : rows === 1 ? "that event" : `those ${rows} events`}.
+      {noRate ? "any of its events" : rows === 1 ? "that event" : `those ${printCount(rows)} events`}.
       {noRate
         ? " The position's chart is not drawn."
         : " The chart values them at another event's rate, marked with its date."}

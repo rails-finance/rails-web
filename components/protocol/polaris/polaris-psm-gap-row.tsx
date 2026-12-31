@@ -26,6 +26,7 @@ import { formatPeth, spineTiny } from "@/lib/polaris/figure-format";
 import { formatExact, formatNumber } from "@/lib/utils/format";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { RATE_NOTE_T1, type PsmGapNote } from "@/lib/shared/market-note";
+import { printCount } from "@/lib/shared/plural";
 
 const W = POLARIS_WORDS;
 
@@ -194,7 +195,7 @@ export function PolarisPsmGapRow({ note, isLast = false }: { note: PsmGapNote; i
           line(
             tradesLabel,
             W.tip_psm_gap_trades,
-            <Prov info={tradesProv} value={String(note.trades)}>
+            <Prov info={tradesProv} value={printCount(note.trades)}>
               {note.trades.toLocaleString("en-US")}
             </Prov>,
             "trades",

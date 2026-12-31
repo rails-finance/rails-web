@@ -3,6 +3,8 @@
 // liquidation price its owner declared. No oracle prices the collateral, so
 // nothing here is in dollars.
 
+import { printCount } from "../shared/plural.ts";
+
 export const FRANKENCOIN_FIRST_VIEW = {
   protocolTip:
     "Frankencoin mints ZCHF, a franc stablecoin, against collateral. Each position is a contract of its own whose owner declares its liquidation price; anyone can challenge that price in an auction.",
@@ -91,7 +93,7 @@ export const FRANKENCOIN_FIRST_VIEW = {
       t.sold > 0 ? `${t.sold} that sold collateral` : null,
       t.running > 0 ? `${t.running} still running` : null,
     ].filter((p): p is string => p != null);
-    return `${was} ${t.count} times${last ? `, last on ${last}` : ""}${parts.length > 0 ? `: ${listWords(parts)}` : ""}.`;
+    return `${was} ${printCount(t.count)} times${last ? `, last on ${last}` : ""}${parts.length > 0 ? `: ${listWords(parts)}` : ""}.`;
   },
   showChallenges: "Show the challenges",
   showAll: "Show every event",

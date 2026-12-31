@@ -31,6 +31,7 @@ import type { MedianiserState } from "./medianiser-state";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import { POLARIS_CDP_NOTES } from "./receipt-notes";
 import type { PolarisAgainstHolding } from "./against-holding";
+import { printCount } from "@/lib/shared/plural";
 
 const LANE_VIA = "GET /api/chain/polaris/position";
 /** Where a read names its block: "at block N"; else "at the latest block". */
@@ -752,7 +753,7 @@ export function againstHoldingProv(d: PolarisDeployment, r: PolarisAgainstHoldin
   const stable = stableOf(market);
   const at = `at block ${r.feed.block.toLocaleString("en-US")}`;
   const lifetime = (what: string, leg: string): string =>
-    `${what}, the holder's ${leg} summed over the position's ${r.touches} ${r.touches === 1 ? "event" : "events"}`;
+    `${what}, the holder's ${leg} summed over the position's ${printCount(r.touches)} ${r.touches === 1 ? "event" : "events"}`;
   const surplusRows = [
     ...(r.surplusClaimed > 0
       ? [

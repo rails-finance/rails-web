@@ -23,6 +23,7 @@ import { Facehash } from "@/components/shared/facehash";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { formatAgeShort } from "@/lib/date";
 import type { EntryLink, Noun } from "@/lib/shared/product/model";
+import { printCount } from "@/lib/shared/plural";
 
 const NOTE = "text-[12px] text-rb-500";
 
@@ -141,7 +142,8 @@ export function HoldersTable({
       )}
       <p className={`${NOTE} mt-1.5`} data-holders-refreshed={refreshedAt ?? ""}>
         {age == null ? "Refresh time not stated" : age === "now" ? "Refreshed just now" : `Refreshed ${age} ago`}
-        {leftOut > 0 && `. ${leftOut} protocol ${leftOut === 1 ? "account" : "accounts"} left out under decision 0024.`}
+        {leftOut > 0 &&
+          `. ${printCount(leftOut)} protocol ${leftOut === 1 ? "account" : "accounts"} left out under decision 0024.`}
       </p>
     </>
   );

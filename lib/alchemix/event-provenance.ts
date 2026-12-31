@@ -38,6 +38,7 @@ import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import { ltvExact, ltvOfCollateralization } from "@/lib/alchemix/ltv";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { ALCHEMIX_EVENT_NOTES, ALCHEMIX_FIELD_NOTES, ALCHEMIX_POSITION_NOTES } from "@/lib/alchemix/receipt-notes";
+import { printCount } from "@/lib/shared/plural";
 
 /** Where the figures on this page were captured from, in custody terms. */
 const ALCHEMIX_VIA = "captured Alchemist + position NFT logs (alchemix_v3_*)";
@@ -372,13 +373,13 @@ export function clearedRunProv(
     summary: `${symbol} this run cleared here — the sum of what each redemption in it cleared for this position`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption in the run`,
-    formula: `Σ (debt before − debt at) over ${statedAt.length} redemption${statedAt.length === 1 ? "" : "s"}`,
+    formula: `Σ (debt before − debt at) over ${printCount(statedAt.length)} redemption${statedAt.length === 1 ? "" : "s"}`,
     verify: { kind: "rollup", text: "It rolls up the redemptions in this run; each carries a receipt." },
     inputs: coordInputs(coords, [
-      { label: "redemptions in the run", value: `${count}, ${range}`, kind: "chain" },
+      { label: "redemptions in the run", value: `${printCount(count)}, ${range}`, kind: "chain" },
       ...sumRowsOf(statedAt, {
         of: "redemptions",
-        ...(statedAt.length < count ? { leftOut: `${count - statedAt.length} with no reading` } : {}),
+        ...(statedAt.length < count ? { leftOut: `${printCount(count - statedAt.length)} with no reading` } : {}),
       }),
     ]),
     scaling: { raw, from: "call", places: 18, why: `${symbol} carries 18 decimals` },
@@ -452,13 +453,13 @@ export function takenRunProv(
     summary: `${symbol} this run took from this position's collateral — the sum over each redemption in it`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption in the run`,
-    formula: `Σ (collateral before − collateral at) over ${statedAt.length} redemption${statedAt.length === 1 ? "" : "s"}`,
+    formula: `Σ (collateral before − collateral at) over ${printCount(statedAt.length)} redemption${statedAt.length === 1 ? "" : "s"}`,
     verify: { kind: "rollup", text: "It rolls up the redemptions in this run; each carries a receipt." },
     inputs: coordInputs(coords, [
-      { label: "redemptions in the run", value: `${count}, ${range}`, kind: "chain" },
+      { label: "redemptions in the run", value: `${printCount(count)}, ${range}`, kind: "chain" },
       ...sumRowsOf(statedAt, {
         of: "redemptions",
-        ...(statedAt.length < count ? { leftOut: `${count - statedAt.length} with no reading` } : {}),
+        ...(statedAt.length < count ? { leftOut: `${printCount(count - statedAt.length)} with no reading` } : {}),
       }),
     ]),
     scaling: { raw, from: "call", places: 18, why: `${symbol} carries 18 decimals` },
@@ -546,7 +547,7 @@ export function stateAtBlockFromReadingProv(
       },
       {
         label: "this position's events in the block",
-        value: String(eventsInBlock),
+        value: printCount(eventsInBlock),
         kind: "chain",
         note: shared
           ? "the reading covers all of them, so it is the state after the last of them"
@@ -875,7 +876,7 @@ export function lineLiquidationsProv(count: number, throughBlock: number | null,
     via: `${ALCHEMIX_VIA}${throughBlock != null ? ` · to block ${throughBlock}` : ""}`,
     verify: { kind: "rollup", text: "It counts the market's captured liquidation logs" },
     source: { block: throughBlock ?? undefined },
-    inputs: coordInputs(coords, [{ label: "liquidations", value: String(count), kind: "chain-derived" }]),
+    inputs: coordInputs(coords, [{ label: "liquidations", value: printCount(count), kind: "chain-derived" }]),
   };
 }
 

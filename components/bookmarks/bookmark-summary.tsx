@@ -26,6 +26,7 @@ import {
 } from "@/lib/wallet/wallet-summary";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 import { WALLET_COUNTS_SCOPE } from "@/lib/wallet/summary-counts";
+import { printCount } from "@/lib/shared/plural";
 
 type State = { kind: "waiting" } | { kind: "failed" } | { kind: "read"; summary: WalletSummary };
 
@@ -45,8 +46,8 @@ function Holding({ p, address }: { p: WalletSummaryProtocol; address: string }) 
   const chain = chainOf(p.chain);
   const moved = p.moved ?? 0;
   const counts = [
-    p.open > 0 ? `${p.open} open` : null,
-    p.closed > 0 ? `${p.closed} closed` : null,
+    p.open > 0 ? `${printCount(p.open)} open` : null,
+    p.closed > 0 ? `${printCount(p.closed)} closed` : null,
     moved > 0 ? `${moved} moved` : null,
   ]
     .filter(Boolean)
@@ -65,9 +66,9 @@ function Holding({ p, address }: { p: WalletSummaryProtocol; address: string }) 
       <ProtocolIcon id={p.protocolId} className="h-4 w-4 shrink-0 [&:is(img)]:grayscale" />
       {chain && chain.slug !== "ethereum" && <ChainGlyph id={chain.id} className="h-3 w-3 shrink-0" />}
       <span className="inline-flex items-center gap-2" aria-hidden="true">
-        {p.open > 0 && <span className="font-semibold text-foreground">{p.open}</span>}
+        {p.open > 0 && <span className="font-semibold text-foreground">{printCount(p.open)}</span>}
         {p.open > 0 && p.closed > 0 && <span className="h-4 w-px bg-rb-300 dark:bg-rb-600" />}
-        {p.closed > 0 && <span>{p.closed}</span>}
+        {p.closed > 0 && <span>{printCount(p.closed)}</span>}
       </span>
       <span className="sr-only">{label}</span>
     </Link>

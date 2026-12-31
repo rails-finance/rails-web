@@ -21,6 +21,7 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 import { formatExact, numberText } from "@/lib/utils/format";
+import { printCount } from "@/lib/shared/plural";
 
 /** The Trove's chronologically previous event, by event id: the first
  *  member's accrual runs from the event before the run (position-page.tsx). */
@@ -52,7 +53,7 @@ const fmt = (n: number) =>
 const sumProv = (what: string, times: number[], words: ReceiptNote): Provenance => ({
   kind: "chain-derived",
   words,
-  summary: troveWords("run_sheet_sum", { what, count: times.length }),
+  summary: troveWords("run_sheet_sum", { what, count: printCount(times.length) }),
   formula: troveWords("run_sheet_sum_formula"),
   inputs: sumRowsOf(times, { of: troveWords("run_sheet_sum_of") }),
 });

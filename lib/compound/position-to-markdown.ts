@@ -33,6 +33,7 @@ import {
   markdownTimelineSlice,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface CompoundPositionsMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -77,7 +78,7 @@ function marketSection(view: CompoundPositionView, chain: CompoundMarketChainRes
   lines.push(`## ${view.marketLabel} market`);
   lines.push("");
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
-  if (view.liquidationCount > 0) lines.push(`- **Liquidations (absorbs):** ${view.liquidationCount}`);
+  if (view.liquidationCount > 0) lines.push(`- **Liquidations (absorbs):** ${printCount(view.liquidationCount)}`);
 
   if (view.status !== "open") {
     // Unwound: the headline is what the position held at its height (chain-state
@@ -223,7 +224,7 @@ export function compoundPositionsToMarkdown(args: CompoundPositionsMarkdownArgs)
     lines.push(`- **Market:** ${view.marketLabel}`);
     // The overview states the outcome, which is the last life's.
     lines.push(`- **Status:** ${view.status === "open" ? "Open" : "Closed"}`);
-    if (view.liquidationCount > 1) lines.push(`- **Liquidations (absorbs):** ${view.liquidationCount}`);
+    if (view.liquidationCount > 1) lines.push(`- **Liquidations (absorbs):** ${printCount(view.liquidationCount)}`);
     lines.push("", ...exportPageOverview(drawn));
     lines.push(...besideOverview(view, chainByMarket[view.market] ?? null, drawn));
   } else {
@@ -242,7 +243,7 @@ export function compoundPositionsToMarkdown(args: CompoundPositionsMarkdownArgs)
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions:** ${views.reduce((n, v) => n + v.txCount, 0)}`);
+  lines.push(`- **Transactions:** ${printCount(views.reduce((n, v) => n + v.txCount, 0))}`);
   if (args.senders) lines.push(`- ${args.senders}`);
   lines.push("");
 

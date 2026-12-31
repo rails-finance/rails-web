@@ -60,6 +60,7 @@ import {
   reachAt,
   type RedemptionReach,
 } from "@/lib/liquity-v2/redemption-reach";
+import { printCount } from "@/lib/shared/plural";
 
 const PRICE_H = 46;
 const MAIN_H = 210;
@@ -647,7 +648,7 @@ function Readout({
             </Prov>{" "}
             <Aside>
               {at && at.amount > 0 && `${sharePct(mine.amount / at.amount)} of the branch's day, `}
-              {mine.count === 1 ? "once" : `${mine.count} times`}
+              {mine.count === 1 ? "once" : `${printCount(mine.count)} times`}
             </Aside>
           </>
         ) : (

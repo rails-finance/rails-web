@@ -73,6 +73,7 @@ import { positionLink } from "@/lib/shared/position-link";
 import { FRANKENCOIN_POSITION_NOTES } from "@/lib/frankencoin/receipt-notes";
 import type { ReceiptNote } from "@/components/shared/provenance";
 import { timesInWords } from "@/lib/shared/times-in-words";
+import { printCount } from "@/lib/shared/plural";
 
 export interface FrankencoinPositionView {
   /** Lowercased Position contract address — the identity. */
@@ -250,7 +251,7 @@ function ChallengeMarker({ count }: { count: number }) {
   return (
     <RevealTip tip={title} label={title} className="text-caution-400 text-xs">
       <Icon name="triangle" size={12} />
-      <span className="ml-1 font-semibold">{count}</span>
+      <span className="ml-1 font-semibold">{printCount(count)}</span>
     </RevealTip>
   );
 }
@@ -607,7 +608,7 @@ export function useFrankencoinCardSlots({
           "Never challenged"
         ) : (
           <>
-            <PanelFigure>{challengeTally}</PanelFigure>, none running
+            <PanelFigure>{printCount(challengeTally)}</PanelFigure>, none running
           </>
         ),
       tip: "How many times anyone has challenged the position's declared price, from its indexed history.",

@@ -7,6 +7,7 @@ import { RESET_LINK } from "@/lib/shared/ui-grammar";
 // has always used for a cell.
 import { monthCounts } from "@/lib/shared/timeline-segments";
 import { monthCountIsFloor, monthLoaded, monthWhollyHeld } from "@/lib/shared/timeline-month-cells";
+import { printCount } from "@/lib/shared/plural";
 
 // GitHub-style activity heatmap. Doubles as a date-range selector for the
 // timeline below: click a cell for a single-day filter, or drag across cells
@@ -517,7 +518,7 @@ function WeeksHeatmap({
     const cls = d.inLifetime ? shade(d.count) : d.pending ? bucketClass(0) : "bg-transparent";
     const selectable = d.inLifetime && !d.summarised && !isEmpty(d.count);
     const selected = inSelection(d.ts) && selectable;
-    const label = `${fmtFullDate(d.ts)} · ${d.count} event${d.count === 1 ? "" : "s"}`;
+    const label = `${fmtFullDate(d.ts)} · ${printCount(d.count)} event${d.count === 1 ? "" : "s"}`;
     return (
       <div
         key={d.ts}
@@ -906,7 +907,7 @@ function MonthsHeatmap({
               // `text-rb-500`, the grid's own label colour, which the wash
               // never uses.
               const picked = selectable && (inSelection(cell) || isCurrent);
-              const label = `${MONTH_NAMES[cell.idx % 12]} ${Math.floor(cell.idx / 12)} · ${cell.floor ? "at least " : ""}${cell.count} event${cell.count === 1 && !cell.floor ? "" : "s"}`;
+              const label = `${MONTH_NAMES[cell.idx % 12]} ${printCount(Math.floor(cell.idx / 12))} · ${cell.floor ? "at least " : ""}${printCount(cell.count)} event${cell.count === 1 && !cell.floor ? "" : "s"}`;
               // The ticked cell says what a press on it DOES, since the Reset
               // that used to say it is gone (ui-jobs 60).
               const title = !cell.inLifetime

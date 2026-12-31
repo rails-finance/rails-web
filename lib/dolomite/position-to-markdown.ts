@@ -36,6 +36,7 @@ import {
 
 import type { LatestLife } from "@/lib/shared/latest-life";
 import { whenRead } from "@/lib/shared/read-digits";
+import { printCount } from "@/lib/shared/plural";
 
 const pctRead = (f: number | null, dp: number) => whenRead(f, (x) => `${num(x * 100, dp)}%`);
 
@@ -255,9 +256,9 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
   if (view.liquidationCount > (drawn ? 1 : 0)) {
     const earlier = args.lastLife?.earlier;
     lines.push(
-      `- **Liquidations:** ${view.liquidationCount}` +
+      `- **Liquidations:** ${printCount(view.liquidationCount)}` +
         (earlier
-          ? ` (${earlier.liquidations} before the account last started from nothing${earlier.last != null ? `, last on ${fmtUtc(earlier.last)}` : ""})`
+          ? ` (${printCount(earlier.liquidations)} before the account last started from nothing${earlier.last != null ? `, last on ${fmtUtc(earlier.last)}` : ""})`
           : "") +
         (view.status === "open" && (!args.lastLife || args.lastLife.liquidations > 0)
           ? " — the account remains open: a liquidation repays half or all of the debt, and the collateral left over stays in the account"
@@ -277,7 +278,7 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions:** ${view.txCount}`);
+  lines.push(`- **Transactions:** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));

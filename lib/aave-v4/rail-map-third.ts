@@ -27,6 +27,7 @@ import { formatCompact } from "../shared/format-compact";
 import { aaveShort, type AaveRailAnswer, type AaveRailContext } from "../aave-v3/rail-map";
 import type { AaveRailThird } from "../aave-v3/rail-map-layout";
 import { aaveV4ManagerKind } from "./position-managers";
+import { printCount } from "../shared/plural.ts";
 
 const ZERO = BigInt(0);
 const big = (raw: string): bigint => (/^\d+$/.test(raw) ? BigInt(raw) : ZERO);
@@ -132,7 +133,7 @@ function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | n
         const n = tx ? 1 : (f.events ?? f.borrows);
         const raw = tx ? ZERO : big(f.raw);
         const receipt: MapReceipt = {
-          summary: `${act.verb} for the position — the ${r.symbol} ${movedWords(f)}, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
+          summary: `${act.verb} for the position — the ${r.symbol} ${movedWords(f)}, summed over ${printCount(n)} ${n === 1 ? "action" : "actions"}.`,
           kind: "chain-derived",
           pclass: "indexed",
           via: `${via} · footpaths.amount_raw`,

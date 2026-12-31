@@ -29,6 +29,7 @@ import type {
   PendleToken,
 } from "@/lib/pendle/types";
 import { shiftDecimal } from "@/lib/utils/format";
+import { printCount } from "@/lib/shared/plural";
 
 const ROUTER_STATIC = { name: "Pendle RouterStatic", address: PENDLE_ROUTER_STATIC };
 const ORACLE = { name: "PendlePYLpOracle", address: PENDLE_ORACLE };
@@ -381,7 +382,7 @@ export function flowProv(what: string, events: number, inAsset = false): Provena
     kind: "derived",
     words: inAsset ? PENDLE_POSITION_NOTES.flowInAsset : PENDLE_POSITION_NOTES.flow,
     pclass: "indexed",
-    summary: `${what}. Summed over this wallet's ${events} router ${events === 1 ? "event" : "events"} in the market, from the router logs Rails holds.`,
+    summary: `${what}. Summed over this wallet's ${printCount(events)} router ${events === 1 ? "event" : "events"} in the market, from the router logs Rails holds.`,
     verify: { kind: "rollup", text: "The sum of the legs on the timeline's rows for this market." },
   };
 }

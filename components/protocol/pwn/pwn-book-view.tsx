@@ -62,6 +62,7 @@ import {
   DataTableHeader,
   DataTableRow,
 } from "@/components/shared/data-table/data-table";
+import { printCount } from "@/lib/shared/plural";
 
 const NUM = "whitespace-nowrap tabular-nums text-foreground";
 const pct = (f: number): string => `${(f * 100).toFixed(1)}%`;
@@ -101,8 +102,8 @@ function OpenBookSection({ book }: { book: PwnLoanBook }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-xs font-semibold text-foreground">Loans in escrow</span>
           <span className="text-[11px] tabular-nums text-rb-500">
-            <Prov info={bookStatusCountProv("open")}>{running} running</Prov> ·{" "}
-            <Prov info={bookStatusCountProv("unclaimed")}>{unclaimed} defaulted, not yet claimed</Prov>
+            <Prov info={bookStatusCountProv("open")}>{printCount(running)} running</Prov> ·{" "}
+            <Prov info={bookStatusCountProv("unclaimed")}>{printCount(unclaimed)} defaulted, not yet claimed</Prov>
           </span>
         </div>
 
@@ -177,17 +178,17 @@ function CollateralSection({ scoped }: { scoped: ScopedRows<PwnBookCollateralLin
                   {c.category ? CATEGORY_LABEL[c.category] : "—"}
                 </DataTableCell>
                 <DataTableCell label="Loans" align="right" className={NUM}>
-                  <Prov info={bookCollateralLineProv(c.symbol)}>{c.loans}</Prov>
+                  <Prov info={bookCollateralLineProv(c.symbol)}>{printCount(c.loans)}</Prov>
                 </DataTableCell>
                 <DataTableCell label="Running" align="right" className={NUM}>
-                  <Prov info={bookCollateralLineProv(c.symbol, "open")}>{c.open}</Prov>
+                  <Prov info={bookCollateralLineProv(c.symbol, "open")}>{printCount(c.open)}</Prov>
                 </DataTableCell>
                 <DataTableCell label="Repaid" align="right" className={NUM}>
-                  <Prov info={bookCollateralLineProv(c.symbol, "repaid")}>{c.repaid}</Prov>
+                  <Prov info={bookCollateralLineProv(c.symbol, "repaid")}>{printCount(c.repaid)}</Prov>
                 </DataTableCell>
                 <DataTableCell label="Defaulted" align="right" className={NUM}>
-                  <Prov info={bookCollateralLineProv(c.symbol, "defaulted")}>{c.defaulted}</Prov>
-                  {c.unclaimed > 0 && <span className="text-rb-500"> ({c.unclaimed} unclaimed)</span>}
+                  <Prov info={bookCollateralLineProv(c.symbol, "defaulted")}>{printCount(c.defaulted)}</Prov>
+                  {c.unclaimed > 0 && <span className="text-rb-500"> ({printCount(c.unclaimed)} unclaimed)</span>}
                 </DataTableCell>
               </DataTableRow>
             ))}
@@ -242,7 +243,7 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                     </a>
                   </DataTableCell>
                   <DataTableCell label="Loans" align="right" className={NUM}>
-                    <Prov info={bookCreditCountProv(t.symbol)}>{t.loans}</Prov>
+                    <Prov info={bookCreditCountProv(t.symbol)}>{printCount(t.loans)}</Prov>
                   </DataTableCell>
                   <DataTableCell label="Advanced (lifetime)" align="right" className={NUM}>
                     {t.decimalsUnread ? (
@@ -370,7 +371,7 @@ function TermsSection({ book }: { book: PwnLoanBook }) {
             value={t.interestShare}
             fmt={pct}
             prov={bookInterestShareProv()}
-            note={`(repay − principal) ÷ principal, over the ${t.loansWithFixedTotal} ${
+            note={`(repay − principal) ÷ principal, over the ${printCount(t.loansWithFixedTotal)} ${
               t.loansWithFixedTotal === 1 ? "loan" : "loans"
             } whose terms carry a fixed repay total.`}
           />
@@ -382,7 +383,7 @@ function TermsSection({ book }: { book: PwnLoanBook }) {
               value={t.accruingApr}
               fmt={pct}
               prov={bookAccruingAprProv()}
-              note={`The ${t.accruingLoans} ${
+              note={`The ${printCount(t.accruingLoans)} ${
                 t.accruingLoans === 1 ? "loan" : "loans"
               } struck through SimpleLoan v1.2 and v1.3 state a yearly rate in place of a fixed total; interest accrues by the minute from origination to repayment.`}
             />
@@ -410,12 +411,14 @@ function DefaultsSection({ book }: { book: PwnLoanBook }) {
           <span className="text-xs font-semibold text-foreground">Defaulted</span>
           <span className="text-[11px] tabular-nums text-rb-500">
             <Prov info={bookStatusCountProv("defaulted")}>
-              {book.totals.defaulted} of {book.totals.loans} {book.totals.loans === 1 ? "loan" : "loans"}
+              {printCount(book.totals.defaulted)} of {printCount(book.totals.loans)}{" "}
+              {book.totals.loans === 1 ? "loan" : "loans"}
             </Prov>
             {book.totals.unclaimed > 0 && (
               <>
                 {" "}
-                · <Prov info={bookStatusCountProv("unclaimed")}>{book.totals.unclaimed} not yet claimed</Prov>
+                ·{" "}
+                <Prov info={bookStatusCountProv("unclaimed")}>{printCount(book.totals.unclaimed)} not yet claimed</Prov>
               </>
             )}
           </span>
@@ -482,32 +485,33 @@ export function PwnBookView({ book }: { book: PwnLoanBook }) {
             {
               slot: "population",
               label: "Loans ever struck",
-              value: <Prov info={bookLoanCountProv()}>{book.totals.loans}</Prov>,
+              value: <Prov info={bookLoanCountProv()}>{printCount(book.totals.loans)}</Prov>,
             },
           ]}
           notes={
             <>
               <span>
                 <Prov info={bookStatusCountProv("open")}>
-                  <span className="text-foreground">{book.totals.open}</span>
+                  <span className="text-foreground">{printCount(book.totals.open)}</span>
                 </Prov>{" "}
                 running
               </span>
               <span>
                 <Prov info={bookStatusCountProv("repaid")}>
-                  <span className="text-foreground">{book.totals.repaid}</span>
+                  <span className="text-foreground">{printCount(book.totals.repaid)}</span>
                 </Prov>{" "}
                 repaid
               </span>
               <span>
                 <Prov info={bookStatusCountProv("defaulted")}>
-                  <span className="text-foreground">{book.totals.defaulted}</span>
+                  <span className="text-foreground">{printCount(book.totals.defaulted)}</span>
                 </Prov>{" "}
                 defaulted
                 {book.totals.unclaimed > 0 && (
                   <>
                     {" "}
-                    (<Prov info={bookStatusCountProv("unclaimed")}>{book.totals.unclaimed}</Prov> not yet claimed)
+                    (<Prov info={bookStatusCountProv("unclaimed")}>{printCount(book.totals.unclaimed)}</Prov> not yet
+                    claimed)
                   </>
                 )}
               </span>
@@ -533,7 +537,7 @@ export function PwnBookNote({ book }: { book: PwnLoanBook }) {
   if (book.stale || book.totals.loans === 0) return null;
   return (
     <p className="mt-2 text-[11px] text-rb-500">
-      Indexed loan book · <span className="text-foreground">{book.totals.loans}</span> loans
+      Indexed loan book · <span className="text-foreground">{printCount(book.totals.loans)}</span> loans
       {book.versions.length === 1 ? (
         <>
           {" "}
@@ -547,7 +551,7 @@ export function PwnBookNote({ book }: { book: PwnLoanBook }) {
           {book.versions.map((v, i) => (
             <span key={v.version}>
               {i > 0 ? ", " : ""}
-              {versionName(v.version)} ({v.loans})
+              {versionName(v.version)} ({printCount(v.loans)})
             </span>
           ))}
         </>

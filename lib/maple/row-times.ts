@@ -10,6 +10,7 @@ import { isMapleEvent, type MapleContext } from "@/lib/shared/types/event-shape"
 import type { ClaimParts } from "@/lib/maple/event-provenance";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
+import { printCount } from "@/lib/shared/plural";
 
 export interface MapleRowTimes {
   /** Unix seconds of the previous row in this pool. */
@@ -402,7 +403,7 @@ export function mapleSinceLastWaits(
 export function waitedGroups(folders: readonly ServedFolder[]): string {
   return folders.length === 1
     ? `the group of ${folders[0].count.toLocaleString("en-US")} events`
-    : `the ${folders.length} groups of over ${MAPLE_READ_MOST} events`;
+    : `the ${printCount(folders.length)} groups of over ${printCount(MAPLE_READ_MOST)} events`;
 }
 /** How a waiting figure's group is loaded, beside a pane. */
 export const LOAD_GROUP_WAY =

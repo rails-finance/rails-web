@@ -54,6 +54,7 @@ import { AmountText, ExactSpan } from "@/components/shared/amount-text";
 import { MAPLE_POOLS } from "@/lib/maple/asset-catalog";
 import { MapleMenuRows } from "./maple-menu-rows";
 import { PanelFigure } from "@/components/shared/position-card-panel";
+import { printCount } from "@/lib/shared/plural";
 
 export interface MaplePositionView {
   wallet: string;
@@ -234,8 +235,8 @@ function requestValue(requestCount: number, cancelledRequests?: number): ReactNo
   const n = requestCount;
   const c = cancelledRequests ?? 0;
   const count = (
-    <Prov info={requestCountProv()} value={String(n)}>
-      {n}
+    <Prov info={requestCountProv()} value={printCount(n)}>
+      {printCount(n)}
     </Prov>
   );
   if (c <= 0 || c > n) return count;

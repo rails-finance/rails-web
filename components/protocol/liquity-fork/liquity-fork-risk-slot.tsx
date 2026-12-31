@@ -26,6 +26,7 @@ import type { FirstViewTipFigure } from "@/components/shared/first-view/slots";
 import { delegateCostTip, ROOM_LABEL } from "@/lib/liquity/trove-card-tips";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { dormantRedemptionProv } from "@/lib/liquity/trove-queue-provenance";
+import { printCount } from "@/lib/shared/plural";
 
 // A debt-token figure: the figure, then the token's icon.
 const amount = (figure: ReactNode, symbol: string) => <TokenFigure symbol={symbol}>{figure}</TokenFigure>;
@@ -90,7 +91,7 @@ export function liquityForkPanelColumns(
         label: "Troves in front",
         value: (
           <Prov info={vocab.trovesAheadProv(chain.symbol)} value={String(chain.trovesAhead)}>
-            {chain.trovesAhead}
+            {printCount(chain.trovesAhead)}
           </Prov>
         ),
       });

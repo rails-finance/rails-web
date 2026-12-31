@@ -53,6 +53,7 @@ import {
   RATE_STEP_MIN_PP,
   type MarketNote,
 } from "@/lib/shared/market-note";
+import { printCount } from "@/lib/shared/plural";
 
 /** A medianiser figure at its last accepted price (ui-jobs 921). */
 const LAST_ACCEPTED = ` (the medianiser's last accepted price; ${POLARIS_NO_LIVE})`;
@@ -135,7 +136,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
   if (notesLine) lines.push(notesLine);
   if (psmGaps.length > 0)
     lines.push(
-      `- **Gaps with PSM swaps:** ${psmGaps.length} — each closed by an event that wrote this position's PSM share (see below)`,
+      `- **Gaps with PSM swaps:** ${printCount(psmGaps.length)} — each closed by an event that wrote this position's PSM share (see below)`,
     );
   lines.push("");
 
@@ -288,7 +289,7 @@ export function polarisPositionToMarkdown(d: PolarisDeployment, args: PolarisPos
   lines.push("## Activity");
   if (opened) lines.push(`- **Opened:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Events:** ${events.length}`);
+  lines.push(`- **Events:** ${printCount(events.length)}`);
   lines.push("");
 
   lines.push(
@@ -420,7 +421,7 @@ function liquidationForensicsSection(
 function marketNotesLine(notes: MarketNote[]): string | null {
   if (notes.length === 0) return null;
   if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)`;
-  return `- **Market notes:** ${notes.length} — stretches where the market's primary rate moved between two of this position's events, and the live reading since its last event (see below)`;
+  return `- **Market notes:** ${printCount(notes.length)} — stretches where the market's primary rate moved between two of this position's events, and the live reading since its last event (see below)`;
 }
 
 /** The notes' own section: one paragraph each, with the two touches (and, when

@@ -29,6 +29,7 @@ import {
   markdownTimelineSlice,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface LiquityV1PositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -201,8 +202,9 @@ export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs)
       `- **Trove life (epoch):** ${view.epoch} — this life began after an earlier Trove on this address closed`,
     );
   }
-  if (!drawn && view.liquidationCount > 0) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
-  if (!drawn && view.redemptionCount > 0) lines.push(`- **Redemptions against it:** ${view.redemptionCount}`);
+  if (!drawn && view.liquidationCount > 0) lines.push(`- **Liquidations:** ${printCount(view.liquidationCount)}`);
+  if (!drawn && view.redemptionCount > 0)
+    lines.push(`- **Redemptions against it:** ${printCount(view.redemptionCount)}`);
   lines.push("");
 
   // ── Terminal life: outcome + peaks, mirroring the on-page terminal card —
@@ -216,7 +218,7 @@ export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs)
     lines.push("## Lifetime");
     if (openedT) lines.push(`- **Opened:** ${fmtUtc(openedT)}`);
     if (lastT) lines.push(`- **Record closed:** ${fmtUtc(lastT)}`);
-    lines.push(`- **Transactions (own, excludes liquidations and redemptions):** ${view.txCount}`);
+    lines.push(`- **Transactions (own, excludes liquidations and redemptions):** ${printCount(view.txCount)}`);
     lines.push("");
     lines.push(...exportPageEvents(args.page), ...timelineTable(args));
     return lines.join("\n");
@@ -230,7 +232,7 @@ export function liquityV1PositionToMarkdown(args: LiquityV1PositionMarkdownArgs)
   lines.push("## Lifetime");
   if (opened) lines.push(`- **Opened:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions (own, excludes liquidations and redemptions):** ${view.txCount}`);
+  lines.push(`- **Transactions (own, excludes liquidations and redemptions):** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...exportPageEvents(args.page), ...timelineTable(args));

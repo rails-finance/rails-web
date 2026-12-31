@@ -42,6 +42,7 @@ import { PENDLE_WORDS, fixedApyReason } from "@/lib/pendle/words";
 import { pendleWalletHref } from "@/lib/pendle/routes";
 import type { PendlePosition, PendleWalletPositions } from "@/lib/pendle/types";
 import type { PendleReadFailure } from "@/lib/sources/api/pendle";
+import { printCount } from "@/lib/shared/plural";
 
 const NONE: PendlePosition[] = [];
 
@@ -188,7 +189,7 @@ export function PendleWalletView({
               <h2 className={`${SECTION_HEADING} ${CARD_INSET_START}`}>
                 Open positions{" "}
                 <span className="tabular-nums text-rb-500" data-prov-exempt="">
-                  {open.length}
+                  {printCount(open.length)}
                 </span>
               </h2>
               {open.map((p) => (
@@ -201,7 +202,7 @@ export function PendleWalletView({
               <h2 className={`${SECTION_HEADING} ${CARD_INSET_START}`}>
                 Closed{" "}
                 <span className="tabular-nums text-rb-500" data-prov-exempt="">
-                  {closed.length}
+                  {printCount(closed.length)}
                 </span>
               </h2>
               {closed.map((p) => (

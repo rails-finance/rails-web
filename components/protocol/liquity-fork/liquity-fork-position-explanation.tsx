@@ -43,6 +43,7 @@ import {
   forkStalePriceStatement,
 } from "@/components/protocol/liquity-fork/liquity-fork-position-notice";
 import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
+import { printCount } from "@/lib/shared/plural";
 
 /** Past-tense narration for a closed or liquidated fork Trove — the card's own
  *  terminal figures (the recorded peaks), with the ending mechanism derived
@@ -172,9 +173,9 @@ function redistTallyBullet(
   if (!t || t.count === 0) return null;
   return (
     <span key="redist-received">
-      Received redistributions: <H>{t.count}</H>. Liquidations on the branch passed it {forkAmount(t.debt)} {debtSymbol}{" "}
-      of debt and {forkCollAmount(t.coll)} {collateralSymbol} of collateral in all, each added at the Trove&rsquo;s next
-      event after the liquidation (marked &ldquo;From a liquidation&rdquo; on those rows below).
+      Received redistributions: <H>{printCount(t.count)}</H>. Liquidations on the branch passed it {forkAmount(t.debt)}{" "}
+      {debtSymbol} of debt and {forkCollAmount(t.coll)} {collateralSymbol} of collateral in all, each added at the
+      Trove&rsquo;s next event after the liquidation (marked &ldquo;From a liquidation&rdquo; on those rows below).
     </span>
   );
 }

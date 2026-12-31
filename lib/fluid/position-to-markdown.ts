@@ -34,6 +34,7 @@ import {
   markdownTotalEvents,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface FluidPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -223,7 +224,7 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
       if (rates.length > 0) lines.push(`- **Vault rates (annual, floating):** ${rates.join(" · ")}`);
       if (live.vaultTotalPositions != null)
         lines.push(
-          `- **Vault context:** one of ${live.vaultTotalPositions} positions opened in the vault, open or closed (${vaultTotals(live, colSym, debtSym, "vault-wide")})`,
+          `- **Vault context:** one of ${printCount(live.vaultTotalPositions)} positions opened in the vault, open or closed (${vaultTotals(live, colSym, debtSym, "vault-wide")})`,
         );
       if (live.isSmartCol || live.isSmartDebt)
         lines.push(
@@ -252,7 +253,7 @@ export function fluidPositionToMarkdown(args: FluidPositionMarkdownArgs): string
   const eventTotal = markdownTotalEvents(events, args.history);
   if (eventTotal != null) {
     lines.push(
-      `- **Events:** ${eventTotal.toLocaleString("en-US")}${view.liquidationCount > 0 ? ` (${view.liquidationCount} liquidation${view.liquidationCount === 1 ? "" : "s"} attributed)` : ""}`,
+      `- **Events:** ${eventTotal.toLocaleString("en-US")}${view.liquidationCount > 0 ? ` (${printCount(view.liquidationCount)} liquidation${view.liquidationCount === 1 ? "" : "s"} attributed)` : ""}`,
     );
   }
   lines.push("");
@@ -293,7 +294,7 @@ function forensicsSection(events: BaseActivityEvent[], colSym: string, debtSym: 
   });
   if (rows.length === 0) return [];
   const out: string[] = [];
-  out.push(`## Liquidation forensics (${rows.length} valued, in ${debtSym})`);
+  out.push(`## Liquidation forensics (${printCount(rows.length)} valued, in ${debtSym})`);
   out.push("");
   out.push(
     `| Block | Seized | Seized value (${debtSym}) | Cleared (${debtSym}) | Realized premium | Vault penalty | ${colSym} price (${debtSym}) |`,

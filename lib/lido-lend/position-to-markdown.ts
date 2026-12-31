@@ -28,6 +28,7 @@ import { lidoLendMatured, type LidoLendHeadResponse } from "./head";
 import type { LidoLendPositionSummary } from "./rows";
 import { lidoLendView } from "./view";
 import { LIDO_LEND_EVENT_LABEL, LIDO_MATURED_LINE, lidoLendRiderLine } from "./words";
+import { printCount } from "@/lib/shared/plural";
 
 export interface LidoLendMarkdownArgs {
   market: LidoLendMarket;
@@ -162,7 +163,7 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
   // The count is the account's; the list holds the market's changes too.
   const markets = a.cut ? 0 : events.filter((e) => isLidoLendEvent(e) && e.context.data.side === "market").length;
   lines.push(
-    `- **Events:** ${p.eventCount}${page && markets ? `; the list below adds ${markets} of the market's` : ""}`,
+    `- **Events:** ${printCount(p.eventCount)}${page && markets ? `; the list below adds ${printCount(markets)} of the market's` : ""}`,
   );
   lines.push("");
 

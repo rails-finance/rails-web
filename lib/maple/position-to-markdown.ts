@@ -62,6 +62,7 @@ import {
   markdownTotalEvents,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface MaplePositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -140,7 +141,7 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
   );
   if (!drawn && view.requestCount > 0)
     lines.push(
-      `- **Withdrawal requests:** ${view.requestCount} lifetime — each travels a delegate-operated FIFO queue`,
+      `- **Withdrawal requests:** ${printCount(view.requestCount)} lifetime — each travels a delegate-operated FIFO queue`,
     );
   lines.push("");
 
@@ -286,7 +287,7 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
       }
       lines.push(
         `- **${p.symbol} gross flows:** ${amt(p.lifetimeDeposited)} ${p.assetSymbol} in · ` +
-          `${amt(p.lifetimeWithdrawn)} out${p.requestCount > 0 ? ` · ${p.requestCount} withdrawal request${p.requestCount === 1 ? "" : "s"}` : ""}`,
+          `${amt(p.lifetimeWithdrawn)} out${p.requestCount > 0 ? ` · ${printCount(p.requestCount)} withdrawal request${p.requestCount === 1 ? "" : "s"}` : ""}`,
       );
     }
     lines.push("");

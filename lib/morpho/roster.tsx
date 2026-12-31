@@ -97,6 +97,7 @@ import type {
 } from "@/lib/morpho/markets-shape";
 import type { MorphoMarketRow } from "@/lib/sources/chain/morpho-markets";
 import type { ProductHead, ReadAt } from "@/lib/shared/product/model";
+import { printCount } from "@/lib/shared/plural";
 
 const DOCS = "https://docs.morpho.org";
 const NOTE = "text-[13px] text-rb-500";
@@ -1489,7 +1490,7 @@ function LoanTokenBody({ g, block, fromLogs, chainId }: LoanTokenProps) {
                     {e.collateralSymbol ?? "idle"}
                   </span>{" "}
                   · <span className="text-foreground">{pctText(e.lltv)}</span>
-                  {e.count > 1 && <> ×{e.count}</>}
+                  {e.count > 1 && <> ×{printCount(e.count)}</>}
                 </span>
               ))}
             </p>

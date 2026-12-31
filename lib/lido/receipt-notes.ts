@@ -4,6 +4,7 @@
 // is one of them, and the share rate is what one is worth in ETH.
 
 import type { ReceiptNote } from "@/components/shared/provenance";
+import { printCount } from "../shared/plural.ts";
 
 const note = <K extends string>(notes: Record<K, ReceiptNote>): Record<K, ReceiptNote> => notes;
 
@@ -120,7 +121,7 @@ export const LIDO_TRANSFER_NOTES = note({
 });
 
 const leftOutWords = (n: number) =>
-  n === 1 ? "One that no report rates is left out." : `${n} that no report rates are left out.`;
+  n === 1 ? "One that no report rates is left out." : `${printCount(n)} that no report rates are left out.`;
 
 /** A group's transfers in ETH, where no oracle report rates `n` of them, or `all`. */
 export const groupWorthNote = (n: number, all: boolean): ReceiptNote => ({

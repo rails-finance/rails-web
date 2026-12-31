@@ -60,6 +60,7 @@ import { SELF_LIQUIDATION_LABEL } from "./alchemix-event-header";
 import { ltvExact, ltvOfCollateralization, ltvPct, ltvPrint } from "@/lib/alchemix/ltv";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 import { ALCHEMIX_EVENT_NOTES } from "@/lib/alchemix/receipt-notes";
+import { printCount } from "@/lib/shared/plural";
 
 const WORDS = {
   ltv: "LTV",
@@ -92,7 +93,7 @@ const TIPS = {
     "The debt the redemption cleared from this position, the Alchemist's self-repayment, paid with the position's vault shares: the reading at the previous event less the reading at this block.",
   debt_log: (sym: string) => `The ${sym} the log states this transaction minted or burned.`,
   block: (n: number) =>
-    `This block holds ${n} of this position's events and one reading covers them all, so the figure is their change together.`,
+    `This block holds ${printCount(n)} of this position's events and one reading covers them all, so the figure is their change together.`,
   last_coll:
     "The vault shares held once the previous event on this timeline had run, valued at the share price read at that block.",
   yield: (under: string) =>

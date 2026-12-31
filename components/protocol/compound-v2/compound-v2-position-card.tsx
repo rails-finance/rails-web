@@ -100,6 +100,7 @@ import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
 import { heldUsd, printedUsd } from "@/lib/shared/holder-usd-receipt";
 import { compoundV2DebtDollars, compoundV2UsdReceipt } from "@/lib/compound-v2/usd-receipt";
 import { compoundV2LastEventDebtNote, type CompoundV2Face } from "@/lib/compound-v2/price-notes";
+import { printCount } from "@/lib/shared/plural";
 
 export interface CompoundV2PositionView {
   wallet: string;
@@ -820,7 +821,7 @@ function outcomeDates(v: CompoundV2PositionView): { label: string; at: number }[
   if (Math.floor(last / 86400) === Math.floor(v.lastActivityAt / 86400)) return undefined;
   const n = Math.max(v.liquidationCount, v.liquidations?.length ?? 0);
   return [
-    { label: n > 1 ? `Last of ${n} liquidations` : "Liquidated", at: last },
+    { label: n > 1 ? `Last of ${printCount(n)} liquidations` : "Liquidated", at: last },
     { label: "Closed", at: v.lastActivityAt },
   ];
 }

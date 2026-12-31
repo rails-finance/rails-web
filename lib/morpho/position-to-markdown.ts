@@ -38,6 +38,7 @@ import {
   markdownPreviousOf,
 } from "@/lib/shared/markdown-history";
 import { healthFactorText } from "@/lib/shared/health-factor-text";
+import { printCount } from "@/lib/shared/plural";
 
 export interface MorphoPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -290,8 +291,8 @@ export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): stri
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Events:** ${view.eventCount}`);
-  lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
+  lines.push(`- **Events:** ${printCount(view.eventCount)}`);
+  lines.push(`- **Transactions (own, excludes liquidations):** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));

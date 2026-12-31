@@ -77,6 +77,7 @@ import { fxKeptExact, fxLess, fxRepaidExact, fxUnpaidExact } from "@/lib/fx/exac
 import { exactAbs, formatExact, formatExactFromString, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { Term } from "@/components/shared/term";
 import { priceText } from "@/lib/shared/shown-usd";
+import { printCount } from "@/lib/shared/plural";
 
 /** What the row's read (getPosition at block − 1 and at the block) adds to the
  *  prose, once it has landed. */
@@ -476,7 +477,7 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
     const collMove = sideMove("coll");
     const label = peers ? (
       <>
-        This position, over this block with its {peers} {noun}:
+        This position, over this block with its {printCount(peers)} {noun}:
       </>
     ) : (
       <>This position:</>

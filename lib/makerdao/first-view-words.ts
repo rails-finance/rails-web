@@ -1,5 +1,7 @@
 // The words of a Maker vault's position overview (the first view).
 
+import { printCount } from "../shared/plural.ts";
+
 /** Where an auction's leftover collateral goes, on the event and the overview.
  *  Clipper credits it to the vault's address, outside what is locked
  *  (Clipper.take, vat.flux). LockStake's engine takes its exit fee and locks
@@ -59,7 +61,7 @@ export const MAKER_FIRST_VIEW = {
   seized: "Collateral seized",
   seizedTip: (lastLife: boolean) =>
     `The collateral the vault's liquidations took to auction${lastLife ? " since it was last opened" : ""}.`,
-  seizedTimes: (n: number) => `Liquidations seized it ${n} times.`,
+  seizedTimes: (n: number) => `Liquidations seized it ${printCount(n)} times.`,
   cleared: "Debt cleared",
   clearedTip: (lastLife: boolean) =>
     `The debt the vault's liquidations took off it${lastLife ? " since it was last opened" : ""}.`,

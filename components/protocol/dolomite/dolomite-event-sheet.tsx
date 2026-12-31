@@ -58,6 +58,7 @@ import type { DolomiteEvent } from "@/lib/dolomite/explainer-clauses";
 import { decimalSub, DIFFERENCE_NOTE, differenceValue, formatExactDecimal } from "@/lib/utils/format";
 import { AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
 import { balanceNote, ROW_PRICE_NOTES } from "@/lib/shared/event-notes";
+import { printCount } from "@/lib/shared/plural";
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
@@ -131,7 +132,7 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
   words: AAVE_EVENT_NOTES.line,
   summary: `${sym} moved by ${word} in this transaction. ${
     n > 1
-      ? `The sum of its ${n} events, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`
+      ? `The sum of its ${printCount(n)} events, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`
       : `The market's ${side === "collateral" ? "supply" : "debt"} after its event less before it, as its row states it.`
   }`,
   formula: "Σ (after − before)",
