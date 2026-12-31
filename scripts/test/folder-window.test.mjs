@@ -13,7 +13,8 @@ const [browser, js, css] = await Promise.all([
   bundle("folder-window.dom.tsx"),
   stylesheet(["../components/**/*.tsx", "../app/**/*.tsx", "../lib/**/*.tsx"]),
 ]);
-after(() => browser?.close());
+const safari = await launch("webkit");
+after(() => Promise.all([browser?.close(), safari?.close()]));
 const skip = browser ? false : "no Chromium to launch";
 const COUNT = 5050;
 /** The most members drawn at once, whatever the group holds. */
@@ -35,8 +36,10 @@ async function open({
   /** The list draws no rows ahead of the reader (`useRowsAhead`), which it does on an idle page. */
   busy = false,
   odd = false,
+  /** The browser it opens in. */
+  engine = browser,
 } = {}) {
-  const { ctx, page } = await openPage(browser, {
+  const { ctx, page } = await openPage(engine, {
     html: shell(uneven ? css + UNEVEN : css),
     js,
     viewport: { width, height: width > 500 ? 900 : 640 },
@@ -209,8 +212,10 @@ for (const sync of [false, true])
     { skip },
     async () => {
       for (const paged of sync ? [true] : [false, true]) {
-        const { ctx, step, until } = await open({ paged, at: 1000, sync });
+        const { ctx, page, step, until } = await open({ paged, at: 1000, sync });
         assert.equal((await until((r) => r.at === 1000 && r.seen)).at, 1000);
+        // The page lands once more as its cover goes; a reader steps after that.
+        await page.waitForFunction(() => document.querySelector("[data-page-cover]") == null);
         for (const [dir, k] of [
           [-1, 999],
           [1, 1000],
@@ -703,6 +708,54 @@ test("events read as the reader comes to them leave the rows on screen where the
   assert.equal((await read()).asked, asked + 1);
   await ctx.close();
 });
+
+for (const [name, engine] of [
+  ["Chromium", browser],
+  ["WebKit", safari],
+])
+  test(
+    `a reader who scrolls as a group's events come in is not taken back, in ${name}`,
+    { skip: engine ? false : `no ${name} to launch` },
+    async () => {
+      const { ctx, page, show, hang, release, read, until } = await open({ paged: true, count: 900, engine });
+      await show();
+      await hang(true);
+      const { asked } = await read();
+      for (let i = 0; i < 6; i++) {
+        await page.evaluate(() => {
+          const part = document.querySelector('[data-group-page-side="older"]');
+          window.scrollBy({ top: part.getBoundingClientRect().top - 400, behavior: "instant" });
+        });
+        await page.waitForTimeout(200);
+      }
+      await until((r) => r.asked > asked);
+      await page.waitForTimeout(600);
+      const top = () =>
+        page.evaluate(
+          () => document.querySelector(`[data-event-id="${window.t.id(401)}"]`).getBoundingClientRect().top,
+        );
+      const was = await top();
+      // React posts a message for the draw to come: the reader scrolls there.
+      await page.evaluate(() => {
+        const { postMessage } = MessagePort.prototype;
+        window.by = 0;
+        MessagePort.prototype.postMessage = function (...a) {
+          if (window.by < 60) {
+            window.by += 20;
+            queueMicrotask(() => window.scrollBy({ top: 20, behavior: "instant" }));
+          }
+          return postMessage.apply(this, a);
+        };
+      });
+      await release();
+      await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+      await page.waitForTimeout(400);
+      const by = await page.evaluate(() => window.by);
+      assert.ok(by > 0, "no scroll before a draw");
+      assert.ok(Math.abs((await top()) - (was - by)) <= 2, `${was}, scrolled ${by}, then ${await top()}`);
+      await ctx.close();
+    },
+  );
 
 test(
   "with the timeline synced, a scroll by the page's own bar is not undone as members are drawn",

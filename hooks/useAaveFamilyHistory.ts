@@ -6,6 +6,7 @@
 // may be stated from.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useAskedRead } from "@/hooks/useAskedRead";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { groupedOf, usePlacedTimeline } from "@/hooks/usePlacedTimeline";
@@ -104,10 +105,12 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
     fetchAccountSwitches(switchesRoute, wallet, ac.signal)
       .then((got) => {
         if (ac.signal.aborted) return;
-        // The rows go in round the one being read.
-        if (got.emode.length > 0) beforeRows.current?.();
-        setSwitches(got);
-        setSwitchesRead("done");
+        // The rows go in round the one being read, before it can move.
+        flushSync(() => {
+          if (got.emode.length > 0) beforeRows.current?.();
+          setSwitches(got);
+          setSwitchesRead("done");
+        });
       })
       // The rows and the card read as they did without it; the line over the
       // list says so, and so does a link to an e-mode change.

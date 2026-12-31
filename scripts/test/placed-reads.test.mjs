@@ -7,12 +7,12 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
-const browser = await launch();
+const [browser, safari] = await Promise.all([launch(), launch("webkit")]);
 const js = browser ? await bundle("placed-reads.dom.tsx") : null;
 const opts = { skip: browser ? false : "Chromium did not start" };
-after(() => browser?.close());
-const open = async (answer) => {
-  const { page } = await openPage(browser, { html: shell(""), js });
+after(() => Promise.all([browser?.close(), safari?.close()]));
+const open = async (answer, engine = browser) => {
+  const { page } = await openPage(engine, { html: shell(""), js });
   await page.route("**/api/place?**", answer);
   await page.evaluate(() => window.t.mount());
   return page;
@@ -41,6 +41,23 @@ test("a linked row whose read failed is asked for again, and says so where it fa
   assert.equal(await found(page), "none");
   assert.equal(await page.evaluate(() => window.t.retries()), 2);
 });
+
+for (const [name, engine] of [
+  ["Chromium", browser],
+  ["WebKit", safari],
+])
+  test(
+    `rows read later are drawn before the reader can scroll on, in ${name}`,
+    { skip: engine ? false : `${name} did not start` },
+    async () => {
+      let wire;
+      const page = await open((r) => r.fulfill({ json: wire }), engine);
+      wire = await page.evaluate(() => window.t.wire(61, 80));
+      const [soon, all] = await page.evaluate(() => window.t.drawnAtOnce(81));
+      assert.ok(all > 20, `${all} rows`);
+      assert.equal(soon, all);
+    },
+  );
 
 test("the rows before an event: a refused history is too long, a failed read is not", opts, async () => {
   for (const [status, body, tooLong] of [

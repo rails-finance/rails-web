@@ -406,8 +406,11 @@ export function NearRows({
       const reach = { from: Math.min(next.from, span.from), to: Math.max(next.to, span.to) };
       if (reach.to - reach.from <= SELECTED && document.getSelection()?.isCollapsed === false) next = reach;
       if (next.from === span.from && next.to === span.to) return;
-      tools.note(next, seen.from);
-      setSpan(next);
+      // Drawn at once: a scroll in between would count as the rows having moved.
+      flushSync(() => {
+        tools.note(next, seen.from);
+        setSpan(next);
+      });
       if (seen.from >= next.from && seen.to <= next.to) ask();
     };
     const ask = () => {

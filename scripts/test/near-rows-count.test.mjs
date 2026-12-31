@@ -7,6 +7,8 @@ import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
 const [browser, js] = await Promise.all([launch(), bundle("near-rows.dom.tsx")]);
 after(() => browser?.close());
+const safari = await launch("webkit");
+after(() => safari?.close());
 const opts = { skip: browser ? false : "Chromium did not start" };
 
 test(
@@ -53,3 +55,67 @@ test("a list that draws its first rows alone finds the one at the window's top",
   }
   await ctx.close();
 });
+
+/** Scrolls to `to`, and by 40 more between the rows' places being noted and the
+ *  new rows drawn. Where the page then stands, and a row's place in the window
+ *  before the draw and once all is still. */
+const between = (page, to) =>
+  page.evaluate(async (to) => {
+    const rest = (ms) => new Promise((r) => setTimeout(r, ms));
+    const place = (id) => document.getElementById(id)?.getBoundingClientRect().top ?? null;
+    const raf = window.requestAnimationFrame;
+    const got = { late: 0 };
+    window.requestAnimationFrame = (go) =>
+      raf((t) => {
+        go(t);
+        if (got.late++) return;
+        scrollBy(0, 40);
+        got.row = `r${window.first()}`;
+        got.was = place(got.row);
+        got.y = scrollY;
+        got.high = document.documentElement.scrollHeight;
+      });
+    scrollTo(0, to);
+    await rest(400);
+    window.requestAnimationFrame = raf;
+    return { ...got, is: place(got.row), end: scrollY, grew: document.documentElement.scrollHeight - got.high };
+  }, to);
+
+for (const [engine, at] of [
+  ["Chromium", browser],
+  ["WebKit", safari],
+]) {
+  const opts = { skip: at ? false : `${engine} did not start` };
+  test(`a scroll before the new rows are drawn is not undone, in ${engine}`, opts, async () => {
+    for (const [query, stops] of [
+      ["", [3000, 4500, 9000, 6000]],
+      ["?group", [3000, 25_000]],
+    ]) {
+      const { ctx, page } = await openPage(at, { html: shell(""), js, query });
+      await page.waitForTimeout(300);
+      for (const to of stops) {
+        const got = await between(page, to);
+        assert.ok(got.late > 0, `no row changed at ${to}`);
+        assert.equal(got.end, to + 40, `${query} at ${to}`);
+      }
+      await ctx.close();
+    }
+  });
+
+  test(`rows of heights not foreseen come in over the window and it stays on its row, in ${engine}`, opts, async () => {
+    const { ctx, page } = await openPage(at, { html: shell(""), js, query: "?uneven" });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => scrollTo(0, 12_000));
+    await page.waitForTimeout(400);
+    let moved = 0;
+    for (let i = 0; i < 6; i++) {
+      const y = await page.evaluate(() => scrollY);
+      const got = await between(page, y - 640);
+      if (got.was == null) continue;
+      assert.ok(Math.abs(got.is - got.was) <= 1, `${got.row} at ${got.was} then ${got.is}`);
+      if (Math.abs(got.end - got.y) >= 1) moved++;
+    }
+    assert.ok(moved > 0, "no row over the window changed its height");
+    await ctx.close();
+  });
+}

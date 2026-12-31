@@ -47,6 +47,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { GROUP_WAIT_MS } from "@/components/shared/group-list";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderResponseId, ServedFolder } from "@/lib/shared/timeline-folder";
@@ -295,7 +296,10 @@ export function FolderMembersProvider({
         stay.current = readersCard();
     }
     byId.current.set(id, state);
-    bump((v) => v + 1);
+    const draw = () => bump((v) => v + 1);
+    // At once: a scroll in between would count as the card having moved.
+    if (stay.current) flushSync(draw);
+    else draw();
   }, []);
   useLayoutEffect(() => {
     const at = stay.current;

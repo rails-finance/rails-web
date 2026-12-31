@@ -115,6 +115,15 @@ let done: boolean | null = null;
   found: () => asked,
   retries: () => retries,
   before: (n: number) => list.placed.readBefore(n).done,
+  /** Reads the rows before an event: the rows drawn as soon as the place of the
+   *  ones on screen was noted, and once the read has ended. */
+  async drawnAtOnce(n: number) {
+    let soon = 0;
+    list.placed.beforeRows.current = () => queueMicrotask(() => (soon = list.events.length));
+    await list.placed.readBefore(n).done;
+    await new Promise((r) => setTimeout(r, 50));
+    return [soon, list.events.length];
+  },
   /** The gap under the rows held: its read's state, and what may be done. */
   gap: () => {
     const g = list.placed.gaps.at(-1)!;

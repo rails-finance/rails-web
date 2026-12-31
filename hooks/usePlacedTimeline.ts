@@ -10,6 +10,7 @@
 // of their own, and the unfiltered rows wait under it for the filter to clear.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   fetchPlaceCounts,
   fetchTimelinePlace,
@@ -375,9 +376,12 @@ export function usePlacedTimeline({
   );
   /** Puts an answer among the rows of the list it was read for. */
   const land = useCallback((key: string | null, got: HeldRows<BaseActivityEvent>) => {
-    if (key === (now.current.view?.key ?? null)) beforeRows.current?.();
-    if (key == null) setBase((was) => (was ? withAnswer(was, got) : was));
-    else setView((was) => (was?.key === key ? { ...was, held: withAnswer(was.held, got) } : was));
+    // Drawn at once: a scroll in between would count as the rows having moved.
+    flushSync(() => {
+      if (key === (now.current.view?.key ?? null)) beforeRows.current?.();
+      if (key == null) setBase((was) => (was ? withAnswer(was, got) : was));
+      else setView((was) => (was?.key === key ? { ...was, held: withAnswer(was.held, got) } : was));
+    });
   }, []);
   /** Puts another list on the page: a filter's rows, or the unfiltered. */
   const swap = useCallback((next: typeof view) => {
