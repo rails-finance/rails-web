@@ -70,6 +70,7 @@ import {
 import { Prov } from "@/components/shared/provenance";
 import { BlockRef } from "@/components/shared/block-ref";
 import { ltvOfCollateralization, ltvPct, ltvPrint } from "@/lib/alchemix/ltv";
+import { printCount } from "@/lib/shared/plural";
 
 const block = (n: number) => n.toLocaleString("en-US");
 
@@ -290,7 +291,7 @@ export function useAlchemixReadingCells({
       : null;
 
   const subjectWord = beyondCard
-    ? `this block’s ${state.positionEventsInBlock} events`
+    ? `this block’s ${printCount(state.positionEventsInBlock)} events`
     : legCount > 1
       ? "this transaction"
       : "this event";

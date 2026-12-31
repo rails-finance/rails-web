@@ -43,6 +43,7 @@ import {
   marketNoteSentence,
   type MarketNote,
 } from "@/lib/shared/market-note";
+import { printCount } from "@/lib/shared/plural";
 
 export interface MakerVaultMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -234,8 +235,8 @@ export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Events:** ${view.eventCount}`);
-  lines.push(`- **Transactions (own, excludes liquidation seizures):** ${view.txCount}`);
+  lines.push(`- **Events:** ${printCount(view.eventCount)}`);
+  lines.push(`- **Transactions (own, excludes liquidation seizures):** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...marketNotesSection(allNotes));
@@ -251,7 +252,7 @@ export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
 function marketNotesLine(notes: MarketNote[]): string | null {
   if (notes.length === 0) return null;
   if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)`;
-  return `- **Market notes:** ${notes.length} — stretches where the ilk's stability fee moved between two of this vault's events, and the live reading since its last event (see below)`;
+  return `- **Market notes:** ${printCount(notes.length)} — stretches where the ilk's stability fee moved between two of this vault's events, and the live reading since its last event (see below)`;
 }
 
 /** The notes' own section: one paragraph each, with the drip (and the Jug read

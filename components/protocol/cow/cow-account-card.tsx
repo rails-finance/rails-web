@@ -16,6 +16,7 @@ import { COW_TERMS } from "@/lib/cow/terms";
 import { SectionMenuRows, type SectionMenuExports } from "@/components/shared/section-menu";
 import { CowMapMenuItem } from "@/components/protocol/cow/cow-map-menu-item";
 import { COW_ACCOUNT_CONTENT } from "@/lib/cow/learn-more";
+import { printCount } from "@/lib/shared/plural";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -84,7 +85,7 @@ export function CowAccountCard({
         id: "trades",
         label: "Trades",
         value: (
-          <Prov info={walletCountProv(asOf, "Trades", summary.trades, ethflow)} value={String(summary.trades)}>
+          <Prov info={walletCountProv(asOf, "Trades", summary.trades, ethflow)} value={printCount(summary.trades)}>
             {n(summary.trades)}
           </Prov>
         ),

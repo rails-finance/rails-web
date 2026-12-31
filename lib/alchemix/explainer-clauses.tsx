@@ -59,6 +59,7 @@ import type { AlchemixReading } from "@/lib/alchemix/readings-before";
 import { selfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { AmountText } from "@/components/shared/amount-text";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
+import { printCount } from "@/lib/shared/plural";
 
 // The synthetic and every MYT carry 18 decimals on every line, so every figure
 // an Alchemist log emits in one of those two is scaled here (see the note on
@@ -838,8 +839,8 @@ export function alchemixReadingClauses(
   return [
     clause(
       <>
-        {inBlock} of this position&rsquo;s events landed in that block, more than this card draws, so the figures are
-        where it stood after the last of them.
+        {printCount(inBlock)} of this position&rsquo;s events landed in that block, more than this card draws, so the
+        figures are where it stood after the last of them.
       </>,
     ),
   ];

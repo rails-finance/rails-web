@@ -120,6 +120,7 @@ import {
 import { rateStepWords } from "@/lib/shared/market-note-words";
 import { CountChip } from "@/components/shared/count-chip";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { printCount } from "@/lib/shared/plural";
 
 /** A receipted figure in a stat card: the text, its receipt, and the mark of
  *  the asset it counts (none for a block, a ratio, a percentage). */
@@ -1059,7 +1060,7 @@ function makerRateStepBody(note: RateStepNote, readAt: LinkBlock): NoteBody {
       figure: {
         text: `${g.events.toLocaleString("en-US")} in ${g.folders === 1 ? "one folder" : `${g.folders.toLocaleString("en-US")} folders`}`,
         prov: makerRateStepProv(note, "grouped"),
-        exact: String(g.events),
+        exact: printCount(g.events),
       },
     });
   }

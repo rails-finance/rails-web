@@ -13,6 +13,7 @@ import type { UniEvent, uniTotals } from "@/lib/uniswap/position-events";
 import type { V4EventRow } from "@/lib/uniswap/v4-history";
 import { TERMS, V4_HISTORY, hookRemoves, shown, type RowKey } from "@/lib/uniswap/words";
 import { numberText } from "@/lib/utils/format";
+import { printCount } from "@/lib/shared/plural";
 
 /** The contracts a deployment's receipts name (lib/uniswap/deployments.ts). */
 function uniContracts(d: UniDeployment) {
@@ -448,7 +449,7 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
         words: UNI_POSITION_NOTES.deposits,
         pclass: "emitted",
         source: head,
-        summary: `Against deposits — ${sd.events.increase} IncreaseLiquidity, ${sd.events.decrease} DecreaseLiquidity and ${sd.events.collect} Collect logs ${historyWhere(c)} for token id ${p.id}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}. What was put in is valued at the pool's price now; Collect pays out withdrawn tokens and fees together.`,
+        summary: `Against deposits — ${printCount(sd.events.increase)} IncreaseLiquidity, ${printCount(sd.events.decrease)} DecreaseLiquidity and ${printCount(sd.events.collect)} Collect logs ${historyWhere(c)} for token id ${p.id}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}. What was put in is valued at the pool's price now; Collect pays out withdrawn tokens and fees together.`,
         contract: positionContract(c),
         via: historyVia(c),
         formula: "all of it now ÷ if held − 1",
@@ -579,7 +580,7 @@ function v4AgainstProv(
     words: sd.feesUnknown > 0 ? UNI_POSITION_NOTES.depositsShort : UNI_POSITION_NOTES.deposits,
     pclass: "emitted",
     source: { block: r.head.block },
-    summary: `Against deposits — ${events} ModifyLiquidity events of token id ${p.id} ${historyWhere(c)}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}, each with its token amounts worked out from its liquidity change and the pool's price before it, and the fees it settled. What was put in is valued at the pool's price now; a withdrawal pays out its tokens and fees together.${sd.feesUnknown > 0 ? ` The fees of ${sd.feesUnknown} of the events cannot be split from one reading at their block, so their payout is the principal alone and the total is short by those fees.` : ""}`,
+    summary: `Against deposits — ${printCount(events)} ModifyLiquidity events of token id ${p.id} ${historyWhere(c)}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}, each with its token amounts worked out from its liquidity change and the pool's price before it, and the fees it settled. What was put in is valued at the pool's price now; a withdrawal pays out its tokens and fees together.${sd.feesUnknown > 0 ? ` The fees of ${printCount(sd.feesUnknown)} of the events cannot be split from one reading at their block, so their payout is the principal alone and the total is short by those fees.` : ""}`,
     contract: positionContract(c),
     via: historyVia(c),
     formula: "all of it now ÷ if held − 1",
@@ -612,7 +613,7 @@ function feesSentence(e: V4EventRow, events: readonly V4EventRow[]): string {
   if (v.feesSplit === "unknown")
     return `The position's liquidity changed between its events in block ${n(e.block)}, and getPositionInfo gives one reading at the block, so this event's fees cannot be split and its payout is the principal alone.`;
   if (b && b.carries)
-    return `getPositionInfo gives one reading for the position's ${b.events} events in block ${n(e.block)}, so their fees stand here as one total, ${v.fees0}, ${v.fees1} raw. The chain floors each event's share, so the total is within ${b.events - 1} raw units of what the ${b.events} events collected, never under it.`;
+    return `getPositionInfo gives one reading for the position's ${printCount(b.events)} events in block ${n(e.block)}, so their fees stand here as one total, ${v.fees0}, ${v.fees1} raw. The chain floors each event's share, so the total is within ${printCount(b.events - 1)} raw units of what the ${printCount(b.events)} events collected, never under it.`;
   if (b) {
     const carrier = events.find((x) => x.n === b.carrier);
     return `Its fees are counted in the block's total on event ${b.carrier}${carrier ? `, log index ${carrier.v4.logIndex}` : ""}.`;
@@ -792,7 +793,7 @@ export function uniTotalProv(
     words: uniTotalNote({ priced: t.value != null, near: t.near, short: t.feesUnknown > 0, tail: c.r.tail != null }),
     pclass: "emitted",
     source: { block: c.r.tail ? c.r.tail.from - 1 : c.r.head.block },
-    summary: `${label} — the tokens the position's ${n(events)} events moved${c.r.tail ? `, through block ${n(c.r.tail.from - 1)}; the ones after it were not read` : ""}${t.value == null ? ". An event has no price, so the two tokens are not valued together" : `, ${B} valued in ${Q} at the pool's price at each event${t.near ? ", or the nearest one read" : ""}`}.${t.feesUnknown > 0 ? ` The fees of ${t.feesUnknown} of the events cannot be split from one reading at their block, so the total is short by them.` : ""}`,
+    summary: `${label} — the tokens the position's ${n(events)} events moved${c.r.tail ? `, through block ${n(c.r.tail.from - 1)}; the ones after it were not read` : ""}${t.value == null ? ". An event has no price, so the two tokens are not valued together" : `, ${B} valued in ${Q} at the pool's price at each event${t.near ? ", or the nearest one read" : ""}`}.${t.feesUnknown > 0 ? ` The fees of ${printCount(t.feesUnknown)} of the events cannot be split from one reading at their block, so the total is short by them.` : ""}`,
     contract: positionContract(c),
     via: historyVia(c),
     rule:

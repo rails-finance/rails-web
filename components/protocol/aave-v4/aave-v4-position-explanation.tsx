@@ -46,6 +46,7 @@ import {
   borrowRateProv,
   yearlyCostProv,
 } from "@/lib/aave-v4/position-provenance";
+import { printCount } from "@/lib/shared/plural";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -353,7 +354,7 @@ function recordBullet(spoke: AaveSpokeCardInfo): ReactNode | null {
   if (spoke.wasLiquidated && spoke.liquidationCount > 0)
     return spoke.liquidationCount === 1
       ? positionNodes("record_liq_one", { tx_count })
-      : positionNodes("record_liq", { tx_count, liq_count: <H>{spoke.liquidationCount}</H> });
+      : positionNodes("record_liq", { tx_count, liq_count: <H>{printCount(spoke.liquidationCount)}</H> });
   if (spoke.txCount > 1) return positionNodes("record", { tx_count });
   if (spoke.txCount === 1) return positionNodes("record_one");
   return null;
@@ -462,13 +463,13 @@ export function AaveV4ClosedExplanation({ spoke, embedded = false }: { spoke: Aa
       "seizures",
       seizures === 1
         ? positionNodes(earlier ? "seizure_one_last" : "seizure_one")
-        : positionNodes(earlier ? "seizures_last" : "seizures", { liq_count: <H>{seizures}</H> }),
+        : positionNodes(earlier ? "seizures_last" : "seizures", { liq_count: <H>{printCount(seizures)}</H> }),
     );
   if (earlier) {
     const { count, when } = earlierTimes(earlier);
     const liq_times = (
       <>
-        {count != null && <H>{count}</H>}
+        {count != null && <H>{printCount(count)}</H>}
         {when}
       </>
     );

@@ -53,6 +53,7 @@ import {
   type MarketNote,
 } from "@/lib/shared/market-note";
 import { healthFactorText } from "@/lib/shared/health-factor-text";
+import { printCount } from "@/lib/shared/plural";
 
 export interface SparkPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -165,7 +166,7 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push(...pastLineCopy(sparkPastText(chain)));
   lines.push(`- **Market:** SparkLend mainnet (one cross-collateralised account per wallet)`);
   // The overview tells of one.
-  if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
+  if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${printCount(view.liquidationCount)}`);
   // The notes as the PAGE places them: anchored against this same event list,
   // so a note the timeline drops is absent here too, and the annotation below
   // lands on the row the note renders beside on screen.
@@ -232,7 +233,7 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     lines.push("## Lifetime");
     if (openedT) lines.push(`- **Opened:** ${fmtUtc(openedT)}`);
     if (lastT) lines.push(`- **Record closed:** ${fmtUtc(lastT)}`);
-    lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
+    lines.push(`- **Transactions (own, excludes liquidations):** ${printCount(view.txCount)}`);
     lines.push("");
     lines.push(...changesSection);
     lines.push(...marketNotesSection(allNotes, page && PAGE_NOTES));
@@ -264,7 +265,7 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   lines.push("## Lifetime");
   if (opened) lines.push(`- **Opened:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions (own, excludes liquidations):** ${view.txCount}`);
+  lines.push(`- **Transactions (own, excludes liquidations):** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...changesSection);
@@ -446,7 +447,7 @@ function marketNotesLine(notes: MarketNote[], from: number | null | undefined): 
   const covers = from == null ? "" : `. They cover the events from ${formatDate(from)} on`;
   if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)${covers}`;
   return (
-    `- **Market notes:** ${notes.length} — stretches where one reserve's own supply or borrow APY moved between ` +
+    `- **Market notes:** ${printCount(notes.length)} — stretches where one reserve's own supply or borrow APY moved between ` +
     `two of this position's events, and the live readings since its newest one (see below)${covers}`
   );
 }
@@ -475,7 +476,8 @@ function marketNotesSection(all: MarketNote[], most = Infinity): string[] {
       "rate compounded each second for a year.",
   );
   out.push("");
-  if (notes.length < all.length) out.push(`The newest ${notes.length} of ${all.length} notes are listed.`, "");
+  if (notes.length < all.length)
+    out.push(`The newest ${printCount(notes.length)} of ${printCount(all.length)} notes are listed.`, "");
   for (const n of notes) {
     out.push(marketNoteSentence(n));
     out.push("");

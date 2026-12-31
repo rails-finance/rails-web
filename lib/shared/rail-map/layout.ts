@@ -23,6 +23,7 @@ import type {
   RailViewState,
   RailZone,
 } from "./types";
+import { printCount } from "../plural.ts";
 
 /** The surfaces the map draws on, light then dark: the page canvas (the map
  *  sits on it with no panel, ui-jobs 960) and a zone's band (globals.css
@@ -884,7 +885,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
 
   // The stations' column: right of the fans, with room for every name
   // and markers over its line.
-  const count = (k: number) => `${k} ${k === 1 ? spec.noun.one : spec.noun.many}`;
+  const count = (k: number) => `${printCount(k)} ${k === 1 ? spec.noun.one : spec.noun.many}`;
   const stubTextOf = (row: (typeof stubRows)[number]) =>
     row.shut ? railStubText(row.groups.map((g) => g.short)) : `Gather ${count(row.groups.length)}`;
   // A group's markers share one centre x (ui-jobs 960), so its column

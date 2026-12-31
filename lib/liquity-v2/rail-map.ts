@@ -81,6 +81,7 @@ import {
   type LiquityViewFacts,
 } from "../liquity-fork/rail-map-family";
 import { LIQUITY_BRANCH_ROUTES, LIQUITY_STATION, type LiquityRailConfig } from "./rail-map-layout";
+import { printCount } from "../shared/plural.ts";
 
 const ETHEREUM_CHAIN_ID = 1;
 const VIA = "GET /api/liquity-v2/rail/<address>";
@@ -1310,7 +1311,7 @@ export function liquityTroveHit(
       decimals: 18,
       text: amountText(raw, { symbol: asset, decimals: 18 }, [kind]),
       receipt: {
-        summary: `${words.head}, ${what} — the ${asset} ${kind === "collateral" ? "taken from" : "of debt cleared on"} the address’s ${sym} Trove by ${n === 1 ? "another address’s transaction" : `other addresses’ transactions, summed over ${n}`}${read != null ? `, in the newest ${railTxWords(read)} read` : ""}.`,
+        summary: `${words.head}, ${what} — the ${asset} ${kind === "collateral" ? "taken from" : "of debt cleared on"} the address’s ${sym} Trove by ${n === 1 ? "another address’s transaction" : `other addresses’ transactions, summed over ${printCount(n)}`}${read != null ? `, in the newest ${railTxWords(read)} read` : ""}.`,
         kind: "chain-derived",
         pclass: "indexed",
         via: `${VIA} · signals · ${field}`,

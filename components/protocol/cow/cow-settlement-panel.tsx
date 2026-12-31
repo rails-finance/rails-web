@@ -42,6 +42,7 @@ import {
   priceNumber,
   tradePrice,
 } from "@/lib/cow/settlement-provenance";
+import { printCount } from "@/lib/shared/plural";
 
 /** The settlement a fixture's page holds (lib/cow/page-fixture.ts): the card takes it and makes no request. */
 export const CowSettlementFixtureContext = createContext<CowSettlement | null>(null);
@@ -130,7 +131,7 @@ export function CowSettlementPanel({
       ) : view.onePrice ? (
         <p>
           Cleared at one price:{" "}
-          <Prov info={pairCountProv(s, view.pair.length, sell, buy)} value={String(view.pair.length)}>
+          <Prov info={pairCountProv(s, view.pair.length, sell, buy)} value={printCount(view.pair.length)}>
             <span>{plural(view.pair.length, "trade", "trades")}</span>
           </Prov>{" "}
           {pairWords} at{" "}
@@ -149,7 +150,7 @@ export function CowSettlementPanel({
       ) : (
         <>
           <p>
-            <Prov info={pairCountProv(s, view.pair.length, sell, buy)} value={String(view.pair.length)}>
+            <Prov info={pairCountProv(s, view.pair.length, sell, buy)} value={printCount(view.pair.length)}>
               <span>{plural(view.pair.length, "trade", "trades")}</span>
             </Prov>{" "}
             in this settlement {pairWords}.{others}

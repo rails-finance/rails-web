@@ -77,6 +77,7 @@ import {
 import { exactAbs, formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { liquityV1EventPrice, liquityV1EventPriceExact } from "@/lib/liquity-v1/event-price";
+import { printCount } from "@/lib/shared/plural";
 
 const P = ({ info, value, children }: { info?: Provenance; value?: string; children: ReactNode }) =>
   info ? (
@@ -603,7 +604,7 @@ function LiquidationRoute({
         {l.trovesInTx > 1
           ? l.share === "trove"
             ? ` · this Trove's share of the ${l.trovesInTx} Troves this transaction liquidated`
-            : ` · this transaction liquidated ${l.trovesInTx} Troves; the figures are its totals`
+            : ` · this transaction liquidated ${printCount(l.trovesInTx)} Troves; the figures are its totals`
           : ""}
       </div>
       {n(l.stabilityPoolDebt) > EPS && (

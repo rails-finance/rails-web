@@ -33,6 +33,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { COMPOUND_WORDS, positionWords } from "@/lib/compound/event-templates";
 import { positionNodes } from "@/lib/compound/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
+import { printCount } from "@/lib/shared/plural";
 
 const GROUPS = ["holdings", "risk", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -144,7 +145,7 @@ export function CompoundClosedPositionExplanation({
       "history",
       "absorbed",
       positionNodes("absorbed", {
-        count: <H>{v.liquidationCount}</H>,
+        count: <H>{printCount(v.liquidationCount)}</H>,
         time_word: v.liquidationCount === 1 ? COMPOUND_WORDS.time_one : COMPOUND_WORDS.time_many,
       }),
     );

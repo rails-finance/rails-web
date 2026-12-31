@@ -61,6 +61,7 @@ import type { FluidVaultDetail, FluidVaultRow, FluidVaultsChainResponse } from "
 import type { FluidOpenCount } from "@/lib/fluid/open-count";
 import { COUNT_WORDS, openedInAll, utcStamp } from "@/lib/fluid/count-words";
 import type { Loadable, MarketModel, ProductHead, ProductSection } from "@/lib/shared/product/model";
+import { printCount } from "@/lib/shared/plural";
 
 // ── Words ────────────────────────────────────────────────────────────────────
 
@@ -697,7 +698,7 @@ function vaultMarkdown(x: Ctx): string {
     ...(v.supplyRatePct != null ? [`- Supply rate: ${ratePercentText(v.supplyRatePct / 100)} APR`] : []),
     ...(v.borrowRatePct != null ? [`- Borrow rate: ${ratePercentText(v.borrowRatePct / 100)} APR`] : []),
     ...(v.aggregateRatio != null ? [`- Used: ${pctText(v.aggregateRatio, 1)}`] : []),
-    `- Positions opened, open or closed: ${v.totalPositions}`,
+    `- Positions opened, open or closed: ${printCount(v.totalPositions)}`,
     `- Collateral factor: ${pctText(v.collateralFactor)}`,
     `- Liquidation threshold: ${pctText(v.liquidationThreshold)}`,
     `- Liquidation max limit: ${pctText(v.liquidationMaxLimit)}`,

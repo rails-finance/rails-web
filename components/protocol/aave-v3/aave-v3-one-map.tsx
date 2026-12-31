@@ -46,6 +46,7 @@ import {
   type AaveOneMapState,
 } from "@/lib/aave-v3/rail-one-map";
 import { timesInWords } from "@/lib/shared/times-in-words";
+import { printCount } from "@/lib/shared/plural";
 
 /** The deployments the one map draws, by id. */
 const DEPLOYMENTS: Record<string, AaveRailDeployment> = { "aave-v3": AAVE_V3_RAIL, spark: SPARK_RAIL };
@@ -560,14 +561,14 @@ export function Chosen({
       );
     else if (key && (sid === "supply" || sid === "debt")) {
       const r = one.routes[`${sid === "supply" ? "supply" : "borrow"}:${key}`];
-      tiles.push({ label: sid === "supply" ? "Supply" : "Borrow", value: r?.n ? `${r.n}` : "none" });
+      tiles.push({ label: sid === "supply" ? "Supply" : "Borrow", value: r?.n ? `${printCount(r.n)}` : "none" });
       const at = one.routes[`atoken:${key}`];
-      if (at) tiles.push({ label: `Repay with ${dep.aToken}s`, value: `${at.n}` });
+      if (at) tiles.push({ label: `Repay with ${dep.aToken}s`, value: `${printCount(at.n)}` });
       const liq = one.liquidations.filter((l) => (sid === "supply" ? l.seized : l.repaid) === key);
       if (liq.length)
         tiles.push({
           label: sid === "supply" ? "Seized in a liquidation" : "Repaid in a liquidation",
-          value: `${liq.reduce((t, l) => t + l.txs.length, 0)}`,
+          value: `${printCount(liq.reduce((t, l) => t + l.txs.length, 0))}`,
         });
       tiles.push(...terms(key, "reserve"));
     }
@@ -577,7 +578,7 @@ export function Chosen({
         .filter((l) => [l.seized, l.repaid].some((x) => reserve(x)?.market === key))
         .reduce((t, l) => t + l.txs.length, 0);
       tiles.push({ label: "Reserves used", value: `${used}` });
-      if (n > 0) tiles.push({ label: "Liquidated", value: `${n}` });
+      if (n > 0) tiles.push({ label: "Liquidated", value: `${printCount(n)}` });
     }
     const title =
       sid === "market"

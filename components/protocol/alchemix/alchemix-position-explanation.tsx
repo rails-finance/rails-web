@@ -22,6 +22,7 @@ import { formatSharePrice } from "@/components/protocol/alchemix/alchemix-positi
 import { formatCompactTitled } from "@/lib/shared/format-compact";
 import { amountOf } from "@/lib/alchemix/amount";
 import { ltvPct } from "@/lib/alchemix/ltv";
+import { printCount } from "@/lib/shared/plural";
 
 const compact = (n: number) => formatCompactTitled(n).display;
 /** A signed figure that keeps its sign and size however small: a lifetime net
@@ -232,8 +233,8 @@ function explanationParts({
       lineLiquidations.count > 0 ? (
         <>
           The {sym} market has had{" "}
-          <Prov info={lineLiquidations.prov} value={String(lineLiquidations.count)}>
-            {lineLiquidations.count} {lineLiquidations.count === 1 ? "liquidation" : "liquidations"}
+          <Prov info={lineLiquidations.prov} value={printCount(lineLiquidations.count)}>
+            {printCount(lineLiquidations.count)} {lineLiquidations.count === 1 ? "liquidation" : "liquidations"}
           </Prov>
           .
         </>
@@ -277,7 +278,7 @@ function explanationParts({
     debtFromEvents,
     redemptions.stated > 0 && redemptions.cleared > 0 ? (
       <>
-        The {redemptions.count} {one ? "redemption" : "redemptions"} on the timeline cleared{" "}
+        The {printCount(redemptions.count)} {one ? "redemption" : "redemptions"} on the timeline cleared{" "}
         <AmountText value={redemptions.cleared} /> {sym} of this position&rsquo;s debt
         {redemptions.taken != null ? (
           <>
@@ -300,8 +301,8 @@ function explanationParts({
       </>
     ) : redemptions.stated > 0 && redemptions.cleared > 0 && net && net.total.missingPrice > 0 ? (
       <>
-        {net.total.missingPrice} of those redemptions {net.total.missingPrice === 1 ? "has" : "have"} no share price
-        read at {net.total.missingPrice === 1 ? "its" : "their"} block, so no net for the holder is given.
+        {printCount(net.total.missingPrice)} of those redemptions {net.total.missingPrice === 1 ? "has" : "have"} no
+        share price read at {net.total.missingPrice === 1 ? "its" : "their"} block, so no net for the holder is given.
       </>
     ) : null,
     redemptions.cleared > 0 && net && netN != null && net.prov && fee ? (

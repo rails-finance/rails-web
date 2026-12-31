@@ -31,6 +31,7 @@ import { walletHref } from "@/components/shared/front-door-search";
 import { SAMPLE_WALLET } from "@/lib/shared/sample-wallet";
 import { TAB_ACTIVE, TAB_IDLE } from "@/components/shared/rail-header";
 import { COUNT_BADGE, FOOT_LINK, PROFILE_CLEARANCE, START_CTA } from "@/lib/shared/ui-grammar";
+import { printCount } from "@/lib/shared/plural";
 
 type Tab = "overview" | "focus" | "listings" | "wallets" | "positions";
 type Kind = Exclude<Tab, "overview">;
@@ -48,7 +49,7 @@ const tabFromUrl = (): Tab => {
   return t === "focus" || t === "listings" || t === "wallets" || t === "positions" ? t : "overview";
 };
 
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+const plural = (n: number, noun: string) => `${printCount(n)} ${noun}${n === 1 ? "" : "s"}`;
 const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** A menu or control's name, as the reader sees it on the page. */
@@ -203,7 +204,7 @@ export function BookmarksPage() {
             className={`${FOOT_LINK} cursor-pointer font-semibold`}
             data-saved-card-open={kind}
           >
-            {kind === "focus" ? `Open ${counts.focus} saved` : `Open ${plural(counts[kind], noun)}`}
+            {kind === "focus" ? `Open ${printCount(counts.focus)} saved` : `Open ${plural(counts[kind], noun)}`}
           </button>
         ) : kind === "focus" ? (
           <button

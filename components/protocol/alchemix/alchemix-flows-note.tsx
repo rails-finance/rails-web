@@ -10,6 +10,7 @@ import { numberText } from "@/lib/utils/format";
 import { AX, type AlchemixFlowFacts } from "@/lib/alchemix/flows";
 import type { TokensNow, TokenSide } from "@/lib/shared/flow-sums";
 import { ALCHEMIX_POSITION_NOTES } from "@/lib/alchemix/receipt-notes";
+import { printCount } from "@/lib/shared/plural";
 
 export interface AlchemixFlowsNoteProps {
   facts: AlchemixFlowFacts | null;
@@ -142,7 +143,8 @@ export function AlchemixFlowsNote({
       )}
       {gas && gas.eth > 0 && (
         <ExplainBullet>
-          Gas across this position&apos;s {gas.transactions} {gas.transactions === 1 ? "transaction" : "transactions"}
+          Gas across this position&apos;s {printCount(gas.transactions)}{" "}
+          {gas.transactions === 1 ? "transaction" : "transactions"}
           {gas.custody > 0
             ? `, ${gas.custody === 1 ? "one a custody transfer" : `${gas.custody} of them custody transfers`}`
             : ""}

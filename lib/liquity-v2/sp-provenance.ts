@@ -14,6 +14,7 @@ import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { depositNotes, type DepositNoteKey } from "./receipt-notes";
 import { LIQUITY_V2_SP, SP_DEPLOYMENTS, spPool, type SpDeployment } from "./sp-deployment";
 import type { TxTrove } from "./tx-troves-words";
+import { printCount } from "@/lib/shared/plural";
 
 /** What a deposit's figures are, in the pool's tokens and its deployment's word for a branch. */
 export const depositNotesOf = (dep: SpDeployment, coll: string) =>
@@ -410,7 +411,7 @@ export function spLiqProvFor(dep: SpDeployment) {
       const count = times.length;
       return replay(
         b,
-        `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${count} liquidations' ${column}`} ${open ? "since the last event" : "between the two events"}.${wrote ? ` The event at block ${Number(wrote).toLocaleString("en-US")} wrote the same amount.` : ""}`,
+        `${head} — ${count === 1 ? `the 1 liquidation's ${one}` : `the sum of the ${printCount(count)} liquidations' ${column}`} ${open ? "since the last event" : "between the two events"}.${wrote ? ` The event at block ${Number(wrote).toLocaleString("en-US")} wrote the same amount.` : ""}`,
         null,
         { words: depositNotesOf(dep, b)[what], formula: `Σ ${one}`, inputs: sumRowsOf(times, { of: "liquidations" }) },
       );

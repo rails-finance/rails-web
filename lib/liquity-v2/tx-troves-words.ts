@@ -100,7 +100,9 @@ function verbPhrase(ops: TxTroveRow[]): string {
     if (last && last.verb === verb) last.n += 1;
     else runs.push({ verb, n: 1 });
   }
-  return joinWords(runs.map((r) => (r.n === 1 ? r.verb : `${r.verb} ${r.n === 2 ? "twice" : `${r.n} times`}`)));
+  return joinWords(
+    runs.map((r) => (r.n === 1 ? r.verb : `${r.verb} ${r.n === 2 ? "twice" : `${r.n.toLocaleString("en-US")} times`}`)),
+  );
 }
 
 /** The rows per Trove (branch and id), in first-log order. */
@@ -159,7 +161,7 @@ export function txTrovesTail(line: TxTrovesLine): string | null {
   // A cut answer may hold more Troves only where the line is full; else every
   // Trove is named and the cut left out operations.
   if (line.truncated) return line.full ? "and more Troves" : "and more operations";
-  if (line.more > 0) return `and ${line.more} more Trove${line.more === 1 ? "" : "s"}`;
+  if (line.more > 0) return `and ${line.more.toLocaleString("en-US")} more Trove${line.more === 1 ? "" : "s"}`;
   return null;
 }
 

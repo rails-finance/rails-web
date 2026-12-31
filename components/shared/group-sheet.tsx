@@ -44,6 +44,7 @@ import {
   withRealMinus,
 } from "@/lib/utils/format";
 import { SHELL_NOTES } from "@/lib/shared/shell-notes";
+import { printCount } from "@/lib/shared/plural";
 
 const WORDS = {
   before: "Before the group",
@@ -382,10 +383,10 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
   // the member that moved it.
   const txOf = sheets.map((sh, i) => sh!.tx ?? cards[i].id);
   const firstOfTx = txOf.map((t, i) => txOf.indexOf(t) === i);
-  const events = `${cards.length} events`;
+  const events = `${printCount(cards.length)} events`;
   const txs = new Set(txOf).size;
   const unit = sheets.some((sh) => sh!.txIs === "block") ? "block" : "transaction";
-  const carriedOver = sheets.some((sh) => sh!.tx) ? `${txs} ${unit}${txs === 1 ? "" : "s"}` : events;
+  const carriedOver = sheets.some((sh) => sh!.tx) ? `${printCount(txs)} ${unit}${txs === 1 ? "" : "s"}` : events;
   for (const s of first.sides) {
     const memberSides = sheets.map((sh) => sh!.sides.find((x) => keyOf(x) === keyOf(s)));
     const lastSide = memberSides[memberSides.length - 1];
@@ -522,7 +523,7 @@ function laneInterestProv(sym: string, before: number, after: number, moved: num
   return {
     kind: "chain-derived",
     words: SHELL_NOTES.groupInterest,
-    summary: `Interest on ${sym} across these events. The balance after the last of them, less the balance before the first and the ${n} moves between, each as the events' rows state it.`,
+    summary: `Interest on ${sym} across these events. The balance after the last of them, less the balance before the first and the ${printCount(n)} moves between, each as the events' rows state it.`,
     formula: "after − before − Σ moves",
     inputs: [
       { label: "before", value: `${before} ${sym}`, kind: "chain" },
@@ -631,7 +632,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           text: signedText(a.moved, a.fmt),
           symbol: a.symbol,
           address: a.address,
-          info: sumProv(`${a.symbol} moved`, `${a.legs.length} events`),
+          info: sumProv(`${a.symbol} moved`, `${printCount(a.legs.length)} events`),
           value: String(a.moved),
         },
         usd: a.legs.some(({ lane }) => prices(lane))
@@ -845,7 +846,7 @@ function sumPl(pls: ProfitOrLoss[]): ProfitOrLoss | undefined {
     info: {
       kind: "derived",
       words: SHELL_NOTES.groupProfit,
-      summary: `Profit or loss across ${pls.length} events. The total of their figures, each at the price at its block.`,
+      summary: `Profit or loss across ${printCount(pls.length)} events. The total of their figures, each at the price at its block.`,
       rule: "each event's profit or loss, added up",
       inputs: pls.map((p, i) => ({
         label: p.info.source?.block != null ? `event at block ${p.info.source.block}` : `event ${i + 1}`,

@@ -4,6 +4,8 @@
 // words take the deployment's terms (`liquityFamilyTerms`) and its names;
 // Liquity V2's overview keeps its own words in content/liquity-v2.
 
+import { printCount } from "../shared/plural.ts";
+
 /** What a deployment's overview words are built from. */
 export interface FamilyFirstViewNames {
   /** "Ebisu", "Liquity V1". */
@@ -174,7 +176,7 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       rateChangesJoined: "changed its interest rate {times}",
       delegateJoins: "It joined a delegate's batch {times}",
       delegateJoinsJoined: "joined a delegate's batch {times}",
-      times: (k) => (k === 1 ? "once" : k === 2 ? "twice" : `${k} times`),
+      times: (k) => (k === 1 ? "once" : k === 2 ? "twice" : `${printCount(k)} times`),
       closed: "It closed on {closed}.",
       redeemedOut: "It closed on {closed}, when redemptions cleared the last of its debt.",
       liquidated:
@@ -189,11 +191,11 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       whole: (k, total, reopened) =>
         k < total
           ? reopened
-            ? `Told from the ${k === 1 ? "one event" : `${k} events`} of its last opening, of ${total} in its history.`
-            : `Told from its ${k === 1 ? "one event" : `${k} events`} up to its end, of ${total} in its history.`
+            ? `Told from the ${k === 1 ? "one event" : `${printCount(k)} events`} of its last opening, of ${printCount(total)} in its history.`
+            : `Told from its ${k === 1 ? "one event" : `${printCount(k)} events`} up to its end, of ${printCount(total)} in its history.`
           : k === 1
             ? "Told from its one event."
-            : `Told from all ${k} of its events.`,
+            : `Told from all ${printCount(k)} of its events.`,
       notRead: "Its history is not read yet, so this tells today's figures alone.",
       notReadClosed: "Its history is not read yet, so the figures that need it wait for it.",
     },

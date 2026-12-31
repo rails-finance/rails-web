@@ -21,6 +21,7 @@ import { DIFFERENCE_NOTE, exactAbs, formatExact, formatUnitsExact } from "@/lib/
 import { exactCollAfter, exactDebtAfter, exactDebtBefore } from "@/lib/liquity/utils/interest-calculator";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
+import { printCount } from "@/lib/shared/plural";
 
 const INDEX_VIA = "rails-server index of decoded Liquity V2 logs";
 
@@ -378,7 +379,7 @@ export function eventGasProv(
     pclass: "emitted",
     words: run ? V2_EVENT_NOTES.gasOfRun : V2_EVENT_NOTES.gas,
     summary: run
-      ? `Gas across the ${gas.run} transactions this row stands for — each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
+      ? `Gas across the ${printCount(gas.run)} transactions this row stands for — each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction — the gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",
     formula: working.formula,
     via: `${streamVia()} · transaction receipt`,

@@ -27,6 +27,7 @@ import { notifyUrlChanged, useUrlSearchParams } from "@/lib/shared/use-url-searc
 import { PendleEventCard } from "@/components/protocol/pendle/pendle-event-card";
 import { marketEventsProv } from "@/lib/pendle/provenance";
 import type { PendleEventKind, PendleMarketEvent, PendleMarketPage, PendleTokenMeta } from "@/lib/pendle/types";
+import { printCount } from "@/lib/shared/plural";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const utcDay = (ts: number) => Math.floor(ts / 86_400);
@@ -193,7 +194,7 @@ export function PendleMarketEvents({
             data-anatomy="L1.2"
             data-pendle-count=""
           >
-            <Prov info={marketEventsProv(total)} value={String(total)}>
+            <Prov info={marketEventsProv(total)} value={printCount(total)}>
               {countLine}
             </Prov>
           </span>

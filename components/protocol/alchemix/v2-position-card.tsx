@@ -46,6 +46,7 @@ import { listWords } from "@/lib/shared/flows-sum";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { printCount } from "@/lib/shared/plural";
 
 /** alUSD and alETH are 18 decimals each, read from the tokens. */
 const SYNTHETIC_DECIMALS = 18;
@@ -179,7 +180,7 @@ function v2Outcome(p: AlchemixV2PositionSummary): PositionCardOutcome {
         <div className="mt-2 text-sm">
           {n > 0 ? (
             <span className="text-lg font-bold text-foreground/80">
-              {n} {n === 1 ? "position" : "positions"}
+              {printCount(n)} {n === 1 ? "position" : "positions"}
             </span>
           ) : (
             <span className="text-lg font-bold text-ink-heading">None</span>

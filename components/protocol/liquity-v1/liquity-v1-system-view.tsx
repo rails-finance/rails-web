@@ -75,6 +75,7 @@ import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { LiquityV1SystemChainResponse } from "@/lib/api/fetch-liquity-v1-system";
 import { AmountText } from "@/components/shared/amount-text";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { printCount } from "@/lib/shared/plural";
 
 const ratio = (x: number) => `${(x * 100).toFixed(1)}%`;
 
@@ -174,7 +175,7 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
               readBy,
             )}
           >
-            {data.trovesCount}
+            {printCount(data.trovesCount)}
           </Prov>
         </Stat>
         <Stat label="Recovery mode">
@@ -352,7 +353,7 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
             "not read"
           ) : (
             <Prov info={stampServerRead(queueOrderProv(), readBy)}>
-              {data.queue.length} {data.queue.length === 1 ? "trove" : "troves"}
+              {printCount(data.queue.length)} {data.queue.length === 1 ? "trove" : "troves"}
             </Prov>
           )}
         </span>
@@ -391,7 +392,7 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
             "—"
           ) : (
             <Prov info={stampServerRead(queueBelowMinimumProv(data.queue.length), readBy)}>
-              <span className={belowMinimum > 0 ? "text-red-500" : undefined}>{belowMinimum}</span>
+              <span className={belowMinimum > 0 ? "text-red-500" : undefined}>{printCount(belowMinimum)}</span>
             </Prov>
           )}
         </Stat>

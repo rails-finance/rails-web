@@ -3,6 +3,8 @@
 // collateral, and keepers rebalance the position, then liquidate it, as its LTV
 // passes the pool's two lines at the oracle's min price.
 
+import { printCount } from "../shared/plural.ts";
+
 export const FX_FIRST_VIEW = {
   protocolTip:
     "f(x) Protocol lends fxUSD against wstETH or WBTC. Each position is an NFT its pool mints, and closing the position leaves the NFT with its owner, who can fund it again.",
@@ -73,9 +75,11 @@ export const FX_FIRST_VIEW = {
   noEvents: "This position has no recorded events, so this figure is not shown.",
   failed: "The pool's figures at the loan's events could not be read, so this figure is not shown.",
   liquidatedOnce: (date: string) => `It was liquidated in part on ${date}.`,
-  liquidatedOften: (n: number, date: string) => `It has been liquidated in part ${n} times, last on ${date}.`,
+  liquidatedOften: (n: number, date: string) =>
+    `It has been liquidated in part ${printCount(n)} times, last on ${date}.`,
   endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
-  liquidatedTimes: (n: number) => (n === 1 ? "It has been liquidated once." : `It has been liquidated ${n} times.`),
+  liquidatedTimes: (n: number) =>
+    n === 1 ? "It has been liquidated once." : `It has been liquidated ${printCount(n)} times.`,
   /** What the pool moved without the owner (components/protocol/fx/fx-overview-lines.tsx). */
   poolTook: "took {taken} of its collateral",
   poolCleared: "cleared {cleared} of its debt",

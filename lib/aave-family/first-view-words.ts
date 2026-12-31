@@ -2,6 +2,7 @@
 // pooled lending account (components/protocol/aave-family/aave-family-first-view.tsx).
 
 import { LIQUIDATION_WORDS, type LiquidationWords } from "@/lib/shared/liquidation-words";
+import { printCount } from "@/lib/shared/plural";
 
 /** The ⋯ menu header's word for each status. */
 export const AAVE_FAMILY_STATUS_WORD = {
@@ -98,7 +99,7 @@ export function aaveFamilyFirstViewWords(
       text.replace(peaks, "In that time it supplied at most {supplied} and owed at most {debt}."),
     openForTip: "From the account's first event to the event that left it holding nothing.",
     openForLastTip: (n) =>
-      `From the event that last opened the account to the event that left it holding nothing. It has been opened ${n} times.`,
+      `From the event that last opened the account to the event that left it holding nothing. It has been opened ${printCount(n)} times.`,
     firstToLast: "First to last event",
     firstToLastTip: "From the account's first event to its last. Any time it stood empty in between is included.",
     ...LIQUIDATION_WORDS,

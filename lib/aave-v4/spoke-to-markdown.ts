@@ -46,6 +46,7 @@ import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } f
 import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice } from "@/lib/shared/markdown-history";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
 import { timesInWords } from "@/lib/shared/times-in-words";
+import { printCount } from "@/lib/shared/plural";
 
 export interface AaveV4SpokeMarkdownArgs {
   spokeName: string;
@@ -172,9 +173,9 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   if (!drawn && card.liquidationCount > 0) {
     const earlier = card.isClosed ? card.ending.earlier : null;
     lines.push(
-      `- **Liquidations:** ${card.liquidationCount} on this spoke` +
+      `- **Liquidations:** ${printCount(card.liquidationCount)} on this spoke` +
         (earlier
-          ? ` (${earlier.liquidations} before the position last started from nothing${earlier.last != null ? `, last on ${fmtUtc(earlier.last)}` : ""})`
+          ? ` (${printCount(earlier.liquidations)} before the position last started from nothing${earlier.last != null ? `, last on ${fmtUtc(earlier.last)}` : ""})`
           : ""),
     );
   }
@@ -211,7 +212,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   const last = args.events[args.events.length - 1]?.timestamp;
   if (opened && whole) lines.push(`- **Opened:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  if (!page) lines.push(`- **Transactions:** ${card.txCount}`);
+  if (!page) lines.push(`- **Transactions:** ${printCount(card.txCount)}`);
   else
     lines.push(
       `- **Events:** ${page.totalEvents != null ? num(page.totalEvents, 0) : `${num(page.rows.length, 0)} read; older ones are left out, and how many is not known`}`,
@@ -478,7 +479,7 @@ function pageTable(page: AaveV4ExportPage): string[] {
 
 function timelineTable(events: BaseActivityEvent[]): string[] {
   const out: string[] = [];
-  out.push(`## Activity timeline (${events.length} event${events.length === 1 ? "" : "s"}, oldest first)`);
+  out.push(`## Activity timeline (${printCount(events.length)} event${events.length === 1 ? "" : "s"}, oldest first)`);
   out.push("");
   if (events.length === 0) {
     out.push("_No transaction history available._");

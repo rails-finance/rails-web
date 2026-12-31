@@ -19,6 +19,7 @@ import { formatUsd } from "@/lib/shared/format-event";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { FxPoolStatsSummary } from "@/lib/sources/api/fx-stats";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
+import { printCount } from "@/lib/shared/plural";
 
 export function FxPoolStatsBand({ pools }: { pools: FxPoolStatsSummary[] }) {
   const registry = useReceiptRegistry();
@@ -69,9 +70,13 @@ export function FxPoolStatsBand({ pools }: { pools: FxPoolStatsSummary[] }) {
                 <Stat
                   size="prominent"
                   label="Open positions"
-                  note={p.positionsEver != null ? `of ${p.positionsEver} ever` : undefined}
+                  note={p.positionsEver != null ? `of ${printCount(p.positionsEver)} ever` : undefined}
                 >
-                  {p.positionsOpen != null ? <Prov info={poolReadProv("open", p)}>{p.positionsOpen}</Prov> : "—"}
+                  {p.positionsOpen != null ? (
+                    <Prov info={poolReadProv("open", p)}>{printCount(p.positionsOpen)}</Prov>
+                  ) : (
+                    "—"
+                  )}
                 </Stat>
                 <Stat
                   size="prominent"

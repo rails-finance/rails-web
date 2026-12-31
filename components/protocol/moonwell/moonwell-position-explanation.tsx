@@ -25,6 +25,7 @@ import { moonwellGapNodes } from "@/components/protocol/moonwell/moonwell-accoun
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
+import { printCount } from "@/lib/shared/plural";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -165,7 +166,7 @@ export function MoonwellPositionExplanation({
       "history",
       "survivor",
       positionNodes("liquidated", {
-        liq_count: <H>{liquidationCount}</H>,
+        liq_count: <H>{printCount(liquidationCount)}</H>,
         time_word: liquidationCount === 1 ? MOONWELL_WORDS.time_one : MOONWELL_WORDS.time_many,
       }),
     );
@@ -254,7 +255,7 @@ export function MoonwellClosedPositionExplanation({ v }: { v: MoonwellPositionVi
     add(
       "liquidated",
       positionNodes("liquidated_closed", {
-        liq_count: <H>{v.liquidationCount}</H>,
+        liq_count: <H>{printCount(v.liquidationCount)}</H>,
         time_word: v.liquidationCount === 1 ? MOONWELL_WORDS.time_one : MOONWELL_WORDS.time_many,
       }),
     );
@@ -263,7 +264,7 @@ export function MoonwellClosedPositionExplanation({ v }: { v: MoonwellPositionVi
     "closure",
     positionNodes("closure", {
       closed_on: <H>{formatDate(v.lastActivityAt)}</H>,
-      tx_count: <H>{v.txCount}</H>,
+      tx_count: <H>{printCount(v.txCount)}</H>,
       tx_word: v.txCount === 1 ? MOONWELL_WORDS.tx_one : MOONWELL_WORDS.tx_many,
     }),
   );

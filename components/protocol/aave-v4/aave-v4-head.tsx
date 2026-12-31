@@ -25,6 +25,7 @@ import { eventLogProv, externalActorProv, positionOwnerProv } from "@/lib/aave-v
 import { cowVenueParty, cowVenueProv } from "@/lib/aave-v3/event-provenance";
 import { protocolIconSrc } from "@/lib/shared/protocols";
 import { chainIdForSpokeAddress } from "@/lib/aave-v4/spoke-meta";
+import { printCount } from "@/lib/shared/plural";
 
 /** How a V4 swap's spoke legs bound the Trade's amounts (rails-ops reference/aave-v4-position-swaps.md, "Pairing"). */
 const V4_SWAP_AMOUNTS: Record<NonNullable<AaveV4Context["swap"]>["kind"], string> = {
@@ -274,7 +275,7 @@ export function useAaveV4HeadSpec({
       ? {
           index: txGroup.index,
           count: txGroup.count,
-          title: `Operation ${txGroup.index} of ${txGroup.count} in this transaction`,
+          title: `Operation ${printCount(txGroup.index)} of ${printCount(txGroup.count)} in this transaction`,
           lead: true,
         }
       : undefined;

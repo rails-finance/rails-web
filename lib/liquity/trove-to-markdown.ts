@@ -26,6 +26,7 @@ import { actionLabel, getEventActionKey } from "@/lib/shared/event-filter-helper
 import { notesMarkdown, sentencesMarkdown, sentencesNote, type ExportedEvent } from "@/lib/shared/export-sentences";
 import { MARKDOWN_EVENT_ROWS, markdownTimelineSlice } from "@/lib/shared/markdown-history";
 import { TERM_NOTES } from "@/lib/shared/term-notes";
+import { printCount } from "@/lib/shared/plural";
 
 export interface TroveMarkdownArgs {
   trove: TroveSummary;
@@ -169,8 +170,8 @@ export function troveSummaryMarkdown(args: TroveMarkdownArgs): string[] {
   if (drawn) lines.push(`- **Events:** ${page.totalEvents.toLocaleString("en-US")}`);
   else
     lines.push(
-      `- **Transactions:** ${trove.activity?.transactionCount ?? events.length}` +
-        (trove.activity?.redemptionCount ? ` · **Redemptions:** ${trove.activity.redemptionCount}` : ""),
+      `- **Transactions:** ${printCount(trove.activity?.transactionCount ?? events.length)}` +
+        (trove.activity?.redemptionCount ? ` · **Redemptions:** ${printCount(trove.activity.redemptionCount)}` : ""),
     );
   lines.push("");
   return lines;
@@ -301,7 +302,8 @@ export function timelineTable(all: BaseActivityEvent[], collateralType: string, 
     : null;
   const events = slice?.rows ?? all;
   out.push(
-    slice?.heading ?? `## Activity timeline (${events.length} event${events.length === 1 ? "" : "s"}, oldest first)`,
+    slice?.heading ??
+      `## Activity timeline (${printCount(events.length)} event${events.length === 1 ? "" : "s"}, oldest first)`,
   );
   out.push("");
   if (events.length === 0) {

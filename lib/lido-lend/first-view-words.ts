@@ -3,6 +3,7 @@
 // through the market's lender vault.
 
 import { MORPHO_TERMS } from "../morpho/terms";
+import { printCount } from "../shared/plural.ts";
 
 type Ended = "liquidated" | "settled" | "closed";
 
@@ -67,7 +68,8 @@ export const LIDO_LEND_FIRST_VIEW = {
   unread: "The page has not read the position's whole history, so this figure is not shown.",
   unlisted: "The events listed here do not show the position ending, so this figure is not shown.",
   liquidatedOnce: (date: string) => `It was liquidated in part on ${date}.`,
-  liquidatedOften: (n: number, date: string) => `It has been liquidated in part ${n} times, last on ${date}.`,
+  liquidatedOften: (n: number, date: string) =>
+    `It has been liquidated in part ${printCount(n)} times, last on ${date}.`,
   endedBorrowing: (date: string) => `Its borrowing ended in a liquidation on ${date}.`,
   liquidatedSome: "It has been liquidated.",
   /** `when` as `earlierTimes` words them. */
@@ -76,7 +78,7 @@ export const LIDO_LEND_FIRST_VIEW = {
   borrowingLiquidated: (when: string) => `The account's borrowing in this market was liquidated ${when}.`,
   borrowingLiquidatedUndated: "The account's borrowing in this market has been liquidated.",
   settledPart: (n: number, coll: string, debt: string, date: string) =>
-    `${n === 1 ? "A lender has" : `Lenders have ${n} times`} settled against it, taking ${coll} for ${debt} of its debt, ${n === 1 ? "" : "last "}on ${date}.`,
+    `${n === 1 ? "A lender has" : `Lenders have ${printCount(n)} times`} settled against it, taking ${coll} for ${debt} of its debt, ${n === 1 ? "" : "last "}on ${date}.`,
   badDebt: (amount: string) => `A liquidation left ${amount} of bad debt, which the market's lenders bore.`,
   alsoSupplied: (amount: string) => `The account also has ${amount} supplied to the market.`,
   alsoVault: (amount: string) => `The account also has ${amount} in the market's lender vault.`,

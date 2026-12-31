@@ -34,6 +34,7 @@ import {
   markdownTimelineSlice,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface MoonwellPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -103,7 +104,7 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
   // A drawn overview states the outcome, which is the last life's.
   const status = drawn && view.status !== "open" ? "closed" : view.status;
   lines.push(`- **Status:** ${status[0].toUpperCase() + status.slice(1)}`);
-  if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${view.liquidationCount}`);
+  if (view.liquidationCount > (drawn ? 1 : 0)) lines.push(`- **Liquidations:** ${printCount(view.liquidationCount)}`);
   lines.push("");
 
   if (drawn) lines.push(...exportPageOverview(drawn));
@@ -212,7 +213,7 @@ export function moonwellPositionToMarkdown(args: MoonwellPositionMarkdownArgs): 
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First ${swept ? "swept" : "captured"} activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  lines.push(`- **Transactions:** ${view.txCount}`);
+  lines.push(`- **Transactions:** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...exportPageEvents(page), ...timelineTable(events, args.history, page));

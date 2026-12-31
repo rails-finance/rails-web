@@ -34,6 +34,7 @@ import {
   compoundOneReservesWords,
   type CompoundOneMapState,
 } from "@/lib/compound-v3/rail-one-map";
+import { printCount } from "@/lib/shared/plural";
 
 /** What a route lights besides itself: its station, the rewards' tap the
  *  Rewards station, and an absorb the Absorbers trunk. A station or the address lights what touches it
@@ -284,16 +285,20 @@ export function Chosen({
     const m = market(key);
     const tiles: { label: string; value: string }[] = [];
     const count = (id: string) => one.routes[id]?.n ?? 0;
-    if (key && (sid === "supply" || sid === "debt"))
+    if (key && (sid === "supply" || sid === "debt")) {
+      const used = count(`${sid === "supply" ? "supply" : "borrow"}:${key}`);
       tiles.push({
         label: sid === "supply" ? "Supply" : "Borrow",
-        value: `${count(`${sid === "supply" ? "supply" : "borrow"}:${key}`) || "none"}`,
+        value: used ? printCount(used) : "none",
       });
-    if (key && sid.startsWith("collateral-")) tiles.push({ label: "Collateral", value: `${count(`${sid}:${key}`)}` });
-    if (key && sid === "transferred") tiles.push({ label: "Transferred", value: `${count(`transfer:${key}`)}` });
+    }
+    if (key && sid.startsWith("collateral-"))
+      tiles.push({ label: "Collateral", value: `${printCount(count(`${sid}:${key}`))}` });
+    if (key && sid === "transferred")
+      tiles.push({ label: "Transferred", value: `${printCount(count(`transfer:${key}`))}` });
     const ab = key ? one.absorbs.find((a) => a.market === key) : undefined;
     if (ab && (sid === "debt" || sid === "reserves" || (sid.startsWith("collateral-") && ab.seized.includes(sid))))
-      tiles.push({ label: "Liquidated", value: `${ab.txs.length}` });
+      tiles.push({ label: "Liquidated", value: `${printCount(ab.txs.length)}` });
     if (m && sid === "reserves" && m.reserves != null && m.target != null)
       tiles.push(
         { label: "Reserves", value: `${formatCompact(m.reserves)} ${m.baseSymbol}` },

@@ -27,7 +27,7 @@
 // "5 × Withdrawal + repayment".
 
 import type { FolderRegisterEntry, ServedFolder } from "@/lib/shared/timeline-folder";
-import { pluralNoun } from "@/lib/shared/plural";
+import { pluralNoun, printCount } from "./plural.ts";
 
 /** The wire kind of an owner-run folder. */
 export const OWNER_RUN_KIND = "owner_run";
@@ -64,6 +64,6 @@ export function ownerShapeLabel(shape: string[], nounOf: (action: string) => str
     if (last?.noun === noun) last.n++;
     else runs.push({ noun, n: 1 });
   }
-  const words = runs.map((r) => (r.n > 1 ? `${r.n} ${pluralNoun(r.noun)}` : r.noun)).join(" + ");
+  const words = runs.map((r) => (r.n > 1 ? `${printCount(r.n)} ${pluralNoun(r.noun)}` : r.noun)).join(" + ");
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }

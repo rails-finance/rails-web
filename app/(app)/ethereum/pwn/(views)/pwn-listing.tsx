@@ -18,6 +18,7 @@ import {
 import { effectiveStatuses, sameStatusSet, UNSETTLED_PWN_STATUS_BUCKETS } from "@/lib/pwn/listing-visibility";
 
 import type { EnsOwner } from "@/lib/shared/ens-owner-search";
+import { printCount } from "@/lib/shared/plural";
 
 export interface PwnListingProps {
   initialItems?: PwnPositionSummary[];
@@ -55,7 +56,7 @@ export function PwnListing({
       renderAbove={({ total, filters }) =>
         initialItems && initialItems.length > 0 ? (
           <p className="mb-2 text-[11px] tabular-nums text-rb-500">
-            {total} of {initialItems.length} loans
+            {printCount(total)} of {printCount(initialItems.length)} loans
             {sameStatusSet(effectiveStatuses(filters), UNSETTLED_PWN_STATUS_BUCKETS)
               ? ": the loans in escrow, running or defaulted and not yet claimed"
               : null}

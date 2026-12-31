@@ -7,6 +7,7 @@
 import { inChainOrder, type PlacedEvent } from "@/lib/shared/event-order";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
+import { printCount } from "@/lib/shared/plural";
 
 export type AaveV3TimelineEvent = BaseActivityEvent & { context: { protocol: "aave-v3"; data: AaveV3Context } };
 
@@ -95,7 +96,7 @@ export interface AaveV3CountNote {
   parts: string[];
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${printCount(n)} ${n === 1 ? one : many}`;
 /** Why a replayed history's rows and transactions differ (Base, Seamless), whose
  *  transaction count is every transaction of the owner's rows that holds no
  *  liquidation (lib/sources/chain/aave-v3-events.ts `txCount`). Each row past
@@ -145,7 +146,7 @@ export function aaveV3ReplayCountNote(events: readonly AaveV3TimelineEvent[], tx
       ),
     );
   return {
-    text: `${events.length} rows: ${[`${plural(txCount, "transaction", "transactions")} by or for the owner`, ...parts].join(", ")}.`,
+    text: `${printCount(events.length)} rows: ${[`${plural(txCount, "transaction", "transactions")} by or for the owner`, ...parts].join(", ")}.`,
     total: events.length,
     txCount,
     parts,

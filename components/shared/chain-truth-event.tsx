@@ -75,6 +75,7 @@ import type { EventCellSpec } from "@/components/shared/event-cells";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { TONE } from "@/lib/shared/ui-grammar";
+import { printCount } from "@/lib/shared/plural";
 
 /** Compact a full grouped number string ("10,967,283.723" → "10.97M") for the
  *  snapshot grid; the full string rides the tooltip + provenance trace. Passes
@@ -798,11 +799,11 @@ export function ChainTruthRow({
       title={
         sameBlock.title ??
         (sameBlock.sameTransaction
-          ? `This trove had ${sameBlock.count} events in the same transaction; this is event ${sameBlock.index} of ${sameBlock.count}, in the order the transaction recorded them`
-          : `This trove had ${sameBlock.count} events in the same block; this is event ${sameBlock.index} of ${sameBlock.count}, in the order the block recorded them`)
+          ? `This trove had ${printCount(sameBlock.count)} events in the same transaction; this is event ${printCount(sameBlock.index)} of ${printCount(sameBlock.count)}, in the order the transaction recorded them`
+          : `This trove had ${printCount(sameBlock.count)} events in the same block; this is event ${printCount(sameBlock.index)} of ${printCount(sameBlock.count)}, in the order the block recorded them`)
       }
     >
-      {sameBlock.index} of {sameBlock.count}
+      {printCount(sameBlock.index)} of {printCount(sameBlock.count)}
     </span>
   );
 

@@ -35,6 +35,7 @@ import { makerRateEndLabel } from "@/lib/shared/market-note";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { numberText } from "@/lib/utils/format";
 import { MAKER_STRETCH_NOTES } from "@/lib/makerdao/receipt-notes";
+import { printCount } from "@/lib/shared/plural";
 
 const shortHex = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
@@ -248,15 +249,15 @@ const groupedProv = (note: RateStepNote): Provenance => {
       kind: "recompute",
       text:
         `Open this vault with ?folders=0: the events between blocks ${note.from.block} and ${note.to.block} are the ` +
-        `${g?.events ?? 0} this figure counts, and the notes between them are the pieces of this stretch.`,
+        `${printCount(g?.events ?? 0)} this figure counts, and the notes between them are the pieces of this stretch.`,
     },
     inputs: [
       {
         label: "events grouped",
-        value: String(g?.events ?? 0),
+        value: printCount(g?.events ?? 0),
         kind: "derived",
         pclass: "indexed",
-        note: `in ${g?.folders ?? 0} folder${g?.folders === 1 ? "" : "s"} between blocks ${note.from.block} and ${note.to.block}`,
+        note: `in ${printCount(g?.folders ?? 0)} folder${g?.folders === 1 ? "" : "s"} between blocks ${printCount(note.from.block)} and ${printCount(note.to.block)}`,
       },
     ],
   };

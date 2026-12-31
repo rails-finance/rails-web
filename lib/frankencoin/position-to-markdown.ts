@@ -29,6 +29,7 @@ import {
   markdownTimelineSlice,
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
+import { printCount } from "@/lib/shared/plural";
 
 export interface FrankencoinPositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -81,7 +82,7 @@ export function frankencoinPositionToMarkdown(args: FrankencoinPositionMarkdownA
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
   if (!drawn && view.challengeCount > 0) {
     lines.push(
-      `- **Challenges:** ${view.challengeCount}` +
+      `- **Challenges:** ${printCount(view.challengeCount)}` +
         (view.status === "open" ? " — the position remains open: a challenged position can survive its auction" : ""),
     );
   }
@@ -163,7 +164,7 @@ export function frankencoinPositionToMarkdown(args: FrankencoinPositionMarkdownA
   lines.push("## Lifetime");
   if (opened) lines.push(`- **First captured activity:** ${fmtUtc(opened)}`);
   if (last) lines.push(`- **Last activity:** ${fmtUtc(last)}`);
-  if (view.txCount > 0) lines.push(`- **Transactions:** ${view.txCount}`);
+  if (view.txCount > 0) lines.push(`- **Transactions:** ${printCount(view.txCount)}`);
   lines.push("");
 
   lines.push(...exportPageEvents(page), ...timelineTable(events, sym, args.history, page));

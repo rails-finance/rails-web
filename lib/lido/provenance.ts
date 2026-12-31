@@ -22,6 +22,7 @@ import type { LidoRequestRow, LidoStake, LidoTotals } from "@/lib/lido/stake";
 import type { BlockRef, LidoProtocolRead, LidoStakeRead } from "@/lib/lido/types";
 import { ethIsLoggedAmount, type LidoHistoryRead, type LidoHistoryRow } from "./history";
 import { GRID, STETH, WSTETH } from "./types";
+import { printCount } from "../shared/plural.ts";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const date = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -534,7 +535,7 @@ export function othersProv(
 ): Provenance {
   const [first] = rows;
   const symbol = first.token === "steth" ? "stETH" : "wstETH";
-  const by = rows.length === 1 ? "one transfer" : `${rows.length} transfers`;
+  const by = rows.length === 1 ? "one transfer" : `${printCount(rows.length)} transfers`;
   const inputs =
     rows.length <= OTHERS_LISTED
       ? rows.map((r) =>

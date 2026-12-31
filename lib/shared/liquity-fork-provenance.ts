@@ -33,6 +33,7 @@ import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
+import { printCount } from "@/lib/shared/plural";
 
 /** Event/position coordinates a caller threads through to the receipts. */
 export interface LiquityForkCoords {
@@ -164,7 +165,7 @@ export const NO_OPERATION_CLAUSE =
  *  net change; empty when none did. `scope` names the events counted. */
 export function forkDebtNetClause(count: number, scope = "these events"): string {
   if (count <= 0) return "";
-  return `In ${count} of ${scope} no TroveOperation matched, so ${count === 1 ? "it counts" : "they count"} the net change (after − before).`;
+  return `In ${printCount(count)} of ${scope} no TroveOperation matched, so ${count === 1 ? "it counts" : "they count"} the net change (after − before).`;
 }
 
 /** The note on a redemption run's debt-cleared sum: what each member counts,

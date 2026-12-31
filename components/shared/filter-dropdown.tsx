@@ -13,6 +13,7 @@ import {
   OptionSearchInput,
   OptionSearchNote,
 } from "@/components/shared/filter-bar/option-search";
+import { printCount } from "@/lib/shared/plural";
 
 // Lucide list-filter icon
 function ListFilterIcon({ size = 14 }: { size?: number }) {
@@ -470,7 +471,7 @@ export function FilterDropdown({
                   .join("")}
             {opt.suffix && <span className="inline-flex ml-1.5 align-middle">{opt.suffix}</span>}
           </span>
-          {opt.count != null && <span className="">{opt.count}</span>}
+          {opt.count != null && <span className="">{printCount(opt.count)}</span>}
         </button>
       </Fragment>
     );

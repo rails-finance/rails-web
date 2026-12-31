@@ -91,6 +91,7 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { type DecimalSum, formatExact, numberText } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
+import { printCount } from "@/lib/shared/plural";
 
 const usd = (v: number) => `$${numberText(v, { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
 // "$" and the figure as two text nodes, as the headline drew them.
@@ -624,7 +625,7 @@ const coordsOf = (e: MinimalEvent) => {
 const times = (n: number) =>
   troveWords(
     n === 1 ? "first_view_history_times_one" : n === 2 ? "first_view_history_times_two" : "first_view_history_times",
-    { count: n },
+    { count: printCount(n) },
   );
 
 /** What the lifetime interest is worked from (`interestByDifference`). */
@@ -663,7 +664,7 @@ function historyFacts(
   // The amounts as the headlines and today's values state them.
   const sum = (v: number, symbol: string) => `${formatHeadlineAmount(v, symbol)} ${symbol}`;
   const timesNode = (n: number, info: Provenance) => (
-    <Prov info={info} value={String(n)}>
+    <Prov info={info} value={printCount(n)}>
       {times(n)}
     </Prov>
   );
@@ -955,14 +956,14 @@ function closedSlots({
                 </Prov>
               ) : cleared != null ? (
                 <Prov info={troveRedemptionsProvFor(debtSymbol, redemptions, timesOf("redeemCollateral"))}>
-                  {redemptions} · {amount(cleared)} {debtSymbol}
+                  {printCount(redemptions)} · {amount(cleared)} {debtSymbol}
                 </Prov>
               ) : (
                 <Prov
                   info={troveRedemptionCountProv(redemptions, timesOf("redeemCollateral"))}
                   value={String(redemptions)}
                 >
-                  {redemptions}
+                  {printCount(redemptions)}
                 </Prov>
               ),
             tip: troveWords("first_view_tip_redemptions"),

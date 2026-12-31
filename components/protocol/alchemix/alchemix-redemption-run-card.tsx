@@ -27,6 +27,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 
 import { fmtHeaderMagnitude } from "@/lib/shared/header-values";
+import { printCount } from "@/lib/shared/plural";
 
 export interface AlchemixRedemptionRunCardProps {
   count: number;
@@ -111,8 +112,8 @@ export function AlchemixRedemptionRunCard({
     statedCount < count ? (
       <span className="text-[11px] leading-relaxed text-rb-500">
         {statedCount > 0
-          ? `part of the run: ${statedCount} of the ${count} could be read for this position`
-          : `none of these ${count} could be read for this position`}
+          ? `part of the run: ${printCount(statedCount)} of the ${printCount(count)} could be read for this position`
+          : `none of these ${printCount(count)} could be read for this position`}
       </span>
     ) : null;
 

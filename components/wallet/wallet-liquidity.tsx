@@ -22,6 +22,7 @@ import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { chainMeta } from "@/lib/shared/chains";
 import type { LiquiditySourceRead, WalletLiquidity, WalletPosition } from "@/lib/wallet/types";
+import { printCount } from "@/lib/shared/plural";
 
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 const LINE = "text-xs text-rb-500";
@@ -60,7 +61,7 @@ function MoreLine({ s }: { s: LiquiditySourceRead }) {
   const over = s.held - s.drawn - s.failed;
   return (
     <p className={LINE} data-wallet-liquidity-more={s.key}>
-      {s.what}: the first {s.headRows} are read; {over} more {over === 1 ? "is" : "are"} on{" "}
+      {s.what}: the first {printCount(s.headRows)} are read; {printCount(over)} more {over === 1 ? "is" : "are"} on{" "}
       <Link href={s.href} prefetch={false} className={INLINE_LINK}>
         its wallet page
       </Link>
@@ -115,7 +116,7 @@ export function LiquiditySection({ read, named = false }: { read: Promise<Wallet
             <h2 id="wallet-liquidity" className={H2}>
               Liquidity{" "}
               <span className="font-medium text-rb-500" data-prov-exempt="">
-                {scoped.rows.length}
+                {printCount(scoped.rows.length)}
               </span>
             </h2>
           </div>

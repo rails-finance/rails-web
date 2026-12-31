@@ -88,9 +88,9 @@ for (const [name, browser] of [
       assert.equal(drawn.leadPlain, true);
       assert.equal(drawn.lead, !phone, `${width}: the lead cell`);
       assert.equal(drawn.mark, phone, `${width}: the marks on the card's first line`);
-      assert.equal(drawn.count, "239 trades");
+      assert.equal(drawn.count, "17,287 trades");
       if (phone) assert.equal(drawn.lefts[0], drawn.lefts[1], "the marks and the count start at one edge");
-      assert.equal(drawn.link, "CoW Protocol on Ethereum, 239 trades");
+      assert.equal(drawn.link, "CoW Protocol on Ethereum, 17,287 trades");
       await done();
     }
   });

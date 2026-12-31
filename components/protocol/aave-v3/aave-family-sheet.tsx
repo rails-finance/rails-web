@@ -82,6 +82,7 @@ import {
 import { emodeFigure, exactLeg, hfFigure, isDustRow, reserveSymbol } from "./aave-v3-position-state";
 import { sideFacts, sideUsd } from "./aave-family-cells";
 import { AAVE_ACCOUNT_NOTES, AAVE_EVENT_NOTES } from "@/lib/aave-family/receipt-notes";
+import { printCount } from "@/lib/shared/plural";
 
 const WORDS = {
   health: "Health factor",
@@ -198,7 +199,7 @@ const lineProv = (sym: string, word: string, n: number): Provenance => ({
   words: AAVE_EVENT_NOTES.line,
   summary: `${sym} moved by ${word} in this transaction. ${
     n > 1
-      ? `The sum of its ${n} events, as their rows state them.`
+      ? `The sum of its ${printCount(n)} events, as their rows state them.`
       : "The amount its event moved, as its row states it."
   }`,
   rule: "the amounts of this kind of event in the transaction, added up",

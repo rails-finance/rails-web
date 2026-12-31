@@ -46,6 +46,7 @@ import { explorerUrl } from "@/lib/shared/chains";
 import { CaptureSourceProvider } from "@/lib/shared/capture-source";
 import { PAGE_LINK, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { StoreFirstRead, SweepInFlight } from "@/components/shared/sweep-in-flight";
+import { printCount } from "@/lib/shared/plural";
 
 /** The receipts a hub row's LIVE card cites — the same head read of the
  *  singleton the position page's own live card names, not a listing row of
@@ -387,7 +388,7 @@ function LiveMarketRows({
         </a>
         ; the market roster was censused at block {data.censusBlock.toLocaleString("en-US")}, so a market created since
         is not among those asked.
-        {hidden > 0 && ` Showing the ${data.positions.length} largest of them.`}
+        {hidden > 0 && ` Showing the ${printCount(data.positions.length)} largest of them.`}
       </p>
 
       {data.positions.map((p) => {

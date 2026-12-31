@@ -33,6 +33,7 @@ import { closedAfterWithdrawal, spResidualClause, statedWithdrawalBlock } from "
 import { SP_DEPLOYMENTS, spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import { recordedShutdown, shutdownDay, withdrawalDateProv } from "@/lib/shared/liquity-family-shutdown";
 import type { LiquityV2DepositLiquidation, LiquityV2DepositStretch } from "@/lib/sources/api/liquity-v2-sp";
+import { printCount } from "@/lib/shared/plural";
 
 const ZERO = BigInt(0);
 /** A negative net: red, with its minus (Miles, 18 Nov 2026). */
@@ -397,7 +398,7 @@ export function LiquityV2DepositLiquidationsRow({ note }: { note: SpLiquidations
   return (
     <NoteRowShell
       icon="market"
-      label={`${RATE_NOTE_T1.name}, ${WORDS.head}, ${n}${n > 0 ? `, ${signedAmt(net)} ${S} ${WORDS.net}` : ""}${unsettled ? `, ${WORDS.notSettled}` : ""}, ${range}`}
+      label={`${RATE_NOTE_T1.name}, ${WORDS.head}, ${printCount(n)}${n > 0 ? `, ${signedAmt(net)} ${S} ${WORDS.net}` : ""}${unsettled ? `, ${WORDS.notSettled}` : ""}, ${range}`}
       marker={{ attr: "data-market-note", value: note.id }}
       spine={{ tokens, noteGlyph: "share" }}
       header={
