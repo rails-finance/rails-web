@@ -57,8 +57,8 @@ test("a list that draws its first rows alone finds the one at the window's top",
 });
 
 /** Scrolls to `to`, and by 40 more between the rows' places being noted and the
- *  new rows drawn. Where the page then stands, and a row's place in the window
- *  before the draw and once all is still. */
+ *  new rows drawn. Returns where the page stands, and a row's place in the
+ *  window before the draw and after it settles. */
 const between = (page, to) =>
   page.evaluate(async (to) => {
     const rest = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -100,6 +100,19 @@ for (const [engine, at] of [
       }
       await ctx.close();
     }
+  });
+
+  test(`a scroll before the page's first rows are drawn is not undone, in ${engine}`, opts, async () => {
+    const early = `const raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = (go) => raf((t) => (go(t), window.early || (window.early = true) && scrollBy(0, 40)));`;
+    const { ctx, page } = await openPage(at, { html: shell(""), js: early + js, query: "?uneven" });
+    await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate(() => [window.early, scrollY]), [true, 40]);
+    assert.ok(
+      (await page.evaluate(() => document.querySelectorAll("[data-event-number]").length)) > 12,
+      "no rows drawn",
+    );
+    await ctx.close();
   });
 
   test(`rows of heights not foreseen come in over the window and it stays on its row, in ${engine}`, opts, async () => {

@@ -31,11 +31,28 @@ const hex = (n: number, len: number) => n.toString(16).padStart(len, "0");
 let oddTop = 0;
 /** Set, the group's members stand before every other event. */
 let atFoot = 0;
+/** Set, the events before the group, the last of them last. */
+let under: BaseActivityEvent[] | null = null;
+/** The sample's events again, `times` over, after `from`. */
+const again = (times: number, from: { blockNumber: number; timestamp: number }, mark: number): BaseActivityEvent[] =>
+  Array.from({ length: times }, (_, k) =>
+    old.map((e, i): BaseActivityEvent => {
+      const n = k * old.length + i + 1;
+      const txHash = `0x${mark}${hex(n, 63)}`;
+      return {
+        ...e,
+        id: e.id.replaceAll(e.txHash, txHash),
+        txHash,
+        blockNumber: from.blockNumber + n * 25,
+        timestamp: from.timestamp + n * 300,
+      };
+    }),
+  ).flat();
 /** Member `k` (1 the oldest), twelve an hour after the sample's last event. */
 function member(k: number): BaseActivityEvent {
   const last = atFoot
     ? { blockNumber: old[0].blockNumber - (atFoot + 1) * 25, timestamp: old[0].timestamp - (atFoot + 1) * 300 }
-    : old[old.length - 1];
+    : (under ?? old)[(under ?? old).length - 1];
   const txHash = `0x${hex(k, 64)}`;
   return {
     ...(k === oddTop ? old.find((e) => e.actionType === "borrow")! : like),
@@ -46,8 +63,7 @@ function member(k: number): BaseActivityEvent {
   };
 }
 
-function folderOf(members: BaseActivityEvent[]): ServedFolder {
-  const first = atFoot ? 1 : old.length + 1;
+function folderOf(members: BaseActivityEvent[], first = atFoot ? 1 : old.length + 1): ServedFolder {
   const [a, z] = [members[0], members[members.length - 1]];
   const day = (t: number) => String(Math.floor(t / 86_400) * 86_400);
   const byDay = new Map<string, number>();
@@ -305,7 +321,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   /** Hides or shows one kind of event, as the toolbar's filter does. */
   filter: (action: string) =>
     above((p) => typeof p.tl?.toggleHiddenAction === "function").tl!.toggleHiddenAction(action),
-  mount(count: number, paged: boolean, query = "", foot = false, loose = false, odd = false) {
+  mount(count: number, paged: boolean, query = "", foot = false, loose = false, odd = false, mixed = 0) {
     const t = (
       window as unknown as {
         t: {
@@ -321,8 +337,9 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     ).t;
     atFoot = foot ? count : 0;
     oddTop = odd ? count : 0;
+    under = mixed ? again(mixed, old[old.length - 1], 1) : null;
     const members = Array.from({ length: count }, (_, i) => member(i + 1));
-    const folder = folderOf(members);
+    const folder = folderOf(members, under ? under.length + 1 : undefined);
     const first = folder.ordinalFirst;
     const place = {
       tip: "t",
@@ -339,6 +356,33 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       firstAt: Math.min(old[0].timestamp, folder.firstAt),
       lastAt: Math.max(old[old.length - 1].timestamp, folder.lastAt),
     };
+    // The group between other events, and a closed group of two sums over them all.
+    let top: BaseActivityEvent[] = [];
+    let small: ServedFolder | null = null;
+    if (under) {
+      const over = again(mixed, members[count - 1], 2);
+      const last = over[over.length - 1];
+      top = members.slice(0, 3).map((m, i) => {
+        const txHash = `0x3${hex(i + 1, 63)}`;
+        const id = m.id.replaceAll(m.txHash, txHash);
+        return { ...m, id, txHash, blockNumber: last.blockNumber + i + 1, timestamp: last.timestamp + i + 1 };
+      });
+      small = { ...folderOf(top, under.length + count + over.length + 1), responseId: "f2" as FolderResponseId };
+      small.legs = [...small.legs, { ...small.legs[0], symbol: "spDAI", asset: `0x${hex(7, 40)}` }];
+      const event = (from: number) => (_: unknown, i: number) => ({ kind: "event" as const, ordinal: from + i });
+      Object.assign(place, {
+        totalEvents: small.ordinalLast,
+        events: [...under, ...over],
+        plan: [
+          ...under.map(event(1)),
+          { kind: "folder" as const, folder },
+          ...over.map(event(folder.ordinalLast + 1)),
+          { kind: "folder" as const, folder: small },
+        ],
+        firstAt: under[0].timestamp,
+        lastAt: small.lastAt,
+      });
+    }
     window.fetch = async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://dom.test/");
       if (url.pathname === "/api/spark/flows") return new Response(JSON.stringify(sample.flows), { status: 200 });
@@ -360,6 +404,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
         return new Response("{}", { status: 500 });
       }
       const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+      if (ask.folder === "f2") return answer({ events: top, folder: small });
       if (!paged) return answer({ events: members, folder });
       // A page holds [from, to) of the members, the oldest first.
       let to = count;
@@ -379,7 +424,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       wallet,
       initialPosition: sample.positions.data[0] as never,
       seed: {
-        events: old,
+        events: place.events,
         cutoffBlock: null,
         opening: null,
         grouped: null,

@@ -51,7 +51,8 @@ export interface NearRow {
   key: string;
   /** The row's newest moment. */
   at: number;
-  /** Rows of one kind are about one height. */
+  /** Rows of one kind are about one height. Its first word names a wider kind,
+   *  whose height stands for one not drawn yet. */
   kind: string;
   words: string;
   /** The rows it opens to, where it is drawn as several. */
@@ -125,6 +126,8 @@ function Stand({
   );
 }
 
+const sortOf = (kind: string) => kind.split(" ", 1)[0];
+
 export function NearRows({
   count,
   row,
@@ -193,7 +196,10 @@ export function NearRows({
     };
   }, [row, sizes]);
   const rowAt = (i: number) => (made.rows[i] ??= row(i));
-  const guess = (kind: string) => sizes.get(kind) ?? sizes.get("") ?? FIRST_GUESS;
+  const guess = (kind: string) => {
+    for (const k of [kind, sortOf(kind), ""]) if (sizes.has(k)) return sizes.get(k)!;
+    return FIRST_GUESS;
+  };
   const heightOf = (r: NearRow) =>
     heights.current.get(r.key) ??
     (r.holds ? r.holds * (guess("event") + TIMELINE_ROW_GAP) - TIMELINE_ROW_GAP : guess(r.kind));
@@ -331,8 +337,7 @@ export function NearRows({
         heights.current.set(key, el.offsetHeight);
         if (!sizes.has(kind) && !open && !holds) {
           learnt ??= new Map(sizes);
-          if (!learnt.has(kind)) learnt.set(kind, el.offsetHeight);
-          if (!learnt.has("")) learnt.set("", el.offsetHeight);
+          for (const k of [kind, sortOf(kind), ""]) if (!learnt.has(k)) learnt.set(k, el.offsetHeight);
         }
         if (next && i >= next.from && i < next.to) continue;
         if (open || el.querySelector("[data-pane-at]") || el.contains(document.activeElement)) stay.add(key);

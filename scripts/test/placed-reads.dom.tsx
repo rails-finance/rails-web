@@ -115,8 +115,8 @@ let done: boolean | null = null;
   found: () => asked,
   retries: () => retries,
   before: (n: number) => list.placed.readBefore(n).done,
-  /** Reads the rows before an event: the rows drawn as soon as the place of the
-   *  ones on screen was noted, and once the read has ended. */
+  /** Reads the rows before an event. Returns the row count at the first draw and
+   *  the count once the read has ended. */
   async drawnAtOnce(n: number) {
     let soon = 0;
     list.placed.beforeRows.current = () => queueMicrotask(() => (soon = list.events.length));

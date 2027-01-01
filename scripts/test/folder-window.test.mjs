@@ -20,6 +20,8 @@ const COUNT = 5050;
 /** The most members drawn at once, whatever the group holds. */
 const DRAWN = 80;
 
+/** The newest row, a closed group, taller than an event. */
+const TALL = "[data-flow-folder] { padding-bottom: 36px }";
 /** Members of three heights, so the height a stand-in guesses is wrong. */
 const UNEVEN = `[data-group-members] > [data-event-id*="5:"] { padding-bottom: 70px }
 [data-group-members] > [data-event-id*="8:"] { padding-bottom: 31px }`;
@@ -36,11 +38,13 @@ async function open({
   /** The list draws no rows ahead of the reader (`useRowsAhead`), which it does on an idle page. */
   busy = false,
   odd = false,
+  /** How often the sample's events stand again on each side of the group. */
+  mixed = 0,
   /** The browser it opens in. */
   engine = browser,
 } = {}) {
   const { ctx, page } = await openPage(engine, {
-    html: shell(uneven ? css + UNEVEN : css),
+    html: shell(css + (uneven ? UNEVEN : mixed ? TALL : "")),
     js,
     viewport: { width, height: width > 500 ? 900 : 640 },
   });
@@ -48,8 +52,8 @@ async function open({
     await page.evaluate(() => localStorage.setItem("timeline-display-v3", JSON.stringify({ syncTimeline: true })));
   if (busy) await page.evaluate(() => (window.requestIdleCallback = () => 0));
   await page.evaluate(
-    ([n, p, k, f, l, o]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, f, l, o),
-    [count, paged, at, foot, loose, odd],
+    ([n, p, k, ...more]) => window.t.mount(n, p, k == null ? "" : `?at=${encodeURIComponent(window.t.id(k))}`, ...more),
+    [count, paged, at, foot, loose, odd, mixed],
   );
   const read = () =>
     page.evaluate(() => {
@@ -328,6 +332,35 @@ for (const [sync, width] of [
       await page.waitForTimeout(600);
       assert.ok(Math.abs((await top()) - was) <= 2, `on: ${was} then ${await top()}`);
       await ctx.close();
+    },
+  );
+
+for (const [name, engine] of [
+  ["Chromium", browser],
+  ["WebKit", safari],
+])
+  test(
+    `a group out of the window has the height of its events, not of a group's row, in ${name}`,
+    { skip: engine ? false : `no ${name} to launch` },
+    async () => {
+      const high = [];
+      for (const count of [100, 200]) {
+        const { ctx, page } = await open({ count, mixed: 6, engine });
+        await page.waitForFunction(() => document.querySelector("[data-page-cover]") == null);
+        await page.evaluate(() => window.t.group(false));
+        await page.waitForTimeout(400);
+        high.push(
+          await page.evaluate(() => [document.documentElement.scrollHeight, window.t.asked.map((a) => a.folder)]),
+        );
+        await ctx.close();
+      }
+      assert.deepEqual(
+        high.map(([, asked]) => asked.includes("f1")),
+        [false, false],
+        "the group was read",
+      );
+      // An event with one flow stands 64 high, and 8 from the next.
+      assert.equal(high[1][0] - high[0][0], 100 * 72);
     },
   );
 
@@ -735,7 +768,7 @@ for (const [name, engine] of [
           () => document.querySelector(`[data-event-id="${window.t.id(401)}"]`).getBoundingClientRect().top,
         );
       const was = await top();
-      // React posts a message for the draw to come: the reader scrolls there.
+      // React posts a message before it draws, so the reader scrolls in that gap.
       await page.evaluate(() => {
         const { postMessage } = MessagePort.prototype;
         window.by = 0;

@@ -3145,14 +3145,14 @@ function ChainTruthTimelineBody({
             : `runrow_${row.events[0].id}`,
       at: rowSpan(row).top,
       holds: isLoose(row) && row.kind === "folder" ? (row.matched ?? row.folder.count) : undefined,
-      // What stands on the spine beside an event decides its row's height.
+      // The row's height is foreseen from these: type, flow directions, swap, line end.
       kind:
         row.kind === "event"
           ? [
+              endsLine(rowIdx) ? "last" : "event",
               row.event.actionType,
               ...row.event.flows.map((f) => f.direction),
-              (row.event.context?.data as { swap?: unknown } | undefined)?.swap != null,
-              endsLine(rowIdx),
+              (row.event.context?.data as { swap?: unknown } | undefined)?.swap != null ? "swap" : "",
             ].join(" ")
           : `${row.kind} ${symbols.size}`,
       words: [
