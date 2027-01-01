@@ -11,19 +11,20 @@ type Redirect = Awaited<ReturnType<NonNullable<NextConfig["redirects"]>>>[number
  *  its wallet filter as `?ownerAddress=` / `?ownerEns=` (Liquity V2) and
  *  `?wallet=` / `?ownerEns=` (Aave V4), and its stats page linked a collateral as
  *  the singular `?collateralType=`. The listing reads `q` and `collateralTypes`
- *  (lib/shared/list-filter.ts), so each key is forwarded from both the bare and
- *  the chain-prefixed path, ahead of the prefix table. */
-const LEGACY_LISTING_QUERY_KEYS: { from: string; to: string; key: string; param: string }[] = [
-  { from: "/liquity-v2", to: "/ethereum/liquity-v2", key: "ownerAddress", param: "q" },
-  { from: "/liquity-v2", to: "/ethereum/liquity-v2", key: "ownerEns", param: "q" },
-  { from: "/liquity-v2", to: "/ethereum/liquity-v2", key: "collateralType", param: "collateralTypes" },
-  { from: "/aave-v4", to: "/ethereum/aave-v4", key: "wallet", param: "q" },
-  { from: "/aave-v4", to: "/ethereum/aave-v4", key: "ownerEns", param: "q" },
+ *  (lib/shared/list-filter.ts), so each key is forwarded from the old paths and
+ *  the chain-prefixed one, ahead of the prefix table. Liquity V2's own app links
+ *  an owner's Troves as `/troves?ownerAddress=`. */
+const LEGACY_LISTING_QUERY_KEYS: { from: string[]; to: string; key: string; param: string }[] = [
+  { from: ["/liquity-v2", "/troves"], to: "/ethereum/liquity-v2", key: "ownerAddress", param: "q" },
+  { from: ["/liquity-v2", "/troves"], to: "/ethereum/liquity-v2", key: "ownerEns", param: "q" },
+  { from: ["/liquity-v2", "/troves"], to: "/ethereum/liquity-v2", key: "collateralType", param: "collateralTypes" },
+  { from: ["/aave-v4"], to: "/ethereum/aave-v4", key: "wallet", param: "q" },
+  { from: ["/aave-v4"], to: "/ethereum/aave-v4", key: "ownerEns", param: "q" },
 ];
 
 function legacyListingQueryRedirects(): Redirect[] {
   return LEGACY_LISTING_QUERY_KEYS.flatMap(({ from, to, key, param }) =>
-    [from, to].map((source) => ({
+    [...from, to].map((source) => ({
       source,
       has: [{ type: "query" as const, key, value: "(?<v>.+)" }],
       // Next carries the request's query into the destination, so the old key
@@ -465,6 +466,7 @@ const nextConfig: NextConfig = {
       // param the listing reads. Ahead of the prefix table, which would forward
       // the query untouched and land the visitor on the unfiltered list.
       ...legacyListingQueryRedirects(),
+      { source: "/troves", destination: "/ethereum/liquity-v2", permanent: true },
       // Wallet view is the filtered listing, not a dedicated route. Anyone
       // landing on /liquity-v2/[wallet] (legacy bookmarks, the wallet pill
       // before this change) gets sent to /liquity-v2?q=… — the listing's
