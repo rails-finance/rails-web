@@ -50,6 +50,7 @@ import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
 import { allHeads, headItems, waitHeads } from "./lib/t1-heads.mjs";
 import {
+  FIGURE_TAB_WORDS,
   figureTabWords,
   openFigureTab,
   openPaneTab,
@@ -585,7 +586,12 @@ const SHEET_WORDS_SUBJECTS = [
     path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
     pane: true,
     id: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
-    // The two sides alone; `why` is printed with the checks this skips.
+    // `tabs`: the parts with a tab, where it is not all three. The account owed
+    // nothing in any market at this event (read from the chain), so Debt has
+    // none; Risk and limits holds the price chart alone. `why` is printed with
+    // the checks this skips.
+    tabs: ["collateral", "risk"],
+    headings: ["Collateral"],
     panels: false,
     why: "Risk and Limits need the Comptroller at the event's block, which the page does not read",
     carried: 1,
@@ -655,6 +661,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Polaris",
     path: "/sepolia/polaris/usdp/166",
+    pane: true,
     id: "cdp_updated:0xc12e8b48a67cb713800b900f19091df1a8bafff6c3b7a0f3f42bac9d0c3e5999:10",
     risk: ["Collateral ratio", "Liquidates at"],
     limits: ["Primary rate", "Reserve-to-debt ratio"],
@@ -862,8 +869,8 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
   // with its breakdown (lib/shared/figure-tabs.ts).
   if (s.pane) {
     await paneReadLands(page, s.id);
-    const tabs = s.panels === false ? ["collateral", "debt"] : ["collateral", "debt", "risk"];
-    const want = ["Overview", "Collateral", "Debt", ...(s.panels === false ? [] : ["Risk and limits"])];
+    const tabs = s.tabs ?? ["collateral", "debt", "risk"];
+    const want = ["overview", ...tabs].map((t) => FIGURE_TAB_WORDS[t]);
     const words = await figureTabWords(page);
     const over = (await openFigureTab(page, "overview")) ? await sheetWords(sheet).catch(() => null) : null;
     check(
@@ -885,9 +892,10 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
       parts.push((await openFigureTab(page, tab)) ? await sheetWords(sheet).catch(() => null) : null);
     const headed = parts.map((p) => p && [...p.sides, ...p.panels].map((x) => x.heading).join());
     // An amount held beside the two sides is held in the debt, and stands on its tab.
-    const wantHeaded = [headings[0], headings.slice(1).join(), ...(s.panels === false ? [] : [panelHeadings.join()])];
+    const headedBy = { collateral: headings[0], debt: headings.slice(1).join(), risk: panelHeadings.join() };
+    const wantHeaded = tabs.map((t) => headedBy[t]);
     check(
-      `6f. ${s.name}: each tab draws its part alone, its breakdown on: ${wantHeaded.join(" | ")}`,
+      `6f. ${s.name}: each tab draws its part alone, its breakdown on: ${wantHeaded.map((h) => h || "no panel").join(" | ")}`,
       JSON.stringify(headed) === JSON.stringify(wantHeaded) &&
         parts.every((p) => p?.breakdown === "on" && p.switch === null && p.headlines.length === 0),
       JSON.stringify(headed),

@@ -202,7 +202,9 @@ async function pressRow(page, row, selected, tries) {
     // An open event view covers the rows.
     await closeEventView(page);
     // Clear of the strip docked at the top and the panel at the foot.
-    await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" })).catch(() => {});
+    await row
+      .evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }), null, { timeout: 2000 })
+      .catch(() => {});
     await page.waitForTimeout(150);
     await press.click({ timeout: 5000 }).catch(() => {});
     const until = Date.now() + 3000;
@@ -362,7 +364,10 @@ export async function openHeldPanel(page, side) {
   const seg = page.locator(`${PANE} [data-pane-flows] [data-flow-side="${side}"] [data-flow-seg]`).first();
   const panel = page.locator("[data-flow-panel]").first();
   for (let i = 0; i < 4; i++) {
-    if ((await panel.count()) > 0 && (await seg.getAttribute("aria-expanded")) === "true") return panel;
+    if ((await panel.count()) > 0) {
+      const open = await seg.getAttribute("aria-expanded", { timeout: 2000 }).catch(() => null);
+      if (open === "true") return panel;
+    }
     await seg.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400);
   }
@@ -381,15 +386,54 @@ export const figureTabWords = (page) =>
     );
     return row ? own.map((b) => b.textContent.trim()) : null;
   });
+/** Whether the event's figures draw `control`, a tab or a switch under Figures.
+ *  Looked for while they are being read, `timeout` at most: a row's tabs follow
+ *  its figures. False once they are drawn and the tabs have stood unchanged for
+ *  `quiet` without it. */
+async function figuresDraw(page, control, { quiet = 2000, timeout = 60_000 } = {}) {
+  const until = Date.now() + timeout;
+  let was = null;
+  let since = Date.now();
+  while ((await control.count()) === 0) {
+    const tabs = await page
+      .evaluate((pane) => {
+        const figures = document.querySelector(`${pane} [data-pane-slot="figures"]`);
+        // A row with no figures says why; the same words in a status say the list is loading.
+        const none = [...document.querySelectorAll(`${pane} [data-pane-none]`)].some(
+          (el) => !el.closest('[role="status"]'),
+        );
+        if (!none && !figures?.querySelector("[data-pane-body]")) return null;
+        if (figures?.querySelector("[data-pending-bar], [data-sheet-skeleton]")) return null;
+        return [...document.querySelectorAll(`${pane} [role="tablist"][aria-label="Figures"] [data-card-tab]`)]
+          .map((el) => el.getAttribute("data-card-tab"))
+          .join();
+      }, PANE)
+      .catch(() => null);
+    if (tabs == null || tabs !== was) [was, since] = [tabs, Date.now()];
+    else if (Date.now() - since >= quiet) return false;
+    if (Date.now() > until) return false;
+    await page.waitForTimeout(100);
+  }
+  return true;
+}
+/** Each tab's words, by its key. */
+export const FIGURE_TAB_WORDS = {
+  overview: "Overview",
+  collateral: "Collateral",
+  debt: "Debt",
+  risk: "Risk and limits",
+};
 /** Press a tab under Figures (`overview`, `collateral`, `debt`, `risk`) until
- *  it is the chosen one. */
+ *  it is the chosen one. False where the row has no such tab, within seconds of
+ *  its figures being drawn. */
 export async function openFigureTab(page, tab, { tries = 6 } = {}) {
   const button = page.locator(`${PANE} [role="tablist"][aria-label="Figures"] [data-card-tab="${tab}"]`).first();
   const chosen = async () =>
     (await button.getAttribute("aria-selected", { timeout: 5000 }).catch(() => null)) === "true";
   for (let i = 0; i < tries; i++) {
+    if (!(await figuresDraw(page, button))) return false;
     if (await chosen()) return true;
-    await button.evaluate((el) => el.click()).catch(() => {});
+    await button.evaluate((el) => el.click(), null, { timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(200);
   }
   return chosen();
@@ -478,14 +522,16 @@ export async function chosenFigures(page, id, tab = "overview") {
 /** The pane's sheet draws one value column (event-sheet.tsx, `sheet-one`), and
  *  a switch in a side's heading says which: `tokens` or `usd`. Press it on a
  *  tab that draws a side; the cells to read are `[data-sheet-col="phone"]`.
- *  The choice holds from tab to tab and event to event. */
+ *  The choice holds from tab to tab and event to event. False where the tab
+ *  draws no switch. */
 export async function showSheetColumn(page, col) {
   const button = page.locator(`${PANE} [data-sheet-column] button`).nth(col === "tokens" ? 0 : 1);
   const pressed = async () =>
     (await button.getAttribute("aria-pressed", { timeout: 5000 }).catch(() => null)) === "true";
   for (let i = 0; i < 6; i++) {
+    if (!(await figuresDraw(page, button))) return false;
     if (await pressed()) return true;
-    await button.evaluate((el) => el.click()).catch(() => {});
+    await button.evaluate((el) => el.click(), null, { timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(150);
   }
   return pressed();

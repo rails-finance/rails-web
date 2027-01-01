@@ -89,6 +89,7 @@ import { CLOSED_GROUP, GROUP_FRAME, WAITING_GROUP, openGroup } from "./lib/group
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import {
   drawsPane,
+  FIGURE_TAB_WORDS,
   figureTabWords,
   firstPaneRow,
   isSelected,
@@ -616,7 +617,10 @@ async function waitForCardInViewport(page, eventId) {
 // beside its timeline, where the sheet stands with no breakdown switch: its
 // Overview draws the topline, and a tab for each part draws that part with its
 // breakdown on (lib/shared/figure-tabs.ts). `carryOn` names the sides whose
-// tab must draw the carry layer; unset, one of them must.
+// tab must draw the carry layer; unset, one of them must. `tabs` names the
+// parts the event has a tab for, where it is not all three, and `sides` the
+// sides, so a tab that goes missing from any other subject is a failure.
+// `second: "older"` is the event before `event`.
 const SHEET_SUBJECTS = {
   "liquity-v2": [
     {
@@ -652,6 +656,9 @@ const SHEET_SUBJECTS = {
         "supply:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x1e69dafd5a2ca3310edf6fa7f9e39cf48edd998396fdb40063b16935c21ac222:6",
       pane: true,
       carryOn: ["collateral", "debt"],
+      // The newest event closed the account. The one before the borrow left a
+      // debt, or this event's Debt tab would carry no layer.
+      second: "older",
     },
   ],
   // ── The families that followed (330's overnight sprint). A flag set false
@@ -674,6 +681,10 @@ const SHEET_SUBJECTS = {
       path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
       pane: true,
       // 10 Sep 2026, a Withdraw. The Ethereum and Base names share the builder.
+      // The account owed nothing in any market at it (read from the chain), so
+      // Debt has no tab; Risk and limits holds the price chart alone.
+      tabs: ["collateral", "risk"],
+      sides: ["collateral"],
       event: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
       second: "0x59fa943af178b6fc645f186cf9d04c34c6ffd9418ca1b606c0bedd8d6c86e27f-4",
       swaps: false,
@@ -782,6 +793,8 @@ const SHEET_SUBJECTS = {
       event: "request:83c49c5687101aed6a0a1494933bb2ba8e0c85bc8d5ecabc144491332b6ee471:5",
       second: "request_fill:64cf04ea90b65e50d04884ca5d20f2e89a6efe7489687f62700975bde22fab65:0",
       oneSided: true,
+      // A page with no tabs under Figures: the sheet stands whole.
+      tabs: [],
       panels: false,
       swaps: false,
       usd: false,
@@ -1084,7 +1097,10 @@ const waitBreakdown = (page, id, want) =>
     .catch(() => false);
 
 /** The tabs under Figures that draw a part of the sheet. */
-const partTabs = (s) => (s.panels === false ? ["collateral", "debt"] : ["collateral", "debt", "risk"]);
+const partTabs = (s) => s.tabs ?? ["collateral", "debt", "risk"];
+
+/** The side whose tab is held from event to event. */
+const sideTab = (s) => (partTabs(s).includes("debt") ? "debt" : "collateral");
 
 /** The event's sheet beside a pane, read a tab at a time: `over` under
  *  Overview, `parts` by tab, `all` the parts as one sheet, and every figure
@@ -1122,10 +1138,10 @@ async function verifyFigureTabs(page, tag, s, read, second, skip) {
   const { parts, figs } = read;
   const [first, ...held] = s.sides ?? ["collateral", "debt"];
   const drawn = Object.values(parts).map((r) => r && [...r.sides.map((x) => x.side), ...r.panels.map((x) => x.panel)]);
+  const want = { collateral: [first], debt: held, risk: s.panels === false ? [] : ["risk", "limits"] };
   check(
     `${tag} @1280: each tab under Figures draws its part, the breakdown on`,
-    JSON.stringify(drawn) ===
-      JSON.stringify([[first], held, ...(partTabs(s).includes("risk") ? [["risk", "limits"]] : [])]) &&
+    JSON.stringify(drawn) === JSON.stringify(partTabs(s).map((t) => want[t])) &&
       Object.values(parts).every((r) => r?.breakdown === "on" && switchPlaced(r)),
     JSON.stringify(drawn),
   );
@@ -1148,11 +1164,12 @@ async function verifyFigureTabs(page, tag, s, read, second, skip) {
     JSON.stringify(bare.slice(0, 4)),
   );
   if (second) {
-    await openFigureTab(page, "debt");
+    const tab = sideTab(s);
+    await openFigureTab(page, tab);
     const next = (await waitSheet(page, second, 60000)) ? await readSheet(page, second) : null;
     check(
-      `${tag} @1280: the Debt tab holds on the next event`,
-      next?.breakdown === "on" && next.sides.length > 0 && next.sides.every((x) => held.includes(x.side)),
+      `${tag} @1280: the ${FIGURE_TAB_WORDS[tab]} tab holds on the next event`,
+      next?.breakdown === "on" && next.sides.length > 0 && next.sides.every((x) => want[tab].includes(x.side)),
       JSON.stringify(next && { breakdown: next.breakdown, sides: next.sides.map((x) => x.side) }),
     );
     await waitSheet(page, s.event, 60000);
@@ -1163,6 +1180,24 @@ async function verifyFigureTabs(page, tag, s, read, second, skip) {
     `${tag} @1280: back on Overview, the topline stands and no layer`,
     back?.breakdown === "off" && back.layers.length === 0 && back.headlines.length > 0,
     JSON.stringify(back && { breakdown: back.breakdown, layers: back.layers, headlines: back.headlines }),
+  );
+}
+
+/** A pane with no tabs under Figures: its sheet stands whole, every layer on. */
+async function checkFigures(page, tag, s, at, skip) {
+  if (s.carry === false) skip("the sheet draws the carry layer", s.why.carry);
+  else
+    check(
+      `${tag} @1280: the sheet draws the carry layer`,
+      at?.layers.includes("carry") === true,
+      JSON.stringify(at?.layers),
+    );
+  const figs = await sheetFigures(page, s.event);
+  const bare = figs.filter((f) => !f.receipt);
+  check(
+    `${tag} @1280: every figure in the sheet carries a receipt (${figs.length})`,
+    figs.length > 0 && bare.length === 0,
+    JSON.stringify(bare.slice(0, 4)),
   );
 }
 
@@ -1186,6 +1221,7 @@ async function verifySheetSubject(name, s) {
   const eventRows = (x) => (keyed ? x.events : x.moved);
   const layersWanted = flag("carry") ? ["carry"] : [];
   const pane = s.pane === true;
+  const tabbed = pane && partTabs(s).length > 0;
 
   // ── 1280, the timeline: the sheet on open, the switch, the sides, the
   // panels, the swap, the receipts ──
@@ -1199,18 +1235,27 @@ async function verifySheetSubject(name, s) {
       await ctx.close();
       return;
     }
-    const tabs = pane ? await readTabs(page, s) : null;
+    const tabs = tabbed ? await readTabs(page, s) : null;
     const at = tabs ? tabs.all : await readSheet(page, s.event);
     const opened = tabs ? tabs.over : at;
-    check(`${tag} @1280: the breakdown is off on open`, opened?.breakdown === "off", opened?.breakdown);
-    check(
-      `${tag} @1280: no data-sheet-layer is drawn off`,
-      opened?.layers.length === 0,
-      JSON.stringify(opened?.layers),
-    );
-    if (pane) {
+    if (!pane || tabbed) {
+      check(`${tag} @1280: the breakdown is off on open`, opened?.breakdown === "off", opened?.breakdown);
+      check(
+        `${tag} @1280: no data-sheet-layer is drawn off`,
+        opened?.layers.length === 0,
+        JSON.stringify(opened?.layers),
+      );
+    } else {
       const words = await figureTabWords(page);
-      const want = ["Overview", "Collateral", "Debt", ...(flag("panels") ? ["Risk and limits"] : [])];
+      check(
+        `${tag} @1280: no tabs stand under Figures, the breakdown is on, and no data-sheet-switch`,
+        words === null && at?.breakdown === "on" && switchPlaced(at),
+        JSON.stringify({ words, breakdown: at?.breakdown, all: at?.allSwitches }),
+      );
+    }
+    if (tabbed) {
+      const words = await figureTabWords(page);
+      const want = ["overview", ...partTabs(s)].map((t) => FIGURE_TAB_WORDS[t]);
       check(
         `${tag} @1280: the tabs under Figures read ${want.join(", ")}, and no data-sheet-switch`,
         words?.join() === want.join() && switchPlaced(opened),
@@ -1223,7 +1268,7 @@ async function verifySheetSubject(name, s) {
           opened.sides.length + opened.panels.length === 0,
         JSON.stringify(opened && { headlines: opened.headlines, figures: opened.figures, sides: opened.sides.length }),
       );
-    } else
+    } else if (!pane)
       check(
         `${tag} @1280: one data-sheet-switch, on the tab strip (a tabbed card) or the controls row`,
         at?.controls === 1 && switchPlaced(at),
@@ -1297,7 +1342,20 @@ async function verifySheetSubject(name, s) {
     );
 
     // A second card on the page, opened beside it.
-    let second = s.second ?? null;
+    let second =
+      s.second === "older"
+        ? // An E-Mode switch draws no sheet.
+          await page
+            .$$eval(
+              "[data-event-id]",
+              (els, id) => {
+                const ids = els.map((e) => e.getAttribute("data-event-id"));
+                return ids.slice(ids.indexOf(id) + 1).find((x) => x !== id && !x.startsWith("emode:")) ?? null;
+              },
+              s.event,
+            )
+            .catch(() => null)
+        : (s.second ?? null);
     if (second && !(await page.locator(cardSel(second)).count())) second = null;
     if (!second)
       second = await page
@@ -1317,7 +1375,8 @@ async function verifySheetSubject(name, s) {
     if (pane)
       check(`${tag} @1280: the first event selected again draws its sheet`, await waitSheet(page, s.event, 60000));
 
-    if (pane) await verifyFigureTabs(page, tag, s, tabs, secondOpen ? second : null, skip);
+    if (tabbed) await verifyFigureTabs(page, tag, s, tabs, secondOpen ? second : null, skip);
+    else if (pane) await checkFigures(page, tag, s, at, skip);
     else {
       // The switch: on, the layers drawn, the second card unchanged; off again.
       await press(page, switchSel(s.event));
@@ -1436,8 +1495,8 @@ async function verifySheetSubject(name, s) {
       // A pane opens on Overview, its breakdown off; the columns are the sides'.
       const offWidth = await width();
       const read = [];
-      if (pane)
-        for (const tab of ["debt", "collateral"])
+      if (tabbed)
+        for (const tab of ["debt", "collateral"].filter((t) => partTabs(s).includes(t)))
           read.push((await openFigureTab(page, tab)) ? await readSheet(page, s.event) : null);
       else read.push(await readSheet(page, s.event));
       const at = read.at(-1);
@@ -1477,8 +1536,8 @@ async function verifySheetSubject(name, s) {
           `${before.cells.filter((c, i) => c !== after.cells[i]).length} of ${before.cells.length} cells changed`,
         );
       }
-      if (pane) await openFigureTab(page, "debt");
-      else await press(page, switchSel(s.event));
+      if (tabbed) await openFigureTab(page, sideTab(s));
+      else if (!pane) await press(page, switchSel(s.event));
       await waitBreakdown(page, s.event, "on");
       await page.waitForTimeout(300);
       const onWidth = await width();
