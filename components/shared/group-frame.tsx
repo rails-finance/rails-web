@@ -142,7 +142,8 @@ function WindowedMembers({
   const [shown, setShown] = useState(GROUP_MEMBER_BATCH);
   const [near, setNear] = useState(0);
   const pane = useEventPane();
-  // A group that comes back into the window is its full height from its first draw.
+  // True on any client render after hydration, unlike useHydrated, which turns true a render late;
+  // so a group back in the window is windowed from its first draw.
   const inPage = useSyncExternalStore(
     never,
     () => true,

@@ -356,7 +356,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       firstAt: Math.min(old[0].timestamp, folder.firstAt),
       lastAt: Math.max(old[old.length - 1].timestamp, folder.lastAt),
     };
-    // The group between other events, and a closed group of two sums over them all.
+    // The group sits between other events, and a closed group whose row gives two sums follows them all.
     let top: BaseActivityEvent[] = [];
     let small: ServedFolder | null = null;
     if (under) {
@@ -424,7 +424,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       wallet,
       initialPosition: sample.positions.data[0] as never,
       seed: {
-        events: place.events,
+        events: old,
         cutoffBlock: null,
         opening: null,
         grouped: null,
