@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -21,7 +22,6 @@ import { GROUP_LIST_EVENT, registerGroupList } from "@/components/shared/group-l
 import { SpineEndDisc, useEndDiscOf } from "@/components/shared/spine-end-disc";
 import { NearRows, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
-import { useHydrated } from "@/hooks/useHydrated";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 
 // A group on the timeline (rails-ops decision 0039; standards/
@@ -44,6 +44,8 @@ export const GROUP_MEMBER_BATCH = TIMELINE_PAGE_ROWS;
  *  its members down to it. Provided by the timeline; the id is the member
  *  row's React key (`renderEventRow` keys each row by its event's id). */
 export const MemberRevealContext = createContext<string | null>(null);
+
+const never = () => () => {};
 
 /** An open group's members as one list: arrays and unkeyed fragments
  *  flattened, each member keeping its key. */
@@ -140,7 +142,13 @@ function WindowedMembers({
   const [shown, setShown] = useState(GROUP_MEMBER_BATCH);
   const [near, setNear] = useState(0);
   const pane = useEventPane();
-  const windowed = useHydrated() && list.length > GROUP_MEMBER_BATCH && pane?.still !== true;
+  // A group that comes back into the window is its full height from its first draw.
+  const inPage = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+  const windowed = inPage && list.length > GROUP_MEMBER_BATCH && pane?.still !== true;
   const revealId = useContext(MemberRevealContext);
   const [landed, setLanded] = useState(revealId);
   if (revealId != null && revealId !== landed) setLanded(revealId);

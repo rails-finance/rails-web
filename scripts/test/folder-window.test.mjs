@@ -364,6 +364,69 @@ for (const [name, engine] of [
     },
   );
 
+for (const [name, engine] of [
+  ["Chromium", browser],
+  ["WebKit", safari],
+])
+  for (const [count, at] of [[150], [600], [150, 75]])
+    test(
+      `scrolling up into a group of ${count} read before passes each of its events in turn${at ? ", with a link's event in it" : ""}, in ${name}`,
+      { skip: engine ? false : `no ${name} to launch` },
+      async () => {
+        const { ctx, page, until } = await open({ count, at, mixed: 12, engine });
+        await page.waitForFunction(() => document.querySelector("[data-page-cover]") == null);
+        if (at) await until((r) => r.at === at && r.seen);
+        else await page.evaluate(() => window.t.group(false));
+        const members = () =>
+          page.evaluate(() => document.querySelectorAll("[data-group-members] [data-event-id]").length);
+        const to = async (y) => {
+          await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), y);
+          await page.waitForTimeout(500);
+        };
+        // The events over the group, a row of 72 each.
+        const top = 12 * 17 * 72;
+        const under = top + count * 72 + 3000;
+        for (const by of [90, 400]) {
+          await to(top + 2000);
+          await page.waitForFunction(
+            () => document.querySelectorAll("[data-group-members] [data-event-id]").length > 9,
+          );
+          if (!at) {
+            await to(under + 8000);
+            assert.ok((await members()) < 9, `the group is still drawn: ${await members()}`);
+          }
+          await to(under);
+          const got = await page.evaluate(
+            async ([by, count]) => {
+              const seen = new Set();
+              const jumps = [];
+              let was = null;
+              for (let i = 0; i < (count * 72 + 5000) / by; i++) {
+                window.scrollBy({ top: -by, behavior: "instant" });
+                await new Promise((go) => requestAnimationFrame(() => setTimeout(go)));
+                const is = new Map();
+                for (const el of document.querySelectorAll("[data-event-id]")) {
+                  const r = el.getBoundingClientRect();
+                  if (r.height === 0 || r.bottom <= 0 || r.top >= window.innerHeight) continue;
+                  is.set(el.dataset.eventId, r.top);
+                  if (/^transfer_out:[^:]+:0x0/.test(el.dataset.eventId))
+                    seen.add(parseInt(el.dataset.eventId.split(":")[2], 16));
+                }
+                const both = [...is].find(([id]) => was?.has(id));
+                if (was && !both) jumps.push("no row in common");
+                if (both && Math.abs(both[1] - was.get(both[0]) - by) > 2) jumps.push(both[1] - was.get(both[0]));
+                was = is;
+              }
+              return { missed: Array.from({ length: count }, (_, i) => i + 1).filter((k) => !seen.has(k)), jumps };
+            },
+            [by, count],
+          );
+          assert.deepEqual(got, { missed: [], jumps: [] }, `by ${by}`);
+        }
+        await ctx.close();
+      },
+    );
+
 test("a group left before its turn is not read, and one read at a time", { skip }, async () => {
   const { ctx, page } = await open({ count: 300 });
   assert.deepEqual(await page.evaluate(() => window.t.turns()), { asked: ["a", "c", "b"], most: 1 });
