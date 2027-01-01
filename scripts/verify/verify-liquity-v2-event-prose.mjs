@@ -44,8 +44,8 @@
 // EXPORTS=<dir> reads an export run already made (its ethereum/ folder)
 // instead of making one.
 
+import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
-import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,7 +55,6 @@ import { heldToManifest, readManifest, statedTotal } from "./lib/event-prose-man
 import { dirname, join, resolve as resolvePath } from "node:path";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "../..");
-const { chromium } = createRequire(ROOT + "/")("playwright");
 const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
 const MAX = Number(process.env.MAX ?? 14);
 const FIXTURES = resolvePath(ROOT, "scripts/exports/liquity-v2-fixtures.json");

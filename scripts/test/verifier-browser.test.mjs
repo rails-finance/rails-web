@@ -285,7 +285,7 @@ test("every verifier opens its browser through lib/browser.mjs, and passes no by
   for (const f of files) {
     const src = readFileSync(new URL(f, VERIFY), "utf8");
     assert.doesNotMatch(src, /^import (?!type\b).*from "(playwright|@playwright\/test)"/m, `${f} imports Playwright`);
-    assert.doesNotMatch(src, /\bimport\("(playwright|@playwright\/test)"\)/, `${f} imports Playwright`);
+    assert.doesNotMatch(src, /\("(playwright|@playwright\/test)"\)/, `${f} imports Playwright`);
     assert.doesNotMatch(src, /\bbypassHeaders\(/, `${f} passes the header itself`);
   }
 });
