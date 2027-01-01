@@ -324,6 +324,10 @@ const nextConfig: NextConfig = {
         },
       }),
   experimental: {
+    // Every build starts clean. Vercel restores the last deployment's `.next/cache`,
+    // a new branch's from production, and on 26 Dec 2026 a build on one shipped that
+    // older build's stylesheet (rails-ops infra 1179).
+    turbopackFileSystemCacheForBuild: false,
     // Compile in a child process. Next turns the build worker off by default
     // when a config has a `webpack` function (the YAML loader below), so
     // webpack ran inside the `next build` process and that process kept about
